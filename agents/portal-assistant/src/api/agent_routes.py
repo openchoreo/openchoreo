@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1alpha1/portal-assistant", tags=["Portal Assistant"])
 
+BACKSTAGE_USER_TOKEN_HEADER = "x-backstage-user-token"
+
 # Strong references for fire-and-forget background tasks. Without this set,
 # asyncio only weakly references the task and may garbage-collect it mid-flight.
 _warmup_tasks: set[asyncio.Task] = set()
@@ -347,12 +349,17 @@ async def chat(
 ):
     token = http_request.state.bearer_token
     user_sub = http_request.state.user_sub
+    # Set by the Backstage forwarder: a short-lived token Backstage issued on
+    # the signed-in user's behalf, valid only for its mcp-actions plugin.
+    # Backstage verifies it on every MCP call; never log it.
+    backstage_token = http_request.headers.get(BACKSTAGE_USER_TOKEN_HEADER) or None
 
     return StreamingResponse(
         stream_chat(
             messages=[m.model_dump() for m in request.messages],
             token=token,
             user_sub=user_sub,
+            backstage_token=backstage_token,
             scope=request.scope.model_dump(exclude_none=True) if request.scope else None,
         ),
         media_type="application/x-ndjson",

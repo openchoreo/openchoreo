@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for the per-case tool filter in the agent builder."""
+import contextlib
 import json
 from dataclasses import dataclass
 
@@ -21,6 +22,44 @@ class _FakeTool:
 
 def _names(tools):
     return sorted(t.name for t in tools)
+
+
+class _StopAfterTools(Exception):
+    pass
+
+
+async def _backstage_auth_for(monkeypatch, case_type, backstage_token):
+    """What _build_agent passes to get_tools_for_user as backstage_auth."""
+    from src.agent import builder
+
+    seen = {}
+
+    async def fake_get_tools_for_user(_user_sub, _auth, backstage_auth=None):
+        seen["backstage_auth"] = backstage_auth
+        raise _StopAfterTools
+
+    monkeypatch.setattr(builder, "get_tools_for_user", fake_get_tools_for_user)
+    with contextlib.suppress(_StopAfterTools):
+        await builder._build_agent(
+            "openchoreo-token",
+            {"case_type": case_type},
+            user_sub="u",
+            backstage_token=backstage_token,
+        )
+    return seen["backstage_auth"]
+
+
+async def test_check_authoring_binds_backstage_tools_to_the_user(monkeypatch):
+    auth = await _backstage_auth_for(monkeypatch, "check_authoring", "issued-for-user")
+    assert auth._token == "issued-for-user"
+
+
+async def test_other_cases_keep_the_read_only_backstage_token(monkeypatch):
+    assert await _backstage_auth_for(monkeypatch, "build_failure", "issued-for-user") is None
+
+
+async def test_no_user_token_keeps_the_read_only_backstage_token(monkeypatch):
+    assert await _backstage_auth_for(monkeypatch, "check_authoring", None) is None
 
 
 def test_check_authoring_keeps_only_backstage_read_tools():

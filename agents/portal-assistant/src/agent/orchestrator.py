@@ -152,6 +152,7 @@ async def stream_chat(
     token: str,
     user_sub: str,
     scope: dict[str, Any] | None = None,
+    backstage_token: str | None = None,
 ) -> AsyncIterator[str]:
     """Run one chat turn and yield NDJSON StreamEvents.
 
@@ -160,6 +161,9 @@ async def stream_chat(
     The agent is read-only — mutating tools are filtered out of the
     catalog and any that slip through are hard-refused by
     ``WriteGuardMiddleware``.
+
+    ``backstage_token`` is the token Backstage issued on the signed-in
+    user's behalf for this request (see ``_build_agent``).
     """
     request_id_context.set(f"msg_{uuid.uuid4().hex[:12]}")
 
@@ -174,6 +178,7 @@ async def stream_chat(
                 token,
                 scope,
                 user_sub=user_sub,
+                backstage_token=backstage_token,
             )
             parser = ChatResponseParser()
 

@@ -394,6 +394,7 @@ async def _build_agent(
     scope: dict[str, Any] | None,
     *,
     user_sub: str = "",
+    backstage_token: str | None = None,
 ) -> tuple[Runnable, list[Any], dict[str, Any]]:
     """Construct a LangChain agent bound to all openchoreo MCP tools the user is
     authorized for. Returns (runnable, tools, tools_by_name) — both
@@ -403,9 +404,20 @@ async def _build_agent(
     ``user_sub`` keys an in-process tool-schema cache (5-min TTL). On a warm
     cache, this skips ~6-9 s of list_tools round-trips against the 3 MCP
     servers. Pass an empty string to bypass the cache (e.g. lifespan probe).
+
+    ``backstage_token`` binds the Backstage check tools to the signed-in
+    user in check_authoring chats, the only case that uses them; other
+    chats keep the cached tools on the static read-only token.
     """
-    all_tools = await get_tools_for_user(user_sub, BearerTokenAuth(token))
     case_type = (scope or {}).get("case_type")
+    backstage_auth = (
+        BearerTokenAuth(backstage_token)
+        if backstage_token and case_type == "check_authoring"
+        else None
+    )
+    all_tools = await get_tools_for_user(
+        user_sub, BearerTokenAuth(token), backstage_auth,
+    )
     if case_type == "check_authoring" and scope.get("check_id"):
         # Shows which check an edit chat targets and the rule it received,
         # so a wrong "Current rule" can be traced to the input or the model.

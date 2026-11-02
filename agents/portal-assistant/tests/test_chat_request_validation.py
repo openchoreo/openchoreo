@@ -188,3 +188,43 @@ def test_total_content_counter_includes_nested_fact_retrievers():
         )
     assert "exceeds limit" in str(excinfo.value)
 
+
+# ── the Backstage user token reaches the chat ──────────────────────────
+
+
+def _chat_kwargs(monkeypatch, headers):
+    """The keyword arguments the /chat route passes to stream_chat."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from src.api import agent_routes
+
+    seen = {}
+
+    def fake_stream_chat(**kwargs):
+        seen.update(kwargs)
+
+        async def events():
+            yield ""
+
+        return events()
+
+    monkeypatch.setattr(agent_routes, "stream_chat", fake_stream_chat)
+    http_request = SimpleNamespace(
+        state=SimpleNamespace(bearer_token="openchoreo-token", user_sub="u"),
+        headers=headers,
+    )
+    request = ChatRequest(messages=[ChatMessage(role="user", content="hi")])
+    asyncio.run(agent_routes.chat(request, http_request, None, None))
+    return seen
+
+
+def test_chat_passes_the_backstage_user_token_on(monkeypatch):
+    seen = _chat_kwargs(monkeypatch, {"x-backstage-user-token": "issued-for-user"})
+
+    assert seen["backstage_token"] == "issued-for-user"
+    assert seen["token"] == "openchoreo-token"
+
+
+def test_chat_without_the_header_has_no_backstage_token(monkeypatch):
+    assert _chat_kwargs(monkeypatch, {})["backstage_token"] is None

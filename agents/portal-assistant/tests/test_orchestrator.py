@@ -73,7 +73,7 @@ async def test_recovery_fallback_receives_stamped_user_turn(monkeypatch):
     "now" anchor as the primary path, not the raw unstamped messages."""
     captured: dict[str, object] = {}
 
-    async def _fake_build_agent(token, scope, *, user_sub=""):
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None):
         return object(), [], {}
 
     async def _boom(agent, messages, parser):
