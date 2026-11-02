@@ -32,6 +32,7 @@ from langchain_core.runnables import Runnable
 from src.agent.builder import _build_agent, _current_rule_summary
 from src.agent.confirm_card import SAVE_REQUEST_REPLY, build_confirmation, card_for_save_request
 from src.agent.edit_suggestions import complete_suggestions
+from src.agent.number_guard import annotate_step1_numbers, saved_mismatches
 from src.agent.step1_outcomes import annotate_proposals
 from src.agent.recovery import recover_with_fallback
 from src.agent.stream_events import emit as _emit_event
@@ -134,12 +135,19 @@ def _stamp_check_context(
     if idx is None:
         return messages
     rule = _current_rule_summary(scope) or "(not forwarded — load it with get_check)"
+    # The saved text can disagree with the rule; the rule is what runs.
+    mismatches = [
+        f"Text vs rule: {mismatch} The rule is what is saved and evaluated — "
+        "describe the current rule from the rule, not from the text."
+        for mismatch in saved_mismatches(scope)
+    ]
     context = "\n".join([
         "<check-context>",
         f'Editing check "{scope.get("check_name") or scope["check_id"]}"',
         f"Current rule (exact): {rule}",
         f"Description: {scope.get('check_description') or '(empty)'}",
         f"How to pass: {scope.get('check_solution') or '(empty)'}",
+        *mismatches,
         "</check-context>",
     ])
     stamped = dict(messages[idx])
@@ -255,6 +263,12 @@ async def stream_chat(
             # Step 1 of an edit: exact pass/fail per proposal, and no
             # "keep the current rule" choice. No-op for every other reply.
             message = annotate_proposals(message, scope)
+            # ...and a warning when its numbers don't add up (the user asked
+            # for 2 but it proposes 1; the saved text says 3, the rule 2).
+            latest_user = next(
+                (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "",
+            )
+            message = annotate_step1_numbers(message, scope, latest_user)
 
             # Step 2 of an edit: the change as a confirm card, built by code
             # from the final message and saved only on the user's click.

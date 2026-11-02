@@ -1,0 +1,188 @@
+
+
+"""Tests for the number checks on a check_authoring edit's Step 1."""
+
+import json
+
+import pytest
+
+from src.agent.number_guard import annotate_step1_numbers, numbers_in_text, saved_mismatches
+from src.agent.orchestrator import _stamp_check_context
+
+
+def _leaf(fact, operator, value):
+    return {"fact": fact, "operator": operator, "value": value}
+
+
+# The real case: the saved rule requires 2 approvals, its texts say 3.
+_SAVED_RULE = {
+    "all": [
+        _leaf("githubDefaultBranchProtected", "equal", True),
+        _leaf("githubRequiresPullRequest", "equal", True),
+        _leaf("githubRequiredApprovingReviewCount", "greaterThanInclusive", 2),
+    ]
+}
+_SCOPE = {
+    "case_type": "check_authoring",
+    "check_id": "c1",
+    "check_name": "Default branch protection with pull requests and at least 3 approvals",
+    "check_description": (
+        "Fails if the repository's default branch is not protected, changes do not "
+        "require pull requests, or fewer than 3 approving reviews are required before merging."
+    ),
+    "check_solution": "Require at least 3 approving reviews for pull requests to the default branch.",
+    "current_rule": json.dumps(_SAVED_RULE),
+}
+
+
+def _step1(value):
+    return (
+        "**Current rule:** … \n\n**What I understood:** Require at least 2 approving reviews.\n\n"
+        "**Proposed rule:** `githubDefaultBranchProtected` `equal` `true` AND "
+        "`githubRequiresPullRequest` `equal` `true` AND "
+        f"`githubRequiredApprovingReviewCount` `greaterThanInclusive` `{value}`\n\n"
+        "Shall I change it to that?"
+    )
+
+
+# ── numbers_in_text ────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("text", "numbers"),
+    [
+        ("require two approvals", {2.0}),
+        ("at least 3 approving reviews", {3.0}),
+        ("90 days or less, not 60", {60.0, 90.0}),
+        ("Two or three", {2.0, 3.0}),
+        ("make the repo private", set()),
+        (None, set()),
+    ],
+)
+def test_numbers_in_text(text, numbers):
+    assert numbers_in_text(text) == numbers
+
+
+# ── the saved check disagrees with itself ──────────────────────────────
+
+
+def test_saved_text_that_says_another_number_than_the_rule():
+    assert saved_mismatches(_SCOPE) == [
+        "The rule uses 2, but the Name, Description and How to pass say 3."
+    ]
+
+
+def test_a_consistent_check_has_no_mismatch():
+    scope = {
+        **_SCOPE,
+        "check_name": "At least 2 approvals",
+        "check_description": "Fails if fewer than 2 approving reviews are required.",
+        "check_solution": "Require 2 approving reviews.",
+    }
+    assert saved_mismatches(scope) == []
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        pytest.param(
+            {**_SCOPE, "current_rule": json.dumps({"all": [_leaf("githubIsArchived", "equal", False)]})},
+            id="rule without numbers",
+        ),
+        pytest.param(
+            {**_SCOPE, "check_name": "Protected", "check_description": "", "check_solution": None},
+            id="text without numbers",
+        ),
+        pytest.param({**_SCOPE, "current_rule": "not json"}, id="unreadable rule"),
+        pytest.param(None, id="no scope"),
+    ],
+)
+def test_no_mismatch_without_numbers_on_both_sides(scope):
+    assert saved_mismatches(scope) == []
+
+
+def test_the_model_is_told_to_trust_the_rule_over_the_text():
+    stamped = _stamp_check_context([{"role": "user", "content": "require two approvals"}], _SCOPE)
+
+    context = stamped[0]["content"]
+    assert (
+        "Text vs rule: The rule uses 2, but the Name, Description and How to pass say 3. "
+        "The rule is what is saved and evaluated" in context
+    )
+    assert context.endswith("</check-context>\nrequire two approvals")
+
+
+# ── Step 1: the proposal's numbers vs the request ──────────────────────
+
+
+def test_the_real_case_gets_every_warning():
+    """User asked for two; the rule already uses 2; the AI proposed 1."""
+    reply = annotate_step1_numbers(_step1(1), _SCOPE, "require two approvals")
+
+    assert reply.startswith(_step1(1))
+    assert reply.endswith(
+        "⚠ **Check before you confirm:**\n"
+        "- The rule uses 2, but the Name, Description and How to pass say 3.\n"
+        "- You asked for 2, but the proposed rule uses 1 for `githubRequiredApprovingReviewCount`.\n"
+        "- The current rule already uses 2 for `githubRequiredApprovingReviewCount`."
+    )
+
+
+def test_a_proposal_that_matches_the_request_is_not_flagged():
+    scope = {**_SCOPE, "check_name": "Branch protection", "check_description": "", "check_solution": ""}
+    rule_1 = json.dumps({"all": [_leaf("githubRequiredApprovingReviewCount", "greaterThanInclusive", 1)]})
+    message = (
+        "**Proposed rule:** `githubRequiredApprovingReviewCount` `greaterThanInclusive` `2`\n\n"
+        "Shall I change it to that?"
+    )
+
+    assert annotate_step1_numbers(message, {**scope, "current_rule": rule_1}, "require 2 approvals") == message
+
+
+def test_unchanged_conditions_and_booleans_are_ignored():
+    scope = {**_SCOPE, "check_name": "Branch protection", "check_description": "", "check_solution": ""}
+    # Proposes 3 as asked; the unchanged `true` leaves don't count.
+    reply = annotate_step1_numbers(_step1(3), scope, "require 3 approvals")
+
+    assert reply == _step1(3)
+
+
+def test_a_request_without_numbers_only_gets_the_saved_text_warning():
+    reply = annotate_step1_numbers(_step1(1), _SCOPE, "make it stricter")
+
+    assert "You asked for" not in reply
+    assert "- The rule uses 2, but the Name, Description and How to pass say 3." in reply
+
+
+@pytest.mark.parametrize(
+    ("message", "scope"),
+    [
+        pytest.param("Edited rule:\n\n```json\n{}\n```", _SCOPE, id="step 2"),
+        pytest.param("Which value should pass?", _SCOPE, id="no proposal"),
+        pytest.param(_step1(1), {**_SCOPE, "check_id": None}, id="new check"),
+        pytest.param(_step1(1), {**_SCOPE, "case_type": "build_failure"}, id="other case"),
+        pytest.param(_step1(1), None, id="no scope"),
+    ],
+)
+def test_other_replies_are_unchanged(message, scope):
+    assert annotate_step1_numbers(message, scope, "require two approvals") == message
+
+
+# ── shared helpers used by the confirm card ────────────────────────────
+
+from src.agent.number_guard import rule_numbers, text_mismatches  # noqa: E402
+
+
+def test_rule_numbers_skip_booleans_and_strings():
+    assert rule_numbers(_SAVED_RULE) == {2.0}
+    assert rule_numbers({"all": [_leaf("githubVisibility", "equal", "private")]}) == set()
+
+
+def test_text_mismatches_group_texts_by_number():
+    assert text_mismatches(
+        {1.0},
+        [("Name", "At least 2 approvals"), ("Description", "Fails below 2"), ("How to pass", "Add 3 reviewers")],
+    ) == [
+        "The rule uses 1, but the Name and Description say 2.",
+        "The rule uses 1, but the How to pass says 3.",
+    ]
