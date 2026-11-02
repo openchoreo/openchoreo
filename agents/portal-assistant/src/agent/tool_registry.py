@@ -39,6 +39,9 @@ READ_OVERRIDES: frozenset[str] = frozenset(
         # Backstage check-authoring tool: runs an unsaved check against one
         # entity and saves nothing (its temporary check is always deleted).
         "dry_run_check",
+        # Backstage check-authoring tool: reports what stops a rule from
+        # being evaluated (the dynamic-checks validator); saves nothing.
+        "validate_check",
     }
 )
 

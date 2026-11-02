@@ -82,8 +82,9 @@ def test_creation_schema_override_is_read():
 def test_backstage_check_tools_classification():
     # dry_run_check has no read prefix, so without its READ_OVERRIDES
     # entry it would default to mutating and be dropped from the catalog.
+    # validate_check likewise only reports problems and saves nothing.
     for name in ("list_checks", "get_check", "list_fact_schemas",
-                 "get_entity_facts", "dry_run_check"):
+                 "get_entity_facts", "dry_run_check", "validate_check"):
         assert not is_mutating(_FakeTool(name=name)), name
     assert is_mutating(_FakeTool(name="create_check"))
     assert is_mutating(_FakeTool(name="update_check"))

@@ -183,14 +183,16 @@ _TOOLS_FOR_CASE: dict[str, set[str]] = {
     },
     # check_authoring uses only the read-only check tools served by
     # Backstage's mcp-actions backend (the "backstage" MCP server); no
-    # OpenChoreo tool is needed. create_check is a write, so the read-only
-    # layer of _filter_tools_for_case drops it regardless of this list.
+    # OpenChoreo tool is needed. The write tools (create / update / publish
+    # / unpublish_check) are dropped by the read-only layer of
+    # _filter_tools_for_case regardless of this list.
     "check_authoring": {
         "list_checks",
         "get_check",
         "list_fact_schemas",
         "get_entity_facts",
         "dry_run_check",
+        "validate_check",
     },
 }
 
@@ -215,8 +217,25 @@ def _filter_tools_for_case(tools: list[Any], case_type: str | None) -> list[Any]
     return [t for t in tools if t.name in allowed]
 
 
+def _check_tools_without_test(scope: dict[str, Any] | None) -> frozenset[str]:
+    """check_authoring tools a turn keeps without the user asking for a test.
+
+    ``validate_check`` always: every drafted or edited rule is validated
+    before it is shown. Also the fact list when the launcher didn't forward
+    one, and the saved check when an edit chat didn't receive its rule.
+    """
+    scope = scope or {}
+    tools = {"validate_check"}
+    if not scope.get("available_fact_retrievers"):
+        tools.add("list_fact_schemas")
+    if scope.get("check_id") and not scope.get("current_rule"):
+        tools.add("get_check")
+    return frozenset(tools)
+
+
 def _narrow_tools_for_edit(tools: list[Any], scope: dict[str, Any] | None) -> list[Any]:
-    """Keep only ``dry_run_check`` when a check_authoring chat edits a check.
+    """Keep only ``dry_run_check`` and ``validate_check`` when a
+    check_authoring chat edits a check.
 
     The edit launcher already forwards the current rule and the live fact
     table, so the list / lookup tools only feed gpt-4o-mini's habit of
@@ -226,7 +245,7 @@ def _narrow_tools_for_edit(tools: list[Any], scope: dict[str, Any] | None) -> li
     """
     if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
         return tools
-    allowed = {"dry_run_check"}
+    allowed = {"dry_run_check", "validate_check"}
     if not scope.get("current_rule"):
         allowed.add("get_check")
     return [t for t in tools if t.name in allowed]
@@ -461,15 +480,7 @@ async def _build_agent(
         # Outermost, so it sees dry_run_check's real result rather than a
         # LoopGuard short-circuit. Once a dry-run has answered, it takes the
         # tools away so the model must reply instead of looping.
-        # Tools a turn may still need without the user asking for a test:
-        # the fact list when the launcher didn't forward one, and the saved
-        # check when an edit chat didn't receive its rule.
-        tools_without_test = set()
-        if not (scope or {}).get("available_fact_retrievers"):
-            tools_without_test.add("list_fact_schemas")
-        if (scope or {}).get("check_id") and not (scope or {}).get("current_rule"):
-            tools_without_test.add("get_check")
-        middleware.insert(0, DryRunStopMiddleware(frozenset(tools_without_test)))
+        middleware.insert(0, DryRunStopMiddleware(_check_tools_without_test(scope)))
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))
 

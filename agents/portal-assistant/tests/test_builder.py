@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import pytest
 
 from src.agent.builder import (
+    _check_tools_without_test,
     _current_rule_summary,
     _filter_tools_for_case,
     _narrow_tools_for_edit,
@@ -81,15 +82,17 @@ _CHECK_WRITE_TOOLS = ("create_check", "update_check", "publish_check", "unpublis
 def test_check_writes_never_reach_the_model(scope):
     """Saving is the user's click on the confirm card, run by code. The model
     gets no write tool in check authoring, whoever the tools are bound to:
-    the filters below don't look at the token at all."""
+    the filters below don't look at the token at all. It does get
+    validate_check, which saves nothing, to check every rule it drafts."""
     tools = [
         _FakeTool(name=n)
         for n in (*_CHECK_WRITE_TOOLS, "validate_check", "dry_run_check", "get_check", "list_checks")
     ]
 
-    kept = _narrow_tools_for_edit(_filter_tools_for_case(tools, scope["case_type"]), scope)
+    kept = {t.name for t in _narrow_tools_for_edit(_filter_tools_for_case(tools, scope["case_type"]), scope)}
 
-    assert not {t.name for t in kept} & {*_CHECK_WRITE_TOOLS, "validate_check"}
+    assert not kept & set(_CHECK_WRITE_TOOLS)
+    assert "validate_check" in kept
 
 
 def test_check_authoring_keeps_only_backstage_read_tools():
@@ -98,7 +101,7 @@ def test_check_authoring_keeps_only_backstage_read_tools():
         for n in (
             # Backstage check tools.
             "list_checks", "get_check", "list_fact_schemas",
-            "get_entity_facts", "dry_run_check", "create_check",
+            "get_entity_facts", "dry_run_check", "validate_check", "create_check",
             # OpenChoreo / observability tools the case doesn't need.
             "list_components", "query_component_logs", "create_component",
         )
@@ -108,7 +111,7 @@ def test_check_authoring_keeps_only_backstage_read_tools():
 
     assert _names(filtered) == [
         "dry_run_check", "get_check", "get_entity_facts",
-        "list_checks", "list_fact_schemas",
+        "list_checks", "list_fact_schemas", "validate_check",
     ]
 
 
@@ -163,19 +166,21 @@ def test_mentions_empty_without_a_parseable_rule():
 
 # ── _narrow_tools_for_edit ─────────────────────────────────────────────
 
-_CHECK_TOOLS = ["list_checks", "get_check", "list_fact_schemas", "get_entity_facts", "dry_run_check"]
+_CHECK_TOOLS = [
+    "list_checks", "get_check", "list_fact_schemas", "get_entity_facts", "dry_run_check", "validate_check",
+]
 
 
-def test_edit_chat_keeps_only_dry_run_check():
+def test_edit_chat_keeps_only_dry_run_and_validate():
     tools = [_FakeTool(name=n) for n in _CHECK_TOOLS]
     scope = {"case_type": "check_authoring", "check_id": "abc", "current_rule": '{"all":[]}'}
-    assert _names(_narrow_tools_for_edit(tools, scope)) == ["dry_run_check"]
+    assert _names(_narrow_tools_for_edit(tools, scope)) == ["dry_run_check", "validate_check"]
 
 
 def test_edit_chat_without_current_rule_keeps_get_check_as_fallback():
     tools = [_FakeTool(name=n) for n in _CHECK_TOOLS]
     scope = {"case_type": "check_authoring", "check_id": "abc"}
-    assert _names(_narrow_tools_for_edit(tools, scope)) == ["dry_run_check", "get_check"]
+    assert _names(_narrow_tools_for_edit(tools, scope)) == ["dry_run_check", "get_check", "validate_check"]
 
 
 def test_new_check_and_other_cases_keep_all_tools():
@@ -183,6 +188,36 @@ def test_new_check_and_other_cases_keep_all_tools():
     assert _narrow_tools_for_edit(tools, {"case_type": "check_authoring"}) == tools
     assert _narrow_tools_for_edit(tools, {"case_type": "build_failure", "check_id": "abc"}) == tools
     assert _narrow_tools_for_edit(tools, None) == tools
+
+
+
+# ── tools kept without a test request ──────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("scope", "expected"),
+    [
+        pytest.param(
+            {"available_fact_retrievers": [{"id": "r"}]}, {"validate_check"}, id="new check",
+        ),
+        pytest.param(
+            {"available_fact_retrievers": [{"id": "r"}], "check_id": "c1", "current_rule": "{}"},
+            {"validate_check"},
+            id="edit",
+        ),
+        pytest.param({}, {"validate_check", "list_fact_schemas"}, id="no fact table"),
+        pytest.param(
+            {"available_fact_retrievers": [{"id": "r"}], "check_id": "c1"},
+            {"validate_check", "get_check"},
+            id="edit without its rule",
+        ),
+    ],
+)
+def test_validate_check_is_kept_on_every_check_turn(scope, expected):
+    """Every drafted or edited rule is validated, so validate_check stays
+    available even when the user didn't ask for a test."""
+    assert _check_tools_without_test({"case_type": "check_authoring", **scope}) == expected
+    assert not _check_tools_without_test(scope) & set(_CHECK_WRITE_TOOLS)
 
 
 # ── _current_rule_summary ──────────────────────────────────────────────
