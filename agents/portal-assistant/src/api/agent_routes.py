@@ -7,13 +7,15 @@ import logging
 import re
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import Field, field_validator, model_validator
 
 from common.auth.authz_models import SubjectContext
 from common.auth.bearer import BearerTokenAuth
 from src.agent import stream_chat
+from src.agent.confirm_actions import ConfirmError, confirm_check_change
+from src.agent.pending_actions import InvalidAction
 from src.auth import require_authn, require_invoke_authz
 from src.clients import get_tools_for_user
 from src.models import BaseModel
@@ -365,6 +367,45 @@ async def chat(
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache"},
     )
+
+
+class ConfirmRequest(BaseModel):
+    """The user's click on a check confirm card."""
+
+    model_config = {"populate_by_name": True, "extra": "forbid"}
+
+    token: str = Field(max_length=16_000)
+    # The status the check ends in; the card offers only these two.
+    status: Literal["draft", "published"]
+    # Whether the card's suggested Name / Description / How to pass are saved.
+    apply_texts: bool = Field(default=True, alias="applyTexts")
+
+
+@router.post("/chat/confirm")
+async def confirm(
+    request: ConfirmRequest,
+    http_request: Request,
+    _auth: Annotated[SubjectContext, Depends(require_authn)],
+    _authz: Annotated[SubjectContext, Depends(require_invoke_authz)],
+):
+    """Save the check change on a confirm card, as the signed-in user.
+
+    Runs exactly the change signed into the card's token, through Backstage
+    MCP with the user's Backstage token. No model is involved.
+    """
+    try:
+        return await confirm_check_change(
+            request.token,
+            user_sub=http_request.state.user_sub,
+            backstage_token=http_request.headers.get(BACKSTAGE_USER_TOKEN_HEADER) or None,
+            status=request.status,
+            apply_texts=request.apply_texts,
+        )
+    except (InvalidAction, ConfirmError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "CONFIRM_FAILED", "message": str(exc)},
+        ) from exc
 
 
 @router.post("/warmup", status_code=202)
