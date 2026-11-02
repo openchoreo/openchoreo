@@ -136,7 +136,7 @@ def test_editing_step1_maps_user_words_to_one_reading():
     assert '"instead", "replace", "change it to", "swap" → **replace**' in prompt
     assert '"also", "too", "as well", "and", "plus" → **add**' in prompt
     assert "never offer the opposite of what they asked for" in prompt
-    assert '**Proposed rule:** `githubAllowsForcePushes` `equal` `false`' in prompt
+    assert '"block" / "disable" / "prevent" → `equal false`' in prompt
     assert "also say whether the old condition is removed (replace) or kept (add)" in prompt
 
 
@@ -192,7 +192,6 @@ def test_remove_means_delete_the_condition_not_flip_it():
     prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
     assert "**Remove a condition**" in prompt
     assert "Never turn the removed condition into its opposite" in prompt
-    assert "It never proposes `githubRequiresStatusChecks` `equal` `false`" in prompt
     assert "If removing it would leave no condition at all" in prompt
 
 
@@ -283,3 +282,35 @@ def test_no_own_pass_fail_rules_for_step1():
     prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
 
     assert "Say what happens at exactly N" not in prompt
+
+
+# ── P2: one example per flow, short checklists ────────────────────────
+
+
+def test_edit_flow_keeps_one_step1_example_and_no_step2_example():
+    prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
+
+    assert prompt.count("Example —") == 1
+    assert "Example — bare number, two readings." in prompt
+    # The rules the dropped examples showed are still stated.
+    assert "Never turn the removed condition into its opposite" in prompt
+    assert "never offer the opposite of what they asked for" in prompt
+    assert '"at least N" / "N or more" → `greaterThanInclusive N`' in prompt
+
+
+def test_step2_checklist_is_short():
+    prompt = _render(check_id="abc-123", check_name="x", current_rule=_RULE)
+    start = prompt.index("**BEFORE YOU REPLY in Step 2")
+    checklist = prompt[start:prompt.index("If any box would be unchecked", start)]
+
+    assert checklist.count("- [ ]") == 3
+
+
+def test_no_stand_in_fact_when_none_fits():
+    """'require a license file' with no license fact must not become a
+    SECURITY.md check: the model says no fact fits and asks."""
+    for prompt in (_render(available_fact_retrievers=_RETRIEVERS), _render(), _render(
+        available_fact_retrievers=_RETRIEVERS, check_id="abc", check_name="x", current_rule=_RULE,
+    )):
+        assert "**When no fact fits:**" in prompt
+        assert "Never use a different fact as a stand-in" in prompt
