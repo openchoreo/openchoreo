@@ -30,7 +30,7 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
 from src.agent.builder import _build_agent, _current_rule_summary
-from src.agent.confirm_card import build_confirmation
+from src.agent.confirm_card import SAVE_REQUEST_REPLY, build_confirmation, card_for_save_request
 from src.agent.edit_suggestions import complete_suggestions
 from src.agent.step1_outcomes import annotate_proposals
 from src.agent.recovery import recover_with_fallback
@@ -167,6 +167,16 @@ async def stream_chat(
     user's behalf for this request (see ``_build_agent``).
     """
     request_id_context.set(f"msg_{uuid.uuid4().hex[:12]}")
+
+    # "save this" right after a drafted check or edited rule: the confirm
+    # card again, built by code from that reply — no model call needed.
+    save_card = await card_for_save_request(
+        messages, scope, user_sub=user_sub, backstage_token=backstage_token,
+    )
+    if save_card:
+        yield _emit_event(save_card)
+        yield _emit_event({"type": "done", "message": SAVE_REQUEST_REPLY})
+        return
 
     # Stamp the server clock onto the latest user turn ONCE and share it with
     # both the normal streaming path and the recovery fallback, so they anchor

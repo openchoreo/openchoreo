@@ -379,3 +379,96 @@ async def test_the_card_is_sent_before_done(monkeypatch):
     kinds = [e["type"] for e in events if e["type"] != "message_chunk"]
     assert kinds == ["confirmation_required", "done"]
     assert events[-1]["message"] == _STEP2
+
+
+# ── "save this" brings the card back ───────────────────────────────────
+
+from src.agent.confirm_card import SAVE_REQUEST_REPLY, card_for_save_request  # noqa: E402
+
+
+def _history(last_user, previous_reply=_STEP2):
+    return [
+        {"role": "user", "content": "require 2 approvals"},
+        {"role": "assistant", "content": previous_reply},
+        {"role": "user", "content": last_user},
+    ]
+
+
+async def _save_card(history, scope=_SCOPE, token="issued-for-user"):
+    return await card_for_save_request(history, scope, user_sub="user-a", backstage_token=token)
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "save this",
+        "Save it.",
+        "publish it",
+        "save and publish",
+        "Save as draft",
+        "apply",
+        "please save the change",
+        "yes, save it",
+        "ok save it now",
+        "go ahead and publish",
+    ],
+)
+async def test_a_plain_save_request_gets_the_card_from_the_previous_reply(_backstage, request_text):
+    card = await _save_card(_history(request_text))
+
+    assert card["kind"] == "update"
+    assert json.loads(card["new_rule"]) == _NEW_RULE
+    assert [name for name, _ in _backstage["calls"]] == ["get_check", "validate_check"]
+
+
+async def test_a_new_check_can_be_saved_the_same_way():
+    card = await _save_card(_history("save this", _NEW_REPLY), _NEW_SCOPE)
+
+    assert card["kind"] == "create" and card["check_name"] == "Repo not archived"
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "save it but rename it to Repo is private",
+        "change it to 3 and save",
+        "yes",
+        "can you save checks?",
+        "test it on component:default/order-api",
+    ],
+)
+async def test_anything_more_than_a_save_request_goes_to_the_model(_backstage, request_text):
+    assert await _save_card(_history(request_text)) is None
+    assert _backstage["calls"] == []
+
+
+async def test_no_card_when_the_previous_reply_has_no_rule(_backstage):
+    step1 = "**Proposed rule:** `githubRequiredApprovingReviewCount` `≥` `2` Shall I change it to that?"
+
+    assert await _save_card(_history("save this", step1)) is None
+    assert _backstage["calls"] == []
+
+
+async def test_no_card_without_the_users_backstage_token(_backstage):
+    assert await _save_card(_history("save this"), token=None) is None
+
+
+async def test_a_save_request_skips_the_model(monkeypatch):
+    async def must_not_build(*_args, **_kwargs):
+        raise AssertionError("the model must not run for a plain save request")
+
+    monkeypatch.setattr(orchestrator, "_build_agent", must_not_build)
+
+    events = [
+        json.loads(line)
+        async for line in orchestrator.stream_chat(
+            messages=_history("save this"),
+            token="t",
+            user_sub="user-a",
+            scope=_SCOPE,
+            backstage_token="issued-for-user",
+        )
+    ]
+
+    assert [e["type"] for e in events] == ["confirmation_required", "done"]
+    assert events[1]["message"] == SAVE_REQUEST_REPLY

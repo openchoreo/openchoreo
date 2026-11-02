@@ -206,3 +206,23 @@ def test_step1_defaults_to_one_proposed_rule():
     assert "**Proposed rule:** `<fact>` `<operator>` `<value>`\n\nShall I change it to that?" in prompt
     assert "do NOT write your own pass/fail explanation" in prompt
     assert "write exactly the Proposed rule the user confirmed or picked" in prompt
+
+
+def test_check_authoring_points_to_the_confirm_card_not_the_cli():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+
+    assert "**Saving:**" in prompt
+    assert "Save as draft" in prompt and "Save and publish" in prompt
+    assert "never send the user to the OpenChoreo UI or CLI for a check" in prompt
+    assert "paste in themselves" not in prompt
+
+
+def test_other_cases_keep_the_plain_read_only_rule():
+    prompt = render(
+        "prompts/perch_prompt.j2",
+        {"read_tools": [], "rca_tools_available": False, "scope": {"case_type": "build_failure"}},
+    )
+
+    assert "point them to the OpenChoreo UI or CLI" in prompt
+    assert "Tech Insights checks are the exception" not in prompt
+    assert "**Saving:**" not in prompt

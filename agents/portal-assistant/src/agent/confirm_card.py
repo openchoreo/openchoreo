@@ -41,6 +41,19 @@ _HEAD_RE = re.compile(
 # Tier names → metadata.rank, as in the scorecards plugin's TIER_LABEL.
 _TIER_RANK = {"bronze": 1, "silver": 2, "gold": 3}
 
+# A short request to save what was just drafted, and nothing else: "save
+# this", "publish it", "yes, save and publish". Anything longer ("save it but
+# rename it to …") goes to the model.
+_SAVE_REQUEST_RE = re.compile(
+    r"(?:(?:yes|ok|okay|sure|great|perfect|looks good)[,.!]?\s+)?(?:please\s+)?"
+    r"(?:go ahead and\s+)?(?:save|apply|publish|unpublish|update)"
+    r"(?:\s+(?:it|this|that|the (?:check|change|changes|rule|edit)))?"
+    r"(?:\s+(?:as (?:a )?draft|and publish(?: it)?|now|please))*[.!]*",
+    re.IGNORECASE,
+)
+
+SAVE_REQUEST_REPLY = "Here's the change, ready to save — pick an option on the card below."
+
 
 def _edited_rule(message: str) -> Any | None:
     """The conditions of the edited rule in the reply, or None."""
@@ -119,6 +132,32 @@ async def build_confirmation(
     if scope.get("check_id"):
         return await _edit_card(message, scope, rule, user_sub, backstage_token)
     return await _new_check_card(message, scope, rule, user_sub, backstage_token)
+
+
+async def card_for_save_request(
+    messages: list[dict[str, str]],
+    scope: dict[str, Any] | None,
+    *,
+    user_sub: str,
+    backstage_token: str | None,
+) -> dict[str, Any] | None:
+    """The confirm card again when the user just asks to save, or None.
+
+    Built from the previous assistant reply (the drafted check or edited
+    rule the user is answering), so "save this" gets the card without a
+    model call. None when the latest turn says more than that, or the
+    previous reply has no rule.
+    """
+    if not messages or messages[-1].get("role") != "user":
+        return None
+    if not _SAVE_REQUEST_RE.fullmatch((messages[-1].get("content") or "").strip()):
+        return None
+    previous = next((m for m in reversed(messages[:-1]) if m.get("role") == "assistant"), None)
+    if previous is None:
+        return None
+    return await build_confirmation(
+        previous.get("content") or "", scope, user_sub=user_sub, backstage_token=backstage_token,
+    )
 
 
 async def _new_check_card(
