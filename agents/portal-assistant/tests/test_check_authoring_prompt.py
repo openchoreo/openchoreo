@@ -100,11 +100,13 @@ def test_editing_without_current_rule_falls_back_to_get_check():
     assert "call `get_check` once with id `abc-123`" in prompt
 
 
-def test_editing_step1_options_follow_pass_fail_rules():
-    """Step 1 options must be real alternatives described as pass/fail,
-    with a number example (inclusive vs. exclusive) next to the visibility one."""
+def test_editing_step1_options_are_real_alternatives():
+    """Step 1 options must be real alternatives, with a number example
+    (inclusive vs. exclusive). Which values pass or fail is added by code,
+    so the model is told not to write its own."""
     prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
-    assert "**A rule describes when the check PASSES**" in prompt
+    assert "The server reads this line and adds which values pass and which fail" in prompt
+    assert "**A rule describes when the check PASSES**" not in prompt
     assert 'Never offer "keep the current rule"' in prompt
     assert "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 days or less" in prompt
     assert "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — less than 60 days" in prompt
@@ -253,3 +255,31 @@ def test_edits_validate_the_edited_rule_but_not_the_step1_question():
     assert "validate the edited rule first" in prompt
     assert "Don't validate the Step 1 confirmation question" in prompt
     assert "Did `validate_check` return `valid: true` for the rule I show" in prompt
+
+
+# ── P1: what validation and code now cover is not repeated in the prompt ─
+
+
+def test_no_common_mistakes_list_and_a_short_grammar():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+
+    assert "### Common mistakes to avoid" not in prompt
+    assert "`validate_check` reports any shape, operator or fact problem with its path" in prompt
+    # The one rule the validator can't catch stays.
+    assert "never `notEqual` leaves stacked under `all`" in prompt
+
+
+def test_one_worked_example_with_retriever_lines_only_when_forwarded():
+    with_retrievers = _render(available_fact_retrievers=_RETRIEVERS)
+    without = _render()
+
+    for prompt in (with_retrievers, without):
+        assert prompt.count('User: "Make sure the repository isn\'t archived."') == 1
+    assert "Suggested Maturity Tier: Bronze" in with_retrievers
+    assert "Suggested Maturity Tier: Bronze" not in without
+
+
+def test_no_own_pass_fail_rules_for_step1():
+    prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
+
+    assert "Say what happens at exactly N" not in prompt

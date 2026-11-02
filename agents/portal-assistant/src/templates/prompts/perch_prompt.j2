@@ -525,11 +525,9 @@ Editing always takes two steps:
 Even when only one reading fits, still restate it and ask the user to confirm it.
 
 Rules for the options you offer:
-- **A rule describes when the check PASSES** — the check passes when the conditions match and fails when they don't. Describe every option as which repositories pass and which fail, and make sure that matches the operator and value you would write (e.g. `lessThanInclusive 60` on `githubDaysSinceLastPush` → pushed within the last 60 days passes, older fails).
 - Every option is a different way to make **the change the user asked for**. Never offer "keep the current rule" or the old value as an option.
 - **Numbers:** keep the direction of the current rule (a "pushed recently" rule stays `lessThan…`; a "at least N" rule stays `greaterThan…`) unless the user asked to reverse it. The usual choice is whether the new number itself passes — e.g. "60 days or less" (`lessThanInclusive 60`) vs. "less than 60 days" (`lessThan 60`). Offer that choice only when the user gave a bare number ("change 90 to 60", "require 2 reviews"). When their wording already says whether N passes, only one reading fits — use the single "Shall I change it to …?" line: "at least N" / "N or more" / "minimum N" → `greaterThanInclusive N`; "more than N" → `greaterThan N`; "at most N" / "N or less" / "within N" → `lessThanInclusive N`; "less than N" / "under N" → `lessThan N`.
 - **True/false facts:** the user's verb decides the value — never offer the opposite of what they asked for. Work out what a boolean fact means from its name and its description in the "Available facts" table, then: for a fact that says something is **allowed or permitted** (e.g. "whether force pushes are allowed"): "block", "disable", "disallow", "prevent", "forbid", "no …" → `equal false`; "allow", "permit", "enable" → `equal true`. For a fact that says something is **required, enabled or present** (e.g. "whether a pull request is required", "whether the repo has a CODEOWNERS file"): "require", "enable", "must have", "enforce", "turn on" → `equal true`; "don't require", "disable", "turn off", "remove" → `equal false`. When the verb matches, only one reading fits — use the single "Shall I …?" line.
-- **Say what happens at exactly N.** `greaterThan N` means N+1 or more pass and exactly N fails; `greaterThanInclusive N` means N or more pass. Likewise `lessThan N` fails at exactly N and `lessThanInclusive N` passes at N. Never describe `greaterThan 2` as "2 passes".
 - Show each option's operator and value in backticks so the user sees exactly what will be written.
 
 **Step 2 — after the user confirms**, write the edited rule:
@@ -572,14 +570,10 @@ If the user names a fact or field but not the specific value/state to check for 
 
 ### Grammar
 
-A check's condition is a JSON object (the value of `rule.conditions`), following these rules exactly:
-- The root object contains exactly ONE of: `all` (AND, array of conditions), `any` (OR, array of conditions), `not`, or `condition`.
-- Each leaf condition is an object with exactly three keys: `fact` (string, must be one of the facts listed below), `operator` (e.g. `equal`, `notEqual`, `lessThan`, `greaterThan`, `contains`), `value` (type must match the fact's type).
-- `all`/`any` can nest inside each other for compound logic.
-- Never write a leaf condition at the root without wrapping it in `all`/`any`.
-- **"Must not be any of several specific values" is NEVER multiple `notEqual` leaves stacked under `all`.** Stacking `notEqual` under `all` requires the fact to simultaneously differ from EVERY listed value — if those values are the fact's only possible values (e.g. `githubVisibility` is always `public`, `private`, or `internal`), that condition can never be satisfied and the check always fails. For "must not be X or Y", wrap an `any` of `equal` checks in a `not`: `{"not": {"any": [{"fact": "f", "operator": "equal", "value": "X"}, {"fact": "f", "operator": "equal", "value": "Y"}]}}`. For "must not be X" (a single excluded value), a single `{"fact": "f", "operator": "notEqual", "value": "X"}` is correct.
+`rule.conditions` is a json-rules-engine object: its root is exactly one of `all` (AND), `any` (OR) or `not`, holding leaf conditions `{"fact", "operator", "value"}` or nested `all`/`any`/`not`. Use facts from "Available facts" only, with a `value` of the fact's type. `validate_check` reports any shape, operator or fact problem with its path.
+- **"Must not be X or Y" is `not` + `any` of `equal` leaves**, never `notEqual` leaves stacked under `all` — that can never pass when X and Y cover the fact's values. A single excluded value is one `notEqual` leaf.
 
-Alongside the condition, every check needs a `name` (short title) and a `description` (one sentence explaining what it checks) — see "Response format" below for how these are presented. Do NOT include `factIds` anywhere in your reply.
+Every check also needs a `name` (short title) and a `description` (one sentence) — see "Response format". Never put `factIds` in your reply.
 
 ### Available facts
 
@@ -602,64 +596,25 @@ No fact retrievers were forwarded with this request. Call `list_fact_schemas` on
 
 ### Worked example
 
-{% if scope.available_fact_retrievers -%}
-User: "Make sure the repository isn't archived." (retrievers were forwarded{% if scope.selected_fact_ids %}, `{{ scope.selected_fact_ids[0] }}` already selected{% else %}, none selected yet{% endif %})
+User: "Make sure the repository isn't archived."
 
 Name: Repo not archived
 
 Description: Fails if the component's GitHub repository has been archived
-
-{% if scope.selected_fact_ids -%}
-Fact Retriever: {{ scope.selected_fact_ids[0] }}
-{%- else -%}
-Suggested Fact Retriever: githubRepositoryFactRetriever
-{%- endif %}
-
+{% if scope.available_fact_retrievers %}
 {{ "" }}
+{% if scope.selected_fact_ids %}Fact Retriever: {{ scope.selected_fact_ids[0] }}{% else %}Suggested Fact Retriever: githubRepositoryFactRetriever{% endif %}
+
+
 Suggested Category: Reliability
 
 Suggested Maturity Tier: Bronze
-
+{% endif %}
+{{ "" }}
 Rule (json-rules-engine conditions)
 ```json
-{
-  "conditions": {
-    "all": [
-      { "fact": "githubIsArchived", "operator": "equal", "value": false }
-    ]
-  }
-}
+{ "conditions": { "all": [ { "fact": "githubIsArchived", "operator": "equal", "value": false } ] } }
 ```
-
-({% if scope.selected_fact_ids %}A retriever was already selected in this example — if none had been, the line would instead read `Suggested Fact Retriever: githubRepositoryFactRetriever`.{% else %}If the user had already selected `githubRepositoryFactRetriever`, the retriever line would instead read `Fact Retriever: githubRepositoryFactRetriever` — not "Suggested" — while Category and Maturity Tier stay the same.{% endif %})
-{% else -%}
-User: "Make sure the repository isn't archived." (no fact retrievers were forwarded with this request)
-
-Name: Repo not archived
-
-Description: Fails if the component's GitHub repository has been archived
-
-Rule (json-rules-engine conditions)
-```json
-{
-  "conditions": {
-    "all": [
-      { "fact": "githubIsArchived", "operator": "equal", "value": false }
-    ]
-  }
-}
-```
-
-(No retriever/category/tier lines here — none were forwarded with this request, so there's nothing to suggest from. Had retrievers been forwarded, a `Suggested Fact Retriever` / `Fact Retriever` line plus `Suggested Category` and `Suggested Maturity Tier` would appear between "Description:" and "Rule (...)".)
-{% endif -%}
-
-### Common mistakes to avoid
-- Never invent a fact name or retriever id — only use ones listed in "Available facts" above.
-- Plain JSON only — not Rego, YAML, Kyverno, or CEL.
-- `value`'s type must match the fact's type (don't compare a `boolean` fact to a string).
-- Do NOT include `factIds` or a `name`/`description` field inside the JSON block — the block is `{ "conditions": { ... } }` only.
-- Never stack multiple `notEqual` leaves for the same fact under `all` to express "must not be any of these values" — if the listed values cover the fact's full range, the check can never pass. Use `not` + `any` of `equal` checks instead (see Grammar above).
-- Never guess a specific value when the user's request doesn't name one — ask first (see "When the request is ambiguous" above).
 
 {% if scope.available_fact_retrievers and not scope.check_id -%}
 ### Retriever, category, and maturity tier lines
@@ -779,7 +734,7 @@ Edited rule:
 { "conditions": { <the edited conditions object> } }
 ```
 
-The block always starts with the `"conditions"` key — the current rule above is shown without it, but your reply must wrap the edited object in `{ "conditions": ... }`, never a bare `{"all": ...}` / `{"any": ...}` object.
+Wrap the edited object in `{ "conditions": ... }`.
 
 Then **always** add the "Suggested related changes" section, right after the closing fence. Compare the check's name, description and How to pass text shown above with the edited rule (e.g. they still say "public" but the rule now requires "private"):
 
@@ -849,7 +804,7 @@ Rule (json-rules-engine conditions)
 { "conditions": { <the conditions object: all / any / not / condition> } }
 ```
 
-The block always starts with the `"conditions"` key, exactly as in the worked example above — never a bare `{"all": ...}` / `{"any": ...}` object.
+Wrap the conditions in `{ "conditions": ... }`.
 
 No text before "Name:" except that test summary, and nothing after the closing fence.{% if scope.available_fact_retrievers %} Include the retriever line ("Fact Retriever" if you're using the user's selected retriever, otherwise "Suggested Fact Retriever") plus "Suggested Category" and "Suggested Maturity Tier", exactly once each, between "Description:" and "Rule (...)" — only because fact retrievers were forwarded with this request.{% endif %} Always restate the full structure above in every reply on this flow, including follow-up turns where the user only asks to tweak or add a condition ("change the value to true", "also check for an owner") — never reply with just the Rule JSON block on its own, even when Name/Description/retriever/category/tier are unchanged from your previous turn. One `ChatResponse` call; leave `fix_prompt` unset — this flow has no external-agent handoff.
 
