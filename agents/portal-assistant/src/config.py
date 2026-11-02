@@ -60,6 +60,10 @@ class Settings(CommonSettings):
     # Sent only to the backstage MCP server — never the user's OpenChoreo
     # token, which Backstage doesn't accept.
     backstage_mcp_token: str = ""
+    # Signs the check changes shown on the confirm card, so the confirm
+    # endpoint saves exactly what the user saw. Set the same value on every
+    # replica; empty uses a random per-process secret (single replica only).
+    portal_assistant_action_secret: str = ""
 
     @property
     def openchoreo_mcp_url(self) -> str:
