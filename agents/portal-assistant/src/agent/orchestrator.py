@@ -30,6 +30,7 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
 from src.agent.builder import _build_agent, _current_rule_summary
+from src.agent.confirm_card import build_confirmation
 from src.agent.edit_suggestions import complete_suggestions
 from src.agent.step1_outcomes import annotate_proposals
 from src.agent.recovery import recover_with_fallback
@@ -244,6 +245,15 @@ async def stream_chat(
             # Step 1 of an edit: exact pass/fail per proposal, and no
             # "keep the current rule" choice. No-op for every other reply.
             message = annotate_proposals(message, scope)
+
+            # Step 2 of an edit: the change as a confirm card, built by code
+            # from the final message and saved only on the user's click.
+            # Sent before ``done``; None for every other reply.
+            confirmation = await build_confirmation(
+                message, scope, user_sub=user_sub, backstage_token=backstage_token,
+            )
+            if confirmation:
+                yield _emit_event(confirmation)
 
             done_payload: dict[str, Any] = {
                 "type": "done",

@@ -1,0 +1,286 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Tests for the confirm card built after an edit's Step 2."""
+
+import json
+
+import pytest
+from langchain_core.messages import ToolMessage
+
+from src.agent import confirm_card, orchestrator, pending_actions
+from src.agent.confirm_card import build_confirmation
+from src.agent.pending_actions import consume
+from src.agent.stream_events import emit
+from src.clients import mcp as mcp_module
+from src.clients.mcp import BackstageToolError, call_backstage_tool
+
+_SAVED_RULE = {
+    "all": [
+        {"fact": "githubDefaultBranchProtected", "operator": "equal", "value": True},
+        {"fact": "githubRequiresPullRequest", "operator": "equal", "value": True},
+    ]
+}
+_NEW_RULE = {
+    "all": [
+        {"fact": "githubDefaultBranchProtected", "operator": "equal", "value": True},
+        {"fact": "githubRequiredApprovals", "operator": "greaterThanInclusive", "value": 2},
+    ]
+}
+_SCOPE = {
+    "case_type": "check_authoring",
+    "check_id": "c1",
+    "check_name": "Default branch protection with pull requests",
+    "check_description": "Fails if the default branch is not protected.",
+    "current_rule": json.dumps(_SAVED_RULE),
+}
+_STEP2 = (
+    "Edited rule:\n\n```json\n"
+    + json.dumps({"conditions": _NEW_RULE}, indent=2)
+    + "\n```\n\nSuggested related changes:\n"
+    "- Name: `Default branch protection with pull requests` → `Default branch protection with 2 approvals`\n"
+    "- How to pass (new): `Require 2 approving reviews on the default branch.`"
+)
+
+
+@pytest.fixture(autouse=True)
+def _backstage(monkeypatch):
+    """Fake Backstage tools; records each call."""
+    monkeypatch.setattr(pending_actions.settings, "portal_assistant_action_secret", "s")
+    pending_actions._USED.clear()
+    state = {"calls": [], "problems": [], "fail": None, "auth": None}
+
+    async def fake_tools(auth):
+        state["auth"] = auth
+        return {"get_check": object(), "validate_check": object()}
+
+    async def fake_call(_tools, name, args):
+        state["calls"].append((name, args))
+        if state["fail"] == name:
+            raise BackstageToolError("You don't have the tech-insights.dynamic-check.manage permission.")
+        if name == "get_check":
+            return {
+                "check": {
+                    "id": "c1",
+                    "name": _SCOPE["check_name"],
+                    "description": _SCOPE["check_description"],
+                    "factIds": ["githubRepositoryFactRetriever"],
+                    "status": "published",
+                    "rule": {"conditions": _SAVED_RULE},
+                }
+            }
+        return {"valid": not state["problems"], "problems": state["problems"]}
+
+    monkeypatch.setattr(confirm_card, "backstage_tools_as_user", fake_tools)
+    monkeypatch.setattr(confirm_card, "call_backstage_tool", fake_call)
+    return state
+
+
+async def _card(message=_STEP2, scope=_SCOPE, token="issued-for-user", user_sub="user-a"):
+    return await build_confirmation(message, scope, user_sub=user_sub, backstage_token=token)
+
+
+async def test_builds_a_signed_card_from_the_step2_reply(_backstage):
+    card = await _card()
+
+    assert card["kind"] == "update" and card["check_id"] == "c1"
+    assert card["status"] == "published" and card["valid"] is True
+    assert json.loads(card["current_rule"]) == _SAVED_RULE
+    assert json.loads(card["new_rule"]) == _NEW_RULE
+    assert card["text_changes"] == [
+        {
+            "field": "name",
+            "label": "Name",
+            "old": _SCOPE["check_name"],
+            "new": "Default branch protection with 2 approvals",
+        },
+        {
+            "field": "how_to_pass",
+            "label": "How to pass",
+            "old": None,
+            "new": "Require 2 approving reviews on the default branch.",
+        },
+    ]
+    # The tools ran as the user, and the card is a valid stream event.
+    assert _backstage["auth"]._token == "issued-for-user"
+    assert json.loads(emit(card))["type"] == "confirmation_required"
+
+
+async def test_the_token_carries_exactly_the_change_on_the_card():
+    card = await _card()
+
+    action = consume(card["token"], "user-a")
+
+    assert action == {
+        "kind": "update",
+        "check_id": "c1",
+        "status": "published",
+        "check": {
+            "name": _SCOPE["check_name"],
+            "description": _SCOPE["check_description"],
+            "factIds": ["githubRepositoryFactRetriever"],
+            "rule": {"conditions": json.dumps(_NEW_RULE, separators=(",", ":"))},
+        },
+        "texts": {
+            "name": "Default branch protection with 2 approvals",
+            "how_to_pass": "Require 2 approving reviews on the default branch.",
+        },
+    }
+
+
+async def test_validates_the_new_rule_with_the_saved_retrievers(_backstage):
+    await _card()
+
+    name, args = _backstage["calls"][1]
+    assert name == "validate_check"
+    assert args["factIds"] == ["githubRepositoryFactRetriever"]
+    assert json.loads(args["rule"]["conditions"]) == _NEW_RULE
+
+
+async def test_a_rule_with_problems_is_marked_invalid(_backstage):
+    _backstage["problems"] = ["No registered fact retriever provides a fact named githubRequiredApprovals."]
+
+    card = await _card()
+
+    assert card["valid"] is False
+    assert card["problems"] == _backstage["problems"]
+
+
+async def test_a_bare_rule_without_the_conditions_wrapper_works():
+    message = "Edited rule:\n\n```json\n" + json.dumps(_NEW_RULE) + "\n```"
+
+    card = await _card(message)
+
+    assert json.loads(card["new_rule"]) == _NEW_RULE
+    assert card["text_changes"] == []
+
+
+@pytest.mark.parametrize(
+    ("message", "scope", "token", "user_sub"),
+    [
+        pytest.param("Proposed rule: … Shall I change it to that?", _SCOPE, "t", "u", id="step 1"),
+        pytest.param(_STEP2, {**_SCOPE, "check_id": None}, "t", "u", id="new check"),
+        pytest.param(_STEP2, {**_SCOPE, "case_type": "build_failure"}, "t", "u", id="other case"),
+        pytest.param(_STEP2, None, "t", "u", id="no scope"),
+        pytest.param(_STEP2, _SCOPE, None, "u", id="no Backstage token"),
+        pytest.param(_STEP2, _SCOPE, "t", "", id="no user"),
+        pytest.param("```json\n{not json\n```", _SCOPE, "t", "u", id="broken json"),
+        pytest.param('```json\n{"fact":"x"}\n```', _SCOPE, "t", "u", id="not a rule"),
+    ],
+)
+async def test_no_card(_backstage, message, scope, token, user_sub):
+    assert await _card(message, scope, token, user_sub) is None
+    assert _backstage["calls"] == []
+
+
+@pytest.mark.parametrize("failing", ["get_check", "validate_check"])
+async def test_no_card_when_backstage_refuses(_backstage, failing):
+    _backstage["fail"] = failing
+
+    assert await _card() is None
+
+
+# ── call_backstage_tool ────────────────────────────────────────────────
+
+
+class _Tool:
+    def __init__(self, message):
+        self.message = message
+        self.called_with = None
+
+    async def ainvoke(self, call):
+        self.called_with = call
+        return self.message
+
+
+async def test_call_returns_the_structured_output():
+    tool = _Tool(
+        ToolMessage(
+            content=[{"type": "text", "text": '{"valid": true}'}],
+            tool_call_id="x",
+            artifact={"structured_content": {"valid": True, "problems": []}},
+        )
+    )
+
+    output = await call_backstage_tool({"validate_check": tool}, "validate_check", {"a": 1})
+
+    assert output == {"valid": True, "problems": []}
+    assert tool.called_with["args"] == {"a": 1}
+
+
+async def test_call_falls_back_to_the_text_output():
+    tool = _Tool(ToolMessage(content='{"check": {"id": "c1"}}', tool_call_id="x"))
+
+    assert await call_backstage_tool({"get_check": tool}, "get_check", {}) == {"check": {"id": "c1"}}
+
+
+async def test_call_raises_backstages_message_on_an_error():
+    tool = _Tool(
+        ToolMessage(
+            content=[{"type": "text", "text": 'No check with id "nope"; use list_checks.'}],
+            tool_call_id="x",
+            status="error",
+        )
+    )
+
+    with pytest.raises(BackstageToolError, match="use list_checks"):
+        await call_backstage_tool({"get_check": tool}, "get_check", {"id": "nope"})
+
+
+async def test_call_raises_when_the_tool_is_missing():
+    with pytest.raises(BackstageToolError, match="isn't available"):
+        await call_backstage_tool({}, "validate_check", {})
+
+
+async def test_backstage_tools_are_listed_with_the_users_token(monkeypatch):
+    seen = {}
+
+    class _FakeClient:
+        def __init__(self, auth, *, backstage_auth=None, backstage="include"):
+            seen.update(auth=auth, backstage_auth=backstage_auth, backstage=backstage)
+
+        async def get_tools(self):
+            return [type("T", (), {"name": "get_check"})()]
+
+    monkeypatch.setattr(mcp_module, "MCPClient", _FakeClient)
+    auth = object()
+
+    tools = await mcp_module.backstage_tools_as_user(auth)
+
+    assert list(tools) == ["get_check"]
+    assert seen == {"auth": auth, "backstage_auth": auth, "backstage": "only"}
+
+
+# ── the event in the chat stream ───────────────────────────────────────
+
+
+async def test_the_card_is_sent_before_done(monkeypatch):
+    async def fake_build_agent(_token, _scope, **_kwargs):
+        return object(), [], {}
+
+    async def fake_chunks(_agent, _messages, parser):
+        parser.set_message(_STEP2)
+        return
+        yield
+
+    async def keep(message, _scope):
+        return message
+
+    monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
+    monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
+    monkeypatch.setattr(orchestrator, "complete_suggestions", keep)
+
+    events = [
+        json.loads(line)
+        async for line in orchestrator.stream_chat(
+            messages=[{"role": "user", "content": "yes"}],
+            token="t",
+            user_sub="user-a",
+            scope=_SCOPE,
+            backstage_token="issued-for-user",
+        )
+    ]
+
+    kinds = [e["type"] for e in events if e["type"] != "message_chunk"]
+    assert kinds == ["confirmation_required", "done"]
+    assert events[-1]["message"] == _STEP2

@@ -3,9 +3,10 @@
 
 import asyncio
 import hashlib
+import json
 import logging
 import time
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from common.auth.bearer import BearerTokenAuth
@@ -373,6 +374,49 @@ async def _get_cached_tools(
         # doesn't see it, the gap is in the case-type filter.
         logger.debug("MCP tool names for sub_fp=%s: %s", sub_fp, names)
         return tools
+
+
+class BackstageToolError(Exception):
+    """A Backstage check tool refused a call; the message is Backstage's."""
+
+
+async def backstage_tools_as_user(backstage_auth: httpx.Auth) -> dict[str, BaseTool]:
+    """The Backstage check tools bound to the user's token, by name.
+
+    For code that calls the tools itself — building and confirming the
+    confirm card — rather than handing them to the model.
+    """
+    tools = await MCPClient(
+        auth=backstage_auth, backstage_auth=backstage_auth, backstage="only",
+    ).get_tools()
+    return {tool.name: tool for tool in tools}
+
+
+async def call_backstage_tool(
+    tools: dict[str, BaseTool], name: str, args: dict[str, Any],
+) -> dict[str, Any]:
+    """Run one Backstage check tool and return its output object.
+
+    Raises BackstageToolError with Backstage's message when the tool is
+    missing or refuses the call (permission, validation, unknown id).
+    """
+    tool = tools.get(name)
+    if tool is None:
+        raise BackstageToolError(f"The {name} tool isn't available.")
+    # Invoked as a tool call so the result is a ToolMessage: its status tells
+    # an error from a result, and the artifact holds the structured output.
+    result = await tool.ainvoke({"type": "tool_call", "id": name, "name": name, "args": args})
+    content = result.content
+    text = content if isinstance(content, str) else "".join(
+        block.get("text", "") for block in content if isinstance(block, dict)
+    )
+    if getattr(result, "status", "success") == "error":
+        raise BackstageToolError(text or f"{name} failed.")
+    artifact = getattr(result, "artifact", None) or {}
+    output = artifact.get("structured_content")
+    if output is None:
+        output = json.loads(text)
+    return output
 
 
 async def invalidate_tools_cache(user_sub: str | None = None) -> None:

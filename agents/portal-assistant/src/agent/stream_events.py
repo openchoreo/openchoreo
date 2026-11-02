@@ -89,6 +89,38 @@ class DoneEvent(_StreamEventBase):
     fix_prompt: str | None = None
 
 
+class CheckTextChange(_StreamEventBase):
+    """A suggested change to one text field of the check."""
+
+    field: Literal["name", "description", "how_to_pass"]
+    label: str
+    old: str | None = None
+    new: str
+
+
+class ConfirmationRequiredEvent(_StreamEventBase):
+    """A check change ready to save, sent before ``done`` on a
+    check_authoring edit's Step 2. The drawer shows it as a confirm card;
+    nothing is saved until the user picks a button there, which sends
+    ``token`` back to the confirm endpoint. ``token`` is signed, so the
+    saved change is exactly the one described here.
+
+    ``valid`` and ``problems`` come from Backstage's validator; a card with
+    problems shows them and offers no save buttons."""
+
+    type: Literal["confirmation_required"] = "confirmation_required"
+    token: str
+    kind: Literal["update"]
+    check_id: str
+    check_name: str
+    status: Literal["draft", "published"]
+    current_rule: str
+    new_rule: str
+    text_changes: list[CheckTextChange] = []
+    valid: bool
+    problems: list[str] = []
+
+
 class ErrorEvent(_StreamEventBase):
     """Terminal event for a failed turn. ``message`` is human-readable;
     the request id is embedded for support-handoff."""
@@ -100,7 +132,7 @@ class ErrorEvent(_StreamEventBase):
 # Union the frontend / consumers can branch on. Discriminator is `type`
 # so pydantic generates an O(1) dispatch.
 StreamEvent = Annotated[
-    Union[MessageChunkEvent, ToolCallEvent, DoneEvent, ErrorEvent],
+    Union[MessageChunkEvent, ToolCallEvent, DoneEvent, ConfirmationRequiredEvent, ErrorEvent],
     Field(discriminator="type"),
 ]
 
