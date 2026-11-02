@@ -159,7 +159,7 @@ async def test_a_bare_rule_without_the_conditions_wrapper_works():
     ("message", "scope", "token", "user_sub"),
     [
         pytest.param("Proposed rule: … Shall I change it to that?", _SCOPE, "t", "u", id="step 1"),
-        pytest.param(_STEP2, {**_SCOPE, "check_id": None}, "t", "u", id="new check"),
+        pytest.param(_STEP2, {**_SCOPE, "check_id": None}, "t", "u", id="new check without a name"),
         pytest.param(_STEP2, {**_SCOPE, "case_type": "build_failure"}, "t", "u", id="other case"),
         pytest.param(_STEP2, None, "t", "u", id="no scope"),
         pytest.param(_STEP2, _SCOPE, None, "u", id="no Backstage token"),
@@ -178,6 +178,101 @@ async def test_no_card_when_backstage_refuses(_backstage, failing):
     _backstage["fail"] = failing
 
     assert await _card() is None
+
+
+# ── a new check ────────────────────────────────────────────────────────
+
+_NEW_SCOPE = {"case_type": "check_authoring", "available_fact_retrievers": [{"id": "githubRepositoryFactRetriever"}]}
+_ARCHIVED = {"all": [{"fact": "githubIsArchived", "operator": "equal", "value": False}]}
+_NEW_REPLY = (
+    "Name: Repo not archived\n\n"
+    "Description: Fails if the component's GitHub repository has been archived\n\n"
+    "Suggested Fact Retriever: githubRepositoryFactRetriever\n\n"
+    "Suggested Category: Reliability\n\n"
+    "Suggested Maturity Tier: Bronze\n\n"
+    "Rule (json-rules-engine conditions)\n```json\n"
+    + json.dumps({"conditions": _ARCHIVED}, indent=2)
+    + "\n```"
+)
+
+
+async def test_builds_a_signed_card_for_a_new_check(_backstage):
+    card = await _card(_NEW_REPLY, _NEW_SCOPE)
+
+    assert card["kind"] == "create" and card["valid"] is True
+    assert card["check_name"] == "Repo not archived"
+    assert card["description"] == "Fails if the component's GitHub repository has been archived"
+    assert card["fact_ids"] == ["githubRepositoryFactRetriever"]
+    assert (card["category"], card["tier"]) == ("Reliability", "Bronze")
+    assert json.loads(card["new_rule"]) == _ARCHIVED
+    assert "check_id" not in card and "status" not in card
+    assert json.loads(emit(card))["kind"] == "create"
+    # Only validated: nothing to read for a check that doesn't exist yet.
+    assert [name for name, _ in _backstage["calls"]] == ["validate_check"]
+
+
+async def test_the_new_check_token_carries_the_check_and_its_metadata():
+    card = await _card(_NEW_REPLY, _NEW_SCOPE)
+
+    assert consume(card["token"], "user-a") == {
+        "kind": "create",
+        "check": {
+            "name": "Repo not archived",
+            "description": "Fails if the component's GitHub repository has been archived",
+            "factIds": ["githubRepositoryFactRetriever"],
+            "rule": {"conditions": json.dumps(_ARCHIVED, separators=(",", ":"))},
+        },
+        "metadata": {"category": "Reliability", "rank": 1},
+    }
+
+
+async def test_bold_labels_and_a_selected_retriever_are_read():
+    reply = (
+        "**Name:** Repo not archived\n\n**Description:** Fails if archived\n\n"
+        "**Fact Retriever:** `githubRepositoryFactRetriever`\n\n"
+        "**Suggested Category:** Reliability\n\n**Suggested Maturity Tier:** Gold\n\n"
+        "```json\n" + json.dumps({"conditions": _ARCHIVED}) + "\n```"
+    )
+
+    card = await _card(reply, {**_NEW_SCOPE, "selected_fact_ids": ["githubRepositoryFactRetriever"]})
+
+    assert card["fact_ids"] == ["githubRepositoryFactRetriever"]
+    assert card["tier"] == "Gold"
+    assert consume(card["token"], "user-a")["metadata"] == {"category": "Reliability", "rank": 3}
+
+
+async def test_the_selected_retriever_fills_in_when_none_is_suggested():
+    reply = _NEW_REPLY.replace(
+        "Suggested Fact Retriever: githubRepositoryFactRetriever",
+        "Suggested Fact Retriever: No relevant fact retriever available.",
+    )
+
+    card = await _card(reply, {**_NEW_SCOPE, "selected_fact_ids": ["githubRepositoryFactRetriever"]})
+
+    assert card["fact_ids"] == ["githubRepositoryFactRetriever"]
+
+
+async def test_an_unknown_tier_is_left_out():
+    card = await _card(_NEW_REPLY.replace("Bronze", "Platinum"), _NEW_SCOPE)
+
+    assert card["tier"] is None
+    assert consume(card["token"], "user-a")["metadata"] == {"category": "Reliability"}
+
+
+async def test_no_new_check_card_without_a_retriever(_backstage):
+    reply = _NEW_REPLY.replace(
+        "Suggested Fact Retriever: githubRepositoryFactRetriever",
+        "Suggested Fact Retriever: No relevant fact retriever available.",
+    )
+
+    assert await _card(reply, _NEW_SCOPE) is None
+    assert _backstage["calls"] == []
+
+
+async def test_no_new_check_card_when_validation_is_refused(_backstage):
+    _backstage["fail"] = "validate_check"
+
+    assert await _card(_NEW_REPLY, _NEW_SCOPE) is None
 
 
 # ── call_backstage_tool ────────────────────────────────────────────────

@@ -99,24 +99,32 @@ class CheckTextChange(_StreamEventBase):
 
 
 class ConfirmationRequiredEvent(_StreamEventBase):
-    """A check change ready to save, sent before ``done`` on a
-    check_authoring edit's Step 2. The drawer shows it as a confirm card;
-    nothing is saved until the user picks a button there, which sends
-    ``token`` back to the confirm endpoint. ``token`` is signed, so the
-    saved change is exactly the one described here.
+    """A check change ready to save, sent before ``done`` in check_authoring:
+    an edit's Step 2 (``kind="update"``) or a drafted new check
+    (``kind="create"``). The drawer shows it as a confirm card; nothing is
+    saved until the user picks a button there, which sends ``token`` back to
+    the confirm endpoint. ``token`` is signed, so the saved change is
+    exactly the one described here.
 
-    ``valid`` and ``problems`` come from Backstage's validator; a card with
-    problems shows them and offers no save buttons."""
+    Edits carry ``check_id``, ``status``, ``current_rule`` and
+    ``text_changes``; new checks carry ``description``, ``fact_ids``,
+    ``category`` and ``tier``. ``valid`` and ``problems`` come from
+    Backstage's validator; a card with problems shows them and offers no
+    save buttons."""
 
     type: Literal["confirmation_required"] = "confirmation_required"
     token: str
-    kind: Literal["update"]
-    check_id: str
+    kind: Literal["update", "create"]
+    check_id: str | None = None
     check_name: str
-    status: Literal["draft", "published"]
-    current_rule: str
+    status: Literal["draft", "published"] | None = None
+    current_rule: str | None = None
     new_rule: str
     text_changes: list[CheckTextChange] = []
+    description: str | None = None
+    fact_ids: list[str] = []
+    category: str | None = None
+    tier: str | None = None
     valid: bool
     problems: list[str] = []
 

@@ -1,14 +1,15 @@
 # Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""The confirm card for a check_authoring edit.
+"""The confirm card for a check_authoring reply.
 
-After Step 2 the reply holds everything a save needs: the edited rule and
-the suggested Name / Description / How to pass. ``build_confirmation``
-reads them from the final message — code, not the model, decides what the
-card offers — reads the saved check and validates the new rule through
-Backstage as the signed-in user, and signs the change so the confirm
-endpoint saves exactly what the card showed.
+The reply holds everything a save needs. For an edit's Step 2: the edited
+rule and the suggested Name / Description / How to pass. For a new check:
+Name, Description, the retriever, category and tier, and the rule.
+``build_confirmation`` reads them from the final message — code, not the
+model, decides what the card offers — validates the rule through Backstage
+as the signed-in user, and signs the change so the confirm endpoint saves
+exactly what the card showed.
 
 Any failure means no card: the reply still arrives, and the user can copy
 the rule into the form as before.
@@ -18,10 +19,11 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from common.auth.bearer import BearerTokenAuth
-from src.agent.edit_suggestions import _RULE_FENCE_RE, _parse_suggestions, _unwrap
+from src.agent.edit_suggestions import _RULE_FENCE_RE, _clean, _parse_suggestions, _unwrap
 from src.agent.pending_actions import sign
 from src.clients.mcp import backstage_tools_as_user, call_backstage_tool
 
@@ -29,6 +31,15 @@ logger = logging.getLogger(__name__)
 
 # Suggestion label → (action / event field name).
 _TEXT_FIELDS = {"Name": "name", "Description": "description", "How to pass": "how_to_pass"}
+
+# The labelled lines before the rule in a new-check reply.
+_HEAD_RE = re.compile(
+    r"^[ \t]*\**(Name|Description|(?:Suggested )?Fact Retriever|Suggested Category"
+    r"|Suggested Maturity Tier)\**[ \t]*:[ \t]*\**[ \t]*(.+?)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+# Tier names → metadata.rank, as in the scorecards plugin's TIER_LABEL.
+_TIER_RANK = {"bronze": 1, "silver": 2, "gold": 3}
 
 
 def _edited_rule(message: str) -> Any | None:
@@ -64,6 +75,28 @@ def _text_changes(message: str, scope: dict[str, Any]) -> list[dict[str, Any]]:
     return changes
 
 
+def _new_check_fields(message: str, scope: dict[str, Any]) -> dict[str, Any] | None:
+    """Name, description, retriever, category and tier of a drafted check."""
+    fence = _RULE_FENCE_RE.search(message)
+    head = message[: fence.start()] if fence else message
+    lines = {m.group(1).lower(): _clean(m.group(2)) for m in _HEAD_RE.finditer(head)}
+    name = lines.get("name")
+    retriever = lines.get("fact retriever") or lines.get("suggested fact retriever")
+    if not retriever or retriever.lower().startswith("no relevant"):
+        selected = scope.get("selected_fact_ids") or []
+        retriever = selected[0] if selected else None
+    if not name or not retriever:
+        return None
+    tier = (lines.get("suggested maturity tier") or "").capitalize()
+    return {
+        "name": name,
+        "description": lines.get("description") or "",
+        "fact_ids": [retriever],
+        "category": lines.get("suggested category") or None,
+        "tier": tier if tier.lower() in _TIER_RANK else None,
+    }
+
+
 async def build_confirmation(
     message: str,
     scope: dict[str, Any] | None,
@@ -71,20 +104,86 @@ async def build_confirmation(
     user_sub: str,
     backstage_token: str | None,
 ) -> dict[str, Any] | None:
-    """A ``confirmation_required`` event for an edit's Step 2 reply, or None.
+    """A ``confirmation_required`` event for the reply, or None.
 
-    Only for check_authoring edits with the user's Backstage token and an
-    edited rule in the reply.
+    Only in check_authoring, with the user's Backstage token and a rule in
+    the reply: an edit's Step 2, or a drafted new check.
     """
     if not scope or scope.get("case_type") != "check_authoring":
         return None
-    check_id = scope.get("check_id")
-    if not check_id or not backstage_token or not user_sub:
+    if not backstage_token or not user_sub:
         return None
     rule = _edited_rule(message)
     if rule is None:
         return None
+    if scope.get("check_id"):
+        return await _edit_card(message, scope, rule, user_sub, backstage_token)
+    return await _new_check_card(message, scope, rule, user_sub, backstage_token)
 
+
+async def _new_check_card(
+    message: str,
+    scope: dict[str, Any],
+    rule: Any,
+    user_sub: str,
+    backstage_token: str,
+) -> dict[str, Any] | None:
+    fields = _new_check_fields(message, scope)
+    if fields is None:
+        logger.info("No confirm card for the new check: no name or fact retriever in the reply")
+        return None
+    conditions = json.dumps(rule, separators=(",", ":"))
+    try:
+        tools = await backstage_tools_as_user(BearerTokenAuth(backstage_token))
+        validation = await call_backstage_tool(
+            tools,
+            "validate_check",
+            {"factIds": fields["fact_ids"], "rule": {"conditions": conditions}},
+        )
+    except Exception as exc:  # noqa: BLE001 — no card; the reply still arrives
+        logger.warning("No confirm card for the new check: %s", exc)
+        return None
+
+    metadata: dict[str, Any] = {}
+    if fields["category"]:
+        metadata["category"] = fields["category"]
+    if fields["tier"]:
+        metadata["rank"] = _TIER_RANK[fields["tier"].lower()]
+    action = {
+        "kind": "create",
+        # create_check's input; category and tier go to the check's metadata.
+        "check": {
+            "name": fields["name"],
+            "description": fields["description"],
+            "factIds": fields["fact_ids"],
+            "rule": {"conditions": conditions},
+        },
+        "metadata": metadata,
+    }
+    logger.info("Confirm card for a new check: valid=%s", validation["valid"])
+    return {
+        "type": "confirmation_required",
+        "token": sign(action, user_sub),
+        "kind": "create",
+        "check_name": fields["name"],
+        "description": fields["description"],
+        "fact_ids": fields["fact_ids"],
+        "category": fields["category"],
+        "tier": fields["tier"],
+        "new_rule": json.dumps(rule, indent=2),
+        "valid": validation["valid"],
+        "problems": validation["problems"],
+    }
+
+
+async def _edit_card(
+    message: str,
+    scope: dict[str, Any],
+    rule: Any,
+    user_sub: str,
+    backstage_token: str,
+) -> dict[str, Any] | None:
+    check_id = scope["check_id"]
     try:
         tools = await backstage_tools_as_user(BearerTokenAuth(backstage_token))
         saved = (await call_backstage_tool(tools, "get_check", {"id": check_id}))["check"]
