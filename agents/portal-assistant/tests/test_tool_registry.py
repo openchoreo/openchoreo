@@ -88,6 +88,10 @@ def test_backstage_check_tools_classification():
     assert is_mutating(_FakeTool(name="create_check"))
     assert is_mutating(_FakeTool(name="update_check"))
     assert is_mutating(_FakeTool(name="delete_check"))
+    # Saved only by the confirm endpoint after the user's click, never by
+    # the model: they must stay classified as writes.
+    assert is_mutating(_FakeTool(name="publish_check"))
+    assert is_mutating(_FakeTool(name="unpublish_check"))
 
 
 def test_unknown_name_with_write_keyword_in_description():

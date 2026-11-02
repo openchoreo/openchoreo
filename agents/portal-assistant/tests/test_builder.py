@@ -6,6 +6,8 @@ import contextlib
 import json
 from dataclasses import dataclass
 
+import pytest
+
 from src.agent.builder import (
     _current_rule_summary,
     _filter_tools_for_case,
@@ -60,6 +62,34 @@ async def test_other_cases_keep_the_read_only_backstage_token(monkeypatch):
 
 async def test_no_user_token_keeps_the_read_only_backstage_token(monkeypatch):
     assert await _backstage_auth_for(monkeypatch, "check_authoring", None) is None
+
+
+_CHECK_WRITE_TOOLS = ("create_check", "update_check", "publish_check", "unpublish_check")
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        pytest.param({"case_type": "check_authoring"}, id="new check"),
+        pytest.param(
+            {"case_type": "check_authoring", "check_id": "c1", "current_rule": "{}"},
+            id="edit",
+        ),
+        pytest.param({"case_type": "check_authoring", "check_id": "c1"}, id="edit without rule"),
+    ],
+)
+def test_check_writes_never_reach_the_model(scope):
+    """Saving is the user's click on the confirm card, run by code. The model
+    gets no write tool in check authoring, whoever the tools are bound to:
+    the filters below don't look at the token at all."""
+    tools = [
+        _FakeTool(name=n)
+        for n in (*_CHECK_WRITE_TOOLS, "validate_check", "dry_run_check", "get_check", "list_checks")
+    ]
+
+    kept = _narrow_tools_for_edit(_filter_tools_for_case(tools, scope["case_type"]), scope)
+
+    assert not {t.name for t in kept} & {*_CHECK_WRITE_TOOLS, "validate_check"}
 
 
 def test_check_authoring_keeps_only_backstage_read_tools():
