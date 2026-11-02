@@ -198,3 +198,81 @@ async def test_tools_needed_without_a_test_stay_available():
 async def test_check_text_in_the_stamp_does_not_count_as_a_test_request():
     stamped = "<check-context>\nEditing check \"Tests required\"\n</check-context>\nallow internal repos too"
     assert await _tools_for(DryRunStopMiddleware(), stamped) == []
+
+
+# ── validate_check: valid → reply, invalid → retry up to 3, can't → stop ─
+
+
+def _validation(valid, problems=()):
+    return _tool_message({"valid": valid, "problems": list(problems)})
+
+
+async def _tools_now(mw, user_text, tools=("validate_check", "dry_run_check")):
+    seen = {}
+
+    async def handler(request):
+        seen["tools"] = request.tools
+        return "response"
+
+    request = _ModelRequest(tools=list(tools), messages=[HumanMessage(user_text)])
+    await mw.awrap_model_call(request, handler)
+    return seen["tools"]
+
+
+async def test_a_valid_rule_ends_the_tool_loop():
+    mw = DryRunStopMiddleware(frozenset({"validate_check"}))
+    assert await _tools_now(mw, "allow internal repos too") == ["validate_check"]
+
+    await _call_tool(mw, "validate_check", _validation(True))
+
+    assert await _tools_now(mw, "allow internal repos too") == []
+
+
+async def test_a_valid_rule_keeps_the_dry_run_when_a_test_was_asked_for():
+    mw = DryRunStopMiddleware(frozenset({"validate_check"}))
+
+    await _call_tool(mw, "validate_check", _validation(True))
+
+    assert await _tools_now(mw, "test it on order-api") == ["dry_run_check"]
+
+
+async def test_invalid_results_allow_up_to_three_attempts():
+    mw = DryRunStopMiddleware(frozenset({"validate_check"}))
+    problem = ["Unknown operator: equals (at /conditions/all/0/operator)"]
+
+    for _ in range(2):
+        await _call_tool(mw, "validate_check", _validation(False, problem))
+        assert await _tools_now(mw, "allow internal repos too") == ["validate_check"]
+
+    await _call_tool(mw, "validate_check", _validation(False, problem))
+
+    # Out of attempts: the model shows its last rule with the problems.
+    assert await _tools_now(mw, "allow internal repos too") == []
+    assert await _tools_now(mw, "test it on order-api") == ["dry_run_check"]
+
+
+async def test_fixing_the_rule_after_problems_ends_the_loop():
+    mw = DryRunStopMiddleware(frozenset({"validate_check"}))
+
+    await _call_tool(mw, "validate_check", _validation(False, ["Fact x isn't selected"]))
+    await _call_tool(mw, "validate_check", _validation(True))
+
+    assert await _tools_now(mw, "allow internal repos too") == []
+
+
+async def test_a_fixable_input_error_counts_as_an_attempt():
+    mw = DryRunStopMiddleware(frozenset({"validate_check"}))
+
+    await _call_tool(mw, "validate_check", _error("InputError: rule.conditions is not valid JSON"))
+
+    assert await _tools_now(mw, "allow internal repos too") == ["validate_check"]
+
+
+async def test_no_retries_when_validation_is_not_allowed():
+    mw = DryRunStopMiddleware(frozenset({"validate_check"}))
+
+    await _call_tool(
+        mw, "validate_check", _error("NotAllowedError: You don't have the manage permission."),
+    )
+
+    assert await _tools_now(mw, "allow internal repos too") == []

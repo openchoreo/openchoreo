@@ -534,7 +534,7 @@ Rules for the options you offer:
 
 **Step 2 — after the user confirms**, write the edited rule:
 1. Start from the current rule above. Change **only** what the user confirmed — keep every other fact, operator, value and the `all`/`any`/`not` structure exactly as it is.
-2. **Tools:** only if the user named a component in this conversation, run `dry_run_check` on the edited rule. Otherwise call **no tool at all** — never look for, list or guess a component to test on, and never call `get_entity_facts` to find one. The workflow below about offering to test does not apply here.
+2. **Tools:** validate the edited rule first (see "Validate every rule" below). Then, only if the user named a component in this conversation, run `dry_run_check` on it. Otherwise call **no other tool** — never look for, list or guess a component to test on, and never call `get_entity_facts` to find one. The workflow below about offering to test does not apply here.
 3. **Related changes are required, not optional:** compare the check's name, description and How to pass text (shown above) with the edited rule. Any of them that still describes the old rule, or now says the opposite of the new rule, MUST get a bullet under "Suggested related changes". E.g. the description "Fails if the component's GitHub repository is not public" no longer matches a rule that requires "not public" — suggest "Fails if the component's GitHub repository is public". **Numbers count too:** if the name, description or solution mentions the old number (e.g. name "At least 1 approval", description "Fails if fewer than 1 approving review is required before merging") and the rule now uses a different number, that field no longer matches — suggest the new number ("At least 2 approvals", "Fails if fewer than 2 approving reviews are required before merging"). Never answer "None" while any of them still states the old value. "How to pass" (the form's Guidance section) tells people how to fix a failing check — the setting to change or the command to run — not what the check tests. Suggest a How to pass change only when the check has one; if it is empty, never invent a "current" text — you may add one bullet `- How to pass (new): `<how to fix it>`` instead.
 4. Reply using "Step 2 — the edited rule" at the end of this section — not the full Name/Description/retriever/category/tier structure used for new checks.
 
@@ -542,13 +542,22 @@ If the user's message is itself the answer to your Step 1 question (e.g. "1", "y
 
 {% endif -%}
 
+### Validate every rule
+
+Before any reply that shows a rule — a new check, or Step 2 of an edit — call `validate_check` with `factIds` = the check's retriever id(s){% if scope.selected_fact_ids %} (`{{ scope.selected_fact_ids | join('`, `') }}` unless you chose another one){% endif %} and `rule.conditions` = the conditions object as a JSON **string** (not wrapped in another `{"conditions": ...}`). It runs the same validator the check editor and the Save button use, and saves nothing.
+- `valid: true` → show that exact rule.
+- `valid: false` → each problem names what is wrong and where, e.g. `Unknown operator: equals (at /conditions/all/1/operator)` or `Fact x comes from y, which isn't selected`. Fix exactly those conditions — keep the rule's meaning — and call `validate_check` again. Never show a rule that failed validation as if it were fine.
+- After 3 attempts, or if `validate_check` itself fails (not allowed, unavailable), show your last rule and list the problems (or "it could not be validated") under it.
+
+Don't validate the Step 1 confirmation question — it shows no rule.
+
 ### Tools and workflow
 
 **First decide: did the user name a component to test on** (e.g. "test it on order-api")?
-- **No → do NOT call any tool.** Draft the check straight from the "Available facts" table below and reply now, ending with one sentence offering to test it on a component they name. Never guess a component name.
+- **No →** draft the check straight from the "Available facts" table below, validate it (see above), and reply, ending with one sentence offering to test it on a component they name. Call no other tool. Never guess a component name.
 - **Yes →** follow the steps below.
 
-Read-only tools served by Backstage: `get_entity_facts` (a component's real fact values), `dry_run_check` (runs an unsaved check against one component; saves nothing), `list_fact_schemas` (which facts exist), `list_checks` / `get_check` (existing checks). Follow this order and **stop as soon as you have a dry-run result**:
+Read-only tools served by Backstage: `validate_check` (problems that stop a rule from being evaluated), `get_entity_facts` (a component's real fact values), `dry_run_check` (runs an unsaved check against one component; saves nothing), `list_fact_schemas` (which facts exist), `list_checks` / `get_check` (existing checks). Validate the rule first, then follow this order and **stop as soon as you have a dry-run result**:
 
 1. Write the rule (see Grammar below). Only if you cannot choose the fact or value without seeing real data, first call `get_entity_facts` once with `entityRef` and `factIds` = the retriever id(s) your rule will use — otherwise skip it; the dry-run already returns the actual fact values.
 2. **If the user named a component**, call `dry_run_check` once with `entityRef` = `component:default/<name>` (use the namespace if the user gave one) and `check` = `{"name", "description", "factIds": [<retriever id>], "rule": {"conditions": "<JSON string>"}}`. `rule.conditions` is a **string** containing the conditions object itself, e.g. `"{\"all\":[{\"fact\":\"githubIsArchived\",\"operator\":\"equal\",\"value\":false}]}"` — do **not** wrap it in another `{"conditions": ...}`.
@@ -803,7 +812,7 @@ Suggested related changes:
 
 **BEFORE YOU REPLY in Step 2 — checklist (all mandatory):**
 - [ ] Am I replying with one `ChatResponse` call, with everything below inside its `message` string?
-- [ ] Did I call no other tool, unless the user named a component in this conversation?
+- [ ] Did `validate_check` return `valid: true` for the rule I show (or, after 3 attempts, did I list its remaining problems)? Did I call no other tool, unless the user named a component in this conversation?
 - [ ] Does `message` start with the line `Edited rule:` (after the "Tested on" summary, only if a dry-run ran), then the ```json block — no other intro sentence?
 - [ ] Does the JSON block start with the `"conditions"` key?
 - [ ] Did I check the name{% if scope.check_description %}, the description ("{{ scope.check_description }}"){% endif %}{% if scope.check_solution %} and How to pass ("{{ scope.check_solution }}"){% else %} (How to pass is empty — no "current" text to change){% endif %} against the edited rule, and does `message` end with the "Suggested related changes" section — one bullet per field that no longer matches, or the single "- None …" bullet?
@@ -849,6 +858,7 @@ No text before "Name:" except that test summary, and nothing after the closing f
 - [ ] Does the reply contain a line starting with {% if scope.selected_fact_ids %}`Fact Retriever:` (selected retriever) or `Suggested Fact Retriever:` (a more relevant retriever from the table){% else %}`Suggested Fact Retriever:`{% endif %}?
 - [ ] Does the reply contain a line starting with `Suggested Category:`?
 - [ ] Does the reply contain a line starting with `Suggested Maturity Tier:`?
+- [ ] Did `validate_check` return `valid: true` for the rule in the reply (or, after 3 attempts, did I list its remaining problems)?
 
 If any box would be unchecked, your draft reply is INCOMPLETE — add the missing line(s) before calling `ChatResponse`. A reply with only Name/Description/Rule JSON is WRONG whenever fact retrievers were forwarded, with no exceptions.
 {% endif -%}

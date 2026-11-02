@@ -226,3 +226,30 @@ def test_other_cases_keep_the_plain_read_only_rule():
     assert "point them to the OpenChoreo UI or CLI" in prompt
     assert "Tech Insights checks are the exception" not in prompt
     assert "**Saving:**" not in prompt
+
+
+def test_new_checks_are_validated_before_they_are_shown():
+    prompt = _render(
+        available_fact_retrievers=_RETRIEVERS, selected_fact_ids=["githubRepositoryFactRetriever"],
+    )
+
+    assert "### Validate every rule" in prompt
+    assert "call `validate_check` with `factIds`" in prompt
+    assert "`githubRepositoryFactRetriever` unless you chose another one" in prompt
+    assert "After 3 attempts" in prompt
+    assert "validate it (see above), and reply" in prompt
+    assert "Did `validate_check` return `valid: true` for the rule in the reply" in prompt
+
+
+def test_edits_validate_the_edited_rule_but_not_the_step1_question():
+    prompt = _render(
+        available_fact_retrievers=_RETRIEVERS,
+        check_id="abc-123",
+        check_name="Repo must be public",
+        current_rule=_RULE,
+    )
+
+    assert "### Validate every rule" in prompt
+    assert "validate the edited rule first" in prompt
+    assert "Don't validate the Step 1 confirmation question" in prompt
+    assert "Did `validate_check` return `valid: true` for the rule I show" in prompt

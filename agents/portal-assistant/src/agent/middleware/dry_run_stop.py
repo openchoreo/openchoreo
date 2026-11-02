@@ -21,6 +21,13 @@ _RESULT_STATUSES = frozenset({"passed", "failed", "not-applicable"})
 # more than a successful check_authoring turn needs.
 _MAX_DRY_RUNS = 3
 _MAX_TOOL_CALLS = 6
+# Matches the prompt's "after 3 attempts" for validate_check.
+_MAX_VALIDATIONS = 3
+
+# A validate_check error that a retry can't fix.
+_CANNOT_VALIDATE_RE = re.compile(
+    r"permission|signed-in user|not allowed|not ready|isn't available", re.IGNORECASE,
+)
 
 # The user asked to test the check on a component. Without this, the model
 # gets no dry-run tools: gpt-4o-mini otherwise guesses component names and
@@ -55,21 +62,20 @@ def _asked_to_test(messages: list) -> bool:
     )
 
 
-def _dry_run_status(result: ToolMessage | Command) -> str | None:
-    """The `status` of a successful dry_run_check result, if any."""
+def _payload(result: ToolMessage | Command) -> dict | None:
+    """The JSON object a successful tool result carries, if any."""
     if not isinstance(result, ToolMessage) or result.status == "error":
         return None
-    content = result.content
-    if isinstance(content, list):
-        content = "".join(
-            block.get("text", "") if isinstance(block, dict) else str(block)
-            for block in content
-        )
     try:
-        payload = json.loads(content)
+        payload = json.loads(_text(result))
     except (TypeError, ValueError):
         return None
-    status = payload.get("status") if isinstance(payload, dict) else None
+    return payload if isinstance(payload, dict) else None
+
+
+def _dry_run_status(result: ToolMessage | Command) -> str | None:
+    """The `status` of a successful dry_run_check result, if any."""
+    status = (_payload(result) or {}).get("status")
     return status if status in _RESULT_STATUSES else None
 
 
@@ -92,6 +98,12 @@ class DryRunStopMiddleware(AgentMiddleware):
     tool calls without a result — e.g. when no component was named and the
     model guesses entity refs that don't exist — so the turn still ends with
     a drafted check instead of the recursion-limit fallback.
+
+    validate_check gets the same treatment. Once it says the rule is valid,
+    the model must reply — keeping only dry_run_check when the user asked
+    for a test. It is taken away after _MAX_VALIDATIONS attempts, or at once
+    when it can't validate at all (no permission, unavailable), so the
+    model shows its last rule with the problems instead of looping.
     """
 
     def __init__(self, tools_without_test: frozenset[str] = frozenset()) -> None:
@@ -102,6 +114,9 @@ class DryRunStopMiddleware(AgentMiddleware):
         self._tools_off = False
         self._dry_runs = 0
         self._tool_calls = 0
+        self._validations = 0
+        self._validated = False
+        self._validate_off = False
 
     async def awrap_tool_call(
         self,
@@ -110,6 +125,8 @@ class DryRunStopMiddleware(AgentMiddleware):
     ) -> ToolMessage | Command:
         result = await handler(request)
         self._tool_calls += 1
+        if request.tool_call.get("name") == "validate_check":
+            self._after_validation(result)
         if request.tool_call.get("name") == "dry_run_check":
             self._dry_runs += 1
             status = _dry_run_status(result)
@@ -120,6 +137,19 @@ class DryRunStopMiddleware(AgentMiddleware):
         elif self._tool_calls >= _MAX_TOOL_CALLS:
             self._stop(f"{self._tool_calls} tool calls")
         return result
+
+    def _after_validation(self, result: ToolMessage | Command) -> None:
+        self._validations += 1
+        payload = _payload(result)
+        if payload is not None and payload.get("valid") is True:
+            logger.info("DryRunStop: rule valid after %d validation(s)", self._validations)
+            self._validated = True
+        elif payload is None and _CANNOT_VALIDATE_RE.search(_text(result)):
+            logger.info("DryRunStop: validate_check unavailable — no more validation this turn")
+            self._validate_off = True
+        elif self._validations >= _MAX_VALIDATIONS:
+            logger.info("DryRunStop: rule still invalid after %d validations", self._validations)
+            self._validate_off = True
 
     def _stop(self, reason: str) -> None:
         if not self._tools_off:
@@ -133,9 +163,18 @@ class DryRunStopMiddleware(AgentMiddleware):
     ) -> ModelResponse:
         if self._tools_off and request.tools:
             request = request.override(tools=[])
-        if request.tools and not _asked_to_test(request.messages):
+        asked_to_test = _asked_to_test(request.messages)
+        if request.tools and not asked_to_test:
             request = request.override(
                 tools=[t for t in request.tools if _tool_name(t) in self._tools_without_test],
+            )
+        if request.tools and self._validated:
+            # Valid: reply now — or, when a test was asked for, dry-run it.
+            keep = {"dry_run_check"} if asked_to_test else set()
+            request = request.override(tools=[t for t in request.tools if _tool_name(t) in keep])
+        elif request.tools and self._validate_off:
+            request = request.override(
+                tools=[t for t in request.tools if _tool_name(t) != "validate_check"],
             )
         if not request.tools:
             return await handler(request)
