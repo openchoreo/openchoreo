@@ -20,6 +20,7 @@ LLM tries.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from collections.abc import AsyncIterator
@@ -28,7 +29,9 @@ from typing import Any
 from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
-from src.agent.builder import _build_agent
+from src.agent.builder import _build_agent, _current_rule_summary
+from src.agent.edit_suggestions import complete_suggestions
+from src.agent.step1_outcomes import annotate_proposals
 from src.agent.recovery import recover_with_fallback
 from src.agent.stream_events import emit as _emit_event
 from src.agent.stream_parser import ChatResponseParser
@@ -82,6 +85,67 @@ def _stamp_current_time(messages: list[dict[str, str]]) -> list[dict[str, str]]:
     return [*messages[:idx], stamped, *messages[idx + 1 :]]
 
 
+_RULE_ROOT_KEYS = {"all", "any", "not", "condition"}
+
+
+def _rule_json_as_message(raw: Any) -> str | None:
+    """Recover a check_authoring turn where the model emitted the rule itself.
+
+    In JSON-output mode a small model asked for "a message that is a json
+    block" sometimes sends the rule (``{"conditions": ...}`` or a bare
+    ``{"all": ...}``) as its whole output instead of ``{"message": ...}``.
+    Wrap that rule in a fenced block so the user still gets it; anything
+    else returns ``None`` and the normal empty-message error stands.
+    """
+    try:
+        data = json.loads(str(raw))
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict) or "message" in data:
+        return None
+    if set(data) == {"conditions"}:
+        rule = data
+    elif len(data) == 1 and set(data) <= _RULE_ROOT_KEYS:
+        rule = {"conditions": data}
+    else:
+        return None
+    return f"```json\n{json.dumps(rule, indent=2)}\n```"
+
+
+def _stamp_check_context(
+    messages: list[dict[str, str]], scope: dict[str, Any] | None,
+) -> list[dict[str, str]]:
+    """Prefix the latest user turn with the check being edited.
+
+    The check's rule, name and description are in the system prompt, but
+    gpt-4o-mini copies the prompt's worked examples instead (e.g. answers
+    "githubVisibility equal public" for a check that requires "private").
+    Repeating them right next to the user's request, like the server-time
+    stamp, keeps the model on the real check. Only for check_authoring
+    edit chats; the drawer never shows this text.
+    """
+    if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
+        return messages
+    idx = next(
+        (i for i in reversed(range(len(messages))) if messages[i].get("role") == "user"),
+        None,
+    )
+    if idx is None:
+        return messages
+    rule = _current_rule_summary(scope) or "(not forwarded — load it with get_check)"
+    context = "\n".join([
+        "<check-context>",
+        f'Editing check "{scope.get("check_name") or scope["check_id"]}"',
+        f"Current rule (exact): {rule}",
+        f"Description: {scope.get('check_description') or '(empty)'}",
+        f"How to pass: {scope.get('check_solution') or '(empty)'}",
+        "</check-context>",
+    ])
+    stamped = dict(messages[idx])
+    stamped["content"] = f"{context}\n{stamped.get('content', '')}"
+    return [*messages[:idx], stamped, *messages[idx + 1 :]]
+
+
 async def stream_chat(
     *,
     messages: list[dict[str, str]],
@@ -102,7 +166,7 @@ async def stream_chat(
     # Stamp the server clock onto the latest user turn ONCE and share it with
     # both the normal streaming path and the recovery fallback, so they anchor
     # on the same "now" (see _stamp_current_time).
-    stamped_messages = _stamp_current_time(messages)
+    stamped_messages = _stamp_check_context(_stamp_current_time(messages), scope)
 
     async with _get_semaphore():
         try:
@@ -168,9 +232,17 @@ async def stream_chat(
                 )
                 return
 
+            # check_authoring edits: make sure every Name / Description /
+            # How to pass text the edit affects gets a copyable suggestion.
+            # No-op for every other reply.
+            message = await complete_suggestions(parser.message, scope)
+            # Step 1 of an edit: exact pass/fail per proposal, and no
+            # "keep the current rule" choice. No-op for every other reply.
+            message = annotate_proposals(message, scope)
+
             done_payload: dict[str, Any] = {
                 "type": "done",
-                "message": parser.message,
+                "message": message,
             }
             if fix_prompt:
                 done_payload["fix_prompt"] = fix_prompt
@@ -285,10 +357,21 @@ async def _yield_chunks(
             delta_event = _flush_delta()
             if delta_event is not None:
                 yield delta_event
-    except StructuredOutputValidationError:
+    except StructuredOutputValidationError as exc:
+        # Log why parsing failed and a bounded head of what the model sent,
+        # so an empty-message turn can be diagnosed from the logs alone.
+        raw = getattr(exc.ai_message, "content", "")
         logger.warning(
-            "Structured output validation failed; using streamed content",
+            "Structured output validation failed; using streamed content "
+            "(error: %s; raw output head: %r)",
+            exc.source,
+            str(raw)[:1000],
         )
+        if not parser.message:
+            recovered = _rule_json_as_message(raw)
+            if recovered:
+                logger.warning("Recovered a bare check rule as the message")
+                parser.set_message(recovered)
 
 
 # Hard cap on the fix_prompt payload. The system-prompt instruction asks

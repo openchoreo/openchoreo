@@ -36,6 +36,9 @@ READ_OVERRIDES: frozenset[str] = frozenset(
     {
         "get_component_type_creation_schema",
         "get_trait_creation_schema",
+        # Backstage check-authoring tool: runs an unsaved check against one
+        # entity and saves nothing (its temporary check is always deleted).
+        "dry_run_check",
     }
 )
 

@@ -7,6 +7,7 @@ import logging
 import time
 
 import httpx
+from common.auth.bearer import BearerTokenAuth
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient, StreamableHttpConnection
 
@@ -133,6 +134,24 @@ class MCPClient:
                 "url": settings.rca_agent_mcp_url,
                 "httpx_client_factory": _httpx_client_factory,
                 "auth": auth,
+            }
+        # Optional: register Backstage's mcp-actions server when an URL is
+        # configured. Exposes the check-authoring tools used by the
+        # check_authoring case. It gets its own static token rather than
+        # the user's: Backstage doesn't accept OpenChoreo tokens. The tools
+        # cache key below stays correct because this token is the same for
+        # every user.
+        if settings.backstage_mcp_url and not settings.backstage_mcp_token.strip():
+            logger.warning(
+                "BACKSTAGE_MCP_URL is set but BACKSTAGE_MCP_TOKEN is empty — "
+                "skipping the backstage MCP server"
+            )
+        elif settings.backstage_mcp_url:
+            servers["backstage"] = {
+                "transport": "streamable_http",
+                "url": settings.backstage_mcp_url,
+                "httpx_client_factory": _httpx_client_factory,
+                "auth": BearerTokenAuth(settings.backstage_mcp_token),
             }
         self._clients: dict[str, MultiServerMCPClient] = {
             name: MultiServerMCPClient({name: conn}) for name, conn in servers.items()

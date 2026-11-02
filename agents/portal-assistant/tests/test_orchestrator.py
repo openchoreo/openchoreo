@@ -9,12 +9,13 @@ finds the latest user turn wherever it sits (not just the final message),
 leaves later turns untouched, and never mutates the caller's input.
 """
 import copy
+import json
 from datetime import UTC, datetime
 
 import pytest
 
 from src.agent import orchestrator
-from src.agent.orchestrator import _stamp_current_time
+from src.agent.orchestrator import _rule_json_as_message, _stamp_current_time
 
 _FIXED = datetime(2026, 7, 14, 12, 0, 0, tzinfo=UTC)
 _PREFIX = "[current server time: 2026-07-14T12:00:00+00:00]\n"
@@ -106,3 +107,84 @@ async def test_recovery_fallback_receives_stamped_user_turn(monkeypatch):
     assert captured["messages"][-1]["content"] == f"{_PREFIX}is it fixed?"
     # And the recovered answer still reached the client.
     assert any("recovered answer" in ev for ev in events)
+
+
+# ── _rule_json_as_message ──────────────────────────────────────────────
+# check_authoring turns where the model sent the rule itself instead of
+# a ChatResponse are recovered into a fenced rule message.
+
+_LEAF = {"fact": "githubVisibility", "operator": "notEqual", "value": "public"}
+
+
+def test_rule_with_conditions_key_is_wrapped_in_a_fence():
+    raw = json.dumps({"conditions": {"all": [_LEAF]}})
+    msg = _rule_json_as_message(raw)
+    assert msg.startswith("```json\n") and msg.endswith("\n```")
+    assert json.loads(msg[len("```json\n"):-len("\n```")]) == {"conditions": {"all": [_LEAF]}}
+
+
+def test_bare_rule_gets_conditions_wrapper():
+    msg = _rule_json_as_message(json.dumps({"all": [_LEAF]}))
+    assert json.loads(msg[len("```json\n"):-len("\n```")]) == {"conditions": {"all": [_LEAF]}}
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "not json",
+        json.dumps({"message": "hi"}),
+        json.dumps({"foo": 1}),
+        json.dumps([{"conditions": {}}]),
+        json.dumps({"conditions": {}, "name": "x"}),
+    ],
+)
+def test_non_rule_output_is_not_recovered(raw):
+    assert _rule_json_as_message(raw) is None
+
+
+# ── _stamp_check_context ───────────────────────────────────────────────
+
+from src.agent.orchestrator import _stamp_check_context  # noqa: E402
+
+_EDIT_SCOPE = {
+    "case_type": "check_authoring",
+    "check_id": "t7",
+    "check_name": "Repo must be private",
+    "check_description": "Fails if the repository is not private",
+    "current_rule": json.dumps({"all": [{"fact": "githubVisibility", "operator": "equal", "value": "private"}]}),
+}
+
+
+def test_edit_chat_gets_the_check_next_to_the_users_request():
+    msgs = [{"role": "user", "content": "allow internal repos too"}]
+    out = _stamp_check_context(msgs, _EDIT_SCOPE)
+    assert out[0]["content"] == (
+        "<check-context>\n"
+        'Editing check "Repo must be private"\n'
+        "Current rule (exact): `githubVisibility` `equal` `private`\n"
+        "Description: Fails if the repository is not private\n"
+        "How to pass: (empty)\n"
+        "</check-context>\n"
+        "allow internal repos too"
+    )
+    assert msgs[0]["content"] == "allow internal repos too"  # input not mutated
+
+
+def test_only_the_latest_user_turn_is_stamped():
+    msgs = [
+        {"role": "user", "content": "allow internal repos too"},
+        {"role": "assistant", "content": "Shall I …?"},
+        {"role": "user", "content": "yes"},
+    ]
+    out = _stamp_check_context(msgs, _EDIT_SCOPE)
+    assert out[0] == msgs[0] and out[1] == msgs[1]
+    assert out[2]["content"].startswith("<check-context>") and out[2]["content"].endswith("\nyes")
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [None, {"case_type": "check_authoring"}, {"case_type": "build_failure", "check_id": "t7"}],
+)
+def test_other_chats_are_not_stamped(scope):
+    msgs = [{"role": "user", "content": "hi"}]
+    assert _stamp_check_context(msgs, scope) == msgs

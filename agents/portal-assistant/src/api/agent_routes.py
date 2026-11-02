@@ -253,6 +253,22 @@ class ChatScope(BaseModel):
     selected_fact_ids: list[str] | None = Field(
         default=None, alias="selectedFactIds", max_length=50,
     )
+    # Set only when the launcher is opened from the edit dialog of an
+    # existing check. The prompt branch then edits ``current_rule`` (the
+    # check's ``rule.conditions`` as a JSON string) instead of drafting a
+    # new check, and uses the name/description/solution to suggest
+    # related text changes the user may want to apply too.
+    check_id: str | None = Field(default=None, alias="checkId", max_length=253)
+    check_name: str | None = Field(default=None, alias="checkName", max_length=253)
+    check_description: str | None = Field(
+        default=None, alias="checkDescription", max_length=2000,
+    )
+    check_solution: str | None = Field(
+        default=None, alias="checkSolution", max_length=2000,
+    )
+    current_rule: str | None = Field(
+        default=None, alias="currentRule", max_length=8000,
+    )
 
     @field_validator("repo_url")
     @classmethod

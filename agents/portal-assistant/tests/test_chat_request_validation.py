@@ -127,7 +127,7 @@ def test_available_fact_retrievers_accepts_camel_case_alias():
             "caseType": "check_authoring",
             "availableFactRetrievers": [
                 {
-                    "id": "githubRepoMetadataFactRetriever",
+                    "id": "githubRepositoryFactRetriever",
                     "facts": [
                         {
                             "name": "githubIsArchived",
@@ -137,11 +137,40 @@ def test_available_fact_retrievers_accepts_camel_case_alias():
                     ],
                 },
             ],
-            "selectedFactIds": ["githubRepoMetadataFactRetriever"],
+            "selectedFactIds": ["githubRepositoryFactRetriever"],
         }
     )
-    assert scope.available_fact_retrievers[0].id == "githubRepoMetadataFactRetriever"
-    assert scope.selected_fact_ids == ["githubRepoMetadataFactRetriever"]
+    assert scope.available_fact_retrievers[0].id == "githubRepositoryFactRetriever"
+    assert scope.selected_fact_ids == ["githubRepositoryFactRetriever"]
+
+
+def test_editing_check_fields_accept_camel_case_alias():
+    """The edit-dialog launcher sends checkId/checkName/checkDescription/
+    checkSolution/currentRule (camelCase); the check_authoring prompt's
+    editing section reads the snake_case names."""
+    rule = '{"all":[{"fact":"githubVisibility","operator":"equal","value":"public"}]}'
+    scope = ChatScope.model_validate(
+        {
+            "caseType": "check_authoring",
+            "checkId": "abc-123",
+            "checkName": "Repo must be public",
+            "checkDescription": "Fails if the repository is not public",
+            "checkSolution": "Make the repository public",
+            "currentRule": rule,
+        }
+    )
+    assert scope.check_id == "abc-123"
+    assert scope.check_name == "Repo must be public"
+    assert scope.check_description == "Fails if the repository is not public"
+    assert scope.check_solution == "Make the repository public"
+    assert scope.current_rule == rule
+
+
+def test_current_rule_length_capped():
+    """Per the ChatScope.current_rule Field(max_length=8000) — the rule is
+    rendered into the system prompt, so it must stay bounded."""
+    with pytest.raises(ValidationError):
+        ChatScope.model_validate({"currentRule": "x" * 8001})
 
 
 def test_total_content_counter_includes_nested_fact_retrievers():
@@ -158,3 +187,4 @@ def test_total_content_counter_includes_nested_fact_retrievers():
             }
         )
     assert "exceeds limit" in str(excinfo.value)
+

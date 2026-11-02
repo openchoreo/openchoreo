@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections import OrderedDict
 from typing import Any
 
@@ -29,6 +30,7 @@ from langchain_core.runnables import Runnable, RunnableConfig
 
 from common.auth.bearer import BearerTokenAuth
 from src.agent.middleware import (
+    DryRunStopMiddleware,
     EmptyResultGuardMiddleware,
     LoggingMiddleware,
     LoopGuardMiddleware,
@@ -78,11 +80,11 @@ _RECURSION_LIMIT_FOR_CASE: dict[str, int] = {
     "build_failure": 15,
     "runtime_debug": 20,
     "dependency_pending": 20,
-    # check_authoring makes no tool calls at all (empty allowlist in
-    # _TOOLS_FOR_CASE below), so this is a pure safety ceiling for an
-    # unexpected loop, not a working budget. 10 matches the cap agreed
-    # on the whiteboard.
-    "check_authoring": 10,
+    # check_authoring loops over the Backstage check tools: look up fact
+    # schemas / entity facts, then dry-run and fix the draft. 25 leaves
+    # room for ~4 tool cycles (e.g. facts → dry-run → fix → dry-run) plus
+    # the final reply.
+    "check_authoring": 25,
 }
 
 
@@ -179,11 +181,17 @@ _TOOLS_FOR_CASE: dict[str, set[str]] = {
         "get_resource_events",
         "get_resource_logs",
     },
-    # check_authoring is pure text generation from scope data (the fact
-    # retriever list arrives via ChatScope, not a tool call) — no
-    # OpenChoreo MCP tool is needed, so the allowlist is empty rather
-    # than falling through to the full ~100-tool catalog.
-    "check_authoring": set(),
+    # check_authoring uses only the read-only check tools served by
+    # Backstage's mcp-actions backend (the "backstage" MCP server); no
+    # OpenChoreo tool is needed. create_check is a write, so the read-only
+    # layer of _filter_tools_for_case drops it regardless of this list.
+    "check_authoring": {
+        "list_checks",
+        "get_check",
+        "list_fact_schemas",
+        "get_entity_facts",
+        "dry_run_check",
+    },
 }
 
 
@@ -204,6 +212,23 @@ def _filter_tools_for_case(tools: list[Any], case_type: str | None) -> list[Any]
     allowed = _TOOLS_FOR_CASE.get(case_type)
     if allowed is None:
         return tools
+    return [t for t in tools if t.name in allowed]
+
+
+def _narrow_tools_for_edit(tools: list[Any], scope: dict[str, Any] | None) -> list[Any]:
+    """Keep only ``dry_run_check`` when a check_authoring chat edits a check.
+
+    The edit launcher already forwards the current rule and the live fact
+    table, so the list / lookup tools only feed gpt-4o-mini's habit of
+    calling them anyway (list_checks, list_fact_schemas, guessed
+    get_entity_facts) despite the prompt's "no tools" step. ``get_check``
+    stays as the fallback when ``current_rule`` didn't arrive.
+    """
+    if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
+        return tools
+    allowed = {"dry_run_check"}
+    if not scope.get("current_rule"):
+        allowed.add("get_check")
     return [t for t in tools if t.name in allowed]
 
 
@@ -235,6 +260,97 @@ def _tools_fingerprint(tools: list[Any]) -> tuple[str, ...]:
     return tuple(sorted(t.name for t in tools))
 
 
+def _rule_leaf_values(node: Any) -> list[str]:
+    """String/number ``value``s of a json-rules-engine conditions tree.
+
+    Booleans are skipped — "true"/"false" rarely appear in check text, and
+    matching them would only add noise.
+    """
+    values: list[str] = []
+    if isinstance(node, list):
+        for item in node:
+            values.extend(_rule_leaf_values(item))
+    elif isinstance(node, dict):
+        if "fact" in node and "value" in node:
+            raw = node["value"]
+            for v in raw if isinstance(raw, list) else [raw]:
+                if isinstance(v, (str, int, float)) and not isinstance(v, bool):
+                    values.append(str(v))
+        else:
+            for child in node.values():
+                values.extend(_rule_leaf_values(child))
+    return values
+
+
+def _describe_conditions(node: Any) -> str:
+    """Render a json-rules-engine conditions tree as one exact line.
+
+    e.g. ``{"all": [{"fact": "f", "operator": "equal", "value": false}]}``
+    becomes: f equal false, each part in backticks. Nested groups are
+    parenthesised.
+    """
+    if isinstance(node, dict):
+        if "fact" in node:
+            value = json.dumps(node.get("value"))
+            if isinstance(node.get("value"), str):
+                value = node["value"]
+            return f"`{node['fact']}` `{node.get('operator', '?')}` `{value}`"
+        for key, joiner in (("all", " AND "), ("any", " OR ")):
+            if isinstance(node.get(key), list):
+                parts = [_describe_conditions(c) for c in node[key]]
+                parts = [f"({p})" if (" AND " in p or " OR " in p) else p for p in parts]
+                return joiner.join(parts) or "(empty)"
+        if "not" in node:
+            return f"NOT ({_describe_conditions(node['not'])})"
+        if "condition" in node:
+            return f"condition `{node['condition']}`"
+    return json.dumps(node)
+
+
+def _current_rule_summary(scope: dict[str, Any]) -> str | None:
+    """The edited check's current rule as an exact one-line summary.
+
+    Small models describe a different rule than the one forwarded (e.g.
+    one taken from the user's request or a prompt example), so the prompt
+    hands them this line to copy verbatim.
+    """
+    try:
+        rule = json.loads(scope.get("current_rule") or "")
+    except (TypeError, ValueError):
+        return None
+    if isinstance(rule, dict) and set(rule) == {"conditions"}:
+        rule = rule["conditions"]
+    return _describe_conditions(rule)
+
+
+def _rule_value_mentions(scope: dict[str, Any]) -> list[dict[str, Any]]:
+    """Which of the edited check's text fields mention a current rule value.
+
+    Small models skip comparing the check's name/description/solution with
+    an edited rule, so the CHECK AUTHORING prompt states these matches as
+    facts: e.g. a Name "At least 1 approval" mentions the rule's ``1``.
+    """
+    try:
+        rule = json.loads(scope.get("current_rule") or "")
+    except (TypeError, ValueError):
+        return []
+    values = list(dict.fromkeys(_rule_leaf_values(rule)))
+    mentions = []
+    for label, key in (
+        ("Name", "check_name"),
+        ("Description", "check_description"),
+        ("How to pass", "check_solution"),
+    ):
+        text = scope.get(key) or ""
+        found = [
+            v for v in values
+            if re.search(rf"(?<![\w.]){re.escape(v)}(?![\w.])", text, re.IGNORECASE)
+        ]
+        if found:
+            mentions.append({"field": label, "values": found})
+    return mentions
+
+
 def _get_or_render_prompt(
     *,
     case_type: str | None,
@@ -262,6 +378,9 @@ def _get_or_render_prompt(
     }
     if scope:
         template_context["scope"] = scope
+        if scope.get("check_id"):
+            template_context["rule_value_mentions"] = _rule_value_mentions(scope)
+            template_context["current_rule_summary"] = _current_rule_summary(scope)
 
     rendered = render("prompts/perch_prompt.j2", template_context)
     _prompt_cache[key] = rendered
@@ -287,7 +406,15 @@ async def _build_agent(
     """
     all_tools = await get_tools_for_user(user_sub, BearerTokenAuth(token))
     case_type = (scope or {}).get("case_type")
-    tools = _filter_tools_for_case(all_tools, case_type)
+    if case_type == "check_authoring" and scope.get("check_id"):
+        # Shows which check an edit chat targets and the rule it received,
+        # so a wrong "Current rule" can be traced to the input or the model.
+        logger.info(
+            "Editing check %s; current_rule=%r",
+            scope.get("check_id"),
+            (scope.get("current_rule") or "<missing>")[:300],
+        )
+    tools = _narrow_tools_for_edit(_filter_tools_for_case(all_tools, case_type), scope)
     if case_type and len(tools) != len(all_tools):
         logger.info(
             "Filtered tools for case_type=%s: %d → %d tools",
@@ -318,6 +445,19 @@ async def _build_agent(
         WriteGuardMiddleware(tools_by_name=tools_by_name),
         ToolErrorHandlerMiddleware(),
     ]
+    if case_type == "check_authoring":
+        # Outermost, so it sees dry_run_check's real result rather than a
+        # LoopGuard short-circuit. Once a dry-run has answered, it takes the
+        # tools away so the model must reply instead of looping.
+        # Tools a turn may still need without the user asking for a test:
+        # the fact list when the launcher didn't forward one, and the saved
+        # check when an edit chat didn't receive its rule.
+        tools_without_test = set()
+        if not (scope or {}).get("available_fact_retrievers"):
+            tools_without_test.add("list_fact_schemas")
+        if (scope or {}).get("check_id") and not (scope or {}).get("current_rule"):
+            tools_without_test.add("get_check")
+        middleware.insert(0, DryRunStopMiddleware(frozenset(tools_without_test)))
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))
 

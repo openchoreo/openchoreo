@@ -65,3 +65,4 @@ async def test_invalidate_tools_cache_clears_all_tokens_for_user(monkeypatch):
     await mcp_module.get_tools_for_user("user-a", BearerTokenAuth("tok-1"))
 
     assert _FakeMCPClient.calls == ["tok-1", "tok-2", "tok-1"]
+

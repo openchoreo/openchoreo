@@ -1,0 +1,208 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Tests for the CHECK AUTHORING branch of perch_prompt.j2 — new vs. editing."""
+from src.templates import render
+
+_RETRIEVERS = [
+    {
+        "id": "githubRepositoryFactRetriever",
+        "facts": [
+            {"name": "githubVisibility", "type": "string", "description": "public, private or internal"},
+        ],
+    }
+]
+_RULE = '{"all":[{"fact":"githubVisibility","operator":"equal","value":"public"}]}'
+
+
+def _render(**scope):
+    return render(
+        "prompts/perch_prompt.j2",
+        {
+            "read_tools": ["dry_run_check", "get_check"],
+            "rca_tools_available": False,
+            "scope": {"case_type": "check_authoring", **scope},
+        },
+    )
+
+
+def test_new_check_has_no_editing_section():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+    assert "### Editing an existing check" not in prompt
+    assert "Response format (editing an existing check)" not in prompt
+    assert "### Response format" in prompt
+    assert "Suggested Maturity Tier:" in prompt
+
+
+def test_editing_check_renders_current_check_and_edit_format():
+    prompt = _render(
+        available_fact_retrievers=_RETRIEVERS,
+        selected_fact_ids=["githubRepositoryFactRetriever"],
+        check_id="abc-123",
+        check_name="Repo must be public",
+        check_description="Fails if the repository is not public",
+        current_rule=_RULE,
+    )
+    assert "### Editing an existing check" in prompt
+    assert "`Repo must be public` (id `abc-123`)" in prompt
+    assert "Fails if the repository is not public" in prompt
+    assert _RULE in prompt
+    assert "Response format (editing an existing check)" in prompt
+    assert "Suggested related changes:" in prompt
+    # The new-check form structure and its mandatory checklist must not
+    # apply while editing — they would force Name/Category/Tier lines.
+    assert "### Retriever, category, and maturity tier lines" not in prompt
+    assert "BEFORE YOU REPLY — checklist (fact retrievers were forwarded" not in prompt
+
+
+def test_editing_asks_for_confirmation_before_the_rule():
+    """Editing is two steps: confirm the exact condition (and replace vs.
+    add) in plain words first, then reply with the JSON + suggestions."""
+    prompt = _render(check_id="abc-123", check_name="Repo must be public", current_rule=_RULE)
+    assert "**Step 1 — confirm first.**" in prompt
+    assert "#### Step 1 — confirm the change" in prompt
+    assert "**Please confirm:**" in prompt
+    assert "Replace or add" in prompt
+    assert "#### Step 2 — the edited rule" in prompt
+
+
+def test_editing_step2_checklist_names_the_real_description():
+    """The Step 2 checklist quotes the check's own description so the
+    model compares it with the edited rule and suggests a fix."""
+    prompt = _render(
+        check_id="abc-123",
+        check_name="Repo must be public",
+        check_description="Fails if the component's GitHub repository is not public",
+        current_rule=_RULE,
+    )
+    assert "**BEFORE YOU REPLY in Step 2" in prompt
+    assert (
+        "the description (\"Fails if the component's GitHub repository is not public\")"
+        in prompt
+    )
+    assert "never look for, list or guess a component" in prompt
+    # A text line before the json block keeps JSON-mode models from
+    # emitting the rule object itself instead of {"message": ...}.
+    assert "starts with the line `Edited rule:`" in prompt
+    assert "never the rule object itself as the whole output" in prompt
+    # Suggestions are always required, with an explicit "None" bullet.
+    assert 'Then **always** add the "Suggested related changes" section' in prompt
+    assert "- None — the name, description and How to pass text still match the new rule." in prompt
+
+
+def test_new_check_has_no_confirmation_step():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+    assert "Step 1 — confirm" not in prompt
+
+
+def test_editing_without_current_rule_falls_back_to_get_check():
+    prompt = _render(check_id="abc-123", check_name="Repo must be public")
+    assert "call `get_check` once with id `abc-123`" in prompt
+
+
+def test_editing_step1_options_follow_pass_fail_rules():
+    """Step 1 options must be real alternatives described as pass/fail,
+    with a number example (inclusive vs. exclusive) next to the visibility one."""
+    prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
+    assert "**A rule describes when the check PASSES**" in prompt
+    assert 'Never offer "keep the current rule"' in prompt
+    assert "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 days or less" in prompt
+    assert "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — less than 60 days" in prompt
+
+
+def test_editing_prompt_states_detected_mentions_as_facts():
+    prompt = render(
+        "prompts/perch_prompt.j2",
+        {
+            "read_tools": [],
+            "rca_tools_available": False,
+            "scope": {"case_type": "check_authoring", "check_id": "abc", "check_name": "At least 1 approval"},
+            "rule_value_mentions": [
+                {"field": "Name", "values": ["1"]},
+                {"field": "Description", "values": ["1"]},
+            ],
+        },
+    )
+    assert "the Name mentions `1`; the Description mentions `1`." in prompt
+    assert "Did I add a suggestion bullet for the Name and the Description" in prompt
+
+
+def test_editing_step1_maps_user_words_to_one_reading():
+    """Fix D: the user's words pick replace vs. add and the true/false value,
+    so Step 1 asks one question instead of offering the opposite."""
+    prompt = _render(check_id="abc-123", check_name="Branch deletion blocked", current_rule=_RULE)
+    assert '"instead", "replace", "change it to", "swap" → **replace**' in prompt
+    assert '"also", "too", "as well", "and", "plus" → **add**' in prompt
+    assert "never offer the opposite of what they asked for" in prompt
+    assert '**Proposed rule:** `githubAllowsForcePushes` `equal` `false`' in prompt
+    assert "also say whether the old condition is removed (replace) or kept (add)" in prompt
+
+
+def test_check_authoring_examples_are_marked_as_illustrations():
+    """Fix F: example fact names must not be taken as real facts, and the
+    true/false rule works from the live table's meanings, not fixed names."""
+    prompt = _render(check_id="abc-123", check_name="x", current_rule=_RULE)
+    assert "**Examples in this section are illustrations only.**" in prompt
+    assert "never the example's facts" in prompt
+    rule_line = next(line for line in prompt.splitlines() if line.startswith("- **True/false facts:**"))
+    assert "Available facts" in rule_line
+    assert "`github" not in rule_line  # no hard-coded fact names in the rule itself
+
+
+def test_new_check_flow_also_gets_the_illustration_note():
+    assert "**Examples in this section are illustrations only.**" in _render(
+        available_fact_retrievers=_RETRIEVERS
+    )
+
+
+def test_step1_current_rule_line_is_filled_in_by_the_server():
+    prompt = render(
+        "prompts/perch_prompt.j2",
+        {
+            "read_tools": [],
+            "rca_tools_available": False,
+            "scope": {"case_type": "check_authoring", "check_id": "abc", "current_rule": _RULE},
+            "current_rule_summary": "`githubVisibility` `equal` `public`",
+        },
+    )
+    assert "- Current rule, exact summary (built from the saved rule): `githubVisibility` `equal` `public`" in prompt
+    assert "**Current rule:** `githubVisibility` `equal` `public` — <in plain words" in prompt
+    assert "never describe a different fact, operator or value" in prompt
+
+
+def test_how_to_pass_uses_the_form_label_and_is_never_invented():
+    """Fix H: the form calls metadata.solution "How to pass"; when it is
+    empty the prompt says so, so the model can't make up a current text."""
+    empty = _render(check_id="abc", check_name="x", current_rule=_RULE)
+    assert '- How to pass: (empty — this check has no "How to pass" text)' in empty
+    assert "never invent a \"current\" text" in empty
+    assert "(How to pass is empty — no \"current\" text to change)" in empty
+    assert "Solution:" not in empty
+
+    filled = _render(check_id="abc", check_name="x", current_rule=_RULE, check_solution="Turn on PR reviews")
+    assert "- How to pass: Turn on PR reviews" in filled
+    assert 'and How to pass ("Turn on PR reviews")' in filled
+
+
+def test_remove_means_delete_the_condition_not_flip_it():
+    """Fix G: "remove the X requirement" deletes that condition; it never
+    becomes `equal false`, and Step 1 asks one "Shall I remove …?" question."""
+    prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
+    assert "**Remove a condition**" in prompt
+    assert "Never turn the removed condition into its opposite" in prompt
+    assert "It never proposes `githubRequiresStatusChecks` `equal` `false`" in prompt
+    assert "If removing it would leave no condition at all" in prompt
+
+
+def test_editing_prompt_explains_the_check_context_block():
+    prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
+    assert "`<check-context>` block at the start of each user message" in prompt
+
+
+def test_step1_defaults_to_one_proposed_rule():
+    """Fix M: one backtick-notation proposal by default; the server adds pass/fail."""
+    prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
+    assert "**By default make ONE proposal:**" in prompt
+    assert "**Proposed rule:** `<fact>` `<operator>` `<value>`\n\nShall I change it to that?" in prompt
+    assert "do NOT write your own pass/fail explanation" in prompt
+    assert "write exactly the Proposed rule the user confirmed or picked" in prompt

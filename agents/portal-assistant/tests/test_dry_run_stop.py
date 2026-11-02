@@ -1,0 +1,200 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Tests for the check_authoring dry-run stop middleware."""
+import json
+from dataclasses import dataclass, field, replace
+
+from langchain.messages import AIMessage, HumanMessage, ToolMessage
+
+from src.agent.middleware.dry_run_stop import DryRunStopMiddleware
+
+
+@dataclass
+class _ToolCall:
+    tool_call: dict
+
+
+@dataclass
+class _ModelRequest:
+    tools: list = field(default_factory=lambda: ["dry_run_check", "list_checks"])
+    model_settings: dict = field(default_factory=dict)
+    # Asks for a test, so the tool-gate leaves the tools on by default.
+    messages: list = field(default_factory=lambda: [HumanMessage("test it on order-api")])
+
+    def override(self, **kw):
+        return replace(self, **kw)
+
+
+def _tool_message(payload, status="success"):
+    # langchain-mcp-adapters returns content blocks, not a plain string.
+    return ToolMessage(
+        content=[{"type": "text", "text": json.dumps(payload)}],
+        tool_call_id="1",
+        status=status,
+    )
+
+
+async def _call_tool(mw, name, result):
+    async def handler(_request):
+        return result
+
+    return await mw.awrap_tool_call(_ToolCall({"name": name, "id": "1"}), handler)
+
+
+async def _tools_seen_by_model(mw):
+    seen = {}
+
+    async def handler(request):
+        seen["tools"] = request.tools
+        return "response"
+
+    await mw.awrap_model_call(_ModelRequest(), handler)
+    return seen["tools"]
+
+
+async def test_tools_stay_on_until_a_dry_run_has_a_result():
+    mw = DryRunStopMiddleware()
+
+    await _call_tool(mw, "get_entity_facts", _tool_message({"facts": {}}))
+
+    assert await _tools_seen_by_model(mw) == ["dry_run_check", "list_checks"]
+
+
+async def test_tools_are_removed_after_a_failed_dry_run():
+    mw = DryRunStopMiddleware()
+
+    result = _tool_message({"status": "failed", "passed": False})
+    returned = await _call_tool(mw, "dry_run_check", result)
+
+    assert returned is result  # the result itself passes through unchanged
+    assert await _tools_seen_by_model(mw) == []
+
+
+async def test_passed_and_not_applicable_also_end_the_loop():
+    for status in ("passed", "not-applicable"):
+        mw = DryRunStopMiddleware()
+        await _call_tool(mw, "dry_run_check", _tool_message({"status": status}))
+        assert await _tools_seen_by_model(mw) == [], status
+
+
+def _error(text="InputError: No entity component:default/guess in the catalog."):
+    return ToolMessage(content=text, tool_call_id="1", status="error")
+
+
+async def test_three_failed_dry_run_attempts_end_the_loop():
+    # e.g. no component was named and the model keeps guessing entity refs
+    mw = DryRunStopMiddleware()
+
+    for _ in range(2):
+        await _call_tool(mw, "dry_run_check", _error())
+    assert await _tools_seen_by_model(mw) == ["dry_run_check", "list_checks"]
+
+    await _call_tool(mw, "dry_run_check", _error())
+    assert await _tools_seen_by_model(mw) == []
+
+
+async def test_six_tool_calls_end_the_loop():
+    mw = DryRunStopMiddleware()
+
+    for _ in range(5):
+        await _call_tool(mw, "list_checks", _tool_message({"checks": []}))
+    assert await _tools_seen_by_model(mw) == ["dry_run_check", "list_checks"]
+
+    await _call_tool(mw, "list_checks", _tool_message({"checks": []}))
+    assert await _tools_seen_by_model(mw) == []
+
+
+async def test_an_errored_dry_run_keeps_tools_so_the_model_can_fix_it():
+    mw = DryRunStopMiddleware()
+
+    await _call_tool(
+        mw,
+        "dry_run_check",
+        ToolMessage(content="InputError: rule.conditions is not valid JSON", tool_call_id="1", status="error"),
+    )
+
+    assert await _tools_seen_by_model(mw) == ["dry_run_check", "list_checks"]
+
+
+async def test_parallel_tool_calls_off_only_while_tools_are_bound():
+    """Strict tools + parallel calls give malformed args on OpenAI, but the
+    flag must not be sent once tools are gone (OpenAI rejects it then)."""
+    mw = DryRunStopMiddleware()
+    seen = []
+
+    async def handler(request):
+        seen.append(request.model_settings)
+        return "response"
+
+    await mw.awrap_model_call(_ModelRequest(), handler)
+    await _call_tool(mw, "dry_run_check", _tool_message({"status": "failed"}))
+    await mw.awrap_model_call(_ModelRequest(), handler)
+
+    assert seen == [{"parallel_tool_calls": False}, {}]
+
+
+async def test_malformed_tool_arguments_retry_once_without_tools():
+    mw = DryRunStopMiddleware()
+    calls = []
+
+    async def handler(request):
+        calls.append((request.tools, request.model_settings))
+        if request.tools:
+            raise json.JSONDecodeError("Unterminated string", '{"a": "', 6)
+        return "final answer"
+
+    assert await mw.awrap_model_call(_ModelRequest(), handler) == "final answer"
+    assert calls == [
+        (["dry_run_check", "list_checks"], {"parallel_tool_calls": False}),
+        ([], {}),
+    ]
+    # Tools stay off for the rest of the turn.
+    assert await _tools_seen_by_model(mw) == []
+
+
+# ── no tools unless the user asked for a test ──────────────────────────
+
+
+async def _tools_for(mw, *user_turns):
+    seen = {}
+
+    async def handler(request):
+        seen["tools"] = request.tools
+        return "response"
+
+    messages = []
+    for turn in user_turns:
+        messages += [HumanMessage(turn), AIMessage("ok")]
+    await mw.awrap_model_call(_ModelRequest(messages=messages[:-1]), handler)
+    return seen["tools"]
+
+
+async def test_no_test_wording_means_no_tools():
+    assert await _tools_for(DryRunStopMiddleware(), "allow internal repos too") == []
+
+
+async def test_test_wording_keeps_the_tools():
+    for turn in ("change it to 30 days and test it on order-api", "dry-run it", "try it on component:default/x"):
+        assert await _tools_for(DryRunStopMiddleware(), turn) == ["dry_run_check", "list_checks"], turn
+
+
+async def test_a_yes_after_a_test_request_keeps_the_tools():
+    """Step 1 asks to confirm first; the "yes" must still unlock the dry-run."""
+    tools = await _tools_for(DryRunStopMiddleware(), "change it to 30 days and test it on order-api", "yes")
+    assert tools == ["dry_run_check", "list_checks"]
+
+
+async def test_an_older_test_request_does_not_unlock_later_turns():
+    tools = await _tools_for(DryRunStopMiddleware(), "test it on order-api", "yes", "now change it to 60")
+    assert tools == []
+
+
+async def test_tools_needed_without_a_test_stay_available():
+    mw = DryRunStopMiddleware(frozenset({"list_checks"}))
+    assert await _tools_for(mw, "make sure the repo isn't archived") == ["list_checks"]
+
+
+async def test_check_text_in_the_stamp_does_not_count_as_a_test_request():
+    stamped = "<check-context>\nEditing check \"Tests required\"\n</check-context>\nallow internal repos too"
+    assert await _tools_for(DryRunStopMiddleware(), stamped) == []
