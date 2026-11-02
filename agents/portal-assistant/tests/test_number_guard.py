@@ -186,3 +186,140 @@ def test_text_mismatches_group_texts_by_number():
         "The rule uses 1, but the Name and Description say 2.",
         "The rule uses 1, but the How to pass says 3.",
     ]
+
+
+# ── F1: the old value in "change 90 to 60" is not "already used" ───────
+
+
+def test_changing_from_the_current_number_is_not_flagged():
+    scope = {
+        "case_type": "check_authoring",
+        "check_id": "c2",
+        "check_name": "Pushed in last 90 days",
+        "check_description": "Fails if nothing has been pushed in the last 90 days",
+        "current_rule": json.dumps({"all": [_leaf("githubDaysSinceLastPush", "lessThanInclusive", 90)]}),
+    }
+    message = (
+        "**Please confirm:**\n"
+        "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 days or less\n"
+        "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — less than 60 days\n\n"
+        "Reply with 1 or 2 (or describe what you want)."
+    )
+
+    assert annotate_step1_numbers(message, scope, "change 90 days to 60") == message
+
+
+# ── F5: the note that asks the model to rewrite Step 1 ─────────────────
+
+from types import SimpleNamespace  # noqa: E402
+
+from src.agent import orchestrator  # noqa: E402
+from src.agent.number_guard import step1_correction  # noqa: E402
+
+
+def test_a_wrong_number_gets_a_correction_with_the_facts():
+    note = step1_correction(_step1(1), _SCOPE, "require two approvals")
+
+    assert note.startswith("[Automatic check — not written by the user]")
+    assert "- The user asked for 2, but your proposed rule uses 1 for `githubRequiredApprovingReviewCount`." in note
+    assert "- The current rule already uses 2 for `githubRequiredApprovingReviewCount`." in note
+    assert "- The rule uses 2, but the Name, Description and How to pass say 3." in note
+    assert "propose the current rule unchanged" in note
+
+
+@pytest.mark.parametrize(
+    ("message", "user_text"),
+    [
+        pytest.param(_step1(2), "require two approvals", id="uses the asked number"),
+        pytest.param(_step1(1), "make it stricter", id="no number asked"),
+        pytest.param("Edited rule:\n\n```json\n{}\n```", "require two approvals", id="step 2"),
+    ],
+)
+def test_no_correction_when_the_numbers_fit(message, user_text):
+    assert step1_correction(message, _SCOPE, user_text) is None
+
+
+def test_the_saved_text_alone_does_not_trigger_a_rewrite():
+    """Text that disagrees with the rule is the check's problem, not the
+    proposal's: it gets a warning, not a rewrite."""
+    assert step1_correction(_step1(2), _SCOPE, "require 2 approvals please") is None
+
+
+# ── F5 in the chat: rewrite once, before the user sees it ──────────────
+
+
+class _Agent:
+    def __init__(self, reply=None, error=None):
+        self.reply, self.error, self.calls = reply, error, []
+
+    async def ainvoke(self, payload):
+        self.calls.append(payload["messages"])
+        if self.error:
+            raise self.error
+        return {"structured_response": SimpleNamespace(message=self.reply)}
+
+
+async def _chat(monkeypatch, agent, first_reply):
+    async def fake_build_agent(_token, _scope, **_kwargs):
+        return agent, [], {}
+
+    async def fake_chunks(_agent, _messages, parser):
+        parser.set_message(first_reply)
+        return
+        yield
+
+    monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
+    monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
+    return [
+        json.loads(line)
+        async for line in orchestrator.stream_chat(
+            messages=[{"role": "user", "content": "require two approvals"}],
+            token="t",
+            user_sub="u",
+            scope=_SCOPE,
+        )
+    ]
+
+
+async def test_a_wrong_proposal_is_rewritten_before_the_user_sees_it(monkeypatch):
+    agent = _Agent(reply=_step1(2))
+
+    events = await _chat(monkeypatch, agent, _step1(1))
+
+    done = events[-1]
+    assert done["type"] == "done"
+    assert "`greaterThanInclusive` `2`" in done["message"]
+    assert "You asked for 2, but" not in done["message"]
+    # The model got its first draft and the correction.
+    history = agent.calls[0]
+    assert history[-2] == {"role": "assistant", "content": _step1(1)}
+    assert history[-1]["content"].startswith("[Automatic check")
+    assert {"type": "tool_call", "tool": "check_proposal",
+            "activeForm": "Double-checking the proposed rule…", "args": ""} in events
+
+
+async def test_only_one_rewrite_and_the_warnings_stay_if_it_is_still_wrong(monkeypatch):
+    agent = _Agent(reply=_step1(1))
+
+    events = await _chat(monkeypatch, agent, _step1(1))
+
+    assert len(agent.calls) == 1
+    assert "You asked for 2, but the proposed rule uses 1" in events[-1]["message"]
+
+
+async def test_a_failed_rewrite_keeps_the_first_reply_with_warnings(monkeypatch):
+    agent = _Agent(error=RuntimeError("model down"))
+
+    events = await _chat(monkeypatch, agent, _step1(1))
+
+    assert events[-1]["message"].startswith(_step1(1))
+    assert "You asked for 2, but the proposed rule uses 1" in events[-1]["message"]
+
+
+async def test_no_rewrite_when_the_proposal_fits(monkeypatch):
+    agent = _Agent(reply="unused")
+
+    events = await _chat(monkeypatch, agent, _step1(2))
+
+    assert agent.calls == []
+    assert not any(e.get("tool") == "check_proposal" for e in events)

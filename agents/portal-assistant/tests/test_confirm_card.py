@@ -542,3 +542,124 @@ async def test_a_new_check_without_numbers_has_no_warning():
     card = await _card(_NEW_REPLY, _NEW_SCOPE)
 
     assert card["warnings"] == []
+
+
+# ── V2b: a card whose rule has problems gets one fix round ─────────────
+
+from types import SimpleNamespace  # noqa: E402
+
+from src.agent.confirm_card import rule_fix_note  # noqa: E402
+
+_BROKEN = _STEP2.replace("greaterThanInclusive", "atLeast")
+
+
+def test_the_fix_note_lists_the_problems():
+    note = rule_fix_note(["Unknown operator: atLeast (at /conditions/all/1/operator)"])
+
+    assert note.startswith("[Automatic check — not written by the user]")
+    assert "- Unknown operator: atLeast (at /conditions/all/1/operator)" in note
+    assert "keep the rule's meaning" in note
+
+
+class _FixingAgent:
+    def __init__(self, reply=None, error=None):
+        self.reply, self.error, self.calls = reply, error, []
+
+    async def ainvoke(self, payload):
+        self.calls.append(payload["messages"])
+        if self.error:
+            raise self.error
+        return {"structured_response": SimpleNamespace(message=self.reply)}
+
+
+async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
+    """A Step 2 turn whose confirm cards come from ``cards`` in order."""
+    async def fake_build_agent(_token, _scope, **_kwargs):
+        return agent, [], {}
+
+    async def fake_chunks(_agent, _messages, parser):
+        parser.set_message(first_reply)
+        return
+        yield
+
+    async def keep(message, _scope):
+        return message
+
+    built = []
+
+    async def fake_card(message, _scope, **_kwargs):
+        built.append(message)
+        return cards[len(built) - 1] if len(built) <= len(cards) else None
+
+    monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
+    monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
+    monkeypatch.setattr(orchestrator, "complete_suggestions", keep)
+    monkeypatch.setattr(orchestrator, "build_confirmation", fake_card)
+    events = [
+        json.loads(line)
+        async for line in orchestrator.stream_chat(
+            messages=[{"role": "user", "content": "yes"}],
+            token="t", user_sub="u", scope=_SCOPE, backstage_token="issued",
+        )
+    ]
+    return events, built
+
+
+def _card_event(valid, problems=()):
+    return {
+        "type": "confirmation_required", "token": "t", "kind": "update", "check_id": "c1",
+        "check_name": "n", "status": "draft", "current_rule": "{}", "new_rule": "{}",
+        "valid": valid, "problems": list(problems),
+    }
+
+
+async def test_an_invalid_rule_is_fixed_once_and_the_card_rebuilt(monkeypatch):
+    agent = _FixingAgent(reply=_STEP2)
+    problem = "Unknown operator: atLeast (at /conditions/all/1/operator)"
+
+    events, built = await _chat_with_cards(
+        monkeypatch, agent, _BROKEN, [_card_event(False, [problem]), _card_event(True)],
+    )
+
+    assert built == [_BROKEN, _STEP2]
+    card = next(e for e in events if e["type"] == "confirmation_required")
+    assert card["valid"] is True
+    assert events[-1]["message"] == _STEP2
+    assert len(agent.calls) == 1
+    assert agent.calls[0][-1]["content"].startswith("[Automatic check")
+    assert problem in agent.calls[0][-1]["content"]
+    assert any(e.get("tool") == "fix_rule" for e in events)
+
+
+async def test_still_invalid_after_the_fix_round_shows_the_problems(monkeypatch):
+    agent = _FixingAgent(reply=_BROKEN)
+
+    events, built = await _chat_with_cards(
+        monkeypatch, agent, _BROKEN, [_card_event(False, ["p1"]), _card_event(False, ["p2"])],
+    )
+
+    assert len(agent.calls) == 1  # one round only
+    card = next(e for e in events if e["type"] == "confirmation_required")
+    assert card["valid"] is False and card["problems"] == ["p2"]
+
+
+async def test_a_failed_fix_round_keeps_the_first_card(monkeypatch):
+    agent = _FixingAgent(error=RuntimeError("model down"))
+
+    events, built = await _chat_with_cards(
+        monkeypatch, agent, _BROKEN, [_card_event(False, ["p1"])],
+    )
+
+    assert built == [_BROKEN]
+    card = next(e for e in events if e["type"] == "confirmation_required")
+    assert card["problems"] == ["p1"]
+    assert events[-1]["message"] == _BROKEN
+
+
+async def test_a_valid_card_needs_no_fix_round(monkeypatch):
+    agent = _FixingAgent(reply="unused")
+
+    events, _built = await _chat_with_cards(monkeypatch, agent, _STEP2, [_card_event(True)])
+
+    assert agent.calls == []
+    assert not any(e.get("tool") == "fix_rule" for e in events)

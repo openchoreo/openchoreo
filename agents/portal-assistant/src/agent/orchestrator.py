@@ -30,9 +30,14 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
 from src.agent.builder import _build_agent, _current_rule_summary
-from src.agent.confirm_card import SAVE_REQUEST_REPLY, build_confirmation, card_for_save_request
+from src.agent.confirm_card import (
+    SAVE_REQUEST_REPLY,
+    build_confirmation,
+    card_for_save_request,
+    rule_fix_note,
+)
 from src.agent.edit_suggestions import complete_suggestions
-from src.agent.number_guard import annotate_step1_numbers, saved_mismatches
+from src.agent.number_guard import annotate_step1_numbers, saved_mismatches, step1_correction
 from src.agent.step1_outcomes import annotate_proposals
 from src.agent.recovery import recover_with_fallback
 from src.agent.stream_events import emit as _emit_event
@@ -263,11 +268,26 @@ async def stream_chat(
             # Step 1 of an edit: exact pass/fail per proposal, and no
             # "keep the current rule" choice. No-op for every other reply.
             message = annotate_proposals(message, scope)
-            # ...and a warning when its numbers don't add up (the user asked
-            # for 2 but it proposes 1; the saved text says 3, the rule 2).
             latest_user = next(
                 (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "",
             )
+            # A proposal using a number the user didn't ask for ("require
+            # two approvals" → ≥ 1): the model writes Step 1 once more,
+            # told what's wrong, before the user sees it.
+            correction = step1_correction(message, scope, latest_user)
+            if correction:
+                yield _emit_event({
+                    "type": "tool_call",
+                    "tool": "check_proposal",
+                    "activeForm": "Double-checking the proposed rule…",
+                })
+                rewritten = await _rewrite_reply(
+                    agent, stamped_messages, message, correction, must_contain="Proposed rule",
+                )
+                if rewritten:
+                    message = annotate_proposals(rewritten, scope)
+            # ...and a warning if its numbers still don't add up (the user
+            # asked for 2 but it proposes 1; the saved text says 3, the rule 2).
             message = annotate_step1_numbers(message, scope, latest_user)
 
             # Step 2 of an edit: the change as a confirm card, built by code
@@ -276,6 +296,25 @@ async def stream_chat(
             confirmation = await build_confirmation(
                 message, scope, user_sub=user_sub, backstage_token=backstage_token,
             )
+            # The card's own validation found problems (e.g. the model
+            # skipped validate_check): one round for the model to fix them.
+            if confirmation and not confirmation["valid"]:
+                yield _emit_event({
+                    "type": "tool_call",
+                    "tool": "fix_rule",
+                    "activeForm": "Fixing problems in the rule…",
+                })
+                rewritten = await _rewrite_reply(
+                    agent, stamped_messages, message,
+                    rule_fix_note(confirmation["problems"]), must_contain="```",
+                )
+                if rewritten:
+                    rewritten = await complete_suggestions(rewritten, scope)
+                    fixed = await build_confirmation(
+                        rewritten, scope, user_sub=user_sub, backstage_token=backstage_token,
+                    )
+                    if fixed:
+                        message, confirmation = rewritten, fixed
             if confirmation:
                 yield _emit_event(confirmation)
 
@@ -293,6 +332,45 @@ async def stream_chat(
 
 
 # ── Helpers used by stream_chat ────────────────────────────────────
+
+
+_REWRITE_TIMEOUT_S = 30
+
+
+async def _rewrite_reply(
+    agent: Runnable,
+    messages: list[dict[str, str]],
+    draft: str,
+    correction: str,
+    *,
+    must_contain: str,
+) -> str | None:
+    """The model's reply written again after a code check, or None.
+
+    Runs the same agent once more, not streamed, with the first draft and
+    the correction appended. On any failure, or a reply without
+    ``must_contain`` (e.g. no proposal, no rule block), the first draft is
+    kept.
+    """
+    history = [
+        *messages,
+        {"role": "assistant", "content": draft},
+        {"role": "user", "content": correction},
+    ]
+    try:
+        state = await asyncio.wait_for(
+            agent.ainvoke({"messages": history}), _REWRITE_TIMEOUT_S,
+        )
+    except Exception as exc:  # noqa: BLE001 — keep the first draft
+        logger.warning("Rewrite failed (%s); keeping the first reply", exc)
+        return None
+    response = state.get("structured_response") if isinstance(state, dict) else None
+    text = getattr(response, "message", None)
+    if not isinstance(text, str) or must_contain not in text:
+        logger.warning("Rewrite didn't keep the expected shape; keeping the first reply")
+        return None
+    logger.info("Reply rewritten after a code check")
+    return text
 
 
 async def _yield_chunks(

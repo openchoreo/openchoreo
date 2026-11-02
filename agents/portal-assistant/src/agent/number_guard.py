@@ -121,27 +121,46 @@ def saved_mismatches(scope: dict[str, Any] | None) -> list[str]:
     return text_mismatches(numbers, [(label, scope.get(key)) for key, label in _TEXT_FIELDS])
 
 
-def _request_mismatches(
-    user_text: str, proposals: list[list[tuple[str, str, Any]]], current: set[tuple[str, Any]],
-) -> list[str]:
-    """Proposed numbers the user didn't ask for, and asks already met."""
-    asked = numbers_in_text(user_text)
-    if not asked:
-        return []
-    out = []
-    for leaves in proposals:
-        for fact, _op, value in leaves:
-            if not _is_number(value) or (fact, value) in current:
-                continue  # not a number, or an unchanged condition
-            if float(value) not in asked:
-                out.append(
-                    f"You asked for {_show(asked)}, but the proposed rule uses "
-                    f"{_show({float(value)})} for `{fact}`."
-                )
-    for fact, value in sorted(current, key=str):
-        if _is_number(value) and float(value) in asked:
-            out.append(f"The current rule already uses {_show({float(value)})} for `{fact}`.")
-    return list(dict.fromkeys(out))
+class _RequestCheck:
+    """How a Step 1 proposal's numbers compare with the user's request."""
+
+    def __init__(self, user_text: str, proposals: list[list[tuple[str, str, Any]]],
+                 current: set[tuple[str, Any]]) -> None:
+        self.asked = numbers_in_text(user_text)
+        # (fact, proposed value) for changed numbers the user didn't give.
+        self.unasked: list[tuple[str, float]] = []
+        # (fact, value) where the rule already uses every number given.
+        self.already: list[tuple[str, float]] = []
+        if not self.asked:
+            return
+        for leaves in proposals:
+            for fact, _op, value in leaves:
+                if not _is_number(value) or (fact, value) in current:
+                    continue  # not a number, or an unchanged condition
+                if float(value) not in self.asked and (fact, float(value)) not in self.unasked:
+                    self.unasked.append((fact, float(value)))
+        # Only when every number the user gave is already in the rule
+        # ("require two" on a rule using 2) — not for the old value in
+        # "change 90 to 60".
+        current_numbers = {float(v) for _, v in current if _is_number(v)}
+        if self.asked <= current_numbers:
+            self.already = sorted(
+                {(fact, float(v)) for fact, v in current if _is_number(v) and float(v) in self.asked},
+            )
+
+
+def _step1_check(message: str, scope: dict[str, Any] | None, user_text: str) -> _RequestCheck | None:
+    """The request check for an edit's Step 1 reply; None for any other reply."""
+    if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
+        return None
+    if _RULE_FENCE_RE.search(message) or not _PROPOSAL_RE.search(message):
+        return None
+    proposals = [
+        shape[1]
+        for match in _PROPOSAL_RE.finditer(message)
+        if (shape := _parse(match.group("body"))) is not None
+    ]
+    return _RequestCheck(user_text, proposals, _saved_leaves(scope))
 
 
 def annotate_step1_numbers(message: str, scope: dict[str, Any] | None, user_text: str) -> str:
@@ -150,19 +169,41 @@ def annotate_step1_numbers(message: str, scope: dict[str, Any] | None, user_text
     Only for a check_authoring edit's Step 1 reply (proposals, no rule
     block); every other reply is returned unchanged.
     """
-    if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
+    check = _step1_check(message, scope, user_text)
+    if check is None:
         return message
-    if _RULE_FENCE_RE.search(message) or not _PROPOSAL_RE.search(message):
-        return message
-    proposals = [
-        shape[1]
-        for match in _PROPOSAL_RE.finditer(message)
-        if (shape := _parse(match.group("body"))) is not None
-    ]
-    warnings = saved_mismatches(scope) + _request_mismatches(
-        user_text, proposals, _saved_leaves(scope),
-    )
+    warnings = saved_mismatches(scope) + [
+        f"You asked for {_show(check.asked)}, but the proposed rule uses {_show({v})} for `{fact}`."
+        for fact, v in check.unasked
+    ] + [f"The current rule already uses {_show({v})} for `{fact}`." for fact, v in check.already]
     if not warnings:
         return message
     lines = "\n".join(f"- {warning}" for warning in warnings)
     return f"{message.rstrip()}\n\n⚠ **Check before you confirm:**\n{lines}"
+
+
+def step1_correction(message: str, scope: dict[str, Any] | None, user_text: str) -> str | None:
+    """A note asking the model to rewrite its Step 1, or None if it's fine.
+
+    Only when the proposal changes a number to one the user didn't ask for
+    (e.g. "require two approvals" → ``≥ 1``). The orchestrator sends it to
+    the model once; the user sees the rewritten Step 1.
+    """
+    check = _step1_check(message, scope, user_text)
+    if check is None or not check.unasked:
+        return None
+    facts = [
+        f"- The user asked for {_show(check.asked)}, but your proposed rule uses "
+        f"{_show({v})} for `{fact}`."
+        for fact, v in check.unasked
+    ] + [f"- The current rule already uses {_show({v})} for `{fact}`." for fact, v in check.already]
+    facts += [f"- {mismatch}" for mismatch in saved_mismatches(scope)]
+    return "\n".join([
+        "[Automatic check — not written by the user] Your Step 1 proposal doesn't match "
+        "the numbers in the user's request:",
+        *facts,
+        "Write your Step 1 reply again, in the same format, using the number the user asked "
+        "for. If the current rule already does what the user asked, say so and propose the "
+        "current rule unchanged; if its name, description or How to pass say a different "
+        "number, offer to update that text.",
+    ])

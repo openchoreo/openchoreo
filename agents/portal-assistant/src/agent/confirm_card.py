@@ -56,6 +56,17 @@ _SAVE_REQUEST_RE = re.compile(
 SAVE_REQUEST_REPLY = "Here's the change, ready to save — pick an option on the card below."
 
 
+def rule_fix_note(problems: list[str]) -> str:
+    """Asks the model to fix the problems the validator found in its rule."""
+    return "\n".join([
+        "[Automatic check — not written by the user] validate_check found problems in the "
+        "rule you wrote:",
+        *(f"- {problem}" for problem in problems),
+        "Fix exactly those conditions — keep the rule's meaning — and write your reply "
+        "again in the same format.",
+    ])
+
+
 def _edited_rule(message: str) -> Any | None:
     """The conditions of the edited rule in the reply, or None."""
     fence = _RULE_FENCE_RE.search(message)
