@@ -37,7 +37,6 @@ from src.agent.confirm_card import (
     rule_fix_note,
 )
 from src.agent.recovery import recover_with_fallback
-from src.agent.requested_test import add_requested_test, requested_entity
 from src.agent.stream_events import emit as _emit_event
 from src.agent.stream_parser import ChatResponseParser
 from src.config import settings
@@ -278,18 +277,6 @@ async def stream_chat(
                     )
                     if fixed:
                         message, confirmation = rewritten, fixed
-            # "…and test it on order-api": the dry-run the model skipped in
-            # Step 2, run by code on the card's rule.
-            entity_ref = requested_entity(message, messages, confirmation)
-            if entity_ref and backstage_token:
-                yield _emit_event({
-                    "type": "tool_call",
-                    "tool": "dry_run_check",
-                    "activeForm": f"Testing on {entity_ref}…",
-                })
-                message = await add_requested_test(
-                    message, entity_ref, confirmation, backstage_token=backstage_token,
-                )
             if confirmation:
                 yield _emit_event(confirmation)
 
