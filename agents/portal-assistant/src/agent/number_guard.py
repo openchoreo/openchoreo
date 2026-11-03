@@ -1,4 +1,5 @@
-
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
 
 """Catch numbers that don't add up in a check_authoring edit.
 
