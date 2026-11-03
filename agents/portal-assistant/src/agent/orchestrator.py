@@ -20,7 +20,6 @@ LLM tries.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import uuid
 from collections.abc import AsyncIterator
@@ -87,33 +86,6 @@ def _stamp_current_time(messages: list[dict[str, str]]) -> list[dict[str, str]]:
     stamped = dict(target)
     stamped["content"] = f"[current server time: {now}]\n{target.get('content', '')}"
     return [*messages[:idx], stamped, *messages[idx + 1 :]]
-
-
-_RULE_ROOT_KEYS = {"all", "any", "not", "condition"}
-
-
-def _rule_json_as_message(raw: Any) -> str | None:
-    """Recover a check_authoring turn where the model emitted the rule itself.
-
-    In JSON-output mode a small model asked for "a message that is a json
-    block" sometimes sends the rule (``{"conditions": ...}`` or a bare
-    ``{"all": ...}``) as its whole output instead of ``{"message": ...}``.
-    Wrap that rule in a fenced block so the user still gets it; anything
-    else returns ``None`` and the normal empty-message error stands.
-    """
-    try:
-        data = json.loads(str(raw))
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(data, dict) or "message" in data:
-        return None
-    if set(data) == {"conditions"}:
-        rule = data
-    elif len(data) == 1 and set(data) <= _RULE_ROOT_KEYS:
-        rule = {"conditions": data}
-    else:
-        return None
-    return f"```json\n{json.dumps(rule, indent=2)}\n```"
 
 
 async def stream_chat(
@@ -412,11 +384,6 @@ async def _yield_chunks(
             exc.source,
             str(raw)[:1000],
         )
-        if not parser.message:
-            recovered = _rule_json_as_message(raw)
-            if recovered:
-                logger.warning("Recovered a bare check rule as the message")
-                parser.set_message(recovered)
 
 
 # Hard cap on the fix_prompt payload. The system-prompt instruction asks
