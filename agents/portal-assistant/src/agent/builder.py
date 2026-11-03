@@ -233,24 +233,6 @@ def _check_tools_without_test(scope: dict[str, Any] | None) -> frozenset[str]:
     return frozenset(tools)
 
 
-def _narrow_tools_for_edit(tools: list[Any], scope: dict[str, Any] | None) -> list[Any]:
-    """Keep only ``dry_run_check`` and ``validate_check`` when a
-    check_authoring chat edits a check.
-
-    The edit launcher already forwards the current rule and the live fact
-    table, so the list / lookup tools only feed gpt-4o-mini's habit of
-    calling them anyway (list_checks, list_fact_schemas, guessed
-    get_entity_facts) despite the prompt's "no tools" step. ``get_check``
-    stays as the fallback when ``current_rule`` didn't arrive.
-    """
-    if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
-        return tools
-    allowed = {"dry_run_check", "validate_check"}
-    if not scope.get("current_rule"):
-        allowed.add("get_check")
-    return [t for t in tools if t.name in allowed]
-
-
 # Bounded LRU cache for the rendered system prompt. Keyed by
 # (case_type, scope_fingerprint, tools_fingerprint). Rendering the
 # perch_prompt.j2 template plus the ``_required_fields_for`` schema
@@ -445,7 +427,7 @@ async def _build_agent(
             scope.get("check_id"),
             (scope.get("current_rule") or "<missing>")[:300],
         )
-    tools = _narrow_tools_for_edit(_filter_tools_for_case(all_tools, case_type), scope)
+    tools = _filter_tools_for_case(all_tools, case_type)
     if case_type and len(tools) != len(all_tools):
         logger.info(
             "Filtered tools for case_type=%s: %d → %d tools",

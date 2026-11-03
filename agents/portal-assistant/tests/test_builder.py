@@ -12,7 +12,6 @@ from src.agent.builder import (
     _check_tools_without_test,
     _current_rule_summary,
     _filter_tools_for_case,
-    _narrow_tools_for_edit,
     _rule_value_mentions,
 )
 
@@ -89,7 +88,7 @@ def test_check_writes_never_reach_the_model(scope):
         for n in (*_CHECK_WRITE_TOOLS, "validate_check", "dry_run_check", "get_check", "list_checks")
     ]
 
-    kept = {t.name for t in _narrow_tools_for_edit(_filter_tools_for_case(tools, scope["case_type"]), scope)}
+    kept = {t.name for t in _filter_tools_for_case(tools, scope["case_type"])}
 
     assert not kept & set(_CHECK_WRITE_TOOLS)
     assert "validate_check" in kept
@@ -162,33 +161,6 @@ def test_mentions_are_case_insensitive_for_strings_and_skip_booleans():
 def test_mentions_empty_without_a_parseable_rule():
     assert _rule_value_mentions({"check_id": "abc", "check_name": "x 1"}) == []
     assert _rule_value_mentions(_edit_scope({}, check_name="x")) == []
-
-
-# ── _narrow_tools_for_edit ─────────────────────────────────────────────
-
-_CHECK_TOOLS = [
-    "list_checks", "get_check", "list_fact_schemas", "get_entity_facts", "dry_run_check", "validate_check",
-]
-
-
-def test_edit_chat_keeps_only_dry_run_and_validate():
-    tools = [_FakeTool(name=n) for n in _CHECK_TOOLS]
-    scope = {"case_type": "check_authoring", "check_id": "abc", "current_rule": '{"all":[]}'}
-    assert _names(_narrow_tools_for_edit(tools, scope)) == ["dry_run_check", "validate_check"]
-
-
-def test_edit_chat_without_current_rule_keeps_get_check_as_fallback():
-    tools = [_FakeTool(name=n) for n in _CHECK_TOOLS]
-    scope = {"case_type": "check_authoring", "check_id": "abc"}
-    assert _names(_narrow_tools_for_edit(tools, scope)) == ["dry_run_check", "get_check", "validate_check"]
-
-
-def test_new_check_and_other_cases_keep_all_tools():
-    tools = [_FakeTool(name=n) for n in _CHECK_TOOLS]
-    assert _narrow_tools_for_edit(tools, {"case_type": "check_authoring"}) == tools
-    assert _narrow_tools_for_edit(tools, {"case_type": "build_failure", "check_id": "abc"}) == tools
-    assert _narrow_tools_for_edit(tools, None) == tools
-
 
 
 # ── tools kept without a test request ──────────────────────────────────
