@@ -216,22 +216,6 @@ def _filter_tools_for_case(tools: list[Any], case_type: str | None) -> list[Any]
     return [t for t in tools if t.name in allowed]
 
 
-def _check_tools_without_test(scope: dict[str, Any] | None) -> frozenset[str]:
-    """check_authoring tools a turn keeps without the user asking for a test.
-
-    ``validate_check`` always: every drafted or edited rule is validated
-    before it is shown. Also the fact list when the launcher didn't forward
-    one, and the saved check when an edit chat didn't receive its rule.
-    """
-    scope = scope or {}
-    tools = {"validate_check"}
-    if not scope.get("available_fact_retrievers"):
-        tools.add("list_fact_schemas")
-    if scope.get("check_id") and not scope.get("current_rule"):
-        tools.add("get_check")
-    return frozenset(tools)
-
-
 # Bounded LRU cache for the rendered system prompt. Keyed by
 # (case_type, scope_fingerprint, tools_fingerprint). Rendering the
 # perch_prompt.j2 template plus the ``_required_fields_for`` schema
@@ -410,7 +394,7 @@ async def _build_agent(
         # Outermost, so it sees dry_run_check's real result rather than a
         # LoopGuard short-circuit. Once a dry-run has answered, it takes the
         # tools away so the model must reply instead of looping.
-        middleware.insert(0, DryRunStopMiddleware(_check_tools_without_test(scope)))
+        middleware.insert(0, DryRunStopMiddleware())
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))
 

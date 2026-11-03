@@ -9,7 +9,6 @@ from dataclasses import dataclass
 import pytest
 
 from src.agent.builder import (
-    _check_tools_without_test,
     _current_rule_summary,
     _filter_tools_for_case,
 )
@@ -117,35 +116,6 @@ def test_check_authoring_drops_create_check_as_a_write():
     filtered = _filter_tools_for_case([_FakeTool(name="create_check")], "check_authoring")
 
     assert filtered == []
-
-
-# ── tools kept without a test request ──────────────────────────────────
-
-
-@pytest.mark.parametrize(
-    ("scope", "expected"),
-    [
-        pytest.param(
-            {"available_fact_retrievers": [{"id": "r"}]}, {"validate_check"}, id="new check",
-        ),
-        pytest.param(
-            {"available_fact_retrievers": [{"id": "r"}], "check_id": "c1", "current_rule": "{}"},
-            {"validate_check"},
-            id="edit",
-        ),
-        pytest.param({}, {"validate_check", "list_fact_schemas"}, id="no fact table"),
-        pytest.param(
-            {"available_fact_retrievers": [{"id": "r"}], "check_id": "c1"},
-            {"validate_check", "get_check"},
-            id="edit without its rule",
-        ),
-    ],
-)
-def test_validate_check_is_kept_on_every_check_turn(scope, expected):
-    """Every drafted or edited rule is validated, so validate_check stays
-    available even when the user didn't ask for a test."""
-    assert _check_tools_without_test({"case_type": "check_authoring", **scope}) == expected
-    assert not _check_tools_without_test(scope) & set(_CHECK_WRITE_TOOLS)
 
 
 # ── _current_rule_summary ──────────────────────────────────────────────

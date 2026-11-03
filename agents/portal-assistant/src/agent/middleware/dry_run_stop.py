@@ -29,37 +29,11 @@ _CANNOT_VALIDATE_RE = re.compile(
     r"permission|signed-in user|not allowed|not ready|isn't available", re.IGNORECASE,
 )
 
-# The user asked to test the check on a component. Without this, the model
-# gets no dry-run tools: gpt-4o-mini otherwise guesses component names and
-# dry-runs them on turns where nobody asked for a test.
-_TEST_INTENT_RE = re.compile(
-    r"\b(?:test(?:s|ed|ing)?|dry[\s-]?run|try it on|run it on)\b|component:",
-    re.IGNORECASE,
-)
-
-
-# The orchestrator's stamp of the edited check (see _stamp_check_context).
-_CHECK_CONTEXT_RE = re.compile(r"<check-context>[\s\S]*?</check-context>")
-
-
 def _text(message: object) -> str:
     content = getattr(message, "content", "")
     if isinstance(content, list):
         return " ".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
     return str(content)
-
-
-def _asked_to_test(messages: list) -> bool:
-    """Whether the latest user turn, or the one it answers, asks for a test.
-
-    The turn before counts too: "change it to 30 and test it on order-api"
-    gets a confirmation question first, and the user's "yes" must still
-    unlock the dry-run.
-    """
-    user_turns = [m for m in messages if getattr(m, "type", None) == "human"]
-    return any(
-        _TEST_INTENT_RE.search(_CHECK_CONTEXT_RE.sub("", _text(m))) for m in user_turns[-2:]
-    )
 
 
 def _payload(result: ToolMessage | Command) -> dict | None:
@@ -100,17 +74,14 @@ class DryRunStopMiddleware(AgentMiddleware):
     a drafted check instead of the recursion-limit fallback.
 
     validate_check gets the same treatment. Once it says the rule is valid,
-    the model must reply — keeping only dry_run_check when the user asked
-    for a test. It is taken away after _MAX_VALIDATIONS attempts, or at once
+    the model keeps only dry_run_check, for a test the user asked for, and
+    otherwise must reply. It is taken away after _MAX_VALIDATIONS attempts, or at once
     when it can't validate at all (no permission, unavailable), so the
     model shows its last rule with the problems instead of looping.
     """
 
-    def __init__(self, tools_without_test: frozenset[str] = frozenset()) -> None:
-        """``tools_without_test``: tools kept on turns that don't ask for a
-        test — e.g. ``list_fact_schemas`` when no fact table was forwarded."""
+    def __init__(self) -> None:
         super().__init__()
-        self._tools_without_test = tools_without_test
         self._tools_off = False
         self._dry_runs = 0
         self._tool_calls = 0
@@ -163,15 +134,11 @@ class DryRunStopMiddleware(AgentMiddleware):
     ) -> ModelResponse:
         if self._tools_off and request.tools:
             request = request.override(tools=[])
-        asked_to_test = _asked_to_test(request.messages)
-        if request.tools and not asked_to_test:
-            request = request.override(
-                tools=[t for t in request.tools if _tool_name(t) in self._tools_without_test],
-            )
         if request.tools and self._validated:
-            # Valid: reply now — or, when a test was asked for, dry-run it.
-            keep = {"dry_run_check"} if asked_to_test else set()
-            request = request.override(tools=[t for t in request.tools if _tool_name(t) in keep])
+            # Valid: reply now — or dry-run it, when the user asked for a test.
+            request = request.override(
+                tools=[t for t in request.tools if _tool_name(t) == "dry_run_check"],
+            )
         elif request.tools and self._validate_off:
             request = request.override(
                 tools=[t for t in request.tools if _tool_name(t) != "validate_check"],
