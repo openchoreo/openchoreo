@@ -36,7 +36,6 @@ from src.agent.confirm_card import (
     card_for_save_request,
     rule_fix_note,
 )
-from src.agent.edit_suggestions import complete_suggestions
 from src.agent.number_guard import annotate_step1_numbers, saved_mismatches, step1_correction
 from src.agent.step1_outcomes import annotate_new_check, annotate_proposals
 from src.agent.recovery import recover_with_fallback
@@ -262,10 +261,7 @@ async def stream_chat(
                 )
                 return
 
-            # check_authoring edits: make sure every Name / Description /
-            # How to pass text the edit affects gets a copyable suggestion.
-            # No-op for every other reply.
-            message = await complete_suggestions(parser.message, scope)
+            message = parser.message
             # Step 1 of an edit: exact pass/fail per proposal, and no
             # "keep the current rule" choice. No-op for every other reply.
             message = annotate_proposals(message, scope)
@@ -313,7 +309,7 @@ async def stream_chat(
                     rule_fix_note(confirmation["problems"]), must_contain="```",
                 )
                 if rewritten:
-                    rewritten = annotate_new_check(await complete_suggestions(rewritten, scope), scope)
+                    rewritten = annotate_new_check(rewritten, scope)
                     fixed = await build_confirmation(
                         rewritten, scope, user_sub=user_sub, backstage_token=backstage_token,
                     )

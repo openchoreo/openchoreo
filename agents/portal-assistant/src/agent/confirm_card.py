@@ -23,7 +23,7 @@ import re
 from typing import Any
 
 from common.auth.bearer import BearerTokenAuth
-from src.agent.edit_suggestions import _RULE_FENCE_RE, _clean, _parse_suggestions, _unwrap
+from src.agent.check_reply import RULE_FENCE_RE, clean, parse_suggestions, unwrap
 from src.agent.number_guard import text_mismatches
 from src.agent.pending_actions import sign
 from src.clients.mcp import backstage_tools_as_user, call_backstage_tool
@@ -69,11 +69,11 @@ def rule_fix_note(problems: list[str]) -> str:
 
 def _edited_rule(message: str) -> Any | None:
     """The conditions of the edited rule in the reply, or None."""
-    fence = _RULE_FENCE_RE.search(message)
+    fence = RULE_FENCE_RE.search(message)
     if not fence:
         return None
     try:
-        rule = _unwrap(json.loads(fence.group(1)))
+        rule = unwrap(json.loads(fence.group(1)))
     except ValueError:
         return None
     if not isinstance(rule, dict) or not {"all", "any", "not"} & set(rule):
@@ -83,8 +83,8 @@ def _edited_rule(message: str) -> Any | None:
 
 def _text_changes(message: str, scope: dict[str, Any]) -> list[dict[str, Any]]:
     """The suggested text changes after the rule, with the saved text as old."""
-    fence = _RULE_FENCE_RE.search(message)
-    suggestions = _parse_suggestions(message[fence.end():]) if fence else {}
+    fence = RULE_FENCE_RE.search(message)
+    suggestions = parse_suggestions(message[fence.end():]) if fence else {}
     saved = {
         "name": scope.get("check_name"),
         "description": scope.get("check_description"),
@@ -102,9 +102,9 @@ def _text_changes(message: str, scope: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _new_check_fields(message: str, scope: dict[str, Any]) -> dict[str, Any] | None:
     """Name, description, retriever, category and tier of a drafted check."""
-    fence = _RULE_FENCE_RE.search(message)
+    fence = RULE_FENCE_RE.search(message)
     head = message[: fence.start()] if fence else message
-    lines = {m.group(1).lower(): _clean(m.group(2)) for m in _HEAD_RE.finditer(head)}
+    lines = {m.group(1).lower(): clean(m.group(2)) for m in _HEAD_RE.finditer(head)}
     name = lines.get("name")
     retriever = lines.get("fact retriever") or lines.get("suggested fact retriever")
     if not retriever or retriever.lower().startswith("no relevant"):
@@ -296,7 +296,7 @@ async def _edit_card(
         "check_name": saved["name"],
         "fact_ids": saved["factIds"],
         "status": saved["status"],
-        "current_rule": json.dumps(_unwrap(saved["rule"]), indent=2),
+        "current_rule": json.dumps(unwrap(saved["rule"]), indent=2),
         "new_rule": json.dumps(rule, indent=2),
         "text_changes": text_changes,
         "valid": validation["valid"],

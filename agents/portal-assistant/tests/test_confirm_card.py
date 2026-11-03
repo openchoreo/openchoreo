@@ -358,12 +358,8 @@ async def test_the_card_is_sent_before_done(monkeypatch):
         return
         yield
 
-    async def keep(message, _scope):
-        return message
-
     monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
     monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
-    monkeypatch.setattr(orchestrator, "complete_suggestions", keep)
 
     events = [
         json.loads(line)
@@ -582,9 +578,6 @@ async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
         return
         yield
 
-    async def keep(message, _scope):
-        return message
-
     built = []
 
     async def fake_card(message, _scope, **_kwargs):
@@ -593,7 +586,6 @@ async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
 
     monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
     monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
-    monkeypatch.setattr(orchestrator, "complete_suggestions", keep)
     monkeypatch.setattr(orchestrator, "build_confirmation", fake_card)
     events = [
         json.loads(line)
