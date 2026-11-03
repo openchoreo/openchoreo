@@ -36,7 +36,6 @@ from src.agent.confirm_card import (
     card_for_save_request,
     rule_fix_note,
 )
-from src.agent.step1_outcomes import annotate_new_check, annotate_proposals
 from src.agent.recovery import recover_with_fallback
 from src.agent.requested_test import add_requested_test, requested_entity
 from src.agent.stream_events import emit as _emit_event
@@ -254,12 +253,6 @@ async def stream_chat(
                 return
 
             message = parser.message
-            # Step 1 of an edit: exact pass/fail per proposal, and no
-            # "keep the current rule" choice. No-op for every other reply.
-            message = annotate_proposals(message, scope)
-            # A new check: who passes its rule, so a rule that encodes the
-            # failing state shows up next to the Description.
-            message = annotate_new_check(message, scope)
 
             # Step 2 of an edit: the change as a confirm card, built by code
             # from the final message and saved only on the user's click.
@@ -280,7 +273,6 @@ async def stream_chat(
                     rule_fix_note(confirmation["problems"]), must_contain="```",
                 )
                 if rewritten:
-                    rewritten = annotate_new_check(rewritten, scope)
                     fixed = await build_confirmation(
                         rewritten, scope, user_sub=user_sub, backstage_token=backstage_token,
                     )
