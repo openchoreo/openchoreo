@@ -24,7 +24,6 @@ from typing import Any
 
 from common.auth.bearer import BearerTokenAuth
 from src.agent.check_reply import RULE_FENCE_RE, clean, parse_suggestions, unwrap
-from src.agent.number_guard import text_mismatches
 from src.agent.pending_actions import sign
 from src.clients.mcp import backstage_tools_as_user, call_backstage_tool
 
@@ -224,28 +223,7 @@ async def _new_check_card(
         "new_rule": json.dumps(rule, indent=2),
         "valid": validation["valid"],
         "problems": validation["problems"],
-        "warnings": text_mismatches(
-            rule,
-            [("Name", fields["name"]), ("Description", fields["description"])],
-        ),
     }
-
-
-def _edit_warnings(
-    rule: Any, scope: dict[str, Any], saved: dict[str, Any], text_changes: list[dict[str, Any]],
-) -> list[str]:
-    """The new rule vs each text as it will read after saving the card."""
-    suggested = {change["field"]: change["new"] for change in text_changes}
-    current = {
-        "name": saved["name"],
-        "description": saved.get("description") or scope.get("check_description"),
-        "how_to_pass": scope.get("check_solution"),
-    }
-    texts = [
-        (f"suggested {label}", suggested[field]) if field in suggested else (label, current[field])
-        for label, field in _TEXT_FIELDS.items()
-    ]
-    return text_mismatches(rule, texts)
 
 
 async def _edit_card(
@@ -301,5 +279,4 @@ async def _edit_card(
         "text_changes": text_changes,
         "valid": validation["valid"],
         "problems": validation["problems"],
-        "warnings": _edit_warnings(rule, scope, saved, text_changes),
     }

@@ -127,9 +127,6 @@ class ConfirmationRequiredEvent(_StreamEventBase):
     tier: str | None = None
     valid: bool
     problems: list[str] = []
-    # Numbers in the rule that the Name / Description / How to pass don't
-    # match (e.g. the rule uses 1, the suggested Name says 2). Not blocking.
-    warnings: list[str] = []
 
 
 class ErrorEvent(_StreamEventBase):

@@ -36,7 +36,6 @@ from src.agent.confirm_card import (
     card_for_save_request,
     rule_fix_note,
 )
-from src.agent.number_guard import annotate_step1_numbers, saved_mismatches, step1_correction
 from src.agent.step1_outcomes import annotate_new_check, annotate_proposals
 from src.agent.recovery import recover_with_fallback
 from src.agent.requested_test import add_requested_test, requested_entity
@@ -140,19 +139,12 @@ def _stamp_check_context(
     if idx is None:
         return messages
     rule = _current_rule_summary(scope) or "(not forwarded — load it with get_check)"
-    # The saved text can disagree with the rule; the rule is what runs.
-    mismatches = [
-        f"Text vs rule: {mismatch} The rule is what is saved and evaluated — "
-        "describe the current rule from the rule, not from the text."
-        for mismatch in saved_mismatches(scope)
-    ]
     context = "\n".join([
         "<check-context>",
         f'Editing check "{scope.get("check_name") or scope["check_id"]}"',
         f"Current rule (exact): {rule}",
         f"Description: {scope.get('check_description') or '(empty)'}",
         f"How to pass: {scope.get('check_solution') or '(empty)'}",
-        *mismatches,
         "</check-context>",
     ])
     stamped = dict(messages[idx])
@@ -268,27 +260,6 @@ async def stream_chat(
             # A new check: who passes its rule, so a rule that encodes the
             # failing state shows up next to the Description.
             message = annotate_new_check(message, scope)
-            latest_user = next(
-                (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "",
-            )
-            # A proposal using a number the user didn't ask for ("require
-            # two approvals" → ≥ 1): the model writes Step 1 once more,
-            # told what's wrong, before the user sees it.
-            correction = step1_correction(message, scope, latest_user)
-            if correction:
-                yield _emit_event({
-                    "type": "tool_call",
-                    "tool": "check_proposal",
-                    "activeForm": "Double-checking the proposed rule…",
-                })
-                rewritten = await _rewrite_reply(
-                    agent, stamped_messages, message, correction, must_contain="Proposed rule",
-                )
-                if rewritten:
-                    message = annotate_proposals(rewritten, scope)
-            # ...and a warning if its numbers still don't add up (the user
-            # asked for 2 but it proposes 1; the saved text says 3, the rule 2).
-            message = annotate_step1_numbers(message, scope, latest_user)
 
             # Step 2 of an edit: the change as a confirm card, built by code
             # from the final message and saved only on the user's click.
