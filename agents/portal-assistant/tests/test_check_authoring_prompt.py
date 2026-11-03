@@ -112,23 +112,6 @@ def test_editing_step1_options_are_real_alternatives():
     assert "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — less than 60 days" in prompt
 
 
-def test_editing_prompt_states_detected_mentions_as_facts():
-    prompt = render(
-        "prompts/perch_prompt.j2",
-        {
-            "read_tools": [],
-            "rca_tools_available": False,
-            "scope": {"case_type": "check_authoring", "check_id": "abc", "check_name": "At least 1 approval"},
-            "rule_value_mentions": [
-                {"field": "Name", "values": ["1"]},
-                {"field": "Description", "values": ["1"]},
-            ],
-        },
-    )
-    assert "the Name mentions `1`; the Description mentions `1`." in prompt
-    assert "Did I add a suggestion bullet for the Name and the Description" in prompt
-
-
 def test_editing_step1_maps_user_words_to_one_reading():
     """Fix D: the user's words pick replace vs. add and the true/false value,
     so Step 1 asks one question instead of offering the opposite."""

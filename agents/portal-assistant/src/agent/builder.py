@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from collections import OrderedDict
 from typing import Any
 
@@ -261,28 +260,6 @@ def _tools_fingerprint(tools: list[Any]) -> tuple[str, ...]:
     return tuple(sorted(t.name for t in tools))
 
 
-def _rule_leaf_values(node: Any) -> list[str]:
-    """String/number ``value``s of a json-rules-engine conditions tree.
-
-    Booleans are skipped — "true"/"false" rarely appear in check text, and
-    matching them would only add noise.
-    """
-    values: list[str] = []
-    if isinstance(node, list):
-        for item in node:
-            values.extend(_rule_leaf_values(item))
-    elif isinstance(node, dict):
-        if "fact" in node and "value" in node:
-            raw = node["value"]
-            for v in raw if isinstance(raw, list) else [raw]:
-                if isinstance(v, (str, int, float)) and not isinstance(v, bool):
-                    values.append(str(v))
-        else:
-            for child in node.values():
-                values.extend(_rule_leaf_values(child))
-    return values
-
-
 def _describe_conditions(node: Any) -> str:
     """Render a json-rules-engine conditions tree as one exact line.
 
@@ -324,34 +301,6 @@ def _current_rule_summary(scope: dict[str, Any]) -> str | None:
     return _describe_conditions(rule)
 
 
-def _rule_value_mentions(scope: dict[str, Any]) -> list[dict[str, Any]]:
-    """Which of the edited check's text fields mention a current rule value.
-
-    Small models skip comparing the check's name/description/solution with
-    an edited rule, so the CHECK AUTHORING prompt states these matches as
-    facts: e.g. a Name "At least 1 approval" mentions the rule's ``1``.
-    """
-    try:
-        rule = json.loads(scope.get("current_rule") or "")
-    except (TypeError, ValueError):
-        return []
-    values = list(dict.fromkeys(_rule_leaf_values(rule)))
-    mentions = []
-    for label, key in (
-        ("Name", "check_name"),
-        ("Description", "check_description"),
-        ("How to pass", "check_solution"),
-    ):
-        text = scope.get(key) or ""
-        found = [
-            v for v in values
-            if re.search(rf"(?<![\w.]){re.escape(v)}(?![\w.])", text, re.IGNORECASE)
-        ]
-        if found:
-            mentions.append({"field": label, "values": found})
-    return mentions
-
-
 def _get_or_render_prompt(
     *,
     case_type: str | None,
@@ -380,7 +329,6 @@ def _get_or_render_prompt(
     if scope:
         template_context["scope"] = scope
         if scope.get("check_id"):
-            template_context["rule_value_mentions"] = _rule_value_mentions(scope)
             template_context["current_rule_summary"] = _current_rule_summary(scope)
 
     rendered = render("prompts/perch_prompt.j2", template_context)

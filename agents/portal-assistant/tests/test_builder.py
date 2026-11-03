@@ -12,7 +12,6 @@ from src.agent.builder import (
     _check_tools_without_test,
     _current_rule_summary,
     _filter_tools_for_case,
-    _rule_value_mentions,
 )
 
 
@@ -120,49 +119,6 @@ def test_check_authoring_drops_create_check_as_a_write():
     assert filtered == []
 
 
-# ── _rule_value_mentions ───────────────────────────────────────────────
-
-
-def _edit_scope(rule, **text):
-    return {"check_id": "abc", "current_rule": json.dumps(rule), **text}
-
-
-_APPROVALS = {"all": [{"fact": "githubRequiredApprovingReviewCount", "operator": "greaterThanInclusive", "value": 1}]}
-
-
-def test_mentions_find_the_rule_value_in_name_and_description():
-    scope = _edit_scope(
-        _APPROVALS,
-        check_name="At least 1 approval",
-        check_description="Fails if fewer than 1 approving review is required before merging",
-        check_solution="Turn on required reviews in branch protection",
-    )
-    assert _rule_value_mentions(scope) == [
-        {"field": "Name", "values": ["1"]},
-        {"field": "Description", "values": ["1"]},
-    ]
-
-
-def test_mentions_match_whole_values_only():
-    # "1" must not match inside "10" or "1.5".
-    scope = _edit_scope(_APPROVALS, check_name="Needs 10 reviewers", check_description="v1.5 policy")
-    assert _rule_value_mentions(scope) == []
-
-
-def test_mentions_are_case_insensitive_for_strings_and_skip_booleans():
-    rule = {"all": [
-        {"fact": "githubVisibility", "operator": "notEqual", "value": "public"},
-        {"fact": "githubIsArchived", "operator": "equal", "value": False},
-    ]}
-    scope = _edit_scope(rule, check_name="Repo not Public", check_description="false positives are rare")
-    assert _rule_value_mentions(scope) == [{"field": "Name", "values": ["public"]}]
-
-
-def test_mentions_empty_without_a_parseable_rule():
-    assert _rule_value_mentions({"check_id": "abc", "check_name": "x 1"}) == []
-    assert _rule_value_mentions(_edit_scope({}, check_name="x")) == []
-
-
 # ── tools kept without a test request ──────────────────────────────────
 
 
@@ -193,6 +149,10 @@ def test_validate_check_is_kept_on_every_check_turn(scope, expected):
 
 
 # ── _current_rule_summary ──────────────────────────────────────────────
+
+
+def _edit_scope(rule, **text):
+    return {"check_id": "abc", "current_rule": json.dumps(rule), **text}
 
 
 def test_summary_of_a_single_condition():

@@ -509,9 +509,6 @@ This chat was opened from the **edit screen of an existing check**. The user wan
 {% if current_rule_summary %}- Current rule, exact summary (built from the saved rule): {{ current_rule_summary }}
 {% endif %}{% else %}- Current rule: not forwarded — call `get_check` once with id `{{ scope.check_id }}` to load it before editing.
 {% endif %}
-{% if rule_value_mentions %}
-**Text that mentions the current rule (found automatically — treat as fact):** {% for m in rule_value_mentions %}the {{ m.field }} mentions {% for v in m['values'] %}`{{ v }}`{% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %}; {% endif %}{% endfor %}. If your edit changes one of these values or its meaning, each of these fields needs a "Suggested related changes" bullet.
-{% endif %}
 
 Editing always takes two steps:
 
@@ -710,8 +707,6 @@ One bullet per field that needs a change, in exactly the `- Field: `current text
 - [ ] Did `validate_check` return `valid: true` for the rule I show (or, after 3 attempts, did I list its remaining problems)? Did I call no other tool, unless the user named a component in this conversation?
 - [ ] Does `message` start with `Edited rule:` (after the "Tested on" summary, only if a dry-run ran), then the ```json block?
 - [ ] Did I check the name{% if scope.check_description %}, the description ("{{ scope.check_description }}"){% endif %}{% if scope.check_solution %} and How to pass ("{{ scope.check_solution }}"){% else %} (How to pass is empty — no "current" text to change){% endif %} against the edited rule, and end with "Suggested related changes" — a bullet per field that no longer matches, or the single "- None …" bullet?
-{% if rule_value_mentions %}- [ ] Did I add a suggestion bullet for {% for m in rule_value_mentions %}the {{ m.field }}{% if not loop.last %} and {% endif %}{% endfor %}, since they mention a value I changed?
-{% endif %}
 If any box would be unchecked, fix `message` before calling `ChatResponse`.
 
 {% else -%}
