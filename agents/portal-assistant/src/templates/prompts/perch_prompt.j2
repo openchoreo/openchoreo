@@ -499,7 +499,7 @@ Opened from the Tech Insights check editor. The user describes, in plain languag
 {% if scope.check_id -%}
 ### Editing an existing check
 
-This chat was opened from the **edit screen of an existing check**. The user wants to change this check, not draft a new one. The server also repeats these details in a `<check-context>` block at the start of each user message — that block is the truth about the check (the user didn't type it); never describe a rule from an example instead:
+This chat was opened from the **edit screen of an existing check**. The user wants to change this check, not draft a new one. Describe the check from these details, never from an example:
 
 - Check: `{{ scope.check_name }}` (id `{{ scope.check_id }}`)
 {% if scope.check_description %}- Description: {{ scope.check_description }}

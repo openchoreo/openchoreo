@@ -9,10 +9,10 @@ import time
 from typing import Any, Literal
 
 import httpx
-from common.auth.bearer import BearerTokenAuth
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient, StreamableHttpConnection
 
+from common.auth.bearer import BearerTokenAuth
 from src.config import settings
 from src.logging_config import request_id_context
 

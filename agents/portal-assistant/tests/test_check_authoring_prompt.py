@@ -178,11 +178,6 @@ def test_remove_means_delete_the_condition_not_flip_it():
     assert "If removing it would leave no condition at all" in prompt
 
 
-def test_editing_prompt_explains_the_check_context_block():
-    prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
-    assert "`<check-context>` block at the start of each user message" in prompt
-
-
 def test_step1_defaults_to_one_proposed_rule():
     """Fix M: one backtick-notation proposal by default; the server adds pass/fail."""
     prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
