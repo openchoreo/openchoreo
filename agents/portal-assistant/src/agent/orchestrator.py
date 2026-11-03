@@ -29,7 +29,7 @@ from typing import Any
 from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
-from src.agent.builder import _build_agent, _current_rule_summary
+from src.agent.builder import _build_agent
 from src.agent.confirm_card import (
     SAVE_REQUEST_REPLY,
     build_confirmation,
@@ -116,40 +116,6 @@ def _rule_json_as_message(raw: Any) -> str | None:
     return f"```json\n{json.dumps(rule, indent=2)}\n```"
 
 
-def _stamp_check_context(
-    messages: list[dict[str, str]], scope: dict[str, Any] | None,
-) -> list[dict[str, str]]:
-    """Prefix the latest user turn with the check being edited.
-
-    The check's rule, name and description are in the system prompt, but
-    gpt-4o-mini copies the prompt's worked examples instead (e.g. answers
-    "githubVisibility equal public" for a check that requires "private").
-    Repeating them right next to the user's request, like the server-time
-    stamp, keeps the model on the real check. Only for check_authoring
-    edit chats; the drawer never shows this text.
-    """
-    if not scope or scope.get("case_type") != "check_authoring" or not scope.get("check_id"):
-        return messages
-    idx = next(
-        (i for i in reversed(range(len(messages))) if messages[i].get("role") == "user"),
-        None,
-    )
-    if idx is None:
-        return messages
-    rule = _current_rule_summary(scope) or "(not forwarded — load it with get_check)"
-    context = "\n".join([
-        "<check-context>",
-        f'Editing check "{scope.get("check_name") or scope["check_id"]}"',
-        f"Current rule (exact): {rule}",
-        f"Description: {scope.get('check_description') or '(empty)'}",
-        f"How to pass: {scope.get('check_solution') or '(empty)'}",
-        "</check-context>",
-    ])
-    stamped = dict(messages[idx])
-    stamped["content"] = f"{context}\n{stamped.get('content', '')}"
-    return [*messages[:idx], stamped, *messages[idx + 1 :]]
-
-
 async def stream_chat(
     *,
     messages: list[dict[str, str]],
@@ -184,7 +150,7 @@ async def stream_chat(
     # Stamp the server clock onto the latest user turn ONCE and share it with
     # both the normal streaming path and the recovery fallback, so they anchor
     # on the same "now" (see _stamp_current_time).
-    stamped_messages = _stamp_check_context(_stamp_current_time(messages), scope)
+    stamped_messages = _stamp_current_time(messages)
 
     async with _get_semaphore():
         try:
