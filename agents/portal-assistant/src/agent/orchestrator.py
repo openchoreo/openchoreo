@@ -38,8 +38,9 @@ from src.agent.confirm_card import (
 )
 from src.agent.edit_suggestions import complete_suggestions
 from src.agent.number_guard import annotate_step1_numbers, saved_mismatches, step1_correction
-from src.agent.step1_outcomes import annotate_proposals
+from src.agent.step1_outcomes import annotate_new_check, annotate_proposals
 from src.agent.recovery import recover_with_fallback
+from src.agent.requested_test import add_requested_test, requested_entity
 from src.agent.stream_events import emit as _emit_event
 from src.agent.stream_parser import ChatResponseParser
 from src.config import settings
@@ -268,6 +269,9 @@ async def stream_chat(
             # Step 1 of an edit: exact pass/fail per proposal, and no
             # "keep the current rule" choice. No-op for every other reply.
             message = annotate_proposals(message, scope)
+            # A new check: who passes its rule, so a rule that encodes the
+            # failing state shows up next to the Description.
+            message = annotate_new_check(message, scope)
             latest_user = next(
                 (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "",
             )
@@ -309,12 +313,24 @@ async def stream_chat(
                     rule_fix_note(confirmation["problems"]), must_contain="```",
                 )
                 if rewritten:
-                    rewritten = await complete_suggestions(rewritten, scope)
+                    rewritten = annotate_new_check(await complete_suggestions(rewritten, scope), scope)
                     fixed = await build_confirmation(
                         rewritten, scope, user_sub=user_sub, backstage_token=backstage_token,
                     )
                     if fixed:
                         message, confirmation = rewritten, fixed
+            # "…and test it on order-api": the dry-run the model skipped in
+            # Step 2, run by code on the card's rule.
+            entity_ref = requested_entity(message, messages, confirmation)
+            if entity_ref and backstage_token:
+                yield _emit_event({
+                    "type": "tool_call",
+                    "tool": "dry_run_check",
+                    "activeForm": f"Testing on {entity_ref}…",
+                })
+                message = await add_requested_test(
+                    message, entity_ref, confirmation, backstage_token=backstage_token,
+                )
             if confirmation:
                 yield _emit_event(confirmation)
 

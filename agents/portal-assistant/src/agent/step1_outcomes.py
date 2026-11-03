@@ -26,6 +26,7 @@ _LEAF_RE = re.compile(r"`([\w.]+)`\s*`(\w+)`\s*`([^`]*)`")
 _NUMBERED_RE = re.compile(r"^([ \t]*)\d+([.)])", re.MULTILINE)
 _REPLY_RE = re.compile(r"Reply with 1 or 2[^\n]*")
 _RULE_FENCE_RE = re.compile(r"```")
+_CHECK_RULE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 
 _OPERATORS = {
     "equal": lambda v, x: v == x,
@@ -110,6 +111,31 @@ def _outcome(shape: tuple[str, list[tuple[str, str, Any]]], scope: dict[str, Any
     # Passing values first, so "who passes" reads at a glance.
     parts.sort(key=lambda p: "❌" in p)
     return " · ".join(parts)
+
+
+def annotate_new_check(message: str, scope: dict[str, Any] | None) -> str:
+    """Return ``message`` with who passes the drafted rule, under its block.
+
+    A drafted check states its intent ("Fails if the repository is archived")
+    and then a rule that has to express the opposite — what passes. The model
+    sometimes writes the failing state as the rule (``githubIsArchived equal
+    true``); the computed line makes that visible next to the Description.
+    Only for a new check whose rule has one fact with known values.
+    """
+    if not scope or scope.get("case_type") != "check_authoring" or scope.get("check_id"):
+        return message
+    fence = _CHECK_RULE_RE.search(message)
+    if not fence:
+        return message
+    try:
+        shape = _rule_shape(json.loads(fence.group(1)))
+    except ValueError:
+        return message
+    result = _outcome(shape, scope) if shape else None
+    if result is None:
+        return message
+    line = f"\n\n**Who passes:** `{shape[1][0][0]}` — {result}"
+    return message[: fence.end()] + line + message[fence.end():]
 
 
 def annotate_proposals(message: str, scope: dict[str, Any] | None) -> str:

@@ -29,8 +29,13 @@ _NUMBER_WORDS = {
     "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
 }
-_NUMBER_RE = re.compile(
-    r"\b(\d+(?:\.\d+)?|" + "|".join(_NUMBER_WORDS) + r")\b", re.IGNORECASE,
+_NUMBER = r"\d+(?:\.\d+)?|" + "|".join(_NUMBER_WORDS)
+_NUMBER_RE = re.compile(r"\b(" + _NUMBER + r")\b", re.IGNORECASE)
+# A number the text says is an exclusive lower bound: "more than 2".
+_ABOVE_RE = re.compile(
+    r"\b(?:(?:more|greater|higher)\s+than|over|above|exceeds?|exceeding)\s+("
+    + _NUMBER + r")\b",
+    re.IGNORECASE,
 )
 # (scope key, label shown to the user)
 _TEXT_FIELDS = (
@@ -47,6 +52,38 @@ def numbers_in_text(text: str | None) -> set[float]:
         word = match.group(1).lower()
         found.add(float(_NUMBER_WORDS.get(word, word)))
     return found
+
+
+def _above_numbers(text: str | None) -> set[float]:
+    """Numbers ``text`` puts after "more than", "over", "above"…"""
+    return numbers_in_text(" ".join(m.group(1) for m in _ABOVE_RE.finditer(text or "")))
+
+
+def readings(operator: str, value: float, text: str | None) -> set[float]:
+    """The numbers ``text`` may use for ``operator value`` and still agree.
+
+    ``greaterThan 2`` means 3 or more, so "at least 3" agrees; "2" agrees
+    only as "more than 2" — "require two" on ``greaterThan 2`` is wrong.
+    ``lessThan 90`` is written both as "under 90" / "in the last 90 days"
+    and as "at most 89". Inclusive operators and equal mean the number itself.
+    """
+    if not value.is_integer():
+        return {value}
+    if operator == "greaterThan":
+        return {value + 1} | ({value} & _above_numbers(text))
+    if operator == "lessThan":
+        return {value, value - 1}
+    return {value}
+
+
+def _condition(operator: str, value: float) -> str:
+    """``2``, or ``greaterThan 2 (3 or more)`` where the number alone misleads."""
+    shown = _show({value})
+    if value.is_integer() and operator == "greaterThan":
+        return f"{operator} {shown} ({_show({value + 1})} or more)"
+    if value.is_integer() and operator == "lessThan":
+        return f"{operator} {shown} ({_show({value - 1})} or less)"
+    return shown
 
 
 def _show(numbers: set[float]) -> str:
@@ -77,31 +114,53 @@ def _leaves(rule: Any) -> set[tuple[str, Any]]:
     return leaves
 
 
+def number_leaves(rule: Any) -> list[tuple[str, str, float]]:
+    """(fact, operator, value) of every leaf that compares with a number."""
+    found: list[tuple[str, str, float]] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            if "fact" in node and _is_number(node.get("value")):
+                found.append((node["fact"], str(node.get("operator")), float(node["value"])))
+            for key in ("all", "any", "not", "conditions"):
+                if key in node:
+                    walk(node[key])
+
+    walk(rule)
+    return found
+
+
+def _saved_rule(scope: dict[str, Any]) -> Any:
+    try:
+        return json.loads(scope.get("current_rule") or "")
+    except ValueError:
+        return None
+
+
 def _saved_leaves(scope: dict[str, Any]) -> set[tuple[str, Any]]:
     """(fact, value) of every leaf of the saved rule."""
-    try:
-        return _leaves(json.loads(scope.get("current_rule") or ""))
-    except ValueError:
-        return set()
+    return _leaves(_saved_rule(scope))
 
 
-def rule_numbers(rule: Any) -> set[float]:
-    """Every numeric value a rule compares against (booleans excluded)."""
-    return {float(v) for _, v in _leaves(rule) if _is_number(v)}
-
-
-def text_mismatches(numbers: set[float], texts: list[tuple[str, str | None]]) -> list[str]:
+def text_mismatches(rule: Any, texts: list[tuple[str, str | None]]) -> list[str]:
     """Texts that use other numbers than the rule, as one line per number.
 
     ``texts`` are (label, text) pairs, e.g. ("Name", "At least 3 approvals").
-    Text with no numbers, and rules with no numbers, never mismatch.
+    Text with no numbers, and rules with no numbers, never mismatch; a text
+    agrees when it uses any number the rule's operators allow (``readings``).
     """
-    if not numbers:
+    leaves = number_leaves(rule)
+    if not leaves:
         return []
+    numbers = {value for _, _, value in leaves}
     by_numbers: dict[str, list[str]] = {}
     for label, text in texts:
         text_numbers = numbers_in_text(text)
-        if text_numbers and not text_numbers & numbers:
+        allowed = set().union(*(readings(op, value, text) for _, op, value in leaves))
+        if text_numbers and not text_numbers & allowed:
             by_numbers.setdefault(_show(text_numbers), []).append(label)
     out = []
     for text_numbers, labels in by_numbers.items():
@@ -118,35 +177,40 @@ def saved_mismatches(scope: dict[str, Any] | None) -> list[str]:
     """
     if not scope:
         return []
-    numbers = {float(v) for _, v in _saved_leaves(scope) if _is_number(v)}
-    return text_mismatches(numbers, [(label, scope.get(key)) for key, label in _TEXT_FIELDS])
+    return text_mismatches(_saved_rule(scope), [(label, scope.get(key)) for key, label in _TEXT_FIELDS])
 
 
 class _RequestCheck:
     """How a Step 1 proposal's numbers compare with the user's request."""
 
     def __init__(self, user_text: str, proposals: list[list[tuple[str, str, Any]]],
-                 current: set[tuple[str, Any]]) -> None:
+                 current: set[tuple[str, Any]], current_rule: Any) -> None:
         self.asked = numbers_in_text(user_text)
-        # (fact, proposed value) for changed numbers the user didn't give.
-        self.unasked: list[tuple[str, float]] = []
+        # (fact, proposed condition) for changed numbers the user didn't give.
+        self.unasked: list[tuple[str, str]] = []
         # (fact, value) where the rule already uses every number given.
         self.already: list[tuple[str, float]] = []
         if not self.asked:
             return
         for leaves in proposals:
-            for fact, _op, value in leaves:
+            for fact, op, value in leaves:
                 if not _is_number(value) or (fact, value) in current:
                     continue  # not a number, or an unchanged condition
-                if float(value) not in self.asked and (fact, float(value)) not in self.unasked:
-                    self.unasked.append((fact, float(value)))
+                fits = readings(op, float(value), user_text) & self.asked
+                shown = _condition(op, float(value))
+                if not fits and (fact, shown) not in self.unasked:
+                    self.unasked.append((fact, shown))
         # Only when every number the user gave is already in the rule
         # ("require two" on a rule using 2) — not for the old value in
         # "change 90 to 60".
-        current_numbers = {float(v) for _, v in current if _is_number(v)}
+        current_leaves = number_leaves(current_rule)
+        current_numbers = set().union(
+            *(readings(op, value, user_text) for _, op, value in current_leaves),
+        )
         if self.asked <= current_numbers:
             self.already = sorted(
-                {(fact, float(v)) for fact, v in current if _is_number(v) and float(v) in self.asked},
+                {(fact, value) for fact, op, value in current_leaves
+                 if readings(op, value, user_text) & self.asked},
             )
 
 
@@ -161,7 +225,7 @@ def _step1_check(message: str, scope: dict[str, Any] | None, user_text: str) -> 
         for match in _PROPOSAL_RE.finditer(message)
         if (shape := _parse(match.group("body"))) is not None
     ]
-    return _RequestCheck(user_text, proposals, _saved_leaves(scope))
+    return _RequestCheck(user_text, proposals, _saved_leaves(scope), _saved_rule(scope))
 
 
 def annotate_step1_numbers(message: str, scope: dict[str, Any] | None, user_text: str) -> str:
@@ -174,8 +238,8 @@ def annotate_step1_numbers(message: str, scope: dict[str, Any] | None, user_text
     if check is None:
         return message
     warnings = saved_mismatches(scope) + [
-        f"You asked for {_show(check.asked)}, but the proposed rule uses {_show({v})} for `{fact}`."
-        for fact, v in check.unasked
+        f"You asked for {_show(check.asked)}, but the proposed rule uses {shown} for `{fact}`."
+        for fact, shown in check.unasked
     ] + [f"The current rule already uses {_show({v})} for `{fact}`." for fact, v in check.already]
     if not warnings:
         return message
@@ -195,8 +259,8 @@ def step1_correction(message: str, scope: dict[str, Any] | None, user_text: str)
         return None
     facts = [
         f"- The user asked for {_show(check.asked)}, but your proposed rule uses "
-        f"{_show({v})} for `{fact}`."
-        for fact, v in check.unasked
+        f"{shown} for `{fact}`."
+        for fact, shown in check.unasked
     ] + [f"- The current rule already uses {_show({v})} for `{fact}`." for fact, v in check.already]
     facts += [f"- {mismatch}" for mismatch in saved_mismatches(scope)]
     return "\n".join([

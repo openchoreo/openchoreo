@@ -314,3 +314,15 @@ def test_no_stand_in_fact_when_none_fits():
     )):
         assert "**When no fact fits:**" in prompt
         assert "Never use a different fact as a stand-in" in prompt
+
+
+def test_no_fact_reply_is_not_forced_into_the_check_format():
+    """Your test 9: the format offered "No relevant fact retriever available."
+    and the checklist demanded category and tier lines, so the model replied
+    with those instead of explaining and naming the closest facts."""
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+
+    assert "No relevant fact retriever available" not in prompt
+    assert "The closest facts are" in prompt
+    assert "**Except when no fact fits**" in prompt
+    assert "skip it when no fact fits" in prompt

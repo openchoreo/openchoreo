@@ -170,22 +170,78 @@ def test_other_replies_are_unchanged(message, scope):
 
 # ── shared helpers used by the confirm card ────────────────────────────
 
-from src.agent.number_guard import rule_numbers, text_mismatches  # noqa: E402
+from src.agent.number_guard import number_leaves, text_mismatches  # noqa: E402
+
+_COUNT = "githubRequiredApprovingReviewCount"
 
 
-def test_rule_numbers_skip_booleans_and_strings():
-    assert rule_numbers(_SAVED_RULE) == {2.0}
-    assert rule_numbers({"all": [_leaf("githubVisibility", "equal", "private")]}) == set()
+def test_number_leaves_skip_booleans_and_strings():
+    assert number_leaves(_SAVED_RULE) == [(_COUNT, "greaterThanInclusive", 2.0)]
+    assert number_leaves({"all": [_leaf("githubVisibility", "equal", "private")]}) == []
 
 
 def test_text_mismatches_group_texts_by_number():
+    rule = {"all": [_leaf(_COUNT, "greaterThanInclusive", 1)]}
     assert text_mismatches(
-        {1.0},
+        rule,
         [("Name", "At least 2 approvals"), ("Description", "Fails below 2"), ("How to pass", "Add 3 reviewers")],
     ) == [
         "The rule uses 1, but the Name and Description say 2.",
         "The rule uses 1, but the How to pass says 3.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("operator", "value", "text"),
+    [
+        pytest.param("greaterThan", 2, "At least 3 approvals", id="> 2 is at least 3"),
+        pytest.param("greaterThan", 0, "At least 1 approval", id="> 0 is at least 1"),
+        pytest.param("greaterThan", 2, "More than 2 approvals", id="> 2 said as more than 2"),
+        pytest.param("greaterThan", 2, "Fails if fewer than 3 approving reviews are required", id="fewer than 3"),
+        pytest.param("lessThan", 90, "Fails if nothing was pushed in the past 90 days", id="< 90 as 90 days"),
+        pytest.param("lessThan", 90, "Pushed at most 89 days ago", id="< 90 as at most 89"),
+        pytest.param("lessThanInclusive", 90, "Pushed in the last 90 days", id="<= 90"),
+    ],
+)
+def test_text_that_states_the_same_bound_agrees(operator, value, text):
+    """Your test 7: > 2 with texts saying 3 got three false warnings."""
+    assert text_mismatches({"all": [_leaf(_COUNT, operator, value)]}, [("Name", text)]) == []
+
+
+@pytest.mark.parametrize(
+    ("operator", "value", "text"),
+    [
+        pytest.param("greaterThan", 2, "At least 2 approvals", id="> 2 is not at least 2"),
+        pytest.param("greaterThanInclusive", 2, "At least 3 approvals", id=">= 2 is not at least 3"),
+        pytest.param("lessThanInclusive", 90, "At most 89 days", id="<= 90 is not at most 89"),
+    ],
+)
+def test_text_one_off_from_the_rule_still_warns(operator, value, text):
+    assert text_mismatches({"all": [_leaf(_COUNT, operator, value)]}, [("Name", text)])
+
+
+def test_test7_three_approvals_on_greater_than_two_gets_no_warning():
+    scope = {
+        "case_type": "check_authoring",
+        "check_id": "b",
+        "check_name": "At least 1 approval",
+        "check_description": "Fails if fewer than 1 approving review is required before merging pull requests",
+        "check_solution": "",
+        "current_rule": json.dumps({"all": [_leaf(_COUNT, "greaterThan", 0)]}),
+    }
+    message = f"**Proposed rule:** `{_COUNT}` `greaterThan` `2`\n\nShall I change it to that?"
+
+    assert annotate_step1_numbers(message, scope, "Change it to 3 approvals") == message
+
+
+def test_require_two_as_greater_than_two_is_still_flagged():
+    scope = {**_SCOPE, "check_name": "", "check_description": "", "check_solution": "",
+             "current_rule": json.dumps({"all": [_leaf(_COUNT, "greaterThanInclusive", 1)]})}
+    message = f"**Proposed rule:** `{_COUNT}` `greaterThan` `2`\n\nShall I change it to that?"
+
+    assert f"You asked for 2, but the proposed rule uses greaterThan 2 (3 or more) for `{_COUNT}`." in annotate_step1_numbers(
+        message, scope, "require two approvals",
+    )
 
 
 # ── F1: the old value in "change 90 to 60" is not "already used" ───────

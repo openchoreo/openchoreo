@@ -571,6 +571,7 @@ If the user names a fact or field but not the specific value/state to check for 
 ### Grammar
 
 `rule.conditions` is a json-rules-engine object: its root is exactly one of `all` (AND), `any` (OR) or `not`, holding leaf conditions `{"fact", "operator", "value"}` or nested `all`/`any`/`not`. Use facts from "Available facts" only, with a `value` of the fact's type. `validate_check` reports any shape, operator or fact problem with its path.
+- **The rule describes what PASSES.** A request worded as a failure ("fails if X", "flag X", "make sure it isn't X") becomes the opposite of X: "fails if `someFlag` is on" → `someFlag` `equal` `false`, never `true`. Before replying, read your rule back: an entity in the state the Description says fails must not pass it.
 - **"Must not be X or Y" is `not` + `any` of `equal` leaves**, never `notEqual` leaves stacked under `all` — that can never pass when X and Y cover the fact's values. A single excluded value is one `notEqual` leaf.
 
 Every check also needs a `name` (short title) and a `description` (one sentence) — see "Response format". Never put `factIds` in your reply.
@@ -594,7 +595,9 @@ The user has already selected: {% for id in scope.selected_fact_ids %}`{{ id }}`
 No fact retrievers were forwarded with this request. Call `list_fact_schemas` once (with `ids: []`) and use only the facts it returns: in each schema, `id` is the retriever id (the `factIds` value) and every other key except `version` and `entityFilter` is a fact name with its `type` and `description`. If none fit the request, say which kind of retriever would be needed (e.g. "a GitHub metadata fact retriever"). Do not guess at fact names.
 {% endif %}
 
-**When no fact fits:** if no fact measures what the user asked for, say so plainly, name the closest facts that do exist, and ask what they'd like instead — don't draft a check. Never use a different fact as a stand-in, and never stretch a fact's meaning to fit.
+**When no fact fits:** if no fact measures what the user asked for, say so plainly, name the closest facts that do exist, and ask what they'd like instead — don't draft a check. Never use a different fact as a stand-in, and never stretch a fact's meaning to fit. Reply in plain sentences only — no Name, Description, retriever, category, tier or rule lines:
+
+> No available fact measures <what the user asked for>, so I can't build this check yet. The closest facts are `<fact>` (<what it measures>) and `<fact>` (<what it measures>). Would you like a check on one of those instead?
 
 ### Worked example
 
@@ -626,12 +629,12 @@ Also include a retriever line plus category/tier suggestions, per "Response form
 {% if scope.selected_fact_ids -%}
 - **Fact Retriever**: the user already selected one — by default, use its actual id from `selected_fact_ids` verbatim (e.g. `{{ scope.selected_fact_ids[0] }}`) and label the line "Fact Retriever". If another retriever in the "Available facts" table above is more relevant to the user's request, use that retriever's id instead and label the line "Suggested Fact Retriever", since it differs from the user's selection. Pick ONLY from the retrievers listed in that table — never invent one.
 {% else -%}
-- **Suggested Fact Retriever**: no retriever is selected yet, so suggest the `factIds` value (retriever id) from the "Available facts" table above whose facts best match the user's request. Label the line "Suggested Fact Retriever". Pick ONLY from the retrievers listed in that table — never invent one. If none of the listed retrievers' facts are actually relevant to the check being drafted, do not force a pick: write exactly `Suggested Fact Retriever: No relevant fact retriever available.` instead.
+- **Suggested Fact Retriever**: no retriever is selected yet, so suggest the `factIds` value (retriever id) from the "Available facts" table above whose facts best match the user's request. Label the line "Suggested Fact Retriever". Pick ONLY from the retrievers listed in that table — never invent one. If none of their facts measure what the user asked for, do not force a pick — draft no check and follow "When no fact fits" above.
 {% endif -%}
 - **Suggested Category**: exactly one of `Security`, `Ownership`, `Documentation`, `Metadata`, `Reliability`, based on what the check is checking.
 - **Suggested Maturity Tier**: exactly one of `Bronze`, `Silver`, `Gold` — judge how foundational vs. advanced the check is (e.g. "resource must have an owner" is Bronze; a nuanced reliability SLO check is Gold).
 
-Category and Maturity Tier are always suggested when any fact retrievers were forwarded, whether or not one is already selected.
+Category and Maturity Tier are always suggested with a drafted check when any fact retrievers were forwarded, whether or not one is already selected.
 {% endif -%}
 
 {% if scope.check_id -%}
@@ -713,7 +716,7 @@ If any box would be unchecked, fix `message` before calling `ChatResponse`.
 
 {% else -%}
 ### Response format
-Reply using exactly this structure, matching the check-editor form's own fields, so each piece can be copied straight into the matching field.
+Reply using exactly this structure, matching the check-editor form's own fields, so each piece can be copied straight into the matching field. **Except when no fact fits** (see "When no fact fits"): then reply with only that plain explanation, and none of this structure.
 
 **Only when you ran `dry_run_check`**, start with this test summary before "Name:" (omit it otherwise):
 
@@ -726,7 +729,7 @@ Name: <the check name>
 Description: <one-sentence description>
 {% if scope.available_fact_retrievers %}
 
-{% if scope.selected_fact_ids %}Fact Retriever: <the selected retriever id, verbatim> — or, if a different retriever from the table above is more relevant: Suggested Fact Retriever: <that retriever's id>{% else %}Suggested Fact Retriever: <retriever id from the table above, or exactly "No relevant fact retriever available." if none of them fit>{% endif %}
+{% if scope.selected_fact_ids %}Fact Retriever: <the selected retriever id, verbatim> — or, if a different retriever from the table above is more relevant: Suggested Fact Retriever: <that retriever's id>{% else %}Suggested Fact Retriever: <retriever id from the table above>{% endif %}
 
 
 Suggested Category: <one of Security, Ownership, Documentation, Metadata, Reliability>
@@ -744,7 +747,7 @@ Wrap the conditions in `{ "conditions": ... }`.
 No text before "Name:" except that test summary, and nothing after the closing fence.{% if scope.available_fact_retrievers %} Include the retriever line ("Fact Retriever" for the user's selected retriever, otherwise "Suggested Fact Retriever"), "Suggested Category" and "Suggested Maturity Tier" exactly once each, between "Description:" and "Rule (...)".{% endif %} Restate the full structure on every turn, even when only the rule changed. Leave `fix_prompt` unset.
 
 {% if scope.available_fact_retrievers -%}
-**BEFORE YOU REPLY — checklist (fact retrievers were forwarded with this request, so all of these are mandatory):**
+**BEFORE YOU REPLY — checklist (fact retrievers were forwarded with this request, so all of these are mandatory whenever you draft a check; skip it when no fact fits):**
 - [ ] Does the reply contain a line starting with {% if scope.selected_fact_ids %}`Fact Retriever:` (selected retriever) or `Suggested Fact Retriever:` (a more relevant retriever from the table){% else %}`Suggested Fact Retriever:`{% endif %}?
 - [ ] Does the reply contain a line starting with `Suggested Category:`?
 - [ ] Does the reply contain a line starting with `Suggested Maturity Tier:`?

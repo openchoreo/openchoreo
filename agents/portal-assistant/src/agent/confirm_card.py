@@ -24,7 +24,7 @@ from typing import Any
 
 from common.auth.bearer import BearerTokenAuth
 from src.agent.edit_suggestions import _RULE_FENCE_RE, _clean, _parse_suggestions, _unwrap
-from src.agent.number_guard import rule_numbers, text_mismatches
+from src.agent.number_guard import text_mismatches
 from src.agent.pending_actions import sign
 from src.clients.mcp import backstage_tools_as_user, call_backstage_tool
 
@@ -225,7 +225,7 @@ async def _new_check_card(
         "valid": validation["valid"],
         "problems": validation["problems"],
         "warnings": text_mismatches(
-            rule_numbers(rule),
+            rule,
             [("Name", fields["name"]), ("Description", fields["description"])],
         ),
     }
@@ -245,7 +245,7 @@ def _edit_warnings(
         (f"suggested {label}", suggested[field]) if field in suggested else (label, current[field])
         for label, field in _TEXT_FIELDS.items()
     ]
-    return text_mismatches(rule_numbers(rule), texts)
+    return text_mismatches(rule, texts)
 
 
 async def _edit_card(
@@ -294,6 +294,7 @@ async def _edit_card(
         "kind": "update",
         "check_id": check_id,
         "check_name": saved["name"],
+        "fact_ids": saved["factIds"],
         "status": saved["status"],
         "current_rule": json.dumps(_unwrap(saved["rule"]), indent=2),
         "new_rule": json.dumps(rule, indent=2),

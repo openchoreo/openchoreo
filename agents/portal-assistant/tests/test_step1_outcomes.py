@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from src.agent.step1_outcomes import annotate_proposals
+from src.agent.step1_outcomes import annotate_new_check, annotate_proposals
 
 _FACTS = [{
     "id": "githubRepositoryFactRetriever",
@@ -96,3 +96,46 @@ def test_numbers_are_left_as_the_model_wrote_them():
 )
 def test_other_replies_are_unchanged(message, scope):
     assert annotate_proposals(message, scope) == message
+
+
+def _new_check_reply(value):
+    return (
+        "Name: Repo not archived\n\n"
+        "Description: Fails if the component's GitHub repository has been archived\n\n"
+        "Rule (json-rules-engine conditions)\n"
+        "```json\n"
+        f'{{ "conditions": {{ "all": [ {{ "fact": "githubAllowsForcePushes", "operator": "equal", "value": {value} }} ] }} }}\n'
+        "```\n\n"
+        "Want me to test it on a component?"
+    )
+
+
+def _new_scope():
+    return {"case_type": "check_authoring", "available_fact_retrievers": _FACTS}
+
+
+@pytest.mark.parametrize(("value", "line"), [
+    ("false", "**Who passes:** `githubAllowsForcePushes` — false ✅ pass · true ❌ fail"),
+    ("true", "**Who passes:** `githubAllowsForcePushes` — true ✅ pass · false ❌ fail"),
+])
+def test_new_check_shows_who_passes_under_the_rule(value, line):
+    out = annotate_new_check(_new_check_reply(value), _new_scope())
+    assert f"```\n\n{line}\n\nWant me to test" in out
+
+
+@pytest.mark.parametrize("scope", [
+    {**_new_scope(), "check_id": "abc"},  # an edit has its own Step 1 results
+    {**_new_scope(), "case_type": "chat"},
+    {"case_type": "check_authoring"},  # values unknown
+])
+def test_new_check_line_only_when_values_are_known(scope):
+    reply = _new_check_reply("false")
+    assert annotate_new_check(reply, scope) == reply
+
+
+def test_new_check_line_skips_number_rules():
+    reply = _new_check_reply("false").replace(
+        '"githubAllowsForcePushes", "operator": "equal", "value": false',
+        '"githubDaysSinceLastPush", "operator": "lessThan", "value": 90',
+    )
+    assert annotate_new_check(reply, _new_scope()) == reply
