@@ -108,8 +108,8 @@ def test_editing_step1_options_are_real_alternatives():
     assert "The server reads this line and adds which values pass and which fail" in prompt
     assert "**A rule describes when the check PASSES**" not in prompt
     assert 'Never offer "keep the current rule"' in prompt
-    assert "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 days or less" in prompt
-    assert "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — less than 60 days" in prompt
+    assert "1. **Proposed rule:** `<fact>` `lessThanInclusive` `60` — 60 or less" in prompt
+    assert "2. **Proposed rule:** `<fact>` `lessThan` `60` — less than 60" in prompt
 
 
 def test_editing_step1_maps_user_words_to_one_reading():
@@ -132,6 +132,19 @@ def test_check_authoring_examples_are_marked_as_illustrations():
     rule_line = next(line for line in prompt.splitlines() if line.startswith("- **True/false facts:**"))
     assert "Available facts" in rule_line
     assert "`github" not in rule_line  # no hard-coded fact names in the rule itself
+
+
+def test_prompt_names_only_the_retrievers_and_facts_it_was_given():
+    """Retriever and fact names come from the forwarded table, so a backend
+    with different retrievers never sees a name it doesn't have."""
+    retrievers = [{"id": "acmeRetriever", "facts": [{"name": "acmeFact", "type": "boolean"}]}]
+    new = _render(available_fact_retrievers=retrievers)
+    editing = _render(available_fact_retrievers=retrievers, check_id="abc", check_name="x", current_rule="{}")
+
+    for prompt in (new, editing):
+        assert "`acmeRetriever`" in prompt
+        assert "`acmeFact`" in prompt
+        assert "github" not in prompt.lower()
 
 
 def test_new_check_flow_also_gets_the_illustration_note():
@@ -251,7 +264,7 @@ def test_one_worked_example_with_retriever_lines_only_when_forwarded():
     without = _render()
 
     for prompt in (with_retrievers, without):
-        assert prompt.count('User: "Make sure the repository isn\'t archived."') == 1
+        assert prompt.count('User: "Make sure the setting isn\'t turned on."') == 1
     assert "Suggested Maturity Tier: Bronze" in with_retrievers
     assert "Suggested Maturity Tier: Bronze" not in without
 
