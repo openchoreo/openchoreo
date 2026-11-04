@@ -102,14 +102,26 @@ def test_editing_without_current_rule_falls_back_to_get_check():
 
 def test_editing_step1_options_are_real_alternatives():
     """Step 1 options must be real alternatives, with a number example
-    (inclusive vs. exclusive). Which values pass or fail is added by code,
-    so the model is told not to write its own."""
+    (inclusive vs. exclusive). The model says which values pass and fail."""
     prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
-    assert "The server reads this line and adds which values pass and which fail" in prompt
+    assert "The server reads" not in prompt
+    assert "<in plain words: what passes and what fails>" in prompt
     assert "**A rule describes when the check PASSES**" not in prompt
     assert 'Never offer "keep the current rule"' in prompt
     assert "1. **Proposed rule:** `<fact>` `lessThanInclusive` `60` — 60 or less" in prompt
     assert "2. **Proposed rule:** `<fact>` `lessThan` `60` — less than 60" in prompt
+
+
+def test_only_an_answer_to_a_step1_question_skips_step1():
+    prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
+    assert "only when your previous message in this chat was a Step 1 question" in prompt
+    assert 'even a short one like "make it 3", starts at Step 1' in prompt
+    assert 'Never write the "Step 1" or "Step 2" headings in your reply.' in prompt
+
+
+def test_grammar_names_the_list_operators():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+    assert "`equal` and `notEqual` compare one value, never a list." in prompt
 
 
 def test_editing_step1_maps_user_words_to_one_reading():
@@ -195,8 +207,8 @@ def test_step1_defaults_to_one_proposed_rule():
     """Fix M: one backtick-notation proposal by default; the server adds pass/fail."""
     prompt = _render(check_id="abc", check_name="x", current_rule=_RULE)
     assert "**By default make ONE proposal:**" in prompt
-    assert "**Proposed rule:** `<fact>` `<operator>` `<value>`\n\nShall I change it to that?" in prompt
-    assert "do NOT write your own pass/fail explanation" in prompt
+    assert "**Proposed rule:** `<fact>` `<operator>` `<value>` — <in plain words: what passes and what fails>\n\nShall I change it to that?" in prompt
+    assert "do NOT write your own pass/fail explanation" not in prompt
     assert "write exactly the Proposed rule the user confirmed or picked" in prompt
 
 
