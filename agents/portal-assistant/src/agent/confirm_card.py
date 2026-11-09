@@ -220,6 +220,7 @@ async def _new_check_card(
         "fact_ids": fields["fact_ids"],
         "category": fields["category"],
         "tier": fields["tier"],
+        "applies_to": validation.get("kinds", []),
         "new_rule": json.dumps(rule, indent=2),
         "valid": validation["valid"],
         "problems": validation["problems"],

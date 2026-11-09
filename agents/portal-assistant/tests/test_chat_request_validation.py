@@ -189,6 +189,16 @@ def test_total_content_counter_includes_nested_fact_retrievers():
     assert "exceeds limit" in str(excinfo.value)
 
 
+def test_fact_retriever_keeps_the_kinds_it_collects_for():
+    scope = ChatScope.model_validate(
+        {
+            "caseType": "check_authoring",
+            "availableFactRetrievers": [{"id": "r", "kinds": ["component"], "facts": []}],
+        }
+    )
+    assert scope.model_dump(exclude_none=True)["available_fact_retrievers"][0]["kinds"] == ["component"]
+
+
 # ── the Backstage user token reaches the chat ──────────────────────────
 
 

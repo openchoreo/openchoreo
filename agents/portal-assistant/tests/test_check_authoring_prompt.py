@@ -26,6 +26,33 @@ def _render(**scope):
     )
 
 
+def test_facts_table_shows_the_kinds_each_retriever_collects_for():
+    prompt = _render(
+        available_fact_retrievers=[
+            {**_RETRIEVERS[0], "kinds": ["component", "System"]},
+            {"id": "anyRetriever", "facts": [{"name": "anyFact", "type": "string"}]},
+        ],
+    )
+    assert "| collects facts for |" in prompt
+    assert "| `githubRepositoryFactRetriever` | component, System | `githubVisibility` |" in prompt
+    assert "| `anyRetriever` | any kind | `anyFact` |" in prompt
+
+
+def test_prompt_refuses_a_kind_no_retriever_covers():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+    assert "**When no retriever covers the kind:**" in prompt
+    assert "never use another kind's facts instead" in prompt
+    assert "no fact fits or no retriever covers the kind" in prompt
+    assert "**First decide: did the user ask for a check on an entity kind**" in prompt
+    assert "Catalog kinds include Component, API, System, Domain" in prompt
+
+
+def test_dry_run_target_follows_the_retrievers_kind():
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+    assert "use a full ref (`<kind>:<namespace>/<name>`) as given" in prompt
+    assert "otherwise ask for the entity's full ref instead of guessing" in prompt
+
+
 def test_new_check_has_no_editing_section():
     prompt = _render(available_fact_retrievers=_RETRIEVERS)
     assert "### Editing an existing check" not in prompt
@@ -327,5 +354,5 @@ def test_no_fact_reply_is_not_forced_into_the_check_format():
 
     assert "No relevant fact retriever available" not in prompt
     assert "The closest facts are" in prompt
-    assert "**Except when no fact fits**" in prompt
+    assert "**Except when no fact fits or no retriever covers the kind**" in prompt
     assert "skip it when no fact fits" in prompt

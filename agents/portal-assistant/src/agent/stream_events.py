@@ -108,7 +108,7 @@ class ConfirmationRequiredEvent(_StreamEventBase):
 
     Edits carry ``check_id``, ``status``, ``current_rule`` and
     ``text_changes``; new checks carry ``description``, ``fact_ids``,
-    ``category`` and ``tier``. ``valid`` and ``problems`` come from
+    ``category``, ``tier`` and ``applies_to``. ``valid`` and ``problems`` come from
     Backstage's validator; a card with problems shows them and offers no
     save buttons."""
 
@@ -125,6 +125,8 @@ class ConfirmationRequiredEvent(_StreamEventBase):
     fact_ids: list[str] = []
     category: str | None = None
     tier: str | None = None
+    # Entity kinds a new check will apply to; empty when not limited to any.
+    applies_to: list[str] = []
     valid: bool
     problems: list[str] = []
 

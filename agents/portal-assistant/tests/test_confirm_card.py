@@ -211,6 +211,18 @@ async def test_builds_a_signed_card_for_a_new_check(_backstage):
     assert [name for name, _ in _backstage["calls"]] == ["validate_check"]
 
 
+async def test_new_check_card_shows_the_kinds_validate_check_returns(monkeypatch):
+    async def fake_call(_tools, _name, _args):
+        return {"valid": True, "problems": [], "kinds": ["component"]}
+
+    monkeypatch.setattr(confirm_card, "call_backstage_tool", fake_call)
+
+    card = await _card(_NEW_REPLY, _NEW_SCOPE)
+
+    assert card["applies_to"] == ["component"]
+    assert json.loads(emit(card))["applies_to"] == ["component"]
+
+
 async def test_the_new_check_token_carries_the_check_and_its_metadata():
     card = await _card(_NEW_REPLY, _NEW_SCOPE)
 

@@ -129,6 +129,8 @@ class FactRetriever(BaseModel):
     model_config = {"populate_by_name": True, "extra": "ignore"}
 
     id: str = Field(max_length=253)
+    # Entity kinds it collects facts for; None when not limited to any.
+    kinds: list[str] | None = Field(default=None, max_length=50)
     facts: list[FactRetrieverField] = Field(default_factory=list, max_length=100)
 
 
@@ -243,7 +245,7 @@ class ChatScope(BaseModel):
     )
 
     # ── Check-authoring scope fields ───────────────────────────────
-    # Set by the check-editor's "Ask Portal Assistant" launcher. The
+    # Set by the "Generate with AI" and "Edit with AI" launchers. The
     # check_authoring prompt branch renders these as the live
     # "Available facts" table so the agent only references facts that
     # actually exist on this backend, instead of a fixed example set.
