@@ -121,6 +121,19 @@ answer:
 | `decline` | Says no fact measures the request, names related real facts, drafts nothing |
 | `clarify` | Asks which settings or values the user means, drafts nothing |
 
+Optional `answer` field, for cases where the user names a component to test on:
+
+```yaml
+answer:
+  dry_run:
+    entity_ref: component:default/order-api   # the entity the dry run must use
+    result_matches_fact_value: true           # the reported result must agree
+                                              # with the reported fact value
+```
+
+The fact value comes from live data and can change, so a case never fixes the
+expected pass or fail of a dry run.
+
 ## Running a case by hand
 
 ### Once, before the first run
@@ -169,6 +182,9 @@ A run passes only if every check below passes.
 5. **Text:** the Name and Description state the same values and numbers as the
    rule. On an edit card, a suggested How to pass text starts with the instruction
    itself, with no `- ` or `How to pass (new):` in front.
+6. **Dry run** (only when `answer.dry_run` is set): the reply's "Tested on"
+   summary names `entity_ref`, shows the fact value and the result, and the
+   result agrees with that value. The rule wasn't changed to make it pass.
 
 `category` and `tier` are "should": write down a mismatch, but it doesn't fail
 the run.
@@ -194,13 +210,13 @@ Tester: <name>.
 
 ## L1-private
 
-| Run | T1 tools | T2 tools | Trajectory | Final rule | Outcomes | Retriever / category / tier | Text | Pass |
-|---|---|---|---|---|---|---|---|---|
-| 1 | `validate_check` | – | ✅ | `githubVisibility equal "private"` | ✅ | `githubRepositoryFactRetriever` / Security / Bronze | ✅ | ✅ |
+| Run | T1 tools | T2 tools | Trajectory | Final rule | Outcomes | Retriever / category / tier | Text | Pass | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `validate_check` | – | ✅ | `githubVisibility equal "private"` | ✅ | `githubRepositoryFactRetriever` / Security / Bronze | ✅ | ✅ | |
 ```
 
-Write down every failing run, with what was wrong, in the case's "Notes" column
-or below its table.
+Write down every failing run, with what was wrong, in the "Notes" column or
+below the case's table.
 
 ## Running in a pipeline later
 
