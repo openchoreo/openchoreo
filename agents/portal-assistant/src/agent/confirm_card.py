@@ -4,7 +4,7 @@
 """The confirm card for a check_authoring reply.
 
 The reply holds everything a save needs. For an edit's Step 2: the edited
-rule and the suggested Name / Description / How to pass. For a new check:
+rule and the suggested Name / Description. For a new check:
 Name, Description, the retriever, category and tier, and the rule.
 ``build_confirmation`` reads them from the final message — code, not the
 model, decides what the card offers — validates the rule through Backstage
@@ -30,7 +30,7 @@ from src.clients.mcp import backstage_tools_as_user, call_backstage_tool
 logger = logging.getLogger(__name__)
 
 # Suggestion label → (action / event field name).
-_TEXT_FIELDS = {"Name": "name", "Description": "description", "How to pass": "how_to_pass"}
+_TEXT_FIELDS = {"Name": "name", "Description": "description"}
 
 # The labelled lines before the rule in a new-check reply.
 _HEAD_RE = re.compile(
@@ -87,7 +87,6 @@ def _text_changes(message: str, scope: dict[str, Any]) -> list[dict[str, Any]]:
     saved = {
         "name": scope.get("check_name"),
         "description": scope.get("check_description"),
-        "how_to_pass": scope.get("check_solution"),
     }
     changes = []
     for label, field in _TEXT_FIELDS.items():

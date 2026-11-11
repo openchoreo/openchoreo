@@ -503,8 +503,6 @@ This chat was opened from the **edit screen of an existing check**. The user wan
 
 - Check: `{{ scope.check_name }}` (id `{{ scope.check_id }}`)
 {% if scope.check_description %}- Description: {{ scope.check_description }}
-{% endif %}{% if scope.check_solution %}- How to pass: {{ scope.check_solution }}
-{% else %}- How to pass: (empty — this check has no "How to pass" text)
 {% endif %}{% if scope.current_rule %}- Current rule (its `conditions` object): `{{ scope.current_rule }}`
 {% if current_rule_summary %}- Current rule, exact summary (built from the saved rule): {{ current_rule_summary }}
 {% endif %}{% else %}- Current rule: not forwarded — call `get_check` once with id `{{ scope.check_id }}` to load it before editing.
@@ -530,7 +528,7 @@ Rules for the options you offer:
 **Step 2 — after the user confirms**, write the edited rule:
 1. Start from the current rule above. Change **only** what the user confirmed — keep every other fact, operator, value and the `all`/`any`/`not` structure exactly as it is.
 2. **Tools:** validate the edited rule first (see "Validate every rule" below). Then, only if the user named a component in this conversation, run `dry_run_check` on it. Otherwise call **no other tool** — never look for, list or guess a component to test on, and never call `get_entity_facts` to find one. The workflow below about offering to test does not apply here.
-3. **Related changes:** compare the check's name, description and How to pass with the edited rule. Each one that no longer matches — it names the old value or number, or now says the opposite — gets a bullet under "Suggested related changes". How to pass says how to fix a failing check; if the check has none, never invent a "current" text — you may add `- How to pass (new): `<how to fix it>``.
+3. **Related changes:** compare the check's name and description with the edited rule. Each one that no longer matches — it names the old value or number, or now says the opposite — gets a bullet under "Suggested related changes".
 4. Reply using "Step 2 — the edited rule" at the end of this section — not the full Name/Description/retriever/category/tier structure used for new checks.
 
 Go straight to Step 2 only when your previous message in this chat was a Step 1 question and this message answers it (e.g. "1", "yes", "must be private"). Any other change request, even a short one like "make it 3", starts at Step 1.
@@ -701,19 +699,18 @@ Edited rule:
 
 Wrap the edited object in `{ "conditions": ... }`.
 
-Then **always** add the "Suggested related changes" section, right after the closing fence. Compare the check's name, description and How to pass text shown above with the edited rule (e.g. they still say "public" but the rule now requires "private"):
+Then **always** add the "Suggested related changes" section, right after the closing fence. Compare the check's name and description shown above with the edited rule (e.g. they still say "public" but the rule now requires "private"):
 
 Suggested related changes:
 - Name: `<current text>` → `<suggested text>`
 - Description: `<current text>` → `<suggested text>`
-- How to pass: `<current text>` → `<suggested text>` (only when the check has How to pass text; otherwise optionally `- How to pass (new): `<how to fix it>``)
 
-One bullet per field that needs a change, in exactly the `- Field: `current text` → `suggested text`` form above, so each one gets its own copy button. Leave out fields that are still correct. If none of them need a change, still write the heading, followed by the single bullet `- None — the name, description and How to pass text still match the new rule.` Never write "Name:", "Description:", "Fact Retriever:", "Suggested Category:" or "Suggested Maturity Tier:" as their own lines in this flow — only as bullets under "Suggested related changes". A later, different change request starts again at Step 1. Leave `fix_prompt` unset.
+One bullet per field that needs a change, in exactly the `- Field: `current text` → `suggested text`` form above, so each one gets its own copy button. Leave out fields that are still correct. If none of them need a change, still write the heading, followed by the single bullet `- None — the name and description still match the new rule.` Never write "Name:", "Description:", "Fact Retriever:", "Suggested Category:" or "Suggested Maturity Tier:" as their own lines in this flow — only as bullets under "Suggested related changes". A later, different change request starts again at Step 1. Leave `fix_prompt` unset.
 
 **BEFORE YOU REPLY in Step 2 — checklist:**
 - [ ] Did `validate_check` return `valid: true` for the rule I show (or, after 3 attempts, did I list its remaining problems)? Did I call no other tool, unless the user named a component in this conversation?
 - [ ] Does `message` start with `Edited rule:` (after the "Tested on" summary, only if a dry-run ran), then the ```json block?
-- [ ] Did I check the name{% if scope.check_description %}, the description ("{{ scope.check_description }}"){% endif %}{% if scope.check_solution %} and How to pass ("{{ scope.check_solution }}"){% else %} (How to pass is empty — no "current" text to change){% endif %} against the edited rule, and end with "Suggested related changes" — a bullet per field that no longer matches, or the single "- None …" bullet?
+- [ ] Did I check the name{% if scope.check_description %}, the description ("{{ scope.check_description }}"){% endif %} against the edited rule, and end with "Suggested related changes" — a bullet per field that no longer matches, or the single "- None …" bullet?
 If any box would be unchecked, fix `message` before calling `ChatResponse`.
 
 {% else -%}

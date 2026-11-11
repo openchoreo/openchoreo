@@ -114,7 +114,7 @@ def test_editing_step2_checklist_names_the_real_description():
     assert "never the rule object itself as the whole output" in prompt
     # Suggestions are always required, with an explicit "None" bullet.
     assert 'Then **always** add the "Suggested related changes" section' in prompt
-    assert "- None — the name, description and How to pass text still match the new rule." in prompt
+    assert "- None — the name and description still match the new rule." in prompt
 
 
 def test_new_check_has_no_confirmation_step():
@@ -207,18 +207,13 @@ def test_step1_current_rule_line_is_filled_in_by_the_server():
     assert "never describe a different fact, operator or value" in prompt
 
 
-def test_how_to_pass_uses_the_form_label_and_is_never_invented():
-    """Fix H: the form calls metadata.solution "How to pass"; when it is
-    empty the prompt says so, so the model can't make up a current text."""
-    empty = _render(check_id="abc", check_name="x", current_rule=_RULE)
-    assert '- How to pass: (empty — this check has no "How to pass" text)' in empty
-    assert "never invent a \"current\" text" in empty
-    assert "(How to pass is empty — no \"current\" text to change)" in empty
-    assert "Solution:" not in empty
-
-    filled = _render(check_id="abc", check_name="x", current_rule=_RULE, check_solution="Turn on PR reviews")
-    assert "- How to pass: Turn on PR reviews" in filled
-    assert 'and How to pass ("Turn on PR reviews")' in filled
+def test_edit_prompt_never_asks_for_how_to_pass():
+    """Edits suggest only Name and Description; How to pass stays as saved,
+    even when the launcher still forwards the check's text."""
+    for extra in ({}, {"check_solution": "Turn on PR reviews"}):
+        prompt = _render(check_id="abc", check_name="x", current_rule=_RULE, **extra)
+        assert "How to pass" not in prompt
+        assert "Solution:" not in prompt
 
 
 def test_remove_means_delete_the_condition_not_flip_it():

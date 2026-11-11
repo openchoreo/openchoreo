@@ -146,8 +146,9 @@ def test_available_fact_retrievers_accepts_camel_case_alias():
 
 def test_editing_check_fields_accept_camel_case_alias():
     """The edit-dialog launcher sends checkId/checkName/checkDescription/
-    checkSolution/currentRule (camelCase); the check_authoring prompt's
-    editing section reads the snake_case names."""
+    currentRule (camelCase); the check_authoring prompt's editing section
+    reads the snake_case names. A checkSolution from an older launcher is
+    accepted and ignored."""
     rule = '{"all":[{"fact":"githubVisibility","operator":"equal","value":"public"}]}'
     scope = ChatScope.model_validate(
         {
@@ -162,7 +163,7 @@ def test_editing_check_fields_accept_camel_case_alias():
     assert scope.check_id == "abc-123"
     assert scope.check_name == "Repo must be public"
     assert scope.check_description == "Fails if the repository is not public"
-    assert scope.check_solution == "Make the repository public"
+    assert not hasattr(scope, "check_solution")
     assert scope.current_rule == rule
 
 

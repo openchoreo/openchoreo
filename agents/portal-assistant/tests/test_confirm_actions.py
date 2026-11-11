@@ -84,7 +84,8 @@ async def test_save_as_draft_applies_the_suggested_texts(backstage):
                 "description": "Old description",
                 "factIds": ["r"],
                 "rule": _RULE,
-                "metadata": {"category": "", "rank": 0, "solution": "Do this to pass."},
+                # A how_to_pass text is ignored: the saved How to pass is kept.
+                "metadata": {"category": "", "rank": 0, "solution": ""},
             },
         )
     ]

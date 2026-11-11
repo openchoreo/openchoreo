@@ -43,7 +43,7 @@ def _save_args(action: dict[str, Any], apply_texts: bool) -> dict[str, Any]:
         "id": action["check_id"],
         "name": texts.get("name", check["name"]),
         "description": texts.get("description", check["description"]),
-        "metadata": {**_KEEP_METADATA, "solution": texts.get("how_to_pass", "")},
+        "metadata": {**_KEEP_METADATA},
     }
 
 

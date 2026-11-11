@@ -262,15 +262,12 @@ class ChatScope(BaseModel):
     # Set only when the launcher is opened from the edit dialog of an
     # existing check. The prompt branch then edits ``current_rule`` (the
     # check's ``rule.conditions`` as a JSON string) instead of drafting a
-    # new check, and uses the name/description/solution to suggest
+    # new check, and uses the name/description to suggest
     # related text changes the user may want to apply too.
     check_id: str | None = Field(default=None, alias="checkId", max_length=253)
     check_name: str | None = Field(default=None, alias="checkName", max_length=253)
     check_description: str | None = Field(
         default=None, alias="checkDescription", max_length=2000,
-    )
-    check_solution: str | None = Field(
-        default=None, alias="checkSolution", max_length=2000,
     )
     current_rule: str | None = Field(
         default=None, alias="currentRule", max_length=8000,
@@ -379,7 +376,7 @@ class ConfirmRequest(BaseModel):
     token: str = Field(max_length=16_000)
     # The status the check ends in; the card offers only these two.
     status: Literal["draft", "published"]
-    # Whether the card's suggested Name / Description / How to pass are saved.
+    # Whether the card's suggested Name / Description are saved.
     apply_texts: bool = Field(default=True, alias="applyTexts")
 
 

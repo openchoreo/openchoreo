@@ -94,13 +94,7 @@ async def test_builds_a_signed_card_from_the_step2_reply(_backstage):
             "old": _SCOPE["check_name"],
             "new": "Default branch protection with 2 approvals",
         },
-        {
-            "field": "how_to_pass",
-            "label": "How to pass",
-            "old": None,
-            "new": "Require 2 approving reviews on the default branch.",
-        },
-    ]
+    ]  # The reply's "How to pass (new)" line is not offered.
     # The tools ran as the user, and the card is a valid stream event.
     assert _backstage["auth"]._token == "issued-for-user"
     assert json.loads(emit(card))["type"] == "confirmation_required"
@@ -121,10 +115,7 @@ async def test_the_token_carries_exactly_the_change_on_the_card():
             "factIds": ["githubRepositoryFactRetriever"],
             "rule": {"conditions": json.dumps(_NEW_RULE, separators=(",", ":"))},
         },
-        "texts": {
-            "name": "Default branch protection with 2 approvals",
-            "how_to_pass": "Require 2 approving reviews on the default branch.",
-        },
+        "texts": {"name": "Default branch protection with 2 approvals"},
     }
 
 

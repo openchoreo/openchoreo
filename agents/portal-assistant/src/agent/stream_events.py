@@ -92,7 +92,7 @@ class DoneEvent(_StreamEventBase):
 class CheckTextChange(_StreamEventBase):
     """A suggested change to one text field of the check."""
 
-    field: Literal["name", "description", "how_to_pass"]
+    field: Literal["name", "description"]
     label: str
     old: str | None = None
     new: str

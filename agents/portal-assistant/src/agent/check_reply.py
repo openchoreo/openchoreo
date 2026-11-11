@@ -4,8 +4,7 @@
 """Read the parts of a check_authoring reply that the confirm card needs.
 
 The model writes the rule as a fenced JSON block, followed for an edit by a
-"Suggested related changes" list for the check's Name, Description and How
-to pass text.
+"Suggested related changes" list for the check's Name and Description.
 """
 
 from __future__ import annotations
@@ -15,7 +14,7 @@ from typing import Any
 
 RULE_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 _SUGGESTION_RE = re.compile(
-    r"^[ \t]*(?:[-*]|\d+[.)])?[ \t]*\**(Name|Description|How to pass|Solution)\**"
+    r"^[ \t]*(?:[-*]|\d+[.)])?[ \t]*\**(Name|Description)\**"
     r"(?:[ \t]*\(new\))?\**[ \t]*:[ \t]*\**[ \t]*(.+?)[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
@@ -37,8 +36,7 @@ def parse_suggestions(tail: str) -> dict[str, tuple[str | None, str]]:
     """The model's suggestions after the rule block, keyed by field label."""
     found: dict[str, tuple[str | None, str]] = {}
     for match in _SUGGESTION_RE.finditer(tail):
-        label = match.group(1).lower()
-        label = "How to pass" if label in ("how to pass", "solution") else label.capitalize()
+        label = match.group(1).capitalize()
         parts = _ARROW_RE.split(match.group(2))
         new = clean(re.sub(r"[`\"*]+[.,;:!]*$", "", parts[-1]))
         if new:
