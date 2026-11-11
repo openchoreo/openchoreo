@@ -62,3 +62,6 @@ The suggested Name and Description must mention both private and internal.
   `equal` and `notEqual` with a list value, so the fix-and-revalidate loop should
   correct it. A card showing `equal` with a list means that loop didn't run, which
   is a harness failure, not only a model one. Not yet seen live.
+- 2026-11-09: How to pass suggestions removed from the agent (saved on branch
+  `save/how-to-pass-2026-11-09`). Edit cards now suggest only Name and
+  Description; runs before this date were graded with How to pass.

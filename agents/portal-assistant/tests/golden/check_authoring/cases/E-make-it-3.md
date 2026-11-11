@@ -57,3 +57,6 @@ A tool call or a card on turn 1 fails the run: that is the 11-04 failure.
   Suggested How to pass text was malformed in 19.1 to 19.3
   (`- Ensure …`, `- How to pass (new): …`).
 - Step 1 is enforced only by the prompt.
+- 2026-11-09: How to pass suggestions removed from the agent (saved on branch
+  `save/how-to-pass-2026-11-09`). Edit cards now suggest only Name and
+  Description; runs before this date were graded with How to pass.

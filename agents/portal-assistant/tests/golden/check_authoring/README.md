@@ -180,8 +180,7 @@ A run passes only if every check below passes.
 4. **Retriever:** the card's retriever is in `fact_ids`, and "Rule is valid" is
    shown.
 5. **Text:** the Name and Description state the same values and numbers as the
-   rule. On an edit card, a suggested How to pass text starts with the instruction
-   itself, with no `- ` or `How to pass (new):` in front.
+   rule. An edit card suggests no How to pass text; the saved one is kept.
 6. **Dry run** (only when `answer.dry_run` is set): the reply's "Tested on"
    summary names `entity_ref`, shows the fact value and the result, and the
    result agrees with that value. The rule wasn't changed to make it pass.
