@@ -356,7 +356,7 @@ async def test_the_card_is_sent_before_done(monkeypatch):
     async def fake_build_agent(_token, _scope, **_kwargs):
         return object(), [], {}
 
-    async def fake_chunks(_agent, _messages, parser):
+    async def fake_chunks(_agent, _messages, parser, **_kwargs):
         parser.set_message(_STEP2)
         return
         yield
@@ -510,7 +510,7 @@ async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
     async def fake_build_agent(_token, _scope, **_kwargs):
         return agent, [], {}
 
-    async def fake_chunks(_agent, _messages, parser):
+    async def fake_chunks(_agent, _messages, parser, **_kwargs):
         parser.set_message(first_reply)
         return
         yield

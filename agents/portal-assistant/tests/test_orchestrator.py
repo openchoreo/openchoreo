@@ -77,7 +77,7 @@ async def test_recovery_fallback_receives_stamped_user_turn(monkeypatch):
     async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
         return object(), [], {}
 
-    async def _boom(agent, messages, parser):
+    async def _boom(agent, messages, parser, **_kwargs):
         raise RuntimeError("Recursion limit of 50 reached")
         yield  # unreachable; makes this an async generator
 
@@ -146,7 +146,7 @@ async def _turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE, agent=None, see
         seen["edit_phase"] = edit_phase
         return agent or object(), [], {}
 
-    async def _fake_chunks(agent, messages, parser):
+    async def _fake_chunks(agent, messages, parser, **_kwargs):
         seen["messages"] = messages
         parser.set_message(reply)
         return
@@ -473,4 +473,98 @@ async def test_a_new_check_reply_keeps_its_text(monkeypatch):
         scope={"case_type": "check_authoring"},
     )
 
+    assert _done_message(events) == reply
+
+
+# ── Streaming of check edit replies ─────────────────────────────────
+
+
+class _StreamAgent:
+    """Streams ``message`` as ChatResponse JSON text in a few chunks."""
+
+    def __init__(self, message):
+        self._json = json.dumps({"message": message})
+
+    async def astream(self, _input, stream_mode):
+        step = max(1, len(self._json) // 4)
+        for i in range(0, len(self._json), step):
+            block = {"type": "text", "text": self._json[i:i + step]}
+            yield SimpleNamespace(type="AIMessageChunk", content_blocks=[block]), {}
+
+
+async def _streamed_turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE):
+    """Runs stream_chat through the real _yield_chunks; returns the events."""
+
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
+        return _StreamAgent(reply), [], {}
+
+    async def _fake_confirmation(message, scope, *, user_sub, backstage_token):
+        return None
+
+    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(orchestrator, "build_confirmation", _fake_confirmation)
+    return [
+        ev
+        async for ev in orchestrator.stream_chat(
+            messages=messages, token="t", user_sub="u", scope=scope, backstage_token="b",
+        )
+    ]
+
+
+def _chunks(events):
+    return [ev for ev in events if '"message_chunk"' in ev]
+
+
+async def test_an_edit_reply_waiting_for_yes_is_not_streamed(monkeypatch):
+    events = await _streamed_turn(monkeypatch, _FIRST, _STEP1)
+
+    assert _chunks(events) == []
+    assert _done_message(events) == _STEP1
+
+
+async def test_a_rewritten_edit_reply_never_shows_the_first_draft(monkeypatch):
+    # The model wrote the rule; only the rewritten question may reach the user.
+    agent = _StreamAgent(_STEP2)
+    rewrite = _RewriteAgent(reply=_STEP1)
+    agent.ainvoke = rewrite.ainvoke
+
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
+        return agent, [], {}
+
+    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    events = [
+        ev
+        async for ev in orchestrator.stream_chat(
+            messages=_FIRST, token="t", user_sub="u", scope=_EDIT_SCOPE, backstage_token="b",
+        )
+    ]
+
+    assert _chunks(events) == []
+    assert "```" not in "".join(events)
+    assert _done_message(events) == _STEP1
+
+
+async def test_an_approved_edit_reply_still_streams(monkeypatch):
+    events = await _streamed_turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        _STEP2,
+    )
+
+    assert _chunks(events)
+    assert _done_message(events) == _STEP2
+
+
+@pytest.mark.parametrize("scope", [
+    pytest.param({"case_type": "check_authoring"}, id="new check"),
+    pytest.param({"case_type": "build_failure"}, id="build failure"),
+    pytest.param({"case_type": "runtime_debug"}, id="runtime debug"),
+    pytest.param(None, id="no scope"),
+])
+async def test_other_chats_still_stream(monkeypatch, scope):
+    reply = "The build failed because a dependency is missing."
+
+    events = await _streamed_turn(monkeypatch, [{"role": "user", "content": "Why?"}], reply, scope=scope)
+
+    assert "".join(json.loads(ev)["content"] for ev in _chunks(events)) == reply
     assert _done_message(events) == reply

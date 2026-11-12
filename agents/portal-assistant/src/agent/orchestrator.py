@@ -233,8 +233,14 @@ async def stream_chat(
                 edit_phase=edit_phase,
             )
             parser = ChatResponseParser()
+            # An edit reply waiting for the user's "yes" may be rewritten
+            # below, so its text is sent only once checked, in ``done`` —
+            # the user never sees a draft that gets replaced.
+            stream_text = edit_phase != "propose"
 
-            async for ev in _yield_chunks(agent, stamped_messages, parser):
+            async for ev in _yield_chunks(
+                agent, stamped_messages, parser, stream_text=stream_text,
+            ):
                 yield ev
 
             # Final delta flush — when the model emits the structured
@@ -245,7 +251,7 @@ async def stream_chat(
             # stream model still gets one ``message_chunk`` before
             # ``done`` lands.
             trailing = parser.pop_delta()
-            if trailing:
+            if trailing and stream_text:
                 yield _emit_event(
                     {"type": "message_chunk", "content": trailing},
                 )
@@ -407,6 +413,8 @@ async def _yield_chunks(
     agent: Runnable,
     messages: list[dict[str, str]],
     parser: ChatResponseParser,
+    *,
+    stream_text: bool = True,
 ) -> AsyncIterator[str]:
     """Stream LangChain agent chunks and emit per-chunk NDJSON events.
 
@@ -422,12 +430,14 @@ async def _yield_chunks(
     JSON itself.
 
     Each text-block push is followed by a ``pop_delta`` call so the
-    drawer paints text as it arrives.
+    drawer paints text as it arrives. With ``stream_text=False`` the
+    parser still reads every chunk but no ``message_chunk`` is sent;
+    the text arrives only in ``done``.
     """
 
     def _flush_delta() -> str | None:
         delta = parser.pop_delta()
-        if not delta:
+        if not delta or not stream_text:
             return None
         return _emit_event({"type": "message_chunk", "content": delta})
 
