@@ -15,6 +15,10 @@ import uuid
 from typing import Any
 
 A2UI_VERSION = "1.0"
+# The drawer's own catalog: the basic Row / Text / Button APIs, drawn with
+# the portal's components. A2UI's processor needs a catalog on the surface
+# even though the spec marks ``catalogId`` optional.
+CATALOG_ID = "openchoreo.dev:portal-assistant/v1"
 
 
 def _button(
@@ -55,6 +59,7 @@ def edit_question_surface(choices: list[int]) -> dict[str, Any]:
         "version": A2UI_VERSION,
         "createSurface": {
             "surfaceId": f"edit-question-{uuid.uuid4().hex[:12]}",
+            "catalogId": CATALOG_ID,
             "components": [
                 {"id": "root", "component": "Row", "children": button_ids},
                 *buttons,

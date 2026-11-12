@@ -4,7 +4,7 @@
 """Tests for the A2UI answer buttons of a check edit question."""
 import pytest
 
-from src.agent.a2ui import edit_question_surface
+from src.agent.a2ui import CATALOG_ID, edit_question_surface
 from src.agent.stream_events import emit
 
 
@@ -42,6 +42,11 @@ def test_every_child_is_a_component():
     children = [*components["root"]["children"]]
     children += [c["child"] for c in components.values() if "child" in c]
     assert all(child in components for child in children)
+
+
+def test_the_surface_names_the_drawer_catalog():
+    # A2UI's processor rejects a surface without one.
+    assert edit_question_surface([])["createSurface"]["catalogId"] == CATALOG_ID
 
 
 def test_each_surface_has_its_own_id():
