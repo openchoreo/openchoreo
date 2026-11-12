@@ -29,6 +29,7 @@ from typing import Any
 from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
+from src.agent.a2ui import edit_question_surface
 from src.agent.builder import _build_agent
 from src.agent.check_reply import RULE_FENCE_RE, strip_step_labels
 from src.agent.confirm_card import (
@@ -353,6 +354,13 @@ async def stream_chat(
                         message, confirmation = rewritten, fixed
             if confirmation:
                 yield _emit_event(confirmation)
+
+            # An edit question waiting for the user's answer: answer buttons
+            # under it, built by code. A click sends the button's text as the
+            # next message, so _edit_phase still decides.
+            if edit_phase == "propose" and "?" in message and not RULE_FENCE_RE.search(message):
+                choices = sorted({int(n) for n in _CHOICE_LINE_RE.findall(message)})
+                yield _emit_event({"type": "a2ui", "messages": [edit_question_surface(choices)]})
 
             done_payload: dict[str, Any] = {
                 "type": "done",

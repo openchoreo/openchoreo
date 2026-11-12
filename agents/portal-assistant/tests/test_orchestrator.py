@@ -568,3 +568,74 @@ async def test_other_chats_still_stream(monkeypatch, scope):
 
     assert "".join(json.loads(ev)["content"] for ev in _chunks(events)) == reply
     assert _done_message(events) == reply
+
+
+# ── A2UI answer buttons ─────────────────────────────────────────────
+
+
+def _a2ui(events):
+    return [json.loads(ev) for ev in events if '"type":"a2ui"' in ev]
+
+
+def _button_messages(event):
+    components = event["messages"][0]["createSurface"]["components"]
+    return [c["action"]["event"]["userMessage"] for c in components if c["component"] == "Button"]
+
+
+async def test_an_edit_question_gets_yes_and_no_buttons_before_done(monkeypatch):
+    events, _built = await _turn(monkeypatch, _FIRST, _STEP1)
+
+    (event,) = _a2ui(events)
+    assert _button_messages(event) == ["yes", "no"]
+    assert '"done"' in events[-1]
+
+
+async def test_an_edit_question_with_two_choices_gets_a_button_per_choice(monkeypatch):
+    reply = (
+        "**Please confirm:**\n"
+        "1. **Proposed rule:** `a` `lessThanInclusive` `60` — 60 passes\n"
+        "2. **Proposed rule:** `a` `lessThan` `60` — 60 fails\n\n"
+        "Reply with 1 or 2?"
+    )
+
+    events, _built = await _turn(monkeypatch, _FIRST, reply)
+
+    (event,) = _a2ui(events)
+    assert _button_messages(event) == ["1", "2", "no"]
+
+
+async def test_an_edit_reply_that_still_has_a_rule_gets_no_buttons(monkeypatch):
+    # The rewrite failed, so the first reply (with a rule) is kept.
+    events, _built = await _turn(
+        monkeypatch, _FIRST, _STEP2, agent=_RewriteAgent(error=RuntimeError("down")),
+    )
+
+    assert _a2ui(events) == []
+
+
+async def test_an_approved_edit_gets_the_card_and_no_buttons(monkeypatch):
+    events, _built = await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        _STEP2,
+    )
+
+    assert _has_card(events)
+    assert _a2ui(events) == []
+
+
+@pytest.mark.parametrize("scope", [
+    pytest.param({"case_type": "check_authoring"}, id="new check"),
+    pytest.param({"case_type": "build_failure"}, id="build failure"),
+    pytest.param({"case_type": "runtime_debug"}, id="runtime debug"),
+    pytest.param(None, id="no scope"),
+])
+async def test_other_chats_get_no_buttons(monkeypatch, scope):
+    events, _built = await _turn(
+        monkeypatch,
+        [{"role": "user", "content": "Is it OK?"}],
+        "Shall I look at the logs?",
+        scope=scope,
+    )
+
+    assert _a2ui(events) == []

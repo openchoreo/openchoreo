@@ -131,6 +131,17 @@ class ConfirmationRequiredEvent(_StreamEventBase):
     problems: list[str] = []
 
 
+class A2UIEvent(_StreamEventBase):
+    """UI for the reply, sent before ``done``: A2UI v1.0 messages
+    (``createSurface`` …) built by code — see ``src/agent/a2ui.py``. The
+    drawer renders them under the reply. Today: the answer buttons of a
+    check edit's confirmation question; a click sends the button's
+    ``userMessage`` as the next chat message."""
+
+    type: Literal["a2ui"] = "a2ui"
+    messages: list[dict[str, Any]]
+
+
 class ErrorEvent(_StreamEventBase):
     """Terminal event for a failed turn. ``message`` is human-readable;
     the request id is embedded for support-handoff."""
@@ -142,7 +153,10 @@ class ErrorEvent(_StreamEventBase):
 # Union the frontend / consumers can branch on. Discriminator is `type`
 # so pydantic generates an O(1) dispatch.
 StreamEvent = Annotated[
-    Union[MessageChunkEvent, ToolCallEvent, DoneEvent, ConfirmationRequiredEvent, ErrorEvent],
+    Union[
+        MessageChunkEvent, ToolCallEvent, DoneEvent, ConfirmationRequiredEvent, A2UIEvent,
+        ErrorEvent,
+    ],
     Field(discriminator="type"),
 ]
 
