@@ -5,7 +5,7 @@
 import json
 from dataclasses import dataclass, field, replace
 
-from langchain.messages import HumanMessage, ToolMessage
+from langchain.messages import AIMessage, HumanMessage, ToolMessage
 
 from src.agent.middleware.dry_run_stop import DryRunStopMiddleware
 
@@ -220,3 +220,44 @@ async def test_no_retries_when_validation_is_not_allowed():
     )
 
     assert await _tools_now(mw, "allow internal repos too") == ["dry_run_check"]
+
+
+async def _tools_for(mw, messages):
+    seen = {}
+
+    async def handler(request):
+        seen["tools"] = request.tools
+        return "response"
+
+    await mw.awrap_model_call(_ModelRequest(tools=["validate_check", "dry_run_check"], messages=messages), handler)
+    return seen["tools"]
+
+
+async def test_the_first_message_of_an_edit_gets_no_tools(caplog):
+    mw = DryRunStopMiddleware(confirm_first=True)
+
+    with caplog.at_level("INFO"):
+        tools = await _tools_for(mw, [HumanMessage("Change it to 60 and test it on order-api")])
+
+    assert tools == []
+    assert "first message of an edit — tools off for the first model call" in caplog.text
+
+
+async def test_an_edit_keeps_its_tools_after_the_step1_reply():
+    mw = DryRunStopMiddleware(confirm_first=True)
+
+    tools = await _tools_for(mw, [
+        HumanMessage("Change it to 60 and test it on order-api"),
+        AIMessage("Proposed rule: `githubDaysSinceLastPush lessThanInclusive 60`. Shall I change it?"),
+        HumanMessage("yes"),
+    ])
+
+    assert tools == ["validate_check", "dry_run_check"]
+
+
+async def test_a_new_check_keeps_its_tools_on_the_first_message():
+    mw = DryRunStopMiddleware()
+
+    tools = await _tools_for(mw, [HumanMessage("Repos must be private, test it on order-api")])
+
+    assert tools == ["validate_check", "dry_run_check"]

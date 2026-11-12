@@ -367,7 +367,11 @@ async def test_the_card_is_sent_before_done(monkeypatch):
     events = [
         json.loads(line)
         async for line in orchestrator.stream_chat(
-            messages=[{"role": "user", "content": "yes"}],
+            messages=[
+                {"role": "user", "content": "Allow internal too"},
+                {"role": "assistant", "content": "Shall I change it to `githubVisibility in [\"private\",\"internal\"]`?"},
+                {"role": "user", "content": "yes"},
+            ],
             token="t",
             user_sub="user-a",
             scope=_SCOPE,
@@ -523,7 +527,11 @@ async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
     events = [
         json.loads(line)
         async for line in orchestrator.stream_chat(
-            messages=[{"role": "user", "content": "yes"}],
+            messages=[
+                {"role": "user", "content": "Allow internal too"},
+                {"role": "assistant", "content": "Shall I change it to `githubVisibility in [\"private\",\"internal\"]`?"},
+                {"role": "user", "content": "yes"},
+            ],
             token="t", user_sub="u", scope=_SCOPE, backstage_token="issued",
         )
     ]

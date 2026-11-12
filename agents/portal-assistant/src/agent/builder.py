@@ -393,8 +393,12 @@ async def _build_agent(
     if case_type == "check_authoring":
         # Outermost, so it sees dry_run_check's real result rather than a
         # LoopGuard short-circuit. Once a dry-run has answered, it takes the
-        # tools away so the model must reply instead of looping.
-        middleware.insert(0, DryRunStopMiddleware())
+        # tools away so the model must reply instead of looping. On the
+        # first message of an edit it gives no tools, so the reply is the
+        # Step 1 confirmation.
+        middleware.insert(0, DryRunStopMiddleware(
+            confirm_first=bool(scope.get("check_id") and scope.get("current_rule")),
+        ))
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))
 

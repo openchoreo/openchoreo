@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -29,6 +30,7 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
 from src.agent.builder import _build_agent
+from src.agent.check_reply import RULE_FENCE_RE
 from src.agent.confirm_card import (
     SAVE_REQUEST_REPLY,
     build_confirmation,
@@ -86,6 +88,41 @@ def _stamp_current_time(messages: list[dict[str, str]]) -> list[dict[str, str]]:
     stamped = dict(target)
     stamped["content"] = f"[current server time: {now}]\n{target.get('content', '')}"
     return [*messages[:idx], stamped, *messages[idx + 1 :]]
+
+
+# A user turn that approves an edit's Step 1 question: "yes", "ok, go ahead",
+# "1", "option 2", "the first one". A new request ("make it 4") or a question
+# is not an approval.
+_APPROVAL_RE = re.compile(
+    r"(?:yes|yeah|yep|ok|okay|sure|confirm(?:ed)?|approved?|go ahead|do it|please do"
+    r"|sounds good|looks good|that'?s (?:right|correct|it)"
+    r"|(?:the )?(?:first|second|third|1st|2nd|3rd)(?: one| option)?"
+    r"|(?:option|choice|number)?\s*#?\(?[1-9]\)?)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def _edit_card_allowed(messages: list[dict[str, str]], scope: dict[str, Any] | None) -> bool:
+    """Whether this reply may get a confirm card.
+
+    In an edit chat that has the saved rule, only Step 2 gets one: the
+    previous assistant reply was a Step 1 question (no rule block) and the
+    latest user turn approves it. So the first message of the chat never
+    gets a card, even when the model skips Step 1 and writes a rule. Every
+    other chat (a new check) is unchanged.
+    """
+    scope = scope or {}
+    if not (
+        scope.get("case_type") == "check_authoring"
+        and scope.get("check_id")
+        and scope.get("current_rule")
+    ):
+        return True
+    previous = next((m for m in reversed(messages) if m.get("role") == "assistant"), None)
+    if previous is None or RULE_FENCE_RE.search(previous.get("content") or ""):
+        return False
+    latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
+    return bool(_APPROVAL_RE.match((latest.get("content") or "").strip()))
 
 
 async def stream_chat(
@@ -193,10 +230,16 @@ async def stream_chat(
 
             # Step 2 of an edit: the change as a confirm card, built by code
             # from the final message and saved only on the user's click.
-            # Sent before ``done``; None for every other reply.
-            confirmation = await build_confirmation(
-                message, scope, user_sub=user_sub, backstage_token=backstage_token,
-            )
+            # Sent before ``done``; None for every other reply, and for an
+            # edit the user hasn't approved yet (see _edit_card_allowed).
+            if _edit_card_allowed(messages, scope):
+                confirmation = await build_confirmation(
+                    message, scope, user_sub=user_sub, backstage_token=backstage_token,
+                )
+            else:
+                confirmation = None
+                if RULE_FENCE_RE.search(message):
+                    logger.info("No confirm card: the edit isn't approved yet (Step 1)")
             # The card's own validation found problems (e.g. the model
             # skipped validate_check): one round for the model to fix them.
             if confirmation and not confirmation["valid"]:
