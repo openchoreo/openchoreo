@@ -9,8 +9,11 @@ The model writes the rule as a fenced JSON block, followed for an edit by a
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 RULE_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 _SUGGESTION_RE = re.compile(
@@ -19,6 +22,10 @@ _SUGGESTION_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _ARROW_RE = re.compile(r"\s+(?:→|->)\s+")
+_CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
+# Left in a suggested text only when the line couldn't be split into the
+# current and the suggested text.
+_UNREAD_RE = re.compile(r"`|→|->|⟶|=>")
 
 
 def unwrap(node: Any) -> Any:
@@ -37,8 +44,21 @@ def parse_suggestions(tail: str) -> dict[str, tuple[str | None, str]]:
     found: dict[str, tuple[str | None, str]] = {}
     for match in _SUGGESTION_RE.finditer(tail):
         label = match.group(1).capitalize()
-        parts = _ARROW_RE.split(match.group(2))
-        new = clean(re.sub(r"[`\"*]+[.,;:!]*$", "", parts[-1]))
+        value = match.group(2)
+        spans = _CODE_SPAN_RE.findall(value)
+        if spans and value.lstrip("*").startswith("`"):
+            # `current` → `suggested`, read from the backticks so the arrow
+            # (or its absence) and any note after them don't matter.
+            old, new = (clean(spans[0]), clean(spans[1])) if len(spans) > 1 else (None, clean(spans[0]))
+        else:
+            parts = _ARROW_RE.split(value)
+            old = clean(parts[0]) if len(parts) > 1 else None
+            new = clean(re.sub(r"[`\"*]+[.,;:!]*$", "", parts[-1]))
+        if _UNREAD_RE.search(new):
+            # Better no suggestion than the current and suggested text glued
+            # together on the card.
+            logger.warning("Suggestion for %s skipped: the new text couldn't be read", label)
+            continue
         if new:
-            found[label] = (clean(parts[0]) if len(parts) > 1 else None, new)
+            found[label] = (old, new)
     return found

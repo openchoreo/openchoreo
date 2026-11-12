@@ -9,7 +9,9 @@ finds the latest user turn wherever it sits (not just the final message),
 leaves later turns untouched, and never mutates the caller's input.
 """
 import copy
+import json
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -72,7 +74,7 @@ async def test_recovery_fallback_receives_stamped_user_turn(monkeypatch):
     "now" anchor as the primary path, not the raw unstamped messages."""
     captured: dict[str, object] = {}
 
-    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None):
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
         return object(), [], {}
 
     async def _boom(agent, messages, parser):
@@ -120,6 +122,7 @@ _STEP2 = (
     "The edited rule:\n```json\n"
     '{"all":[{"fact":"githubDaysSinceLastPush","operator":"lessThanInclusive","value":60}]}\n```'
 )
+_FIRST = [{"role": "user", "content": "Change it to 60 and test it on order-api"}]
 _CARD = {
     "type": "confirmation_required",
     "token": "signed",
@@ -130,14 +133,21 @@ _CARD = {
 }
 
 
-async def _turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE):
-    """Runs stream_chat with a model that replies ``reply``; returns (events, card calls)."""
-    built = []
+async def _turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE, agent=None, seen=None):
+    """Runs stream_chat with a model that replies ``reply``; returns (events, card calls).
 
-    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None):
-        return object(), [], {}
+    ``seen`` gets the edit phase the agent was built with and the messages the
+    model was sent.
+    """
+    built = []
+    seen = {} if seen is None else seen
+
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
+        seen["edit_phase"] = edit_phase
+        return agent or object(), [], {}
 
     async def _fake_chunks(agent, messages, parser):
+        seen["messages"] = messages
         parser.set_message(reply)
         return
         yield  # makes this an async generator
@@ -243,28 +253,44 @@ async def test_save_this_still_returns_the_card_without_a_model_call(monkeypatch
     assert _has_card(events)
 
 
-@pytest.mark.parametrize("answer", [
-    "yes", "Yes, go ahead", "ok", "1", "2.", "option 2", "(1)", "the first one", "sounds good",
-])
-def test_approvals_of_a_step1_question(answer):
-    messages = [
+_TWO_CHOICES = (
+    "**Please confirm:**\n"
+    "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 or less\n"
+    "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — less than 60\n\n"
+    "Reply with 1 or 2."
+)
+
+
+def _phase(step1, answer):
+    return orchestrator._edit_phase([
         {"role": "user", "content": "Change it to 60"},
-        {"role": "assistant", "content": _STEP1},
+        {"role": "assistant", "content": step1},
         {"role": "user", "content": answer},
-    ]
-    assert orchestrator._edit_card_allowed(messages, _EDIT_SCOPE)
+    ], _EDIT_SCOPE)
+
+
+@pytest.mark.parametrize("answer", ["yes", "Yes, go ahead!", "ok", "yes please", "sounds good", "1"])
+def test_approvals_of_a_single_proposal(answer):
+    assert _phase(_STEP1, answer) == "apply"
 
 
 @pytest.mark.parametrize("answer", [
-    "no", "make it 90", "60", "what does this check do?", "yesterday's pushes", "",
+    "yes change to 70", "make it 90", "2", "must be private", "60", "what does this check do?",
+    "yesterday's pushes", "no", "",
 ])
-def test_non_approvals_of_a_step1_question(answer):
-    messages = [
-        {"role": "user", "content": "Change it to 60"},
-        {"role": "assistant", "content": _STEP1},
-        {"role": "user", "content": answer},
-    ]
-    assert not orchestrator._edit_card_allowed(messages, _EDIT_SCOPE)
+def test_non_approvals_of_a_single_proposal(answer):
+    assert _phase(_STEP1, answer) == "propose"
+
+
+@pytest.mark.parametrize("answer", ["1", "2.", "option 2", "the first one", "yes, 1", "1 please", "(2)"])
+def test_picks_of_a_listed_choice(answer):
+    assert _phase(_TWO_CHOICES, answer) == "apply"
+
+
+@pytest.mark.parametrize("answer", ["yes", "ok", "3", "1 and make it 90", "60", "the third one"])
+def test_non_picks_of_a_listed_choice(answer):
+    # "yes" doesn't say which choice; 3 wasn't offered.
+    assert _phase(_TWO_CHOICES, answer) == "propose"
 
 
 def test_an_approval_after_a_step2_reply_is_not_a_new_confirmation():
@@ -276,4 +302,154 @@ def test_an_approval_after_a_step2_reply_is_not_a_new_confirmation():
         {"role": "assistant", "content": _STEP2},
         {"role": "user", "content": "ok"},
     ]
-    assert not orchestrator._edit_card_allowed(messages, _EDIT_SCOPE)
+    assert orchestrator._edit_phase(messages, _EDIT_SCOPE) == "propose"
+
+
+def test_the_first_message_of_an_edit_is_propose():
+    assert orchestrator._edit_phase(_FIRST, _EDIT_SCOPE) == "propose"
+
+
+def test_a_new_check_has_no_edit_phase():
+    assert orchestrator._edit_phase(_FIRST, {"case_type": "check_authoring"}) is None
+
+
+async def test_a_changed_value_gets_no_tools_no_card_and_the_note(monkeypatch):
+    # "yes change to 70": the model wrote a rule for 70, which wasn't proposed.
+    seen = {}
+    agent = _RewriteAgent(reply="Proposed rule: `githubDaysSinceLastPush` ≤ `70`. Shall I change it to that?")
+
+    events, built = await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes change to 70"}],
+        _STEP2,
+        agent=agent,
+        seen=seen,
+    )
+
+    assert seen["edit_phase"] == "propose"  # DryRunStop: no tools
+    assert seen["messages"][-1]["content"].endswith(orchestrator._NOT_APPROVED_NOTE)
+    assert "yes change to 70" in seen["messages"][-1]["content"]
+    assert built == []
+    assert not _has_card(events)
+    assert len(agent.calls) == 1  # the rule reply was rewritten as a question
+    assert "70" in _done_message(events) and "```" not in _done_message(events)
+
+
+async def test_the_first_message_gets_no_note(monkeypatch):
+    seen = {}
+
+    await _turn(monkeypatch, _FIRST, _STEP1, seen=seen)
+
+    assert seen["edit_phase"] == "propose"
+    assert orchestrator._NOT_APPROVED_NOTE not in seen["messages"][-1]["content"]
+
+
+async def test_an_approval_builds_the_agent_with_tools(monkeypatch):
+    seen = {}
+
+    await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        _STEP2,
+        seen=seen,
+    )
+
+    assert seen["edit_phase"] == "apply"
+    assert orchestrator._NOT_APPROVED_NOTE not in seen["messages"][-1]["content"]
+
+
+# ── A first edit reply that skipped Step 1 is rewritten ─────────────
+
+class _RewriteAgent:
+    """The agent's second, non-streamed run: returns ``reply`` or raises ``error``."""
+
+    def __init__(self, reply=None, error=None):
+        self.reply, self.error, self.calls = reply, error, []
+
+    async def ainvoke(self, payload):
+        self.calls.append(payload["messages"])
+        if self.error:
+            raise self.error
+        return {"structured_response": SimpleNamespace(message=self.reply)}
+
+
+def _done_message(events):
+    return json.loads(events[-1])["message"]
+
+
+async def test_a_first_edit_reply_with_a_rule_is_rewritten_as_the_step1_question(monkeypatch):
+    agent = _RewriteAgent(reply=_STEP1)
+
+    events, built = await _turn(monkeypatch, _FIRST, _STEP2, agent=agent)
+
+    assert len(agent.calls) == 1
+    history = agent.calls[0]
+    assert history[-2] == {"role": "assistant", "content": _STEP2}
+    assert history[-1]["content"] == orchestrator._STEP1_NOTE
+    assert _done_message(events) == _STEP1
+    assert built == []  # no card, so no validation by the card either
+    assert not _has_card(events)
+    assert any('"ask_first"' in ev for ev in events)
+
+
+async def test_a_rewrite_that_still_has_a_rule_keeps_the_first_reply(monkeypatch):
+    still_a_rule = _STEP2 + "\nShall I save it?"
+    agent = _RewriteAgent(reply=still_a_rule)
+
+    events, built = await _turn(monkeypatch, _FIRST, _STEP2, agent=agent)
+
+    assert len(agent.calls) == 1
+    assert _done_message(events) == _STEP2
+    assert built == []
+    assert not _has_card(events)
+
+
+async def test_a_failed_rewrite_keeps_the_first_reply(monkeypatch):
+    agent = _RewriteAgent(error=RuntimeError("model unavailable"))
+
+    events, built = await _turn(monkeypatch, _FIRST, _STEP2, agent=agent)
+
+    assert len(agent.calls) == 1
+    assert _done_message(events) == _STEP2
+    assert built == []
+    assert not _has_card(events)
+
+
+async def test_a_first_edit_reply_without_a_rule_is_not_rewritten(monkeypatch):
+    agent = _RewriteAgent(reply="unused")
+
+    events, _built = await _turn(monkeypatch, _FIRST, _STEP1, agent=agent)
+
+    assert agent.calls == []
+    assert _done_message(events) == _STEP1
+
+
+async def test_an_approved_step2_reply_is_not_rewritten(monkeypatch):
+    agent = _RewriteAgent(reply="unused")
+
+    events, built = await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "1"}],
+        _STEP2,
+        agent=agent,
+    )
+
+    assert agent.calls == []
+    assert built == [_STEP2]
+    assert _has_card(events)
+
+
+async def test_a_new_check_reply_with_a_rule_is_not_rewritten(monkeypatch):
+    agent = _RewriteAgent(reply="unused")
+
+    events, built = await _turn(
+        monkeypatch,
+        [{"role": "user", "content": "Repositories must be private"}],
+        _STEP2,
+        scope={"case_type": "check_authoring"},
+        agent=agent,
+    )
+
+    assert agent.calls == []
+    assert built == [_STEP2]
+    assert _has_card(events)

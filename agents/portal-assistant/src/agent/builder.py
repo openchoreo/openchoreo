@@ -328,6 +328,7 @@ async def _build_agent(
     *,
     user_sub: str = "",
     backstage_token: str | None = None,
+    edit_phase: str | None = None,
 ) -> tuple[Runnable, list[Any], dict[str, Any]]:
     """Construct a LangChain agent bound to all openchoreo MCP tools the user is
     authorized for. Returns (runnable, tools, tools_by_name) — both
@@ -341,6 +342,9 @@ async def _build_agent(
     ``backstage_token`` binds the Backstage check tools to the signed-in
     user in check_authoring chats, the only case that uses them; other
     chats keep the cached tools on the static read-only token.
+
+    ``edit_phase`` is ``"propose"`` for an edit message the user hasn't
+    approved: the model then gets no tools (see orchestrator._edit_phase).
     """
     case_type = (scope or {}).get("case_type")
     backstage_auth = (
@@ -393,12 +397,10 @@ async def _build_agent(
     if case_type == "check_authoring":
         # Outermost, so it sees dry_run_check's real result rather than a
         # LoopGuard short-circuit. Once a dry-run has answered, it takes the
-        # tools away so the model must reply instead of looping. On the
-        # first message of an edit it gives no tools, so the reply is the
-        # Step 1 confirmation.
-        middleware.insert(0, DryRunStopMiddleware(
-            confirm_first=bool(scope.get("check_id") and scope.get("current_rule")),
-        ))
+        # tools away so the model must reply instead of looping. On an edit
+        # message the user hasn't approved it gives no tools at all, so the
+        # reply is the Step 1 confirmation.
+        middleware.insert(0, DryRunStopMiddleware(tools_allowed=edit_phase != "propose"))
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))
 

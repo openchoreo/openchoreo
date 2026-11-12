@@ -57,10 +57,6 @@ def _tool_name(tool: object) -> str:
     return tool if isinstance(tool, str) else getattr(tool, "name", "")
 
 
-def _has_assistant_reply(messages: list) -> bool:
-    return any(getattr(m, "type", None) == "ai" for m in messages)
-
-
 class DryRunStopMiddleware(AgentMiddleware):
     """Ends the check_authoring tool loop once a dry-run has a result.
 
@@ -83,14 +79,15 @@ class DryRunStopMiddleware(AgentMiddleware):
     when it can't validate at all (no permission, unavailable), so the
     model shows its last rule with the problems instead of looping.
 
-    With ``confirm_first`` (an edit chat that has the saved rule), the first
-    message of the chat gets no tools: the model can only reply with the
+    Without ``tools_allowed`` (an edit message the user hasn't approved —
+    see orchestrator._edit_phase), no model call gets tools, including the
+    orchestrator's rewrite of the reply: the model can only answer with the
     Step 1 confirmation, which the prompt alone didn't always hold it to.
     """
 
-    def __init__(self, *, confirm_first: bool = False) -> None:
+    def __init__(self, *, tools_allowed: bool = True) -> None:
         super().__init__()
-        self._confirm_first = confirm_first
+        self._tools_allowed = tools_allowed
         self._tools_off = False
         self._dry_runs = 0
         self._tool_calls = 0
@@ -141,10 +138,8 @@ class DryRunStopMiddleware(AgentMiddleware):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelResponse:
-        if self._confirm_first and request.tools and not _has_assistant_reply(request.messages):
-            logger.info(
-                "DryRunStop: first message of an edit — tools off for the first model call",
-            )
+        if not self._tools_allowed and request.tools:
+            logger.info("DryRunStop: edit not approved — tools off for this message")
             request = request.override(tools=[])
         if self._tools_off and request.tools:
             request = request.override(tools=[])

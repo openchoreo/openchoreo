@@ -531,7 +531,7 @@ Rules for the options you offer:
 3. **Related changes:** compare the check's name and description with the edited rule. Each one that no longer matches — it names the old value or number, or now says the opposite — gets a bullet under "Suggested related changes".
 4. Reply using "Step 2 — the edited rule" at the end of this section — not the full Name/Description/retriever/category/tier structure used for new checks.
 
-Go straight to Step 2 only when your previous message in this chat was a Step 1 question and this message answers it (e.g. "1", "yes", "must be private"). Any other change request, even a short one like "make it 3", starts at Step 1.
+Go straight to Step 2 only when your previous message in this chat was a Step 1 question and this message confirms it: "yes", or the number of a choice you listed. Any other message starts at Step 1 again — a different value ("yes, but make it 70"), another change request, even a short one like "make it 3", or a free-text answer like "must be private": confirm what it asks for.
 
 {% endif -%}
 
@@ -665,7 +665,7 @@ Rules for the proposal:
 1. **Proposed rule:** `<fact>` `<operator>` `<value>` — <a few words naming the choice>
 2. **Proposed rule:** `<fact>` `<operator>` `<value>` — <a few words naming the choice>
 
-Reply with 1 or 2 (or describe what you want).
+Reply with 1 or 2.
 
 - Never offer the current rule as a choice, and never offer the opposite of what the user asked for.
 - In Step 2, write exactly the Proposed rule the user confirmed or picked.
@@ -680,7 +680,7 @@ Example — bare number, two readings. Current rule `<fact>` `lessThanInclusive`
 1. **Proposed rule:** `<fact>` `lessThanInclusive` `60` — 60 or less
 2. **Proposed rule:** `<fact>` `lessThan` `60` — less than 60
 
-Reply with 1 or 2 (or describe what you want).
+Reply with 1 or 2.
 
 #### Step 2 — the edited rule
 `ChatResponse.message` is text that starts with the line `Edited rule:`, followed by the edited rule in a ```json block so it can be pasted straight into the rule field. Your output is always `{"message": "Edited rule:\n\n```json\n...\n```..."}` — never the rule object itself as the whole output. No other intro sentence, no "Rule (...)" heading, no offer to test on a component, no closing sentence.

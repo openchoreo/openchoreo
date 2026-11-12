@@ -90,39 +90,96 @@ def _stamp_current_time(messages: list[dict[str, str]]) -> list[dict[str, str]]:
     return [*messages[:idx], stamped, *messages[idx + 1 :]]
 
 
-# A user turn that approves an edit's Step 1 question: "yes", "ok, go ahead",
-# "1", "option 2", "the first one". A new request ("make it 4") or a question
-# is not an approval.
-_APPROVAL_RE = re.compile(
-    r"(?:yes|yeah|yep|ok|okay|sure|confirm(?:ed)?|approved?|go ahead|do it|please do"
-    r"|sounds good|looks good|that'?s (?:right|correct|it)"
-    r"|(?:the )?(?:first|second|third|1st|2nd|3rd)(?: one| option)?"
-    r"|(?:option|choice|number)?\s*#?\(?[1-9]\)?)(?!\w)",
+# Words that approve an edit's Step 1 question, and the ways to pick one of
+# its numbered choices. A reply approves only when it is made of these and
+# nothing else: "yes change to 70" or "make it 90" is a new request.
+_APPROVAL_WORDS = (
+    r"(?:yes|yeah|yep|ok|okay|sure|please|confirm(?:ed)?|approved?|go ahead|do it"
+    r"|please do|sounds good|looks good|correct|that'?s (?:right|correct|it))"
+)
+_SEP = r"[\s,.!;:]*"
+_APPROVAL_ONLY_RE = re.compile(rf"(?:{_APPROVAL_WORDS}{_SEP})+", re.IGNORECASE)
+_CHOICE_RE = re.compile(
+    rf"(?:{_APPROVAL_WORDS}{_SEP})*"
+    r"(?:(?:option|choice|number)\s*)?#?\(?(?:([1-9])|(?:the\s+)?(first|second|third|1st|2nd|3rd)"
+    r"(?:\s+(?:one|option))?)\)?"
+    rf"{_SEP}(?:{_APPROVAL_WORDS}{_SEP})*",
     re.IGNORECASE,
+)
+_ORDINALS = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3}
+# A numbered choice line in a Step 1 reply: "1. **Proposed rule:** …".
+_CHOICE_LINE_RE = re.compile(r"^[ \t]*([1-9])[.)][ \t]", re.MULTILINE)
+
+_STEP1_NOTE = (
+    "[Automatic check — not written by the user] The user hasn't confirmed this change "
+    "yet, so don't write the edited rule. Write your reply again as a confirmation: what "
+    "the current rule checks, what you understood, the proposed rule (or numbered "
+    "choices) with operators and values in backticks, and a question asking the user to "
+    "confirm. No code block, no headings, and don't say the rule was validated or tested."
+)
+# Added to a later edit message that doesn't approve the last proposal.
+_NOT_APPROVED_NOTE = (
+    "[Automatic note — not written by the user] This message doesn't confirm your last "
+    "proposal. If it asks for a change, reply with a confirmation question for that "
+    "change. Don't write the edited rule."
 )
 
 
-def _edit_card_allowed(messages: list[dict[str, str]], scope: dict[str, Any] | None) -> bool:
-    """Whether this reply may get a confirm card.
-
-    In an edit chat that has the saved rule, only Step 2 gets one: the
-    previous assistant reply was a Step 1 question (no rule block) and the
-    latest user turn approves it. So the first message of the chat never
-    gets a card, even when the model skips Step 1 and writes a rule. Every
-    other chat (a new check) is unchanged.
-    """
+def _edits_saved_rule(scope: dict[str, Any] | None) -> bool:
+    """An edit chat that has the saved rule (the chats the Step 1 guards apply to)."""
     scope = scope or {}
-    if not (
+    return bool(
         scope.get("case_type") == "check_authoring"
         and scope.get("check_id")
         and scope.get("current_rule")
-    ):
-        return True
-    previous = next((m for m in reversed(messages) if m.get("role") == "assistant"), None)
-    if previous is None or RULE_FENCE_RE.search(previous.get("content") or ""):
+    )
+
+
+def _approves(answer: str, step1: str) -> bool:
+    """Whether ``answer``, and nothing else in it, approves the ``step1`` reply."""
+    answer = answer.strip()
+    choices = {int(n) for n in _CHOICE_LINE_RE.findall(step1)}
+    if _APPROVAL_ONLY_RE.fullmatch(answer):
+        # "yes" to two choices doesn't say which one.
+        return len(choices) <= 1
+    match = _CHOICE_RE.fullmatch(answer)
+    if not match:
         return False
+    picked = int(match.group(1)) if match.group(1) else _ORDINALS[match.group(2).lower()]
+    # "1" to a single proposal means yes; otherwise it must be a listed choice.
+    return picked in choices if len(choices) > 1 else picked == 1
+
+
+def _edit_phase(messages: list[dict[str, str]], scope: dict[str, Any] | None) -> str | None:
+    """``"apply"`` (Step 2), ``"propose"`` (Step 1) or None (not an edit).
+
+    In an edit chat that has the saved rule, a message is Step 2 only when
+    the previous assistant reply was a Step 1 question (no rule block) and
+    the user's whole reply approves it. Everything else — the first message,
+    a changed request, a question, anything after a card — is Step 1: no
+    tools, no card. Every other chat (a new check) is unchanged.
+    """
+    if not _edits_saved_rule(scope):
+        return None
+    previous = next((m for m in reversed(messages) if m.get("role") == "assistant"), None)
     latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
-    return bool(_APPROVAL_RE.match((latest.get("content") or "").strip()))
+    if previous is None:
+        reason = "first message"
+    elif RULE_FENCE_RE.search(previous.get("content") or ""):
+        reason = "the last reply wasn't a question"
+    elif _approves(latest.get("content") or "", previous.get("content") or ""):
+        logger.info("Edit phase: apply")
+        return "apply"
+    else:
+        reason = "not an approval"
+    logger.info("Edit phase: propose (%s)", reason)
+    return "propose"
+
+
+def _add_note(messages: list[dict[str, str]], note: str) -> list[dict[str, str]]:
+    """``messages`` with ``note`` appended to the latest user turn."""
+    *head, last = messages
+    return [*head, {**last, "content": f"{last.get('content', '')}\n\n{note}"}]
 
 
 async def stream_chat(
@@ -160,6 +217,11 @@ async def stream_chat(
     # both the normal streaming path and the recovery fallback, so they anchor
     # on the same "now" (see _stamp_current_time).
     stamped_messages = _stamp_current_time(messages)
+    edit_phase = _edit_phase(messages, scope)
+    # A later edit message that doesn't approve the last proposal: tell the
+    # model so, instead of leaving it to read the reply as a confirmation.
+    if edit_phase == "propose" and any(m.get("role") == "assistant" for m in messages):
+        stamped_messages = _add_note(stamped_messages, _NOT_APPROVED_NOTE)
 
     async with _get_semaphore():
         try:
@@ -168,6 +230,7 @@ async def stream_chat(
                 scope,
                 user_sub=user_sub,
                 backstage_token=backstage_token,
+                edit_phase=edit_phase,
             )
             parser = ChatResponseParser()
 
@@ -228,11 +291,30 @@ async def stream_chat(
 
             message = parser.message
 
+            # An unapproved edit message must get the Step 1 question. When
+            # the model wrote the edited rule instead, it gets one round to
+            # write the question; DryRunStop keeps the tools off for it. The
+            # first reply is kept if the rewrite fails or still has a rule.
+            if edit_phase == "propose" and RULE_FENCE_RE.search(message):
+                yield _emit_event({
+                    "type": "tool_call",
+                    "tool": "ask_first",
+                    "activeForm": "Turning the reply into a confirmation question…",
+                })
+                rewritten = await _rewrite_reply(
+                    agent, stamped_messages, message, _STEP1_NOTE, must_contain="?",
+                )
+                if rewritten and not RULE_FENCE_RE.search(rewritten):
+                    logger.info("Edit reply rewritten as the Step 1 question")
+                    message = rewritten
+                else:
+                    logger.info("Edit reply kept: the rewrite failed or still has a rule")
+
             # Step 2 of an edit: the change as a confirm card, built by code
             # from the final message and saved only on the user's click.
             # Sent before ``done``; None for every other reply, and for an
-            # edit the user hasn't approved yet (see _edit_card_allowed).
-            if _edit_card_allowed(messages, scope):
+            # edit the user hasn't approved yet (see _edit_phase).
+            if edit_phase != "propose":
                 confirmation = await build_confirmation(
                     message, scope, user_sub=user_sub, backstage_token=backstage_token,
                 )

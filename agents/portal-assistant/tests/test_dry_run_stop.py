@@ -233,18 +233,18 @@ async def _tools_for(mw, messages):
     return seen["tools"]
 
 
-async def test_the_first_message_of_an_edit_gets_no_tools(caplog):
-    mw = DryRunStopMiddleware(confirm_first=True)
+async def test_an_unapproved_edit_message_gets_no_tools(caplog):
+    mw = DryRunStopMiddleware(tools_allowed=False)
 
     with caplog.at_level("INFO"):
         tools = await _tools_for(mw, [HumanMessage("Change it to 60 and test it on order-api")])
 
     assert tools == []
-    assert "first message of an edit — tools off for the first model call" in caplog.text
+    assert "edit not approved — tools off for this message" in caplog.text
 
 
-async def test_an_edit_keeps_its_tools_after_the_step1_reply():
-    mw = DryRunStopMiddleware(confirm_first=True)
+async def test_an_approved_edit_keeps_its_tools():
+    mw = DryRunStopMiddleware(tools_allowed=True)
 
     tools = await _tools_for(mw, [
         HumanMessage("Change it to 60 and test it on order-api"),
@@ -261,3 +261,19 @@ async def test_a_new_check_keeps_its_tools_on_the_first_message():
     tools = await _tools_for(mw, [HumanMessage("Repos must be private, test it on order-api")])
 
     assert tools == ["validate_check", "dry_run_check"]
+
+
+async def test_the_rewrite_of_an_unapproved_reply_gets_no_tools():
+    # Same message: the reply skipped Step 1, and the orchestrator asks the
+    # model to write it again. The user still hasn't confirmed anything.
+    mw = DryRunStopMiddleware(tools_allowed=False)
+    first = [HumanMessage("Change it to 60 and test it on order-api")]
+    await _tools_for(mw, first)
+
+    tools = await _tools_for(mw, [
+        *first,
+        AIMessage('```json\n{"all":[]}\n```'),
+        HumanMessage("[Automatic check — not written by the user] … confirmation …"),
+    ])
+
+    assert tools == []
