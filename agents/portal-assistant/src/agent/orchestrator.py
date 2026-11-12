@@ -30,7 +30,7 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
 from src.agent.builder import _build_agent
-from src.agent.check_reply import RULE_FENCE_RE
+from src.agent.check_reply import RULE_FENCE_RE, strip_step_labels
 from src.agent.confirm_card import (
     SAVE_REQUEST_REPLY,
     build_confirmation,
@@ -309,6 +309,11 @@ async def stream_chat(
                     message = rewritten
                 else:
                     logger.info("Edit reply kept: the rewrite failed or still has a rule")
+
+            # The prompt's "Step 1 — confirm the change" style headings mean
+            # nothing to the user; the model sometimes copies them anyway.
+            if edit_phase:
+                message = strip_step_labels(message)
 
             # Step 2 of an edit: the change as a confirm card, built by code
             # from the final message and saved only on the user's click.

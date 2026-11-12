@@ -453,3 +453,24 @@ async def test_a_new_check_reply_with_a_rule_is_not_rewritten(monkeypatch):
     assert agent.calls == []
     assert built == [_STEP2]
     assert _has_card(events)
+
+
+async def test_the_step1_heading_is_dropped_from_an_edit_reply(monkeypatch):
+    events, _built = await _turn(
+        monkeypatch, _FIRST, f"{_STEP1}\n\nStep 1 — confirm the change",
+    )
+
+    assert _done_message(events) == _STEP1
+
+
+async def test_a_new_check_reply_keeps_its_text(monkeypatch):
+    reply = f"{_STEP2}\n\nStep 1 — confirm the change"
+
+    events, _built = await _turn(
+        monkeypatch,
+        [{"role": "user", "content": "Repositories must be private"}],
+        reply,
+        scope={"case_type": "check_authoring"},
+    )
+
+    assert _done_message(events) == reply

@@ -26,6 +26,12 @@ _CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
 # Left in a suggested text only when the line couldn't be split into the
 # current and the suggested text.
 _UNREAD_RE = re.compile(r"`|→|->|⟶|=>")
+# A line that is only a format heading from the prompt, e.g.
+# "Step 1 — confirm the change" or "**Step 2 - the edited rule**".
+_STEP_LABEL_RE = re.compile(
+    r"^[ \t]*(?:#+[ \t]*)?\**[ \t]*Step[ \t]*[12][ \t]*[—–:-][^\n]*?\**[ \t]*$\n?",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def unwrap(node: Any) -> Any:
@@ -37,6 +43,11 @@ def unwrap(node: Any) -> Any:
 
 def clean(value: str) -> str:
     return value.strip().strip("`\"*").strip()
+
+
+def strip_step_labels(message: str) -> str:
+    """``message`` without the prompt's Step 1 / Step 2 heading lines."""
+    return _STEP_LABEL_RE.sub("", message).strip()
 
 
 def parse_suggestions(tail: str) -> dict[str, tuple[str | None, str]]:

@@ -1,10 +1,10 @@
 # Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for reading the suggested Name / Description of an edit reply."""
+"""Tests for reading the parts of an edit reply."""
 import pytest
 
-from src.agent.check_reply import parse_suggestions
+from src.agent.check_reply import parse_suggestions, strip_step_labels
 
 _OLD = "Fails if the repository has not had a push in the last 30 days"
 _NEW = "Fails if the repository has not had a push in the last 60 days"
@@ -56,3 +56,22 @@ def test_name_and_description_together():
         "Name": ("Repository must have a recent push", "Repository must have a push within 60 days"),
         "Description": (_OLD, _NEW),
     }
+
+
+_QUESTION = "Proposed rule: `a` `equal` `true`. Shall I change it to that?"
+
+
+@pytest.mark.parametrize("message", [
+    pytest.param(f"{_QUESTION}\n\nStep 1 — confirm the change", id="at the end"),
+    pytest.param(f"Step 1 — confirm the change\n\n{_QUESTION}", id="at the start"),
+    pytest.param(f"{_QUESTION}\n\n**Step 1 - confirm the change**", id="bold"),
+    pytest.param(f"#### Step 1 — confirm the change\n{_QUESTION}", id="heading"),
+    pytest.param(f"Step 2 — the edited rule\n{_QUESTION}", id="step 2"),
+])
+def test_step_headings_are_dropped(message):
+    assert strip_step_labels(message) == _QUESTION
+
+
+def test_a_sentence_about_a_step_is_kept():
+    message = "In step 1 you picked 3. Shall I change it to that?"
+    assert strip_step_labels(message) == message
