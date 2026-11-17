@@ -83,11 +83,14 @@ class DryRunStopMiddleware(AgentMiddleware):
     see orchestrator._edit_phase), no model call gets tools, including the
     orchestrator's rewrite of the reply: the model can only answer with the
     Step 1 confirmation, which the prompt alone didn't always hold it to.
+    With ``dry_run_only`` (a message that only asks for a test) the model
+    gets dry_run_check and nothing else: it can test, not change or save.
     """
 
-    def __init__(self, *, tools_allowed: bool = True) -> None:
+    def __init__(self, *, tools_allowed: bool = True, dry_run_only: bool = False) -> None:
         super().__init__()
         self._tools_allowed = tools_allowed
+        self._dry_run_only = dry_run_only
         self._tools_off = False
         self._dry_runs = 0
         self._tool_calls = 0
@@ -143,8 +146,9 @@ class DryRunStopMiddleware(AgentMiddleware):
             request = request.override(tools=[])
         if self._tools_off and request.tools:
             request = request.override(tools=[])
-        if request.tools and self._validated:
-            # Valid: reply now — or dry-run it, when the user asked for a test.
+        if request.tools and (self._validated or self._dry_run_only):
+            # Valid (or a test-only message): reply now — or dry-run it, when
+            # the user asked for a test.
             request = request.override(
                 tools=[t for t in request.tools if _tool_name(t) == "dry_run_check"],
             )

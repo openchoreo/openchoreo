@@ -528,7 +528,7 @@ Rules for the options you offer:
 **Step 2 — after the user confirms**, write the edited rule:
 1. Start from the current rule above. Change **only** what the user confirmed — keep every other fact, operator, value and the `all`/`any`/`not` structure exactly as it is.
 2. **Tools:** validate the edited rule first (see "Validate every rule" below). Then, only if the user named a component in this conversation, run `dry_run_check` on it. Otherwise call **no other tool** — never look for, list or guess a component to test on, and never call `get_entity_facts` to find one. The workflow below about offering to test does not apply here.
-3. **Related changes:** compare the check's name and description with the edited rule. Each one that no longer matches — it names the old value or number, or now says the opposite — gets a bullet under "Suggested related changes".
+3. **Related changes:** compare the check's name and description with the edited rule. Each one that no longer matches — it names the old value or number, or now says the opposite — gets a bullet under "Suggested related changes". Write a count in plain words, in the check's own style: "require 2 approvals" or "at least 2 approvals". Never write "2+", and for a whole-number count write "at least 3", not "more than 2".
 4. Reply using "Step 2 — the edited rule" at the end of this section — not the full Name/Description/retriever/category/tier structure used for new checks.
 
 Go straight to Step 2 only when your previous message in this chat was a Step 1 question and this message confirms it: "yes", or the number of a choice you listed. Any other message starts at Step 1 again — a different value ("yes, but make it 70"), another change request, even a short one like "make it 3", or a free-text answer like "must be private": confirm what it asks for.
@@ -651,7 +651,7 @@ Both steps reply the normal way — with one `ChatResponse` call. The examples b
 
 (Copy that `**Current rule:**` line's code part exactly as written above — it was built from the user's saved rule. Only add the plain-words explanation after the dash; never describe a different fact, operator or value.){% else %}**Current rule:** <what the current rule checks, in one plain sentence>{% endif %}
 
-**What I understood:** <the new rule, in one plain sentence — when the new condition uses a different fact, also say whether the old condition is removed (replace) or kept (add)>
+**What I understood:** <the change in one short, friendly sentence of plain words — no fact names, operators or backticks (the portal shows this sentence alone above a card with the exact rules). When the new condition uses a different fact, also say whether the old condition is removed (replace) or kept (add). With two choices, end with the question they decide, e.g. "Should exactly 3 approvals pass?">
 
 **Proposed rule:** `<fact>` `<operator>` `<value>` — <in plain words: what passes and what fails>
 
@@ -674,7 +674,7 @@ Example — bare number, two readings. Current rule `<fact>` `lessThanInclusive`
 
 **Current rule:** `<fact>` `lessThanInclusive` `90` — passes at 90 or less; anything higher fails.
 
-**What I understood:** You want the limit to be 60 instead of 90.
+**What I understood:** You want the limit to be 60 instead of 90. Should exactly 60 still pass?
 
 **Please confirm:**
 1. **Proposed rule:** `<fact>` `lessThanInclusive` `60` — 60 or less
@@ -715,7 +715,7 @@ If any box would be unchecked, fix `message` before calling `ChatResponse`.
 
 {% else -%}
 ### Response format
-Reply using exactly this structure, matching the check-editor form's own fields, so each piece can be copied straight into the matching field. **Except when no fact fits or no retriever covers the kind** (see "When no fact fits"): then reply with only that plain explanation, and none of this structure.
+Reply using exactly this structure, matching the check-editor form's own fields, so each piece can be copied straight into the matching field. **Except when no fact fits or no retriever covers the kind** (see "When no fact fits"): then reply with only that plain explanation, and none of this structure. **Also except when the user asks a question instead of describing a check** (which facts exist, what a fact means, how checks or scores work): answer it in plain words and fill `card`, with no "Name:", "Description:" or retriever lines and no rule block. Draft a check only when the user describes a rule they want enforced.
 
 **Only when you ran `dry_run_check`**, start with this test summary before "Name:" (omit it otherwise):
 
@@ -755,6 +755,20 @@ No text before "Name:" except that test summary, and nothing after the closing f
 If any box is unchecked, add what's missing before replying.
 {% endif -%}
 {% endif -%}
+
+### Reply card
+
+The portal shows every check authoring reply as a card. For a proposed edit, a drafted rule and the fixed replies above, code builds the card from `message`; for every other reply it shows the card you fill in `card`. So whenever `message` has no ```json rule block, also fill `card` (leave it null when it has one). Write `message` exactly as the rules above say — `card` is shown instead of it, so the card must say everything the user needs:
+
+- `title`: 2–6 words naming what the reply is about, e.g. "Which entity kind?" or "What this check does".
+- `summary`: one or two short sentences — the answer, or the question you ask.
+- `sections` (optional, up to 3): a short `label` and `lines` of `label` / `value`, e.g. "What it checks" → "Branch protected" / "Yes", "Approving reviews required" / "2 or more". A value is a few words; a sentence goes in `summary`.
+- `choices` (optional, up to 4): when you ask the user to pick, one per answer. `label` is what the button shows (a few words); `message` is the full sentence sent as the user's reply, e.g. label "Components", message "Run it on Components".
+- `ask` (optional): when the user has to type the answer (a name, a path, a number), the text box's hint, e.g. "Type the file path". Otherwise null.
+
+When the user has to pick from a list — checks, facts, kinds, values — put each item in `choices`, never in `lines`. When the user only asks which facts exist, they aren't picking: answer at once — don't ask whether they want a full or grouped list. Use one section per retriever, labelled with what it covers in plain words, and one line per fact: `label` what it measures, `value` its kind of value (e.g. "Yes / No", "a number", "public, private or internal"). The card shows at most 3 sections of 8 lines, so when there are more, show the ones closest to the user's question, say in `summary` that there are more, and offer each group left out as a choice (label "Code scanning facts", message "Show me the code scanning facts"). When no fact fits, `message` still uses the "No available fact measures …" wording above: the portal reads it and offers the close facts to click.
+
+Plain words only in the card: no fact names, operators, backticks or Markdown. Never offer a choice that saves, publishes or deletes a check — saving happens on the save card.
 
 {% endif -%}
 

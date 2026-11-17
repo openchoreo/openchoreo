@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.agent import orchestrator
+from src.agent.dry_run_view import DryRun
 from src.agent.orchestrator import _stamp_current_time
 
 _FIXED = datetime(2026, 7, 14, 12, 0, 0, tzinfo=UTC)
@@ -133,7 +134,10 @@ _CARD = {
 }
 
 
-async def _turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE, agent=None, seen=None):
+async def _turn(
+    monkeypatch, messages, reply, scope=_EDIT_SCOPE, agent=None, seen=None, card=None,
+    dry_run=None,
+):
     """Runs stream_chat with a model that replies ``reply``; returns (events, card calls).
 
     ``seen`` gets the edit phase the agent was built with and the messages the
@@ -148,7 +152,12 @@ async def _turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE, agent=None, see
 
     async def _fake_chunks(agent, messages, parser, **_kwargs):
         seen["messages"] = messages
-        parser.set_message(reply)
+        if dry_run is not None:
+            _kwargs["dry_runs"].append(dry_run)
+        if card is None:
+            parser.set_message(reply)
+        else:
+            parser.push(json.dumps({"message": reply, "card": card}))
         return
         yield  # makes this an async generator
 
@@ -291,6 +300,41 @@ def test_picks_of_a_listed_choice(answer):
 def test_non_picks_of_a_listed_choice(answer):
     # "yes" doesn't say which choice; 3 wasn't offered.
     assert _phase(_TWO_CHOICES, answer) == "propose"
+
+
+# The 2026-11-13 live test: after "No, keep it" the reply asked an open
+# question, got Yes / No buttons, and the user's "yes" skipped to Step 2.
+_OPEN_QUESTION = (
+    "**Current rule:** `githubBranchProtected` `equal` `true` AND "
+    "`githubRequiredApprovingReviewCount` `greaterThanInclusive` `3` — passes when the branch "
+    "is protected and requires 3 or more approving reviews.\n\n"
+    "**What I understood:** You rejected changing the required approvals from 3 to 2. Tell me "
+    "exactly what change you want instead: a different number, more than N, or removing the "
+    "approvals condition?"
+)
+# Options in words, with no "Proposed rule:" line.
+_WORDED_OPTIONS = (
+    "I'm not sure which option you're confirming. Do you mean:\n"
+    "1. Change the required approving reviews from 3 to 2 (so 2 or more approvals pass),\n"
+    "2. Require more than 2 approvals (so 3 or more approvals pass), or\n"
+    "3. Remove the approvals requirement entirely?\n\n"
+    "Reply with 1, 2 or 3."
+)
+
+
+@pytest.mark.parametrize("step1", [_OPEN_QUESTION, _WORDED_OPTIONS], ids=["open", "worded"])
+@pytest.mark.parametrize("answer", ["yes", "ok", "1"])
+def test_an_approval_of_a_reply_that_proposes_no_rule_is_not_step2(step1, answer):
+    assert _phase(step1, answer) == "propose"
+
+
+@pytest.mark.parametrize("step1", [
+    "Shall I change it to `githubVisibility in [\"private\",\"internal\"]`?",
+    "You want 60. Shall I make it `githubDaysSinceLastPush` `lessThanInclusive` `60`?",
+], ids=["one span", "three spans"])
+def test_a_proposal_without_the_label_can_still_be_approved(step1):
+    # Without this, "yes" to such a reply would be asked again and again.
+    assert _phase(step1, "yes") == "apply"
 
 
 def test_an_approval_after_a_step2_reply_is_not_a_new_confirmation():
@@ -544,19 +588,31 @@ async def test_a_rewritten_edit_reply_never_shows_the_first_draft(monkeypatch):
     assert _done_message(events) == _STEP1
 
 
-async def test_an_approved_edit_reply_still_streams(monkeypatch):
+async def test_an_approved_edit_reply_is_sent_whole(monkeypatch):
+    # Every check authoring reply is shown as a card once complete.
     events = await _streamed_turn(
         monkeypatch,
         [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
         _STEP2,
     )
 
-    assert _chunks(events)
+    assert _chunks(events) == []
     assert _done_message(events) == _STEP2
 
 
+async def test_a_new_check_reply_is_sent_whole(monkeypatch):
+    reply = "Which entity kind should this check run on?"
+
+    events = await _streamed_turn(
+        monkeypatch, [{"role": "user", "content": "Why?"}], reply,
+        scope={"case_type": "check_authoring"},
+    )
+
+    assert _chunks(events) == []
+    assert _done_message(events) == reply
+
+
 @pytest.mark.parametrize("scope", [
-    pytest.param({"case_type": "check_authoring"}, id="new check"),
     pytest.param({"case_type": "build_failure"}, id="build failure"),
     pytest.param({"case_type": "runtime_debug"}, id="runtime debug"),
     pytest.param(None, id="no scope"),
@@ -577,9 +633,28 @@ def _a2ui(events):
     return [json.loads(ev) for ev in events if '"type":"a2ui"' in ev]
 
 
+def _components(event):
+    return event["messages"][0]["createSurface"]["components"]
+
+
+def _questions(events):
+    """The a2ui events that answer an edit question (not the save card)."""
+    return [e for e in _a2ui(events) if _components(e)[0]["component"] != "SaveCard"]
+
+
+def _save_cards(events):
+    return [e for e in _a2ui(events) if _components(e)[0]["component"] == "SaveCard"]
+
+
 def _button_messages(event):
-    components = event["messages"][0]["createSurface"]["components"]
-    return [c["action"]["event"]["userMessage"] for c in components if c["component"] == "Button"]
+    """What each clickable part sends: option tiles first, then buttons."""
+    components = _components(event)
+    return [
+        c["action"]["event"]["userMessage"]
+        for kind in ("OptionTile", "Button")
+        for c in components
+        if c["component"] == kind
+    ]
 
 
 async def test_an_edit_question_gets_yes_and_no_buttons_before_done(monkeypatch):
@@ -590,18 +665,196 @@ async def test_an_edit_question_gets_yes_and_no_buttons_before_done(monkeypatch)
     assert '"done"' in events[-1]
 
 
-async def test_an_edit_question_with_two_choices_gets_a_button_per_choice(monkeypatch):
+_TWO_CHOICES = (
+    "**Please confirm:**\n"
+    "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 passes\n"
+    "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` — 60 fails\n\n"
+    "Reply with 1 or 2."
+)
+
+
+async def test_two_choices_get_a_change_card_with_an_option_tile_each(monkeypatch):
+    # No "?" in the reply: the 2026-11-12 live test showed no buttons for it.
+    events, _built = await _turn(monkeypatch, _FIRST, _TWO_CHOICES)
+
+    (event,) = _a2ui(events)
+    root = _components(event)[0]
+    assert root["component"] == "ChangeCard"
+    assert root["footer"] == ["option_1", "option_2", "no"]
+    assert _button_messages(event) == ["1", "2", "no"]
+
+
+async def test_one_proposal_gets_a_change_card_with_yes_and_no(monkeypatch):
     reply = (
-        "**Please confirm:**\n"
-        "1. **Proposed rule:** `a` `lessThanInclusive` `60` — 60 passes\n"
-        "2. **Proposed rule:** `a` `lessThan` `60` — 60 fails\n\n"
-        "Reply with 1 or 2?"
+        "**Proposed rule:** `githubDaysSinceLastPush` `lessThanInclusive` `60` — 60 or less\n\n"
+        "Shall I change it to that?"
+    )
+
+    events, _built = await _turn(
+        monkeypatch, _FIRST, reply, scope={**_EDIT_SCOPE, "check_name": "Recent push"},
+    )
+
+    (event,) = _a2ui(events)
+    by_id = {c["id"]: c for c in _components(event)}
+    root = by_id["root"]
+    assert (root["component"], root["subtitle"]) == ("ChangeCard", "Recent push")
+    (change,) = [by_id[i] for i in root["changes"]]
+    assert (change["before"], change["after"]) == ("30 or less", "60 or less")
+    assert _button_messages(event) == ["yes", "no"]
+
+
+async def test_choices_the_card_can_not_show_still_get_choice_buttons(monkeypatch):
+    reply = (
+        "1. **Proposed rule:** `a` `lessThanInclusive` `60` AND (`b` `equal` `1` OR `c` `equal` `2`)\n"
+        "2. **Proposed rule:** `a` `lessThan` `60`\n\n"
+        "Reply with 1 or 2."
     )
 
     events, _built = await _turn(monkeypatch, _FIRST, reply)
 
     (event,) = _a2ui(events)
+    assert _components(event)[0]["component"] == "Row"
     assert _button_messages(event) == ["1", "2", "no"]
+
+
+@pytest.mark.parametrize(("reply", "title"), [
+    (_OPEN_QUESTION, "What should change?"),
+    (_WORDED_OPTIONS, "Which change do you mean?"),
+], ids=["open", "worded"])
+async def test_an_edit_reply_that_proposes_no_rule_gets_an_ask_card(monkeypatch, reply, title):
+    events, _built = await _turn(
+        monkeypatch, _FIRST, reply, scope={**_EDIT_SCOPE, "check_name": "Recent push"},
+    )
+
+    (event,) = _questions(events)
+    root = _components(event)[0]
+    assert (root["component"], root["title"], root["subtitle"]) == ("AskCard", title, "Recent push")
+    # Nothing to say yes to: no Yes / No, only "keep the rule".
+    assert _button_messages(event) == ["Keep the rule as it is"]
+
+
+_BRANCH_SCOPE = {
+    **_EDIT_SCOPE,
+    "current_rule": json.dumps({"all": [
+        {"fact": "githubBranchProtected", "operator": "equal", "value": True},
+        {"fact": "githubRequiredApprovingReviewCount", "operator": "greaterThanInclusive",
+         "value": 3},
+    ]}),
+}
+_MAKE_IT_2 = (
+    "**What I understood:** You want the required approvals changed from 3 to 2. Should exactly "
+    "2 approvals still pass?\n\n"
+    "1. **Proposed rule:** `githubBranchProtected` `equal` `true` AND "
+    "`githubRequiredApprovingReviewCount` `greaterThanInclusive` `2` — 2 or more\n"
+    "2. **Proposed rule:** `githubBranchProtected` `equal` `true` AND "
+    "`githubRequiredApprovingReviewCount` `greaterThan` `2` — more than 2"
+)
+
+
+async def test_no_keep_it_then_yes_as_in_the_live_test(monkeypatch):
+    # 2026-11-13: "make it 2" → change card → "No, keep it" (sends "no").
+    chat = [
+        {"role": "user", "content": "make it 2"},
+        {"role": "assistant", "content": _MAKE_IT_2},
+        {"role": "user", "content": "no"},
+    ]
+    seen = {}
+
+    events, built = await _turn(monkeypatch, chat, _OPEN_QUESTION, scope=_BRANCH_SCOPE, seen=seen)
+
+    assert seen["edit_phase"] == "propose"  # no tools, nothing saved
+    assert built == [] and not _has_card(events)
+    (event,) = _questions(events)
+    by_id = {c["id"]: c for c in _components(event)}
+    assert by_id["root"]["title"] == "What should change?"
+    assert [by_id[i]["value"] for i in by_id["root"]["current"]] == ["Yes", "3 or more"]
+    assert [by_id[i]["kind"] for i in by_id["root"]["editors"]] == ["choice", "number"]
+    assert _button_messages(event) == ["Keep the rule as it is"]  # no "Yes, change it"
+
+    # Then the user typed "yes": before the fix this went to the save step.
+    chat += [{"role": "assistant", "content": _OPEN_QUESTION}, {"role": "user", "content": "yes"}]
+
+    events, built = await _turn(monkeypatch, chat, _WORDED_OPTIONS, scope=_BRANCH_SCOPE, seen=seen)
+
+    assert seen["edit_phase"] == "propose"
+    assert seen["messages"][-1]["content"].endswith(orchestrator._NOT_APPROVED_NOTE)
+    assert built == [] and not _has_card(events)
+    (event,) = _questions(events)
+    assert _components(event)[0]["title"] == "Which change do you mean?"
+
+
+_BRANCH = "`githubBranchProtected` `equal` `true` AND "
+# The reply after "make it 5" → "no", 2026-11-13: option 4 also removes the
+# branch protection, so the choices differ in two conditions.
+_UNCLEAR_CHOICES = (
+    "**What I understood:** your earlier “no” rejected my two readings of “make it 5”. Please "
+    "tell me which of these you actually want (reply with the number):\n\n"
+    f"1. **Proposed rule:** {_BRANCH}`githubRequiredApprovingReviewCount` "
+    "`greaterThanInclusive` `5` — 5 or more\n"
+    f"2. **Proposed rule:** {_BRANCH}`githubRequiredApprovingReviewCount` `greaterThan` `5` — "
+    "more than 5\n"
+    f"3. **Proposed rule:** {_BRANCH}`githubRequiredApprovingReviewCount` `equal` `5` — exactly 5\n"
+    "4. **Proposed rule:** `githubRequiredApprovingReviewCount` `greaterThanInclusive` `5` — "
+    "no branch protection"
+)
+
+
+async def test_unclear_choices_get_the_input_card_instead(monkeypatch):
+    chat = [{"role": "user", "content": "make it 5"}]
+
+    events, _built = await _turn(monkeypatch, chat, _UNCLEAR_CHOICES, scope=_BRANCH_SCOPE)
+
+    (event,) = _questions(events)
+    by_id = {c["id"]: c for c in _components(event)}
+    root = by_id["root"]
+    assert (root["component"], root["title"]) == ("AskCard", "What should change?")
+    # The lead-in to the hidden list is left out, and it starts with a capital.
+    assert root["summary"] == "Your earlier “no” rejected my two readings of “make it 5”."
+    assert [by_id[i]["kind"] for i in root["editors"]] == ["choice", "number"]
+    assert _button_messages(event) == ["Keep the rule as it is"]
+
+
+@pytest.mark.parametrize(("step1", "phase"), [(_UNCLEAR_CHOICES, "propose"), (_MAKE_IT_2, "apply")])
+def test_a_number_picks_a_choice_only_when_the_choices_were_shown(step1, phase):
+    # After _UNCLEAR_CHOICES the user saw the input card, not the choices.
+    messages = [
+        {"role": "user", "content": "make it 5"},
+        {"role": "assistant", "content": step1},
+        {"role": "user", "content": "2"},
+    ]
+    assert orchestrator._edit_phase(messages, _BRANCH_SCOPE) == phase
+
+
+async def test_clear_choices_still_get_tiles_and_keep_the_current_rule(monkeypatch):
+    chat = [{"role": "user", "content": "make it 2"}]
+
+    events, _built = await _turn(monkeypatch, chat, _MAKE_IT_2, scope=_BRANCH_SCOPE)
+
+    (event,) = _questions(events)
+    by_id = {c["id"]: c for c in _components(event)}
+    assert by_id["root"]["component"] == "ChangeCard"
+    assert [by_id[i]["value"] for i in by_id["root"]["footer"][:2]] == ["2 or more", "More than 2"]
+    assert by_id["no_label"]["text"] == "Keep the current rule"
+    assert _button_messages(event) == ["1", "2", "no"]
+
+
+async def test_an_ask_card_only_comes_with_an_edit(monkeypatch):
+    # A new check has no saved rule to edit: its reply gets the message card.
+    events, _built = await _turn(
+        monkeypatch, _FIRST, _WORDED_OPTIONS, scope={"case_type": "check_authoring"},
+    )
+
+    assert [_components(e)[0]["component"] for e in _questions(events)] == ["MessageCard"]
+
+
+async def test_a_closing_reply_gets_its_text_in_a_message_card(monkeypatch):
+    reply = "**What I understood:** You want to keep the rule as it is. Nothing changes."
+
+    events, _built = await _turn(monkeypatch, _FIRST, reply)
+
+    (event,) = _questions(events)
+    (card,) = _components(event)
+    assert (card["component"], card["text"]) == ("MessageCard", reply)
 
 
 async def test_an_edit_reply_that_still_has_a_rule_gets_no_buttons(monkeypatch):
@@ -621,16 +874,37 @@ async def test_an_approved_edit_gets_the_card_and_no_buttons(monkeypatch):
     )
 
     assert _has_card(events)
-    assert _a2ui(events) == []
+    assert _questions(events) == []
+    # The same card again as an A2UI SaveCard, right after it, unchanged.
+    (save,) = _save_cards(events)
+    types = [json.loads(ev)["type"] for ev in events]
+    assert types[types.index("confirmation_required") + 1] == "a2ui"
+    root = _components(save)[0]
+    card = next(json.loads(ev) for ev in events if '"confirmation_required"' in ev)
+    assert root["card"] == {k: v for k, v in card.items() if k != "type"}
+    # The reply has no words besides the rule: nothing to show above it.
+    assert "note" not in root
+
+
+async def test_a_tested_edit_shows_the_test_summary_in_the_save_card(monkeypatch):
+    tested = "**Tested on** `component:default/order-api`\n- Dry-run result: **Passed**"
+
+    events, _built = await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        f"{tested}\n\n{_STEP2}",
+    )
+
+    (save,) = _save_cards(events)
+    assert _components(save)[0]["note"] == tested
 
 
 @pytest.mark.parametrize("scope", [
-    pytest.param({"case_type": "check_authoring"}, id="new check"),
     pytest.param({"case_type": "build_failure"}, id="build failure"),
     pytest.param({"case_type": "runtime_debug"}, id="runtime debug"),
     pytest.param(None, id="no scope"),
 ])
-async def test_other_chats_get_no_buttons(monkeypatch, scope):
+async def test_other_chats_get_no_cards(monkeypatch, scope):
     events, _built = await _turn(
         monkeypatch,
         [{"role": "user", "content": "Is it OK?"}],
@@ -638,4 +912,333 @@ async def test_other_chats_get_no_buttons(monkeypatch, scope):
         scope=scope,
     )
 
-    assert _a2ui(events) == []
+    # (The fake save step returns a card for any chat; _questions skips it.)
+    assert _questions(events) == []
+
+
+_MODEL_CARD = {
+    "title": "Which entity kind?",
+    "summary": "Which kind of entity should this check run on?",
+    "choices": [
+        {"label": "Components", "message": "Run it on Components"},
+        {"label": "APIs", "message": "Run it on APIs"},
+    ],
+}
+
+
+async def test_a_check_authoring_reply_is_shown_as_the_card_the_model_filled(monkeypatch):
+    events, _built = await _turn(
+        monkeypatch,
+        [{"role": "user", "content": "check the readme"}],
+        "Which entity kind should this check run on? Components or APIs?",
+        scope={"case_type": "check_authoring"},
+        card=_MODEL_CARD,
+    )
+
+    (event,) = _questions(events)
+    root = _components(event)[0]
+    assert (root["component"], root["title"]) == ("ReplyCard", "Which entity kind?")
+    pick_messages = [
+        c["action"]["event"]["userMessage"] for c in _components(event) if c["component"] == "PickRow"
+    ]
+    assert pick_messages == ["Run it on Components", "Run it on APIs"]
+
+
+@pytest.mark.parametrize(("reply", "card", "logged"), [
+    ("Which entity kind should this check run on?", _MODEL_CARD,
+     "Reply shown as ReplyCard (the model's card: no code card read the reply)"),
+    ("Which entity kind should this check run on?", None,
+     "Reply shown as MessageCard (no code card read the reply, the model's card unusable)"),
+    ("No available fact measures README content, so I can't build this check yet.", _MODEL_CARD,
+     "Reply shown as NoticeCard"),
+], ids=["model card", "message card", "notice card"])
+async def test_the_log_names_the_card_each_reply_got(monkeypatch, caplog, reply, card, logged):
+    caplog.set_level("INFO", logger="src.agent.orchestrator")
+
+    await _turn(
+        monkeypatch, [{"role": "user", "content": "check the readme"}], reply,
+        scope={"case_type": "check_authoring"}, card=card,
+    )
+
+    assert logged in [r.getMessage() for r in caplog.records]
+
+
+async def test_without_the_model_s_card_the_reply_gets_the_message_card(monkeypatch):
+    events, _built = await _turn(
+        monkeypatch,
+        [{"role": "user", "content": "check the readme"}],
+        "Which entity kind should this check run on?",
+        scope={"case_type": "check_authoring"},
+        card={"title": "", "summary": ""},
+    )
+
+    (event,) = _questions(events)
+    assert _components(event)[0]["component"] == "MessageCard"
+
+
+async def test_cards_built_by_code_come_before_the_model_s_card(monkeypatch):
+    # An edit question: the change card, built from the exact rules, wins.
+    events, _built = await _turn(monkeypatch, _FIRST, _MAKE_IT_2, scope=_BRANCH_SCOPE, card=_MODEL_CARD)
+
+    (event,) = _questions(events)
+    assert _components(event)[0]["component"] == "ChangeCard"
+
+
+async def test_a_rewritten_reply_drops_the_card_of_the_first_draft(monkeypatch):
+    # The first draft had a rule; the rewrite is a reply no code card reads,
+    # so only dropping the draft's card keeps it from showing.
+    events, _built = await _turn(
+        monkeypatch, _FIRST, _STEP2,
+        agent=_RewriteAgent(reply="Which value did you mean for the approvals?"),
+        scope=_BRANCH_SCOPE, card=_MODEL_CARD,
+    )
+
+    (event,) = _questions(events)
+    assert _components(event)[0]["component"] == "MessageCard"
+
+
+@pytest.mark.parametrize("scope", [
+    pytest.param({"case_type": "build_failure"}, id="build failure"),
+    pytest.param(None, id="no scope"),
+])
+async def test_other_chats_never_show_a_card_the_model_filled(monkeypatch, scope):
+    events, _built = await _turn(
+        monkeypatch, [{"role": "user", "content": "Why?"}], "Because.", scope=scope,
+        card=_MODEL_CARD,
+    )
+
+    assert _questions(events) == []
+
+
+async def test_a_new_check_question_gets_a_message_card_without_buttons(monkeypatch):
+    events, _built = await _turn(
+        monkeypatch,
+        [{"role": "user", "content": "Is it OK?"}],
+        "Shall I look at the logs?",
+        scope={"case_type": "check_authoring"},
+    )
+
+    (event,) = _questions(events)
+    assert _components(event)[0]["component"] == "MessageCard"
+    assert _button_messages(event) == []
+
+
+async def test_a_no_fact_reply_in_a_check_chat_gets_a_notice_card(monkeypatch):
+    reply = (
+        "No available fact measures whether a README file exists, so I can't build this check "
+        "yet. The closest facts are `githubHasCodeowners` (whether a CODEOWNERS file exists)."
+    )
+    scope = {
+        "case_type": "check_authoring",
+        "available_fact_retrievers": [{"id": "r", "facts": [{"name": "githubHasCodeowners"}]}],
+    }
+
+    events, _built = await _turn(
+        monkeypatch, [{"role": "user", "content": "check the readme"}], reply, scope=scope,
+    )
+
+    (event,) = _questions(events)
+    assert _components(event)[0]["component"] == "NoticeCard"
+    assert _done_message(events) == reply
+
+
+async def test_the_same_reply_outside_check_authoring_gets_no_card(monkeypatch):
+    reply = "No available fact measures x, so I can't build this check yet."
+
+    events, _built = await _turn(
+        monkeypatch, [{"role": "user", "content": "?"}], reply, scope={"case_type": "build_failure"},
+    )
+
+    assert _questions(events) == []
+
+
+# ── Testing an edit on a component ───────────────────────────────────
+
+
+@pytest.mark.parametrize("answer", [
+    "test it on order-api",
+    "dry run on component:default/order-api",
+    "Can you try it on order-api?",
+    "run it against payments-api please",
+    "test the rule on `order-api`",
+])
+def test_a_test_request_is_its_own_step(answer):
+    assert _phase(_STEP2, answer) == "test"
+
+
+def test_a_test_request_as_the_first_message_tests_the_saved_rule():
+    assert orchestrator._edit_phase(
+        [{"role": "user", "content": "test it on order-api"}], _EDIT_SCOPE,
+    ) == "test"
+
+
+@pytest.mark.parametrize("answer", [
+    "test it with 70 instead",
+    "make it 70 and test it on order-api",
+    "test it on order-api and make it 70",
+    "test it",
+])
+def test_a_change_with_a_test_is_confirmed_first(answer):
+    assert _phase(_STEP2, answer) == "propose"
+
+
+_BRANCH_RULE = _BRANCH_SCOPE["current_rule"]
+
+
+class _DryRunAgent:
+    """Calls dry_run_check — its arguments streamed in two pieces, as the
+    model sends them — gets ``result``, then answers ``message``."""
+
+    def __init__(self, message, result):
+        self._message = message
+        self._result = result
+        self.inputs = []
+
+    async def astream(self, agent_input, stream_mode):
+        self.inputs.append(agent_input)
+        args = json.dumps({
+            "entityRef": "component:default/order-api",
+            "check": {"name": "n", "description": "", "factIds": ["r"],
+                      "rule": {"conditions": _BRANCH_RULE}},
+        })
+        half = len(args) // 2
+        for piece, call_id, name in ((args[:half], "call_1", "dry_run_check"), (args[half:], None, None)):
+            yield SimpleNamespace(type="AIMessageChunk", content_blocks=[], tool_call_chunks=[
+                {"index": 0, "id": call_id, "name": name, "args": piece},
+            ]), {}
+        yield SimpleNamespace(
+            type="tool", name="dry_run_check", tool_call_id="call_1",
+            content=[{"type": "text", "text": json.dumps(self._result)}],
+        ), {}
+        yield SimpleNamespace(type="AIMessageChunk", content_blocks=[
+            {"type": "text", "text": json.dumps({"message": self._message})},
+        ]), {}
+
+
+async def test_a_test_request_after_the_save_card_shows_the_test_card(monkeypatch):
+    agent = _DryRunAgent("order-api doesn't meet the rule: it has 1 approval.", {
+        "status": "failed", "passed": False, "summary": "…", "reasons": [],
+        "factValues": {"githubBranchProtected": True, "githubRequiredApprovingReviewCount": 1},
+    })
+    seen, built = {}, []
+
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
+        seen["edit_phase"] = edit_phase
+        return agent, [], {}
+
+    async def _fake_confirmation(message, scope, *, user_sub, backstage_token):
+        built.append(message)
+        return _CARD
+
+    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(orchestrator, "build_confirmation", _fake_confirmation)
+    chat = [
+        {"role": "user", "content": "make it 2"},
+        {"role": "assistant", "content": _MAKE_IT_2},
+        {"role": "user", "content": "1"},
+        {"role": "assistant", "content": _STEP2},
+        {"role": "user", "content": "test it on order-api"},
+    ]
+
+    events = [
+        ev async for ev in orchestrator.stream_chat(
+            messages=chat, token="t", user_sub="u", scope=_BRANCH_SCOPE, backstage_token="b",
+        )
+    ]
+
+    assert seen["edit_phase"] == "test"
+    assert agent.inputs[0]["messages"][-1]["content"].endswith(orchestrator._TEST_NOTE)
+    assert built == [] and not _has_card(events)  # a test saves nothing
+    (event,) = _questions(events)
+    by_id = {c["id"]: c for c in _components(event)}
+    root = by_id["root"]
+    assert (root["component"], root["status"], root["title"], root["subtitle"]) == (
+        "TestCard", "failed", "order-api", "Component",
+    )
+    assert root["summary"] == "order-api doesn't meet this rule."
+    needs, has = [by_id[i] for i in root["sections"]]
+    assert needs["label"] == "What the rule needs"
+    assert [(by_id[i]["label"], by_id[i]["value"]) for i in has["lines"]] == [
+        ("Branch protected", "Yes"), ("Required approving review count", "1"),
+    ]
+
+
+async def test_a_tested_edit_keeps_its_save_card(monkeypatch):
+    # A second card would replace the save card in the drawer.
+    events, _built = await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        _STEP2,
+        dry_run=DryRun(status="passed", entity_ref="component:default/order-api"),
+    )
+
+    assert len(_save_cards(events)) == 1
+    assert _questions(events) == []
+
+
+# ── A check tool that failed ─────────────────────────────────────────
+
+
+class _ToolsAgent:
+    """Gets each (tool, status, text) result in turn, then answers ``message``."""
+
+    def __init__(self, message, results):
+        self._message = message
+        self._results = results
+
+    async def astream(self, agent_input, stream_mode):
+        for i, (tool, status, text) in enumerate(self._results):
+            yield SimpleNamespace(
+                type="tool", name=tool, status=status, tool_call_id=f"call_{i}",
+                content=[{"type": "text", "text": text}],
+            ), {}
+        yield SimpleNamespace(type="AIMessageChunk", content_blocks=[
+            {"type": "text", "text": json.dumps({"message": self._message})},
+        ]), {}
+
+
+async def _tools_turn(monkeypatch, results, reply="I couldn't test it.", confirmation=None):
+    async def _fake_build_agent(token, scope, *, user_sub="", backstage_token=None, edit_phase=None):
+        return _ToolsAgent(reply, results), [], {}
+
+    async def _fake_confirmation(message, scope, *, user_sub, backstage_token):
+        return confirmation
+
+    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(orchestrator, "build_confirmation", _fake_confirmation)
+    return [
+        ev async for ev in orchestrator.stream_chat(
+            messages=[{"role": "user", "content": "check it on order-apx"}], token="t",
+            user_sub="u", scope={"case_type": "check_authoring"}, backstage_token="b",
+        )
+    ]
+
+
+_NO_ENTITY = ("dry_run_check", "error", "Error: No entity component:default/order-apx in the catalog.")
+
+
+async def test_a_turn_whose_last_tool_failed_gets_the_problem_card(monkeypatch):
+    events = await _tools_turn(monkeypatch, [_NO_ENTITY])
+
+    (event,) = _questions(events)
+    root = _components(event)[0]
+    assert (root["component"], root["tone"], root["title"], root["summary"]) == (
+        "NoticeCard", "warn", "Couldn't test the check",
+        "order-apx isn't in the catalog. Check the component's name.",
+    )
+
+
+async def test_an_error_the_model_got_past_gets_no_problem_card(monkeypatch):
+    events = await _tools_turn(monkeypatch, [_NO_ENTITY, ("list_checks", "success", "[]")])
+
+    (event,) = _questions(events)
+    assert _components(event)[0]["component"] == "MessageCard"
+
+
+async def test_a_drafted_check_keeps_its_save_card_after_a_failed_test(monkeypatch):
+    events = await _tools_turn(
+        monkeypatch, [_NO_ENTITY], reply=_STEP2, confirmation=_CARD,
+    )
+
+    assert len(_save_cards(events)) == 1
+    assert _questions(events) == []

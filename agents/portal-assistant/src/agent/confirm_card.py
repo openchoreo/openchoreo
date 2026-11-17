@@ -80,6 +80,18 @@ def _edited_rule(message: str) -> Any | None:
     return rule
 
 
+def _has_condition(rule: Any) -> bool:
+    """Whether the rule tests at least one fact: ``{"all": []}`` tests none."""
+    if isinstance(rule, dict):
+        # "condition" is a json-rules-engine reference to a named condition.
+        if {"fact", "condition"} & set(rule):
+            return True
+        return any(_has_condition(v) for v in rule.values())
+    if isinstance(rule, list):
+        return any(_has_condition(v) for v in rule)
+    return False
+
+
 def _text_changes(message: str, scope: dict[str, Any]) -> list[dict[str, Any]]:
     """The suggested text changes after the rule, with the saved text as old."""
     fence = RULE_FENCE_RE.search(message)
@@ -138,6 +150,11 @@ async def build_confirmation(
         return None
     rule = _edited_rule(message)
     if rule is None:
+        return None
+    # A rule that tests nothing would pass or fail every entity alike; it
+    # came from a reply that wasn't a real draft (e.g. a facts question).
+    if not _has_condition(rule):
+        logger.info("No confirm card: the rule tests no fact")
         return None
     if scope.get("check_id"):
         return await _edit_card(message, scope, rule, user_sub, backstage_token)

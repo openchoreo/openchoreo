@@ -33,6 +33,7 @@ kind of request one expected path. The agent can only call the tools in the
 | New check, "test it on `<component>`" | `validate_check`, then one `dry_run_check`; at most one `get_entity_facts` before the dry run | Prompt; `DryRunStopMiddleware` removes the tools after a dry-run result |
 | No fact measures the request | None | Prompt |
 | Request too vague to pick a fact or value | None | Prompt |
+| A question, not a check ("which facts can I use?") | None | Prompt; no confirm card for a rule that tests no fact (`confirm_card.py`) |
 | Edit, Step 1 (confirm the change) | None | Prompt |
 | Edit, Step 2 (after the user confirms) | `validate_check`; `dry_run_check` only if the user named a component | Prompt |
 
@@ -94,7 +95,7 @@ setup:
   seed_check: null             # edit cases: the saved check to open (see below)
 turns:
   - user: "Repositories must be private"
-    expect: draft              # draft | step1 | step2 | decline | clarify
+    expect: draft              # draft | step1 | step2 | decline | clarify | answer
     card: create               # create | update | none
     tools:
       required: [validate_check]
@@ -120,6 +121,7 @@ answer:
 | `step2` | An edit's new rule with "Suggested related changes" |
 | `decline` | Says no fact measures the request, names related real facts, drafts nothing |
 | `clarify` | Asks which settings or values the user means, drafts nothing |
+| `answer` | Answers the user's question in a reply card: no Name, Description, retriever or rule, drafts nothing |
 
 Optional `answer` field, for cases where the user names a component to test on:
 

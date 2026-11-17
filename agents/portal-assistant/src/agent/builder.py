@@ -40,7 +40,7 @@ from src.agent.middleware import (
 from src.agent.tool_registry import is_mutating
 from src.clients import get_model, get_tools_for_user
 from src.config import settings
-from src.models import ChatResponse
+from src.models import ChatResponse, CheckAuthoringResponse
 from src.templates import render
 
 logger = logging.getLogger(__name__)
@@ -194,6 +194,12 @@ _TOOLS_FOR_CASE: dict[str, set[str]] = {
         "validate_check",
     },
 }
+
+
+def _response_model(case_type: str | None) -> type[ChatResponse]:
+    """The final answer's shape. Check authoring adds ``card``: the portal
+    shows that reply as an A2UI card. Other chats keep ChatResponse."""
+    return CheckAuthoringResponse if case_type == "check_authoring" else ChatResponse
 
 
 def _filter_tools_for_case(tools: list[Any], case_type: str | None) -> list[Any]:
@@ -399,8 +405,11 @@ async def _build_agent(
         # LoopGuard short-circuit. Once a dry-run has answered, it takes the
         # tools away so the model must reply instead of looping. On an edit
         # message the user hasn't approved it gives no tools at all, so the
-        # reply is the Step 1 confirmation.
-        middleware.insert(0, DryRunStopMiddleware(tools_allowed=edit_phase != "propose"))
+        # reply is the Step 1 confirmation; on one that only asks for a test,
+        # only dry_run_check.
+        middleware.insert(0, DryRunStopMiddleware(
+            tools_allowed=edit_phase != "propose", dry_run_only=edit_phase == "test",
+        ))
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))
 
@@ -433,7 +442,8 @@ async def _build_agent(
         # into one big trailing flush. Same end state in the timeline,
         # but the user saw seconds of silence instead of live typing.
         # Mirrors what rca-agent has been doing successfully.
-        response_format=ProviderStrategy(ChatResponse),
+        #
+        response_format=ProviderStrategy(_response_model(case_type)),
     )
 
     # langgraph recursion budget — see comments on _RECURSION_LIMIT_FOR_CASE

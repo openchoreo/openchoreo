@@ -4,7 +4,7 @@
 """Tests for reading the parts of an edit reply."""
 import pytest
 
-from src.agent.check_reply import parse_suggestions, strip_step_labels
+from src.agent.check_reply import parse_suggestions, reply_words, strip_step_labels
 
 _OLD = "Fails if the repository has not had a push in the last 30 days"
 _NEW = "Fails if the repository has not had a push in the last 60 days"
@@ -75,3 +75,58 @@ def test_step_headings_are_dropped(message):
 def test_a_sentence_about_a_step_is_kept():
     message = "In step 1 you picked 3. Shall I change it to that?"
     assert strip_step_labels(message) == message
+
+
+_RULE = '```json\n{ "conditions": { "all": [] } }\n```'
+_TESTED = (
+    "**Tested on** `component:default/order-api`\n"
+    "- Actual facts: `githubRequiredApprovingReviewCount` = `1`\n"
+    "- Dry-run result: **Failed** — it requires 1 approving review, the rule needs 2."
+)
+
+
+@pytest.mark.parametrize("reply", [
+    pytest.param(
+        f"Edited rule:\n\n{_RULE}\n\nSuggested related changes:\n"
+        "- Name: `Require 3 approvals` → `Require 2 approvals`\n"
+        "- Description: `Fails below 3` → `Fails below 2`",
+        id="edit",
+    ),
+    pytest.param(
+        f"Edited rule:\n\n{_RULE}\n\n**Suggested related changes:**\n"
+        "- None — the name and description still match the new rule.",
+        id="edit, nothing to rename",
+    ),
+    pytest.param(
+        "Name: Require 2 approvals\n\nDescription: Fails below 2.\n\n"
+        "Suggested Fact Retriever: githubRepositoryFactRetriever\n\n"
+        "Suggested Category: Security\n\nSuggested Maturity Tier: Silver\n\n"
+        f"Rule (json-rules-engine conditions)\n{_RULE}",
+        id="new check",
+    ),
+])
+def test_a_drafted_reply_has_no_words_of_its_own(reply):
+    assert reply_words(reply) is None
+
+
+@pytest.mark.parametrize("reply", [
+    pytest.param(f"{_TESTED}\n\nEdited rule:\n\n{_RULE}\n\nSuggested related changes:\n"
+                 "- None — the name and description still match the new rule.", id="edit"),
+    pytest.param(f"{_TESTED}\n\nName: Require 2 approvals\n\nDescription: Fails below 2.\n\n"
+                 f"Rule (json-rules-engine conditions)\n{_RULE}", id="new check"),
+])
+def test_the_test_summary_is_kept(reply):
+    assert reply_words(reply) == _TESTED
+
+
+def test_a_sentence_the_model_added_is_kept():
+    reply = f"Edited rule:\n\n{_RULE}\n\nWant me to test it on a component?"
+
+    assert reply_words(reply) == "Want me to test it on a component?"
+
+
+@pytest.mark.parametrize("lead_in", ["The edited rule:", "Here's the change:", "**New rule:**"])
+def test_the_line_leading_into_the_rule_goes_with_it(lead_in):
+    reply = f"{lead_in}\n\n{_RULE}\n\nWant me to test it on a component?"
+
+    assert reply_words(reply) == "Want me to test it on a component?"

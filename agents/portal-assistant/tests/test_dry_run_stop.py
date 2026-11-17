@@ -277,3 +277,17 @@ async def test_the_rewrite_of_an_unapproved_reply_gets_no_tools():
     ])
 
     assert tools == []
+
+
+async def test_a_test_only_message_gets_dry_run_check_alone():
+    mw = DryRunStopMiddleware(dry_run_only=True)
+
+    assert await _tools_for(mw, [HumanMessage("test it on order-api")]) == ["dry_run_check"]
+
+
+async def test_a_test_only_message_gets_no_tools_after_the_result():
+    mw = DryRunStopMiddleware(dry_run_only=True)
+
+    await _call_tool(mw, "dry_run_check", _tool_message({"status": "passed", "passed": True}))
+
+    assert await _tools_for(mw, [HumanMessage("test it on order-api")]) == []

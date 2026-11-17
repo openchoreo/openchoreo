@@ -29,21 +29,36 @@ from typing import Any
 from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.runnables import Runnable
 
-from src.agent.a2ui import edit_question_surface
+from src.agent.a2ui import (
+    ask_card_surface,
+    change_card_surface,
+    dry_run_card_surface,
+    edit_question_surface,
+    message_card_surface,
+    notice_card_surface,
+    reply_card_surface,
+    save_card_surface,
+)
+from src.agent.ask_view import ask_view, edit_view
 from src.agent.builder import _build_agent
-from src.agent.check_reply import RULE_FENCE_RE, strip_step_labels
+from src.agent.check_reply import RULE_FENCE_RE, reply_words, strip_step_labels
 from src.agent.confirm_card import (
     SAVE_REQUEST_REPLY,
     build_confirmation,
     card_for_save_request,
     rule_fix_note,
 )
+from src.agent.dry_run_view import DryRun, read_dry_run
+from src.agent.problem_view import ToolError, problem_view
 from src.agent.recovery import recover_with_fallback
+from src.agent.reply_view import notice_view
+from src.agent.rule_view import change_view, understood
+from src.agent.stream_events import ConfirmationRequiredEvent
 from src.agent.stream_events import emit as _emit_event
 from src.agent.stream_parser import ChatResponseParser
 from src.config import settings
 from src.logging_config import request_id_context
-from src.models import get_current_utc
+from src.models import RESPONSE_NAMES, get_current_utc
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +125,15 @@ _CHOICE_RE = re.compile(
 _ORDINALS = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3}
 # A numbered choice line in a Step 1 reply: "1. **Proposed rule:** …".
 _CHOICE_LINE_RE = re.compile(r"^[ \t]*([1-9])[.)][ \t]", re.MULTILINE)
+# What a Step 1 reply that proposes a change has: a "Proposed rule:" line,
+# or a condition in backticks (`fact` `operator` `value`, or one span like
+# `fact in [...]`) outside its "Current rule:" line. An open question
+# ("what should change instead?") has neither.
+_PROPOSED_RULE_RE = re.compile(r"Proposed rule\**[ \t]*:", re.IGNORECASE)
+_CONDITION_RE = re.compile(
+    r"`[^`\n]+`[ \t]+`[^`\n]+`[ \t]+`[^`\n]+`|`[A-Za-z][\w.]*[ \t]+[^`\n]+`",
+)
+_CURRENT_RULE_LINE_RE = re.compile(r"^.*Current rule\**[ \t]*:.*$", re.IGNORECASE | re.MULTILINE)
 
 _STEP1_NOTE = (
     "[Automatic check — not written by the user] The user hasn't confirmed this change "
@@ -117,6 +141,22 @@ _STEP1_NOTE = (
     "the current rule checks, what you understood, the proposed rule (or numbered "
     "choices) with operators and values in backticks, and a question asking the user to "
     "confirm. No code block, no headings, and don't say the rule was validated or tested."
+)
+# A message that only asks to test the check on a component: "test it on
+# order-api", "dry run on component:default/x", "try it on x". Anything more
+# ("test it with 70 instead") is a change and is confirmed first.
+_TEST_REQUEST_RE = re.compile(
+    r"(?:(?:please|can you|could you)\s+)?(?:test|dry[- ]?run|try|run)"
+    r"(?:\s+(?:it|this|that|the (?:check|rule|edit|change)))?"
+    r"\s+(?:on|against|for)\s+(?:the\s+)?(?:component\s+)?"
+    r"[`'\"]?[\w.:/-]+[`'\"]?(?:\s+component)?(?:\s+please)?[\s.!?]*",
+    re.IGNORECASE,
+)
+_TEST_NOTE = (
+    "[Automatic note — not written by the user] This message only asks for a test. Run "
+    "dry_run_check on that component with the edited rule from your last reply that has one, "
+    "or else the current rule, and report the result in plain words. Don't change the rule "
+    "and don't write it in a code block."
 )
 # Added to a later edit message that doesn't approve the last proposal.
 _NOT_APPROVED_NOTE = (
@@ -136,6 +176,21 @@ def _edits_saved_rule(scope: dict[str, Any] | None) -> bool:
     )
 
 
+def _proposes_rule(reply: str) -> bool:
+    """Whether a Step 1 reply proposes a rule the user can say yes to."""
+    return bool(
+        _PROPOSED_RULE_RE.search(reply)
+        or _CONDITION_RE.search(_CURRENT_RULE_LINE_RE.sub("", reply))
+    )
+
+
+def _shown_as_input_card(reply: str, scope: dict[str, Any] | None) -> bool:
+    """Whether a Step 1 reply's choices are unclear (they differ in more than
+    one condition), so the drawer shows the input card instead of them."""
+    view = change_view(reply, scope or {})
+    return bool(view and not view.clear)
+
+
 def _approves(answer: str, step1: str) -> bool:
     """Whether ``answer``, and nothing else in it, approves the ``step1`` reply."""
     answer = answer.strip()
@@ -152,22 +207,34 @@ def _approves(answer: str, step1: str) -> bool:
 
 
 def _edit_phase(messages: list[dict[str, str]], scope: dict[str, Any] | None) -> str | None:
-    """``"apply"`` (Step 2), ``"propose"`` (Step 1) or None (not an edit).
+    """``"apply"`` (Step 2), ``"propose"`` (Step 1), ``"test"`` or None (not an edit).
+
+    A message that only asks to test on a component is ``"test"``: the model
+    gets dry_run_check alone and the reply gets no save card.
 
     In an edit chat that has the saved rule, a message is Step 2 only when
-    the previous assistant reply was a Step 1 question (no rule block) and
-    the user's whole reply approves it. Everything else — the first message,
-    a changed request, a question, anything after a card — is Step 1: no
-    tools, no card. Every other chat (a new check) is unchanged.
+    the previous assistant reply was a Step 1 question (no rule block) that
+    proposed a rule and the user's whole reply approves it. Everything else
+    — the first message, a changed request, a question, a "yes" to an open
+    question, anything after a card — is Step 1: no tools, no card. Every
+    other chat (a new check) is unchanged.
     """
     if not _edits_saved_rule(scope):
         return None
     previous = next((m for m in reversed(messages) if m.get("role") == "assistant"), None)
     latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
+    if _TEST_REQUEST_RE.fullmatch((latest.get("content") or "").strip()):
+        logger.info("Edit phase: test")
+        return "test"
     if previous is None:
         reason = "first message"
     elif RULE_FENCE_RE.search(previous.get("content") or ""):
         reason = "the last reply wasn't a question"
+    elif not _proposes_rule(previous.get("content") or ""):
+        reason = "the last reply proposed no rule"
+    elif _shown_as_input_card(previous.get("content") or "", scope):
+        # Its choices weren't shown, so a number can't pick one.
+        reason = "the last reply's choices were shown as the input card"
     elif _approves(latest.get("content") or "", previous.get("content") or ""):
         logger.info("Edit phase: apply")
         return "apply"
@@ -175,6 +242,22 @@ def _edit_phase(messages: list[dict[str, str]], scope: dict[str, Any] | None) ->
         reason = "not an approval"
     logger.info("Edit phase: propose (%s)", reason)
     return "propose"
+
+
+def _save_card_ui(
+    confirmation: dict[str, Any], scope: dict[str, Any] | None, note: str | None = None,
+) -> dict[str, Any]:
+    """The confirm card again as an A2UI SaveCard, sent right after it.
+
+    Same data and token — read from the event as it goes on the wire, with
+    its defaults — so the drawer draws this one and keeps using the
+    ``confirmation_required`` event for everything else. ``note``: the
+    reply's own words, shown in the card instead of above it.
+    """
+    wire = ConfirmationRequiredEvent.model_validate(confirmation).model_dump(
+        mode="json", exclude_none=True,
+    )
+    return {"type": "a2ui", "messages": [save_card_surface(wire, scope or {}, note)]}
 
 
 def _add_note(messages: list[dict[str, str]], note: str) -> list[dict[str, str]]:
@@ -211,6 +294,7 @@ async def stream_chat(
     )
     if save_card:
         yield _emit_event(save_card)
+        yield _emit_event(_save_card_ui(save_card, scope))
         yield _emit_event({"type": "done", "message": SAVE_REQUEST_REPLY})
         return
 
@@ -223,6 +307,8 @@ async def stream_chat(
     # model so, instead of leaving it to read the reply as a confirmation.
     if edit_phase == "propose" and any(m.get("role") == "assistant" for m in messages):
         stamped_messages = _add_note(stamped_messages, _NOT_APPROVED_NOTE)
+    elif edit_phase == "test":
+        stamped_messages = _add_note(stamped_messages, _TEST_NOTE)
 
     async with _get_semaphore():
         try:
@@ -234,13 +320,20 @@ async def stream_chat(
                 edit_phase=edit_phase,
             )
             parser = ChatResponseParser()
-            # An edit reply waiting for the user's "yes" may be rewritten
+            # A check authoring reply is shown as a card once it is complete,
+            # and an edit reply waiting for the user's "yes" may be rewritten
             # below, so its text is sent only once checked, in ``done`` —
-            # the user never sees a draft that gets replaced.
-            stream_text = edit_phase != "propose"
+            # the user never sees text that gets replaced. Other chats
+            # stream as before.
+            stream_text = (scope or {}).get("case_type") != "check_authoring"
 
+            # dry_run_check results this turn, for the test card, and tool
+            # errors since the last tool that worked, for the problem card.
+            dry_runs: list[DryRun] = []
+            tool_errors: list[ToolError] = []
             async for ev in _yield_chunks(
-                agent, stamped_messages, parser, stream_text=stream_text,
+                agent, stamped_messages, parser, stream_text=stream_text, dry_runs=dry_runs,
+                tool_errors=tool_errors,
             ):
                 yield ev
 
@@ -256,6 +349,9 @@ async def stream_chat(
                 yield _emit_event(
                     {"type": "message_chunk", "content": trailing},
                 )
+
+            # Check authoring: the card the model filled for this reply.
+            card = parser.card
 
             # fix_prompt is a sibling field on the same ChatResponse JSON
             # the parser was reading; no second source of truth needed.
@@ -313,7 +409,7 @@ async def stream_chat(
                 )
                 if rewritten and not RULE_FENCE_RE.search(rewritten):
                     logger.info("Edit reply rewritten as the Step 1 question")
-                    message = rewritten
+                    message, card = rewritten, None
                 else:
                     logger.info("Edit reply kept: the rewrite failed or still has a rule")
 
@@ -326,14 +422,18 @@ async def stream_chat(
             # from the final message and saved only on the user's click.
             # Sent before ``done``; None for every other reply, and for an
             # edit the user hasn't approved yet (see _edit_phase).
-            if edit_phase != "propose":
+            if edit_phase not in ("propose", "test"):
                 confirmation = await build_confirmation(
                     message, scope, user_sub=user_sub, backstage_token=backstage_token,
                 )
             else:
                 confirmation = None
                 if RULE_FENCE_RE.search(message):
-                    logger.info("No confirm card: the edit isn't approved yet (Step 1)")
+                    logger.info(
+                        "No confirm card: %s",
+                        "the message only asks for a test" if edit_phase == "test"
+                        else "the edit isn't approved yet (Step 1)",
+                    )
             # The card's own validation found problems (e.g. the model
             # skipped validate_check): one round for the model to fix them.
             if confirmation and not confirmation["valid"]:
@@ -351,16 +451,74 @@ async def stream_chat(
                         rewritten, scope, user_sub=user_sub, backstage_token=backstage_token,
                     )
                     if fixed:
-                        message, confirmation = rewritten, fixed
+                        message, confirmation, card = rewritten, fixed, None
             if confirmation:
                 yield _emit_event(confirmation)
+                yield _emit_event(_save_card_ui(confirmation, scope, reply_words(message)))
 
-            # An edit question waiting for the user's answer: answer buttons
-            # under it, built by code. A click sends the button's text as the
-            # next message, so _edit_phase still decides.
-            if edit_phase == "propose" and "?" in message and not RULE_FENCE_RE.search(message):
-                choices = sorted({int(n) for n in _CHOICE_LINE_RE.findall(message)})
-                yield _emit_event({"type": "a2ui", "messages": [edit_question_surface(choices)]})
+            # An edit question waiting for the user's answer: a card that
+            # shows the change in plain words, with answer buttons, built by
+            # code (plain buttons when the rule can't be shown exactly). A
+            # click sends the button's text as the next message, so
+            # _edit_phase still decides. An edit reply that proposes no rule
+            # (an open question, options in words) gets no Yes / No — there
+            # is nothing to say yes to — but an ask card: the rule with an
+            # editor per value, or the options, and a text box.
+            # A check authoring reply that drafts no rule ("no fact
+            # measures …", "which value?") gets a notice card the same way.
+            # A dry-run's result gets the test card, built from the tool's own
+            # result — unless a save card was sent: a second card would
+            # replace it in the drawer.
+            surface = None
+            check_name = (scope or {}).get("check_name")
+            # A turn whose last tool call failed gets the problem card, built
+            # from the tool's own error.
+            tested = dry_runs[-1] if dry_runs and not confirmation else None
+            failed = tool_errors[-1] if tool_errors and not tested and not confirmation else None
+            if (scope or {}).get("case_type") == "check_authoring" and (
+                tested or failed or not RULE_FENCE_RE.search(message)
+            ):
+                notice = None if tested or failed else notice_view(message, scope or {})
+                if tested:
+                    surface = dry_run_card_surface(tested, scope or {})
+                elif failed:
+                    surface = notice_card_surface(problem_view(failed))
+                elif notice:
+                    surface = notice_card_surface(notice)
+                elif edit_phase == "propose" and _proposes_rule(message):
+                    view = change_view(message, scope or {})
+                    if view and view.clear:
+                        surface = change_card_surface(view, check_name)
+                    elif view and (ask := edit_view(scope or {}, understood(message))):
+                        # Choices that differ in more than one condition
+                        # read badly as buttons: ask for the value instead.
+                        surface = ask_card_surface(ask, check_name)
+                    elif view:
+                        surface = change_card_surface(view, check_name)
+                    else:
+                        choices = sorted({int(n) for n in _CHOICE_LINE_RE.findall(message)})
+                        surface = edit_question_surface(choices)
+                elif edit_phase and not _proposes_rule(message):
+                    ask = ask_view(message, scope or {})
+                    if ask:
+                        surface = ask_card_surface(ask, check_name)
+                # Any other check authoring reply without a rule: the card
+                # the model filled, or else its text in a card, so every
+                # reply looks the same.
+                if surface is None:
+                    surface = reply_card_surface(card, check_name)
+                if surface is None and message.strip():
+                    surface = message_card_surface(message)
+            if surface:
+                shown = surface["createSurface"]["components"][0]["component"]
+                logger.info(
+                    "Reply shown as %s%s", shown,
+                    {
+                        "ReplyCard": " (the model's card: no code card read the reply)",
+                        "MessageCard": " (no code card read the reply, the model's card unusable)",
+                    }.get(shown, ""),
+                )
+                yield _emit_event({"type": "a2ui", "messages": [surface]})
 
             done_payload: dict[str, Any] = {
                 "type": "done",
@@ -417,12 +575,21 @@ async def _rewrite_reply(
     return text
 
 
+def _tool_text(message: Any) -> str:
+    content = getattr(message, "content", "")
+    if isinstance(content, list):
+        return " ".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
+    return str(content)
+
+
 async def _yield_chunks(
     agent: Runnable,
     messages: list[dict[str, str]],
     parser: ChatResponseParser,
     *,
     stream_text: bool = True,
+    dry_runs: list[DryRun] | None = None,
+    tool_errors: list[ToolError] | None = None,
 ) -> AsyncIterator[str]:
     """Stream LangChain agent chunks and emit per-chunk NDJSON events.
 
@@ -441,6 +608,10 @@ async def _yield_chunks(
     drawer paints text as it arrives. With ``stream_text=False`` the
     parser still reads every chunk but no ``message_chunk`` is sent;
     the text arrives only in ``done``.
+
+    Each dry_run_check result is added to ``dry_runs``, with the component
+    and rule from its call. ``tool_errors`` holds the tool errors since the
+    last tool that worked: empty when the turn's last tool call succeeded.
     """
 
     def _flush_delta() -> str | None:
@@ -455,6 +626,10 @@ async def _yield_chunks(
     # chunks lets the parser keep reassembling JSON after the first
     # chunk reveals the name.
     chat_response_indices: set[int] = set()
+    # Tool call arguments by call id, streamed in pieces by index, so a
+    # dry_run_check result can be read with the component and rule it ran.
+    call_ids: dict[int, str] = {}
+    call_args: dict[str, str] = {}
 
     try:
         async for chunk, _ in agent.astream(
@@ -472,6 +647,20 @@ async def _yield_chunks(
             # ``content: str`` check that no longer holds in current
             # langchain-core, where AI chunks also have list content).
             if getattr(chunk, "type", None) == "tool":
+                if tool_errors is not None:
+                    if getattr(chunk, "status", None) == "error":
+                        tool_errors.append(ToolError(
+                            getattr(chunk, "name", None) or "", _tool_text(chunk),
+                        ))
+                    else:
+                        tool_errors.clear()
+                if dry_runs is not None and getattr(chunk, "name", None) == "dry_run_check":
+                    run = read_dry_run(
+                        call_args.get(getattr(chunk, "tool_call_id", None) or ""),
+                        getattr(chunk, "content", None),
+                    )
+                    if run:
+                        dry_runs.append(run)
                 continue
 
             # ChatResponse can land via either path depending on what
@@ -484,14 +673,19 @@ async def _yield_chunks(
             for tc in getattr(chunk, "tool_call_chunks", None) or []:
                 idx = tc.get("index")
                 name = tc.get("name")
-                if name == "ChatResponse" and idx is not None:
+                if name in RESPONSE_NAMES and idx is not None:
                     chat_response_indices.add(idx)
+                if tc.get("id") and idx is not None:
+                    call_ids[idx] = tc["id"]
+                    call_args[tc["id"]] = ""
+                if idx in call_ids and tc.get("args"):
+                    call_args[call_ids[idx]] += tc["args"]
 
             for block in getattr(chunk, "content_blocks", None) or []:
                 block_type = block.get("type")
                 if block_type == "tool_call_chunk":
                     tool_name = block.get("name")
-                    if tool_name and tool_name != "ChatResponse":
+                    if tool_name and tool_name not in RESPONSE_NAMES:
                         # Don't surface the structured-output tool as a
                         # tool_call event — it isn't a real read tool the
                         # user should see in the working indicator.

@@ -352,3 +352,37 @@ def test_no_fact_reply_is_not_forced_into_the_check_format():
     assert "The closest facts are" in prompt
     assert "**Except when no fact fits or no retriever covers the kind**" in prompt
     assert "skip it when no fact fits" in prompt
+
+
+def test_a_question_is_not_drafted_as_a_check():
+    """"Show me the full list of all facts" came back as a check named "All
+    available facts" with an empty rule and a save card."""
+    prompt = _render(available_fact_retrievers=_RETRIEVERS)
+
+    assert "**Also except when the user asks a question instead of describing a check**" in prompt
+    assert "Draft a check only when the user describes a rule they want enforced." in prompt
+
+
+def test_a_facts_question_is_answered_at_once_within_the_card():
+    for prompt in (_render(), _render(check_id="c1", current_rule=_RULE)):
+        assert "When the user only asks which facts exist, they aren't picking" in prompt
+        assert "don't ask whether they want a full or grouped list" in prompt
+        assert "at most 3 sections of 8 lines" in prompt
+
+
+def test_a_check_authoring_prompt_asks_for_the_reply_card():
+    for prompt in (_render(), _render(check_id="c1", current_rule=_RULE)):
+        assert "### Reply card" in prompt
+        assert "also fill `card`" in prompt
+        assert "A value is a few words; a sentence goes in `summary`." in prompt
+        assert "put each item in `choices`, never in `lines`" in prompt
+        assert 'still uses the "No available fact measures …" wording' in prompt
+
+
+def test_other_prompts_have_no_reply_card():
+    prompt = render(
+        "prompts/perch_prompt.j2",
+        {"read_tools": [], "rca_tools_available": False, "scope": {"case_type": "build_failure"}},
+    )
+
+    assert "### Reply card" not in prompt

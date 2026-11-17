@@ -11,7 +11,9 @@ import pytest
 from src.agent.builder import (
     _current_rule_summary,
     _filter_tools_for_case,
+    _response_model,
 )
+from src.models import ChatResponse, CheckAuthoringResponse
 
 
 @dataclass
@@ -151,3 +153,13 @@ def test_summary_handles_not_and_a_conditions_wrapper():
 
 def test_summary_is_none_without_a_parseable_rule():
     assert _current_rule_summary({"check_id": "abc"}) is None
+
+
+@pytest.mark.parametrize(("case_type", "model"), [
+    ("check_authoring", CheckAuthoringResponse),
+    ("build_failure", ChatResponse),
+    ("runtime_debug", ChatResponse),
+    (None, ChatResponse),
+])
+def test_only_check_authoring_answers_with_a_card(case_type, model):
+    assert _response_model(case_type) is model

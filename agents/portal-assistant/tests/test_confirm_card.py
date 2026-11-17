@@ -157,6 +157,11 @@ async def test_a_bare_rule_without_the_conditions_wrapper_works():
         pytest.param(_STEP2, _SCOPE, "t", "", id="no user"),
         pytest.param("```json\n{not json\n```", _SCOPE, "t", "u", id="broken json"),
         pytest.param('```json\n{"fact":"x"}\n```', _SCOPE, "t", "u", id="not a rule"),
+        pytest.param('```json\n{"all":[]}\n```', _SCOPE, "t", "u", id="empty rule"),
+        pytest.param(
+            '```json\n{"conditions":{"all":[{"any":[]}]}}\n```', _SCOPE, "t", "u",
+            id="empty nested rule",
+        ),
     ],
 )
 async def test_no_card(_backstage, message, scope, token, user_sub):
@@ -272,6 +277,27 @@ async def test_no_new_check_card_without_a_retriever(_backstage):
     assert _backstage["calls"] == []
 
 
+async def test_no_new_check_card_for_a_rule_that_tests_no_fact(_backstage):
+    """Asked for the full list of facts, the model wrote a check named "All
+    available facts" with an empty rule; validate_check passed it, so the
+    card offered to save it."""
+    reply = _NEW_REPLY.replace(
+        json.dumps({"conditions": _ARCHIVED}, indent=2), '{"conditions": {"all": []}}',
+    ).replace("Name: Repo not archived", "Name: All available facts")
+
+    assert await _card(reply, _NEW_SCOPE) is None
+    assert _backstage["calls"] == []
+
+
+async def test_a_not_rule_still_gets_a_card(_backstage):
+    reply = _NEW_REPLY.replace(
+        json.dumps({"conditions": _ARCHIVED}, indent=2),
+        json.dumps({"conditions": {"not": {"fact": "githubIsArchived", "operator": "equal", "value": True}}}),
+    )
+
+    assert (await _card(reply, _NEW_SCOPE))["kind"] == "create"
+
+
 async def test_no_new_check_card_when_validation_is_refused(_backstage):
     _backstage["fail"] = "validate_check"
 
@@ -380,7 +406,8 @@ async def test_the_card_is_sent_before_done(monkeypatch):
     ]
 
     kinds = [e["type"] for e in events if e["type"] != "message_chunk"]
-    assert kinds == ["confirmation_required", "done"]
+    assert kinds == ["confirmation_required", "a2ui", "done"]
+    _assert_same_save_card(events)
     assert events[-1]["message"] == _STEP2
 
 
@@ -456,6 +483,15 @@ async def test_no_card_without_the_users_backstage_token(_backstage):
     assert await _save_card(_history("save this"), token=None) is None
 
 
+def _assert_same_save_card(events):
+    """The a2ui SaveCard carries the confirm card's data and token unchanged."""
+    card = next(e for e in events if e["type"] == "confirmation_required")
+    ui = next(e for e in events if e["type"] == "a2ui")
+    root = ui["messages"][0]["createSurface"]["components"][0]
+    assert root["component"] == "SaveCard"
+    assert root["card"] == {k: v for k, v in card.items() if k != "type"}
+
+
 async def test_a_save_request_skips_the_model(monkeypatch):
     async def must_not_build(*_args, **_kwargs):
         raise AssertionError("the model must not run for a plain save request")
@@ -473,8 +509,9 @@ async def test_a_save_request_skips_the_model(monkeypatch):
         )
     ]
 
-    assert [e["type"] for e in events] == ["confirmation_required", "done"]
-    assert events[1]["message"] == SAVE_REQUEST_REPLY
+    assert [e["type"] for e in events] == ["confirmation_required", "a2ui", "done"]
+    assert events[2]["message"] == SAVE_REQUEST_REPLY
+    _assert_same_save_card(events)
 
 
 # ── V2b: a card whose rule has problems gets one fix round ─────────────
