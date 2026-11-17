@@ -406,24 +406,54 @@ _TEST_SUMMARY = {
 }
 
 
-def dry_run_card_surface(run: DryRun, scope: dict[str, Any]) -> dict[str, Any]:
-    """A dry-run's result as a card, built from dry_run_check's own call and
-    result: the component, passed / failed / doesn't apply, what the rule
-    needs and what the component has, in plain words."""
+def _test_words(
+    run: DryRun, scope: dict[str, Any],
+) -> tuple[str, str | None, str, list[tuple[str, list[tuple[str, str]]]]]:
+    """What a dry-run's result says, in plain words: the component's name and
+    kind, the summary, and each section's label and lines (empty when it has
+    none). Shared by the test card and the live result, so they match."""
     name, kind = entity_name(run.entity_ref)
     summary = _TEST_SUMMARY[run.status].format(name=name)
     if run.status == "not-applicable" and run.reasons:
         summary = f"{summary} {_words(' '.join(reason_words(run, scope)), 400)}"
+    sections = [
+        ("What the rule needs", needed_lines(run, scope)[:_MAX_LINES]),
+        (f"What {name} has", actual_lines(run, scope)[:_MAX_LINES]),
+    ]
+    return name, kind, summary, sections
+
+
+def dry_run_result_event(run: DryRun, scope: dict[str, Any]) -> dict[str, Any]:
+    """A dry-run's result as soon as it comes back, for the drawer to show
+    while the reply is being written: the words its test card shows later."""
+    name, kind, summary, sections = _test_words(run, scope)
+    event: dict[str, Any] = {
+        "type": "dry_run_result",
+        "status": run.status,
+        "title": name,
+        "summary": summary,
+        "sections": [
+            {"label": label, "lines": [{"label": row[0], "value": row[1]} for row in rows]}
+            for label, rows in sections if rows
+        ],
+    }
+    if kind:
+        event["subtitle"] = kind
+    return event
+
+
+def dry_run_card_surface(run: DryRun, scope: dict[str, Any]) -> dict[str, Any]:
+    """A dry-run's result as a card, built from dry_run_check's own call and
+    result: the component, passed / failed / doesn't apply, what the rule
+    needs and what the component has, in plain words."""
+    name, kind, summary, parts = _test_words(run, scope)
 
     sections: list[dict[str, Any]] = []
     lines: list[dict[str, Any]] = []
-    for i, (label, rows) in enumerate((
-        ("What the rule needs", needed_lines(run, scope)),
-        (f"What {name} has", actual_lines(run, scope)),
-    )):
+    for i, (label, rows) in enumerate(parts):
         rows = [
             {"id": f"line_{i}_{j}", "component": "ReplyLine", "label": row[0], "value": row[1]}
-            for j, row in enumerate(rows[:_MAX_LINES])
+            for j, row in enumerate(rows)
         ]
         if rows:
             sections.append({

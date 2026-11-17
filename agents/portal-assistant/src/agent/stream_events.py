@@ -142,6 +142,33 @@ class A2UIEvent(_StreamEventBase):
     messages: list[dict[str, Any]]
 
 
+class DryRunLine(_StreamEventBase):
+    """A fact and its value, in plain words."""
+
+    label: str
+    value: str
+
+
+class DryRunSection(_StreamEventBase):
+    label: str
+    lines: list[DryRunLine]
+
+
+class DryRunResultEvent(_StreamEventBase):
+    """A dry_run_check result, sent as soon as it comes back so the drawer
+    can show it while the reply is still being written. The words are the
+    ones its test card shows at the end (``src/agent/a2ui.py``): ``title``
+    is the component, ``subtitle`` its kind, and ``sections`` what the rule
+    needs and what the component has."""
+
+    type: Literal["dry_run_result"] = "dry_run_result"
+    status: Literal["passed", "failed", "not-applicable"]
+    title: str
+    subtitle: str | None = None
+    summary: str
+    sections: list[DryRunSection] = []
+
+
 class ErrorEvent(_StreamEventBase):
     """Terminal event for a failed turn. ``message`` is human-readable;
     the request id is embedded for support-handoff."""
@@ -155,7 +182,7 @@ class ErrorEvent(_StreamEventBase):
 StreamEvent = Annotated[
     Union[
         MessageChunkEvent, ToolCallEvent, DoneEvent, ConfirmationRequiredEvent, A2UIEvent,
-        ErrorEvent,
+        DryRunResultEvent, ErrorEvent,
     ],
     Field(discriminator="type"),
 ]

@@ -11,6 +11,7 @@ from src.agent.a2ui import (
     ask_card_surface,
     change_card_surface,
     dry_run_card_surface,
+    dry_run_result_event,
     edit_question_surface,
     message_card_surface,
     notice_card_surface,
@@ -501,3 +502,36 @@ def test_the_live_order_api_result_reads_in_plain_words():
     assert [(components[i]["label"], components[i]["value"]) for i in has["lines"]] == [
         ("Approving reviews required before merging", "not reported"),
     ]
+
+
+def test_the_live_result_says_what_its_test_card_says():
+    run = DryRun(
+        status="failed", entity_ref="component:default/order-api",
+        fact_values={"githubVisibility": "public"},
+        rule='{"all":[{"fact":"githubVisibility","operator":"equal","value":"private"}]}',
+    )
+
+    event = json.loads(emit(dry_run_result_event(run, {})))
+
+    components = _components(dry_run_card_surface(run, {}))
+    root = components["root"]
+    assert (event["type"], event["status"], event["title"], event["subtitle"], event["summary"]) == (
+        "dry_run_result", "failed", root["title"], root["subtitle"], root["summary"],
+    )
+    assert event["sections"] == [
+        {"label": components[s]["label"], "lines": [
+            {"label": components[i]["label"], "value": components[i]["value"]}
+            for i in components[s]["lines"]
+        ]}
+        for s in root["sections"]
+    ]
+    assert [s["label"] for s in event["sections"]] == ["What the rule needs", "What order-api has"]
+
+
+def test_a_live_result_leaves_out_what_it_does_not_know():
+    event = json.loads(emit(dry_run_result_event(DryRun(status="passed"), {})))
+
+    assert event == {
+        "type": "dry_run_result", "status": "passed", "title": "the component",
+        "summary": "the component meets this rule.", "sections": [],
+    }

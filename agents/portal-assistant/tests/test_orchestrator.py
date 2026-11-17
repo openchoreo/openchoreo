@@ -1307,3 +1307,14 @@ async def test_a_streamed_reply_gets_no_writing_label():
     steps = [("tool", "validate_check"), ("text", _ANSWER)]
 
     assert await _labels(steps, stream_text=True) == ["Checking the rule"]
+
+
+async def test_a_dry_run_result_is_sent_as_soon_as_it_comes_back(monkeypatch):
+    result = json.dumps({"status": "failed", "reasons": [], "factValues": {"githubBranchProtected": False}})
+
+    events = [json.loads(ev) for ev in await _tools_turn(monkeypatch, [("dry_run_check", "success", result)])]
+
+    kinds = [ev.get("tool", ev["type"]) for ev in events]
+    # Before the model even starts writing the reply.
+    assert kinds.index("dry_run_result") < kinds.index("write_reply") < kinds.index("done")
+    assert events[kinds.index("dry_run_result")]["status"] == "failed"
