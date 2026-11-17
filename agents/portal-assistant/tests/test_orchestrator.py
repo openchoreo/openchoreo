@@ -18,6 +18,7 @@ import pytest
 from src.agent import orchestrator
 from src.agent.dry_run_view import DryRun
 from src.agent.orchestrator import _stamp_current_time
+from src.agent.stream_parser import ChatResponseParser
 
 _FIXED = datetime(2026, 7, 14, 12, 0, 0, tzinfo=UTC)
 _PREFIX = "[current server time: 2026-07-14T12:00:00+00:00]\n"
@@ -1242,3 +1243,67 @@ async def test_a_drafted_check_keeps_its_save_card_after_a_failed_test(monkeypat
 
     assert len(_save_cards(events)) == 1
     assert _questions(events) == []
+
+
+class _StepsAgent:
+    """Runs each ("tool", name) call and sends each ("text", piece) of its answer, in turn."""
+
+    def __init__(self, steps):
+        self._steps = steps
+
+    async def astream(self, _input, **_kwargs):
+        for i, (kind, value) in enumerate(self._steps):
+            if kind == "tool":
+                yield SimpleNamespace(type="AIMessageChunk", content_blocks=[
+                    {"type": "tool_call_chunk", "name": value, "args": "", "index": 0, "id": f"call_{i}"},
+                ]), {}
+                yield SimpleNamespace(
+                    type="tool", name=value, status="success", tool_call_id=f"call_{i}",
+                    content=[{"type": "text", "text": "{}"}],
+                ), {}
+            else:
+                yield SimpleNamespace(type="AIMessageChunk", content_blocks=[
+                    {"type": "text", "text": value},
+                ]), {}
+
+
+async def _labels(steps, *, stream_text):
+    """The working labels a turn sends, in order."""
+    events = [
+        json.loads(ev)
+        async for ev in orchestrator._yield_chunks(
+            _StepsAgent(steps), [], ChatResponseParser(), stream_text=stream_text,
+        )
+    ]
+    return [ev["activeForm"] for ev in events if ev["type"] == "tool_call"]
+
+
+_ANSWER = json.dumps({"message": "Done."})
+
+
+def test_check_tools_get_plain_labels():
+    assert orchestrator._active_form("validate_check") == "Checking the rule"
+    assert orchestrator._active_form("dry_run_check") == "Testing the check"
+    # Other tools are still named from their own names.
+    assert orchestrator._active_form("list_components") == "Listing components"
+
+
+async def test_a_held_back_reply_says_when_the_model_starts_writing():
+    steps = [("tool", "validate_check"), ("text", _ANSWER[:6]), ("text", _ANSWER[6:])]
+
+    assert await _labels(steps, stream_text=False) == ["Checking the rule", "Writing the reply"]
+
+
+async def test_writing_is_said_again_after_a_tool_in_between():
+    steps = [("text", "{"), ("tool", "dry_run_check"), ("text", _ANSWER[1:])]
+
+    assert await _labels(steps, stream_text=False) == [
+        "Writing the reply", "Testing the check", "Writing the reply",
+    ]
+
+
+async def test_a_streamed_reply_gets_no_writing_label():
+    # The drawer shows the streamed text itself.
+    steps = [("tool", "validate_check"), ("text", _ANSWER)]
+
+    assert await _labels(steps, stream_text=True) == ["Checking the rule"]

@@ -402,7 +402,7 @@ async def stream_chat(
                 yield _emit_event({
                     "type": "tool_call",
                     "tool": "ask_first",
-                    "activeForm": "Turning the reply into a confirmation question…",
+                    "activeForm": _WRITING_LABEL,
                 })
                 rewritten = await _rewrite_reply(
                     agent, stamped_messages, message, _STEP1_NOTE, must_contain="?",
@@ -440,7 +440,7 @@ async def stream_chat(
                 yield _emit_event({
                     "type": "tool_call",
                     "tool": "fix_rule",
-                    "activeForm": "Fixing problems in the rule…",
+                    "activeForm": "Checking the rule again",
                 })
                 rewritten = await _rewrite_reply(
                     agent, stamped_messages, message,
@@ -607,7 +607,8 @@ async def _yield_chunks(
     Each text-block push is followed by a ``pop_delta`` call so the
     drawer paints text as it arrives. With ``stream_text=False`` the
     parser still reads every chunk but no ``message_chunk`` is sent;
-    the text arrives only in ``done``.
+    the text arrives only in ``done``, and a ``write_reply`` tool_call
+    tells the drawer when the model starts writing it.
 
     Each dry_run_check result is added to ``dry_runs``, with the component
     and rule from its call. ``tool_errors`` holds the tool errors since the
@@ -630,6 +631,9 @@ async def _yield_chunks(
     # dry_run_check result can be read with the component and rule it ran.
     call_ids: dict[int, str] = {}
     call_args: dict[str, str] = {}
+    # A held-back reply shows nothing while the model writes it, so the
+    # drawer is told when that starts — again if a tool ran in between.
+    writing = False
 
     try:
         async for chunk, _ in agent.astream(
@@ -681,6 +685,7 @@ async def _yield_chunks(
                 if idx in call_ids and tc.get("args"):
                     call_args[call_ids[idx]] += tc["args"]
 
+            pushed = False
             for block in getattr(chunk, "content_blocks", None) or []:
                 block_type = block.get("type")
                 if block_type == "tool_call_chunk":
@@ -689,6 +694,7 @@ async def _yield_chunks(
                         # Don't surface the structured-output tool as a
                         # tool_call event — it isn't a real read tool the
                         # user should see in the working indicator.
+                        writing = False
                         yield _emit_event(
                             {
                                 "type": "tool_call",
@@ -701,6 +707,7 @@ async def _yield_chunks(
                     text = block.get("text", "")
                     if text:
                         parser.push(text)
+                        pushed = True
 
             # If THIS chunk carries ChatResponse tool-call args, push
             # the partial JSON into the same parser so the message /
@@ -710,6 +717,13 @@ async def _yield_chunks(
                 args_str = tc.get("args") or ""
                 if idx in chat_response_indices and args_str:
                     parser.push(args_str)
+                    pushed = True
+
+            if pushed and not stream_text and not writing:
+                writing = True
+                yield _emit_event({
+                    "type": "tool_call", "tool": "write_reply", "activeForm": _WRITING_LABEL,
+                })
 
             # One flush per outer chunk — keeps the event rate proportional
             # to the model's token rate without firing on every micro-update.
@@ -794,8 +808,23 @@ async def _handle_stream_error(
         yield _emit_event({"type": "done", "message": ""})
 
 
+# What the user is waiting for, by check authoring tool. No trailing "…":
+# the drawer animates its own dots after the label.
+_TOOL_LABELS = {
+    "validate_check": "Checking the rule",
+    "dry_run_check": "Testing the check",
+    "get_entity_facts": "Reading the component's facts",
+    "list_fact_schemas": "Reading the facts you can use",
+    "list_checks": "Looking at existing checks",
+    "get_check": "Looking at existing checks",
+}
+_WRITING_LABEL = "Writing the reply"
+
+
 def _active_form(tool_name: str) -> str:
     """Best-effort human-readable progress label rendered while a tool runs."""
+    if tool_name in _TOOL_LABELS:
+        return _TOOL_LABELS[tool_name]
     name = tool_name.replace("_", " ")
     if tool_name.startswith("list_"):
         return f"Listing {name[5:]}"
