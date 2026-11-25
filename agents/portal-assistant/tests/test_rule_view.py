@@ -142,9 +142,6 @@ def test_value_words(operator, value, words):
     "reply",
     [
         pytest.param("Shall I change the limit to 3?", id="no proposal line"),
-        pytest.param(
-            "**Proposed rule:** `githubBranchProtected equal true`", id="one backtick group"
-        ),
         pytest.param(f"**Proposed rule:** NOT ({_PROTECTED})", id="not"),
         pytest.param(f"**Proposed rule:** {_PROTECTED} AND {_PROTECTED}", id="same fact twice"),
         pytest.param(
@@ -294,3 +291,23 @@ def test_an_exact_number_reads_exactly():
 )
 def test_the_understood_sentence_is_tidied(line, said):
     assert understood(f"**What I understood:** {line}") == said
+
+
+def test_a_condition_in_one_pair_of_backticks_is_read_too():
+    # 2026-11-25: the model wrote `githubVisibility in ["private","internal"]`
+    # and the change showed as plain text instead of the card.
+    scope = {
+        **_SCOPE,
+        "current_rule": json.dumps(
+            {"all": [{"fact": "githubVisibility", "operator": "equal", "value": "private"}]},
+        ),
+    }
+    one = '**Proposed rule:** `githubVisibility in ["private","internal"]` — private or internal'
+    bare = '**Proposed rule:** `githubVisibility` `in` ["private", "internal"] — private or internal'
+    three = '**Proposed rule:** `githubVisibility` `in` `["private","internal"]`'
+
+    assert change_view(one, scope) is not None
+    assert change_view(one, scope).changes == change_view(three, scope).changes
+    assert change_view(bare, scope).changes == change_view(three, scope).changes
+    # Words in backticks that aren't a condition are not read as one.
+    assert change_view("**Proposed rule:** `make it stricter`", scope) is None

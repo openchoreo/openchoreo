@@ -29,6 +29,20 @@ _PROPOSAL_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _LEAF_RE = re.compile(r"`([^`\n]+)`[ \t]+`([^`\n]+)`[ \t]+`([^`\n]+)`")
+_OPERATORS = (
+    r"(equal|notEqual|lessThan|lessThanInclusive|greaterThan|greaterThanInclusive|"
+    r"in|notIn|contains|doesNotContain)"
+)
+# The same condition written other ways by the model: in one pair of backticks,
+# `githubVisibility in ["private","internal"]`, or with a bare value,
+# `githubVisibility` `in` ["private", "internal"].
+_ONE_SPAN_LEAF_RE = re.compile(
+    r"`([A-Za-z][\w.]*)[ \t]+" + _OPERATORS + r"[ \t]+([^`\n]+)`"
+)
+_BARE_VALUE_LEAF_RE = re.compile(
+    r"`([A-Za-z][\w.]*)`[ \t]+`" + _OPERATORS + r"`[ \t]+"
+    r"(\[[^\]\n]*\]|\"[^\"\n]*\"|-?\d+(?:\.\d+)?|[A-Za-z][\w.-]*)"
+)
 _LABEL_MAX = 48
 _UNDERSTOOD_RE = re.compile(
     r"^[ \t]*\**What I understood\**[ \t]*:?[ \t]*\**[ \t]*(.+)$",
@@ -97,7 +111,11 @@ def _value(raw: str) -> Any:
 def _leaves(text: str) -> list[Leaf] | None:
     """The conditions on one proposal line, or None if they aren't a flat AND / OR."""
     text = _NAMED_RE.split(text, maxsplit=1)[0]
-    matches = list(_LEAF_RE.finditer(text))
+    matches = (
+        list(_LEAF_RE.finditer(text))
+        or list(_ONE_SPAN_LEAF_RE.finditer(text))
+        or list(_BARE_VALUE_LEAF_RE.finditer(text))
+    )
     if not matches:
         return None
     joiners = {

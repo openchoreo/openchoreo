@@ -2742,3 +2742,9 @@ async def test_an_edit_keeps_every_condition_of_the_saved_rule(monkeypatch):
 
     assert not built or "githubRepositoryResolved" in built[0]
 
+
+
+def test_an_explanation_never_names_a_real_component():
+    # 2026-11-25: it named order-api as passing, while its test failed.
+    assert "never name a real component or service" in orchestrator._EXPLAIN_NOTE
+    assert "one entity that passes" not in orchestrator._EXPLAIN_NOTE

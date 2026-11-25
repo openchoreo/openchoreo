@@ -454,7 +454,10 @@ _EXPLAIN_NOTE = (
     "check, not to change it. Explain the current rule in plain words and suggest no "
     "change: in `summary`, what it makes sure of in one sentence; then one section "
     "\"What it checks\" (each condition and the value that passes) and one section "
-    "\"Examples\" (one entity that passes and one that fails, and why). Write no rule and "
+    "\"Examples\" (one kind of entity that passes and one that fails, and why, described by "
+    "its value in plain words with no fact names, e.g. \"A private repository\": never "
+    "name a real component or service, "
+    "since you haven't read its facts). Write no rule and "
     "no improvements and no choices; end by asking whether they need any more "
     "clarification or want to change something."
 )
