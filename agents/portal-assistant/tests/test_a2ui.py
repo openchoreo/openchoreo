@@ -831,7 +831,9 @@ def test_the_save_card_after_a_test_shows_each_fact_with_a_mark():
     components = _components(save_card_surface(_EDIT_CONFIRMATION, {}, None, run))
 
     root = components["root"]
-    assert root["resultTitle"] == "Tested on order-api: Failed"
+    # The status apart from the heading, so the card can highlight it
+    # (2026-11-25).
+    assert (root["resultTitle"], root["resultStatus"]) == ("Tested on order-api", "failed")
     lines = [components[i] for i in root["result"]]
     assert [(line["label"], line["value"], line["mark"], line.get("hint")) for line in lines] == [
         ("Visibility", "public", "fail", "the rule wants private"),
@@ -857,6 +859,7 @@ def test_a_save_card_without_a_test_has_no_result():
     root = _components(save_card_surface(_EDIT_CONFIRMATION, {}))["root"]
 
     assert "resultTitle" not in root and "result" not in root
+    assert "resultStatus" not in root
 
 
 @pytest.mark.parametrize(

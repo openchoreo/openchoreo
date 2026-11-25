@@ -282,7 +282,10 @@ def save_card_surface(
     results: list[dict[str, Any]] = []
     if run:
         name, _ = entity_name(run.entity_ref)
-        root["resultTitle"] = f"Tested on {name}: {_RESULT_WORDS[run.status]}"
+        # The result itself is the status, which the card shows highlighted
+        # like the test card's (2026-11-25), next to this heading.
+        root["resultTitle"] = f"Tested on {name}"
+        root["resultStatus"] = run.status
         results = [_result_line(i, *row) for i, row in enumerate(fact_results(run, scope))]
         root["result"] = [line["id"] for line in results]
     return _surface([root, *rows, *results], kind="save-card")
@@ -557,6 +560,25 @@ def reply_card_surface(
     return _surface([root, *sections, *lines, *choices, *answer], kind="reply")
 
 
+def areas_card_surface(title: str, summary: str, areas: list[str]) -> dict[str, Any]:
+    """A familiar user's areas as a plain answer: the area names listed, with
+    nothing to click, and the summary's question under them (a ReplyCard
+    asks after its sections). The user answers in the message box."""
+    lines = [
+        {"id": f"line_0_{i}", "component": "ReplyLine", "label": "", "value": _words(area, 60)}
+        for i, area in enumerate(areas)
+    ]
+    section = {
+        "id": "section_0", "component": "ReplySection", "label": "Areas",
+        "lines": [line["id"] for line in lines],
+    }
+    root = {
+        "id": "root", "component": "ReplyCard", "title": title, "summary": summary,
+        "sections": [section["id"]], "choices": [], "answer": [],
+    }
+    return _surface([root, section, *lines], kind="reply")
+
+
 _TEST_SUMMARY = {
     "passed": "{name} meets this rule.",
     "failed": "{name} doesn't meet this rule.",
@@ -601,8 +623,6 @@ def dry_run_result_event(run: DryRun, scope: dict[str, Any]) -> dict[str, Any]:
         event["subtitle"] = kind
     return event
 
-
-_RESULT_WORDS = {"passed": "Passed", "failed": "Failed", "not-applicable": "Doesn't apply"}
 
 # After the test of a beginner's practice check (the welcome's example): what
 # the result means. Its card then offers what to do next, not saving.

@@ -144,11 +144,11 @@ def test_which_value_reply():
         Pick("Must be private", "It must be private"),
         Pick("Must not be public", "It must not be public"),
     ]
-    assert view.chips_label == "Pick one"
+    assert view.chips_label is None  # no "Pick one" (2026-11-25)
 
 
 def test_which_value_with_one_value_has_no_pick_one():
-    """2026-11-24, mentor: "Pick one" only above two or more options."""
+    """2026-11-25: no "Pick one" above the values, whatever their number."""
     reply = (
         "Did you mean it must be `private`, or something else? "
         "`githubVisibility` can be `public`, `private` or `internal`."

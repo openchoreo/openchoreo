@@ -189,8 +189,7 @@ def _which_value(message: str, scope: dict[str, Any]) -> NoticeView | None:
         title="Which value should pass?",
         subtitle=label,
         summary=f"{label} can be {listed}." if values else f"Which {label.lower()} should pass?",
-        # One value needs no "Pick one" above it.
-        chips_label="Pick one" if len(chips) > 1 else None,
+        # No "Pick one" above the values, whatever their number.
         chips=chips,
         ask="Or type another value",
     )

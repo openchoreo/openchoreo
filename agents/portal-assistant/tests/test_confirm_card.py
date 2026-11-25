@@ -438,7 +438,8 @@ async def test_the_card_is_sent_before_done(monkeypatch):
     ]
 
     kinds = [e["type"] for e in events if e["type"] != "message_chunk"]
-    assert kinds == ["confirmation_required", "a2ui", "done"]
+    # The progress step "Preparing the save card", then the card, then done.
+    assert kinds == ["tool_call", "confirmation_required", "a2ui", "done"]
     _assert_same_save_card(events)
     assert events[-1]["message"] == _STEP2
 

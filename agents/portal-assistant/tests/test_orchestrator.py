@@ -1291,7 +1291,7 @@ async def test_a_test_of_an_unsaved_edit_ends_in_its_save_card(monkeypatch):
     assert built == [_STEP2]
     assert _confirmation(events)["tested"] is True
     (card,) = _save_cards(events)
-    assert _components(card)[0]["resultTitle"] == "Tested on order-api: Failed"
+    assert _components(card)[0]["resultTitle"] == "Tested on order-api"
     assert _questions(events) == []
     assert "tested" not in _CARD  # the card it was built from is unchanged
 
@@ -1312,7 +1312,10 @@ async def test_a_test_of_an_unsaved_draft_ends_in_its_save_card(monkeypatch):
     assert _confirmation(events)["tested"] is True
     assert len(_save_cards(events)) == 1 and _questions(events) == []
     steps = [json.loads(ev) for ev in events if '"tool_call"' in ev]
-    assert [ev["activeForm"] for ev in steps] == ["Writing up the test"]
+    assert [ev["activeForm"] for ev in steps] == [
+        "Testing the check on order-api", "Thinking", "Writing up the test",
+        "Preparing the save card",
+    ]
 
 
 _EXAMPLE = orchestrator._NEW_WELCOME_CHOICES["beginner"][0]
@@ -1545,13 +1548,15 @@ async def test_the_pickers_test_of_a_draft_runs_by_code_with_no_model_call(monke
         },
     })]
     steps = [json.loads(ev) for ev in events if '"tool_call"' in ev]
-    assert [ev["activeForm"] for ev in steps] == ["Testing the check"]
+    assert [ev["activeForm"] for ev in steps] == [
+        "Testing the check on order-api", "Preparing the save card",
+    ]
     assert any('"dry_run_result"' in ev for ev in events)
     # The draft's save card again, tested: what's left is to save it.
     assert built == [_PRIVATE_DRAFT]
     assert _confirmation(events)["tested"] is True
     (card,) = _save_cards(events)
-    assert _components(card)[0]["resultTitle"] == "Tested on order-api: Failed"
+    assert _components(card)[0]["resultTitle"] == "Tested on order-api"
     assert _questions(events) == []
     done = json.loads(events[-1])
     assert done["type"] == "done"
@@ -1623,21 +1628,108 @@ async def test_the_pickers_test_that_fails_shows_the_problem_card_at_once(monkey
     )
 
 
-def test_only_the_pickers_words_with_a_check_to_read_are_run_by_code():
+_NO_KIND_SCOPE = {
+    "case_type": "check_authoring",
+    # Not limited to any kind: a bare name is a component.
+    "available_fact_retrievers": [{"id": "githubRepositoryFactRetriever", "facts": []}],
+}
+
+
+def test_a_test_request_code_can_read_is_run_by_code():
+    # 2026-11-25: typed tests too, so every result is a card.
     drafted = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
     ]
-    new = {"case_type": "check_authoring"}
 
-    assert orchestrator._picked_test([*drafted, {"role": "user", "content": _PICKED}], new)
-    # Typed in other words: the model reads it.
-    for typed in ("test it on order-api", "Test it on order-api", f"{_PICKED} and make it public"):
-        assert orchestrator._picked_test([*drafted, {"role": "user", "content": typed}], new) is None
+    def ref(text, scope=_NO_KIND_SCOPE, chat=drafted):
+        test = orchestrator._code_test([*chat, {"role": "user", "content": text}], scope)
+        return test and test[0]
+
+    # The picker's full ref, and a test typed in your own words.
+    assert ref(_PICKED) == "component:default/order-api"
+    assert ref("test it on order-api") == "component:default/order-api"
+    assert ref("Try it on payments/order-api.") == "component:payments/order-api"
+    assert ref("dry run on api:default/orders") == "api:default/orders"
+    # Anything more than a test, or no name to test on: the model reads it.
+    assert ref(f"{_PICKED} and make it public") is None
+    assert ref("try it for 60") is None
+    # A bare name is a component only when the check's facts are for components.
+    def kinds(*names):
+        return {**_NO_KIND_SCOPE, "available_fact_retrievers": [
+            {"id": "githubRepositoryFactRetriever", "kinds": list(names), "facts": []},
+        ]}
+    assert ref("test it on order-api", kinds("Component")) == "component:default/order-api"
+    assert ref("test it on order-api", kinds("System")) is None
+    assert ref("Test it on system:default/shop", kinds("System")) == "system:default/shop"
     # A draft without a retriever, or nothing to test: the model reads it too.
     no_retriever = [drafted[0], {"role": "assistant", "content": _DRAFTED}]
-    assert orchestrator._picked_test([*no_retriever, {"role": "user", "content": _PICKED}], new) is None
-    assert orchestrator._picked_test([{"role": "user", "content": _PICKED}], new) is None
+    assert ref(_PICKED, chat=no_retriever) is None
+    assert ref(_PICKED, chat=[]) is None
+
+
+async def test_a_typed_test_runs_by_code_with_no_model_call(monkeypatch):
+    chat = [
+        {"role": "user", "content": "Repos must be private"},
+        {"role": "assistant", "content": _PRIVATE_DRAFT},
+        {"role": "user", "content": "test it on order-api"},
+    ]
+
+    events, calls, built, model = await _picked_turn(monkeypatch, chat, _NO_KIND_SCOPE)
+
+    assert not model
+    ((_name, args),) = calls
+    assert args["entityRef"] == "component:default/order-api"
+    assert built == [_PRIVATE_DRAFT]
+    assert _confirmation(events)["tested"] is True
+    assert len(_save_cards(events)) == 1
+
+
+class _NoReplyAfterTestAgent(_DryRunAgent):
+    """Runs the dry-run like _DryRunAgent, then the reply fails (``fail``)
+    or never comes."""
+
+    def __init__(self, result, fail):
+        super().__init__("", result)
+        self._fail = fail
+
+    async def astream(self, agent_input, **kwargs):
+        async for chunk in super().astream(agent_input, **kwargs):
+            if chunk[0].type == "AIMessageChunk" and chunk[0].content_blocks:
+                if self._fail:
+                    raise RuntimeError("Recursion limit of 25 reached")
+                return
+            yield chunk
+
+
+@pytest.mark.parametrize("fail", [True, False], ids=["the reply fails", "no reply comes"])
+async def test_a_test_result_is_still_a_card_when_the_reply_fails(monkeypatch, fail):
+    # 2026-11-25: a test that ran is never lost to an error or plain text.
+    agent = _NoReplyAfterTestAgent({
+        "status": "failed", "passed": False, "summary": "…", "reasons": [],
+        "factValues": {"githubBranchProtected": True, "githubRequiredApprovingReviewCount": 1},
+    }, fail)
+
+    async def _fake_build_agent(*_args, **_kwargs):
+        return agent, [], {}
+
+    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    # An edit chat without its facts in the scope: the model runs the test.
+    events = [
+        ev async for ev in orchestrator.stream_chat(
+            messages=[{"role": "user", "content": "test it on order-api"}],
+            token="t", user_sub="u", scope=_BRANCH_SCOPE, backstage_token="b",
+        )
+    ]
+
+    assert agent.inputs  # the model ran the test
+    assert not any('"type": "error"' in ev for ev in events)
+    (event,) = _questions(events)
+    root = _components(event)[0]
+    assert (root["component"], root["status"]) == ("TestCard", "failed")
+    done = json.loads(events[-1])
+    assert done["type"] == "done"
+    assert done["message"].startswith("Tested on component:default/order-api")
 
 
 async def test_a_check_tested_as_it_is_drafted_gets_a_tested_save_card(monkeypatch):
@@ -1659,7 +1751,7 @@ async def test_a_check_tested_as_it_is_drafted_gets_a_tested_save_card(monkeypat
     assert _confirmation(events)["tested"] is True
     # The result once, as the card's rows, not in the model's words as well.
     root = _components(_save_cards(events)[0])[0]
-    assert root["resultTitle"] == "Tested on order-api: Failed"
+    assert root["resultTitle"] == "Tested on order-api"
     assert "Dry-run result" not in root.get("note", "")
 
 
@@ -1812,15 +1904,56 @@ def test_check_tools_get_plain_labels():
 async def test_a_held_back_reply_says_when_the_model_starts_writing():
     steps = [("tool", "validate_check"), ("text", _ANSWER[:6]), ("text", _ANSWER[6:])]
 
-    assert await _labels(steps, stream_text=False) == ["Checking the rule", "Writing the reply"]
+    # Between the tool's result and the writing, the model is thinking.
+    assert await _labels(steps, stream_text=False) == [
+        "Checking the rule", "Thinking", "Writing the reply",
+    ]
 
 
 async def test_writing_is_said_again_after_a_tool_in_between():
     steps = [("text", "{"), ("tool", "dry_run_check"), ("text", _ANSWER[1:])]
 
     assert await _labels(steps, stream_text=False) == [
-        "Writing the reply", "Testing the check", "Writing the reply",
+        "Writing the reply", "Testing the check", "Thinking", "Writing the reply",
     ]
+
+
+async def test_a_test_step_names_its_component_once_the_model_says_which():
+    # 2026-11-25: the step starts before the arguments come, then names it.
+    args = json.dumps({"entityRef": "component:default/order-api", "check": {}})
+
+    class _Agent:
+        async def astream(self, _input, **_kwargs):
+            yield SimpleNamespace(
+                type="AIMessageChunk",
+                content_blocks=[{
+                    "type": "tool_call_chunk", "name": "dry_run_check", "args": "",
+                    "index": 0, "id": "call_1",
+                }],
+                tool_call_chunks=[{"index": 0, "id": "call_1", "name": "dry_run_check", "args": ""}],
+            ), {}
+            for piece in (args[:20], args[20:]):
+                yield SimpleNamespace(
+                    type="AIMessageChunk", content_blocks=[],
+                    tool_call_chunks=[{"index": 0, "id": None, "name": None, "args": piece}],
+                ), {}
+
+    events = [
+        json.loads(ev) async for ev in orchestrator._yield_chunks(
+            _Agent(), [], ChatResponseParser(), stream_text=False,
+        )
+    ]
+
+    assert [ev["activeForm"] for ev in events if ev["type"] == "tool_call"] == [
+        "Testing the check", "Testing the check on order-api",
+    ]
+
+
+def test_a_test_step_names_the_component_when_known():
+    assert orchestrator._testing_label("component:default/order-api") == (
+        "Testing the check on order-api"
+    )
+    assert orchestrator._testing_label(None) == "Testing the check"
 
 
 async def test_a_streamed_reply_gets_no_writing_label():
@@ -1853,7 +1986,8 @@ def test_the_last_step_is_named_by_the_request(edit_phase, scope, label):
 
 
 async def test_a_new_check_shows_only_its_own_steps(monkeypatch):
-    # Nothing was tested, so no test step: just drafting the check.
+    # Nothing was tested, so no test step: drafting the check, then code's
+    # own step for its save card.
     events = [
         json.loads(ev) for ev in await _tools_turn(
             monkeypatch, [("validate_check", "success", '{"valid": true}')], reply=_DRAFTED,
@@ -1861,7 +1995,9 @@ async def test_a_new_check_shows_only_its_own_steps(monkeypatch):
     ]
 
     assert [ev["activeForm"] for ev in events if ev["type"] == "tool_call"] == [
+        "Thinking",
         "Drafting the check",
+        "Preparing the save card",
     ]
     assert not any(ev["type"] == "dry_run_result" for ev in events)
 
@@ -2011,13 +2147,25 @@ _WELCOME_CARD = {
 }
 
 
-async def test_a_new_check_chat_opens_with_the_models_welcome(monkeypatch):
+_AREAS_CARD = {
+    "title": "What you can check",
+    "summary": "Pick an area.",
+    "choices": [
+        {"label": area, "message": area}
+        for area in ("Code access", "Repository hygiene", "Code scanning")
+    ],
+}
+
+
+async def test_a_familiar_users_welcome_lists_only_the_areas(monkeypatch):
+    # 2026-11-25: area names only (no facts or descriptions), as a plain
+    # answer with nothing to click, in fixed words, the question last.
     seen = {}
 
     events, built = await _turn(
         monkeypatch, [{"role": "user", "content": "Hi"}], "Welcome!",
         scope={"case_type": "check_authoring", "welcome": True, "experience": "experienced"},
-        seen=seen, card=_WELCOME_CARD,
+        seen=seen, card=_AREAS_CARD,
     )
 
     assert seen["edit_phase"] == "welcome"  # no tools
@@ -2025,7 +2173,66 @@ async def test_a_new_check_chat_opens_with_the_models_welcome(monkeypatch):
     assert "just opened the check assistant and picked how they want to work" in note["content"]
     assert built == [] and not _has_card(events)
     (event,) = _questions(events)
-    assert _components(event)[0]["title"] == "I can help you write checks"
+    components = _components(event)
+    root = components[0]
+    assert root["title"] == "Areas you can check"
+    assert root["summary"] == orchestrator._AREAS_SUMMARY
+    assert root["summary"].startswith("Here are some different areas you can write checks for.")
+    # The question at the end doesn't mention facts.
+    assert root["summary"].endswith(
+        "Would you like to pick one of these areas, or do you have another check in mind?",
+    )
+    (section,) = [c for c in components if c["component"] == "ReplySection"]
+    assert section["label"] == "Areas"
+    assert [(c["label"], c["value"]) for c in components if c["component"] == "ReplyLine"] == [
+        ("", "Code access"), ("", "Repository hygiene"), ("", "Code scanning"),
+    ]
+    # Nothing to click: the user answers in the message box.
+    assert root["choices"] == [] and root["answer"] == []
+    assert not any(c["component"] in ("PickRow", "AskField") for c in components)
+    done = json.loads(events[-1])
+    assert done["message"].startswith("Areas you can check")
+    assert "- Code access\n" in done["message"]
+
+
+def test_the_welcomes_areas_are_short_and_each_named_once():
+    many = {"choices": [
+        {"label": name, "message": name}
+        for name in ("Code access", "code access", "A" * 41, "B", "C", "D", "E", "F", "G")
+    ]}
+    assert orchestrator._welcome_areas(many) == ["Code access", "B", "C", "D", "E", "F"]
+    # No choices: the section labels the model used instead.
+    assert orchestrator._welcome_areas({"sections": [{"label": "Code scanning"}]}) == [
+        "Code scanning",
+    ]
+    assert orchestrator._welcome_areas({"title": "x"}) == []
+
+
+@pytest.mark.parametrize(("said", "noted"), [
+    ("Code access", True),
+    ("code access.", True),
+    ("Show me the code access facts", True),
+    ("show me code access", True),
+    ("code access area", True),
+    ("Repos must be private", False),
+    # A rule that mentions the area is drafted as usual.
+    ("code access must need 2 reviews", False),
+])
+async def test_an_area_named_after_the_welcome_gets_its_facts(monkeypatch, said, noted):
+    seen = {}
+    chat = [
+        {"role": "user", "content": "I'm familiar with checks. Show me the available facts."},
+        {"role": "assistant", "content": orchestrator._areas_text(["Code access", "Code scanning"])},
+        {"role": "user", "content": said},
+    ]
+
+    await _turn(
+        monkeypatch, chat, "…", scope={"case_type": "check_authoring", "experience": "experienced"},
+        seen=seen,
+    )
+
+    note = orchestrator._AREA_NOTE.format(area="Code access")
+    assert seen["messages"][-1]["content"].endswith(note) is noted
 
 
 async def test_a_beginners_welcome_is_fixed_words_with_no_model_call(monkeypatch):
@@ -2096,10 +2303,11 @@ async def test_other_chats_ignore_the_welcome_flag(monkeypatch):
 
 async def test_a_welcome_written_only_in_its_card_is_shown(monkeypatch):
     # The model often leaves `message` empty when the note says "in `card`".
+    # With no areas named, its own card is shown.
     events, _built = await _turn(
         monkeypatch, [{"role": "user", "content": "Hi"}], "",
         scope={"case_type": "check_authoring", "welcome": True, "experience": "experienced"},
-        card=_WELCOME_CARD,
+        card={"title": _WELCOME_CARD["title"], "summary": _WELCOME_CARD["summary"]},
     )
 
     assert not any('"type": "error"' in ev for ev in events)
@@ -2111,11 +2319,9 @@ async def test_a_welcome_written_only_in_its_card_is_shown(monkeypatch):
 
 @pytest.mark.parametrize(("experience", "words"), [
     ("experienced", [
-        '`title` exactly "Checks you can write"', "Leave `choices` empty.",
-        "one section per area",
-        "Here are some checks from different areas. They use only a few of the facts you can "
-        "work with. Would you like to write a check from this list, or see all the facts for "
-        "a specific area?",
+        "`choices`: 5 or 6 different areas",
+        "just the area's name",
+        "No facts, fact names, descriptions or example checks",
     ]),
 ])
 def test_the_welcome_suits_the_users_experience(experience, words):
@@ -2158,8 +2364,8 @@ def test_a_new_check_has_no_open_change_phase():
     assert orchestrator._edit_phase(chat, {"case_type": "check_authoring"}) != "discuss"
 
 
-async def test_an_edit_chat_welcome_offers_the_two_options(monkeypatch):
-    # Whatever the model suggests: the same three as the drawer's own welcome.
+async def test_an_edit_chat_welcome_offers_the_drawers_options(monkeypatch):
+    # Whatever the model suggests: the same as the drawer's own welcome.
     events, _built = await _turn(
         monkeypatch, [{"role": "user", "content": "Hi"}], "Welcome!",
         scope={**_EDIT_SCOPE, "welcome": True, "experience": "experienced"}, card=_WELCOME_CARD,
@@ -2168,7 +2374,7 @@ async def test_an_edit_chat_welcome_offers_the_two_options(monkeypatch):
     (event,) = _questions(events)
     assert [
         c["action"]["event"]["userMessage"] for c in _components(event) if c["component"] == "PickRow"
-    ] == ["Explain this rule", "How can I improve this?"]
+    ] == ["Explain this rule"]
     assert "Leave `choices` empty" in orchestrator._welcome_note(
         {**_EDIT_SCOPE, "experience": "experienced"},
     )
@@ -2190,6 +2396,7 @@ async def test_a_welcome_flag_without_a_level_is_an_ordinary_turn(monkeypatch):
 
 @pytest.mark.parametrize(("experience", "options"), [
     ("beginner", ["Try an example: the default branch must be protected"]),
+    # A familiar user's areas are listed, with nothing to click.
     ("experienced", []),
 ])
 async def test_a_new_check_welcome_offers_the_same_options_for_each_level(
@@ -2236,7 +2443,7 @@ async def test_a_reply_says_it_drafts_a_check_only_after_checking_a_rule():
         "Writing the answer",
     ]
     assert await _labels(drafted, stream_text=False, writing_label="Drafting the check") == [
-        "Checking the rule", "Drafting the check",
+        "Checking the rule", "Thinking", "Drafting the check",
     ]
 
 
