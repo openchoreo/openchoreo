@@ -127,7 +127,17 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		return ctrl.Result{}, err
 	}
 
-	reportOverrides(binding, in.release)
+	// The overrides' checks need only the release, so BackendOverridesApplied
+	// is set once, to its final value, before any step below returns early.
+	var matchMsg string
+	if problems := overrideMatchProblems(binding, in.release); len(problems) > 0 {
+		matchMsg = "spec.backendOverrides match can't be rendered: " + strings.Join(problems, "; ")
+	}
+	if matchMsg != "" {
+		controller.MarkFalseCondition(binding, ConditionBackendOverridesApplied, ReasonOverrideMatchInvalid, matchMsg)
+	} else {
+		reportOverrides(binding, in.release)
+	}
 
 	md := buildMetadataContext(binding, in)
 
@@ -158,6 +168,11 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 			binding.Spec.Environment)
 		controller.MarkFalseCondition(binding, ConditionBackendsResolved, ReasonNoWeightedBackend, msg)
 		markSyncedFalse(binding, ReasonNoWeightedBackend, "RenderedRelease not updated until a backend has a weight above 0")
+		return ctrl.Result{}, nil
+	}
+	if matchMsg != "" {
+		controller.MarkFalseCondition(binding, ConditionBackendsResolved, ReasonOverrideMatchInvalid, matchMsg)
+		markSyncedFalse(binding, ReasonOverrideMatchInvalid, "RenderedRelease not updated until the overrides' matches are valid")
 		return ctrl.Result{}, nil
 	}
 	controller.MarkTrueCondition(binding, ConditionBackendsResolved, ReasonBackendsResolved,
