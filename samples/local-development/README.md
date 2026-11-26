@@ -148,6 +148,17 @@ They are set in the subshell, so your app has all five bindings complete — the
 
 The type also publishes a `url` output — a full connection string, Secret-backed, with `host:5432` embedded in its text. This workload does not bind it, but a workload that did would get it fetched *and* re-pointed at the local listener, so the URL works from your machine rather than naming an address it cannot resolve.
 
+## Run a command instead of a shell
+
+Put a command after `--` to run it in place of the subshell. It gets the same environment, the tunnels stay up while it runs, and `occ remote` exits with the command's exit code (128 plus the signal number when a signal ended it):
+
+```bash
+occ remote samples/local-development/workloads/web-app-workload.yaml \
+  --namespace default --env development -- npm run dev
+```
+
+Use this form when something other than you starts the app, such as a local orchestrator like Aspire or an IDE launch configuration. In a terminal, Ctrl-C goes straight to the command. When `occ remote` itself receives SIGINT or SIGTERM, as it does when an IDE or orchestrator stops it, it sends SIGTERM to the command's process group and kills whatever is still in it after 10 seconds. The group holds the command and the processes it starts, except those that move to a group of their own, such as daemons, which `occ remote` does not stop. Anything the command leaves in the group when it exits gets the same SIGTERM and 10 seconds, because its tunnels close with the session. `occ remote` exits once this cleanup is done. On Windows, `occ remote` kills only the command, at once, and the processes it started keep running.
+
 ## File bindings
 
 `fileBindings` maps an output name to a **mount path** rather than an env var. A deployed component gets a volume mount; `occ remote` writes the value to a session-scoped directory instead and removes it when the session ends.

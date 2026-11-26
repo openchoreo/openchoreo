@@ -7,6 +7,7 @@ package remote
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/openchoreo/openchoreo/internal/occ/auth"
+	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
 	"github.com/openchoreo/openchoreo/internal/occ/flags"
 	"github.com/openchoreo/openchoreo/internal/releaseline"
 )
@@ -33,7 +35,7 @@ func NewRemoteCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "remote <path> [path...]",
+		Use:   "remote <path> [path...] [-- command [args...]]",
 		Short: "Tunnel one or more workloads' dependencies to your machine",
 		Long: "Resolve each workload's declared dependencies for an environment, open a local " +
 			"TCP listener for each remote one, and start a subshell whose environment points at " +
@@ -45,6 +47,12 @@ func NewRemoteCmd() *cobra.Command {
 			"Every workload in the resolved set is treated as running on your machine. When one " +
 			"of them declares an endpoint dependency on another's own component, that dependency " +
 			"is wired directly to a local host:port instead of being tunneled — see --local.\n\n" +
+			"To run a command instead of the subshell, put it after --. It gets the same " +
+			"environment, the tunnels stay up while it runs, and occ exits with its exit code. " +
+			"When occ is asked to stop, the command's process group gets SIGTERM and 10 seconds " +
+			"to exit before it is killed. Processes that leave the group, such as daemons, are " +
+			"not stopped. On Windows, occ kills only the command, at once. This suits tools " +
+			"that start their own processes, such as local orchestrators and IDE launchers.\n\n" +
 			"Values a dependency publishes through a Secret or ConfigMap are read in the data " +
 			"plane and returned over the tunnel, so they never pass through the control plane. " +
 			"They are placed in the subshell's environment (or, for file bindings, in a " +
@@ -55,9 +63,21 @@ func NewRemoteCmd() *cobra.Command {
 			"  occ remote components/ --env development\n" +
 			"  occ remote components/ ../shared/gateway.yaml --env development\n" +
 			"  occ remote components/ --dry-run\n" +
-			"  occ remote comp1/workload.yaml comp2/workload.yaml --local comp2=127.0.0.1:9091 --env development",
-		Args: cobra.MinimumNArgs(1),
+			"  occ remote comp1/workload.yaml comp2/workload.yaml --local comp2=127.0.0.1:9091 --env development\n" +
+			"  occ remote comp1/workload.yaml --env development -- npm run dev",
+		Args: func(cmd *cobra.Command, args []string) error {
+			_, _, err := sessionArgs(args, cmd.ArgsLenAtDash())
+			return err
+		},
 		PreRunE: func(cmd *cobra.Command, args []string) error {
+			if _, command, _ := sessionArgs(args, cmd.ArgsLenAtDash()); len(command) > 0 {
+				switch {
+				case printEnv:
+					return errors.New("--print-env cannot be combined with a command after --")
+				case dryRun:
+					return errors.New("--dry-run cannot be combined with a command after --")
+				}
+			}
 			// --dry-run reads local files only.
 			if dryRun {
 				return nil
@@ -65,6 +85,10 @@ func NewRemoteCmd() *cobra.Command {
 			return auth.RequireLogin()(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			paths, command, err := sessionArgs(args, cmd.ArgsLenAtDash())
+			if err != nil {
+				return err
+			}
 			overrides, err := parseLocalOverrides(localArgs)
 			if err != nil {
 				return err
@@ -81,8 +105,8 @@ func NewRemoteCmd() *cobra.Command {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 
-			return New(resolver).Connect(ctx, ConnectParams{
-				WorkloadPaths:  args,
+			err = New(resolver).Connect(ctx, ConnectParams{
+				WorkloadPaths:  paths,
 				Namespace:      flags.GetNamespace(cmd),
 				Environment:    flags.GetEnvironment(cmd),
 				LocalOverrides: overrides,
@@ -90,7 +114,14 @@ func NewRemoteCmd() *cobra.Command {
 				ShowSecrets:    showSecrets,
 				NoSecrets:      noSecrets,
 				DryRun:         dryRun,
+				Command:        command,
 			}, cmd.OutOrStdout())
+			// The command already reported its own failure; occ only passes its code on.
+			var exitErr *cmdutil.ExitCodeError
+			if errors.As(err, &exitErr) {
+				cmd.SilenceErrors = true
+			}
+			return err
 		},
 	}
 
@@ -116,6 +147,25 @@ func NewRemoteCmd() *cobra.Command {
 	flags.AddNamespace(cmd)
 	flags.AddEnvironment(cmd)
 	return cmd
+}
+
+// sessionArgs splits the positional args at -- (dash is cobra's ArgsLenAtDash, -1 when
+// there is none) into the workload paths and the command to run instead of the subshell.
+func sessionArgs(args []string, dash int) (paths, command []string, err error) {
+	if dash < 0 {
+		if len(args) == 0 {
+			return nil, nil, errors.New("at least one workload path is required")
+		}
+		return args, nil, nil
+	}
+	paths, command = args[:dash], args[dash:]
+	if len(paths) == 0 {
+		return nil, nil, errors.New("at least one workload path is required before --")
+	}
+	if len(command) == 0 {
+		return nil, nil, errors.New("no command after --")
+	}
+	return paths, command, nil
 }
 
 // parseLocalOverrides parses --local component=host:port values into a lookup keyed
