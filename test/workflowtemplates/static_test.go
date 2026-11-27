@@ -246,6 +246,7 @@ func TestBuildTemplates_SharedContract(t *testing.T) {
 			requireContains(t, s, "/mnt/vol/app-image.tar")
 			// Path validation guard.
 			requireContains(t, s, "exit 1")
+			requireContains(t, s, "readlink -f", "resolves outside the repository")
 			// build-env JSON -> --env flags, with empty/[] skipped.
 			requireContains(t, s, "BUILD_ENV_JSON", `!= "[]"`, "--env")
 			requireEnvContains(t, env, "BUILD_ENV_JSON", "build-env",
@@ -365,6 +366,9 @@ func TestGenerateWorkload_SharedContract(t *testing.T) {
 				".spec.container.image",   // image-only merge on auto-generated
 				"openchoreo.dev/workload", // WorkflowRun annotation
 				"workload-from-source",
+				"readlink -f",
+				"resolves outside the repository",
+				`DESCRIPTOR_PATH="$(readlink -f`,
 			)
 		})
 	}
@@ -394,4 +398,24 @@ func TestGenerateWorkload_K3d(t *testing.T) {
 		"curl -s ", // TLS-valid ingress, no -k
 	)
 	requireNotContains(t, s, "curl -sk", "k3d variant must not use -k")
+}
+
+// TestE2EGenerateWorkload_PathContainment guards the e2e generate-workload
+// copies: they carry metadata.name "generate-workload" (shadowing the shipped
+// template in e2e clusters) and bind-mount the descriptor directory read-write
+// into the occ container, so they must keep the same containment checks.
+func TestE2EGenerateWorkload_PathContainment(t *testing.T) {
+	for _, tc := range []struct{ dir, file string }{
+		{"../../test/e2e/k3d/workflow-templates", "generate-workload-e2e.yaml"},
+		{"../../test/e2e/k3d/multi-cluster/workflow-templates", "generate-workload-e2e-mc.yaml"},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			s := scriptForTemplateFromDir(t, tc.dir, tc.file, "generate-workload-cr")
+			requireContains(t, s,
+				"readlink -f",
+				"resolves outside the repository",
+				`DESCRIPTOR_PATH="$(readlink -f`,
+			)
+		})
+	}
 }
