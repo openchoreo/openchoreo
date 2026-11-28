@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/openchoreo/openchoreo/internal/labels"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
 	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
@@ -126,6 +127,19 @@ func stripKindAndAPIVersion(resource map[string]interface{}) ([]byte, error) {
 	return json.Marshal(resource)
 }
 
+// isControlPlaneNamespace reports whether the resource is a core v1 Namespace labeled as an
+// OpenChoreo control plane namespace, as produced by 'occ export'. These map onto the
+// OpenChoreo Namespace API even though they are not in the openchoreo.dev group.
+func isControlPlaneNamespace(info resourceInfo, resource map[string]interface{}) bool {
+	if info.apiVersion != "v1" || info.kind != "Namespace" {
+		return false
+	}
+	metadata, _ := resource["metadata"].(map[string]interface{})
+	resourceLabels, _ := metadata["labels"].(map[string]interface{})
+	value, _ := resourceLabels[labels.LabelKeyControlPlaneNamespace].(string)
+	return value == labels.LabelValueTrue
+}
+
 // applyResource applies a single resource using the registry.
 func applyResource(
 	ctx context.Context,
@@ -145,7 +159,7 @@ func applyResource(
 	}
 
 	// Validate apiVersion if present
-	if info.apiVersion != "" && !strings.Contains(info.apiVersion, apiGroup) {
+	if info.apiVersion != "" && !strings.Contains(info.apiVersion, apiGroup) && !isControlPlaneNamespace(info, resource) {
 		return fmt.Errorf("%s/%s: unsupported apiVersion %q (expected group %q)", strings.ToLower(info.kind), info.name, info.apiVersion, apiGroup)
 	}
 
