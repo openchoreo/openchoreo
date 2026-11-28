@@ -81,4 +81,12 @@ spec:
         mode: Passthrough
       port: {{ .Values.gateway.tlsPassthrough.port | default 11443 }}
 {{- end }}
+{{- range .Values.gateway.extraListeners }}
+{{- if has .name (list "http" "https" "tls") }}
+{{- fail (printf "gateway.extraListeners: listener name %q is reserved by the chart" .name) }}
+{{- end }}
+{{- end }}
+{{- with .Values.gateway.extraListeners }}
+    {{- toYaml . | nindent 4 }}
+{{- end }}
 {{- end }}

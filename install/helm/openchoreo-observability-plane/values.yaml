@@ -1483,6 +1483,40 @@ gateway:
     # @schema
     port: 11443
 
+  # @schema
+  # type: array
+  # description: |
+  #   Additional Gateway API listeners appended as-is after the built-in ones. Use this to serve a
+  #   second set of hostnames with its own certificate, for example an internal telemetry ingest
+  #   hostname signed by a private CA, selected by SNI. The names http, https and tls are reserved.
+  #   Example:
+  #     extraListeners:
+  #       - name: https-internal
+  #         protocol: HTTPS
+  #         port: 443
+  #         hostname: "*.observability.internal"
+  #         allowedRoutes:
+  #           namespaces:
+  #             from: All
+  #         tls:
+  #           mode: Terminate
+  #           certificateRefs:
+  #             - kind: Secret
+  #               name: internal-gateway-tls
+  # items:
+  #   type: object
+  #   required: [name, protocol, port]
+  #   properties:
+  #     name:
+  #       type: string
+  #     protocol:
+  #       type: string
+  #     port:
+  #       type: integer
+  # default: []
+  # @schema
+  extraListeners: []
+
 # @schema
 # type: object
 # description: Common security configuration shared across all components
