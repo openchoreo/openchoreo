@@ -54,7 +54,7 @@ func Apply(c *client.Client, params Params) error {
 
 	ctx := context.Background()
 	totalResources := 0
-	var errs []string
+	var errs, warnings []string
 
 	for _, filePath := range resourceFiles {
 		content, err := readResourceContent(ctx, filePath)
@@ -72,26 +72,52 @@ func Apply(c *client.Client, params Params) error {
 		totalResources += len(resources)
 		for _, resource := range resources {
 			if err := applyResource(ctx, genClient, registry, resource, defaultNamespace); err != nil {
-				errs = append(errs, err.Error())
+				var w *applyWarning
+				if errors.As(err, &w) {
+					warnings = append(warnings, w.Error())
+				} else {
+					errs = append(errs, err.Error())
+				}
 			}
 		}
 	}
 
-	applied := totalResources - len(errs)
+	applied := totalResources - len(errs) - len(warnings)
 
+	for _, w := range warnings {
+		fmt.Printf("Warning: %s\n", w)
+	}
 	for _, e := range errs {
 		fmt.Printf("Error: %s\n", e)
 	}
 
+	var issues []string
 	if len(errs) > 0 {
-		fmt.Printf("\nApplied %d resource(s) from %d file(s) with %d error(s)\n",
-			applied, len(resourceFiles), len(errs))
+		issues = append(issues, fmt.Sprintf("%d error(s)", len(errs)))
+	}
+	if len(warnings) > 0 {
+		issues = append(issues, fmt.Sprintf("%d warning(s)", len(warnings)))
+	}
+	summary := fmt.Sprintf("\nApplied %d resource(s) from %d file(s)", applied, len(resourceFiles))
+	if len(issues) > 0 {
+		summary += " with " + strings.Join(issues, " and ")
+	}
+	fmt.Println(summary)
+
+	if len(errs) > 0 {
 		return fmt.Errorf("apply completed with %d error(s)", len(errs))
 	}
-
-	fmt.Printf("\nApplied %d resource(s) from %d file(s)\n", applied, len(resourceFiles))
 	return nil
 }
+
+// applyWarning is returned by applyResource for resources that were skipped for an
+// expected reason, such as a create-only resource that already exists. Apply reports
+// these as warnings and does not count them as failures.
+type applyWarning struct {
+	msg string
+}
+
+func (w *applyWarning) Error() string { return w.msg }
 
 // extractResourceInfo extracts kind, apiVersion, name, and namespace from a resource map.
 func extractResourceInfo(resource map[string]interface{}) (resourceInfo, error) {
@@ -187,7 +213,7 @@ func applyResource(
 	case http.StatusOK:
 		// Resource exists — update (or error for create-only)
 		if entry.capability == capCreateOnly {
-			return fmt.Errorf("%s/%s: resource already exists and cannot be updated (create-only resource)", strings.ToLower(info.kind), info.name)
+			return &applyWarning{msg: fmt.Sprintf("%s/%s: resource already exists and cannot be updated (create-only resource)", strings.ToLower(info.kind), info.name)}
 		}
 		code, body, err := entry.update(ctx, c, ns, info.name, bytes.NewReader(jsonBody))
 		if err != nil {
