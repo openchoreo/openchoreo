@@ -1,4 +1,4 @@
-{{- if .Values.eventForwarder.enabled }}
+{{- if and .Values.eventForwarder.enabled .Values.eventForwarder.rbac.create }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

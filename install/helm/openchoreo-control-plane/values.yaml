@@ -339,6 +339,20 @@ controllerManager:
 
   # @schema
   # type: object
+  # description: RBAC configuration for the controller-manager
+  # @schema
+  rbac:
+    # @schema
+    # type: boolean
+    # description: |
+    #   Create the controller-manager ClusterRole, leader-election Role and their bindings. Set to false to manage RBAC yourself;
+    #   the service account then needs the rules in templates/controller-manager/ bound to it.
+    # default: true
+    # @schema
+    create: true
+
+  # @schema
+  # type: object
   # description: Priority class configuration for pod scheduling priority
   # @schema
   priorityClass:
@@ -2458,6 +2472,20 @@ openchoreoApi:
 
   # @schema
   # type: object
+  # description: RBAC configuration for the openchoreo-api
+  # @schema
+  rbac:
+    # @schema
+    # type: boolean
+    # description: |
+    #   Create the openchoreo-api ClusterRole and ClusterRoleBinding. Set to false to manage RBAC yourself;
+    #   the service account then needs the rules in templates/openchoreo-api/ bound to it.
+    # default: true
+    # @schema
+    create: true
+
+  # @schema
+  # type: object
   # description: Priority class configuration
   # @schema
   priorityClass:
@@ -4209,6 +4237,20 @@ clusterGateway:
 
   # @schema
   # type: object
+  # description: RBAC configuration for the cluster-gateway
+  # @schema
+  rbac:
+    # @schema
+    # type: boolean
+    # description: |
+    #   Create the cluster-gateway ClusterRole, Role and their bindings. Set to false to manage RBAC yourself;
+    #   the service account then needs the rules in templates/cluster-gateway/ bound to it.
+    # default: true
+    # @schema
+    create: true
+
+  # @schema
+  # type: object
   # additionalProperties: true
   # description: Priority class configuration
   # @schema
@@ -4698,6 +4740,20 @@ eventForwarder:
     # default: {}
     # @schema
     annotations: {}
+
+  # @schema
+  # type: object
+  # description: RBAC configuration for the event-forwarder
+  # @schema
+  rbac:
+    # @schema
+    # type: boolean
+    # description: |
+    #   Create the event-forwarder ClusterRole and ClusterRoleBinding. Set to false to manage RBAC yourself;
+    #   the service account then needs the rules in templates/event-forwarder/ bound to it.
+    # default: true
+    # @schema
+    create: true
 
   resources:
     limits:
