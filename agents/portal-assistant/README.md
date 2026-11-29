@@ -40,4 +40,4 @@ Check authoring chats use the check tools that Backstage's `mcp-actions` backend
   A card confirmed again, after a restart or on another replica, saves nothing twice: a new check is
   saved under the card's id, so a repeat is refused, and an edit is refused once the check changed.
 
-With the Helm chart, set them through `portalAssistant.extraEnvs`, using a `secretKeyRef` for the secret.
+With the Helm chart, `BACKSTAGE_MCP_URL` comes from `portalAssistant.config.backstageMcpUrl`; left empty, it is the in-cluster Backstage Service when Backstage and Scorecards are enabled. Set `PORTAL_ASSISTANT_ACTION_SECRET` through `portalAssistant.extraEnvs`, using a `secretKeyRef`.
