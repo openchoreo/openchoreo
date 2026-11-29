@@ -21,6 +21,14 @@ from src.agent.orchestrator import _stamp_current_time
 from src.agent.rule_view import flat_conditions
 from src.agent.stream_parser import ChatResponseParser
 from src.clients.mcp import BackstageToolError
+from tests.clicks import (
+    click_choice,
+    click_example,
+    click_no,
+    click_skip_test,
+    click_test,
+    click_yes,
+)
 
 
 def _evaluated(values):
@@ -217,7 +225,7 @@ async def test_an_approved_step1_gets_the_card(monkeypatch):
         [
             {"role": "user", "content": "Change it to 60 and test it on order-api"},
             {"role": "assistant", "content": _STEP1},
-            {"role": "user", "content": "yes"},
+            click_yes(_STEP1),
         ],
         _STEP2,
     )
@@ -270,9 +278,9 @@ async def test_save_this_still_returns_the_card_without_a_model_call(monkeypatch
             messages=[
                 {"role": "user", "content": "Change it to 60"},
                 {"role": "assistant", "content": _STEP1},
-                {"role": "user", "content": "yes"},
+                click_yes(_STEP1),
                 {"role": "assistant", "content": _STEP2},
-                {"role": "user", "content": "save it"},
+                click_skip_test(),
             ],
             token="t", user_sub="u", scope=_EDIT_SCOPE, backstage_token="b",
         )
@@ -300,7 +308,7 @@ async def _save_it_after(monkeypatch, history, scope):
     events = [
         ev
         async for ev in orchestrator.stream_chat(
-            messages=[*history, {"role": "user", "content": "save it"}],
+            messages=[*history, click_skip_test()],
             token="t",
             user_sub="u",
             scope=scope,
@@ -325,7 +333,7 @@ async def _save_it_after(monkeypatch, history, scope):
             [
                 {"role": "user", "content": "Change it to 60"},
                 {"role": "assistant", "content": _STEP1},
-                {"role": "user", "content": "yes"},
+                click_yes(_STEP1),
                 {"role": "assistant", "content": _STEP2},
             ],
             _EDIT_SCOPE,
@@ -338,7 +346,7 @@ async def test_save_it_after_a_test_result_saves_the_rule_before_it(monkeypatch,
     # in the reply, so "save it" found nothing to save.
     tested = [
         *history,
-        {"role": "user", "content": "test it on order-api"},
+        click_test("component:default/order-api"),
         {"role": "assistant", "content": _TESTED},
     ]
 
@@ -357,7 +365,7 @@ async def test_save_it_after_the_real_result_of_a_mismatched_test(monkeypatch):
     history = [
         {"role": "user", "content": "Repositories must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
-        {"role": "user", "content": _PICKED},
+        click_test(_PICKED_REF),
         {"role": "assistant", "content": tested[-1]["message"]},
     ]
 
@@ -374,8 +382,8 @@ def test_save_it_reaches_back_only_over_test_results():
         {"role": "assistant", "content": _STEP2},
     ]
     scope = {"case_type": "check_authoring"}
-    save = {"role": "user", "content": "save it"}
-    test = {"role": "user", "content": "test it on order-api"}
+    save = click_skip_test()
+    test = click_test("component:default/order-api")
 
     def reply(*after):
         return check_authoring._reply_to_save([*draft, *after, save], scope)
@@ -427,7 +435,7 @@ def test_save_it_reaches_back_only_over_test_results():
 @pytest.mark.parametrize(
     ("shortcut", "latest"),
     [
-        ("card_for_save_request", {"role": "user", "content": "save it"}),
+        ("card_for_save_request", click_skip_test()),
         (
             "card_for_separate_check",
             {
@@ -487,19 +495,24 @@ _TWO_CHOICES = (
 
 
 def _phase(step1, answer):
+    """``answer``: a click (a message) or typed words."""
+    latest = answer if isinstance(answer, dict) else {"role": "user", "content": answer}
     return check_authoring._edit_phase([
         {"role": "user", "content": "Change it to 60"},
         {"role": "assistant", "content": step1},
-        {"role": "user", "content": answer},
+        latest,
     ], _EDIT_SCOPE)
 
 
-@pytest.mark.parametrize("answer", ["yes", "Yes, go ahead!", "ok", "yes please", "sounds good", "1"])
-def test_approvals_of_a_single_proposal(answer):
-    assert _phase(_STEP1, answer) == "apply"
+def test_the_yes_of_a_single_proposal_approves_it():
+    assert _phase(_STEP1, click_yes(_STEP1)) == "apply"
+    assert _phase(_STEP1, click_choice(_STEP1, 1)) == "apply"
+    assert _phase(_STEP1, click_no()) == "propose"
 
 
 @pytest.mark.parametrize("answer", [
+    # Typed, even an approval is a new request.
+    "yes", "Yes, go ahead!", "ok", "1",
     "yes change to 70", "make it 90", "2", "must be private", "60",
     "yesterday's pushes", "no", "",
 ])
@@ -524,15 +537,21 @@ def test_a_change_request_is_still_a_change(answer):
     assert _phase(_STEP1, answer) == "propose"
 
 
-@pytest.mark.parametrize("answer", ["1", "2.", "option 2", "the first one", "yes, 1", "1 please", "(2)"])
-def test_picks_of_a_listed_choice(answer):
-    assert _phase(_TWO_CHOICES, answer) == "apply"
+@pytest.mark.parametrize("number", [1, 2])
+def test_picks_of_a_listed_choice(number):
+    assert _phase(_TWO_CHOICES, click_choice(_TWO_CHOICES, number)) == "apply"
 
 
-@pytest.mark.parametrize("answer", ["yes", "ok", "3", "1 and make it 90", "60", "the third one"])
+@pytest.mark.parametrize("answer", ["1", "option 2", "yes", "ok", "3", "1 and make it 90", "60"])
 def test_non_picks_of_a_listed_choice(answer):
-    # "yes" doesn't say which choice; 3 wasn't offered.
+    # Typed, a number picks nothing; "yes" doesn't say which choice.
     assert _phase(_TWO_CHOICES, answer) == "propose"
+
+
+def test_a_choice_that_wasnt_offered_picks_nothing():
+    three = {"role": "user", "content": "3", "action": {"name": "pick_proposal", "context": {"choice": 3}}}
+
+    assert _phase(_TWO_CHOICES, three) == "propose"
 
 
 # The 2026-11-13 live test: after "No, keep it" the reply asked an open
@@ -556,9 +575,9 @@ _WORDED_OPTIONS = (
 
 
 @pytest.mark.parametrize("step1", [_OPEN_QUESTION, _WORDED_OPTIONS], ids=["open", "worded"])
-@pytest.mark.parametrize("answer", ["yes", "ok", "1"])
-def test_an_approval_of_a_reply_that_proposes_no_rule_is_not_step2(step1, answer):
-    assert _phase(step1, answer) == "propose"
+def test_an_approval_of_a_reply_that_proposes_no_rule_is_not_step2(step1):
+    assert _phase(step1, click_yes(step1)) == "propose"
+    assert _phase(step1, click_choice(step1, 1)) == "propose"
 
 
 @pytest.mark.parametrize("step1", [
@@ -566,18 +585,18 @@ def test_an_approval_of_a_reply_that_proposes_no_rule_is_not_step2(step1, answer
     "You want 60. Shall I make it `githubDaysSinceLastPush` `lessThanInclusive` `60`?",
 ], ids=["one span", "three spans"])
 def test_a_proposal_without_the_label_can_still_be_approved(step1):
-    # Without this, "yes" to such a reply would be asked again and again.
-    assert _phase(step1, "yes") == "apply"
+    # Without this, Yes to such a reply would be asked again and again.
+    assert _phase(step1, click_yes(step1)) == "apply"
 
 
 def test_an_approval_after_a_step2_reply_is_not_a_new_confirmation():
-    # "ok" after the card was shown answers no Step 1 question.
+    # An old card's Yes after the card was shown answers no Step 1 question.
     messages = [
         {"role": "user", "content": "Change it to 60"},
         {"role": "assistant", "content": _STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_STEP1),
         {"role": "assistant", "content": _STEP2},
-        {"role": "user", "content": "ok"},
+        click_yes(_STEP1),
     ]
     assert check_authoring._edit_phase(messages, _EDIT_SCOPE) == "propose"
 
@@ -626,7 +645,7 @@ async def test_an_approval_builds_the_agent_with_tools(monkeypatch):
 
     await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click_yes(_STEP1)],
         _STEP2,
         seen=seen,
     )
@@ -710,7 +729,7 @@ async def test_an_approved_step2_reply_is_not_rewritten(monkeypatch):
 
     events, built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "1"}],
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click_choice(_STEP1, 1)],
         _STEP2,
         agent=agent,
     )
@@ -829,7 +848,7 @@ async def test_an_approved_edit_reply_is_sent_whole(monkeypatch):
     # Every check authoring reply is shown as a card once complete.
     events = await _streamed_turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click_yes(_STEP1)],
         _STEP2,
     )
 
@@ -961,21 +980,22 @@ async def _card_of_reply(message, _scope, **_kwargs):
 @pytest.mark.parametrize(
     ("answer", "written", "card"),
     [
-        pytest.param("1", _AT_MOST_60, True, id="the picked choice"),
-        pytest.param("2", _UNDER_60, True, id="the other picked choice"),
-        pytest.param("1", _UNDER_60, False, id="the other choice than the picked one"),
-        pytest.param("2", _AT_MOST_60, False, id="the other choice than the picked two"),
-        pytest.param("1, then test it on order-api", _UNDER_60, False, id="picked with a test"),
+        pytest.param(1, _AT_MOST_60, True, id="the picked choice"),
+        pytest.param(2, _UNDER_60, True, id="the other picked choice"),
+        pytest.param(1, _UNDER_60, False, id="the other choice than the picked one"),
+        pytest.param(2, _AT_MOST_60, False, id="the other choice than the picked two"),
+        pytest.param("1", _AT_MOST_60, False, id="typed"),
     ],
 )
 async def test_step2_gets_the_card_only_for_the_picked_choice(monkeypatch, answer, written, card):
+    latest = (
+        click_choice(_TWO_CHOICES, answer)
+        if isinstance(answer, int)
+        else {"role": "user", "content": answer}
+    )
     events, _built = await _turn(
         monkeypatch,
-        [
-            *_FIRST,
-            {"role": "assistant", "content": _TWO_CHOICES},
-            {"role": "user", "content": answer},
-        ],
+        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, latest],
         _edited(written),
         confirmation=_card_of_reply,
     )
@@ -986,7 +1006,7 @@ async def test_step2_gets_the_card_only_for_the_picked_choice(monkeypatch, answe
 async def test_another_rule_than_the_picked_one_is_asked_about_again(monkeypatch):
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, {"role": "user", "content": "1"}],
+        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, click_choice(_TWO_CHOICES, 1)],
         _edited(_UNDER_60),
         confirmation=_card_of_reply,
     )
@@ -1008,7 +1028,7 @@ async def test_a_yes_to_the_question_asked_again_gets_the_card(monkeypatch):
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": asked}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": asked}, click_yes(asked)],
         _edited(_UNDER_60),
         confirmation=_card_of_reply,
     )
@@ -1022,7 +1042,7 @@ async def test_an_unlabeled_proposal_is_compared_too(monkeypatch):
         "**Current rule:** `githubDaysSinceLastPush` `lessThanInclusive` `30`\n\n"
         "Shall I make it `githubDaysSinceLastPush` `lessThanInclusive` `60` (60 or less)?"
     )
-    history = [*_FIRST, {"role": "assistant", "content": step1}, {"role": "user", "content": "yes"}]
+    history = [*_FIRST, {"role": "assistant", "content": step1}, click_yes(step1)]
 
     events, _built = await _turn(
         monkeypatch,
@@ -1067,7 +1087,7 @@ async def test_an_unlabeled_proposal_is_compared_too(monkeypatch):
     ],
 )
 def test_a_yes_approves_an_unlabeled_proposal_only_when_it_can_be_read(step1, phase):
-    assert _phase(step1, "yes") == phase
+    assert _phase(step1, click_yes(step1)) == phase
 
 
 # Approved: 60 days or less AND not archived. Step 2 writes it as an OR,
@@ -1087,7 +1107,7 @@ async def _and_approved_or_written(monkeypatch, rewrite):
     agent = _RewriteAgent(reply=rewrite)
     events, built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _AND_STEP1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": _AND_STEP1}, click_yes(_AND_STEP1)],
         _edited(_OR_RULE),
         agent=agent,
         confirmation=_card_of_reply,
@@ -1122,12 +1142,12 @@ def test_an_or_left_in_the_history_for_a_picked_and_is_never_approved():
     chat = [
         *_FIRST,
         {"role": "assistant", "content": _AND_STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_AND_STEP1),
         {"role": "assistant", "content": _edited(_OR_RULE)},
     ]
 
     assert check_authoring._approved_edit(chat, 3, _EDIT_SCOPE) is False
-    later = [*chat, {"role": "user", "content": "save it"}]
+    later = [*chat, click_skip_test()]
     assert check_authoring._unsaved_rule_reply(later[:-1], _EDIT_SCOPE) is None
     assert check_authoring._reply_to_save(later, _EDIT_SCOPE) is None
     # The rule as approved still is.
@@ -1141,9 +1161,9 @@ async def test_save_it_after_an_unbuilt_or_card_gets_no_save_card(monkeypatch):
     chat = [
         *_FIRST,
         {"role": "assistant", "content": _AND_STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_AND_STEP1),
         {"role": "assistant", "content": _edited(_OR_RULE)},
-        {"role": "user", "content": "save it"},
+        click_skip_test(),
     ]
 
     shortcut_built = []
@@ -1169,7 +1189,7 @@ async def test_a_check_that_changed_since_the_chat_opened_gets_no_rule_fix(monke
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, {"role": "user", "content": "1"}],
+        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, click_choice(_TWO_CHOICES, 1)],
         _edited(_AT_MOST_60),
         agent=_RewriteAgent(reply=_edited(_UNDER_60)),
         confirmation=_changed,
@@ -1188,7 +1208,7 @@ async def test_a_rewrite_after_validation_is_compared_too(monkeypatch):
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, {"role": "user", "content": "1"}],
+        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, click_choice(_TWO_CHOICES, 1)],
         _edited(_AT_MOST_60),
         agent=_RewriteAgent(reply=_edited(_UNDER_60)),
         confirmation=_invalid_until_rewritten,
@@ -1204,7 +1224,7 @@ async def test_a_test_in_a_step2_asked_about_again_shows_the_question(monkeypatc
         [
             *_FIRST,
             {"role": "assistant", "content": _TWO_CHOICES},
-            {"role": "user", "content": "1, then test it on order-api"},
+            click_choice(_TWO_CHOICES, 1),
         ],
         _edited(_UNDER_60),
         confirmation=_card_of_reply,
@@ -1229,7 +1249,7 @@ async def test_the_same_conditions_in_another_order_get_the_card(monkeypatch):
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": step1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": step1}, click_yes(step1)],
         _edited(written),
         confirmation=_card_of_reply,
     )
@@ -1243,7 +1263,7 @@ async def test_a_proposal_code_cant_read_isnt_compared(monkeypatch):
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": step1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": step1}, click_yes(step1)],
         _edited({"all": [{"fact": "a", "operator": "equal", "value": 3}]}),
         confirmation=_card_of_reply,
     )
@@ -1380,7 +1400,7 @@ async def test_no_keep_it_then_yes_as_in_the_live_test(monkeypatch):
     assert _button_messages(event) == ["Keep the rule as it is"]  # no "Yes, change it"
 
     # Then the user typed "yes": before the fix this went to the save step.
-    chat += [{"role": "assistant", "content": _OPEN_QUESTION}, {"role": "user", "content": "yes"}]
+    chat += [{"role": "assistant", "content": _OPEN_QUESTION}, click_yes(_OPEN_QUESTION)]
 
     events, built = await _turn(monkeypatch, chat, _WORDED_OPTIONS, scope=_BRANCH_SCOPE, seen=seen)
 
@@ -1422,15 +1442,20 @@ async def test_unclear_choices_get_the_input_card_instead(monkeypatch):
     assert _button_messages(event) == ["Keep the rule as it is"]
 
 
-@pytest.mark.parametrize(("step1", "phase"), [(_UNCLEAR_CHOICES, "propose"), (_MAKE_IT_2, "apply")])
-def test_a_number_picks_a_choice_only_when_the_choices_were_shown(step1, phase):
-    # After _UNCLEAR_CHOICES the user saw the input card, not the choices.
-    messages = [
-        {"role": "user", "content": "make it 5"},
-        {"role": "assistant", "content": step1},
-        {"role": "user", "content": "2"},
-    ]
-    assert check_authoring._edit_phase(messages, _BRANCH_SCOPE) == phase
+def test_a_number_picks_a_choice_only_when_the_choices_were_shown():
+    # After _UNCLEAR_CHOICES the user saw the input card, which has no choice
+    # buttons (see above): what they type there is a new request.
+    def phase(step1, latest):
+        messages = [
+            {"role": "user", "content": "make it 5"},
+            {"role": "assistant", "content": step1},
+            latest,
+        ]
+        return check_authoring._edit_phase(messages, _BRANCH_SCOPE)
+
+    boxed = {"role": "user", "content": "2", "action": {"name": "type_answer"}}
+    assert phase(_UNCLEAR_CHOICES, boxed) == "propose"
+    assert phase(_MAKE_IT_2, click_choice(_MAKE_IT_2, 2)) == "apply"
 
 
 async def test_clear_choices_still_get_tiles_and_keep_the_current_rule(monkeypatch):
@@ -1477,7 +1502,7 @@ async def test_an_edit_reply_that_still_has_a_rule_gets_no_buttons(monkeypatch):
 async def test_an_approved_edit_gets_the_card_and_no_buttons(monkeypatch):
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click_yes(_STEP1)],
         _STEP2,
     )
 
@@ -1500,7 +1525,7 @@ async def test_a_test_the_model_only_wrote_about_is_not_on_the_card(monkeypatch)
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click_yes(_STEP1)],
         f"{tested}\n\n{_STEP2}",
     )
 
@@ -1684,22 +1709,23 @@ async def test_the_same_reply_outside_check_authoring_gets_no_card(monkeypatch):
 # ── Testing an edit on a component ───────────────────────────────────
 
 
+def test_a_test_request_is_its_own_step():
+    assert _phase(_STEP2, click_test("component:default/order-api")) == "test"
+
+
 @pytest.mark.parametrize("answer", [
     "test it on order-api",
     "dry run on component:default/order-api",
-    "Can you try it on order-api?",
-    "run it against payments-api please",
-    "test the rule on `order-api`",
-    # What the portal's component picker sends.
+    # The picker's own words, typed.
     "Test it on component:default/order-api",
 ])
-def test_a_test_request_is_its_own_step(answer):
-    assert _phase(_STEP2, answer) == "test"
+def test_a_typed_test_request_goes_to_the_model(answer):
+    assert _phase(_STEP2, answer) == "propose"
 
 
 def test_a_test_request_as_the_first_message_tests_the_saved_rule():
     assert check_authoring._edit_phase(
-        [{"role": "user", "content": "test it on order-api"}], _EDIT_SCOPE,
+        [click_test("component:default/order-api")], _EDIT_SCOPE,
     ) == "test"
 
 
@@ -1715,7 +1741,7 @@ def test_a_test_request_only_tests_once_a_check_is_drafted():
     chat = [
         {"role": "user", "content": "Repos must have a push in the last 30 days"},
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ]
 
     assert check_authoring._edit_phase(chat, {"case_type": "check_authoring"}) == "test"
@@ -1743,7 +1769,7 @@ async def test_a_saved_new_check_gets_no_second_save_card_when_tested(monkeypatc
     chat = [
         {"role": "user", "content": "Repos must have a push in the last 30 days"},
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ]
 
     events = [
@@ -1818,7 +1844,7 @@ async def test_a_result_only_in_the_tools_structured_output_still_streams(monkey
     monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
     events = [
         json.loads(ev) async for ev in orchestrator.stream_chat(
-            messages=[{"role": "user", "content": "test it on order-api"}],
+            messages=[click_test("component:default/order-api")],
             token="t", user_sub="u", scope=_BRANCH_SCOPE, backstage_token="b",
         )
     ]
@@ -1878,9 +1904,9 @@ async def test_a_test_of_an_unsaved_edit_ends_in_its_save_card(monkeypatch):
     chat = [
         {"role": "user", "content": "make it 2"},
         {"role": "assistant", "content": _MAKE_IT_2},
-        {"role": "user", "content": "1"},
+        click_choice(_MAKE_IT_2, 1),
         {"role": "assistant", "content": _MADE_IT_2},
-        {"role": "user", "content": "test it on order-api"},
+        click_test("component:default/order-api"),
     ]
 
     events, seen, built = await _tested_turn(monkeypatch, chat)
@@ -1902,7 +1928,7 @@ def test_a_rule_in_the_history_other_than_the_picked_one_isnt_approved():
     chat = [
         {"role": "user", "content": "make it 2"},
         {"role": "assistant", "content": _MAKE_IT_2},
-        {"role": "user", "content": "1"},
+        click_choice(_MAKE_IT_2, 1),
         {"role": "assistant", "content": _STEP2},
     ]
 
@@ -1916,7 +1942,7 @@ async def test_a_test_of_an_unsaved_draft_ends_in_its_save_card(monkeypatch):
     chat = [
         {"role": "user", "content": "Repos must have a push in the last 30 days"},
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ]
 
     events, seen, built = await _tested_turn(
@@ -1940,9 +1966,9 @@ _EXAMPLE = check_authoring._NEW_WELCOME_CHOICES["beginner"][0]
 async def test_the_beginners_example_is_practice_once_tested(monkeypatch):
     # The welcome's example: tested, its card offers what to do next, not saving.
     chat = [
-        {"role": "user", "content": _EXAMPLE},
+        click_example(_EXAMPLE),
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ]
 
     events, _seen, _built = await _tested_turn(
@@ -1960,17 +1986,17 @@ async def test_the_beginners_example_is_practice_once_tested(monkeypatch):
 @pytest.mark.parametrize("chat, scope", [
     # Their own rule after the example: a real check.
     ([
-        {"role": "user", "content": _EXAMPLE},
+        click_example(_EXAMPLE),
         {"role": "assistant", "content": _DRAFTED},
         {"role": "user", "content": "Repos must have a push in the last 30 days"},
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ], {"case_type": "check_authoring", "experience": "beginner"}),
     # The same words from a user familiar with checks.
     ([
-        {"role": "user", "content": _EXAMPLE},
+        click_example(_EXAMPLE),
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ], {"case_type": "check_authoring", "experience": "experienced"}),
 ])
 async def test_other_tested_cards_are_not_the_example(monkeypatch, chat, scope):
@@ -1982,12 +2008,12 @@ async def test_other_tested_cards_are_not_the_example(monkeypatch, chat, scope):
 
 
 def test_the_example_is_found_only_in_a_beginners_new_check():
-    chat = [{"role": "user", "content": _EXAMPLE}]
+    chat = [click_example(_EXAMPLE)]
     beginner = {"case_type": "check_authoring", "experience": "beginner"}
 
     assert check_authoring._is_example(chat, beginner)
     assert not check_authoring._is_example(chat, {**beginner, "check_id": "c1"})
-    assert not check_authoring._is_example([{"role": "user", "content": "save it"}], beginner)
+    assert not check_authoring._is_example([click_skip_test()], beginner)
 
 
 _EXAMPLE_SCOPE = {
@@ -2004,7 +2030,7 @@ async def test_the_beginners_example_is_drafted_by_code_with_no_model_call(monke
     seen = {}
 
     events, built = await _turn(
-        monkeypatch, [{"role": "user", "content": _EXAMPLE}], "unused",
+        monkeypatch, [click_example(_EXAMPLE)], "unused",
         scope=_EXAMPLE_SCOPE, seen=seen,
     )
 
@@ -2030,7 +2056,7 @@ async def test_without_the_examples_fact_the_model_drafts_it(monkeypatch):
         "available_fact_retrievers": [{"id": "r", "facts": [{"name": "githubVisibility"}]}],
     }
 
-    await _turn(monkeypatch, [{"role": "user", "content": _EXAMPLE}], _DRAFTED, scope=scope, seen=seen)
+    await _turn(monkeypatch, [click_example(_EXAMPLE)], _DRAFTED, scope=scope, seen=seen)
 
     assert "messages" in seen  # the model drafted it
 
@@ -2061,7 +2087,7 @@ async def test_a_failing_example_card_falls_back_to_the_model(monkeypatch):
     events = [
         json.loads(ev)
         async for ev in orchestrator.stream_chat(
-            messages=[{"role": "user", "content": _EXAMPLE}],
+            messages=[click_example(_EXAMPLE)],
             token="t", user_sub="u", scope=_EXAMPLE_SCOPE, backstage_token="b",
         )
     ]
@@ -2070,12 +2096,12 @@ async def test_a_failing_example_card_falls_back_to_the_model(monkeypatch):
     assert events[-1] == {"type": "done", "message": _DRAFTED}
 
 
-def test_only_the_examples_own_words_are_drafted_by_code():
-    asked = [{"role": "user", "content": _EXAMPLE}]
+def test_only_the_examples_button_is_drafted_by_code():
+    asked = [click_example(_EXAMPLE)]
     tested = [
         *asked,
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
     ]
 
     assert check_authoring._example_draft(asked, _EXAMPLE_SCOPE)
@@ -2094,7 +2120,7 @@ async def test_a_test_result_is_still_shown_when_its_save_card_fails(monkeypatch
     events = [
         json.loads(ev)
         async for ev in check_authoring._tested_reply(
-            run, _STEP2, [{"role": "user", "content": "test it on order-api"}], _EDIT_SCOPE,
+            run, _STEP2, [click_test("component:default/order-api")], _EDIT_SCOPE,
             user_sub="u", backstage_token="b",
         )
     ]
@@ -2107,7 +2133,8 @@ async def test_a_test_result_is_still_shown_when_its_save_card_fails(monkeypatch
 
 # ── The test picker's test, run by code ──────────────────────────────
 
-_PICKED = "Test it on component:default/order-api"
+# The component the test picker sends.
+_PICKED_REF = "component:default/order-api"
 _PRIVATE = {"all": [{"fact": "githubVisibility", "operator": "equal", "value": "private"}]}
 _PRIVATE_DRAFT = (
     "Name: Repo must be private\n\n"
@@ -2169,7 +2196,7 @@ async def test_the_pickers_test_of_a_draft_runs_by_code_with_no_model_call(monke
     chat = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
-        {"role": "user", "content": _PICKED},
+        click_test(_PICKED_REF),
     ]
 
     events, calls, built, model = await _picked_turn(
@@ -2212,7 +2239,7 @@ async def test_the_pickers_test_of_the_saved_check_shows_the_test_card(monkeypat
     }
 
     events, calls, built, model = await _picked_turn(
-        monkeypatch, [{"role": "user", "content": _PICKED}], _SAVED_SCOPE, result=passed,
+        monkeypatch, [click_test(_PICKED_REF)], _SAVED_SCOPE, result=passed,
     )
 
     assert not model
@@ -2229,9 +2256,9 @@ async def test_the_pickers_test_of_the_saved_check_shows_the_test_card(monkeypat
 async def test_the_pickers_test_of_the_example_stays_practice(monkeypatch):
     draft = check_authoring.example_draft(_EXAMPLE_SCOPE)
     chat = [
-        {"role": "user", "content": _EXAMPLE},
+        click_example(_EXAMPLE),
         {"role": "assistant", "content": draft},
-        {"role": "user", "content": _PICKED},
+        click_test(_PICKED_REF),
     ]
 
     events, _calls, built, model = await _picked_turn(monkeypatch, chat, _EXAMPLE_SCOPE)
@@ -2247,7 +2274,7 @@ async def test_the_pickers_test_that_fails_shows_the_problem_card_at_once(monkey
     chat = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
-        {"role": "user", "content": "Test it on component:default/nope"},
+        click_test("component:default/nope"),
     ]
 
     events, calls, built, model = await _picked_turn(
@@ -2275,43 +2302,40 @@ _NO_KIND_SCOPE = {
 
 
 def test_a_test_request_code_can_read_is_run_by_code():
-    # 2026-11-25: typed tests too, so every result is a card.
     drafted = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
     ]
 
-    def ref(text, scope=_NO_KIND_SCOPE, chat=drafted):
-        test = check_authoring._code_test([*chat, {"role": "user", "content": text}], scope)
+    def ref(latest, scope=_NO_KIND_SCOPE, chat=drafted):
+        test = check_authoring._code_test([*chat, latest], scope)
         return test and test[0]
 
-    # The picker's full ref, and a test typed in your own words.
-    assert ref(_PICKED) == "component:default/order-api"
-    assert ref("test it on order-api") == "component:default/order-api"
-    assert ref("Try it on payments/order-api.") == "component:payments/order-api"
-    assert ref("dry run on api:default/orders") == "api:default/orders"
-    # Anything more than a test, or no name to test on: the model reads it.
-    assert ref(f"{_PICKED} and make it public") is None
-    assert ref("try it for 60") is None
+    # The picker's full ref.
+    assert ref(click_test(_PICKED_REF)) == "component:default/order-api"
+    assert ref(click_test("api:default/orders")) == "api:default/orders"
+    # Typed, even in the picker's words: the model reads it.
+    assert ref({"role": "user", "content": f"Test it on {_PICKED_REF}"}) is None
+    assert ref({"role": "user", "content": "test it on order-api"}) is None
     # A bare name is a component only when the check's facts are for components.
     def kinds(*names):
         return {**_NO_KIND_SCOPE, "available_fact_retrievers": [
             {"id": "githubRepositoryFactRetriever", "kinds": list(names), "facts": []},
         ]}
-    assert ref("test it on order-api", kinds("Component")) == "component:default/order-api"
-    assert ref("test it on order-api", kinds("System")) is None
-    assert ref("Test it on system:default/shop", kinds("System")) == "system:default/shop"
+    assert ref(click_test("order-api"), kinds("Component")) == "component:default/order-api"
+    assert ref(click_test("order-api"), kinds("System")) is None
+    assert ref(click_test("system:default/shop"), kinds("System")) == "system:default/shop"
     # A draft without a retriever, or nothing to test: the model reads it too.
     no_retriever = [drafted[0], {"role": "assistant", "content": _DRAFTED}]
-    assert ref(_PICKED, chat=no_retriever) is None
-    assert ref(_PICKED, chat=[]) is None
+    assert ref(click_test(_PICKED_REF), chat=no_retriever) is None
+    assert ref(click_test(_PICKED_REF), chat=[]) is None
 
 
-async def test_a_typed_test_runs_by_code_with_no_model_call(monkeypatch):
+async def test_a_test_of_a_draft_for_any_kind_runs_by_code_with_no_model_call(monkeypatch):
     chat = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
-        {"role": "user", "content": "test it on order-api"},
+        click_test("component:default/order-api"),
     ]
 
     events, calls, built, model = await _picked_turn(monkeypatch, chat, _NO_KIND_SCOPE)
@@ -2356,7 +2380,7 @@ async def test_a_test_result_is_still_a_card_when_the_reply_fails(monkeypatch, f
     # An edit chat without its facts in the scope: the model runs the test.
     events = [
         ev async for ev in orchestrator.stream_chat(
-            messages=[{"role": "user", "content": "test it on order-api"}],
+            messages=[click_test("component:default/order-api")],
             token="t", user_sub="u", scope=_BRANCH_SCOPE, backstage_token="b",
         )
     ]
@@ -2430,7 +2454,7 @@ def test_a_run_matches_the_card_whatever_the_rule_s_layout():
 
 async def test_a_test_with_nothing_unsaved_shows_the_test_card(monkeypatch):
     events, seen, built = await _tested_turn(
-        monkeypatch, [{"role": "user", "content": "test it on order-api"}],
+        monkeypatch, [click_test("component:default/order-api")],
     )
 
     assert seen["edit_phase"] == "test"
@@ -2453,7 +2477,7 @@ async def test_a_tested_edit_keeps_its_save_card(monkeypatch):
     # A second card would replace the save card in the drawer.
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _STEP1}, {"role": "user", "content": "yes"}],
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click_yes(_STEP1)],
         _STEP2,
         dry_run=DryRun(status="passed", entity_ref="component:default/order-api"),
     )
@@ -3301,12 +3325,12 @@ async def test_a_draft_like_no_saved_check_gets_the_save_card_as_before(monkeypa
 
 @pytest.mark.parametrize("scope, messages", [
     # The welcome's practice example.
-    ({**_NEW_SCOPE, "experience": "beginner"}, [{"role": "user", "content": _EXAMPLE}]),
+    ({**_NEW_SCOPE, "experience": "beginner"}, [click_example(_EXAMPLE)]),
     # An edit chat.
     (_EDIT_SCOPE, [
         {"role": "user", "content": "Make it 60"},
         {"role": "assistant", "content": _STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_STEP1),
     ]),
 ])
 async def test_no_lookup_outside_a_new_checks_draft(monkeypatch, scope, messages):
@@ -3364,11 +3388,11 @@ async def test_a_failed_test_the_model_got_past_adds_no_note(monkeypatch):
 def test_save_it_after_the_example_is_still_the_example_only_for_its_save_card():
     beginner = {"case_type": "check_authoring", "experience": "beginner"}
     chat = [
-        {"role": "user", "content": _EXAMPLE},
+        click_example(_EXAMPLE),
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
         {"role": "assistant", "content": _DRAFTED},
-        {"role": "user", "content": "save it"},
+        click_skip_test(),
     ]
 
     assert check_authoring._is_example(chat, beginner, past_save=True)
@@ -3423,7 +3447,7 @@ async def test_an_edit_keeps_every_condition_of_the_saved_rule(monkeypatch):
     chat = [
         {"role": "user", "content": "Repositories must be private"},
         {"role": "assistant", "content": step1},
-        {"role": "user", "content": "yes"},
+        click_yes(step1),
     ]
     seen = {}
 
@@ -3501,7 +3525,7 @@ async def test_a_test_run_by_code_takes_a_chat_slot(monkeypatch):
     chat = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
-        {"role": "user", "content": _PICKED},
+        click_test(_PICKED_REF),
     ]
     _ = [
         ev async for ev in orchestrator.stream_chat(
@@ -3528,7 +3552,7 @@ async def test_the_beginners_example_takes_a_chat_slot(monkeypatch):
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     _ = [
         ev async for ev in orchestrator.stream_chat(
-            messages=[{"role": "user", "content": _EXAMPLE}], token="t", user_sub="u",
+            messages=[click_example(_EXAMPLE)], token="t", user_sub="u",
             scope=_EXAMPLE_SCOPE, backstage_token="b",
         )
     ]
@@ -3569,7 +3593,7 @@ async def _slot_seen_by(monkeypatch, name, latest):
 
 
 @pytest.mark.parametrize(("name", "latest"), [
-    ("card_for_save_request", "save it"),
+    ("card_for_save_request", click_skip_test()),
     ("card_for_separate_check", {
         "role": "user",
         "content": "Create a separate check instead of editing Repo is private",
@@ -3597,7 +3621,7 @@ async def _ended_with_test(monkeypatch, card_rule):
                  fact_values={"githubVisibility": "public"}, rule=json.dumps(_PRIVATE))
     return [
         json.loads(ev) async for ev in check_authoring._tested_reply(
-            run, _PRIVATE_DRAFT, [{"role": "user", "content": _PICKED}],
+            run, _PRIVATE_DRAFT, [click_test(_PICKED_REF)],
             {"case_type": "check_authoring"}, user_sub="u", backstage_token="b",
         )
     ]
@@ -3683,7 +3707,7 @@ async def test_a_question_asked_again_carries_the_written_rule_on_its_yes(monkey
 
     events, _built = await _turn(
         monkeypatch,
-        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, {"role": "user", "content": "1"}],
+        [*_FIRST, {"role": "assistant", "content": _TWO_CHOICES}, click_choice(_TWO_CHOICES, 1)],
         _edited(written),
         scope=scope,
         confirmation=_card_of_reply,
@@ -3753,7 +3777,7 @@ async def test_a_yes_to_an_unreadable_proposal_is_told_so(monkeypatch):
         [
             *_FIRST,
             {"role": "assistant", "content": _UNREADABLE_STEP1},
-            {"role": "user", "content": "yes"},
+            click_yes(_UNREADABLE_STEP1),
         ],
         _STEP1,
         seen=seen,
@@ -3769,7 +3793,7 @@ def test_the_same_unreadable_proposal_is_asked_about_only_once():
     asked = [
         {"role": "user", "content": "Change it to 60"},
         {"role": "assistant", "content": _UNREADABLE_STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_UNREADABLE_STEP1),
     ]
     assert check_authoring._edit_phase(asked, _EDIT_SCOPE) == "propose"
 
@@ -3778,10 +3802,10 @@ def test_the_same_unreadable_proposal_is_asked_about_only_once():
     again = [
         *asked,
         {"role": "assistant", "content": _UNREADABLE_STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_UNREADABLE_STEP1),
     ]
     assert check_authoring._edit_phase(again, _EDIT_SCOPE) == "apply"
-    assert check_authoring._picked_proposal(again, _EDIT_SCOPE) is None
+    assert check_authoring._picked_proposal(again) is None
 
 
 def test_a_no_to_an_unreadable_proposal_is_not_an_approval():
@@ -3802,14 +3826,13 @@ _TIGHT_CHOICES = (
 )
 
 
-@pytest.mark.parametrize(("answer", "picked"), [("yes", None), ("1", 1), ("2", 2)])
-def test_choices_with_no_space_after_the_number_still_need_a_number(answer, picked):
-    typed = check_authoring._answer(
-        [{"role": "assistant", "content": _TIGHT_CHOICES}, {"role": "user", "content": answer}],
-        _EDIT_SCOPE,
-    )
+def test_choices_with_no_space_after_the_number_still_need_a_number():
+    yes = {"role": "user", "content": "yes", "action": {"name": "confirm_edit"}}
 
-    assert check_authoring._picked_choice(typed, _TIGHT_CHOICES) == picked
+    assert check_authoring._picked_choice(yes, _TIGHT_CHOICES) is None
+    for number in (1, 2):
+        picked = click_choice(_TIGHT_CHOICES, number)
+        assert check_authoring._picked_choice(picked, _TIGHT_CHOICES) == number
 
 
 async def test_a_test_with_other_retrievers_ends_in_the_test_card(monkeypatch):
@@ -3823,7 +3846,7 @@ async def test_a_test_with_other_retrievers_ends_in_the_test_card(monkeypatch):
 
     events = [
         json.loads(ev) async for ev in check_authoring._tested_reply(
-            run, _PRIVATE_DRAFT, [{"role": "user", "content": _PICKED}],
+            run, _PRIVATE_DRAFT, [click_test(_PICKED_REF)],
             {"case_type": "check_authoring"}, user_sub="u", backstage_token="b",
         )
     ]
@@ -3832,26 +3855,12 @@ async def test_a_test_with_other_retrievers_ends_in_the_test_card(monkeypatch):
 
 
 @pytest.mark.parametrize("answer", [
+    # Typed: a new request, whatever it says.
     "yes, test it on order-api",
-    "Yes. Test it on component:default/order-api",
-    "ok and test it on order-api",
-    "yes please, then run it on order-api",
-])
-def test_an_approval_that_also_asks_for_a_test_approves(answer):
-    # CodeRabbit: the prompt runs a test asked for "in their confirmation",
-    # but such an answer went back to Step 1 with no tools.
-    assert _phase(_STEP1, answer) == "apply"
-
-
-@pytest.mark.parametrize("answer", ["1, then test it on order-api", "the second and test it on order-api"])
-def test_a_picked_choice_that_also_asks_for_a_test_approves(answer):
-    assert _phase(_TWO_CHOICES, answer) == "apply"
-
-
-@pytest.mark.parametrize("answer", [
+    "1, then test it on order-api",
     "yes, but make it 70 and test it on order-api",
-    "yes, test it",  # no component named: not a test request
-    "test it on order-api",  # a test alone is the test phase, not an approval
+    "yes, test it",
+    "test it on order-api",
     "yes to both, test it on order-api",
 ])
 def test_a_test_request_does_not_turn_other_answers_into_approvals(answer):

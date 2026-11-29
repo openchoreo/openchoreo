@@ -157,7 +157,8 @@ def test_editing_step1_options_are_real_alternatives():
 def test_only_an_answer_to_a_step1_question_skips_step1():
     prompt = _render(check_id="abc-123", check_name="Repo is active", current_rule=_RULE)
     assert "only when your previous message in this chat was a Step 1 question" in prompt
-    assert "Any other message starts at Step 1 again" in prompt
+    assert "and the user clicked its Yes or one of its choices" in prompt
+    assert 'A typed message is a new request, even "yes" or a number' in prompt
     assert '("yes, but make it 70")' in prompt
     assert 'Never write the "Step 1" or "Step 2" headings in your reply.' in prompt
 

@@ -27,7 +27,7 @@ from common.auth.bearer import BearerTokenAuth
 from src.agent.check_reply import RULE_FENCE_RE, clean, parse_suggestions, unwrap
 from src.agent.pending_actions import sign
 from src.agent.rule_view import same_rules
-from src.agent.user_action import SKIP_TEST, decision_of, is_read_as_text
+from src.agent.user_action import SKIP_TEST, decision_of
 from src.clients.backstage_tools import GET_CHECK, LIST_FACT_SCHEMAS, VALIDATE_CHECK
 from src.clients.mcp import backstage_tools_as_user, call_backstage_tool
 
@@ -45,39 +45,13 @@ _HEAD_RE = re.compile(
 # Tier names → metadata.rank, as in the scorecards plugin's TIER_LABEL.
 _TIER_RANK = {"bronze": 1, "silver": 2, "gold": 3}
 
-# A short request to save what was just drafted, and nothing else: "save
-# this", "publish it", "yes, save and publish". Anything longer ("save it but
-# rename it to …") goes to the model.
-_SAVE_REQUEST_RE = re.compile(
-    r"(?:(?:yes|ok|okay|sure|great|perfect|looks good)[,.!]?\s+)?(?:please\s+)?"
-    r"(?:go ahead and\s+)?(?:save|apply|publish|unpublish|update)"
-    r"(?:\s+(?:it|this|that|the (?:check|change|changes|rule|edit)))?"
-    r"(?:\s+(?:as (?:a )?draft|and publish(?: it)?|now|please))*[.!]*",
-    re.IGNORECASE,
-)
-
-# The save card's "Skip the test": straight to saving, without a test.
-_SKIP_TEST_RE = re.compile(
-    r"(?:skip (?:the )?test(?:ing)?|(?:save|continue) (?:it )?without (?:a )?test(?:ing)?|"
-    r"no test(?:ing)?(?: needed)?)[.!]*",
-    re.IGNORECASE,
-)
-
 SAVE_REQUEST_REPLY = "Here's the change, ready to save — pick an option on the card below."
 
 
-def is_save_request(text: str) -> bool:
-    """Whether typed ``text`` only asks to save, or to skip the test."""
-    text = text.strip()
-    return bool(_SAVE_REQUEST_RE.fullmatch(text) or _SKIP_TEST_RE.fullmatch(text))
-
-
 def asks_to_save(message: dict[str, Any] | None) -> bool:
-    """Whether the message only asks to save or to skip the test: a save
-    card's Skip the test, or those words typed."""
-    if decision_of(message) == SKIP_TEST:
-        return True
-    return is_read_as_text(message) and is_save_request((message or {}).get("content") or "")
+    """Whether the message is a save card's Skip the test: straight to
+    saving. A typed "save it" goes to the model."""
+    return decision_of(message) == SKIP_TEST
 
 
 def rule_fix_note(problems: list[str]) -> str:
@@ -379,13 +353,13 @@ async def card_for_save_request(
     practice: bool = False,
     reply: str | None = None,
 ) -> dict[str, Any] | None:
-    """The confirm card again, ready to save, when the user just asks to
-    save or to skip the test, or None. ``practice``: the draft is the welcome's
+    """The confirm card again, ready to save, when the user clicks Skip the
+    test, or None. ``practice``: the draft is the welcome's
     example, so its card has the example's Description.
 
     Built from the previous assistant reply (the drafted check or edited
     rule the user is answering), or from ``reply`` when the caller found the
-    one to save, so "save this" gets the card without a model call. The card
+    one to save, so Skip the test gets the card without a model call. The card
     skips its test step (``test_skipped``): it offers only the save buttons.
     None when the latest turn says more than that, or the reply has no rule.
     """

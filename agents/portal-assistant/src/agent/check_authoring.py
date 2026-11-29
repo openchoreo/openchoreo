@@ -94,7 +94,6 @@ from src.agent.user_action import (
     CONFIRM_EDIT,
     EXPLAIN_RULE,
     PICK_PROPOSAL,
-    REJECT_EDIT,
     TEST,
     TRY_EXAMPLE,
     context_of,
@@ -117,30 +116,6 @@ def _slot_if(needed: bool) -> AbstractAsyncContextManager[Any]:
     return chat._get_semaphore() if needed else contextlib.nullcontext()
 
 
-# Words that approve an edit's Step 1 question, and the ways to pick one of
-# its numbered choices. A reply approves only when it is made of these and
-# nothing else: "yes change to 70" or "make it 90" is a new request.
-_APPROVAL_WORDS = (
-    r"(?:yes|yeah|yep|ok|okay|sure|please|confirm(?:ed)?|approved?|go ahead|do it"
-    r"|please do|sounds good|looks good|correct|that'?s (?:right|correct|it))"
-)
-_SEP = r"[\s,.!;:]*"
-_APPROVAL_ONLY_RE = re.compile(rf"(?:{_APPROVAL_WORDS}{_SEP})+", re.IGNORECASE)
-_CHOICE_RE = re.compile(
-    rf"(?:{_APPROVAL_WORDS}{_SEP})*"
-    r"(?:(?:option|choice|number)\s*)?#?\(?(?:([1-9])|(?:the\s+)?(first|second|third|1st|2nd|3rd)"
-    r"(?:\s+(?:one|option))?)\)?"
-    rf"{_SEP}(?:{_APPROVAL_WORDS}{_SEP})*",
-    re.IGNORECASE,
-)
-_ORDINALS = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3}
-# A typed reply that only turns the proposal down, like the card's No or
-# "Keep the current rule". "no, make it 90" is a new request instead.
-_REJECT_RE = re.compile(
-    r"(?:no|nope|nah|cancel|don'?t(?: change it)?|keep it|leave it"
-    r"|keep (?:the )?(?:current|existing) rule)" + rf"{_SEP}",
-    re.IGNORECASE,
-)
 # A numbered choice line in a Step 1 reply: "1. **Proposed rule:** …", also
 # written "1.**Proposed rule:** …" (the proposal parser reads both).
 _CHOICE_LINE_RE = re.compile(r"^[ \t]*([1-9])[.)](?=[ \t*])", re.MULTILINE)
@@ -161,17 +136,6 @@ _STEP1_NOTE = (
     "choices) with operators and values in backticks, and a question asking the user to "
     "confirm. No code block, no headings, and don't say the rule was validated or tested."
 )
-# A message that only asks to test the check on a component: "test it on
-# order-api", "dry run on component:default/x", "try it on x", and the test
-# picker's "Test it on <ref>" (testOn in AssistantChatDrawer.tsx). Anything
-# more ("test it with 70 instead") is a change and is confirmed first.
-_TEST_REQUEST_RE = re.compile(
-    r"(?:(?:please|can you|could you)\s+)?(?:test|dry[- ]?run|try|run)"
-    r"(?:\s+(?:it|this|that|the (?:check|rule|edit|change)))?"
-    r"\s+(?:on|against|for)\s+(?:the\s+)?(?:component\s+)?"
-    r"[`'\"]?(?P<entity>[\w.:/-]+)[`'\"]?(?:\s+component)?(?:\s+please)?[\s.!?]*",
-    re.IGNORECASE,
-)
 # The entity a test request names: a full ref ("component:default/x"), or a
 # name with its kind or namespace if given. The name has a letter, so "try it
 # for 60" is not read as an entity.
@@ -182,15 +146,12 @@ _ENTITY_RE = re.compile(
 
 
 def _test_entity(message: dict[str, Any] | None) -> str | None:
-    """The entity a message that only asks for a test names: the Test
-    button's ref, or, typed, the name in "test it on order-api"; else None."""
-    if decision_of(message) == TEST:
-        entity_ref = context_of(message).get("entityRef")
-        return entity_ref.strip() or None if isinstance(entity_ref, str) else None
-    if not is_read_as_text(message):
+    """The entity the Test button's action names, or None: a typed test
+    request goes to the model."""
+    if decision_of(message) != TEST:
         return None
-    asked = _TEST_REQUEST_RE.fullmatch(((message or {}).get("content") or "").strip())
-    return asked["entity"] if asked else None
+    entity_ref = context_of(message).get("entityRef")
+    return entity_ref.strip() or None if isinstance(entity_ref, str) else None
 
 
 _TEST_NOTE = (
@@ -219,8 +180,9 @@ _UNREADABLE_NOTE = (
 # Added to a later edit message that doesn't approve the last proposal.
 _NOT_APPROVED_NOTE = (
     "[Automatic note — not written by the user] This message doesn't confirm your last "
-    "proposal. If it asks for a change, reply with a confirmation question for that "
-    "change. Don't write the edited rule."
+    "proposal: only a click on its card's Yes or one of its choices does, never typed "
+    "words like \"yes\". If it asks for a change, reply with a confirmation question for "
+    "that change; otherwise ask your last question again. Don't write the edited rule."
 )
 # "add …", "also …", "… too": the user adds a condition to the rule. With
 # "instead", "replace" or "remove" it's another kind of change.
@@ -316,12 +278,8 @@ _FIXED_CHOICE_ACTIONS = {_EXPLAIN_CHOICE: EXPLAIN_RULE, _EXAMPLE_CHOICE: TRY_EXA
 
 
 def _picks_example(message: dict[str, Any] | None) -> bool:
-    """Whether the message is the welcome's example: its button, or its
-    words typed."""
-    if decision_of(message) == TRY_EXAMPLE:
-        return True
-    text = ((message or {}).get("content") or "").strip()
-    return is_read_as_text(message) and text == _EXAMPLE_CHOICE
+    """Whether the message is the welcome example's button."""
+    return decision_of(message) == TRY_EXAMPLE
 
 # A beginner's welcome in a new check chat: the same words every time, so
 # code sends it at once, with no model call. The question ends `summary`, so
@@ -366,8 +324,8 @@ def _is_example(
     messages: list[dict[str, str]], scope: dict[str, Any] | None, *, past_save: bool = False,
 ) -> bool:
     """Whether the rule in this beginner's chat is the welcome's example:
-    their latest request, a test request aside, is the example's words.
-    ``past_save``: a request to save is aside too, for the card of "save it".
+    their latest request, a test request aside, is the example's button.
+    ``past_save``: Skip the test is aside too, for the card it gets.
     Its save card is practice: a test, then what to do next, no save."""
     scope = scope or {}
     if scope.get("experience") != "beginner" or scope.get("check_id"):
@@ -384,7 +342,7 @@ def _example_draft(
     messages: list[dict[str, str]], scope: dict[str, Any] | None,
 ) -> str | None:
     """The practice example drafted by code when the latest message is the
-    example's own words in a beginner's new check chat, or None."""
+    example's button in a beginner's new check chat, or None."""
     latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
     if not _picks_example(latest):
         return None
@@ -583,25 +541,10 @@ def _shown_as_input_card(reply: str, scope: dict[str, Any] | None) -> bool:
     return bool(view and not view.clear)
 
 
-# Where an answer can go on to a test request: "yes, test it on …", "1 and test …".
-_THEN_RE = re.compile(r"[\s,.;!]+(?:(?:and|then)\s+)*(?=\S)", re.IGNORECASE)
-
-
-def _without_test_request(answer: str) -> str:
-    """``answer`` without a test request at its end ("yes, test it on
-    order-api" → "yes"): Step 2 runs the test asked for in the approval.
-    Anything else is returned as it is."""
-    for split in _THEN_RE.finditer(answer):
-        if split.start() and _TEST_REQUEST_RE.fullmatch(answer[split.end() :].strip()):
-            return answer[: split.start()]
-    return answer
-
-
 def _picked_choice(answer: dict[str, Any], step1: str) -> int | None:
     """The number of the ``step1`` proposal the message ``answer`` approves
-    (1 for a single one), or None when it approves none: by its action, a
-    button's or the one a typed reply stands for (see _answer), never by its
-    words."""
+    (1 for a single one), or None when it approves none: by its button's
+    action, never by its words."""
     choices = {int(n) for n in _CHOICE_LINE_RE.findall(step1)}
     decision = decision_of(answer)
     if decision == CONFIRM_EDIT:
@@ -623,74 +566,22 @@ def _approves(answer: dict[str, Any], step1: str) -> bool:
     return _picked_choice(answer, step1) is not None
 
 
-def _typed_action(
-    message: dict[str, Any], step1: str, scope: dict[str, Any] | None,
-) -> dict[str, Any] | None:
-    """The action a typed reply to the Step 1 question ``step1`` stands for,
-    as the question's own button sends it, rule and all: Yes for approval
-    words alone, a numbered proposal for its number, No for turning it down.
-    None for anything else ("yes but make it 70", "maybe", "yes" to two
-    choices): the model reads it. Nothing is approved without a button the
-    question really had, so not for a reply that proposed no rule, or whose
-    choices were shown as the input card. A test request after the approval
-    ("yes, test it on order-api") is allowed: the test is part of Step 2."""
-    if not _proposes_rule(step1) or _shown_as_input_card(step1, scope):
-        return None
-    text = _without_test_request((message.get("content") or "").strip()).strip()
-    if _REJECT_RE.fullmatch(text):
-        return {"name": REJECT_EDIT}
-    if _APPROVAL_ONLY_RE.fullmatch(text):
-        action: dict[str, Any] = {"name": CONFIRM_EDIT, "context": {}}
-    elif match := _CHOICE_RE.fullmatch(text):
-        picked = int(match.group(1)) if match.group(1) else _ORDINALS[match.group(2).lower()]
-        action = {"name": PICK_PROPOSAL, "context": {"choice": picked}}
-    else:
-        return None
-    picked = _picked_choice({**message, "action": action}, step1)
-    if picked is None:
-        return None
-    if not _CHOICE_LINE_RE.search(step1):
-        # One proposal, no numbers: its card has Yes, not a numbered choice,
-        # so "1" to it is that Yes.
-        action = {"name": CONFIRM_EDIT, "context": {}}
-    # The rule the question's button carries: the same reading of the reply
-    # the card was built from (see stream_turn).
-    leaves = (proposed_conditions(step1) or {}).get(picked)
-    if leaves:
-        action["context"]["rule"] = rule_json(leaves)
-    return action
-
-
-def _answer(messages: list[dict[str, Any]], scope: dict[str, Any] | None) -> dict[str, Any]:
-    """The latest message, with the action it answers the last reply with: a
-    button's own, or the one a typed reply stands for (see _typed_action),
-    so the approval check reads actions only."""
-    latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
-    if not latest or decision_of(latest) is not None:
-        return latest
-    step1 = next((m for m in reversed(messages) if m.get("role") == "assistant"), None)
-    action = _typed_action(latest, step1.get("content") or "", scope) if step1 else None
-    return {**latest, "action": action} if action else latest
-
-
 def _clicked_proposal(message: dict[str, Any] | None) -> list[Leaf] | None:
     """The conditions an approving action carries: a Step 1 card's Yes or
-    numbered choice (see a2ui._rule_context), or the typed reply that stands
-    for one; None for any other message."""
+    numbered choice (see a2ui._rule_context); None for any other message."""
     if decision_of(message) not in (CONFIRM_EDIT, PICK_PROPOSAL):
         return None
     rule = context_of(message).get("rule")
     return flat_conditions(rule) if isinstance(rule, str) else None
 
 
-def _picked_proposal(
-    messages: list[dict[str, Any]], scope: dict[str, Any] | None,
-) -> list[Leaf] | None:
+def _picked_proposal(messages: list[dict[str, Any]]) -> list[Leaf] | None:
     """The conditions of the Step 1 proposal the latest message approves, as
     its action carries them, or None when code couldn't read them (an OR,
     nested groups): the save card then shows the rule without this
     comparison. Never read back from the question's words."""
-    return _clicked_proposal(_answer(messages, scope))
+    latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
+    return _clicked_proposal(latest)
 
 
 def _same_value(first: Any, second: Any) -> bool:
@@ -774,7 +665,7 @@ def _unsaved_rule_reply(
     """The last reply with a rule — a drafted check or an edited rule — when
     it isn't saved yet (not the check's saved rule), or None. In an edit
     chat, also None when the user didn't approve that edit (see
-    _approved_edit): a test or "save it" must not turn it into a save card."""
+    _approved_edit): a test or Skip the test must not turn it into a save card."""
     if (scope or {}).get("case_type") != "check_authoring":
         return None
     index = next(
@@ -798,14 +689,14 @@ def _unsaved_rule_reply(
 
 
 def _reply_to_save(messages: list[dict[str, str]], scope: dict[str, Any] | None) -> str | None:
-    """The reply "save it" saves when it isn't the previous one: the unsaved
+    """The reply Skip the test saves when it isn't the previous one: the unsaved
     draft or approved edit that test results followed. A test that ran
     another rule than the card's ends in its result alone (see _tested_reply),
     so the previous reply has no rule, but the user still wants to save the
     rule they have. None when anything else came after it.
 
-    A reply is a test's result when it answers a test request (the Test
-    button's action, or a typed one), never by what the reply says."""
+    A reply is a test's result when it answers the Test button's action,
+    never by what the reply says."""
     earlier = messages[:-1]
     reply = _unsaved_rule_reply(earlier, scope)
     if reply is None:
@@ -855,7 +746,7 @@ def _approved_edit(
 ) -> bool:
     """Whether the edited rule in ``messages[index]`` (an assistant reply) is
     one the user approved: the reply to an approval of a Step 1 proposal, or
-    the same rule shown again after a test or save request that followed one.
+    the same rule shown again after a Test or Skip the test click that followed one.
     A rule the model wrote before approval (it should only ask) never is."""
     shown = messages[index].get("content") or ""
     for i in range(index, -1, -1):
@@ -870,7 +761,7 @@ def _approved_edit(
             # readable, the rule written must be readable and the same. An OR
             # left in the history for a picked AND (its card wasn't built) is
             # never approved.
-            picked = _picked_proposal(asked, scope)
+            picked = _picked_proposal(asked)
             if picked is None:
                 return True
             written = _written_conditions(content)
@@ -905,9 +796,10 @@ def _edit_phase(messages: list[dict[str, str]], scope: dict[str, Any] | None) ->
 
     In an edit chat that has the saved rule, a message is Step 2 only when
     the previous assistant reply was a Step 1 question (no rule block) that
-    proposed a rule and the user's whole reply approves it. Everything else
-    — the first message, a changed request, a question, a "yes" to an open
-    question, anything after a card — is Step 1: no tools, no card. Every
+    proposed a rule and the user clicked its Yes or one of its choices.
+    Everything else — the first message, anything typed (even "yes"), a
+    changed request, a question, anything after a card — is Step 1: no
+    tools, no card. Every
     other chat (a new check) is unchanged.
     """
     latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
@@ -942,7 +834,7 @@ def _not_approved_reason(
     """None when the latest message approves the Step 1 proposal before it
     (Step 2), else why it doesn't. Logs nothing, so _approved_edit can ask
     it about earlier turns."""
-    latest = _answer(messages, scope)
+    latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
     index = next(
         (i for i in reversed(range(len(messages))) if messages[i].get("role") == "assistant"),
         None,
@@ -953,8 +845,7 @@ def _not_approved_reason(
     if RULE_FENCE_RE.search(previous):
         return "the last reply wasn't a question"
     if _clicked_proposal(latest) is not None:
-        # Yes or a choice on the question's card, or typed for one, with the
-        # rule it picks.
+        # Yes or a choice on the question's card, with the rule it picks.
         return None
     if not _proposes_rule(previous):
         return "the last reply proposed no rule"
@@ -1263,7 +1154,7 @@ async def stream_turn(
     """Run one check authoring chat turn and yield NDJSON StreamEvents
     (see orchestrator.stream_chat, which calls it for these chats).
 
-    Code answers what it can without the model (a save request, the
+    Code answers what it can without the model (Skip the test, the
     beginner's welcome and example, a test), tells the model which step
     of an edit it is on, and turns the model's reply into a card. The
     agent is read-only, as for every chat; a check is saved only from a
@@ -1272,7 +1163,7 @@ async def stream_turn(
     if _tests_saved_rule(messages, scope):
         scope = {**(scope or {}), "tests_saved_rule": True}
 
-    # "save this" right after a drafted check or edited rule: the confirm
+    # Skip the test right after a drafted check or edited rule: the confirm
     # card again, built by code from that reply — no model call needed. Not
     # for an edited rule the user didn't approve: the model asks first.
     latest = messages[-1] if messages else {}
@@ -1283,7 +1174,7 @@ async def stream_turn(
     )
     save_card = None
     try:
-        # A save request calls Backstage, so it takes a chat slot like a model
+        # Skip the test calls Backstage, so it takes a chat slot like a model
         # turn; any other message returns at once and takes none.
         async with _slot_if(asks_to_save(latest) and not unapproved_edit):
             if not unapproved_edit:
@@ -1707,7 +1598,7 @@ async def stream_turn(
             reproposed = False
             reproposed_view = None
             if confirmation and edit_phase == "apply":
-                picked = _picked_proposal(messages, scope)
+                picked = _picked_proposal(messages)
                 written = flat_conditions(confirmation["new_rule"])
                 if picked and written is None:
                     # Code can't compare it with the approved rule (e.g. an

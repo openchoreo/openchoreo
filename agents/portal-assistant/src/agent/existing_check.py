@@ -319,7 +319,7 @@ async def card_for_separate_check(
     """The drafted check's save card and the draft, when the user just chose
     "Create a separate check" on the card that found a check like it, or None.
 
-    Built by code from the previous reply (the draft), like "save this": no
+    Built by code from the previous reply (the draft), like Skip the test: no
     model call, and the card is the one the draft would have had, test first.
     """
     if not messages or messages[-1].get("role") != "user" or (scope or {}).get("check_id"):

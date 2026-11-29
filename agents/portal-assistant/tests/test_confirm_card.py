@@ -21,6 +21,7 @@ from src.agent.pending_actions import consume
 from src.agent.stream_events import emit
 from src.clients import mcp as mcp_module
 from src.clients.mcp import BackstageToolError, call_backstage_tool
+from tests.clicks import click_example, click_skip_test, click_test, click_yes
 
 
 def _evaluated(values):
@@ -485,6 +486,12 @@ async def test_backstage_tools_are_listed_with_the_users_token(monkeypatch):
 # ── the event in the chat stream ───────────────────────────────────────
 
 
+_ASKED = (
+    "Shall I change it to `githubDefaultBranchProtected` `equal` `true` AND "
+    "`githubRequiredApprovals` `greaterThanInclusive` `2`?"
+)
+
+
 async def test_the_card_is_sent_before_done(monkeypatch):
     async def fake_build_agent(_token, _scope, **_kwargs):
         return object(), [], {}
@@ -502,15 +509,9 @@ async def test_the_card_is_sent_before_done(monkeypatch):
         async for line in orchestrator.stream_chat(
             messages=[
                 {"role": "user", "content": "Require 2 approvals instead of pull requests"},
-                {
-                    "role": "assistant",
-                    # The rule _STEP2 writes: Step 2 must write the one approved.
-                    "content": (
-                        "Shall I change it to `githubDefaultBranchProtected` `equal` `true` AND "
-                        "`githubRequiredApprovals` `greaterThanInclusive` `2`?"
-                    ),
-                },
-                {"role": "user", "content": "yes"},
+                # The rule _STEP2 writes: Step 2 must write the one approved.
+                {"role": "assistant", "content": _ASKED},
+                click_yes(_ASKED),
             ],
             token="t",
             user_sub="user-a",
@@ -526,16 +527,18 @@ async def test_the_card_is_sent_before_done(monkeypatch):
     assert events[-1]["message"] == _STEP2
 
 
-# ── "save this" brings the card back ───────────────────────────────────
+# ── Skip the test brings the card back ─────────────────────────────────
 
 from src.agent.confirm_card import SAVE_REQUEST_REPLY, card_for_save_request  # noqa: E402
 
 
 def _history(last_user, previous_reply=_STEP2):
+    """``last_user``: a click (a message) or typed words."""
+    latest = last_user if isinstance(last_user, dict) else {"role": "user", "content": last_user}
     return [
         {"role": "user", "content": "require 2 approvals"},
         {"role": "assistant", "content": previous_reply},
-        {"role": "user", "content": last_user},
+        latest,
     ]
 
 
@@ -546,11 +549,11 @@ _STEP1 = (
 
 
 def _approved_history(*later):
-    """An edit the user approved (Step 1, "yes", Step 2), then ``later``."""
+    """An edit the user approved (Step 1, its Yes, Step 2), then ``later``."""
     return [
         {"role": "user", "content": "require 2 approvals"},
         {"role": "assistant", "content": _STEP1},
-        {"role": "user", "content": "yes"},
+        click_yes(_STEP1),
         {"role": "assistant", "content": _STEP2},
         *later,
     ]
@@ -560,23 +563,8 @@ async def _save_card(history, scope=_SCOPE, token="issued-for-user"):
     return await card_for_save_request(history, scope, user_sub="user-a", backstage_token=token)
 
 
-@pytest.mark.parametrize(
-    "request_text",
-    [
-        "save this",
-        "Save it.",
-        "publish it",
-        "save and publish",
-        "Save as draft",
-        "apply",
-        "please save the change",
-        "yes, save it",
-        "ok save it now",
-        "go ahead and publish",
-    ],
-)
-async def test_a_plain_save_request_gets_the_card_from_the_previous_reply(_backstage, request_text):
-    card = await _save_card(_history(request_text))
+async def test_skip_the_test_gets_the_card_from_the_previous_reply(_backstage):
+    card = await _save_card(_history(click_skip_test()))
 
     assert card["kind"] == "update"
     assert json.loads(card["new_rule"]) == _NEW_RULE
@@ -585,28 +573,12 @@ async def test_a_plain_save_request_gets_the_card_from_the_previous_reply(_backs
         "tech-insights__list-fact-schemas",
         "tech-insights__validate-check",
     ]
-    # Asked to save: the card offers the save buttons, not the test first.
+    # Skipped the test: the card offers the save buttons, not the test first.
     assert card["test_skipped"] is True
 
 
-@pytest.mark.parametrize(
-    "request_text",
-    [
-        "Skip the test",
-        "skip testing",
-        "Save it without testing",
-        "continue without a test",
-        "no test",
-    ],
-)
-async def test_skipping_the_test_gets_the_card_ready_to_save(_backstage, request_text):
-    card = await _save_card(_history(request_text))
-
-    assert card["kind"] == "update" and card["test_skipped"] is True
-
-
 async def test_a_new_check_can_be_saved_the_same_way():
-    card = await _save_card(_history("save this", _NEW_REPLY), _NEW_SCOPE)
+    card = await _save_card(_history(click_skip_test(), _NEW_REPLY), _NEW_SCOPE)
 
     assert card["kind"] == "create" and card["check_name"] == "Repo not archived"
 
@@ -614,14 +586,15 @@ async def test_a_new_check_can_be_saved_the_same_way():
 @pytest.mark.parametrize(
     "request_text",
     [
+        # Typed, even only to save: a new request for the model.
+        "save this",
+        "Skip the test",
         "save it but rename it to Repo is private",
-        "change it to 3 and save",
         "yes",
-        "can you save checks?",
         "test it on component:default/order-api",
     ],
 )
-async def test_anything_more_than_a_save_request_goes_to_the_model(_backstage, request_text):
+async def test_typed_words_go_to_the_model(_backstage, request_text):
     assert await _save_card(_history(request_text)) is None
     assert _backstage["calls"] == []
 
@@ -631,12 +604,12 @@ async def test_no_card_when_the_previous_reply_has_no_rule(_backstage):
         "**Proposed rule:** `githubRequiredApprovingReviewCount` `≥` `2` Shall I change it to that?"
     )
 
-    assert await _save_card(_history("save this", step1)) is None
+    assert await _save_card(_history(click_skip_test(), step1)) is None
     assert _backstage["calls"] == []
 
 
 async def test_no_card_without_the_users_backstage_token(_backstage):
-    assert await _save_card(_history("save this"), token=None) is None
+    assert await _save_card(_history(click_skip_test()), token=None) is None
 
 
 def _assert_same_save_card(events):
@@ -657,7 +630,7 @@ async def test_a_save_request_skips_the_model(monkeypatch):
     events = [
         json.loads(line)
         async for line in orchestrator.stream_chat(
-            messages=_approved_history({"role": "user", "content": "save this"}),
+            messages=_approved_history(click_skip_test()),
             token="t",
             user_sub="user-a",
             scope=_SCOPE,
@@ -694,8 +667,8 @@ async def _save_turn(monkeypatch, messages):
 
 async def test_save_it_after_an_unapproved_edit_gets_no_card(monkeypatch):
     # 803: the model wrote an edited rule before the user approved a Step 1
-    # proposal; "save this" must not turn it into a save card.
-    events, model_ran = await _save_turn(monkeypatch, _history("save this"))
+    # proposal; Skip the test must not turn it into a save card.
+    events, model_ran = await _save_turn(monkeypatch, _history(click_skip_test()))
 
     assert model_ran
     assert not [e for e in events if e["type"] == "confirmation_required"]
@@ -704,9 +677,9 @@ async def test_save_it_after_an_unapproved_edit_gets_no_card(monkeypatch):
 async def test_save_it_after_a_test_of_an_approved_edit_still_gets_the_card(monkeypatch):
     # The approved rule shown again after a test is still the approved one.
     messages = _approved_history(
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
         {"role": "assistant", "content": _STEP2},
-        {"role": "user", "content": "save this"},
+        click_skip_test(),
     )
 
     events, model_ran = await _save_turn(monkeypatch, messages)
@@ -720,9 +693,9 @@ async def test_a_different_rule_after_the_approved_one_is_not_approved(monkeypat
     changed = _STEP2.replace('"value": 2', '"value": 5')
     assert changed != _STEP2
     messages = _approved_history(
-        {"role": "user", "content": "Test it on component:default/order-api"},
+        click_test("component:default/order-api"),
         {"role": "assistant", "content": changed},
-        {"role": "user", "content": "save this"},
+        click_skip_test(),
     )
 
     events, model_ran = await _save_turn(monkeypatch, messages)
@@ -734,8 +707,8 @@ async def test_a_different_rule_after_the_approved_one_is_not_approved(monkeypat
 def test_a_test_request_reads_only_an_approved_edit():
     # The test-only paths (run by code, or the model's test) build the save
     # card from this reply: an unapproved edit gives none.
-    approved = _approved_history({"role": "user", "content": "test it on order-api"})
-    unapproved = _history("test it on order-api")
+    approved = _approved_history(click_test("component:default/order-api"))
+    unapproved = _history(click_test("component:default/order-api"))
 
     assert check_authoring._unsaved_rule_reply(approved, _SCOPE) == _STEP2
     assert check_authoring._unsaved_rule_reply(unapproved, _SCOPE) is None
@@ -772,6 +745,9 @@ class _FixingAgent:
         return {"structured_response": SimpleNamespace(message=self.reply)}
 
 
+_INTERNAL_TOO = 'Shall I change it to `githubVisibility in ["private","internal"]`?'
+
+
 async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
     """A Step 2 turn whose confirm cards come from ``cards`` in order."""
 
@@ -797,11 +773,8 @@ async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
         async for line in orchestrator.stream_chat(
             messages=[
                 {"role": "user", "content": "Allow internal too"},
-                {
-                    "role": "assistant",
-                    "content": 'Shall I change it to `githubVisibility in ["private","internal"]`?',
-                },
-                {"role": "user", "content": "yes"},
+                {"role": "assistant", "content": _INTERNAL_TOO},
+                click_yes(_INTERNAL_TOO),
             ],
             token="t",
             user_sub="u",
@@ -945,9 +918,9 @@ async def test_the_example_card_and_its_token_carry_the_fixed_description(_backs
 
 async def test_save_it_after_the_example_keeps_its_fixed_description(_backstage):
     history = [
-        {"role": "user", "content": "Try an example: the default branch must be protected"},
+        click_example("Try an example: the default branch must be protected"),
         {"role": "assistant", "content": _EXAMPLE_REPLY},
-        {"role": "user", "content": "save it"},
+        click_skip_test(),
     ]
 
     practice = await card_for_save_request(
@@ -1039,15 +1012,17 @@ def test_the_check_to_test_is_the_unsaved_rule_or_else_the_saved_one():
 def test_a_test_after_an_unapproved_edit_runs_the_saved_rule_and_says_so():
     # CodeRabbit on 803 and the test card: the model was told to test "the
     # last rule", the unapproved one, and the card didn't say which ran.
-    ask = {"role": "user", "content": "test it on order-api"}
+    ask = click_test("component:default/order-api")
 
-    assert check_authoring._tests_saved_rule(_history("test it on order-api"), _SCOPE) is True
+    assert check_authoring._tests_saved_rule(_history(ask), _SCOPE) is True
     # An approved edit is tested as it is: nothing to say.
     assert check_authoring._tests_saved_rule(_approved_history(ask), _SCOPE) is False
     # Nothing but the saved rule in the chat, or a new check, or another message.
     assert check_authoring._tests_saved_rule([ask], _SCOPE) is False
-    assert check_authoring._tests_saved_rule(_history("test it on order-api"), {}) is False
-    assert check_authoring._tests_saved_rule(_history("save it"), _SCOPE) is False
+    assert check_authoring._tests_saved_rule(_history(ask), {}) is False
+    assert check_authoring._tests_saved_rule(_history(click_skip_test()), _SCOPE) is False
+    # Typed, a test request goes to the model as it is.
+    assert check_authoring._tests_saved_rule(_history("test it on order-api"), _SCOPE) is False
 
 
 def test_a_test_after_a_proposal_that_isnt_approved_says_the_saved_rule_ran():
@@ -1055,7 +1030,7 @@ def test_a_test_after_a_proposal_that_isnt_approved_says_the_saved_rule_ran():
     from src.agent.a2ui import dry_run_card_surface
     from src.agent.dry_run_view import DryRun
 
-    asked = _history("test it on order-api", previous_reply=_STEP1)
+    asked = _history(click_test("component:default/order-api"), previous_reply=_STEP1)
 
     assert check_authoring._tests_saved_rule(asked, _SCOPE) is True
     run = DryRun(
@@ -1069,10 +1044,10 @@ def test_a_test_after_a_proposal_that_isnt_approved_says_the_saved_rule_ran():
     # Approved, the edit is what's tested: nothing to say.
     approved = [
         *asked[:2],
-        {"role": "user", "content": "yes"},
+        click_yes(_STEP1),
         {"role": "assistant", "content": _STEP2},
     ]
-    approved.append({"role": "user", "content": "test it on order-api"})
+    approved.append(click_test("component:default/order-api"))
     assert check_authoring._tests_saved_rule(approved, _SCOPE) is False
 
 
@@ -1107,14 +1082,16 @@ async def _note_the_model_got(monkeypatch, messages):
 async def test_the_model_is_told_to_test_the_saved_rule_after_an_unapproved_edit(monkeypatch):
     # Code can't pick the component (no retrievers in the scope), so the model
     # runs the test: it must not be sent to "the rule from your last reply".
-    last = await _note_the_model_got(monkeypatch, _history("test it on order-api"))
+    last = await _note_the_model_got(
+        monkeypatch, _history(click_test("component:default/order-api"))
+    )
 
     assert last.endswith(check_authoring._TEST_SAVED_NOTE)
     assert check_authoring._TEST_NOTE not in last
 
 
 async def test_the_model_tests_the_last_rule_after_an_approved_edit(monkeypatch):
-    messages = _approved_history({"role": "user", "content": "test it on order-api"})
+    messages = _approved_history(click_test("component:default/order-api"))
 
     last = await _note_the_model_got(monkeypatch, messages)
 

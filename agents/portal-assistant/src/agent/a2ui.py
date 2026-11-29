@@ -118,7 +118,7 @@ def choice_card_surface(
     answer and "Keep the current rule".
 
     A row sends its number, with its proposal's ``rule`` when code could
-    read it, and Keep sends "no" — the same answers a typed reply stands for.
+    read it, and Keep sends "no", each with its button's action.
     """
     current = rule_lines(scope.get("current_rule") or "", scope) or []
     lines = [_rule_line(i, label, value) for i, (label, value) in enumerate(current)]
@@ -177,9 +177,9 @@ def change_card_surface(view: ChangeView, check_name: str | None) -> dict[str, A
     now, and only the conditions that change, in plain words.
 
     One proposal gets Yes / No. Numbered choices get a small OptionTile
-    each, sending its number, next to "Keep the current rule" (sends "no")
-    — the same answers the approval check reads when the user types them —
-    and a box under them to type your own answer.
+    each, sending its number, next to "Keep the current rule" (sends "no"),
+    each with its button's action, and a box under them to type your own
+    answer, which is a new request.
     Only clear choices come here (``ChangeView.clear``).
     """
     lines = [_rule_line(i, label, value) for i, (label, value) in enumerate(view.current)]

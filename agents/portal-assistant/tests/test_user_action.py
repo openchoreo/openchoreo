@@ -13,6 +13,7 @@ from src.agent.reply_view import Pick
 from src.agent.rule_view import change_view, flat_conditions
 from src.agent.user_action import CONTEXT_VALUE_MAX, for_model
 from src.api.agent_routes import ChatMessage, ChatRequest
+from tests.clicks import click_choice, click_yes
 
 _ONE = "Proposed rule: `githubDaysSinceLastPush lessThanInclusive 60`. Shall I change it to that?"
 _TWO = (
@@ -82,7 +83,7 @@ def test_try_the_example_is_the_beginners_example():
     assert check_authoring._picks_example(_clicked("try_example", "Try an example"))
 
 
-# ── a typed reply stands for the question's own button ───────────────
+# ── typed text decides nothing ───────────────────────────────────────
 
 _SCOPE = {
     "case_type": "check_authoring",
@@ -100,15 +101,12 @@ _CARD_ONE = (
 )
 
 
-def _typed(content, step1, action=None):
-    message = {"role": "user", "content": content}
-    if action:
-        message["action"] = action
-    return check_authoring._answer(
-        [{"role": "user", "content": "Change it to 60"}, {"role": "assistant", "content": step1},
-         message],
-        _SCOPE,
-    )
+def _after(step1, latest):
+    return [
+        {"role": "user", "content": "Change it to 60"},
+        {"role": "assistant", "content": step1},
+        latest,
+    ]
 
 
 def _sent(event):
@@ -120,116 +118,71 @@ def _card_events(step1):
     return _events(a2ui.change_card_surface(change_view(step1, _SCOPE), None))
 
 
-@pytest.mark.parametrize("typed", ["yes", "ok, do it", "Yes please."])
-def test_typed_approval_is_the_cards_own_yes(typed):
-    assert _typed(typed, _CARD_ONE)["action"] == _sent(_card_events(_CARD_ONE)["yes"])
-
-
-@pytest.mark.parametrize(
-    ("typed", "option"), [("2", "option_2"), ("the second one", "option_2"), ("option 1", "option_1")],
-)
-def test_a_typed_number_is_the_cards_own_choice(typed, option):
-    assert _typed(typed, _TWO)["action"] == _sent(_card_events(_TWO)[option])
-
-
-def test_a_typed_one_to_a_single_proposal_is_its_yes():
-    # Its card has Yes and No, not numbered choices.
-    assert _typed("1", _CARD_ONE)["action"] == _sent(_card_events(_CARD_ONE)["yes"])
-
-
-@pytest.mark.parametrize("typed", ["no", "keep it", "Keep the current rule"])
-def test_turning_it_down_is_no(typed):
-    assert _typed(typed, _ONE)["action"] == {"name": "reject_edit"}
+def test_the_tests_clicks_are_the_cards_own():
+    # tests/clicks.py stands for the cards' buttons in other tests.
+    assert click_yes(_CARD_ONE)["action"] == _sent(_card_events(_CARD_ONE)["yes"])
+    assert click_choice(_TWO, 2)["action"] == _sent(_card_events(_TWO)["option_2"])
+    assert click_choice(_CARD_ONE, 1)["action"] == _sent(_card_events(_CARD_ONE)["yes"])
 
 
 @pytest.mark.parametrize(
     ("typed", "step1"),
-    [
-        ("yes but make it 70", _ONE),
-        ("no, make it 90", _ONE),
-        ("maybe", _ONE),
-        ("hmm", _ONE),
-        ("yes?", _ONE),
-        ("3", _TWO),
-        # "yes" to two choices doesn't say which.
-        ("yes", _TWO),
-        # Nothing to say yes to.
-        ("yes", "What should change instead?"),
-    ],
+    [("yes", _CARD_ONE), ("ok, do it", _CARD_ONE), ("1", _CARD_ONE), ("2", _TWO), ("no", _ONE)],
 )
-def test_anything_else_is_left_for_the_model(typed, step1):
-    answer = _typed(typed, step1)
+def test_a_typed_answer_is_a_new_request(typed, step1):
+    messages = _after(step1, {"role": "user", "content": typed})
 
-    assert "action" not in answer
-    assert check_authoring._picked_choice(answer, step1) is None
-
-
-def test_choices_shown_as_the_input_card_cant_be_picked_by_typing():
-    # They differ in more than one condition: no buttons were shown for them.
-    step1 = (
-        "1. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `60` AND `a` `equal` `true`\n"
-        "2. **Proposed rule:** `githubDaysSinceLastPush` `lessThan` `90` AND `a` `equal` `false`"
-    )
-
-    assert "action" not in _typed("1", step1)
+    assert check_authoring._edit_phase(messages, _SCOPE) == "propose"
+    assert check_authoring._picked_proposal(messages) is None
 
 
-def test_an_approval_with_a_test_keeps_the_words_for_the_model():
-    answer = _typed("1, then test it on order-api", _TWO)
+def test_the_answer_box_is_typed_text_too():
+    boxed = {"role": "user", "content": "yes", "action": {"name": "type_answer"}}
 
-    assert answer["action"] == _sent(_card_events(_TWO)["option_1"])
-    assert answer["content"] == "1, then test it on order-api"
-
-
-def test_the_answer_box_is_read_as_typed():
-    boxed = _typed("yes", _ONE, {"name": "type_answer"})
-
-    assert boxed["action"] == _typed("yes", _ONE)["action"]
+    assert check_authoring._edit_phase(_after(_CARD_ONE, boxed), _SCOPE) == "propose"
 
 
-def test_a_button_keeps_its_own_action():
-    assert _typed("yes", _ONE, {"name": "reject_edit"})["action"] == {"name": "reject_edit"}
+def test_a_clicked_yes_approves_with_its_cards_rule():
+    messages = _after(_CARD_ONE, click_yes(_CARD_ONE))
 
-
-def test_typed_and_clicked_answers_decide_alike():
-    yes = _card_events(_CARD_ONE)["yes"]
-    clicked = _clicked(yes["name"], "yes", **yes["context"])
-    history = [
-        {"role": "user", "content": "Change it to 60"},
-        {"role": "assistant", "content": _CARD_ONE},
+    assert check_authoring._edit_phase(messages, _SCOPE) == "apply"
+    assert check_authoring._picked_proposal(messages) == [
+        ("githubDaysSinceLastPush", "lessThanInclusive", 60),
     ]
 
-    for latest in (clicked, {"role": "user", "content": "yes"}):
-        messages = [*history, latest]
-        assert check_authoring._edit_phase(messages, _SCOPE) == "apply"
-        assert check_authoring._picked_proposal(messages, _SCOPE) == [
-            ("githubDaysSinceLastPush", "lessThanInclusive", 60),
-        ]
 
-
-def test_a_typed_yes_to_a_proposal_code_cant_read_approves_without_a_rule():
-    # Two unlabeled lines: which one is proposed can't be told, so there is
-    # no rule to carry, and the approval check asks once more (see the
+def test_a_clicked_yes_to_a_proposal_code_cant_read_carries_no_rule():
+    # Two unlabeled lines: which one is proposed can't be told, so its plain
+    # Yes carries no rule, and the approval check asks once more (see the
     # orchestrator's tests).
     step1 = (
         "I could make it `githubDaysSinceLastPush` `lessThanInclusive` `60`.\n"
         "Or `githubDaysSinceLastPush` `lessThan` `60`. Shall I?"
     )
 
-    assert _typed("yes", step1)["action"] == {"name": "confirm_edit", "context": {}}
+    assert click_yes(step1)["action"] == {"name": "confirm_edit"}
 
 
-def test_a_typed_test_request_still_names_its_entity():
-    typed = {"role": "user", "content": "test it on order-api"}
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"role": "user", "content": "test it on order-api"},
+        # A card's suggestion sends words for the model.
+        {"role": "user", "content": "test it on order-api", "action": {"name": "pick_chip"}},
+    ],
+)
+def test_a_test_request_in_words_is_left_for_the_model(message):
+    assert check_authoring._test_entity(message) is None
 
-    assert check_authoring._test_entity(typed) == "order-api"
+
+def test_save_it_in_words_is_left_for_the_model():
+    assert not check_authoring.asks_to_save({"role": "user", "content": "save it"})
 
 
-def test_a_button_that_sends_a_request_in_words_is_read_by_them():
-    # A card's suggestion ("pick_chip" etc.) sends words for the model.
-    chip = {"role": "user", "content": "test it on order-api", "action": {"name": "pick_chip"}}
+def test_the_examples_words_typed_are_left_for_the_model():
+    words = check_authoring._EXAMPLE_CHOICE
 
-    assert check_authoring._test_entity(chip) == "order-api"
+    assert not check_authoring._picks_example({"role": "user", "content": words})
 
 
 # ── the model never sees the action ──────────────────────────────────

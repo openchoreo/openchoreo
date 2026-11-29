@@ -7,8 +7,8 @@ Every button sends its A2UI event, its ``name`` and ``context``, with its
 message as the message's ``action`` (see ChatAction in api/agent_routes.py),
 and it stays on that message in the chat history. The check authoring flow
 branches on the action of a decision button below, and never reads its words.
-Only a message the user typed (no action, or the card's own answer box) is
-read from its text, so typing "yes" still works like clicking Yes.
+A message the user typed (no action, or the card's own answer box) is a new
+request for the model: typing "yes" approves nothing.
 """
 
 from __future__ import annotations
