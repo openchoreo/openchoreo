@@ -111,8 +111,8 @@ async def test_save_as_draft_applies_the_suggested_texts(backstage):
                 "description": "Old description",
                 "factIds": ["r"],
                 "rule": _RULE,
-                # A how_to_pass text is ignored: the saved How to pass is kept.
-                "metadata": {"category": "", "rank": 0, "solution": ""},
+                # No metadata: the saved category, tier and How to pass are
+                # kept, and a how_to_pass text is ignored.
             },
         )
     ]
@@ -124,7 +124,7 @@ async def test_without_the_texts_only_the_rule_changes(backstage):
 
     args = _saves(backstage)[0][1]
     assert (args["name"], args["description"]) == ("Old name", "Old description")
-    assert args["metadata"] == {"category": "", "rank": 0, "solution": ""}
+    assert "metadata" not in args
 
 
 async def test_save_and_publish_a_draft(backstage):
@@ -172,7 +172,8 @@ async def test_create_a_draft_with_its_category_and_tier(backstage):
                 **_NEW["check"],
                 # The card's id: a repeat of this create is refused, not saved twice.
                 "id": "new-id",
-                "metadata": {"category": "Reliability", "rank": 1, "solution": ""},
+                # Only what the card sets: no How to pass.
+                "metadata": {"category": "Reliability", "rank": 1},
             },
         )
     ]

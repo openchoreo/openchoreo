@@ -1000,7 +1000,12 @@ async def _run_code_test(
     result's words as the reply. A draft or edit that isn't saved yet
     (``reply``) ends in its save card again, as after the model's test."""
     scope = scope or {}
-    args = {"entityRef": entity_ref, "check": check}
+    # An edit is tested with the saved check's entity filter, as it will run.
+    args = {
+        "entityRef": entity_ref,
+        "check": check,
+        **({"id": scope["check_id"]} if scope.get("check_id") else {}),
+    }
     yield _emit_event({
         "type": "tool_call",
         "tool": DRY_RUN_CHECK,

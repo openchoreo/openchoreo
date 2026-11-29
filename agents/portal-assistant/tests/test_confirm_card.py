@@ -1231,6 +1231,8 @@ async def test_a_test_run_by_code_uses_the_retrievers_the_card_signs(monkeypatch
     ]
 
     assert sent["tech-insights__dry-run-check"]["check"]["factIds"] == _BOTH
+    # An edit is tested with the saved check's entity filter.
+    assert sent["tech-insights__dry-run-check"]["id"] == "c1"
 
 
 async def test_an_edit_card_signs_the_saved_rule_it_was_built_from(_backstage):

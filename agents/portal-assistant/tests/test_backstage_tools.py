@@ -51,6 +51,11 @@ _SCHEMAS = {
     DRY_RUN_CHECK: {
         "type": "object",
         "properties": {
+            "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The saved check this rule is an edit of (from list-checks)",
+            },
             "entityRef": {"type": "string", "minLength": 1, "description": "Entity ref"},
             "check": {
                 "type": "object",
@@ -60,7 +65,7 @@ _SCHEMAS = {
                     "factIds": _FACT_IDS,
                     "rule": _RULE,
                 },
-                "required": ["name", "description", "factIds", "rule"],
+                "required": ["name", "factIds", "rule"],
                 "additionalProperties": False,
             },
         },

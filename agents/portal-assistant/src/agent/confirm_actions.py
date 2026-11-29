@@ -31,28 +31,26 @@ logger = logging.getLogger(__name__)
 
 Status = Literal["draft", "published"]
 
-# create-check / update-check metadata that leaves every field as saved.
-_KEEP_METADATA = {"category": "", "rank": 0, "solution": ""}
-
 
 class ConfirmError(Exception):
     """The change wasn't saved, or it's unknown whether it was; the message says which."""
 
 
 def _save_args(action: dict[str, Any], apply_texts: bool) -> dict[str, Any]:
-    """The update-check / create-check input for the signed change."""
+    """The update-check / create-check input for the signed change. Metadata
+    the card doesn't set is left out: a new check has none, and an edit keeps
+    the saved category, tier and How to pass."""
     check = dict(action["check"])
     if action["kind"] == "create":
-        metadata = {**_KEEP_METADATA, **action.get("metadata", {})}
+        metadata = action.get("metadata") or {}
         # The card's id: a repeat of this create is refused, not saved twice.
-        return {**check, "id": action["check_id"], "metadata": metadata}
+        return {**check, "id": action["check_id"], **({"metadata": metadata} if metadata else {})}
     texts = action.get("texts", {}) if apply_texts else {}
     return {
         **check,
         "id": action["check_id"],
         "name": texts.get("name", check["name"]),
         "description": texts.get("description", check["description"]),
-        "metadata": {**_KEEP_METADATA},
     }
 
 

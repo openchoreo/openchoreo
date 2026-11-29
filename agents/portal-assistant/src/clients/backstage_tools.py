@@ -55,7 +55,8 @@ WRITE_TOOLS = frozenset({CREATE_CHECK, UPDATE_CHECK, PUBLISH_CHECK, UNPUBLISH_CH
 # the call reaches Backstage, and not the fields only code sends. Code's own
 # calls pass ``conditions`` as an object and every field Backstage takes.
 _RULE_PATHS = {VALIDATE_CHECK: ("rule",), DRY_RUN_CHECK: ("check", "rule")}
-_CODE_ONLY_FIELDS = {VALIDATE_CHECK: ("id",)}
+# The saved check's id: code adds it in an edit chat (see DryRunStopMiddleware).
+_CODE_ONLY_FIELDS = {VALIDATE_CHECK: ("id",), DRY_RUN_CHECK: ("id",)}
 _CONDITIONS_AS_STRING = {
     "type": "string",
     "description": (

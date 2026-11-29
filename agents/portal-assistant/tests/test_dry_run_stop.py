@@ -15,6 +15,9 @@ from src.agent.middleware.dry_run_stop import DryRunStopMiddleware
 class _ToolCall:
     tool_call: dict
 
+    def override(self, **kw):
+        return replace(self, **kw)
+
 
 @dataclass
 class _ModelRequest:
@@ -51,6 +54,21 @@ async def _tools_seen_by_model(mw):
 
     await mw.awrap_model_call(_ModelRequest(), handler)
     return seen["tools"]
+
+
+async def test_an_edit_chats_dry_run_gets_the_checks_id():
+    # So it runs with the saved check's entity filter, as the check will.
+    sent = []
+
+    async def handler(request):
+        sent.append(request.tool_call["args"])
+        return _tool_message({"status": "passed"})
+
+    call = {"name": "tech-insights__dry-run-check", "id": "1", "args": {"entityRef": "a"}}
+    await DryRunStopMiddleware(check_id="c1").awrap_tool_call(_ToolCall(call), handler)
+    await DryRunStopMiddleware().awrap_tool_call(_ToolCall(call), handler)
+
+    assert sent == [{"entityRef": "a", "id": "c1"}, {"entityRef": "a"}]
 
 
 async def test_tools_stay_on_until_a_dry_run_has_a_result():

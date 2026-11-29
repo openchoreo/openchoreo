@@ -425,6 +425,7 @@ async def _build_agent(
         middleware.insert(0, DryRunStopMiddleware(
             tools_allowed=edit_phase not in ("propose", "discuss", "welcome"),
             dry_run_only=edit_phase == "test",
+            check_id=(scope or {}).get("check_id"),
         ))
     model = get_model()
     middleware.append(SummarizationMiddleware(model=model, trigger=("fraction", 0.8)))

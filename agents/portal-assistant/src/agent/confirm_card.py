@@ -166,7 +166,7 @@ async def fact_ids_for_rule(tools: Any, rule: Any, fact_ids: list[str]) -> list[
     if not facts:
         return list(fact_ids)
     try:
-        output = await call_backstage_tool(tools, LIST_FACT_SCHEMAS, {"ids": []})
+        output = await call_backstage_tool(tools, LIST_FACT_SCHEMAS, {})
     except Exception as exc:  # noqa: BLE001 — the validator says what's missing
         logger.warning("Fact schemas unavailable; keeping retrievers %s: %s", fact_ids, exc)
         return list(fact_ids)

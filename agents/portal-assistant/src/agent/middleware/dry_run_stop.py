@@ -91,12 +91,21 @@ class DryRunStopMiddleware(AgentMiddleware):
     Step 1 confirmation, which the prompt alone didn't always hold it to.
     With ``dry_run_only`` (a message that only asks for a test) the model
     gets dry-run-check and nothing else: it can test, not change or save.
+    With ``check_id`` (an edit chat) every dry-run-check gets that check's
+    id, so it runs with the saved check's entity filter, as the check will.
     """
 
-    def __init__(self, *, tools_allowed: bool = True, dry_run_only: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        tools_allowed: bool = True,
+        dry_run_only: bool = False,
+        check_id: str | None = None,
+    ) -> None:
         super().__init__()
         self._tools_allowed = tools_allowed
         self._dry_run_only = dry_run_only
+        self._check_id = check_id
         self._tools_off = False
         self._dry_runs = 0
         self._tool_calls = 0
@@ -109,6 +118,9 @@ class DryRunStopMiddleware(AgentMiddleware):
         request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
     ) -> ToolMessage | Command:
+        if self._check_id and request.tool_call.get("name") == DRY_RUN_CHECK:
+            args = {**(request.tool_call.get("args") or {}), "id": self._check_id}
+            request = request.override(tool_call={**request.tool_call, "args": args})
         result = await handler(request)
         self._tool_calls += 1
         if request.tool_call.get("name") == VALIDATE_CHECK:
