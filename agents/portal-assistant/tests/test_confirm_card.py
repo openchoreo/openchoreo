@@ -929,6 +929,13 @@ def test_another_rule_keeps_its_description():
     assert with_example_description("Which branch do you mean?") == "Which branch do you mean?"
 
 
+def test_a_rule_with_1_for_true_isnt_the_example():
+    # 1 == True in Python, but not to the rules engine.
+    other = _EXAMPLE_REPLY.replace('"value":true', '"value":1')
+
+    assert with_example_description(other) == other
+
+
 async def test_the_example_card_and_its_token_carry_the_fixed_description(_backstage):
     card = await _card(with_example_description(_EXAMPLE_REPLY), _NEW_SCOPE)
 

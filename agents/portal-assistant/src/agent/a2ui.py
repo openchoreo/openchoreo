@@ -4,9 +4,9 @@
 """A2UI surfaces the drawer renders under a reply.
 
 Built by code, not the model, in the A2UI v1.0 message format
-(https://a2ui.org/concepts/messages/). A button's ``userMessage`` is sent
-as the user's next chat message, so the usual approval check still
-decides what happens next — the buttons add no new way to approve.
+(https://a2ui.org/concepts/messages/). A button sends its action, with its
+``userMessage`` as the text, as the user's next chat message: the flow
+follows the action, not the text.
 """
 
 from __future__ import annotations
@@ -309,7 +309,7 @@ def save_card_surface(
     if run:
         name, _ = entity_name(run.entity_ref)
         # The result itself is the status, which the card shows highlighted
-        # like the test card's (2026-11-25), next to this heading.
+        # like the test card's, next to this heading.
         root["resultTitle"] = f"Tested on {name}"
         root["resultStatus"] = run.status
         results = [_result_line(i, *row) for i, row in enumerate(fact_results(run, scope))]

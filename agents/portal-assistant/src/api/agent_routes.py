@@ -295,7 +295,7 @@ class ChatScope(BaseModel):
         default=None, alias="currentRule", max_length=8000,
     )
     # Set by the drawer on the level's message in a new check authoring chat:
-    # the reply is the welcome for that level (see stream_chat).
+    # the reply is the welcome for that level (see check_authoring.stream_turn).
     welcome: bool | None = None
     # How much the user knows about checks, picked in the check authoring
     # welcome: the prompt suits each reply to it.
@@ -305,7 +305,7 @@ class ChatScope(BaseModel):
     def _validate_edit_has_its_rule(self) -> ChatScope:
         """An edit (``check_id``) must carry the saved rule: the guards that
         make the model ask before changing a saved check need it (see
-        orchestrator._edits_saved_rule). The edit dialog always sends it."""
+        check_authoring._edits_saved_rule). The edit dialog always sends it."""
         if self.check_id and not (self.current_rule or "").strip():
             raise ValueError("checkId needs currentRule, the check's saved rule")
         return self

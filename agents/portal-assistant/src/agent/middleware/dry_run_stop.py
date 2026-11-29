@@ -86,8 +86,8 @@ class DryRunStopMiddleware(AgentMiddleware):
     model shows its last rule with the problems instead of looping.
 
     Without ``tools_allowed`` (an edit message the user hasn't approved —
-    see orchestrator._edit_phase), no model call gets tools, including the
-    orchestrator's rewrite of the reply: the model can only answer with the
+    see check_authoring._edit_phase), no model call gets tools, including
+    check_authoring's rewrite of the reply: the model can only answer with the
     Step 1 confirmation, which the prompt alone didn't always hold it to.
     With ``dry_run_only`` (a message that only asks for a test) the model
     gets dry-run-check and nothing else: it can test, not change or save.

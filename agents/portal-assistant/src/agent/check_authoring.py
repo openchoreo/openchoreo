@@ -281,7 +281,7 @@ _WELCOME_LEVELS = {
 }
 
 # A familiar user's welcome: fixed words from code around the areas the model
-# named (2026-11-25), as a plain answer: the area names listed, nothing to
+# named, as a plain answer: the area names listed, nothing to
 # click, and the question under them. An area named back gets its facts
 # (_AREA_NOTE).
 _AREAS_TITLE = "Areas you can check"
@@ -1213,7 +1213,7 @@ async def _rewrite_reply(
             agent.ainvoke({"messages": history}), _REWRITE_TIMEOUT_S,
         )
     except Exception as exc:  # noqa: BLE001 — keep the first draft
-        logger.warning("Rewrite failed (%s); keeping the first reply", exc)
+        logger.warning("Rewrite failed (%s); keeping the first reply", type(exc).__name__)
         return None
     response = state.get("structured_response") if isinstance(state, dict) else None
     text = getattr(response, "message", None)
@@ -1307,7 +1307,7 @@ async def stream_turn(
     # "Create a separate check" on the card that found a saved check like
     # the draft: the draft's save card, as the draft would have had it, built
     # by code from that reply. The reply is the draft again, so later turns
-    # read it as before.
+    # read it like any other draft.
     try:
         async with _slot_if(is_separate_request(latest)):
             separate = await card_for_separate_check(
@@ -1334,7 +1334,7 @@ async def stream_turn(
 
     # The beginner's practice example: the same check every time, so code
     # drafts it, with no model call. Without its fact, or when its card
-    # can't be built, the model drafts it as before.
+    # can't be built, the model drafts it.
     example_reply = _example_draft(messages, scope)
     if example_reply:
         yield _emit_event(_PREPARING_STEP)
@@ -1359,7 +1359,7 @@ async def stream_turn(
     # A message that only asks for a test ("test it on order-api", or the test
     # picker's "Test it on <ref>"): the rule and the component are known, so
     # code runs the test, with no model call, and the result is always a
-    # card. Anything code can't read goes to the model as before.
+    # card. Anything code can't read goes to the model.
     test = _code_test(messages, scope) if backstage_token and user_sub else None
     if test:
         logger.info("Test run by code (no model call)")
@@ -1795,8 +1795,8 @@ async def stream_turn(
             # An edit question waiting for the user's answer: a card that
             # shows the change in plain words, with answer buttons, built by
             # code (plain buttons when the rule can't be shown exactly). A
-            # click sends the button's text as the next message, so
-            # _edit_phase still decides. An edit reply that proposes no rule
+            # click sends the button's action as the next message, and
+            # _edit_phase decides from that action. An edit reply that proposes no rule
             # (an open question, options in words) gets no Yes / No — there
             # is nothing to say yes to — but an ask card: the rule with an
             # editor per value, or the options, and a text box.

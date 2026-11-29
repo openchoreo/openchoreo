@@ -11,8 +11,7 @@ model, decides what the card offers — validates the rule through Backstage
 as the signed-in user, and signs the change so the confirm endpoint saves
 exactly what the card showed.
 
-Any failure means no card: the reply still arrives, and the user can copy
-the rule into the form as before.
+Any failure means no card: the reply still arrives.
 """
 
 from __future__ import annotations
@@ -254,7 +253,7 @@ def with_example_description(message: str) -> str:
     rule never gets this Description; any other reply is returned as it is.
     """
     fence = RULE_FENCE_RE.search(message)
-    if not fence or _edited_rule(message) != _EXAMPLE_RULE:
+    if not fence or not same_rules(_edited_rule(message), _EXAMPLE_RULE):
         return message
     head = _DESCRIPTION_LINE_RE.sub(
         lambda m: m.group(1) + _EXAMPLE_DESCRIPTION,
@@ -382,7 +381,7 @@ async def card_for_save_request(
 ) -> dict[str, Any] | None:
     """The confirm card again, ready to save, when the user just asks to
     save or to skip the test, or None. ``practice``: the draft is the welcome's
-    example, so its card has the example's Description, as before.
+    example, so its card has the example's Description.
 
     Built from the previous assistant reply (the drafted check or edited
     rule the user is answering), or from ``reply`` when the caller found the
