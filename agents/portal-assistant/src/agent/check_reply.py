@@ -77,6 +77,12 @@ def strip_step_labels(message: str) -> str:
     return _STEP_LABEL_RE.sub("", message).strip()
 
 
+def without_test_lines(text: str) -> str:
+    """``text`` without any test result in the model's words ("Tested on …",
+    "Dry-run error: …"): only code reports a test, from the tool's own result."""
+    return _DRY_RUN_LINE_RE.sub("", _TEST_SUMMARY_RE.sub("", text))
+
+
 def reply_words(message: str) -> str | None:
     """A drafted reply's own words, without the rule block, the check's
     fields and the suggested changes, which the save card shows. Without any
@@ -84,8 +90,7 @@ def reply_words(message: str) -> str | None:
     only code reports a test, from the tool's own result. None when nothing
     else is left."""
     text = _DRAFT_LINE_RE.sub("", _LEAD_IN_AND_RULE_RE.sub("", message))
-    text = _DRY_RUN_LINE_RE.sub("", _TEST_SUMMARY_RE.sub("", text))
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = re.sub(r"\n{3,}", "\n\n", without_test_lines(text)).strip()
     return text or None
 
 

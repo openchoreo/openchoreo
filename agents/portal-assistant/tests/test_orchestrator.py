@@ -1490,6 +1490,18 @@ async def test_a_closing_reply_gets_its_text_in_a_message_card(monkeypatch):
     assert (card["component"], card["text"]) == ("MessageCard", reply)
 
 
+async def test_a_test_line_the_model_wrote_isnt_in_the_message_card(monkeypatch):
+    # Only code reports a test, from the tool's own result.
+    words = "**What I understood:** You want to keep the rule as it is. Nothing changes."
+    reply = f"{words}\n\nTested on order-api: passed\n- githubDaysSinceLastPush: 12"
+
+    events, _built = await _turn(monkeypatch, _FIRST, reply)
+
+    (event,) = _questions(events)
+    (card,) = _components(event)
+    assert (card["component"], card["text"].strip()) == ("MessageCard", words)
+
+
 async def test_an_edit_reply_that_still_has_a_rule_gets_no_buttons(monkeypatch):
     # The rewrite failed, so the first reply (with a rule) is kept.
     events, _built = await _turn(
@@ -2676,7 +2688,8 @@ async def test_a_dry_run_result_is_sent_as_soon_as_it_comes_back(monkeypatch):
     ("propose", _EDIT_SCOPE, "Working out the change"),
     ("apply", _EDIT_SCOPE, "Writing the change"),
     ("test", {"case_type": "check_authoring"}, "Writing up the test"),
-    (None, {"case_type": "build_failure"}, "Writing the reply"),
+    # An edit chat's turn that is none of its steps.
+    (None, _EDIT_SCOPE, "Writing the reply"),
 ])
 def test_the_last_step_is_named_by_the_request(edit_phase, scope, label):
     assert check_authoring._writing_label(edit_phase, scope) == label

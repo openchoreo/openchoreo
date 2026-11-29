@@ -51,6 +51,7 @@ from src.agent.check_reply import (
     reply_words,
     strip_step_labels,
     unwrap,
+    without_test_lines,
     without_unrequested_guard,
 )
 from src.agent.confirm_card import (
@@ -304,10 +305,7 @@ def _beginner_welcome(scope: dict[str, Any] | None) -> bool:
     """Whether this turn is a beginner's welcome in a new check chat."""
     scope = scope or {}
     return bool(
-        scope.get("welcome")
-        and scope.get("case_type") == "check_authoring"
-        and scope.get("experience") == "beginner"
-        and not scope.get("check_id")
+        scope.get("welcome") and scope.get("experience") == "beginner" and not scope.get("check_id")
     )
 
 
@@ -519,11 +517,7 @@ def _drops_a_condition(reply: str, scope: dict[str, Any] | None) -> bool:
 def _edits_saved_rule(scope: dict[str, Any] | None) -> bool:
     """An edit chat that has the saved rule (the chats the Step 1 guards apply to)."""
     scope = scope or {}
-    return bool(
-        scope.get("case_type") == "check_authoring"
-        and scope.get("check_id")
-        and scope.get("current_rule")
-    )
+    return bool(scope.get("check_id") and scope.get("current_rule"))
 
 
 def _proposes_rule(reply: str) -> bool:
@@ -666,8 +660,6 @@ def _unsaved_rule_reply(
     it isn't saved yet (not the check's saved rule), or None. In an edit
     chat, also None when the user didn't approve that edit (see
     _approved_edit): a test or Skip the test must not turn it into a save card."""
-    if (scope or {}).get("case_type") != "check_authoring":
-        return None
     index = next(
         (
             i
@@ -993,12 +985,6 @@ def _run_of_card_rule(dry_runs: list[DryRun], confirmation: dict[str, Any]) -> D
     return run if same_rules(tested, saved) else None
 
 
-def _shows_test_after_failure(dry_runs: list[DryRun], scope: dict[str, Any] | None) -> bool:
-    """Whether a check authoring turn whose reply failed or came back empty
-    ran a test, so its result is shown instead of an error."""
-    return bool(dry_runs) and (scope or {}).get("case_type") == "check_authoring"
-
-
 async def _run_code_test(
     entity_ref: str,
     check: dict[str, Any],
@@ -1135,8 +1121,7 @@ def _writing_label(
     message asks for help), or else just writing the reply."""
     if edit_phase in chat._WRITING_LABELS:
         return chat._WRITING_LABELS[edit_phase]
-    scope = scope or {}
-    if scope.get("case_type") == "check_authoring" and not scope.get("check_id"):
+    if not (scope or {}).get("check_id"):
         if _asks_for_ideas(latest) or _GUIDE_RE.search(latest):
             return chat._WRITING_LABELS["discuss"]
         return chat._DRAFTING_LABEL
@@ -1297,11 +1282,7 @@ async def stream_turn(
     # the welcome for it, from the scope alone, with no tools and nothing to
     # save. Without a level the flag is ignored (the opening is the drawer's);
     # a beginner's welcome was sent above.
-    if (
-        (scope or {}).get("welcome")
-        and (scope or {}).get("case_type") == "check_authoring"
-        and (scope or {}).get("experience") in _WELCOME_LEVELS
-    ):
+    if (scope or {}).get("welcome") and (scope or {}).get("experience") in _WELCOME_LEVELS:
         edit_phase = "welcome"
         note = _welcome_note(scope or {})
         # The level the user picked arrives as their first message.
@@ -1324,17 +1305,15 @@ async def stream_turn(
                 edit_phase=edit_phase,
             )
             parser = ChatResponseParser()
-            # A check authoring reply is shown as a card once it is complete,
-            # and an edit reply waiting for the user's "yes" may be rewritten
-            # below, so its text is sent only once checked, in ``done`` —
-            # the user never sees text that gets replaced. Other chats
-            # stream as before.
-            stream_text = (scope or {}).get("case_type") != "check_authoring"
+            # A reply is shown as a card once it is complete, and an edit
+            # reply waiting for the user's Yes may be rewritten below, so its
+            # text isn't streamed: it is sent only once checked, in ``done``,
+            # and the user never sees text that gets replaced.
 
             # Tool errors since the last tool that worked, for the problem card.
             tool_errors: list[ToolError] = []
             async for ev in chat._yield_chunks(
-                agent, stamped_messages, parser, stream_text=stream_text, dry_runs=dry_runs,
+                agent, stamped_messages, parser, stream_text=False, dry_runs=dry_runs,
                 scope=scope,
                 writing_label=_writing_label(
                     edit_phase, scope, (messages[-1].get("content") or "") if messages else "",
@@ -1342,19 +1321,6 @@ async def stream_turn(
                 tool_errors=tool_errors,
             ):
                 yield ev
-
-            # Final delta flush — when the model emits the structured
-            # response as a single text block (some tool-using turns), the
-            # parser's ``pop_delta`` inside ``_yield_chunks`` already
-            # fired; this trailing call is idempotent and returns ""
-            # in that case. Kept as a safety net so a never-fired-mid-
-            # stream model still gets one ``message_chunk`` before
-            # ``done`` lands.
-            trailing = parser.pop_delta()
-            if trailing and stream_text:
-                yield _emit_event(
-                    {"type": "message_chunk", "content": trailing},
-                )
 
             # Check authoring: the card the model filled for this reply.
             card = parser.card
@@ -1374,11 +1340,7 @@ async def stream_turn(
             # A check authoring reply the model wrote only in its card (the
             # welcome often is): the card is the reply, so its words stand in
             # for the empty message instead of failing the turn.
-            if (
-                not parser.message
-                and card
-                and (scope or {}).get("case_type") == "check_authoring"
-            ):
+            if not parser.message and card:
                 words = " ".join(
                     filter(None, [card.get("title"), card.get("summary")]),
                 ).strip()
@@ -1393,7 +1355,7 @@ async def stream_turn(
             # ``done`` with empty ``message``. The drawer drops empty
             # done.message silently, which would leave the user staring
             # at a cleared streaming buffer with no signal at all.
-            if not parser.message and _shows_test_after_failure(dry_runs, scope):
+            if not parser.message and dry_runs:
                 # No reply, but a test ran: its result is the reply.
                 logger.warning("No reply after a test; showing the test's result")
                 async for event in _tested_reply(
@@ -1427,9 +1389,7 @@ async def stream_turn(
             # A new check's rule has only the conditions the user asked for:
             # the guard the model sometimes adds is taken out (the prompt says
             # so too; this holds when it doesn't).
-            if (scope or {}).get("case_type") == "check_authoring" and not (scope or {}).get(
-                "check_id",
-            ):
+            if not (scope or {}).get("check_id"):
                 message = without_unrequested_guard(
                     message, [m.get("content") or "" for m in messages if m.get("role") == "user"],
                 )
@@ -1489,11 +1449,7 @@ async def stream_turn(
             # No fact fits, but the reply offers nothing to pick instead: the
             # card would show only the bare question. Up to two rounds to name the
             # closest checks the user could write.
-            if (
-                (scope or {}).get("case_type") == "check_authoring"
-                and not RULE_FENCE_RE.search(message)
-                and lacks_alternatives(message, scope or {})
-            ):
+            if not RULE_FENCE_RE.search(message) and lacks_alternatives(message, scope or {}):
                 yield _emit_event({
                     "type": "tool_call",
                     "tool": "suggest_alternatives",
@@ -1538,12 +1494,9 @@ async def stream_turn(
             practice = _is_example(messages, scope)
             # Code checks the rule again and signs the save card: the
             # progress line says so instead of sitting on the last step.
-            if (scope or {}).get("case_type") == "check_authoring" and (
-                tested_reply
-                or (
-                    edit_phase not in ("propose", "test", "discuss", "welcome")
-                    and RULE_FENCE_RE.search(message)
-                )
+            if tested_reply or (
+                edit_phase not in ("propose", "test", "discuss", "welcome")
+                and RULE_FENCE_RE.search(message)
             ):
                 yield _emit_event(_PREPARING_STEP)
             if edit_phase not in ("propose", "test", "discuss", "welcome"):
@@ -1712,8 +1665,7 @@ async def stream_turn(
             # the card of a saved check like the draft.
             resent = bool(tested_reply and confirmation)
             if (
-                (scope or {}).get("case_type") == "check_authoring"
-                and not resent
+                not resent
                 and not existing
                 and (tested or failed or not RULE_FENCE_RE.search(message))
             ):
@@ -1775,8 +1727,10 @@ async def stream_turn(
                         _welcome_choices(scope or {}) if edit_phase == "welcome" else None,
                         _FIXED_CHOICE_ACTIONS,
                     )
-                if surface is None and message.strip():
-                    surface = message_card_surface(message)
+                # Its words only: a test is reported by code, never in them.
+                words = without_test_lines(message).strip()
+                if surface is None and words:
+                    surface = message_card_surface(words)
             if surface:
                 shown = surface["createSurface"]["components"][0]["component"]
                 logger.info(
@@ -1797,7 +1751,7 @@ async def stream_turn(
             yield _emit_event(done_payload)
 
         except Exception as e:
-            if _shows_test_after_failure(dry_runs, scope):
+            if dry_runs:
                 # The reply failed after a test: its result is still shown.
                 logger.error("Reply failed after a test; showing its result: %s", e, exc_info=True)
                 async for event in _tested_reply(
