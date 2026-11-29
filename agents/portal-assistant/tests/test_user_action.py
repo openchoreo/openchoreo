@@ -8,7 +8,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from src.agent import a2ui, check_authoring, orchestrator
+from src.agent import a2ui, builder, chat_stream, check_authoring, orchestrator
 from src.agent.reply_view import Pick
 from src.agent.rule_view import change_view, flat_conditions
 from src.agent.user_action import CONTEXT_VALUE_MAX, for_model
@@ -204,8 +204,8 @@ async def test_the_messages_sent_to_the_model_have_no_action(monkeypatch):
         return
         yield  # makes this an async generator
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _fake_chunks)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _fake_chunks)
     _ = [
         ev
         async for ev in orchestrator.stream_chat(

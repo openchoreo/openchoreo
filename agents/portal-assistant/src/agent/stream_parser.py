@@ -14,7 +14,7 @@ maintain a hand-rolled escape table.
 **Delta-stream contract (current).** The orchestrator emits
 ``message_chunk`` ndjson events incrementally as the model produces
 tokens — it does not buffer the whole turn before painting. Each
-``_yield_chunks`` iteration calls ``push`` on this parser and then
+``chat_stream.yield_chunks`` iteration calls ``push`` on this parser and then
 ``pop_delta``; the orchestrator yields a ``message_chunk`` for any
 non-empty delta. The consumer contract is therefore strictly
 *append* — the Backstage chat drawer concatenates every delta into

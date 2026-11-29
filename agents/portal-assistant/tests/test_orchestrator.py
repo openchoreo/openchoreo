@@ -3,7 +3,7 @@
 
 """Tests for src.agent.orchestrator helpers.
 
-``_stamp_current_time`` hands the model a trustworthy "now" by prefixing the
+``stamp_current_time`` hands the model a trustworthy "now" by prefixing the
 latest *user* turn with the server clock. These tests pin the contract: it
 finds the latest user turn wherever it sits (not just the final message),
 leaves later turns untouched, and never mutates the caller's input.
@@ -15,9 +15,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.agent import check_authoring, confirm_card, existing_check, orchestrator
+from src.agent import (
+    builder,
+    chat_stream,
+    check_authoring,
+    confirm_card,
+    existing_check,
+    orchestrator,
+)
+from src.agent.chat_stream import stamp_current_time
 from src.agent.dry_run_view import DryRun
-from src.agent.orchestrator import _stamp_current_time
 from src.agent.rule_view import flat_conditions
 from src.agent.stream_parser import ChatResponseParser
 from src.clients.mcp import BackstageToolError
@@ -42,7 +49,7 @@ _PREFIX = "[current server time: 2026-07-14T12:00:00+00:00]\n"
 @pytest.fixture(autouse=True)
 def _freeze_clock(monkeypatch):
     """Pin the server clock so the stamped prefix is deterministic."""
-    monkeypatch.setattr(orchestrator, "get_current_utc", lambda: _FIXED)
+    monkeypatch.setattr(chat_stream, "get_current_utc", lambda: _FIXED)
 
 
 @pytest.fixture(autouse=True)
@@ -56,11 +63,11 @@ def _no_saved_check_like_the_draft(monkeypatch):
 
 
 def test_empty_input_returns_unchanged():
-    assert _stamp_current_time([]) == []
+    assert stamp_current_time([]) == []
 
 
 def test_stamps_trailing_user_turn():
-    out = _stamp_current_time([{"role": "user", "content": "is it fixed?"}])
+    out = stamp_current_time([{"role": "user", "content": "is it fixed?"}])
     assert out == [{"role": "user", "content": f"{_PREFIX}is it fixed?"}]
 
 
@@ -72,7 +79,7 @@ def test_stamps_latest_user_turn_when_assistant_trails():
         {"role": "user", "content": "second"},
         {"role": "assistant", "content": "answer"},
     ]
-    assert _stamp_current_time(msgs) == [
+    assert stamp_current_time(msgs) == [
         {"role": "user", "content": "first"},
         {"role": "user", "content": f"{_PREFIX}second"},
         {"role": "assistant", "content": "answer"},
@@ -81,7 +88,7 @@ def test_stamps_latest_user_turn_when_assistant_trails():
 
 def test_no_user_turn_returns_unchanged():
     msgs = [{"role": "assistant", "content": "hi"}]
-    assert _stamp_current_time(msgs) == msgs
+    assert stamp_current_time(msgs) == msgs
 
 
 def test_does_not_mutate_input():
@@ -92,7 +99,7 @@ def test_does_not_mutate_input():
         {"role": "assistant", "content": "answer"},
     ]
     before = copy.deepcopy(msgs)
-    _stamp_current_time(msgs)
+    stamp_current_time(msgs)
     assert msgs == before
 
 
@@ -116,9 +123,9 @@ async def test_recovery_fallback_receives_stamped_user_turn(monkeypatch):
         captured["messages"] = messages
         return _Recovery()
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _boom)
-    monkeypatch.setattr(orchestrator, "recover_with_fallback", _fake_recover)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _boom)
+    monkeypatch.setattr(chat_stream, "recover_with_fallback", _fake_recover)
 
     events = [
         ev
@@ -192,8 +199,8 @@ async def _turn(
         built.append(message)
         return _CARD if confirmation is None else await confirmation(message, _scope, **_kwargs)
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _fake_chunks)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _fake_chunks)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     events = [
         ev
@@ -271,7 +278,7 @@ async def test_save_this_still_returns_the_card_without_a_model_call(monkeypatch
         raise AssertionError("save this must not call the model")
 
     monkeypatch.setattr(confirm_card, "build_confirmation", _fake_confirmation)
-    monkeypatch.setattr(orchestrator, "_build_agent", _no_agent)
+    monkeypatch.setattr(builder, "_build_agent", _no_agent)
     events = [
         ev
         async for ev in orchestrator.stream_chat(
@@ -304,7 +311,7 @@ async def _save_it_after(monkeypatch, history, scope):
         raise AssertionError("save it must not call the model")
 
     monkeypatch.setattr(confirm_card, "build_confirmation", _fake_confirmation)
-    monkeypatch.setattr(orchestrator, "_build_agent", _no_agent)
+    monkeypatch.setattr(builder, "_build_agent", _no_agent)
     events = [
         ev
         async for ev in orchestrator.stream_chat(
@@ -466,8 +473,8 @@ async def test_a_failing_shortcut_falls_back_to_the_model(monkeypatch, shortcut,
         yield  # makes this an async generator
 
     monkeypatch.setattr(check_authoring, shortcut, _broken)
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _reply)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _reply)
     events = [
         json.loads(ev)
         async for ev in orchestrator.stream_chat(
@@ -793,7 +800,7 @@ class _StreamAgent:
 
 
 async def _streamed_turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE):
-    """Runs stream_chat through the real _yield_chunks; returns the events."""
+    """Runs stream_chat through the real yield_chunks; returns the events."""
 
     async def _fake_build_agent(_token, _scope, **_kwargs):
         return _StreamAgent(reply), [], {}
@@ -801,7 +808,7 @@ async def _streamed_turn(monkeypatch, messages, reply, scope=_EDIT_SCOPE):
     async def _fake_confirmation(_message, _scope, **_kwargs):
         return None
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     return [
         ev
@@ -831,7 +838,7 @@ async def test_a_rewritten_edit_reply_never_shows_the_first_draft(monkeypatch):
     async def _fake_build_agent(_token, _scope, **_kwargs):
         return agent, [], {}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     events = [
         ev
         async for ev in orchestrator.stream_chat(
@@ -1776,7 +1783,7 @@ async def test_a_saved_new_check_gets_no_second_save_card_when_tested(monkeypatc
         built.append(message)
         return {**_CARD, "kind": "create"}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     chat = [
         {"role": "user", "content": "Repos must have a push in the last 30 days"},
@@ -1853,7 +1860,7 @@ async def test_a_result_only_in_the_tools_structured_output_still_streams(monkey
     async def _fake_build_agent(_token, _scope, **_kwargs):
         return agent, [], {}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     events = [
         json.loads(ev) async for ev in orchestrator.stream_chat(
             messages=[click_test("component:default/order-api")],
@@ -1886,7 +1893,7 @@ async def _tested_turn(
         built.append(message)
         return {**_CARD, "new_rule": card_rule}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     events = [
         ev async for ev in orchestrator.stream_chat(
@@ -2094,8 +2101,8 @@ async def test_a_failing_example_card_falls_back_to_the_model(monkeypatch):
         yield  # makes this an async generator
 
     monkeypatch.setattr(check_authoring, "build_confirmation", _fails_first)
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _reply)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _reply)
     events = [
         json.loads(ev)
         async for ev in orchestrator.stream_chat(
@@ -2191,7 +2198,7 @@ async def _picked_turn(monkeypatch, chat, scope, result=_FAILED_RUN, error=None)
         rule = confirm_card._edited_rule(message)
         return {**_CARD, "kind": "create", "new_rule": json.dumps(rule)}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     monkeypatch.setattr(check_authoring, "backstage_tools_as_user", _fake_tools)
     monkeypatch.setattr(check_authoring, "call_backstage_tool", _fake_call)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
@@ -2388,7 +2395,7 @@ async def test_a_test_result_is_still_a_card_when_the_reply_fails(monkeypatch, f
     async def _fake_build_agent(*_args, **_kwargs):
         return agent, [], {}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     # An edit chat without its facts in the scope: the model runs the test.
     events = [
         ev async for ev in orchestrator.stream_chat(
@@ -2526,7 +2533,7 @@ async def _tools_turn(monkeypatch, results, reply="I couldn't test it.", confirm
     async def _fake_confirmation(_message, _scope, **_kwargs):
         return confirmation
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     return [
         ev async for ev in orchestrator.stream_chat(
@@ -2592,7 +2599,7 @@ async def _labels(steps, *, stream_text, writing_label=None):
     """The working labels a turn sends, in order."""
     events = [
         json.loads(ev)
-        async for ev in orchestrator._yield_chunks(
+        async for ev in chat_stream.yield_chunks(
             _StepsAgent(steps), [], ChatResponseParser(), stream_text=stream_text,
             writing_label=writing_label,
         )
@@ -2604,10 +2611,10 @@ _ANSWER = json.dumps({"message": "Done."})
 
 
 def test_check_tools_get_plain_labels():
-    assert orchestrator._active_form("tech-insights__validate-check") == "Checking the rule"
-    assert orchestrator._active_form("tech-insights__dry-run-check") == "Testing the check"
+    assert chat_stream.active_form("tech-insights__validate-check") == "Checking the rule"
+    assert chat_stream.active_form("tech-insights__dry-run-check") == "Testing the check"
     # Other tools are still named from their own names.
-    assert orchestrator._active_form("list_components") == "Listing components"
+    assert chat_stream.active_form("list_components") == "Listing components"
 
 
 async def test_a_held_back_reply_says_when_the_model_starts_writing():
@@ -2648,7 +2655,7 @@ async def test_a_test_step_names_its_component_once_the_model_says_which():
                 ), {}
 
     events = [
-        json.loads(ev) async for ev in orchestrator._yield_chunks(
+        json.loads(ev) async for ev in chat_stream.yield_chunks(
             _Agent(), [], ChatResponseParser(), stream_text=False,
         )
     ]
@@ -2659,10 +2666,10 @@ async def test_a_test_step_names_its_component_once_the_model_says_which():
 
 
 def test_a_test_step_names_the_component_when_known():
-    assert orchestrator._testing_label("component:default/order-api") == (
+    assert chat_stream.testing_label("component:default/order-api") == (
         "Testing the check on order-api"
     )
-    assert orchestrator._testing_label(None) == "Testing the check"
+    assert chat_stream.testing_label(None) == "Testing the check"
 
 
 async def test_a_streamed_reply_gets_no_writing_label():
@@ -3301,8 +3308,8 @@ async def _new_check_turn(monkeypatch, messages, found, scope=_NEW_SCOPE, reply=
         return {**_CARD, "kind": "create"}
 
     monkeypatch.setattr(check_authoring, "find_existing_check", _fake_find)
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _fake_chunks)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _fake_chunks)
     monkeypatch.setattr(check_authoring, "build_confirmation", _fake_confirmation)
     monkeypatch.setattr(existing_check, "build_confirmation", _fake_confirmation)
     events = [
@@ -3506,7 +3513,7 @@ async def test_a_reply_that_fails_validation_is_not_logged(monkeypatch, caplog):
     async def _fake_build_agent(*_args, **_kwargs):
         return _BadAgent(), [], {}
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _fake_build_agent)
+    monkeypatch.setattr(builder, "_build_agent", _fake_build_agent)
     with caplog.at_level("WARNING"):
         _ = [
             ev
@@ -3528,11 +3535,11 @@ async def test_a_test_run_by_code_takes_a_chat_slot(monkeypatch):
 
     slot = asyncio.Semaphore(1)
     held = []
-    monkeypatch.setattr(orchestrator, "_semaphore", slot)
+    monkeypatch.setattr(chat_stream, "_semaphore", slot)
 
     async def _fake_run(*_args, **_kwargs):
         held.append(slot.locked())
-        yield orchestrator._emit_event({"type": "done", "message": "ok"})
+        yield check_authoring._emit_event({"type": "done", "message": "ok"})
 
     monkeypatch.setattr(check_authoring, "_run_code_test", _fake_run)
     chat = [
@@ -3556,7 +3563,7 @@ async def test_the_beginners_example_takes_a_chat_slot(monkeypatch):
 
     slot = asyncio.Semaphore(1)
     held = []
-    monkeypatch.setattr(orchestrator, "_semaphore", slot)
+    monkeypatch.setattr(chat_stream, "_semaphore", slot)
 
     async def _fake_confirmation(_message, _scope, **_kwargs):
         held.append(slot.locked())
@@ -3580,7 +3587,7 @@ async def _slot_seen_by(monkeypatch, name, latest):
 
     slot = asyncio.Semaphore(1)
     held = []
-    monkeypatch.setattr(orchestrator, "_semaphore", slot)
+    monkeypatch.setattr(chat_stream, "_semaphore", slot)
 
     async def _shortcut(*_args, **_kwargs):
         held.append(slot.locked())
@@ -3590,7 +3597,7 @@ async def _slot_seen_by(monkeypatch, name, latest):
         raise RuntimeError("stop after the shortcuts")
 
     monkeypatch.setattr(check_authoring, name, _shortcut)
-    monkeypatch.setattr(orchestrator, "_build_agent", _no_model)
+    monkeypatch.setattr(builder, "_build_agent", _no_model)
     chat = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},

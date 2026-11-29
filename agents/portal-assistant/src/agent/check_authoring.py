@@ -5,10 +5,11 @@
 card the drawer shows.
 
 ``stream_turn`` runs a check authoring turn for ``orchestrator.stream_chat``.
-The model runs through the orchestrator's agent and stream helpers, reached
-as ``chat``; everything around it is here: code's answers that need no model
-call, the edit steps (Step 1 asks, Step 2 writes the approved rule), the
-rewrites after code's checks, and the cards built from the reply.
+The model runs through the agent ``builder`` builds and the streaming
+helpers in ``chat_stream``, as every chat does; everything around it is
+here: code's answers that need no model call, the edit steps (Step 1 asks,
+Step 2 writes the approved rule), the rewrites after code's checks, and the
+cards built from the reply.
 """
 
 from __future__ import annotations
@@ -25,10 +26,7 @@ from typing import Any
 from langchain_core.runnables import Runnable
 
 from common.auth.bearer import BearerTokenAuth
-
-# The orchestrator imports this module too: only its attributes are used,
-# at call time.
-from src.agent import orchestrator as chat
+from src.agent import builder, chat_stream
 from src.agent.a2ui import (
     areas_card_surface,
     ask_card_surface,
@@ -114,7 +112,7 @@ logger = logging.getLogger(__name__)
 
 def _slot_if(needed: bool) -> AbstractAsyncContextManager[Any]:
     """A chat slot when ``needed`` (the step calls Backstage), else nothing to wait for."""
-    return chat._get_semaphore() if needed else contextlib.nullcontext()
+    return chat_stream.get_semaphore() if needed else contextlib.nullcontext()
 
 
 # A numbered choice line in a Step 1 reply: "1. **Proposed rule:** …", also
@@ -1009,7 +1007,7 @@ async def _run_code_test(
     yield _emit_event({
         "type": "tool_call",
         "tool": DRY_RUN_CHECK,
-        "activeForm": chat._testing_label(entity_ref),
+        "activeForm": chat_stream.testing_label(entity_ref),
         "args": json.dumps(args),
     })
     run: DryRun | None = None
@@ -1124,13 +1122,13 @@ def _writing_label(
     """What the drawer says while the model writes the reply: the step of an
     edit or a test, drafting a new check (or answering, when the ``latest``
     message asks for help), or else just writing the reply."""
-    if edit_phase in chat._WRITING_LABELS:
-        return chat._WRITING_LABELS[edit_phase]
+    if edit_phase in chat_stream.WRITING_LABELS:
+        return chat_stream.WRITING_LABELS[edit_phase]
     if not (scope or {}).get("check_id"):
         if _asks_for_ideas(latest) or _GUIDE_RE.search(latest):
-            return chat._WRITING_LABELS["discuss"]
-        return chat._DRAFTING_LABEL
-    return chat._WRITING_LABEL
+            return chat_stream.WRITING_LABELS["discuss"]
+        return chat_stream.DRAFTING_LABEL
+    return chat_stream.WRITING_LABEL
 
 
 async def stream_turn(
@@ -1221,7 +1219,7 @@ async def stream_turn(
         yield _emit_event(_PREPARING_STEP)
         try:
             # Calls Backstage, so it takes a chat slot like a model turn.
-            async with chat._get_semaphore():
+            async with chat_stream.get_semaphore():
                 confirmation = await build_confirmation(
                     example_reply, scope, user_sub=user_sub, backstage_token=backstage_token,
                 )
@@ -1245,7 +1243,7 @@ async def stream_turn(
     if test:
         logger.info("Test run by code (no model call)")
         # Calls Backstage, so it takes a chat slot like a model turn.
-        async with chat._get_semaphore():
+        async with chat_stream.get_semaphore():
             async for event in _run_code_test(
                 *test, messages, scope, user_sub=user_sub, backstage_token=backstage_token or "",
             ):
@@ -1254,9 +1252,9 @@ async def stream_turn(
 
     # Stamp the server clock onto the latest user turn ONCE and share it with
     # both the normal streaming path and the recovery fallback, so they anchor
-    # on the same "now" (see _stamp_current_time).
+    # on the same "now" (see chat_stream.stamp_current_time).
     # The model gets each message's words only, not the button it came from.
-    stamped_messages = chat._stamp_current_time(for_model(messages))
+    stamped_messages = chat_stream.stamp_current_time(for_model(messages))
     edit_phase = _edit_phase(messages, scope)
     # A later edit message that doesn't approve the last proposal: tell the
     # model so, instead of leaving it to read the reply as a confirmation.
@@ -1300,9 +1298,9 @@ async def stream_turn(
     # try, so a test that ran still shows its result if the reply fails.
     dry_runs: list[DryRun] = []
 
-    async with chat._get_semaphore():
+    async with chat_stream.get_semaphore():
         try:
-            agent, _tools, _tools_by_name = await chat._build_agent(
+            agent, _tools, _tools_by_name = await builder._build_agent(
                 token,
                 scope,
                 user_sub=user_sub,
@@ -1317,7 +1315,7 @@ async def stream_turn(
 
             # Tool errors since the last tool that worked, for the problem card.
             tool_errors: list[ToolError] = []
-            async for ev in chat._yield_chunks(
+            async for ev in chat_stream.yield_chunks(
                 agent, stamped_messages, parser, stream_text=False, dry_runs=dry_runs,
                 scope=scope,
                 writing_label=_writing_label(
@@ -1335,12 +1333,12 @@ async def stream_turn(
             # Cap at the wire-side backstop so a misbehaving model can't
             # ship an N-megabyte payload to the frontend.
             fix_prompt = (parser.fix_prompt or "").strip()
-            if len(fix_prompt) > chat._FIX_PROMPT_MAX_CHARS:
+            if len(fix_prompt) > chat_stream.FIX_PROMPT_MAX_CHARS:
                 logger.warning(
                     "fix_prompt exceeded %d chars (got %d); truncating",
-                    chat._FIX_PROMPT_MAX_CHARS, len(fix_prompt),
+                    chat_stream.FIX_PROMPT_MAX_CHARS, len(fix_prompt),
                 )
-                fix_prompt = fix_prompt[:chat._FIX_PROMPT_MAX_CHARS]
+                fix_prompt = fix_prompt[:chat_stream.FIX_PROMPT_MAX_CHARS]
 
             # A check authoring reply the model wrote only in its card (the
             # welcome often is): the card is the reply, so its words stand in
@@ -1565,7 +1563,7 @@ async def stream_turn(
                     yield _emit_event({
                         "type": "tool_call",
                         "tool": "match_rule",
-                        "activeForm": chat._WRITING_LABELS["apply"],
+                        "activeForm": chat_stream.WRITING_LABELS["apply"],
                     })
                     rewritten = await _rewrite_reply(
                         agent, stamped_messages, message, _picked_rule_note(picked),
@@ -1602,7 +1600,7 @@ async def stream_turn(
                 yield _emit_event({
                     "type": "tool_call",
                     "tool": LIST_CHECKS,
-                    "activeForm": chat._active_form(LIST_CHECKS),
+                    "activeForm": chat_stream.active_form(LIST_CHECKS),
                 })
                 existing = await find_existing_check(
                     confirmation, messages, backstage_token=backstage_token,
@@ -1766,5 +1764,5 @@ async def stream_turn(
                 ):
                     yield event
                 return
-            async for err_event in chat._handle_stream_error(e, stamped_messages, scope):
+            async for err_event in chat_stream.handle_stream_error(e, stamped_messages, scope):
                 yield err_event

@@ -90,5 +90,5 @@ class CheckAuthoringResponse(ChatResponse):
     card: ReplyCard | None = None
 
 
-# The names the final answer can arrive under (see orchestrator._yield_chunks).
+# The names the final answer can arrive under (see chat_stream.yield_chunks).
 RESPONSE_NAMES = frozenset({"ChatResponse", "CheckAuthoringResponse"})

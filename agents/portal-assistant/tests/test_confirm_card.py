@@ -9,7 +9,14 @@ import uuid
 import pytest
 from langchain_core.messages import ToolMessage
 
-from src.agent import check_authoring, confirm_card, orchestrator, pending_actions
+from src.agent import (
+    builder,
+    chat_stream,
+    check_authoring,
+    confirm_card,
+    orchestrator,
+    pending_actions,
+)
 from src.agent.confirm_card import (
     build_confirmation,
     check_to_test,
@@ -501,8 +508,8 @@ async def test_the_card_is_sent_before_done(monkeypatch):
         return
         yield
 
-    monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
+    monkeypatch.setattr(builder, "_build_agent", fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", fake_chunks)
 
     events = [
         json.loads(line)
@@ -625,7 +632,7 @@ async def test_a_save_request_skips_the_model(monkeypatch):
     async def must_not_build(*_args, **_kwargs):
         raise AssertionError("the model must not run for a plain save request")
 
-    monkeypatch.setattr(orchestrator, "_build_agent", must_not_build)
+    monkeypatch.setattr(builder, "_build_agent", must_not_build)
 
     events = [
         json.loads(line)
@@ -651,7 +658,7 @@ async def _save_turn(monkeypatch, messages):
         ran.append(True)
         raise RuntimeError("model asked")  # the turn ends in its error reply
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _model)
+    monkeypatch.setattr(builder, "_build_agent", _model)
     events = [
         json.loads(line)
         async for line in orchestrator.stream_chat(
@@ -765,8 +772,8 @@ async def _chat_with_cards(monkeypatch, agent, first_reply, cards):
         built.append(message)
         return cards[len(built) - 1] if len(built) <= len(cards) else None
 
-    monkeypatch.setattr(orchestrator, "_build_agent", fake_build_agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", fake_chunks)
+    monkeypatch.setattr(builder, "_build_agent", fake_build_agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", fake_chunks)
     monkeypatch.setattr(check_authoring, "build_confirmation", fake_card)
     events = [
         json.loads(line)
@@ -1064,8 +1071,8 @@ async def _note_the_model_got(monkeypatch, messages):
         return
         yield  # makes this an async generator
 
-    monkeypatch.setattr(orchestrator, "_build_agent", _agent)
-    monkeypatch.setattr(orchestrator, "_yield_chunks", _chunks)
+    monkeypatch.setattr(builder, "_build_agent", _agent)
+    monkeypatch.setattr(chat_stream, "yield_chunks", _chunks)
     _ = [
         ev
         async for ev in orchestrator.stream_chat(
