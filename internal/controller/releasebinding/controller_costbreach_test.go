@@ -4,6 +4,7 @@
 package releasebinding
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -31,21 +32,34 @@ const costLimitSentinel = "cel expression cost limit exceeded"
 // apart, because a forEach within the cap renders successfully.
 const overForEachCap = 101
 
-// runawayTemplate is minimalTemplate with the hostile expression hidden in a
-// label, so rendering the resource trips the cost guard.
-var runawayTemplate = &runtime.RawExtension{
-	Raw: []byte(`{` +
-		`"apiVersion":"apps/v1",` +
-		`"kind":"Deployment",` +
-		`"metadata":{"name":"test-deployment","labels":{"runaway":"` + hostileExpr + `"}},` +
-		`"spec":{` +
-		`"selector":{"matchLabels":{"app":"test"}},` +
-		`"template":{` +
-		`"metadata":{"labels":{"app":"test"}},` +
-		`"spec":{"containers":[{"name":"app","image":"nginx:latest"}]}` +
-		`}}}`,
-	),
+// interruptibleExpr runs a comprehension long enough for the engine's periodic interrupt
+// check to see an expired deadline, and cheap enough to stay under the cost limit. A
+// render with no comprehension can finish before a 1ns deadline expires, because where
+// back-to-back clock reads return the same value (Windows), context.WithTimeout arms a
+// timer instead of returning an already-expired context.
+const interruptibleExpr = "n${size(lists.range(5000).map(i, i + 1))}"
+
+// labelledTemplate is minimalTemplate with expr placed in a label, so whatever
+// expr does happens while the resource renders.
+func labelledTemplate(expr string) *runtime.RawExtension {
+	return &runtime.RawExtension{
+		Raw: []byte(`{` +
+			`"apiVersion":"apps/v1",` +
+			`"kind":"Deployment",` +
+			`"metadata":{"name":"test-deployment","labels":{"probe":"` + expr + `"}},` +
+			`"spec":{` +
+			`"selector":{"matchLabels":{"app":"test"}},` +
+			`"template":{` +
+			`"metadata":{"labels":{"app":"test"}},` +
+			`"spec":{"containers":[{"name":"app","image":"nginx:latest"}]}` +
+			`}}}`,
+		),
+	}
 }
+
+// runawayTemplate hides the hostile expression in a label, so rendering the
+// resource trips the cost guard.
+var runawayTemplate = labelledTemplate(hostileExpr)
 
 // A CEL cost breach must be visible on the object, not only in the logs: these specs
 // pin that a breach surfaces as ReleaseSynced=False carrying the guard's message, and
@@ -173,15 +187,18 @@ var _ = Describe("ReleaseBinding controller — CEL cost breach", func() {
 	It("marks ReleaseSynced=False when the render deadline expires", func() {
 		createSupportingResources()
 		cr := crFixture("deadline-release", projectName, compName)
+		cr.Spec.ComponentType.Spec.Resources = []openchoreov1alpha1.ResourceTemplate{
+			{ID: "deployment", Template: labelledTemplate(interruptibleExpr)},
+		}
 		Expect(k8sClient.Create(ctx, cr)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, cr) })
 		Expect(k8sClient.Create(ctx,
 			rbFixture(rbName, projectName, compName, envName, cr.Name, true),
 		)).To(Succeed())
 
-		// A one-nanosecond deadline has expired before the first expression is evaluated,
-		// so the render aborts no matter how cheap the template is. The deadline lives on
-		// the pipeline, derived per call inside Render, so it is configured at
+		// The template runs interruptibleExpr, because a one-nanosecond deadline is not
+		// guaranteed to have expired before a cheap template finishes. The deadline lives
+		// on the pipeline, derived per call inside Render, so it is configured at
 		// construction rather than on the reconciler field.
 		r := testReconcilerWithPipeline()
 		r.Pipeline = componentpipeline.NewPipeline(componentpipeline.WithRenderTimeout(time.Nanosecond))
@@ -192,5 +209,6 @@ var _ = Describe("ReleaseBinding controller — CEL cost breach", func() {
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
+		Expect(cond.Message).To(ContainSubstring(context.DeadlineExceeded.Error()))
 	})
 })
