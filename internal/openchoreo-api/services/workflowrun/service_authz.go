@@ -186,12 +186,27 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunLogs(ctx context.Context, na
 	if err != nil {
 		return nil, err
 	}
+	hierarchy := constructHierarchyForAuthzCheck(namespaceName, wr.Labels)
+	authzCtx := authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}}
 	if err := s.authz.Check(ctx, services.CheckRequest{
 		Action:       authz.ActionViewWorkflowRun,
 		ResourceType: resourceTypeWorkflowRun,
 		ResourceID:   runName,
-		Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, wr.Labels),
-		Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}},
+		Hierarchy:    hierarchy,
+		Context:      authzCtx,
+	}); err != nil {
+		return nil, err
+	}
+	// The logs need logs:view on top of workflowrun:view, as the observer asks for the logs
+	// it serves. The check uses the same hierarchy as workflowrun:view: the component for a
+	// component build, and the namespace for any other run. The release line is passed so
+	// the audit record keeps it.
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewLogs,
+		ResourceType: resourceTypeWorkflowRun,
+		ResourceID:   runName,
+		Hierarchy:    hierarchy,
+		Context:      authzCtx,
 	}); err != nil {
 		return nil, err
 	}
