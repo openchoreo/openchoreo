@@ -19,7 +19,7 @@ from src.agent.rule_view import (
     value_words,
 )
 
-# The check from the 2026-11-12 live test: "make it 3".
+# The check from a live test: "make it 3".
 _SCOPE = {
     "case_type": "check_authoring",
     "check_id": "c1",
@@ -308,7 +308,7 @@ def test_the_understood_sentence_is_tidied(line, said):
 
 
 def test_a_condition_in_one_pair_of_backticks_is_read_too():
-    # 2026-11-25: the model wrote `githubVisibility in ["private","internal"]`
+    # The model wrote `githubVisibility in ["private","internal"]`
     # and the change showed as plain text instead of the card.
     scope = {
         **_SCOPE,
@@ -364,7 +364,7 @@ Reply with 1 or 2."""  # noqa: E501
 
 
 def test_a_choice_without_a_condition_the_other_adds_says_not_added():
-    # Live test 2026-11-26: option 1 read "removed" for githubCodeqlScanned,
+    # From a live test: option 1 read "removed" for githubCodeqlScanned,
     # a condition the rule never had; only option 2 adds it.
     scope = {
         **_SCOPE,

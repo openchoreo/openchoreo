@@ -417,7 +417,7 @@ def test_a_check_authoring_prompt_asks_for_the_reply_card():
         assert 'adds "Tell me something else" next to them, and only then' in prompt
         assert "End every card's `summary` with one short, friendly question" in prompt
         assert 'still uses the "No available fact measures …" wording' in prompt
-        # 2026-11-19: an area's facts end by asking for the rule; a
+        # An area's facts end by asking for the rule; a
         # requirement is drafted.
         assert "When the user asks to see all the facts for one area" in prompt
         assert (

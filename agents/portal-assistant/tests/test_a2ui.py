@@ -724,7 +724,7 @@ def test_a_fact_that_was_not_collected_says_so():
 
 
 def test_the_live_order_api_result_reads_in_plain_words():
-    # 2026-11-16: "test it on order-api" on the branch-protection check.
+    # "test it on order-api" on the branch-protection check.
     run = DryRun(
         status="not-applicable",
         entity_ref="component:default/order-api",
@@ -831,8 +831,7 @@ def test_the_save_card_after_a_test_shows_each_fact_with_a_mark():
     components = _components(save_card_surface(_EDIT_CONFIRMATION, {}, None, run))
 
     root = components["root"]
-    # The status apart from the heading, so the card can highlight it
-    # (2026-11-25).
+    # The status apart from the heading, so the card can highlight it.
     assert (root["resultTitle"], root["resultStatus"]) == ("Tested on order-api", "failed")
     lines = [components[i] for i in root["result"]]
     assert [(line["label"], line["value"], line["mark"], line.get("hint")) for line in lines] == [

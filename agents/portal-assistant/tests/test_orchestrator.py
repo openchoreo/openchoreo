@@ -562,7 +562,7 @@ def test_a_choice_that_wasnt_offered_picks_nothing():
     assert _phase(_TWO_CHOICES, three) == "propose"
 
 
-# The 2026-11-13 live test: after "No, keep it" the reply asked an open
+# From a live test: after "No, keep it" the reply asked an open
 # question, got Yes / No buttons, and the user's "yes" skipped to Step 2.
 _OPEN_QUESTION = (
     "**Current rule:** `githubBranchProtected` `equal` `true` AND "
@@ -955,7 +955,7 @@ _TWO_CHOICES = (
 
 
 async def test_two_choices_get_a_change_card_with_an_option_tile_each(monkeypatch):
-    # No "?" in the reply: the 2026-11-12 live test showed no buttons for it.
+    # No "?" in the reply, which once got no buttons.
     events, _built = await _turn(monkeypatch, _FIRST, _TWO_CHOICES)
 
     (event,) = _a2ui(events)
@@ -1405,7 +1405,7 @@ _MAKE_IT_2 = (
 
 
 async def test_no_keep_it_then_yes_as_in_the_live_test(monkeypatch):
-    # 2026-11-13: "make it 2" → change card → "No, keep it" (sends "no").
+    # "make it 2" → change card → "No, keep it" (sends "no").
     chat = [
         {"role": "user", "content": "make it 2"},
         {"role": "assistant", "content": _MAKE_IT_2},
@@ -1437,7 +1437,7 @@ async def test_no_keep_it_then_yes_as_in_the_live_test(monkeypatch):
 
 
 _BRANCH = "`githubBranchProtected` `equal` `true` AND "
-# The reply after "make it 5" → "no", 2026-11-13: option 4 also removes the
+# The reply after "make it 5" → "no": option 4 also removes the
 # branch protection, so the choices differ in two conditions.
 _UNCLEAR_CHOICES = (
     "**What I understood:** your earlier “no” rejected my two readings of “make it 5”. Please "
@@ -2063,7 +2063,7 @@ _EXAMPLE_SCOPE = {
 
 
 async def test_the_beginners_example_is_drafted_by_code_with_no_model_call(monkeypatch):
-    # 2026-11-24: the same check every time, so the model isn't asked.
+    # The same check every time, so the model isn't asked.
     seen = {}
 
     events, built = await _turn(
@@ -2229,7 +2229,7 @@ async def _picked_turn(monkeypatch, chat, scope, result=_FAILED_RUN, error=None)
 
 
 async def test_the_pickers_test_of_a_draft_runs_by_code_with_no_model_call(monkeypatch):
-    # 2026-11-24: the rule and the component are known; the model only ran the tool.
+    # The rule and the component are known; the model only ran the tool.
     chat = [
         {"role": "user", "content": "Repos must be private"},
         {"role": "assistant", "content": _PRIVATE_DRAFT},
@@ -2404,7 +2404,7 @@ class _NoReplyAfterTestAgent(_DryRunAgent):
 
 @pytest.mark.parametrize("fail", [True, False], ids=["the reply fails", "no reply comes"])
 async def test_a_test_result_is_still_a_card_when_the_reply_fails(monkeypatch, fail):
-    # 2026-11-25: a test that ran is never lost to an error or plain text.
+    # A test that ran is never lost to an error or plain text.
     agent = _NoReplyAfterTestAgent({
         "status": "failed", "passed": False, "summary": "…", "reasons": [],
         "conditions": _evaluated({"githubBranchProtected": True, "githubRequiredApprovingReviewCount": 1}),
@@ -2653,7 +2653,7 @@ async def test_writing_is_said_again_after_a_tool_in_between():
 
 
 async def test_a_test_step_names_its_component_once_the_model_says_which():
-    # 2026-11-25: the step starts before the arguments come, then names it.
+    # The step starts before the arguments come, then names it.
     args = json.dumps({"entityRef": "component:default/order-api", "check": {}})
 
     class _Agent:
@@ -2893,7 +2893,7 @@ _AREAS_CARD = {
 
 
 async def test_a_familiar_users_welcome_lists_only_the_areas(monkeypatch):
-    # 2026-11-25: area names only (no facts or descriptions), as a plain
+    # Area names only (no facts or descriptions), as a plain
     # answer with nothing to click, in fixed words, the question last.
     seen = {}
 
@@ -2971,7 +2971,7 @@ async def test_an_area_named_after_the_welcome_gets_its_facts(monkeypatch, said,
 
 
 async def test_a_beginners_welcome_is_fixed_words_with_no_model_call(monkeypatch):
-    # 2026-11-24: the prompt fixed nearly every word, and the model still
+    # The prompt fixed nearly every word, and the model still
     # changed some, so code sends the card at once.
     seen = {}
 
@@ -3499,7 +3499,7 @@ async def test_an_edit_keeps_every_condition_of_the_saved_rule(monkeypatch):
 
 
 def test_an_explanation_never_names_a_real_component():
-    # 2026-11-25: it named order-api as passing, while its test failed.
+    # The model once named order-api as passing, while its test failed.
     assert "never name a real component or service" in check_authoring._EXPLAIN_NOTE
     assert "one entity that passes" not in check_authoring._EXPLAIN_NOTE
 

@@ -435,7 +435,7 @@ def ask_card_surface(view: AskView, check_name: str | None) -> dict[str, Any]:
     plain words with an editor per number or yes/no condition, or the
     reply's options, plus a text box and a button that keeps the rule.
 
-    Every answer is sent as the next message, so _edit_phase still decides.
+    Every answer is sent as the next message, and _edit_phase decides what it does.
     A typed or edited answer goes through the surface's data model (A2UI
     two-way binding): the field writes the sentence to its path and its
     button's ``userMessage`` reads that path.
@@ -533,7 +533,7 @@ def reply_card_surface(
 
     The model never writes A2UI: it fills ``ReplyCard`` and code builds the
     components, in plain text and within limits. A choice or a typed answer
-    is only sent as the next message, so _edit_phase still decides what it
+    is only sent as the next message, and _edit_phase decides what it
     does. A fixed choice in ``fixed_actions`` is a decision button: its
     event is that action (see user_action).
     """

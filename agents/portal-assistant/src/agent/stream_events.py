@@ -134,7 +134,7 @@ class ConfirmationRequiredEvent(_StreamEventBase):
     applies_to: list[str] = []
     valid: bool
     problems: list[str] = []
-    # None (left off the wire) unless tested, so other cards are unchanged.
+    # None (left off the wire) unless tested, so other cards don't carry it.
     tested: bool | None = None
     test_skipped: bool | None = None
     example: bool | None = None

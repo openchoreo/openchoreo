@@ -11,7 +11,7 @@ editing that check instead and says why, and still offers to create a
 separate check: the user decides. Choosing that gets the draft's save card,
 unchanged (``card_for_separate_check``).
 
-Any failure means no lookup: the save card shows as before.
+Any failure means no lookup: the draft's save card shows.
 """
 
 from __future__ import annotations
@@ -187,7 +187,7 @@ async def find_existing_check(
             ),
             return_exceptions=True,
         )
-    except Exception as exc:  # noqa: BLE001 — no lookup; the save card shows as before
+    except Exception as exc:  # noqa: BLE001 — no lookup; the draft's save card shows
         logger.warning("No lookup of existing checks: %s", exc)
         return None
     found = [

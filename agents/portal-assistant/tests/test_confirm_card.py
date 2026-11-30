@@ -1139,7 +1139,7 @@ def _edit_reply(rule):
 
 
 async def test_an_edit_that_needs_another_retriever_gets_it(_backstage):
-    # Live test 2026-11-26: "Also require no open Code Scanning alerts" on a
+    # From a live test: "Also require no open Code Scanning alerts" on a
     # check with only the repository retriever: the AI wrote the right rule,
     # but the card validated and signed it with the saved retriever alone.
     rule = {"all": [*_SAVED_RULE["all"], _CODE_SCANNING]}

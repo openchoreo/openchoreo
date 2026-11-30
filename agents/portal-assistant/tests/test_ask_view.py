@@ -37,7 +37,7 @@ _SCOPE = {
     ],
 }
 
-# The replies from the 2026-11-13 live test, word for word.
+# Replies the model gave in a live test, word for word.
 _AFTER_NO = (
     "**Current rule:** `githubBranchProtected` `equal` `true` AND "
     "`githubRequiredApprovingReviewCount` `greaterThanInclusive` `3` — passes when the branch is "

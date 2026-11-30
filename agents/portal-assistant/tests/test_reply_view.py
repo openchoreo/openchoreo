@@ -32,7 +32,7 @@ _SCOPE = {
     ],
 }
 
-# The reply from the 2026-11-13 live test, word for word.
+# A reply the model gave in a live test, word for word.
 _README = (
     "No available fact measures whether a README file exists, so I can't build this check yet. "
     "The closest facts are `githubHasCodeowners` (whether a CODEOWNERS file exists) and "
@@ -59,7 +59,7 @@ def test_no_fact_reply_offers_the_close_facts_and_what_else_was_meant():
 
 
 def test_no_fact_ideas_are_words_to_read_with_a_question_and_no_box():
-    """2026-11-19: the checks to write instead are part of the reply, not
+    """The checks to write instead are part of the reply, not
     answers to click, and with nothing to click there is no "Tell me
     something else": the question asks the user to type."""
     reply = (
@@ -144,11 +144,11 @@ def test_which_value_reply():
         Pick("Must be private", "It must be private"),
         Pick("Must not be public", "It must not be public"),
     ]
-    assert view.chips_label is None  # no "Pick one" (2026-11-25)
+    assert view.chips_label is None  # no "Pick one"
 
 
 def test_which_value_with_one_value_has_no_pick_one():
-    """2026-11-25: no "Pick one" above the values, whatever their number."""
+    """No "Pick one" above the values, whatever their number."""
     reply = (
         "Did you mean it must be `private`, or something else? "
         "`githubVisibility` can be `public`, `private` or `internal`."
@@ -187,7 +187,7 @@ def test_a_no_fact_reply_with_nothing_to_pick_lacks_alternatives():
     assert not lacks_alternatives(bare, {"case_type": "check_authoring"})  # no facts at all
 
 
-# The reply the model gave twice on 2026-11-22: real facts, no backticks.
+# A reply the model gave twice: real facts, no backticks.
 _NO_BACKTICKS = (
     "No available fact measures whether a repository has a README, so I can't build this "
     "check yet. Checks you could write instead: githubHasCodeowners (the repo must have a "
