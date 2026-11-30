@@ -233,8 +233,12 @@ type ComponentTypeTrait struct {
 	// InstanceName uniquely identifies this trait instance.
 	// Must be unique across all embedded traits in the ComponentType
 	// and must not collide with any component-level trait instance names.
+	// It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+	// because traits use it in resource and volume names.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	InstanceName string `json:"instanceName"`
 
 	// Parameters contains trait parameter bindings.
@@ -271,8 +275,12 @@ type ClusterComponentTypeTrait struct {
 	// InstanceName uniquely identifies this trait instance.
 	// Must be unique across all embedded traits in the ClusterComponentType
 	// and must not collide with any component-level trait instance names.
+	// It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+	// because traits use it in resource and volume names.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	InstanceName string `json:"instanceName"`
 
 	// Parameters contains trait parameter bindings.
