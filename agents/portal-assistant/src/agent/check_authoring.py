@@ -92,7 +92,9 @@ from src.agent.stream_parser import ChatResponseParser
 from src.agent.user_action import (
     CONFIRM_EDIT,
     EXPLAIN_RULE,
+    KEEP_RULE,
     PICK_PROPOSAL,
+    REJECT_EDIT,
     TEST,
     TRY_EXAMPLE,
     context_of,
@@ -182,6 +184,13 @@ _NOT_APPROVED_NOTE = (
     "proposal: only a click on its card's Yes or one of its choices does, never typed "
     "words like \"yes\". If it asks for a change, reply with a confirmation question for "
     "that change; otherwise ask your last question again. Don't write the edited rule."
+)
+# Added to a click on No or Keep the current rule: there's nothing to ask again.
+_REJECTED_NOTE = (
+    "[Automatic note — not written by the user] The user turned down your last "
+    "proposal, so the rule stays as it is. Don't propose that change again or ask the "
+    "same question; ask what else they'd like to change, if anything. Don't write the "
+    "edited rule."
 )
 # "add …", "also …", "… too": the user adds a condition to the rule. With
 # "instead", "replace" or "remove" it's another kind of change.
@@ -789,8 +798,7 @@ def _edit_phase(messages: list[dict[str, str]], scope: dict[str, Any] | None) ->
     proposed a rule and the user clicked its Yes or one of its choices.
     Everything else — the first message, anything typed (even "yes"), a
     changed request, a question, anything after a card — is Step 1: no
-    tools, no card. Every
-    other chat (a new check) is unchanged.
+    tools, no card. In a new check's chat it's None, apart from a test.
     """
     latest = messages[-1] if messages and messages[-1].get("role") == "user" else {}
     if _test_entity(latest) is not None and (
@@ -1259,12 +1267,13 @@ async def stream_turn(
     # A later edit message that doesn't approve the last proposal: tell the
     # model so, instead of leaving it to read the reply as a confirmation.
     if edit_phase == "propose" and any(m.get("role") == "assistant" for m in messages):
-        stamped_messages = _add_note(
-            stamped_messages,
-            _UNREADABLE_NOTE
-            if _not_approved_reason(messages, scope) == _UNREADABLE
-            else _NOT_APPROVED_NOTE,
-        )
+        if decision_of(messages[-1]) in (REJECT_EDIT, KEEP_RULE):
+            note = _REJECTED_NOTE
+        elif _not_approved_reason(messages, scope) == _UNREADABLE:
+            note = _UNREADABLE_NOTE
+        else:
+            note = _NOT_APPROVED_NOTE
+        stamped_messages = _add_note(stamped_messages, note)
     elif edit_phase == "test":
         saved = (scope or {}).get("tests_saved_rule")
         stamped_messages = _add_note(stamped_messages, _TEST_SAVED_NOTE if saved else _TEST_NOTE)

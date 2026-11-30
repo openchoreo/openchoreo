@@ -31,6 +31,7 @@ from src.clients.mcp import BackstageToolError
 from tests.clicks import (
     click_choice,
     click_example,
+    click_keep,
     click_no,
     click_skip_test,
     click_test,
@@ -636,6 +637,23 @@ async def test_a_changed_value_gets_no_tools_no_card_and_the_note(monkeypatch):
     assert not _has_card(events)
     assert len(agent.calls) == 1  # the rule reply was rewritten as a question
     assert "70" in _done_message(events) and "```" not in _done_message(events)
+
+
+@pytest.mark.parametrize("click", [click_no(), click_keep()], ids=["no", "keep"])
+async def test_turning_a_change_down_gets_its_own_note(monkeypatch, click):
+    # Not "ask again": the rule stays, and the model asks what else to change.
+    seen = {}
+
+    await _turn(
+        monkeypatch,
+        [*_FIRST, {"role": "assistant", "content": _STEP1}, click],
+        "Okay, the rule stays as it is. What else would you like to change?",
+        seen=seen,
+    )
+
+    assert seen["edit_phase"] == "propose"
+    assert seen["messages"][-1]["content"].endswith(check_authoring._REJECTED_NOTE)
+    assert check_authoring._NOT_APPROVED_NOTE not in seen["messages"][-1]["content"]
 
 
 async def test_the_first_message_gets_no_note(monkeypatch):

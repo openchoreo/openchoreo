@@ -8,6 +8,7 @@ flow; a typed message is a new request for the model."""
 from typing import Any
 
 from src.agent import a2ui
+from src.agent.ask_view import KEEP_MESSAGE
 from src.agent.check_authoring import _CHOICE_LINE_RE
 from src.agent.rule_view import proposed_conditions
 
@@ -35,6 +36,11 @@ def click_choice(step1: str, number: int) -> dict[str, Any]:
 
 def click_no() -> dict[str, Any]:
     return _message("no", "reject_edit")
+
+
+def click_keep() -> dict[str, Any]:
+    """The question card's Keep the current rule."""
+    return _message(KEEP_MESSAGE, "keep_rule")
 
 
 def click_test(entity_ref: str) -> dict[str, Any]:
