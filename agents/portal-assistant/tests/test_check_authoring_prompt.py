@@ -277,6 +277,7 @@ def test_other_cases_keep_the_plain_read_only_rule():
     )
 
     assert "point them to the OpenChoreo UI or CLI" in prompt
+    assert "change they want.\n- **Tool-call budget.**" in prompt
     assert "Tech Insights checks are the exception" not in prompt
     assert "**Saving:**" not in prompt
 
