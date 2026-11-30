@@ -29,11 +29,13 @@ import (
 const (
 	sampleResourceUID = "c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f"
 	// otherProject is a project that does not own the Resource orders-db.
-	otherProject = "payments"
+	otherProject    = "payments"
+	otherProjectUID = "d4e5f6a7-b8c9-4d0e-9f1a-3b4c5d6e7f80"
 )
 
-// newResourceScopeResolver resolves the project orders, its Resource orders-db and the
-// environment development in the namespace acme. Anything else is not found.
+// newResourceScopeResolver resolves the projects orders and payments, the Resource orders-db
+// that orders owns, the Resource blank-owner-db whose owner is whitespace, and the environment
+// development, in the namespace acme. Anything else is not found.
 func newResourceScopeResolver(t *testing.T) *ResourceUIDResolver {
 	t.Helper()
 	tokens := newAlwaysOKTokenServer(t)
@@ -43,8 +45,12 @@ func newResourceScopeResolver(t *testing.T) *ResourceUIDResolver {
 		switch r.URL.Path {
 		case "/api/v1/namespaces/acme/projects/orders":
 			_, _ = fmt.Fprintf(w, `{"metadata":{"uid":%q}}`, sampleProjectUID)
+		case "/api/v1/namespaces/acme/projects/" + otherProject:
+			_, _ = fmt.Fprintf(w, `{"metadata":{"uid":%q}}`, otherProjectUID)
 		case "/api/v1/namespaces/acme/resources/orders-db":
 			_, _ = fmt.Fprintf(w, `{"metadata":{"uid":%q},"spec":{"owner":{"projectName":"orders"}}}`, sampleResourceUID)
+		case "/api/v1/namespaces/acme/resources/blank-owner-db":
+			_, _ = fmt.Fprintf(w, `{"metadata":{"uid":%q},"spec":{"owner":{"projectName":"   "}}}`, sampleResourceUID)
 		case "/api/v1/namespaces/acme/environments/development":
 			_, _ = fmt.Fprintf(w, `{"metadata":{"uid":%q}}`, sampleEnvironmentUID)
 		default:
@@ -53,6 +59,14 @@ func newResourceScopeResolver(t *testing.T) *ResourceUIDResolver {
 	}))
 	t.Cleanup(api.Close)
 	return newTestResolver(t, api, tokens, nil)
+}
+
+// requireResourceNotFound asserts that the Resource, not its project, was not found.
+func requireResourceNotFound(t *testing.T, err error) {
+	t.Helper()
+	var notFound *NotFoundError
+	require.ErrorAs(t, err, &notFound)
+	assert.Equal(t, "resource", notFound.Kind)
 }
 
 func ordersDBScope() *types.ResourceSearchScope {
@@ -80,8 +94,8 @@ func TestResolveResourceScope(t *testing.T) {
 		scope := ordersDBScope()
 		scope.Project = otherProject
 		_, err := resolveResourceScope(context.Background(), resolver, scope)
-		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrResourceNotFound), "got %v", err)
+		require.ErrorIs(t, err, ErrResourceNotFound)
+		requireResourceNotFound(t, err)
 	})
 
 	t.Run("resource that does not exist", func(t *testing.T) {
@@ -112,6 +126,10 @@ func TestGetResourceUIDRejectsAResourceOfAnotherProject(t *testing.T) {
 	uid, err := resolver.GetResourceUID(context.Background(), "acme", "orders", "")
 	require.NoError(t, err)
 	assert.Empty(t, uid)
+
+	// A whitespace-only owner is not "no owner": it must not match every project.
+	_, err = resolver.GetResourceUID(context.Background(), "acme", "orders", "blank-owner-db")
+	requireResourceNotFound(t, err)
 }
 
 func TestResourceScopeHTTPError(t *testing.T) {
@@ -246,6 +264,7 @@ func TestLogsService_ResourceScopeErrors(t *testing.T) {
 		_, err := newResourceLogsService(t, adapter).QueryLogs(context.Background(), req)
 		require.ErrorIs(t, err, ErrResourceNotFound)
 		require.ErrorIs(t, err, ErrLogsResolveSearchScope)
+		requireResourceNotFound(t, err)
 		assert.Empty(t, adapter.lastResource.ResourceID, "the adapter must not be queried")
 	})
 
@@ -555,6 +574,7 @@ func TestMetricsAdapter_ResourceScopeErrors(t *testing.T) {
 		_, err := adapter.QueryMetrics(context.Background(), req)
 		require.ErrorIs(t, err, ErrResourceNotFound)
 		require.ErrorIs(t, err, ErrMetricsResolveSearchScope)
+		requireResourceNotFound(t, err)
 	})
 }
 

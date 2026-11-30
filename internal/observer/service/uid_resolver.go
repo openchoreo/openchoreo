@@ -211,7 +211,9 @@ func (r *ResourceUIDResolver) GetResourceUID(
 		)
 	}
 
-	if owner := strings.TrimSpace(res.ownerProject); owner != "" &&
+	// Compared as stored: the schema accepts a whitespace-only owner, which trimming would
+	// turn into "no owner" and so into a match for every project.
+	if owner := res.ownerProject; owner != "" &&
 		projectName != "" && owner != projectName {
 		return "", fmt.Errorf(
 			"%w: resource %q in namespace %q belongs to project %q, not %q",
