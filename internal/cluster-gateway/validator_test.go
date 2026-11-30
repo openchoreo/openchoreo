@@ -154,6 +154,8 @@ func TestValidateRequest_AllowedSensitivePaths(t *testing.T) {
 		{"namespaced service account get", http.MethodGet, "/api/v1/namespaces/dp-default/serviceaccounts/app"},
 		{"service account token", http.MethodPost, "/api/v1/namespaces/dp-default/serviceaccounts/app/token"},
 		{"namespace named secrets", http.MethodGet, "/api/v1/namespaces/secrets/pods"},
+		{"api group discovery", http.MethodGet, "/api/v1"},
+		{"bare watch prefix", http.MethodGet, "/api/v1/watch"},
 		{"kube-system namespace object", http.MethodGet, "/api/v1/namespaces/kube-system"},
 		{"kube-system configmaps", http.MethodGet, "/api/v1/namespaces/kube-system/configmaps"},
 		{"external secrets CRD", http.MethodGet, "/apis/external-secrets.io/v1/externalsecrets"},
