@@ -60,6 +60,10 @@ func (h *Handler) QueryLogs(
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1LogsReleaseLineNotSupported, err.Error()), nil
 		}
+		if errors.Is(err, service.ErrResourceScopeNotSupported) {
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1LogsResourceScopeNotSupported, err.Error()), nil
+		}
 		h.logger.Error("Failed to query logs", "error", err)
 		errorCode := types.ErrorCodeV1LogsInternalGeneric
 		switch {

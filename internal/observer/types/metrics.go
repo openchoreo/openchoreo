@@ -3,7 +3,11 @@
 
 package types
 
-import "time"
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+)
 
 // MetricsQueryRequest represents the request body for POST /api/v1/metrics/query
 // Matches OpenAPI MetricsQueryRequest schema
@@ -22,6 +26,52 @@ type MetricsQueryRequest struct {
 	// Uses ComponentSearchScope directly (not the SearchScope union) because metrics
 	// queries do not support workflow scope. Required — matches the OpenAPI spec.
 	SearchScope ComponentSearchScope `json:"searchScope"`
+	// ResourceScope is set in place of SearchScope when searchScope names a Resource.
+	ResourceScope *ResourceSearchScope `json:"-"`
+}
+
+// metricsQueryRequestFields has the fields of MetricsQueryRequest without its JSON methods.
+type metricsQueryRequestFields MetricsQueryRequest
+
+// UnmarshalJSON reads searchScope as a ResourceSearchScope when it names a resource, and as a
+// ComponentSearchScope otherwise.
+func (r *MetricsQueryRequest) UnmarshalJSON(data []byte) error {
+	var aux struct {
+		metricsQueryRequestFields
+		SearchScope json.RawMessage `json:"searchScope"`
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*r = MetricsQueryRequest(aux.metricsQueryRequestFields)
+	if len(aux.SearchScope) == 0 || string(aux.SearchScope) == "null" {
+		return nil
+	}
+
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(aux.SearchScope, &raw); err != nil {
+		return fmt.Errorf("failed to parse searchScope: %w", err)
+	}
+	resource, err := decodeResourceScope(aux.SearchScope, raw)
+	if err != nil {
+		return err
+	}
+	if resource != nil {
+		r.ResourceScope = resource
+		return nil
+	}
+	return json.Unmarshal(aux.SearchScope, &r.SearchScope)
+}
+
+// MarshalJSON writes ResourceScope as searchScope when it is set.
+func (r MetricsQueryRequest) MarshalJSON() ([]byte, error) {
+	if r.ResourceScope == nil {
+		return json.Marshal(metricsQueryRequestFields(r))
+	}
+	return json.Marshal(struct {
+		metricsQueryRequestFields
+		SearchScope *ResourceSearchScope `json:"searchScope"`
+	}{metricsQueryRequestFields(r), r.ResourceScope})
 }
 
 // Metric type constants

@@ -52,8 +52,39 @@ func ComponentScopeAuthz(namespace, project, component string) (ResourceType, st
 	}
 }
 
+// ResourceScopeAuthz determines the authorization resource type, name, and hierarchy
+// of a resource search scope, which always names one Resource.
+func ResourceScopeAuthz(scope *types.ResourceSearchScope) (ResourceType, string, authzcore.ResourceHierarchy) {
+	return ResourceTypeResource, scope.Resource, authzcore.ResourceHierarchy{
+		Namespace: scope.Namespace,
+		Project:   scope.Project,
+		Resource:  scope.Resource,
+	}
+}
+
+// SearchScopeAuthzContext returns the ABAC attributes of a search scope: the environment of a
+// component or resource scope. Workflow scopes carry no environment.
+// TODO: currently the obs API is not equipped to provide cluster level environments,
+// once that is done update false to proper isClusterScoped value.
+func SearchScopeAuthzContext(scope *types.SearchScope) authzcore.Context {
+	var namespace, environment string
+	switch {
+	case scope == nil:
+		return authzcore.Context{}
+	case scope.Component != nil:
+		namespace, environment = scope.Component.Namespace, scope.Component.Environment
+	case scope.Resource != nil:
+		namespace, environment = scope.Resource.Namespace, scope.Resource.Environment
+	default:
+		return authzcore.Context{}
+	}
+	return authzcore.Context{Resource: authzcore.ResourceAttribute{
+		Environment: FormatDualScopedResourceName(namespace, environment, false),
+	}}
+}
+
 // searchScopeAuthz determines the authorization resource type, name, and hierarchy
-// from a component/workflow search scope union, shared by logs and events queries.
+// from a component/resource/workflow search scope union, shared by logs and events queries.
 func searchScopeAuthz(scope *types.SearchScope) (ResourceType, string, authzcore.ResourceHierarchy, error) {
 	if scope == nil {
 		return "", "", authzcore.ResourceHierarchy{}, fmt.Errorf("search scope is required")
@@ -61,6 +92,10 @@ func searchScopeAuthz(scope *types.SearchScope) (ResourceType, string, authzcore
 	if scope.Component != nil {
 		c := scope.Component
 		rt, rn, h := ComponentScopeAuthz(c.Namespace, c.Project, c.Component)
+		return rt, rn, h, nil
+	}
+	if scope.Resource != nil {
+		rt, rn, h := ResourceScopeAuthz(scope.Resource)
 		return rt, rn, h, nil
 	}
 	if scope.Workflow != nil {

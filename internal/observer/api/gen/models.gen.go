@@ -1348,6 +1348,12 @@ type EventEntry struct {
 
 		// ProjectUid The OpenChoreo project UID the event is associated with
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenChoreo Resource name the event is associated with. Present for resource-scoped queries.
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenChoreo Resource UID the event is associated with. Present for resource-scoped queries.
+		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
 	// Reason The short, machine-readable reason for the event (e.g. SawCompletedJob)
@@ -1524,7 +1530,7 @@ type IncidentsQueryResponse struct {
 	Total *int `json:"total,omitempty"`
 }
 
-// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component queries populate both; workflow queries currently populate neither.
+// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component and resource queries populate both; workflow queries currently populate neither.
 type LogEntry struct {
 	// Level The log level
 	Level *string `json:"level,omitempty"`
@@ -1576,6 +1582,12 @@ type LogEntryMetadata struct {
 
 	// ReleaseLineUid The UID of the component's release line that generated the log. Absent for its main line.
 	ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
+
+	// ResourceName The OpenChoreo Resource name that generated the log. Present for resource-scoped queries.
+	ResourceName *string `json:"resourceName,omitempty"`
+
+	// ResourceUid The OpenChoreo Resource UID that generated the log. Present for resource-scoped queries.
+	ResourceUid *string `json:"resourceUid,omitempty"`
 }
 
 // LogsQueryRequest defines model for LogsQueryRequest.
@@ -1625,8 +1637,10 @@ type MetricsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Metric The type of query to execute
-	Metric      MetricsQueryRequestMetric `json:"metric"`
-	SearchScope ComponentSearchScope      `json:"searchScope"`
+	Metric MetricsQueryRequestMetric `json:"metric"`
+
+	// SearchScope A resource scope accepts only metric resource.
+	SearchScope MetricsQueryRequest_SearchScope `json:"searchScope"`
 
 	// StartTime The start time of the query
 	StartTime time.Time `json:"startTime"`
@@ -1637,6 +1651,11 @@ type MetricsQueryRequest struct {
 
 // MetricsQueryRequestMetric The type of query to execute
 type MetricsQueryRequestMetric string
+
+// MetricsQueryRequest_SearchScope A resource scope accepts only metric resource.
+type MetricsQueryRequest_SearchScope struct {
+	union json.RawMessage
+}
 
 // MetricsQueryResponse defines model for MetricsQueryResponse.
 type MetricsQueryResponse struct {
@@ -1854,6 +1873,14 @@ type ResourceProfile struct {
 	MemoryCost    float32 `json:"memoryCost"`
 	MemoryLimit   string  `json:"memoryLimit"`
 	MemoryRequest string  `json:"memoryRequest"`
+}
+
+// ResourceSearchScope defines model for ResourceSearchScope.
+type ResourceSearchScope struct {
+	Environment string `json:"environment"`
+	Namespace   string `json:"namespace"`
+	Project     string `json:"project"`
+	Resource    string `json:"resource"`
 }
 
 // RuntimeTopologyEdge An observed traffic flow from a source node to a target node.
@@ -2473,6 +2500,32 @@ func (t *EventsQueryRequest_SearchScope) MergeWorkflowSearchScope(v WorkflowSear
 	return err
 }
 
+// AsResourceSearchScope returns the union data inside the EventsQueryRequest_SearchScope as a ResourceSearchScope
+func (t EventsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the EventsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *EventsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the EventsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *EventsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t EventsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -2535,12 +2588,100 @@ func (t *LogsQueryRequest_SearchScope) MergeWorkflowSearchScope(v WorkflowSearch
 	return err
 }
 
+// AsResourceSearchScope returns the union data inside the LogsQueryRequest_SearchScope as a ResourceSearchScope
+func (t LogsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the LogsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *LogsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the LogsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *LogsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t LogsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
 func (t *LogsQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsComponentSearchScope returns the union data inside the MetricsQueryRequest_SearchScope as a ComponentSearchScope
+func (t MetricsQueryRequest_SearchScope) AsComponentSearchScope() (ComponentSearchScope, error) {
+	var body ComponentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComponentSearchScope overwrites any union data inside the MetricsQueryRequest_SearchScope as the provided ComponentSearchScope
+func (t *MetricsQueryRequest_SearchScope) FromComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComponentSearchScope performs a merge with any union data inside the MetricsQueryRequest_SearchScope, using the provided ComponentSearchScope
+func (t *MetricsQueryRequest_SearchScope) MergeComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsResourceSearchScope returns the union data inside the MetricsQueryRequest_SearchScope as a ResourceSearchScope
+func (t MetricsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the MetricsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *MetricsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the MetricsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *MetricsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t MetricsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *MetricsQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
