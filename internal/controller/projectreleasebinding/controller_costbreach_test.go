@@ -4,6 +4,7 @@
 package projectreleasebinding
 
 import (
+	"context"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -28,6 +29,13 @@ const hostileExpr = "${size(lists.range(2000).map(x, lists.range(2000).map(y, x 
 // limit they actually trip.
 const costLimitSentinel = "cel expression cost limit exceeded"
 
+// interruptibleExpr runs a comprehension long enough for the engine's periodic interrupt
+// check to see an expired deadline, and cheap enough to stay under the cost limit. A
+// render with no comprehension can finish before a 1ns deadline expires, because where
+// back-to-back clock reads return the same value (Windows), context.WithTimeout arms a
+// timer instead of returning an already-expired context.
+const interruptibleExpr = "n${size(lists.range(5000).map(i, i + 1))}"
+
 // A CEL cost breach must be visible on the object rather than only in the logs:
 // these specs pin that a breach surfaces as Synced=False carrying the cost message,
 // with no error returned, and that a cheap snapshot recovers on the next reconcile.
@@ -43,17 +51,17 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 	})
 
 	// namespaceTemplate renders the cell Namespace the project pipeline
-	// mandates. The runaway variant hides the hostile expression in a label so
-	// the breach happens inside Render.
-	namespaceTemplate := func(runaway bool) *runtime.RawExtension {
+	// mandates. A non-empty labelExpr is placed in a label, so whatever it does
+	// happens inside Render.
+	namespaceTemplate := func(labelExpr string) *runtime.RawExtension {
 		body := `{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"${metadata.namespace}"`
-		if runaway {
-			body += `,"labels":{"runaway":"` + hostileExpr + `"}`
+		if labelExpr != "" {
+			body += `,"labels":{"probe":"` + labelExpr + `"}`
 		}
 		return &runtime.RawExtension{Raw: []byte(body + `}}`)}
 	}
 
-	createRelease := func(name string, runaway bool) {
+	createRelease := func(name, labelExpr string) {
 		release := &openchoreov1alpha1.ProjectRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
 			Spec: openchoreov1alpha1.ProjectReleaseSpec{
@@ -63,7 +71,7 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 					Name: "default",
 					Spec: openchoreov1alpha1.ProjectTypeSpec{
 						Resources: []openchoreov1alpha1.ResourceTemplate{
-							{ID: "cell-namespace", Template: namespaceTemplate(runaway)},
+							{ID: "cell-namespace", Template: namespaceTemplate(labelExpr)},
 						},
 					},
 				},
@@ -143,7 +151,7 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 
 	It("marks Synced=False with the cost message when rendering breaches the cost guard", func() {
 		envName := makeSupportingResources("cost-render")
-		createRelease("cost-render-release", true)
+		createRelease("cost-render-release", hostileExpr)
 		binding := makeBinding("cost-render-binding", "cost-render-release", envName)
 
 		_, updated := reconcileBinding(binding)
@@ -163,7 +171,7 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 		reconciler.Pipeline = projectpipeline.NewPipeline(projectpipeline.WithRenderTimeout(time.Nanosecond))
 
 		envName := makeSupportingResources("deadline-render")
-		createRelease("deadline-render-release", false)
+		createRelease("deadline-render-release", interruptibleExpr)
 		binding := makeBinding("deadline-render-binding", "deadline-render-release", envName)
 
 		_, updated := reconcileBinding(binding)
@@ -172,14 +180,15 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
+		Expect(cond.Message).To(ContainSubstring(context.DeadlineExceeded.Error()))
 	})
 
 	// Recovery: a ProjectRelease is immutable, so the fix is to re-pin the
 	// binding at a cheap snapshot, which re-enqueues it through the normal watch.
 	It("recovers on the next reconcile once the binding is re-pinned to a cheap snapshot", func() {
 		envName := makeSupportingResources("cost-recovery")
-		createRelease("cost-recovery-bad", true)
-		createRelease("cost-recovery-good", false)
+		createRelease("cost-recovery-bad", hostileExpr)
+		createRelease("cost-recovery-good", "")
 		binding := makeBinding("cost-recovery-binding", "cost-recovery-bad", envName)
 
 		_, breached := reconcileBinding(binding)
