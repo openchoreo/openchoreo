@@ -36,12 +36,6 @@ import (
 
 const ownershipConflictMarker = "RenderedRelease exists but is not owned by this binding"
 
-// dependencyNotFoundRequeue is how soon a binding blocked on a missing dependency
-// checks again. The ResourceRelease, Environment and data plane watches usually
-// wake it sooner, but a mapper that fails to list drops the event, and the
-// Resource and Project are not watched at all, so poll as a backstop.
-const dependencyNotFoundRequeue = time.Minute
-
 // Reconciler reconciles a ResourceReleaseBinding object.
 type Reconciler struct {
 	client.Client
@@ -133,7 +127,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		if apierrors.IsNotFound(err) {
 			markSyncedFalse(binding, ReasonResourceReleaseNotFound,
 				fmt.Sprintf("ResourceRelease %q not found", binding.Spec.ResourceRelease))
-			return ctrl.Result{RequeueAfter: dependencyNotFoundRequeue}, nil
+			return ctrl.Result{}, nil
 		}
 		logger.Error(err, "Failed to get ResourceRelease", "resourceRelease", binding.Spec.ResourceRelease)
 		return ctrl.Result{}, err
@@ -152,7 +146,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		if apierrors.IsNotFound(err) {
 			markSyncedFalse(binding, ReasonEnvironmentNotFound,
 				fmt.Sprintf("Environment %q not found", binding.Spec.Environment))
-			return ctrl.Result{RequeueAfter: dependencyNotFoundRequeue}, nil
+			return ctrl.Result{}, nil
 		}
 		logger.Error(err, "Failed to get Environment", "environment", binding.Spec.Environment)
 		return ctrl.Result{}, err
@@ -163,7 +157,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		if apierrors.IsNotFound(err) {
 			markSyncedFalse(binding, ReasonDataPlaneNotFound,
 				fmt.Sprintf("DataPlane not found for environment %q", environment.Name))
-			return ctrl.Result{RequeueAfter: dependencyNotFoundRequeue}, nil
+			return ctrl.Result{}, nil
 		}
 		logger.Error(err, "Failed to resolve DataPlane", "environment", environment.Name)
 		return ctrl.Result{}, err
@@ -181,7 +175,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		if apierrors.IsNotFound(err) {
 			markSyncedFalse(binding, ReasonResourceNotFound,
 				fmt.Sprintf("Resource %q not found", binding.Spec.Owner.ResourceName))
-			return ctrl.Result{RequeueAfter: dependencyNotFoundRequeue}, nil
+			return ctrl.Result{}, nil
 		}
 		logger.Error(err, "Failed to get Resource", "resource", binding.Spec.Owner.ResourceName)
 		return ctrl.Result{}, err
@@ -195,7 +189,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		if apierrors.IsNotFound(err) {
 			markSyncedFalse(binding, ReasonProjectNotFound,
 				fmt.Sprintf("Project %q not found", binding.Spec.Owner.ProjectName))
-			return ctrl.Result{RequeueAfter: dependencyNotFoundRequeue}, nil
+			return ctrl.Result{}, nil
 		}
 		logger.Error(err, "Failed to get Project", "project", binding.Spec.Owner.ProjectName)
 		return ctrl.Result{}, err
@@ -488,9 +482,6 @@ func validateReleaseOwner(release *openchoreov1alpha1.ResourceRelease, binding *
 //     object lands, and re-renders when environment or data plane spec
 //     (gateway, secret store) changes. All three ignore updates that leave
 //     the spec unchanged (status, finalizers).
-//
-// Every *NotFound exit also requeues after dependencyNotFoundRequeue, as a
-// backstop for a dropped watch event and for the unwatched Resource and Project.
 //
 // (Cluster)ResourceType is intentionally not watched. Rendering reads from
 // the immutable ResourceRelease.spec.resourceType.spec snapshot, so live
