@@ -1372,7 +1372,9 @@ type EventsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Limit The maximum number of items to return
-	Limit       *int                           `json:"limit,omitempty"`
+	Limit *int `json:"limit,omitempty"`
+
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 	SearchScope EventsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
@@ -1382,7 +1384,7 @@ type EventsQueryRequest struct {
 	StartTime time.Time `json:"startTime"`
 }
 
-// EventsQueryRequest_SearchScope defines model for EventsQueryRequest.SearchScope.
+// EventsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type EventsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -1599,7 +1601,9 @@ type LogsQueryRequest struct {
 	Limit        *int                         `json:"limit,omitempty"`
 	LogLevels    *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
 	SearchPhrase *string                      `json:"searchPhrase,omitempty"`
-	SearchScope  LogsQueryRequest_SearchScope `json:"searchScope"`
+
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+	SearchScope LogsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
 	SortOrder *LogsQueryRequestSortOrder `json:"sortOrder,omitempty"`
@@ -1611,7 +1615,7 @@ type LogsQueryRequest struct {
 // LogsQueryRequestLogLevels defines model for LogsQueryRequest.LogLevels.
 type LogsQueryRequestLogLevels string
 
-// LogsQueryRequest_SearchScope defines model for LogsQueryRequest.SearchScope.
+// LogsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type LogsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
