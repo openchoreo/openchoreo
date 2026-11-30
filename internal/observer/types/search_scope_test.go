@@ -106,6 +106,26 @@ func TestMetricsQueryRequestRejectsMixedResourceScope(t *testing.T) {
 	assert.Contains(t, err.Error(), "cannot mix resource with component")
 }
 
+func TestSearchScopeDecodingRejectsMalformedJSON(t *testing.T) {
+	t.Run("search scope with a resource of the wrong type", func(t *testing.T) {
+		var scope SearchScope
+		err := json.Unmarshal([]byte(`{"namespace":"acme","resource":5}`), &scope)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "ResourceSearchScope")
+	})
+
+	for name, body := range map[string]string{
+		"metrics request of the wrong type":     `{"metric":5}`,
+		"metrics searchScope that isn't object": `{"metric":"resource","searchScope":"acme"}`,
+		"metrics resource of the wrong type":    `{"metric":"resource","searchScope":{"namespace":"acme","resource":5}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var req MetricsQueryRequest
+			require.Error(t, json.Unmarshal([]byte(body), &req))
+		})
+	}
+}
+
 func TestMetricsQueryRequestWithoutSearchScope(t *testing.T) {
 	var req MetricsQueryRequest
 	require.NoError(t, json.Unmarshal([]byte(`{"metric":"resource","searchScope":null}`), &req))

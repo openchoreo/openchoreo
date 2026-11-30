@@ -107,6 +107,23 @@ func TestResolveResourceScope(t *testing.T) {
 		assert.Equal(t, `resource "missing-db" not found`, notFound.Error())
 	})
 
+	t.Run("environment that does not exist", func(t *testing.T) {
+		scope := ordersDBScope()
+		scope.Environment = "staging"
+		_, err := resolveResourceScope(context.Background(), resolver, scope)
+		var notFound *NotFoundError
+		require.ErrorAs(t, err, &notFound)
+		assert.Equal(t, "environment", notFound.Kind)
+	})
+
+	t.Run("scope without an environment", func(t *testing.T) {
+		// An empty UID would widen the adapter query beyond the Resource's environment.
+		scope := ordersDBScope()
+		scope.Environment = ""
+		_, err := resolveResourceScope(context.Background(), resolver, scope)
+		require.ErrorContains(t, err, "requires project, resource and environment")
+	})
+
 	t.Run("nil resolver", func(t *testing.T) {
 		_, err := resolveResourceScope(context.Background(), nil, ordersDBScope())
 		require.Error(t, err)
@@ -347,6 +364,20 @@ func TestEventsService_ResourceScopeNotSupported(t *testing.T) {
 	assert.False(t, adapter.componentCalled)
 }
 
+func TestEventsService_ResourceScopeErrors(t *testing.T) {
+	t.Run("adapter failure", func(t *testing.T) {
+		adapter := &fakeResourceEventsAdapter{resourceErr: errors.New("boom")}
+		_, err := newResourceEventsService(t, adapter).QueryEvents(context.Background(), resourceEventsRequest())
+		require.ErrorIs(t, err, ErrEventsRetrieval)
+	})
+
+	t.Run("adapter returns nil", func(t *testing.T) {
+		adapter := &fakeResourceEventsAdapter{}
+		_, err := newResourceEventsService(t, adapter).QueryEvents(context.Background(), resourceEventsRequest())
+		require.ErrorIs(t, err, ErrEventsRetrieval)
+	})
+}
+
 const sampleResourceLogsResponse = `{
   "logs": [
     {
@@ -495,6 +526,63 @@ func TestLogsAdapter_GetResourceEvents(t *testing.T) {
 	assert.Equal(t, "FailedCreate", result.Events[0].Reason)
 }
 
+func TestLogsAdapter_GetResourceEventsLimitAndSortOrder(t *testing.T) {
+	var gotBody map[string]any
+	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusOK,
+		`{"events":[],"total":0}`, &gotBody)
+	adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
+	require.NoError(t, err)
+
+	result, err := adapter.GetResourceEvents(context.Background(), observability.ResourceEventsParams{
+		ResourceID: sampleResourceUID,
+		Limit:      20,
+		SortOrder:  "desc",
+	})
+	require.NoError(t, err)
+	assert.EqualValues(t, 20, gotBody["limit"])
+	assert.Equal(t, "desc", gotBody["sortOrder"])
+	assert.Empty(t, result.Events)
+	assert.Zero(t, result.Took, "a response without tookMs reports zero")
+}
+
+// closedServerURL returns the URL of a server that no longer accepts connections.
+func closedServerURL(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+	return server.URL
+}
+
+func TestLogsAdapter_ResourceQueryFailures(t *testing.T) {
+	logsParams := observability.ResourceLogsParams{ResourceID: sampleResourceUID}
+	eventsParams := observability.ResourceEventsParams{ResourceID: sampleResourceUID}
+
+	t.Run("adapter unreachable", func(t *testing.T) {
+		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: closedServerURL(t)})
+		require.NoError(t, err)
+		_, err = adapter.GetResourceLogs(context.Background(), logsParams)
+		require.ErrorContains(t, err, "query resource logs")
+		_, err = adapter.GetResourceEvents(context.Background(), eventsParams)
+		require.ErrorContains(t, err, "query resource events")
+	})
+
+	t.Run("undecodable logs response", func(t *testing.T) {
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-logs/query", http.StatusOK, `not json`, nil)
+		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
+		require.NoError(t, err)
+		_, err = adapter.GetResourceLogs(context.Background(), logsParams)
+		require.ErrorContains(t, err, "failed to decode")
+	})
+
+	t.Run("undecodable events response", func(t *testing.T) {
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusOK, `not json`, nil)
+		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
+		require.NoError(t, err)
+		_, err = adapter.GetResourceEvents(context.Background(), eventsParams)
+		require.ErrorContains(t, err, "failed to decode")
+	})
+}
+
 func TestLogsAdapter_GetResourceEventsNotImplemented(t *testing.T) {
 	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusNotImplemented, `{}`, nil)
 	adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
@@ -557,6 +645,19 @@ func TestMetricsAdapter_ResourceScopeErrors(t *testing.T) {
 		_, err := adapter.QueryMetrics(context.Background(), resourceMetricsRequest())
 		require.ErrorIs(t, err, ErrMetricsRetrieval)
 		assert.False(t, errors.Is(err, ErrResourceScopeNotSupported))
+	})
+
+	t.Run("adapter unreachable", func(t *testing.T) {
+		adapter := NewMetricsAdapter(closedServerURL(t), 5*time.Second, newResourceScopeResolver(t), discardLogger())
+		_, err := adapter.QueryMetrics(context.Background(), resourceMetricsRequest())
+		require.ErrorIs(t, err, ErrMetricsRetrieval)
+	})
+
+	t.Run("undecodable response", func(t *testing.T) {
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-metrics/query", http.StatusOK, `not json`, nil)
+		adapter := NewMetricsAdapter(server.URL, 5*time.Second, newResourceScopeResolver(t), discardLogger())
+		_, err := adapter.QueryMetrics(context.Background(), resourceMetricsRequest())
+		require.ErrorIs(t, err, ErrMetricsRetrieval)
 	})
 
 	t.Run("http metrics", func(t *testing.T) {
