@@ -138,7 +138,7 @@ func TestGetResourceUIDRejectsAResourceOfAnotherProject(t *testing.T) {
 	var notFound *NotFoundError
 	require.ErrorAs(t, err, &notFound)
 	assert.Equal(t, "resource", notFound.Kind)
-	assert.Equal(t, `resource "orders-db" not found`, notFound.Error(), "the error must not name the owning project")
+	assert.Equal(t, `resource "orders-db" not found`, notFound.Error(), "the client-facing error must not name the owning project; the wrapped error keeps it for operator logs")
 
 	uid, err := resolver.GetResourceUID(context.Background(), "acme", "orders", "")
 	require.NoError(t, err)
