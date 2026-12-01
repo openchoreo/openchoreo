@@ -93,7 +93,7 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect; transitively required by controller-runtime v0.24.1 + k8s.io/* v0.36.x — not imported directly
+	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect; transitively required by controller-runtime v0.25.x + k8s.io/* v0.37.x — not imported directly
 )
 
 require (

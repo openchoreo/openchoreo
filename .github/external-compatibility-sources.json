@@ -201,20 +201,20 @@
       ]
     },
     {
-      "id": "kubernetes-1-36-eol",
-      "name": "Kubernetes 1.36 end-of-life",
+      "id": "kubernetes-1-37-eol",
+      "name": "Kubernetes 1.37 end-of-life",
       "type": "eol_api",
       "url": "https://endoflife.date/api/kubernetes.json",
       "severity": "medium",
       "owner": "platform",
-      "cycle": "1.36",
+      "cycle": "1.37",
       "warn_within_days": 180,
       "affected_files": [
         "config/crd/bases/*.yaml",
         "install/helm/**/templates/*.yaml",
         "install/helm/**/crds/*.yaml"
       ],
-      "action": "Plan Kubernetes target-version upgrade and run rendered manifest compatibility checks before the 1.36 support window closes."
+      "action": "Plan Kubernetes target-version upgrade and run rendered manifest compatibility checks before the 1.37 support window closes."
     },
     {
       "id": "kubernetes-deprecation-guide",
