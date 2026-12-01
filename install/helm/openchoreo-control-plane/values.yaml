@@ -1397,6 +1397,7 @@ openchoreoApi:
               system: true
               actions:
                 - "component:view"
+                - "resource:view"
                 - "project:view"
                 - "namespace:view"
                 - "environment:view"

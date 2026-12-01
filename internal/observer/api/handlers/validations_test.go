@@ -192,7 +192,7 @@ func TestValidateLogsQueryRequest(t *testing.T) {
 				StartTime: validStart, EndTime: validEnd,
 			},
 			wantErr:     true,
-			errContains: "cannot be both",
+			errContains: "only one of",
 		},
 		{
 			name: "neither component nor workflow scope",
@@ -201,7 +201,7 @@ func TestValidateLogsQueryRequest(t *testing.T) {
 				StartTime:   validStart, EndTime: validEnd,
 			},
 			wantErr:     true,
-			errContains: "must be either",
+			errContains: "searchScope must be a ComponentSearchScope",
 		},
 		{
 			name: "component scope missing namespace",
@@ -1112,7 +1112,7 @@ func TestValidateEventsQueryRequest(t *testing.T) {
 				EndTime:   end,
 			},
 			wantErr:     true,
-			errContains: "cannot be both",
+			errContains: "only one of",
 		},
 		{
 			name: "component without project but with component",

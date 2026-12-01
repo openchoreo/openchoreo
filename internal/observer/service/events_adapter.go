@@ -75,6 +75,54 @@ func (p *LogsAdapter) GetWorkflowEvents(
 	}, nil
 }
 
+var _ observability.ResourceEventsAdapter = (*LogsAdapter)(nil)
+
+// GetResourceEvents implements observability.ResourceEventsAdapter by calling the adapter's
+// resource events endpoint.
+func (p *LogsAdapter) GetResourceEvents(
+	ctx context.Context,
+	params observability.ResourceEventsParams,
+) (*observability.ResourceEventsResult, error) {
+	adapterReq := logsadapterclientgen.ResourceEventsQueryRequest{
+		StartTime: params.StartTime,
+		EndTime:   params.EndTime,
+		SearchScope: logsadapterclientgen.ResourceSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			ResourceUid:    params.ResourceID,
+			EnvironmentUid: params.EnvironmentID,
+		},
+	}
+	if params.Limit > 0 {
+		adapterReq.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := logsadapterclientgen.ResourceEventsQueryRequestSortOrder(params.SortOrder)
+		adapterReq.SortOrder = &sortOrder
+	}
+
+	resp, err := p.adapterClient.QueryResourceEvents(ctx, adapterReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call logs adapter query resource events: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := resourceScopeHTTPError(resp, "logs adapter"); err != nil {
+		return nil, err
+	}
+
+	adapterResp, err := decodeEventsResponse(resp)
+	if err != nil {
+		return nil, err
+	}
+
+	return &observability.ResourceEventsResult{
+		Events:     toObservabilityEvents(adapterResp.Events),
+		TotalCount: adapterResp.Total,
+		Took:       intPtrVal(adapterResp.TookMs),
+	}, nil
+}
+
 // queryEvents builds and executes a QueryEvents call against the logs adapter and decodes the response.
 // It also reports whether the adapter restricted the events to the requested release line.
 func (p *LogsAdapter) queryEvents(
@@ -148,6 +196,8 @@ func toObservabilityEvents(entries *[]logsadapterclientgen.EventEntry) []observa
 			entry.ComponentID = uuidPtrVal(m.ComponentUid)
 			entry.ProjectID = uuidPtrVal(m.ProjectUid)
 			entry.EnvironmentID = uuidPtrVal(m.EnvironmentUid)
+			entry.ResourceName = stringPtrVal(m.ResourceName)
+			entry.ResourceID = stringPtrVal(m.ResourceUid)
 			entry.ObjectKind = stringPtrVal(m.ObjectKind)
 			entry.ObjectName = stringPtrVal(m.ObjectName)
 			entry.ObjectNamespace = stringPtrVal(m.ObjectNamespace)
