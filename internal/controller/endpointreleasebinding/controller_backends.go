@@ -278,12 +278,15 @@ func overrideMatchProblems(binding *openchoreov1alpha1.EndpointReleaseBinding, r
 	if !overrides {
 		return nil
 	}
-	refs := make([]openchoreov1alpha1.EndpointBackendRef, 0, len(release.Spec.BackendRefs))
+	var problems []string
+	owners := map[string]string{}
 	for _, ref := range release.Spec.BackendRefs {
 		ref.Match = effectiveMatch(binding, ref)
-		refs = append(refs, ref)
+		if msg := endpointpipeline.MatchProblem(ref, owners); msg != "" {
+			problems = append(problems, msg)
+		}
 	}
-	return endpointpipeline.MatchProblems(refs)
+	return problems
 }
 
 // hasWeight reports whether any resolved backend receives traffic.

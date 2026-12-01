@@ -316,6 +316,23 @@ var _ = Describe("Endpoint Controller", func() {
 		Expect(updated.Status.LatestRelease).To(BeNil())
 	})
 
+	It("sets Ready=False, Reason=InvalidMatch when a backend's match lists a header twice", func() {
+		cet := newClusterEndpointType("cet-invalid-match", "")
+		canary := componentBackend("canary", "greeter", "http", 0)
+		canary.Match = &openchoreov1alpha1.EndpointMatch{Headers: []openchoreov1alpha1.EndpointHeaderMatch{
+			{Name: "X-Canary", Value: "true"},
+			{Name: "x-canary", Value: "yes"},
+		}}
+		ep := newEndpoint("ep-invalid-match", "p-invalid-match", clusterTypeRef(cet.Name),
+			componentBackend("stable", "greeter", "http", 1), canary)
+		create(cet, newWorkload("p-invalid-match", "greeter", "http"), ep)
+
+		updated := reconcileAndGet(ep)
+		cond := expectReady(updated, metav1.ConditionFalse, string(ReasonInvalidMatch))
+		Expect(cond.Message).To(Equal(`backend "canary": match: header "x-canary" appears more than once`))
+		Expect(updated.Status.LatestRelease).To(BeNil())
+	})
+
 	It("does not match a Workload of the same component name in another project", func() {
 		cet := newClusterEndpointType("cet-other-project", "")
 		ep := newEndpoint("ep-other-project", "p-mine", clusterTypeRef(cet.Name),
