@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -249,6 +250,31 @@ func TestSendWebhookWithConfig_Non2xxResponse(t *testing.T) {
 			err := SendWebhookWithConfig(context.Background(), cfg, map[string]interface{}{})
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantErrContain)
+		})
+	}
+}
+
+func TestSendWebhookWithConfig_BoundsErrorBody(t *testing.T) {
+	tests := []struct {
+		name     string
+		bodySize int
+		want     string
+	}{
+		{name: "response within the bound", bodySize: maxErrorBodyBytes, want: "response: xxxx"},
+		{name: "response over the bound", bodySize: maxErrorBodyBytes + 1, want: "response omitted because it is too long"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(strings.Repeat("x", tt.bodySize)))
+			}))
+			defer ts.Close()
+
+			err := SendWebhookWithConfig(context.Background(), &WebhookConfig{URL: ts.URL}, map[string]interface{}{})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.want)
+			assert.Less(t, len(err.Error()), maxErrorBodyBytes+256)
 		})
 	}
 }
