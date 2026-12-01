@@ -4,11 +4,16 @@
 package notifications
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/smtp"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -199,7 +204,7 @@ func TestSendEmailWithConfig_SkipEmptyHost(t *testing.T) {
 	called := false
 	orig := smtpSendMail
 	t.Cleanup(func() { smtpSendMail = orig })
-	smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+	smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		called = true
 		return nil
 	}
@@ -219,7 +224,7 @@ func TestSendEmailWithConfig_SkipExampleHost(t *testing.T) {
 	called := false
 	orig := smtpSendMail
 	t.Cleanup(func() { smtpSendMail = orig })
-	smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+	smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		called = true
 		return nil
 	}
@@ -247,7 +252,7 @@ func TestSendEmailWithConfig_SendsWithCredentials(t *testing.T) {
 
 	orig := smtpSendMail
 	t.Cleanup(func() { smtpSendMail = orig })
-	smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+	smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		captured = capturedArgs{addr: addr, auth: a, from: from, to: to, msg: msg}
 		return nil
 	}
@@ -282,7 +287,7 @@ func TestSendEmailWithConfig_SendsWithoutCredentials(t *testing.T) {
 
 	orig := smtpSendMail
 	t.Cleanup(func() { smtpSendMail = orig })
-	smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+	smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		capturedAuth = a
 		return nil
 	}
@@ -306,7 +311,7 @@ func TestSendEmailWithConfig_SendsWithoutCredentials(t *testing.T) {
 func TestSendEmailWithConfig_SMTPError(t *testing.T) {
 	orig := smtpSendMail
 	t.Cleanup(func() { smtpSendMail = orig })
-	smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+	smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		return fmt.Errorf("connection refused")
 	}
 
@@ -330,7 +335,7 @@ func TestSendEmailWithConfig_MessageFormat(t *testing.T) {
 
 	orig := smtpSendMail
 	t.Cleanup(func() { smtpSendMail = orig })
-	smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+	smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		capturedMsg = msg
 		return nil
 	}
@@ -353,4 +358,148 @@ func TestSendEmailWithConfig_MessageFormat(t *testing.T) {
 	assert.True(t, strings.Contains(msg, "To: alice@example.com\r\n"))
 	assert.True(t, strings.Contains(msg, "Subject: My Subject\r\n"))
 	assert.True(t, strings.Contains(msg, "My Body"))
+}
+
+// --- sendMailContext ---
+
+// fakeSMTPServer accepts connections and runs serve on each one.
+func fakeSMTPServer(t *testing.T, serve func(conn net.Conn)) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				serve(conn)
+			}()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// smtpSession answers a plain SMTP session, replying rcptReply to RCPT. With dropQuit, it closes
+// the connection on QUIT without replying.
+func smtpSession(rcptReply string, received chan<- string, dropQuit bool) func(conn net.Conn) {
+	return func(conn net.Conn) {
+		r := bufio.NewReader(conn)
+		write := func(s string) { _, _ = conn.Write([]byte(s + "\r\n")) }
+		write("220 fake ESMTP")
+		var data strings.Builder
+		inData := false
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if inData {
+				if line == ".\r\n" {
+					inData = false
+					received <- data.String()
+					write("250 queued")
+					continue
+				}
+				data.WriteString(line)
+				continue
+			}
+			switch cmd := strings.ToUpper(strings.TrimSpace(line)); {
+			case strings.HasPrefix(cmd, "EHLO"), strings.HasPrefix(cmd, "HELO"):
+				write("250 fake")
+			case strings.HasPrefix(cmd, "MAIL"):
+				write("250 ok")
+			case strings.HasPrefix(cmd, "RCPT"):
+				write(rcptReply)
+			case cmd == "DATA":
+				inData = true
+				write("354 go ahead")
+			case cmd == "QUIT":
+				if !dropQuit {
+					write("221 bye")
+				}
+				return
+			default:
+				write("250 ok")
+			}
+		}
+	}
+}
+
+func TestSendMailContext_Sends(t *testing.T) {
+	received := make(chan string, 1)
+	addr := fakeSMTPServer(t, smtpSession("250 ok", received, false))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := sendMailContext(ctx, addr, nil, "from@example.com", []string{"to@example.com"}, []byte("Subject: hi\r\n\r\nhello\r\n"))
+	require.NoError(t, err)
+	assert.Contains(t, <-received, "hello")
+}
+
+func TestSendMailContext_Rejection(t *testing.T) {
+	addr := fakeSMTPServer(t, smtpSession("451 try again later", make(chan string, 1), false))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := sendMailContext(ctx, addr, nil, "from@example.com", []string{"to@example.com"}, []byte("x"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "451")
+}
+
+func TestSendMailContext_SilentServerTimesOut(t *testing.T) {
+	addr := fakeSMTPServer(t, func(conn net.Conn) {
+		// Accept the connection and never send a greeting.
+		_, _ = bufio.NewReader(conn).ReadString('\n')
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err := sendMailContext(ctx, addr, nil, "from@example.com", []string{"to@example.com"}, []byte("x"))
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded), "got %v", err)
+	assert.Less(t, time.Since(start), 2*time.Second)
+}
+
+func TestSendMailContext_CancelUnblocksSend(t *testing.T) {
+	addr := fakeSMTPServer(t, func(conn net.Conn) {
+		_, _ = bufio.NewReader(conn).ReadString('\n')
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	err := sendMailContext(ctx, addr, nil, "from@example.com", []string{"to@example.com"}, []byte("x"))
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
+}
+
+func TestSendMailContext_StalledGreetingWithAuthTimesOut(t *testing.T) {
+	addr := fakeSMTPServer(t, func(conn net.Conn) {
+		// Greet, then never answer EHLO.
+		_, _ = conn.Write([]byte("220 fake ESMTP\r\n"))
+		_, _ = bufio.NewReader(conn).ReadString('\n')
+		<-time.After(2 * time.Second)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	auth := smtp.PlainAuth("", "user", "pass", "127.0.0.1")
+	err := sendMailContext(ctx, addr, auth, "from@example.com", []string{"to@example.com"}, []byte("x"))
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "doesn't support AUTH", "a stalled greeting is a timeout, not missing AUTH support")
+}
+
+func TestSendMailContext_QuitFailureAfterAcceptIsSent(t *testing.T) {
+	received := make(chan string, 1)
+	addr := fakeSMTPServer(t, smtpSession("250 ok", received, true))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := sendMailContext(ctx, addr, nil, "from@example.com", []string{"to@example.com"}, []byte("Subject: hi\r\n\r\nhello\r\n"))
+	require.NoError(t, err, "the server accepted the message")
+	assert.Contains(t, <-received, "hello")
 }
