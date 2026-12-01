@@ -10,7 +10,6 @@ import (
 
 const (
 	fieldContainer = "container"
-	fieldKey       = "key"
 	fieldValue     = "value"
 	fieldValueFrom = "valueFrom"
 	testLogLevel   = "debug"

@@ -14,6 +14,9 @@ import (
 	"github.com/openchoreo/openchoreo/internal/releaseline"
 )
 
+// fieldKey is the "key" field name in env var and file entries.
+const fieldKey = "key"
+
 //nolint:dupl // paginated list handlers share similar structure
 func (t *Toolsets) RegisterListComponents(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "list_components"
@@ -471,13 +474,13 @@ func parseEnvVars(container map[string]interface{}) ([]gen.EnvVar, error) {
 		}
 		for k := range evMap {
 			switch k {
-			case "key", "value", "valueFrom":
+			case fieldKey, "value", "valueFrom":
 			default:
 				return nil, fmt.Errorf(
 					"unknown field %q in workload_overrides.container.env[%d], allowed fields: [key, value, valueFrom]", k, i)
 			}
 		}
-		key, _ := evMap["key"].(string)
+		key, _ := evMap[fieldKey].(string)
 		if key == "" {
 			return nil, fmt.Errorf("workload_overrides.container.env[%d]: \"key\" is required and must be non-empty", i)
 		}
@@ -512,14 +515,14 @@ func parseFileVars(container map[string]interface{}) ([]gen.FileVar, error) {
 		}
 		for k := range fMap {
 			switch k {
-			case "key", "mountPath", "value", "valueFrom":
+			case fieldKey, "mountPath", "value", "valueFrom":
 			default:
 				return nil, fmt.Errorf(
 					"unknown field %q in workload_overrides.container.files[%d], "+
 						"allowed fields: [key, mountPath, value, valueFrom]", k, i)
 			}
 		}
-		key, _ := fMap["key"].(string)
+		key, _ := fMap[fieldKey].(string)
 		if key == "" {
 			return nil, fmt.Errorf("workload_overrides.container.files[%d]: \"key\" is required and must be non-empty", i)
 		}
@@ -569,12 +572,12 @@ func parseValueFrom(entry map[string]interface{}, path string) (*gen.EnvVarValue
 		return nil, fmt.Errorf("%s.valueFrom.secretKeyRef must be an object", path)
 	}
 	for k := range ref {
-		if k != "name" && k != "key" {
+		if k != "name" && k != fieldKey {
 			return nil, fmt.Errorf("unknown field %q in %s.valueFrom.secretKeyRef, allowed fields: [name, key]", k, path)
 		}
 	}
 	name, _ := ref["name"].(string)
-	key, _ := ref["key"].(string)
+	key, _ := ref[fieldKey].(string)
 	if name == "" || key == "" {
 		return nil, fmt.Errorf("%s.valueFrom.secretKeyRef: \"name\" and \"key\" are required and must be non-empty", path)
 	}
