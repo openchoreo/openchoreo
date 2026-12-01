@@ -12,8 +12,8 @@ import (
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 )
 
-// MatchProblems reports backend matches the data planes cannot express the
-// same way, before a release is cut. CEL on the CRD covers the shape; these
+// MatchProblem reports why a backend's match is one the data planes cannot
+// express the same way, or returns "". CEL on the CRD covers the shape; these
 // need Go:
 //
 //   - Gateway API keeps only the first condition on a header, Istio keys
@@ -26,48 +26,50 @@ import (
 //   - A path must mean the same on every proxy once joined to the Endpoint's
 //     own path, so it has no empty, . or .. segments.
 //   - Two backends with the same match are refused: which of them gets the
-//     request would depend on the data plane.
-func MatchProblems(backendRefs []openchoreov1alpha1.EndpointBackendRef) []string {
+//     request would depend on the data plane. owners maps each match already
+//     checked to its backend, so pass the same map for every backend of an
+//     Endpoint, in order.
+func MatchProblem(ref openchoreov1alpha1.EndpointBackendRef, owners map[string]string) string {
+	m := ref.Match
+	if m == nil {
+		return ""
+	}
 	var problems []string
-	add := func(ref openchoreov1alpha1.EndpointBackendRef, format string, args ...any) {
-		problems = append(problems, fmt.Sprintf("backend %q: match: ", ref.Name)+fmt.Sprintf(format, args...))
+	add := func(format string, args ...any) {
+		problems = append(problems, fmt.Sprintf(format, args...))
 	}
-	owner := map[string]string{}
-	for _, ref := range backendRefs {
-		m := ref.Match
-		if m == nil {
+	if m.Path != nil {
+		if msg := pathProblem(m.Path.Value); msg != "" {
+			add("path %q %s", m.Path.Value, msg)
+		}
+	}
+	seen := map[string]bool{}
+	for _, h := range m.Headers {
+		name := strings.ToLower(h.Name)
+		if seen[name] {
+			add("header %q appears more than once", h.Name)
+		}
+		seen[name] = true
+		if name == "cookie" && len(m.Cookies) > 0 {
+			add("match the cookie with cookies, or the Cookie header with headers, not both")
+		}
+		if h.Type != openchoreov1alpha1.EndpointHeaderMatchRegularExpression {
 			continue
 		}
-		if m.Path != nil {
-			if msg := pathProblem(m.Path.Value); msg != "" {
-				add(ref, "path %q %s", m.Path.Value, msg)
-			}
+		if _, err := regexp.Compile(h.Value); err != nil {
+			add("header %q value is not a regular expression the data plane can run (RE2): %v", h.Name, err)
 		}
-		seen := map[string]bool{}
-		for _, h := range m.Headers {
-			name := strings.ToLower(h.Name)
-			if seen[name] {
-				add(ref, "header %q appears more than once", h.Name)
-			}
-			seen[name] = true
-			if name == "cookie" && len(m.Cookies) > 0 {
-				add(ref, "match the cookie with cookies, or the Cookie header with headers, not both")
-			}
-			if h.Type != openchoreov1alpha1.EndpointHeaderMatchRegularExpression {
-				continue
-			}
-			if _, err := regexp.Compile(h.Value); err != nil {
-				add(ref, "header %q value is not a regular expression the data plane can run (RE2): %v", h.Name, err)
-			}
-		}
-		key := matchKey(m)
-		if first, dup := owner[key]; dup {
-			add(ref, "backend %q has the same match; give each backend a different match", first)
-			continue
-		}
-		owner[key] = ref.Name
 	}
-	return problems
+	key := matchKey(m)
+	if first, dup := owners[key]; dup {
+		add("backend %q has the same match; give each backend a different match", first)
+	} else {
+		owners[key] = ref.Name
+	}
+	if len(problems) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("backend %q: match: %s", ref.Name, strings.Join(problems, "; "))
 }
 
 // pathProblem explains why a match path is not accepted, or returns "".

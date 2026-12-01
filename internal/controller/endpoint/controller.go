@@ -23,6 +23,7 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/controller"
+	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
 	endpointvalidation "github.com/openchoreo/openchoreo/internal/validation/endpoint"
 )
 
@@ -221,8 +222,12 @@ func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha
 		return nil, fmt.Errorf("list Workloads: %w", err)
 	}
 
-	problems := matchProblems(ep)
+	var problems []backendProblem
+	matchOwners := map[string]string{}
 	for _, ref := range ep.Spec.BackendRefs {
+		if msg := endpointpipeline.MatchProblem(ref, matchOwners); msg != "" {
+			problems = append(problems, backendProblem{ReasonInvalidMatch, msg})
+		}
 		if ref.Kind != openchoreov1alpha1.EndpointBackendKindComponent || ref.Component == nil {
 			continue
 		}
