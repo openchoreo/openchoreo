@@ -1143,6 +1143,26 @@ var _ = Describe("resolveGatewayEndpointByVisibility", func() {
 		})
 		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(envEP))
 	})
+
+	It("should fall back to the dataplane endpoint the environment doesn't set", func() {
+		dpExtEP := &openchoreov1alpha1.GatewayEndpointSpec{
+			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+		}
+		dpIntEP := &openchoreov1alpha1.GatewayEndpointSpec{
+			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+		}
+		envIntEP := &openchoreov1alpha1.GatewayEndpointSpec{
+			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 32443},
+		}
+		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
+			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{External: dpExtEP, Internal: dpIntEP},
+		})
+		env := makeEnvironment(openchoreov1alpha1.GatewaySpec{
+			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{Internal: envIntEP},
+		})
+		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(dpExtEP))
+		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityInternal, env, dp)).To(Equal(envIntEP))
+	})
 })
 
 // unmarshalHTTPRoute is a test helper that unmarshals raw JSON into an Unstructured object.
