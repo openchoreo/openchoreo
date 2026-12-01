@@ -378,6 +378,61 @@ var _ = Describe("ResourceReleaseBinding — Observe mode", func() {
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
+	It("stops observing when its Resource goes or moves to another project", func() {
+		makePRB("obs-gone", "obs-gone", openchoreov1alpha1.BindingModeObserve, namespace)
+		makeResource := func(projectName string) {
+			GinkgoHelper()
+			resource := &openchoreov1alpha1.Resource{
+				ObjectMeta: metav1.ObjectMeta{Name: "obs-gone-cache", Namespace: "default"},
+				Spec: openchoreov1alpha1.ResourceSpec{
+					Owner: openchoreov1alpha1.ResourceOwner{ProjectName: projectName},
+					Type:  openchoreov1alpha1.ResourceTypeRef{Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType, Name: "valkey"},
+				},
+			}
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+		}
+		deleteResource := func() {
+			GinkgoHelper()
+			resource := &openchoreov1alpha1.Resource{ObjectMeta: metav1.ObjectMeta{Name: "obs-gone-cache", Namespace: "default"}}
+			Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, resource))).To(Succeed())
+		}
+		DeferCleanup(deleteResource)
+
+		makeResource(project)
+		b := reconcileBinding(createWithFinalizer(&openchoreov1alpha1.ResourceReleaseBinding{
+			ObjectMeta: metav1.ObjectMeta{Name: "obs-gone", Namespace: "default"},
+			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
+				Owner:       openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: project, ResourceName: "obs-gone-cache"},
+				Environment: "obs-gone",
+				Mode:        openchoreov1alpha1.BindingModeObserve,
+				Observe: &openchoreov1alpha1.ResourceReleaseBindingObserve{
+					Resources: []openchoreov1alpha1.ObservedResourceClaim{deployment},
+				},
+			},
+		}))
+		_, err := releaseOf(b)
+		Expect(err).NotTo(HaveOccurred())
+
+		By("The Resource is deleted")
+		deleteResource()
+		b = reconcileBinding(b)
+		Expect(condition(b, ConditionSynced).Reason).To(Equal(string(ReasonResourceNotFound)))
+		_, err = releaseOf(b)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+
+		By("It comes back, then is recreated in another project")
+		makeResource(project)
+		b = reconcileBinding(b)
+		_, err = releaseOf(b)
+		Expect(err).NotTo(HaveOccurred())
+		deleteResource()
+		makeResource("other-project")
+		b = reconcileBinding(b)
+		Expect(condition(b, ConditionSynced).Reason).To(Equal(string(ReasonResourceProjectMismatch)))
+		_, err = releaseOf(b)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
 	Context("deletion", func() {
 		// finalize reconciles a deleted binding until it's gone or n passes ran,
 		// and returns the reason Finalizing last showed.

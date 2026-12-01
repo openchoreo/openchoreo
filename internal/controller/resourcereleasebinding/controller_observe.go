@@ -51,7 +51,7 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 		if apierrors.IsNotFound(err) {
 			markNotObserving(binding, ReasonResourceNotFound,
 				fmt.Sprintf("Resource %q not found", binding.Spec.Owner.ResourceName))
-			return nil
+			return r.stopObserving(ctx, binding)
 		}
 		return fmt.Errorf("failed to get Resource %q: %w", binding.Spec.Owner.ResourceName, err)
 	}
@@ -59,7 +59,7 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 		markNotObserving(binding, ReasonResourceProjectMismatch,
 			fmt.Sprintf("binding project %q does not match the project %q of Resource %q",
 				binding.Spec.Owner.ProjectName, resource.Spec.Owner.ProjectName, resource.Name))
-		return nil
+		return r.stopObserving(ctx, binding)
 	}
 
 	observed := controller.ObservedResources(namespace, claims)

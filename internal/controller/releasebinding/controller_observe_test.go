@@ -362,6 +362,24 @@ var _ = Describe("ReleaseBinding controller — Observe mode", func() {
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
+	It("stops observing when its Component is gone", func() {
+		makePRB(openchoreov1alpha1.BindingModeObserve, namespace)
+		comp := componentFixture("obs-nocomp", project)
+		Expect(k8sClient.Create(ctx, comp)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, comp) })
+		rb := makeBinding("obs-nocomp", deployment)
+		mustReconcile(testReconciler(), reconcileRequest(rb.Name))
+		_, err := releaseOf(rb)
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(k8sClient.Delete(ctx, comp)).To(Succeed())
+		mustReconcile(testReconciler(), reconcileRequest(rb.Name))
+		Expect(conditionFor(fetchRB(rb.Name), string(ConditionReleaseSynced)).Reason).
+			To(Equal(string(ReasonComponentNotFound)))
+		_, err = releaseOf(rb)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
 	It("does not delete a release from a stale read", func() {
 		makePRB(openchoreov1alpha1.BindingModeObserve, namespace)
 		makeComponent("obs-stale")

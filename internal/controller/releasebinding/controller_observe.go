@@ -57,7 +57,7 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, releaseBinding *openc
 		if apierrors.IsNotFound(err) {
 			markNotSynced(releaseBinding, ReasonComponentNotFound,
 				fmt.Sprintf("Component %q not found", releaseBinding.Spec.Owner.ComponentName))
-			return nil
+			return r.stopObserving(ctx, releaseBinding)
 		}
 		return fmt.Errorf("failed to get Component %q: %w", releaseBinding.Spec.Owner.ComponentName, err)
 	}
