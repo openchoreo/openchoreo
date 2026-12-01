@@ -5,7 +5,9 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/knadh/koanf/v2"
 	"gopkg.in/yaml.v3"
 
+	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
 	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
 )
 
@@ -100,6 +103,14 @@ type AlertingConfig struct {
 	// AlertSuppressionWindow is the duration within which duplicate alerts
 	// for the same alert rule are suppressed. Set to 0 to disable suppression.
 	AlertSuppressionWindow time.Duration `koanf:"alert.suppression.window"`
+	// NotificationPrivateDestinations are the private addresses that notifications may be sent to,
+	// besides public ones. Read from ALERT_NOTIFICATION_PRIVATE_DESTINATIONS, a comma-separated
+	// list of IP addresses, CIDRs and host names.
+	NotificationPrivateDestinations destination.Entries `koanf:"-"`
+	// NotificationProtectedHosts are hosts that notifications never reach, besides the adapters
+	// and agents the observer uses: the observer's own services. Read from
+	// ALERT_NOTIFICATION_PROTECTED_HOSTS, a comma-separated list.
+	NotificationProtectedHosts []string `koanf:"-"`
 	// FinOpsAgentURL is the base URL for the FinOps agent service.
 	// Used for triggering AI cost analysis for budget alerts.
 	FinOpsAgentURL string `koanf:"finops.agent.url"`
@@ -261,6 +272,16 @@ func Load() (*Config, error) {
 		}
 	}
 
+	private, err := destination.ParseEntries(splitList(os.Getenv("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS")))
+	if err != nil {
+		return nil, fmt.Errorf("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS: %w", err)
+	}
+	cfg.Alerting.NotificationPrivateDestinations = private
+	cfg.Alerting.NotificationProtectedHosts = defaultNotificationProtectedHosts
+	if hosts, ok := os.LookupEnv("ALERT_NOTIFICATION_PROTECTED_HOSTS"); ok {
+		cfg.Alerting.NotificationProtectedHosts = splitList(hosts)
+	}
+
 	// Assign subject types from separately loaded auth config
 	cfg.Auth.SubjectTypes = authCfg.Auth.SubjectTypes
 
@@ -337,6 +358,53 @@ func getDefaults() map[string]interface{} {
 	}
 }
 
+// defaultNotificationProtectedHosts are the observer's own services, as the Helm chart names them.
+var defaultNotificationProtectedHosts = []string{"observer", "observer-internal"}
+
+// splitList splits a comma-separated list, dropping empty items.
+func splitList(value string) []string {
+	var items []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
+}
+
+// NotificationProtectedHostList returns the hosts that notifications never reach: the adapters
+// and agents the observer uses, and NotificationProtectedHosts.
+func (c *Config) NotificationProtectedHostList() []string {
+	var hosts []string
+	for _, raw := range []string{
+		c.Adapters.LogsAdapterURL,
+		c.Adapters.MetricsAdapterURL,
+		c.Adapters.TracingAdapterURL,
+		c.Alerting.RCAServiceURL,
+		c.Alerting.FinOpsAgentURL,
+	} {
+		if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+			hosts = append(hosts, destination.NormalizeHost(u.Hostname()))
+		}
+	}
+	for _, host := range c.Alerting.NotificationProtectedHosts {
+		hosts = append(hosts, destination.NormalizeHost(host))
+	}
+	return hosts
+}
+
+// validateAlertNotifications checks the destination settings of alert notifications.
+func (c *Config) validateAlertNotifications() error {
+	protected := c.NotificationProtectedHostList()
+	for _, host := range c.Alerting.NotificationPrivateDestinations.Hosts {
+		if slices.Contains(protected, host) {
+			return fmt.Errorf("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS: %q is a service the observer itself uses, "+
+				"which notifications never reach", host)
+		}
+	}
+	return nil
+}
+
 func (c *Config) validate() error {
 	if c.Server.Port <= 0 || c.Server.Port > 65535 {
 		return fmt.Errorf("invalid server port: %d", c.Server.Port)
@@ -406,5 +474,5 @@ func (c *Config) validate() error {
 		return fmt.Errorf("metrics adapter timeout must be positive")
 	}
 
-	return nil
+	return c.validateAlertNotifications()
 }

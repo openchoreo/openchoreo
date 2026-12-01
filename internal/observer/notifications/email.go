@@ -80,8 +80,7 @@ func sendMailContext(ctx context.Context, addr string, auth smtp.Auth, from stri
 		return fmt.Errorf("invalid SMTP address: %w", err)
 	}
 
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", addr)
+	conn, err := smtpDial(ctx, "tcp", addr)
 	if err != nil {
 		return err
 	}
