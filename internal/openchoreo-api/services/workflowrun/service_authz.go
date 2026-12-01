@@ -187,11 +187,23 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunEvents(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
+	hierarchy := constructHierarchyForAuthzCheck(namespaceName, wr.Labels)
 	if err := s.authz.Check(ctx, services.CheckRequest{
 		Action:       authz.ActionViewWorkflowRun,
 		ResourceType: resourceTypeWorkflowRun,
 		ResourceID:   runName,
-		Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, wr.Labels),
+		Hierarchy:    hierarchy,
+	}); err != nil {
+		return nil, err
+	}
+	// The events need events:view on top of workflowrun:view, as the observer asks for the
+	// events it serves. The check uses the same hierarchy as workflowrun:view: the component
+	// for a component build, and the namespace for any other run.
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewEvents,
+		ResourceType: resourceTypeWorkflowRun,
+		ResourceID:   runName,
+		Hierarchy:    hierarchy,
 	}); err != nil {
 		return nil, err
 	}
