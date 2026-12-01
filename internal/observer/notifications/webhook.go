@@ -12,15 +12,9 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	corev1 "k8s.io/api/core/v1"
 )
-
-// Shared HTTP client for webhook notifications.
-var httpClient = &http.Client{
-	Timeout: 30 * time.Second,
-}
 
 // maxErrorBodyBytes bounds how much of an error response is read into the returned error.
 const maxErrorBodyBytes = 64 << 10
@@ -65,6 +59,12 @@ func SendWebhookWithConfig(ctx context.Context, config *WebhookConfig, alertDeta
 		return fmt.Errorf("failed to send webhook request: %w", err)
 	}
 	defer resp.Body.Close()
+
+	// A redirect could lead to an address that the channel's URL could not name, so it is not
+	// followed. Its Location is left out, since it can quote the webhook URL.
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return fmt.Errorf("webhook receiver answered with a redirect (status code %d), which is not followed", resp.StatusCode)
+	}
 
 	// Check response status
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
