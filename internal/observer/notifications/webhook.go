@@ -8,18 +8,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	corev1 "k8s.io/api/core/v1"
 )
 
-// Shared HTTP client for webhook notifications.
-var httpClient = &http.Client{
-	Timeout: 30 * time.Second,
-}
+// maxErrorBodyBytes bounds how much of an error response is read into the returned error.
+const maxErrorBodyBytes = 64 << 10
 
 // WebhookConfig holds webhook configuration for sending alerts
 type WebhookConfig struct {
@@ -62,14 +60,25 @@ func SendWebhookWithConfig(ctx context.Context, config *WebhookConfig, alertDeta
 	}
 	defer resp.Body.Close()
 
+	// A redirect could lead to an address that the channel's URL could not name, so it is not
+	// followed. Its Location is left out, since it can quote the webhook URL.
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return fmt.Errorf("webhook receiver answered with a redirect (status code %d), which is not followed", resp.StatusCode)
+	}
+
 	// Check response status
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		// Read response body for better error messages
-		var responseBody bytes.Buffer
-		if _, readErr := responseBody.ReadFrom(resp.Body); readErr == nil && responseBody.Len() > 0 {
-			return fmt.Errorf("webhook request failed with status code: %d, response: %s", resp.StatusCode, responseBody.String())
+		// Read a bounded part of the response body for a better error message. A longer response is
+		// left out rather than cut.
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes+1))
+		switch {
+		case readErr != nil || len(body) == 0:
+			return fmt.Errorf("webhook request failed with status code: %d", resp.StatusCode)
+		case len(body) > maxErrorBodyBytes:
+			return fmt.Errorf("webhook request failed with status code: %d, response omitted because it is too long", resp.StatusCode)
+		default:
+			return fmt.Errorf("webhook request failed with status code: %d, response: %s", resp.StatusCode, string(body))
 		}
-		return fmt.Errorf("webhook request failed with status code: %d", resp.StatusCode)
 	}
 
 	return nil
