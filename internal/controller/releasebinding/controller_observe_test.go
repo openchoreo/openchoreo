@@ -342,6 +342,26 @@ var _ = Describe("ReleaseBinding controller — Observe mode", func() {
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
+	It("stops an Observe-mode release left by a switch to Manage once the project observes another namespace", func() {
+		prb := makePRB(openchoreov1alpha1.BindingModeObserve, namespace)
+		makeComponent("obs-moved")
+		rb := makeBinding("obs-moved", deployment)
+		mustReconcile(testReconciler(), reconcileRequest(rb.Name))
+
+		updated := fetchRB(rb.Name)
+		updated.Spec.Mode = openchoreov1alpha1.BindingModeManage
+		Expect(k8sClient.Update(ctx, updated)).To(Succeed())
+		mustReconcile(testReconciler(), reconcileRequest(rb.Name))
+		_, err := releaseOf(rb)
+		Expect(err).NotTo(HaveOccurred(), "kept while the project observes the namespace it reads")
+
+		prb.Status.Namespace = "payments-v2"
+		Expect(k8sClient.Status().Update(ctx, prb)).To(Succeed())
+		mustReconcile(testReconciler(), reconcileRequest(rb.Name))
+		_, err = releaseOf(rb)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
 	It("does not delete a release from a stale read", func() {
 		makePRB(openchoreov1alpha1.BindingModeObserve, namespace)
 		makeComponent("obs-stale")

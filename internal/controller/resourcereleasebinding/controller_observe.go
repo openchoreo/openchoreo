@@ -139,8 +139,9 @@ func (r *Reconciler) stopObserving(ctx context.Context, binding *openchoreov1alp
 
 // stopObservingUnlessAllowed runs in Manage mode. If the binding's release is
 // still in Observe mode, from before the switch to Manage, it is deleted once
-// the project's ProjectReleaseBinding no longer observes a namespace. While
-// observing is allowed, it is left in place.
+// the project's ProjectReleaseBinding no longer observes the namespace the
+// release reads: it observes none, or another one. While it does, the release
+// is left in place.
 func (r *Reconciler) stopObservingUnlessAllowed(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) error {
 	rr, err := r.observingRelease(ctx, binding)
 	if err != nil || rr == nil {
@@ -151,7 +152,8 @@ func (r *Reconciler) stopObservingUnlessAllowed(ctx context.Context, binding *op
 	if err != nil && !errors.Is(err, projectreleasebinding.ErrAmbiguous) {
 		return err
 	}
-	if prb != nil && prb.Spec.IsObserve() && prb.Status.Namespace != "" {
+	if prb != nil && prb.Spec.IsObserve() && prb.Status.Namespace != "" &&
+		renderedrelease.ObservesOnlyIn(rr, prb.Status.Namespace) {
 		return nil
 	}
 	return renderedrelease.DeleteObserving(ctx, r.Client, rr)

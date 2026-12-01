@@ -361,6 +361,23 @@ var _ = Describe("ResourceReleaseBinding — Observe mode", func() {
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
+	It("deletes an Observe-mode release left by a switch to Manage once the project observes another namespace", func() {
+		prb := makePRB("obs-moved", "obs-moved", openchoreov1alpha1.BindingModeObserve, namespace)
+		b := reconcileBinding(observed("obs-moved", deployment))
+
+		b.Spec.Mode = openchoreov1alpha1.BindingModeManage
+		Expect(k8sClient.Update(ctx, b)).To(Succeed())
+		b = reconcileBinding(b)
+		_, err := releaseOf(b)
+		Expect(err).NotTo(HaveOccurred(), "kept while the project observes the namespace it reads")
+
+		prb.Status.Namespace = "boutique-v2"
+		Expect(k8sClient.Status().Update(ctx, prb)).To(Succeed())
+		reconcileBinding(b)
+		_, err = releaseOf(b)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
 	Context("deletion", func() {
 		// finalize reconciles a deleted binding until it's gone or n passes ran,
 		// and returns the reason Finalizing last showed.

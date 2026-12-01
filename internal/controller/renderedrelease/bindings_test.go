@@ -111,3 +111,19 @@ func TestGetObserving(t *testing.T) {
 		})
 	}
 }
+
+func TestObservesOnlyIn(t *testing.T) {
+	release := func(namespaces ...string) *openchoreov1alpha1.RenderedRelease {
+		rr := &openchoreov1alpha1.RenderedRelease{}
+		for _, ns := range namespaces {
+			rr.Spec.ObservedResources = append(rr.Spec.ObservedResources, openchoreov1alpha1.ObservedResource{
+				ID: "x-" + ns, APIVersion: "v1", Kind: "Service", Name: "x", Namespace: ns,
+			})
+		}
+		return rr
+	}
+	assert.True(t, ObservesOnlyIn(release("payments", "payments"), "payments"))
+	assert.False(t, ObservesOnlyIn(release("payments"), "payments-v2"), "another namespace")
+	assert.False(t, ObservesOnlyIn(release("payments", "orders"), "payments"), "one entry elsewhere")
+	assert.True(t, ObservesOnlyIn(release(), "payments"), "nothing observed reads no namespace")
+}

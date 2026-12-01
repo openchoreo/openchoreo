@@ -87,3 +87,15 @@ func DeleteObserving(ctx context.Context, c client.Writer, rr *openchoreov1alpha
 	}
 	return nil
 }
+
+// ObservesOnlyIn reports whether every object rr observes is in namespace. A
+// binding keeps an Observe-mode release only while it reads the namespace its
+// project observes now.
+func ObservesOnlyIn(rr *openchoreov1alpha1.RenderedRelease, namespace string) bool {
+	for _, observed := range rr.Spec.ObservedResources {
+		if observed.Namespace != namespace {
+			return false
+		}
+	}
+	return true
+}
