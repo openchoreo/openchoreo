@@ -15,11 +15,16 @@ type Params struct {
 	OutputDir string
 	// AllReleases includes the complete release history.
 	AllReleases bool
+	MultiRepo   bool
+	MonoRepo    bool
 }
 
 func (p Params) validate() error {
 	if strings.TrimSpace(p.OutputDir) == "" {
 		return fmt.Errorf("output directory is required (use -o or --output)")
+	}
+	if p.MultiRepo && p.MonoRepo {
+		return fmt.Errorf("--multi-repo and --mono-repo cannot be used together")
 	}
 	return nil
 }
