@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 
+missingTools=()
+
 checkCommand() {
   cmdName=$1
   if ! command -v "${cmdName}" >/dev/null; then
     echo -e "\e[31mRequired command '${cmdName}' could not be found\e[0m"
-    exit 1
+    return 1
   fi
+  return 0
 }
 
 checkVersion() {
@@ -17,7 +20,10 @@ checkVersion() {
   versionExtractRegEx=$6
 
   cmd=$(echo "${versionCommand}" | cut -d " " -f1)
-  checkCommand "$cmd"
+  if ! checkCommand "$cmd"; then
+    missingTools+=("${commandName} (${cmd} not found)")
+    return
+  fi
 
   currentVersion=$(eval "${versionCommand}" | sed -n "${versionLine}"p | grep -Eo "${versionExtractRegEx}")
 
@@ -25,7 +31,7 @@ checkVersion() {
     echo -e "\033[32mThe '${commandName}' version '${currentVersion}' is OK\033[0m"
   else
     echo -e "\033[31mThe '${commandName}' version '${currentVersion}' needs to be in between '${minVersion}' and '${maxVersion}'\033[0m"
-    exit 1
+    missingTools+=("${commandName} (version ${currentVersion:-unavailable}; required ${minVersion}–${maxVersion})")
   fi
 }
 
@@ -36,7 +42,15 @@ checkVersion "Kind" "v0.27.0" "v0.27.0" "kind version" 1 "v[0-9]\.[0-9]+\.[0-9]+
 checkVersion "Docker Client" "23.0.0" "28.0.0" "docker version --format '{{.Client.Version}}'" 1 "[0-9]+\.[0-9]+\.[0-9]+"
 checkVersion "Docker Server" "23.0.0" "28.0.0" "docker version --format '{{.Server.Version}}'" 1 "[0-9]+\.[0-9]+\.[0-9]+"
 checkVersion "Kubectl Client" "v1.31.0" "v1.33.0" "kubectl version" 1 "v[0-9]\.[0-9]+\.[0-9]+"
-checkVersion "Kubectl Server (context=$(kubectl config current-context))" "v1.31.0" "v1.33.0" "kubectl version" 3 "v[0-9]\.[0-9]+\.[0-9]+"
+checkVersion "Kubectl Server" "v1.31.0" "v1.33.0" "kubectl version" 3 "v[0-9]\.[0-9]+\.[0-9]+"
 checkVersion "Kubebuilder" "4.3.0" "4.4.0" "kubebuilder version" 1 "[0-9]+\.[0-9]+\.[0-9]+"
 checkVersion "Helm" "v3.16.0" "v3.30.0" "helm version" 1 "v[0-9]+\.[0-9]+\.[0-9]+"
 checkVersion "uv" "0.8.0" "1.0.0" "uv --version" 1 "[0-9]+\.[0-9]+\.[0-9]+"
+
+if ((${#missingTools[@]} > 0)); then
+  echo -e "\n\033[31mThe following tools/checks are missing or invalid:\033[0m"
+  printf '  - %s\n' "${missingTools[@]}"
+  exit 1
+fi
+
+echo -e "\n\033[32mAll required tools are available and have supported versions.\033[0m"
