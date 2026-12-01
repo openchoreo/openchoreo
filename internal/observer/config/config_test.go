@@ -4,6 +4,7 @@
 package config
 
 import (
+	"net/netip"
 	"os"
 	"testing"
 	"time"
@@ -33,6 +34,59 @@ func TestLoad_WithDefaults(t *testing.T) {
 	assert.Equal(t, "info", cfg.LogLevel)
 	assert.False(t, cfg.Auth.EnableAuth)
 	assert.Equal(t, 10000, cfg.Logging.MaxLogLimit)
+}
+
+func TestLoad_AlertNotificationDestinations(t *testing.T) {
+	// Empty values leave the defaults in place.
+	t.Setenv("OPENSEARCH_ADDRESS", "")
+	t.Setenv("PROMETHEUS_ADDRESS", "")
+
+	t.Run("defaults", func(t *testing.T) {
+		cfg, err := Load()
+		require.NoError(t, err)
+		assert.True(t, cfg.Alerting.NotificationPrivateDestinations.IsEmpty())
+		assert.Equal(t, []string{
+			"localhost", "logs-adapter", "metrics-adapter", "tracing-adapter", "ai-rca-agent", "finops-agent",
+			"observer", "observer-internal",
+		}, cfg.NotificationProtectedHostList())
+	})
+
+	t.Run("OpenSearch and Prometheus are protected", func(t *testing.T) {
+		t.Setenv("OPENSEARCH_ADDRESS", "https://opensearch:9200")
+		t.Setenv("PROMETHEUS_ADDRESS", "http://prometheus.openchoreo-observability-plane.svc:9090")
+		cfg, err := Load()
+		require.NoError(t, err)
+		hosts := cfg.NotificationProtectedHostList()
+		assert.Contains(t, hosts, "opensearch")
+		assert.Contains(t, hosts, "prometheus.openchoreo-observability-plane.svc")
+	})
+
+	t.Run("listed private destinations", func(t *testing.T) {
+		t.Setenv("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS", " 10.43.0.0/16, 10.0.12.5 ,,Relay.Corp.Internal")
+		t.Setenv("ALERT_NOTIFICATION_PROTECTED_HOSTS", "observer-internal")
+		cfg, err := Load()
+		require.NoError(t, err)
+		assert.Equal(t, []netip.Prefix{
+			netip.MustParsePrefix("10.43.0.0/16"),
+			netip.MustParsePrefix("10.0.12.5/32"),
+		}, cfg.Alerting.NotificationPrivateDestinations.Prefixes)
+		assert.Equal(t, []string{"relay.corp.internal"}, cfg.Alerting.NotificationPrivateDestinations.Hosts)
+		assert.Equal(t, []string{"observer-internal"}, cfg.Alerting.NotificationProtectedHosts)
+	})
+
+	t.Run("invalid entry", func(t *testing.T) {
+		t.Setenv("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS", "10.43.0.0/16,169.254.169.254")
+		_, err := Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `"169.254.169.254"`)
+	})
+
+	t.Run("a listed host the observer itself uses", func(t *testing.T) {
+		t.Setenv("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS", "logs-adapter")
+		_, err := Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), `"logs-adapter"`)
+	})
 }
 
 func TestLoad_WithEnvironmentVariables(t *testing.T) {
