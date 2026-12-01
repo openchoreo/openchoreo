@@ -706,7 +706,7 @@ func (t *Toolsets) RegisterGetWorkflowRunLogs(s *mcp.Server, perms map[string]To
 
 func (t *Toolsets) RegisterGetWorkflowRunEvents(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "get_workflow_run_events"
-	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewEvents}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "Get Kubernetes events for a specific workflow run. " +
