@@ -6,12 +6,10 @@ package endpointreleasebinding
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
@@ -116,10 +114,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	}()
 
 	trackSpecUpdate(binding)
-	if len(binding.Spec.BackendOverrides) == 0 {
-		// Cleared even when the inputs below don't load.
-		meta.RemoveStatusCondition(&binding.Status.Conditions, string(ConditionBackendOverridesApplied))
-	}
+	clearBackendOverridesApplied(binding)
 
 	in, err := r.loadInputs(ctx, binding)
 	if err != nil || in == nil {
@@ -127,18 +122,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		return ctrl.Result{}, err
 	}
 
-	// The overrides' checks need only the release, so BackendOverridesApplied
-	// is set once, to its final value, before any step below returns early.
-	var matchMsg string
-	if problems := overrideMatchProblems(binding, in.release); len(problems) > 0 {
-		matchMsg = "spec.backendOverrides match can't be rendered: " + strings.Join(problems, "; ")
-	}
-	if matchMsg != "" {
-		controller.MarkFalseCondition(binding, ConditionBackendOverridesApplied, ReasonOverrideMatchInvalid, matchMsg)
-	} else {
-		reportOverrides(binding, in.release)
-	}
-
+	overrideProblem := reportOverrides(binding, in.release)
 	md := buildMetadataContext(binding, in)
 
 	resolved, err := r.resolveBackends(ctx, binding, in.release, md)
@@ -147,40 +131,14 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	}
 	binding.Status.Backends = resolved.statuses
 
-	if len(resolved.blocking) > 0 || len(resolved.backends) == 0 {
-		// Leave the existing RenderedRelease alone: re-rendering without the
-		// missing backend would silently shift its share of traffic to the
-		// others, and rendering with it would send that share to an error. The
-		// ReleaseBinding watch re-runs this once the backend becomes available.
-		msg := fmt.Sprintf("Backend(s) not available in environment %q: %s",
-			binding.Spec.Environment, strings.Join(resolved.blocking, "; "))
-		if len(resolved.blocking) == 0 {
-			msg = fmt.Sprintf("No backend is available in environment %q", binding.Spec.Environment)
-		}
-		controller.MarkFalseCondition(binding, ConditionBackendsResolved, ReasonBackendsUnresolved, msg)
-		markSyncedFalse(binding, ReasonBackendsUnresolved, "RenderedRelease not updated until every backend resolves")
+	if !checkBackends(binding, resolved, overrideProblem) {
 		return ctrl.Result{}, nil
 	}
-	if !hasWeight(resolved.backends) {
-		// Every resolved backend is at weight 0 in this environment, so the
-		// route would send traffic nowhere. Keep the current RenderedRelease.
-		msg := fmt.Sprintf("No backend has a weight above 0 in environment %q; check spec.backendOverrides",
-			binding.Spec.Environment)
-		controller.MarkFalseCondition(binding, ConditionBackendsResolved, ReasonNoWeightedBackend, msg)
-		markSyncedFalse(binding, ReasonNoWeightedBackend, "RenderedRelease not updated until a backend has a weight above 0")
-		return ctrl.Result{}, nil
-	}
-	if matchMsg != "" {
-		controller.MarkFalseCondition(binding, ConditionBackendsResolved, ReasonOverrideMatchInvalid, matchMsg)
-		markSyncedFalse(binding, ReasonOverrideMatchInvalid, "RenderedRelease not updated until the overrides' matches are valid")
-		return ctrl.Result{}, nil
-	}
-	controller.MarkTrueCondition(binding, ConditionBackendsResolved, ReasonBackendsResolved,
-		fmt.Sprintf("%d backend(s) resolved", len(resolved.backends)))
 
 	// One CEL cost budget per reconcile, shared by rendering and URLs.
 	ctx = template.WithReconcileBudget(ctx, r.CELCostLimit)
-	input := buildRenderInput(binding, in, md, resolved.backends, buildRules(in.release, resolved))
+	rules := endpointpipeline.BuildRules(in.release.Spec.BackendRefs, resolved.backends, resolved.matches, resolved.statuses)
+	input := buildRenderInput(binding, in, md, resolved.backends, rules)
 	policies, err := networkPolicyManifests(binding, in, md, resolved.policyTargets)
 	if err != nil {
 		markSyncedFalse(binding, ReasonRenderingFailed, fmt.Sprintf("Failed to render network policies: %v", err))
@@ -332,20 +290,4 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForProject)).
 		Named("endpointreleasebinding").
 		Complete(r)
-}
-
-// reportOverrides sets BackendOverridesApplied when the binding has
-// overrides: False, with the entries the pinned release ignores, or True. It
-// never blocks rendering and is not part of Ready.
-func reportOverrides(binding *openchoreov1alpha1.EndpointReleaseBinding, release *openchoreov1alpha1.EndpointRelease) {
-	if len(binding.Spec.BackendOverrides) == 0 {
-		meta.RemoveStatusCondition(&binding.Status.Conditions, string(ConditionBackendOverridesApplied))
-		return
-	}
-	if msg := ignoredOverrides(release, binding); msg != "" {
-		controller.MarkFalseCondition(binding, ConditionBackendOverridesApplied, ReasonBackendOverridesIgnored, msg)
-		return
-	}
-	controller.MarkTrueCondition(binding, ConditionBackendOverridesApplied, ReasonBackendOverridesApplied,
-		fmt.Sprintf("%d backend override(s) applied", len(binding.Spec.BackendOverrides)))
 }
