@@ -79,7 +79,7 @@ For testing and development, we recommend using k3d (Kubernetes in Docker). The 
    ```
 
 > [!WARNING]
-> The admission webhooks (`failurePolicy: Fail`) are served by the in-cluster `controller-manager`, and the local manager runs with webhooks disabled. While the deployment is scaled down, creating or updating resources covered by these webhooks (for example `Project`, `Component`, `Workload`) is rejected by the API server. Scale the deployment back up before doing so:
+> The admission webhooks (`failurePolicy: Fail`) are served by the in-cluster `controller-manager`, and the local manager runs with webhooks disabled. While the deployment is scaled down, creating or updating resources covered by these webhooks (for example `Project`, `Component`, `Workload`) is rejected by the API server. Stop the local manager first (for example with `Ctrl+C`), then scale the deployment back up. Do not run both at the same time, because the in-cluster manager uses leader election and the local one does not, so both would reconcile the same resources:
 > ```sh
 > kubectl --context k3d-openchoreo -n openchoreo-control-plane scale deployment controller-manager --replicas=1
 > ```
