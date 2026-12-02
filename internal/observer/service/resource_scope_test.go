@@ -545,11 +545,15 @@ func TestLogsAdapter_GetResourceEventsLimitAndSortOrder(t *testing.T) {
 	assert.Zero(t, result.Took, "a response without tookMs reports zero")
 }
 
-// closedServerURL returns the URL of a server that no longer accepts connections.
-func closedServerURL(t *testing.T) string {
+// droppingServerURL returns the URL of a server that closes every connection
+// without a response. It holds its port for the whole test, so another
+// listener can't take the port and answer instead, as with a closed server.
+func droppingServerURL(t *testing.T) string {
 	t.Helper()
-	server := httptest.NewServer(http.NotFoundHandler())
-	server.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic(http.ErrAbortHandler)
+	}))
+	t.Cleanup(server.Close)
 	return server.URL
 }
 
@@ -558,7 +562,7 @@ func TestLogsAdapter_ResourceQueryFailures(t *testing.T) {
 	eventsParams := observability.ResourceEventsParams{ResourceID: sampleResourceUID}
 
 	t.Run("adapter unreachable", func(t *testing.T) {
-		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: closedServerURL(t)})
+		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: droppingServerURL(t)})
 		require.NoError(t, err)
 		_, err = adapter.GetResourceLogs(context.Background(), logsParams)
 		require.ErrorContains(t, err, "query resource logs")
@@ -648,7 +652,7 @@ func TestMetricsAdapter_ResourceScopeErrors(t *testing.T) {
 	})
 
 	t.Run("adapter unreachable", func(t *testing.T) {
-		adapter := NewMetricsAdapter(closedServerURL(t), 5*time.Second, newResourceScopeResolver(t), discardLogger())
+		adapter := NewMetricsAdapter(droppingServerURL(t), 5*time.Second, newResourceScopeResolver(t), discardLogger())
 		_, err := adapter.QueryMetrics(context.Background(), resourceMetricsRequest())
 		require.ErrorIs(t, err, ErrMetricsRetrieval)
 	})
