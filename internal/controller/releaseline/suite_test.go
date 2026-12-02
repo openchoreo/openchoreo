@@ -45,7 +45,7 @@ var _ = BeforeSuite(func() {
 		CRDDirectoryPaths:     []string{filepath.Join("..", "..", "..", "config", "crd", "bases")},
 		ErrorIfCRDPathMissing: true,
 		BinaryAssetsDirectory: filepath.Join("..", "..", "..", "bin", "tools", "k8s",
-			fmt.Sprintf("1.36.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
+			fmt.Sprintf("1.37.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
 	}
 	cfg, err := testEnv.Start()
 	Expect(err).NotTo(HaveOccurred())

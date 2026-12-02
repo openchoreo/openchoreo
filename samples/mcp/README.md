@@ -80,4 +80,4 @@ Detect and fix over-provisioned workloads in the GCP Microservices Demo. You'll 
 ## Getting Help
 
 - [OpenChoreo Documentation](https://openchoreo.dev/)
-- [Slack Community](https://cloud-native.slack.com/archives/C0ABYRG1MND)
+- [Slack Community](https://openchoreo.dev/slack/)

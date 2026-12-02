@@ -169,7 +169,7 @@ vet: ## Run go vet against code.
 	go vet ./...
 
 # ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
-ENVTEST_K8S_VERSION := 1.36.0
+ENVTEST_K8S_VERSION := 1.37.0
 
 .PHONY: go.test
 go.test: manifests generate fmt vet envtest ## Run Go tests.

@@ -73,6 +73,9 @@ func (h *Handler) QueryMetrics(
 		case errors.Is(err, service.ErrReleaseLineNotSupported):
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1MetricsReleaseLineNotSupported, err.Error()), nil
+		case errors.Is(err, service.ErrResourceScopeNotSupported):
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1MetricsResourceScopeNotSupported, err.Error()), nil
 		case errors.Is(err, service.ErrMetricsResolveSearchScope):
 			errorCode = types.ErrorCodeV1MetricsResolverFailed
 		case errors.Is(err, service.ErrMetricsRetrieval):

@@ -426,7 +426,7 @@ observer:
 
   # @schema
   # type: object
-  # description: Features available for evaluation and not recommended for production use. They are off by default, may change or be removed, and are not covered by upgrade guarantees.
+  # description: Features available for evaluation and not recommended for production use. Each one states its own default; they may change or be removed, and are not covered by upgrade guarantees.
   # @schema
   featurePreview:
     # @schema
@@ -436,10 +436,10 @@ observer:
     deliveryInsights:
       # @schema
       # type: boolean
-      # description: Feature preview, not recommended for production. Collect DORA delivery metrics in the Observer. Requires a logs adapter that can filter events by reason across all namespaces; without one only Mean Time to Recovery is derived. Safe with multiple replicas, but more than one replica needs alertStoreBackend postgresql. Maps to FEATURE_PREVIEW_DELIVERY_INSIGHTS_ENABLED in the Observer container.
-      # default: false
+      # description: Feature preview, on by default. Collect DORA delivery metrics in the Observer. Set to false to turn collection off. Requires a logs adapter that can filter events by reason across all namespaces; without one only Mean Time to Recovery is derived. Safe with multiple replicas, but more than one replica needs alertStoreBackend postgresql. Maps to FEATURE_PREVIEW_DELIVERY_INSIGHTS_ENABLED in the Observer container.
+      # default: true
       # @schema
-      enabled: false
+      enabled: true
 
   # @schema
   # description: Alert entry storage backend for fired alerts
@@ -457,7 +457,7 @@ observer:
 
   # @schema
   # type: object
-  # description: Retry and timeout settings for sending alert notifications. Each channel is sent to on its own, so a slow channel does not hold up the others.
+  # description: Retry, timeout and destination settings for sending alert notifications. Each channel is sent to on its own, so a slow channel does not hold up the others.
   # @schema
   alertNotification:
     # @schema
@@ -479,6 +479,14 @@ observer:
     # default: 1s
     # @schema
     retryBackoff: 1s
+    # @schema
+    # type: array
+    # items:
+    #   type: string
+    # description: Private addresses that alert notifications may be sent to, as host names, IP addresses or CIDRs, such as smtp-relay.corp.internal or 10.0.12.5 for an in-cluster webhook receiver or an internal SMTP relay. Private addresses are 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and fc00::/7. By default notifications reach only public addresses, so that a notification channel cannot reach services inside the cluster or the private network. A host name must match the host in the channel's webhook URL or SMTP host exactly. Every channel can reach what is listed, so prefer host names and single addresses to wide ranges, which can include services that accept requests without authentication. Loopback, link-local (including cloud metadata) and other special-purpose addresses, and the adapters, agents and services the Observer itself uses, are never reached, and redirects are never followed. Webhooks sent through an HTTP proxy (HTTP_PROXY or HTTPS_PROXY) are not checked, since the Observer connects only to the proxy, so the proxy must refuse cluster and other internal addresses. Hosts that NO_PROXY matches are connected to directly and are checked. A proxy at a private address must be listed too. Maps to ALERT_NOTIFICATION_PRIVATE_DESTINATIONS in the Observer container.
+    # default: []
+    # @schema
+    privateDestinations: []
 
   # @schema
   # type: integer
@@ -1434,6 +1442,19 @@ gateway:
     #       description: Secret name containing the TLS certificate
     # @schema
     certificateRefs: []
+
+    # @schema
+    # type: object
+    # description: |
+    #   TLS options for the HTTPS listener, rendered into its Gateway API tls.options. When gatewayClassName is kgateway,
+    #   the chart adds kgateway.dev/ecdh-curves: "X25519MLKEM768,X25519,P-256" unless it is set here, which enables
+    #   hybrid post-quantum key exchange and falls back to X25519 for clients that don't offer it.
+    #   Set a key to an empty string to remove it. kgateway.dev/min-tls-version: "1.3" is an opt-in that rejects TLS 1.2 clients.
+    # additionalProperties:
+    #   type: string
+    # default: {}
+    # @schema
+    options: {}
 
   # @schema
   # type: object
