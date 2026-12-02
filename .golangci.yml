@@ -31,12 +31,19 @@ linters:
     - whitespace
 
   settings:
+    goconst:
+      ignore-tests: true
+      exclude-types:
+        - Call
+        - CompositeLit
     gosec:
       excludes:
         - G101 # Potential hardcoded credentials - false positives on config/dto structs
         - G117 # Exported secret fields - false positives on config/dto structs
+        - G118 # Goroutine uses context.Background/TODO while a request-scoped context is available
         # Taint analysis rules (G7xx) produce too many false positives.
         # See https://github.com/securego/gosec/issues/1500
+        - G702 # Command injection via taint analysis
         - G703 # Path traversal via taint analysis
         - G704 # SSRF via taint analysis
         - G705 # XSS via taint analysis
@@ -47,6 +54,7 @@ linters:
         - "-QF1003" # tagged switch suggestions
         - "-QF1008" # embedded field selector suggestions
         - "-QF1011" # omit type from declaration - needed for compile-time interface checks
+        - "-QF1012" # fmt.Fprintf instead of WriteString(fmt.Sprintf) suggestions
         - "-ST1000" # missing package comment
         - "-ST1001" # dot imports - used by gomega/ginkgo test suites
         - "-ST1020" # comment on exported function
@@ -75,6 +83,7 @@ linters:
       # Disable analyzers by name.
       disable:
         - fieldalignment
+        - inline
         - shadow
     misspell:
       # Correct spellings using locale preferences for US or UK.
@@ -118,19 +127,19 @@ linters:
         text: "SA1019: .*GetEventRecorderFor is deprecated"
       - linters:
           - staticcheck
-        text: 'SA1019: client\.Apply is deprecated'
+        text: 'SA1019: .*client\.Apply is deprecated'
       - linters:
           - staticcheck
-        text: "SA1019: scheme.Builder is deprecated"
+        text: "SA1019: .*scheme.Builder is deprecated"
       # Scoped to internal/webhook/ so the patterns still warn if they leak
       # into controllers, cmd, etc.
       - linters:
           - staticcheck
-        text: "SA1019: webhook.CustomValidator is deprecated"
+        text: "SA1019: .*webhook.CustomValidator is deprecated"
         path: ^internal/webhook/
       - linters:
           - staticcheck
-        text: "SA1019: webhook.CustomDefaulter is deprecated"
+        text: "SA1019: .*webhook.CustomDefaulter is deprecated"
         path: ^internal/webhook/
       - linters:
           - staticcheck
@@ -138,10 +147,31 @@ linters:
         path: ^internal/webhook/
       - linters:
           - staticcheck
+        text: 'SA1019: .*\.WithCustom(Validator|Defaulter) is deprecated'
+        path: ^internal/webhook/
+      - linters:
+          - staticcheck
         text: "SA1019: admission.CustomValidator is deprecated"
       - linters:
           - staticcheck
         text: "SA1019: admission.CustomDefaulter is deprecated"
+      # SA1019: deprecated struct fields set in composite literals, reported since golangci-lint v2.15.
+      - linters:
+          - staticcheck
+        text: 'SA1019: .*WorkloadEndpoint\)\.(Type|Visibility) is deprecated'
+        path: ^internal/occ/resources/workload/converter\.go$|_test\.go$
+      - linters:
+          - staticcheck
+        text: 'SA1019: .*cluster-gateway\.Config\)\.SkipClientCertVerify is deprecated'
+        path: ^cmd/cluster-gateway/
+      - linters:
+          - staticcheck
+        text: 'SA1019: .*(FieldsV1\)\.Raw|flow\.Flow\)\.Reply) is deprecated'
+        path: _test\.go$
+      # prealloc v1.1 also flags appends outside loops; keep the pre-v2.15 behavior.
+      - linters:
+          - prealloc
+        text: "Consider preallocating"
       # SA1019: the deprecated Trait/ClusterTrait spec.validations field is intentionally
       # exercised by tests for backward-compat coverage. Production reads are suppressed
       # inline with //nolint; this scopes only the test-file uses so new production reads
