@@ -170,8 +170,8 @@ func NewRemoteCmd() *cobra.Command {
 			"--advertise-host in place of 127.0.0.1 when set.")
 	cmd.Flags().StringVar(&envFile, "env-file", "", "Write the bindings to this file once the "+
 		"tunnels are up, and remove it when the session ends. It holds fetched secret values "+
-		"unless --no-secrets is set, and stays behind if occ is killed or crashes. Without a "+
-		"command after --, the tunnels stay open until Ctrl-C")
+		"unless --no-secrets is set, and stays behind if occ is killed or crashes, for you to "+
+		"delete. Without a command after --, the tunnels stay open until Ctrl-C")
 	cmd.Flags().StringVar(&format, "format", "", "Format of --print-env and --env-file: "+
 		"json or dotenv. With --print-env, the bindings go to stdout and progress to stderr. "+
 		"Defaults to text for --print-env and dotenv for --env-file")
