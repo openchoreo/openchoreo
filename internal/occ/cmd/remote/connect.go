@@ -197,7 +197,7 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 	// fetched them.
 	defer func() {
 		if s.envFile != "" {
-			removeEnvFile(s.envFile)
+			removeEnvFile(s.envFile, s.envFileID)
 		}
 		for _, ln := range s.listeners {
 			_ = ln.Close()
@@ -305,10 +305,11 @@ func (s *session) writeEnvFile(p ConnectParams) error {
 	if err != nil {
 		return err
 	}
-	if err := writeEnvFile(p.EnvFile, data); err != nil {
+	written, err := writeEnvFile(p.EnvFile, data)
+	if err != nil {
 		return err
 	}
-	s.envFile = p.EnvFile
+	s.envFile, s.envFileID = p.EnvFile, written
 	return nil
 }
 
@@ -366,8 +367,10 @@ type session struct {
 	units []*remoteUnit
 	// targets is one entry per local listener of a fully connected workload.
 	targets []openTarget
-	// envFile is the --env-file this session wrote, removed when it ends.
-	envFile string
+	// envFile is the --env-file this session wrote, removed when it ends unless the file
+	// is no longer envFileID.
+	envFile   string
+	envFileID os.FileInfo
 }
 
 // openTarget is a remote target served by a local listener, with the bindings it

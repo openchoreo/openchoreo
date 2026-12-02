@@ -172,7 +172,7 @@ occ remote samples/local-development/workloads/db-api-workload.yaml \
   --namespace default --env development --env-file .env.occ
 ```
 
-The file uses Docker Compose `env_file` syntax unless you pass `--format json`. Only you can read it, and it holds the Secret and ConfigMap values in full, the same values the subshell gets. Pass `--no-secrets` to keep them out. `occ remote` refuses to overwrite a file it did not write, so it never deletes your own `.env`. With no command after `--`, as here, the tunnels stay open until you press Ctrl-C. Add the command that starts your app after `--`, such as `npm run dev` in your own project, and the session ends when it exits.
+The file uses Docker Compose `env_file` syntax unless you pass `--format json`. Only you can read it, and it holds the Secret and ConfigMap values in full, the same values the subshell gets. Pass `--no-secrets` to keep them out. If `occ remote` is killed or crashes, it cannot remove the file, so delete it yourself. `occ remote` refuses to overwrite a file it did not write, so it never deletes your own `.env`. With no command after `--`, as here, the tunnels stay open until you press Ctrl-C. Add the command that starts your app after `--`, such as `npm run dev` in your own project, and the session ends when it exits.
 
 To read the bindings from a program instead, print them with `--print-env --format json` or `--format dotenv`. The bindings go to stdout and everything else goes to stderr. Secret and ConfigMap values stay hidden unless you pass `--show-secrets`, and there is no prompt. The JSON also lists each tunnel with the env vars that point at it (abridged here):
 

@@ -78,11 +78,13 @@ func (s *session) renderBindings(p ConnectParams, format string, hidden map[stri
 	if forFile {
 		doc.Generator = envFileGenerator
 	}
-	data, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
 		return nil, err
 	}
-	return append(data, '\n'), nil
+	return b.Bytes(), nil
 }
 
 func (s *session) bindingsDoc(p ConnectParams, hidden map[string]bool) bindingsDoc {
@@ -198,18 +200,23 @@ func writtenByOcc(data []byte) bool {
 }
 
 // writeEnvFile replaces path with data through a rename, so a reader polling for the
-// file never sees it half-written.
-func writeEnvFile(path string, data []byte) error {
+// file never sees it half-written. It returns the written file's identity for
+// removeEnvFile.
+func writeEnvFile(path string, data []byte) (os.FileInfo, error) {
 	if err := checkEnvFile(path); err != nil {
-		return err
+		return nil, err
 	}
 	// CreateTemp makes the file owner-only, which is what a file holding credentials
 	// needs.
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
 	if err != nil {
-		return fmt.Errorf("write --env-file: %w", err)
+		return nil, fmt.Errorf("write --env-file: %w", err)
 	}
 	_, werr := tmp.Write(data)
+	var written os.FileInfo
+	if werr == nil {
+		written, werr = tmp.Stat()
+	}
 	if cerr := tmp.Close(); werr == nil {
 		werr = cerr
 	}
@@ -218,13 +225,18 @@ func writeEnvFile(path string, data []byte) error {
 	}
 	if werr != nil {
 		_ = os.Remove(tmp.Name())
-		return fmt.Errorf("write --env-file: %w", werr)
+		return nil, fmt.Errorf("write --env-file: %w", werr)
 	}
-	return nil
+	return written, nil
 }
 
-// removeEnvFile deletes path if it is still a file occ wrote.
-func removeEnvFile(path string) {
+// removeEnvFile deletes path if it is still the file written and occ's marker remains,
+// so a session never removes the file another session replaced it with.
+func removeEnvFile(path string, written os.FileInfo) {
+	fi, err := os.Stat(path)
+	if err != nil || !os.SameFile(fi, written) {
+		return
+	}
 	if data, err := os.ReadFile(path); err == nil && writtenByOcc(data) {
 		_ = os.Remove(path)
 	}
