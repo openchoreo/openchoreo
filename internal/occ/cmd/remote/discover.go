@@ -300,7 +300,7 @@ func printDiscovered(out io.Writer, sources []string, found []discovered) {
 // printPlannedLinks reports, for --dry-run, the dependencies the discovered set wires
 // to this machine and how many would be tunneled instead.
 func printPlannedLinks(out io.Writer, found []discovered,
-	byIdentity map[workloadIdentity]*v1alpha1.Workload, overrides map[string]LocalTarget) {
+	byIdentity map[workloadIdentity]*v1alpha1.Workload, overrides map[string]LocalTarget, host string) {
 	rows := make([][]string, 0, len(found))
 	tunneled := 0
 	for _, f := range found {
@@ -310,11 +310,11 @@ func printPlannedLinks(out io.Writer, found []discovered,
 			tunneled += len(f.wl.Spec.Dependencies.Resources)
 		}
 		for _, link := range links {
-			host, port := link.target(overrides)
+			linkHost, port := link.target(overrides, host)
 			rows = append(rows, []string{
 				f.id.ref(),
 				strings.TrimPrefix(link.key, "ep/"),
-				net.JoinHostPort(host, strconv.Itoa(port)),
+				net.JoinHostPort(linkHost, strconv.Itoa(port)),
 				strings.Join(bindingNames(link.envBindings), ", "),
 			})
 		}

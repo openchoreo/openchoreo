@@ -162,6 +162,49 @@ occ remote samples/local-development/workloads/db-api-workload.yaml \
 
 Use this form when something other than you starts the app, such as a local orchestrator like Aspire or an IDE launch configuration. In a terminal, Ctrl-C goes straight to the command. When `occ remote` itself receives SIGINT or SIGTERM, as it does when an IDE or orchestrator stops it, it sends SIGTERM to the command's process group and kills whatever is still in it after 10 seconds. The group holds the command and the processes it starts, except those that move to a group of their own, such as daemons, which `occ remote` does not stop. Anything the command leaves in the group when it exits gets the same SIGTERM and 10 seconds, because its tunnels close with the session. `occ remote` exits once this cleanup is done. On Windows, `occ remote` kills only the command, at once, and the processes it started keep running.
 
+## Hand the bindings to another tool
+
+Some tools read their configuration from a file rather than inheriting it. `--env-file` writes the bindings to a file once the tunnels are up and removes it when the session ends, so the file appearing also tells a tool the session is ready:
+
+```bash
+occ remote samples/local-development/workloads/db-api-workload.yaml \
+  samples/local-development/workloads/web-app-workload.yaml \
+  --namespace default --env development --env-file .env.occ
+```
+
+The file uses Docker Compose `env_file` syntax unless you pass `--format json`. Only you can read it, and it holds the Secret and ConfigMap values in full, the same values the subshell gets. Pass `--no-secrets` to keep them out. `occ remote` refuses to overwrite a file it did not write, so it never deletes your own `.env`. With no command after `--`, as here, the tunnels stay open until you press Ctrl-C. Add the command that starts your app after `--`, such as `npm run dev` in your own project, and the session ends when it exits.
+
+To read the bindings from a program instead, print them with `--print-env --format json` or `--format dotenv`. The bindings go to stdout and everything else goes to stderr. Secret and ConfigMap values stay hidden unless you pass `--show-secrets`, and there is no prompt. The JSON also lists each tunnel with the env vars that point at it (abridged here):
+
+```json
+{
+  "version": 1,
+  "environment": "development",
+  "env": {
+    "DB_HOST": "127.0.0.1",
+    "DB_PASSWORD": null,
+    "DB_PORT": "54011"
+  },
+  "redacted": ["DB_NAME", "DB_PASSWORD", "DB_USER"],
+  "tunnels": [
+    { "key": "res/local-dev-postgres/client", "host": "127.0.0.1", "port": 54011, "env": ["DB_HOST", "DB_PORT"] }
+  ]
+}
+```
+
+### Apps in containers
+
+Inside a container, `127.0.0.1` is the container itself, so the bindings above do not reach the tunnels. `--advertise-host` changes the host the bindings name, while the tunnels keep listening on `127.0.0.1`. With Docker Desktop or Colima on macOS, a container reaches your Mac's loopback through `host.docker.internal`:
+
+```bash
+occ remote samples/local-development/workloads/db-api-workload.yaml \
+  samples/local-development/workloads/web-app-workload.yaml \
+  --namespace default --env development \
+  --advertise-host host.docker.internal --env-file .env.containers
+```
+
+Point the service's `env_file` in your Compose file at `.env.containers`. Every binding in the session names the advertised host, including the environment of the subshell or command. The exception is a `--local` override, which is used exactly as typed, so give it a host your container can reach, such as `--local db-api=host.docker.internal:9000`. macOS itself does not resolve `host.docker.internal`, so when the same session also feeds apps running directly on your machine, keep the default host and use the JSON `tunnels` list to re-point only the values your containers use. On Linux, a container reaches the host on the Docker bridge address rather than on loopback, so `--advertise-host` alone is not enough there.
+
 ## File bindings
 
 `fileBindings` maps an output name to a **mount path** rather than an env var. A deployed component gets a volume mount; `occ remote` writes the value to a session-scoped directory instead and removes it when the session ends.
