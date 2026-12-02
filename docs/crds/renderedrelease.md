@@ -162,6 +162,9 @@ type Resource struct {
 type RenderedReleaseStatus struct {
     // Resources tracks successfully applied resources
     Resources []ResourceStatus `json:"resources,omitempty"`
+
+    // AppliedKinds lists the kinds of objects the release may have applied
+    AppliedKinds []AppliedKind `json:"appliedKinds,omitempty"`
     
     // Conditions represent the latest available observations
     Conditions []metav1.Condition `json:"conditions,omitempty"`
@@ -234,8 +237,19 @@ An object belongs to a RenderedRelease when its `managedFields` have an apply en
 - Uses GVK (GroupVersionKind) discovery combining:
   - Current desired resources (from spec)
   - Previously applied resources (from status)
+  - Kinds recorded in `status.appliedKinds`
   - Well-known Kubernetes resource types (safety net)
 - Supports discovery of any CRDs without hardcoded lists
+- A kind the plane does not serve, such as one whose CRD was deleted, has no objects to find
+
+### Applied Kinds
+- Before a pass applies anything, it records the kinds it renders in `status.appliedKinds`. If that write
+  fails, such as when the release is being deleted, nothing is applied
+- `status.resources` is only written at the end of a pass that applied everything, so it misses what a pass
+  applied before it failed, or before the release was deleted. Discovery searches the recorded kinds, so those
+  objects are still cleaned up
+- A kind stays recorded until it is no longer in `spec.resources` and none of the release's objects of that
+  kind are left
 
 ### Stale Resource Cleanup
 - Identifies resources that exist in data plane but not in current spec
@@ -308,7 +322,8 @@ The RenderedRelease controller implements cleanup through finalizers:
 
 **Finalization Process**:
 1. **Status Update**: Sets "Finalizing" condition
-2. **Resource Discovery**: Finds all managed resources in data plane
+2. **Resource Discovery**: Finds all managed resources in data plane, searching the kinds in `spec.resources`,
+   `status.resources` and `status.appliedKinds`, and the well-known kinds
 3. **Cleanup**: Gives protected objects back and deletes all other managed resources
 4. **Verification**: Retries if resources still exist (5-second intervals)
 5. **Finalizer Removal**: Removes finalizer once cleanup is complete

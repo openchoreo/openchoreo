@@ -132,12 +132,14 @@ func (r *Reconciler) controlledRelease(ctx context.Context,
 // mode applied, so that its retainPolicy decides. A binding in Observe mode
 // without a release, and a release in Observe mode that applied nothing, have
 // nothing to keep. A binding in Manage mode holds without a release, as
-// before.
+// before. status.appliedKinds counts too: it lists kinds whose objects
+// status.resources may miss, such as those of a pass that failed partway.
 func retainMayApply(binding *openchoreov1alpha1.ResourceReleaseBinding, rr *openchoreov1alpha1.RenderedRelease) bool {
 	if rr == nil {
 		return !binding.Spec.IsObserve()
 	}
-	return rr.Spec.Mode != openchoreov1alpha1.RenderedReleaseModeObserve || len(rr.Status.Resources) > 0
+	return rr.Spec.Mode != openchoreov1alpha1.RenderedReleaseModeObserve ||
+		len(rr.Status.Resources) > 0 || len(rr.Status.AppliedKinds) > 0
 }
 
 // effectiveRetainPolicy resolves the policy in priority order:

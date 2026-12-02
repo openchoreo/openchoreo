@@ -500,6 +500,35 @@ var _ = Describe("ResourceReleaseBinding — Observe mode", func() {
 			Expect(err).NotTo(HaveOccurred(), "what Manage mode applied stays")
 		})
 
+		It("holds for Retain while its release in Observe mode records kinds Manage mode may have applied", func() {
+			makePRB("obs-retain-kinds", "obs-retain-kinds", openchoreov1alpha1.BindingModeManage, "dp-somewhere")
+			b := observed("obs-retain-kinds", deployment)
+			b.Spec.RetainPolicy = openchoreov1alpha1.ResourceRetainPolicyRetain
+			Expect(k8sClient.Update(ctx, b)).To(Succeed())
+
+			// A pass in Manage mode recorded the kind and failed before it wrote
+			// status.resources, and the release moved to Observe mode since.
+			rr := &openchoreov1alpha1.RenderedRelease{
+				ObjectMeta: metav1.ObjectMeta{Name: releaseKey(b).Name, Namespace: "default"},
+				Spec: openchoreov1alpha1.RenderedReleaseSpec{
+					Owner:           openchoreov1alpha1.RenderedReleaseOwner{ProjectName: project, ResourceName: "test-resource"},
+					EnvironmentName: "obs-retain-kinds",
+					TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+					Mode:            openchoreov1alpha1.RenderedReleaseModeObserve,
+				},
+			}
+			Expect(controllerutil.SetControllerReference(b, rr, k8sClient.Scheme())).To(Succeed())
+			Expect(k8sClient.Create(ctx, rr)).To(Succeed())
+			rr.Status.AppliedKinds = []openchoreov1alpha1.AppliedKind{{Group: "apps", Version: "v1", Kind: "StatefulSet"}}
+			Expect(k8sClient.Status().Update(ctx, rr)).To(Succeed())
+
+			gone, reason := finalize(b, 2)
+			Expect(gone).To(BeFalse())
+			Expect(reason).To(Equal(string(ReasonRetainHold)))
+			_, err := releaseOf(b)
+			Expect(err).NotTo(HaveOccurred(), "what Manage mode may have applied stays")
+		})
+
 		It("never deletes a release another object controls", func() {
 			squatter := create(newBinding("obs-squatter", openchoreov1alpha1.BindingModeManage))
 			b := observed("obs-squatter-victim", deployment)

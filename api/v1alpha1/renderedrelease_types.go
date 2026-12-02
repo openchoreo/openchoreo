@@ -138,6 +138,15 @@ type RenderedReleaseStatus struct {
 	// +optional
 	ObservedResources []RenderedManifestStatus `json:"observedResources,omitempty"`
 
+	// AppliedKinds lists the kinds of objects this release may have applied to the
+	// target plane. The controller adds a kind before it applies anything of that kind,
+	// and removes it once the kind is no longer in spec.resources and none of the
+	// release's objects of that kind are left. Cleanup searches these kinds, so it finds
+	// objects that resources does not list, such as those applied by a pass that failed
+	// partway.
+	// +optional
+	AppliedKinds []AppliedKind `json:"appliedKinds,omitempty"`
+
 	// Conditions represent the latest available observations of the RenderedRelease's current state.
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
@@ -204,6 +213,22 @@ type RenderedManifest struct {
 	// +kubebuilder:validation:Schemaless
 	// +kubebuilder:pruning:PreserveUnknownFields
 	Object *runtime.RawExtension `json:"object"`
+}
+
+// AppliedKind is a kind of object a RenderedRelease may have applied, at the API
+// version it was applied with.
+type AppliedKind struct {
+	// Group is the API group of the kind. Empty for the core group.
+	// +optional
+	Group string `json:"group,omitempty"`
+
+	// Version is the API version the objects were applied with.
+	// +kubebuilder:validation:MinLength=1
+	Version string `json:"version"`
+
+	// Kind is the kind of the objects.
+	// +kubebuilder:validation:MinLength=1
+	Kind string `json:"kind"`
 }
 
 // RenderedManifestStatus tracks a resource that was applied to, or observed on, the target plane.
