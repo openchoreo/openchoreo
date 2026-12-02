@@ -202,10 +202,7 @@ func (r *RemoteAgentReaper) reapOrphans(ctx context.Context, dpClient client.Cli
 			continue
 		}
 		r.logger.Info("reaping orphaned remote-agent objects", "namespace", svc.Namespace)
-		// A resolve that applies the Service after the re-read changes its
-		// resourceVersion, so the Service delete conflicts and the Service stays.
-		r.deleteAgentObjects(ctx, dpClient, svc.Namespace,
-			client.Preconditions{ResourceVersion: &current.ResourceVersion})
+		r.deleteAgentObjects(ctx, dpClient, svc.Namespace, current)
 	}
 }
 
@@ -253,28 +250,50 @@ func orphanIdle(obj client.Object, cutoff time.Time) bool {
 	return obj.GetCreationTimestamp().Time.Before(cutoff)
 }
 
-// deleteAgent removes the remote-agent Deployment, Service, and cert Secret in ns, after
-// re-reading the Deployment so an agent claimed since the list is left alone.
+// stampedAfter reports whether obj carries a last-used stamp newer than cutoff. A missing
+// or unparseable stamp counts as old.
+func stampedAfter(obj client.Object, cutoff time.Time) bool {
+	ts, err := time.Parse(time.RFC3339, obj.GetAnnotations()[lastUsedAnnotation])
+	return err == nil && ts.After(cutoff)
+}
+
+// deleteAgent removes the remote-agent objects in ns after re-reading its Deployment and
+// its Service, so an agent a resolve has claimed since the listing is left alone.
 func (r *RemoteAgentReaper) deleteAgent(ctx context.Context, dpClient client.Client, ns string, cutoff time.Time) {
+	key := client.ObjectKey{Namespace: ns, Name: remoteAgentName}
 	current := &appsv1.Deployment{}
-	if err := dpClient.Get(ctx, client.ObjectKey{Namespace: ns, Name: remoteAgentName}, current); err != nil {
+	if err := dpClient.Get(ctx, key, current); err != nil {
 		if client.IgnoreNotFound(err) != nil {
 			r.logger.Warn("reaper: re-read remote-agent failed", "namespace", ns, "error", err)
 		}
 		return
 	}
-	if lastUsed, perr := time.Parse(time.RFC3339, current.Annotations[lastUsedAnnotation]); perr == nil && lastUsed.After(cutoff) {
+	if stampedAfter(current, cutoff) {
 		r.logger.Debug("reaper: remote-agent became active; skipping", "namespace", ns)
+		return
+	}
+	// A resolve applies the Service first and refreshes the Deployment last, so a fresh
+	// Service stamp shows a resolve still under way. A failed read skips the agent, as in
+	// the orphan sweep.
+	svc := &corev1.Service{}
+	switch err := dpClient.Get(ctx, key, svc); {
+	case apierrors.IsNotFound(err):
+		svc = nil
+	case err != nil:
+		r.logger.Warn("reaper: re-read remote-agent service failed", "namespace", ns, "error", err)
+		return
+	case stampedAfter(svc, cutoff):
+		r.logger.Debug("reaper: remote-agent service applied since listing; skipping", "namespace", ns)
 		return
 	}
 
 	r.logger.Info("reaping idle remote-agent", "namespace", ns)
-	r.deleteAgentObjects(ctx, dpClient, ns)
+	r.deleteAgentObjects(ctx, dpClient, ns, svc)
 }
 
 // deleteAgentObjects removes every object the provisioner applies for the agent in ns.
-// svcOpts apply to the Service delete.
-func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient client.Client, ns string, svcOpts ...client.DeleteOption) {
+// svc is the agent Service as last read, or nil when the read found none.
+func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient client.Client, ns string, svc *corev1.Service) {
 	// RoleBinding before Role before ServiceAccount, so a partial failure never leaves a
 	// binding pointing at a deleted Role (which reads as a misconfiguration rather than
 	// a half-finished delete).
@@ -293,8 +312,11 @@ func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient cli
 	}
 	// The Service goes last, and only once the rest are gone: reapOrphans finds the
 	// namespace by it, so a delete that failed part-way is retried on the next sweep.
-	if allGone {
-		r.deleteAgentObject(ctx, dpClient, ns, &corev1.Service{}, svcOpts...)
+	// It is deleted only as read: a resolve that has applied it since makes the delete
+	// conflict, and one that created it after a read found none is left alone.
+	if allGone && svc != nil {
+		r.deleteAgentObject(ctx, dpClient, ns, &corev1.Service{},
+			client.Preconditions{ResourceVersion: &svc.ResourceVersion})
 	}
 }
 
