@@ -53,6 +53,11 @@ For testing and development, we recommend using k3d (Kubernetes in Docker). The 
    make k3d.status
    ```
 
+   `make k3d.status` only lists pods, and `make k3d.update` does not fail if a rollout restart fails. To confirm that a component is running the new image, check its rollout, for example:
+   ```sh
+   kubectl --context k3d-openchoreo -n openchoreo-control-plane rollout status deployment/controller-manager
+   ```
+
    Or check individual plane pods:
    ```sh
    kubectl --context k3d-openchoreo get pods -n openchoreo-control-plane
@@ -72,6 +77,12 @@ For testing and development, we recommend using k3d (Kubernetes in Docker). The 
    ```sh
    make go.run.manager ENABLE_WEBHOOKS=false
    ```
+
+> [!WARNING]
+> The admission webhooks (`failurePolicy: Fail`) are served by the in-cluster `controller-manager`, and the local manager runs with webhooks disabled. While the deployment is scaled down, creating or updating resources covered by these webhooks (for example `Project`, `Component`, `Workload`) is rejected by the API server. Scale the deployment back up before doing so:
+> ```sh
+> kubectl --context k3d-openchoreo -n openchoreo-control-plane scale deployment controller-manager --replicas=1
+> ```
 
 > [!TIP]
 > The main controller runs as a deployment in the cluster. For rapid development iteration, you can run it locally while keeping other components in the cluster.
