@@ -326,7 +326,7 @@ func (a *MetricsAdapter) queryResourceMetrics(ctx context.Context, req *types.Me
 	)
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		a.baseURL+"/api/v1alpha1/resource-metrics/query", bytes.NewReader(body))
+		a.baseURL+"/api/v1alpha1/resources/metrics/query", bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create metrics adapter request: %w", err)
 	}

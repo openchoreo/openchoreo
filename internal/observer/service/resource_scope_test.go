@@ -423,7 +423,7 @@ func newResourceAdapterServer(t *testing.T, path string, status int, body string
 
 func TestLogsAdapter_GetResourceLogs(t *testing.T) {
 	var gotBody map[string]any
-	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-logs/query", http.StatusOK,
+	server := newResourceAdapterServer(t, "/api/v1alpha1/resources/logs/query", http.StatusOK,
 		sampleResourceLogsResponse, &gotBody)
 	adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
 	require.NoError(t, err)
@@ -495,7 +495,7 @@ func TestLogsAdapter_GetResourceEvents(t *testing.T) {
   "tookMs": 3
 }`
 	var gotBody map[string]any
-	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusOK, body, &gotBody)
+	server := newResourceAdapterServer(t, "/api/v1alpha1/resources/events/query", http.StatusOK, body, &gotBody)
 	adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
 	require.NoError(t, err)
 
@@ -528,7 +528,7 @@ func TestLogsAdapter_GetResourceEvents(t *testing.T) {
 
 func TestLogsAdapter_GetResourceEventsLimitAndSortOrder(t *testing.T) {
 	var gotBody map[string]any
-	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusOK,
+	server := newResourceAdapterServer(t, "/api/v1alpha1/resources/events/query", http.StatusOK,
 		`{"events":[],"total":0}`, &gotBody)
 	adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
 	require.NoError(t, err)
@@ -567,7 +567,7 @@ func TestLogsAdapter_ResourceQueryFailures(t *testing.T) {
 	})
 
 	t.Run("undecodable logs response", func(t *testing.T) {
-		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-logs/query", http.StatusOK, `not json`, nil)
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resources/logs/query", http.StatusOK, `not json`, nil)
 		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
 		require.NoError(t, err)
 		_, err = adapter.GetResourceLogs(context.Background(), logsParams)
@@ -575,7 +575,7 @@ func TestLogsAdapter_ResourceQueryFailures(t *testing.T) {
 	})
 
 	t.Run("undecodable events response", func(t *testing.T) {
-		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusOK, `not json`, nil)
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resources/events/query", http.StatusOK, `not json`, nil)
 		adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
 		require.NoError(t, err)
 		_, err = adapter.GetResourceEvents(context.Background(), eventsParams)
@@ -584,7 +584,7 @@ func TestLogsAdapter_ResourceQueryFailures(t *testing.T) {
 }
 
 func TestLogsAdapter_GetResourceEventsNotImplemented(t *testing.T) {
-	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-events/query", http.StatusNotImplemented, `{}`, nil)
+	server := newResourceAdapterServer(t, "/api/v1alpha1/resources/events/query", http.StatusNotImplemented, `{}`, nil)
 	adapter, err := NewLogsAdapter(LogsAdapterConfig{BaseURL: server.URL})
 	require.NoError(t, err)
 
@@ -607,7 +607,7 @@ func resourceMetricsRequest() *types.MetricsQueryRequest {
 
 func TestMetricsAdapter_ResourceScope(t *testing.T) {
 	var gotBody map[string]any
-	server := newResourceAdapterServer(t, "/api/v1alpha1/resource-metrics/query", http.StatusOK,
+	server := newResourceAdapterServer(t, "/api/v1alpha1/resources/metrics/query", http.StatusOK,
 		`{"cpuUsage":[{"timestamp":"2026-11-16T10:00:00Z","value":0.25}]}`, &gotBody)
 	adapter := NewMetricsAdapter(server.URL, 5*time.Second, newResourceScopeResolver(t), discardLogger())
 
@@ -639,7 +639,7 @@ func TestMetricsAdapter_ResourceScopeErrors(t *testing.T) {
 	})
 
 	t.Run("adapter failure", func(t *testing.T) {
-		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-metrics/query",
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resources/metrics/query",
 			http.StatusInternalServerError, `{"message":"boom"}`, nil)
 		adapter := NewMetricsAdapter(server.URL, 5*time.Second, newResourceScopeResolver(t), discardLogger())
 		_, err := adapter.QueryMetrics(context.Background(), resourceMetricsRequest())
@@ -654,7 +654,7 @@ func TestMetricsAdapter_ResourceScopeErrors(t *testing.T) {
 	})
 
 	t.Run("undecodable response", func(t *testing.T) {
-		server := newResourceAdapterServer(t, "/api/v1alpha1/resource-metrics/query", http.StatusOK, `not json`, nil)
+		server := newResourceAdapterServer(t, "/api/v1alpha1/resources/metrics/query", http.StatusOK, `not json`, nil)
 		adapter := NewMetricsAdapter(server.URL, 5*time.Second, newResourceScopeResolver(t), discardLogger())
 		_, err := adapter.QueryMetrics(context.Background(), resourceMetricsRequest())
 		require.ErrorIs(t, err, ErrMetricsRetrieval)
