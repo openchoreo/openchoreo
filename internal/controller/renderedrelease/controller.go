@@ -157,6 +157,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, err
 	}
 
+	// Record the kinds before anything is written, so that cleanup finds what this
+	// pass applies even when it fails partway or the release is deleted before its end.
+	if err := r.recordAppliedKinds(ctx, old, release, desiredResources); err != nil {
+		logger.Error(err, "Failed to record the kinds to apply")
+		return ctrl.Result{}, err
+	}
+
 	// Ensure namespaces exist before applying resources on the observability plane only.
 	// The data plane's cell namespace is owned by the ProjectReleaseBinding, so the DP
 	// apply path must not regain implicit namespace creation. On the observability plane
@@ -201,9 +208,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		controller.ConditionReason(ReasonApplySucceeded), "All resources applied successfully")
 
 	// PHASE 2: Discover live resources that we manage in the target plane
-	// This queries both current resource types (from spec) and previous resource types (from status)
-	// to ensure we find all resources that might need cleanup, preventing resource leaks
-	gvks := findAllKnownGVKs(desiredResources, release.Status.Resources, targetPlane)
+	// This queries current resource types (from spec), previous ones (from status.resources)
+	// and every kind recorded in status.appliedKinds, to ensure we find all resources that
+	// might need cleanup, preventing resource leaks
+	gvks := cleanupGVKs(release, desiredResources, targetPlane)
 	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		logger.Error(err, "Failed to list live resources from target plane", "targetPlane", targetPlane)
@@ -222,6 +230,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// Build the resource statuses first so delivery events and the status update
 	// share one health evaluation
 	resourceStatuses := r.buildResourceStatus(ctx, old, desiredResources, liveResources)
+	release.Status.AppliedKinds = keptAppliedKinds(release.Status.AppliedKinds, desiredResources, liveResources)
 
 	// PHASE 4: Update status with applied resources inventory (done last after all operations)
 	// This maintains an inventory of what we applied for future cleanup operations.
@@ -669,6 +678,13 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 		}); err != nil {
 			if apimeta.IsNoMatchError(err) {
 				// GVK is not registered in this cluster — silently skip
+				continue
+			}
+			// ProxyClient reports a kind the plane does not serve as NotFound, since the plane's
+			// API server answers its list with a 404. Neither the gateway nor the agent answers
+			// 404 on this path, so there are no objects of this kind, such as after the release
+			// deleted the CRD that served it.
+			if apierrors.IsNotFound(err) {
 				continue
 			}
 			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)

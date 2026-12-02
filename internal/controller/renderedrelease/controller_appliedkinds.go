@@ -1,0 +1,113 @@
+// Copyright 2026 The OpenChoreo Authors
+// SPDX-License-Identifier: Apache-2.0
+
+package renderedrelease
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+
+	apiequality "k8s.io/apimachinery/pkg/api/equality"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/sets"
+	"sigs.k8s.io/controller-runtime/pkg/log"
+
+	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+)
+
+// status.resources is written at the end of a pass that applied everything, so it misses
+// the objects of a pass that failed partway, and of one whose release was deleted before
+// the pass wrote its status. status.appliedKinds covers them: a pass records the kinds it
+// renders before it applies anything, and cleanup searches them.
+
+// recordAppliedKinds stores the kinds of the desired resources that status.appliedKinds
+// does not list yet, before anything of them is applied.
+//
+// Only the kinds are written, over the status the pass read; the rest of the status is
+// written at the end of the pass. The write carries the resourceVersion the pass read, so
+// it fails when the release has changed since, such as when it is being deleted. Then
+// nothing is applied, and the next pass starts over.
+func (r *Reconciler) recordAppliedKinds(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease,
+	desired []*unstructured.Unstructured) error {
+	kinds := withKindsOf(release.Status.AppliedKinds, desired)
+	if apiequality.Semantic.DeepEqual(kinds, release.Status.AppliedKinds) {
+		return nil
+	}
+	recorded := old.DeepCopy()
+	recorded.Status.AppliedKinds = kinds
+	if err := r.Status().Update(ctx, recorded); err != nil {
+		return fmt.Errorf("failed to record the kinds to apply: %w", err)
+	}
+	// Both copies now hold what is stored: old is what the end of the pass compares with,
+	// and release is what it writes.
+	for _, rr := range []*openchoreov1alpha1.RenderedRelease{old, release} {
+		rr.ResourceVersion = recorded.ResourceVersion
+		rr.Status.AppliedKinds = kinds
+	}
+	return nil
+}
+
+// keptAppliedKinds returns the kinds to keep recording after a full pass: the ones it
+// renders, and the ones of which it found objects of the release. Objects it deleted in
+// this pass were still found, so their kind goes in the pass after.
+func keptAppliedKinds(kinds []openchoreov1alpha1.AppliedKind, desired, live []*unstructured.Unstructured) []openchoreov1alpha1.AppliedKind {
+	keep := sets.New[schema.GroupVersionKind]()
+	for _, obj := range slices.Concat(desired, live) {
+		keep.Insert(obj.GroupVersionKind())
+	}
+	kept := slices.DeleteFunc(slices.Clone(kinds), func(kind openchoreov1alpha1.AppliedKind) bool {
+		return !keep.Has(gvkOf(kind))
+	})
+	return withKindsOf(kept, desired)
+}
+
+// withKindsOf returns kinds with the kinds of objs added, sorted. A kind is listed once per
+// API version, since objects applied with one version are listed with it.
+func withKindsOf(kinds []openchoreov1alpha1.AppliedKind, objs []*unstructured.Unstructured) []openchoreov1alpha1.AppliedKind {
+	all := sets.New[openchoreov1alpha1.AppliedKind](kinds...)
+	for _, obj := range objs {
+		gvk := obj.GroupVersionKind()
+		all.Insert(openchoreov1alpha1.AppliedKind{Group: gvk.Group, Version: gvk.Version, Kind: gvk.Kind})
+	}
+	if all.Len() == 0 {
+		return nil
+	}
+	sorted := all.UnsortedList()
+	slices.SortFunc(sorted, func(a, b openchoreov1alpha1.AppliedKind) int {
+		return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Version, b.Version))
+	})
+	return sorted
+}
+
+func gvkOf(kind openchoreov1alpha1.AppliedKind) schema.GroupVersionKind {
+	return schema.GroupVersionKind{Group: kind.Group, Version: kind.Version, Kind: kind.Kind}
+}
+
+// specResources returns the objects in spec.resources, for the finalizer to search their
+// kinds: a release that has not recorded status.appliedKinds yet, such as one created
+// before the field, may have applied them. A spec that can't be decoded is left out, since
+// no pass could have applied it.
+func (r *Reconciler) specResources(ctx context.Context, release *openchoreov1alpha1.RenderedRelease) []*unstructured.Unstructured {
+	desired, err := r.makeDesiredResources(release)
+	if err != nil {
+		log.FromContext(ctx).Info("Leaving spec.resources out of the cleanup search", "release", release.Name,
+			"reason", err.Error())
+		return nil
+	}
+	return desired
+}
+
+// cleanupGVKs returns the kinds searched for the release's objects: the ones in the given
+// desired resources and in status.resources, the plane's well-known kinds, and the ones in
+// status.appliedKinds.
+func cleanupGVKs(release *openchoreov1alpha1.RenderedRelease, desired []*unstructured.Unstructured,
+	targetPlane string) []schema.GroupVersionKind {
+	gvks := sets.New(findAllKnownGVKs(desired, release.Status.Resources, targetPlane)...)
+	for _, kind := range release.Status.AppliedKinds {
+		gvks.Insert(gvkOf(kind))
+	}
+	return gvks.UnsortedList()
+}
