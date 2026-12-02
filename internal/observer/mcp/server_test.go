@@ -30,6 +30,7 @@ const (
 	testProject     = "test-project"
 	testComponent   = "test-component"
 	testEnvironment = "development"
+	testResource    = "orders-db"
 	testStartTime   = "2025-01-01T00:00:00Z"
 	testEndTime     = "2025-01-01T23:59:59Z"
 	testTraceID     = "trace-abc123"
@@ -647,6 +648,46 @@ var allToolSpecs = []toolTestSpec{
 		},
 	},
 	{
+		name:                "query_resource_logs",
+		descriptionKeywords: []string{"resource", "logs"},
+		descriptionMinLen:   20,
+		requiredParams:      []string{"namespace", "project", "resource", "environment", "start_time", "end_time"},
+		optionalParams:      []string{"search_phrase", "log_levels", "limit", "sort_order"},
+		testArgs: map[string]any{
+			"namespace":     testNamespace,
+			"project":       testProject,
+			"resource":      testResource,
+			"environment":   testEnvironment,
+			"start_time":    testStartTime,
+			"end_time":      testEndTime,
+			"search_phrase": "deadlock",
+			"log_levels":    []any{logLevelError},
+			"limit":         40,
+			"sort_order":    sortOrderAsc,
+		},
+		validateCall: func(t *testing.T, svcs *testServices) {
+			t.Helper()
+			req := svcs.logs.lastRequest()
+			require.NotNil(t, req, "Expected QueryLogs to be called")
+			require.NotNil(t, req.SearchScope)
+			assert.Nil(t, req.SearchScope.Component)
+			assert.Equal(t, &types.ResourceSearchScope{
+				Namespace:   testNamespace,
+				Project:     testProject,
+				Resource:    testResource,
+				Environment: testEnvironment,
+			}, req.SearchScope.Resource)
+			assert.Equal(t, testStartTime, req.StartTime)
+			assert.Equal(t, testEndTime, req.EndTime)
+			assert.Equal(t, "deadlock", req.SearchPhrase)
+			if diff := cmp.Diff([]string{logLevelError}, req.LogLevels); diff != "" {
+				t.Errorf("log_levels mismatch (-want +got):\n%s", diff)
+			}
+			assert.Equal(t, 40, req.Limit)
+			assert.Equal(t, sortOrderAsc, req.SortOrder)
+		},
+	},
+	{
 		name:                "query_workflow_logs",
 		descriptionKeywords: []string{"workflow", "logs"},
 		descriptionMinLen:   20,
@@ -773,6 +814,40 @@ var allToolSpecs = []toolTestSpec{
 		},
 	},
 	{
+		name:                "query_resource_events",
+		descriptionKeywords: []string{"resource", "events"},
+		descriptionMinLen:   20,
+		requiredParams:      []string{"namespace", "project", "resource", "environment", "start_time", "end_time"},
+		optionalParams:      []string{"limit", "sort_order"},
+		testArgs: map[string]any{
+			"namespace":   testNamespace,
+			"project":     testProject,
+			"resource":    testResource,
+			"environment": testEnvironment,
+			"start_time":  testStartTime,
+			"end_time":    testEndTime,
+			"limit":       30,
+			"sort_order":  sortOrderAsc,
+		},
+		validateCall: func(t *testing.T, svcs *testServices) {
+			t.Helper()
+			req := svcs.events.lastRequest()
+			require.NotNil(t, req, "Expected QueryEvents to be called")
+			require.NotNil(t, req.SearchScope)
+			assert.Nil(t, req.SearchScope.Component)
+			assert.Equal(t, &types.ResourceSearchScope{
+				Namespace:   testNamespace,
+				Project:     testProject,
+				Resource:    testResource,
+				Environment: testEnvironment,
+			}, req.SearchScope.Resource)
+			assert.Equal(t, testStartTime, req.StartTime)
+			assert.Equal(t, testEndTime, req.EndTime)
+			assert.Equal(t, 30, req.Limit)
+			assert.Equal(t, sortOrderAsc, req.SortOrder)
+		},
+	},
+	{
 		name:                "query_workflow_events",
 		descriptionKeywords: []string{"workflow", "events"},
 		descriptionMinLen:   20,
@@ -804,7 +879,7 @@ var allToolSpecs = []toolTestSpec{
 		descriptionKeywords: []string{"resource", "metrics"},
 		descriptionMinLen:   20,
 		requiredParams:      []string{"namespace", "start_time", "end_time"},
-		optionalParams:      []string{"project", "component", "environment", "step"},
+		optionalParams:      []string{"project", "component", "environment", "resource", "step"},
 		testArgs: map[string]any{
 			"namespace":   testNamespace,
 			"project":     testProject,
@@ -1500,6 +1575,18 @@ func TestMinimalParameterSets(t *testing.T) {
 			},
 		},
 		{
+			name:     "query_resource_logs_minimal",
+			toolName: "query_resource_logs",
+			args: map[string]any{
+				"namespace":   testNamespace,
+				"project":     testProject,
+				"resource":    testResource,
+				"environment": testEnvironment,
+				"start_time":  testStartTime,
+				"end_time":    testEndTime,
+			},
+		},
+		{
 			name:     "query_workflow_logs_minimal",
 			toolName: "query_workflow_logs",
 			args: map[string]any{
@@ -1568,6 +1655,18 @@ func TestMinimalParameterSets(t *testing.T) {
 				"namespace":  testNamespace,
 				"start_time": testStartTime,
 				"end_time":   testEndTime,
+			},
+		},
+		{
+			name:     "query_resource_events_minimal",
+			toolName: "query_resource_events",
+			args: map[string]any{
+				"namespace":   testNamespace,
+				"project":     testProject,
+				"resource":    testResource,
+				"environment": testEnvironment,
+				"start_time":  testStartTime,
+				"end_time":    testEndTime,
 			},
 		},
 		{
@@ -1676,6 +1775,45 @@ func TestHandlerErrorPropagation(t *testing.T) {
 				"namespace":  testNamespace,
 				"start_time": testStartTime,
 				"end_time":   testEndTime,
+			},
+			setupErr: func(s *testServices) { s.metrics.err = errors.New("prometheus unavailable") },
+		},
+		{
+			name:     "resource_logs_service_error",
+			toolName: "query_resource_logs",
+			args: map[string]any{
+				"namespace":   testNamespace,
+				"project":     testProject,
+				"resource":    testResource,
+				"environment": testEnvironment,
+				"start_time":  testStartTime,
+				"end_time":    testEndTime,
+			},
+			setupErr: func(s *testServices) { s.logs.err = errors.New("opensearch unavailable") },
+		},
+		{
+			name:     "resource_events_service_error",
+			toolName: "query_resource_events",
+			args: map[string]any{
+				"namespace":   testNamespace,
+				"project":     testProject,
+				"resource":    testResource,
+				"environment": testEnvironment,
+				"start_time":  testStartTime,
+				"end_time":    testEndTime,
+			},
+			setupErr: func(s *testServices) { s.events.err = errors.New("opensearch unavailable") },
+		},
+		{
+			name:     "resource_scope_metrics_service_error",
+			toolName: "query_resource_metrics",
+			args: map[string]any{
+				"namespace":   testNamespace,
+				"project":     testProject,
+				"resource":    testResource,
+				"environment": testEnvironment,
+				"start_time":  testStartTime,
+				"end_time":    testEndTime,
 			},
 			setupErr: func(s *testServices) { s.metrics.err = errors.New("prometheus unavailable") },
 		},
@@ -2061,6 +2199,18 @@ func TestSchemaPropertyTypes(t *testing.T) {
 			"limit":         "number",
 			"sort_order":    "string",
 		},
+		"query_resource_logs": {
+			"namespace":     "string",
+			"project":       "string",
+			"resource":      "string",
+			"environment":   "string",
+			"start_time":    "string",
+			"end_time":      "string",
+			"search_phrase": "string",
+			"log_levels":    "array",
+			"limit":         "number",
+			"sort_order":    "string",
+		},
 		"query_workflow_logs": {
 			"namespace":         "string",
 			"workflow_run_name": "string",
@@ -2097,6 +2247,16 @@ func TestSchemaPropertyTypes(t *testing.T) {
 			"limit":       "number",
 			"sort_order":  "string",
 		},
+		"query_resource_events": {
+			"namespace":   "string",
+			"project":     "string",
+			"resource":    "string",
+			"environment": "string",
+			"start_time":  "string",
+			"end_time":    "string",
+			"limit":       "number",
+			"sort_order":  "string",
+		},
 		"query_workflow_events": {
 			"namespace":         "string",
 			"workflow_run_name": "string",
@@ -2110,6 +2270,7 @@ func TestSchemaPropertyTypes(t *testing.T) {
 			"project":     "string",
 			"component":   "string",
 			"environment": "string",
+			"resource":    "string",
 			"start_time":  "string",
 			"end_time":    "string",
 			"step":        "string",
@@ -2184,6 +2345,97 @@ func TestSchemaPropertyTypes(t *testing.T) {
 
 				assert.Equal(t, expectedType, actualType, "Property %q type mismatch", propName)
 			}
+		})
+	}
+}
+
+// TestResourceMetricsScope covers query_resource_metrics with the resource argument, which
+// sends a Resource scope in place of the component scope.
+func TestResourceMetricsScope(t *testing.T) {
+	clientSession, svcs := setupTestServer(t)
+	defer clientSession.Close()
+
+	ctx := context.Background()
+	call := func(args map[string]any) *mcpsdk.CallToolResult {
+		t.Helper()
+		result, err := clientSession.CallTool(ctx, &mcpsdk.CallToolParams{
+			Name:      "query_resource_metrics",
+			Arguments: args,
+		})
+		require.NoError(t, err)
+		return result
+	}
+	resourceArgs := func(extra map[string]any) map[string]any {
+		args := map[string]any{
+			"namespace":   testNamespace,
+			"project":     testProject,
+			"resource":    testResource,
+			"environment": testEnvironment,
+			"start_time":  testStartTime,
+			"end_time":    testEndTime,
+		}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+
+	t.Run("sends the resource scope", func(t *testing.T) {
+		svcs.resetAll()
+		result := call(resourceArgs(map[string]any{"step": "5m"}))
+		require.False(t, result.IsError, "unexpected tool error: %v", result.Content)
+
+		req := svcs.metrics.lastRequest()
+		require.NotNil(t, req, "Expected QueryMetrics to be called")
+		assert.Equal(t, types.MetricTypeResource, req.Metric)
+		assert.Equal(t, &types.ResourceSearchScope{
+			Namespace:   testNamespace,
+			Project:     testProject,
+			Resource:    testResource,
+			Environment: testEnvironment,
+		}, req.ResourceScope)
+		assert.Equal(t, types.ComponentSearchScope{}, req.SearchScope)
+		require.NotNil(t, req.Step)
+		assert.Equal(t, "5m", *req.Step)
+	})
+
+	for name, tc := range map[string]struct {
+		args map[string]any
+		want string
+	}{
+		"with a component": {
+			args: resourceArgs(map[string]any{"component": testComponent}),
+			want: "resource can't be combined with component, release_line or all_release_lines",
+		},
+		"with a release line": {
+			args: resourceArgs(map[string]any{"release_line": "v2"}),
+			want: "resource can't be combined with component, release_line or all_release_lines",
+		},
+		"with all release lines": {
+			args: resourceArgs(map[string]any{"all_release_lines": true}),
+			want: "resource can't be combined with component, release_line or all_release_lines",
+		},
+		"without an environment": {
+			args: resourceArgs(map[string]any{"environment": ""}),
+			want: "project and environment are required when resource is provided",
+		},
+		"without a project": {
+			args: resourceArgs(map[string]any{"project": ""}),
+			want: "project and environment are required when resource is provided",
+		},
+		"with a blank name": {
+			args: resourceArgs(map[string]any{"resource": " "}),
+			want: "resource is required",
+		},
+	} {
+		t.Run("rejects a resource "+name, func(t *testing.T) {
+			svcs.resetAll()
+			result := call(tc.args)
+			require.True(t, result.IsError, "expected a tool error")
+			text, ok := result.Content[0].(*mcpsdk.TextContent)
+			require.True(t, ok)
+			assert.Equal(t, tc.want, text.Text)
+			assert.Nil(t, svcs.metrics.lastRequest(), "the service should not be called")
 		})
 	}
 }
