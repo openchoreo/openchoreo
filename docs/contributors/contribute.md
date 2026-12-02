@@ -10,6 +10,8 @@
 - Helm version v3.16.0+
 - uv version 0.8.0+
 - k3d version 5.8+ (for the k3d development setup below)
+- Kind version v0.27.0 (checked by `check-tools.sh`)
+- Kubebuilder version v4.3.0 to v4.4.0 (checked by `check-tools.sh`)
 
 
 To verify the tool versions, run the following command:
@@ -36,19 +38,16 @@ For testing and development, we recommend using k3d (Kubernetes in Docker). The 
    [single-cluster setup guide](../../install/k3d/single-cluster/README.md). It creates the k3d cluster,
    installs the prerequisites, and installs and registers each plane from your local checkout.
 
-2. Build all OpenChoreo components with the `latest-dev` tag:
+2. Build the components from your local checkout, load the images into the cluster, and restart the deployments:
 
    ```sh
-   make k3d.build
+   make k3d.update
    ```
 
-3. Load the component images into the cluster:
+> [!NOTE]
+> `make k3d.build` and `make k3d.load` only build and import the images. They do not restart pods that are already running, so use `make k3d.update` once OpenChoreo is installed.
 
-   ```sh
-   make k3d.load
-   ```
-
-4. Verify the deployment:
+3. Verify the deployment:
 
    ```sh
    make k3d.status
@@ -60,7 +59,7 @@ For testing and development, we recommend using k3d (Kubernetes in Docker). The 
    kubectl --context k3d-openchoreo get pods -n openchoreo-data-plane
    ```
 
-5. Run controller manager locally (for development):
+4. Run controller manager locally (for development):
 
    To run the controller manager locally during development:
 
@@ -81,7 +80,7 @@ For testing and development, we recommend using k3d (Kubernetes in Docker). The 
 
 - Build specific component: `make k3d.build.<component>` (controller, openchoreo-api, observer, cluster-gateway, cluster-agent, remote-agent, remote-agent-router)
 - Load specific component: `make k3d.load.<component>` (same components as above)
-- Update specific component: `make k3d.update.<component>` (rebuild, load, and restart)
+- Update specific component: `make k3d.update.<component>` (rebuild, load, and restart). For `remote-agent` it only rebuilds and loads the image, since agents are provisioned on demand and pick up the new image the next time they are provisioned
 - Update all components: `make k3d.update` (rebuild, load, and restart)
 - Uninstall a plane: `make k3d.uninstall.<plane>` (control-plane, data-plane, workflow-plane, observability-plane), or `make k3d.uninstall` for all planes
 - View logs: `make k3d.logs.<component>` (controller, openchoreo-api, observer)
