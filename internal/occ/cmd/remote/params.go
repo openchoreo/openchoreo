@@ -34,6 +34,9 @@ type ConnectParams struct {
 	// DryRun prints the workloads WorkloadPaths expand to and returns, without
 	// resolving dependencies or contacting the control plane.
 	DryRun bool
+	// Command, when set, runs in place of the subshell with the same environment, and
+	// the session ends when it exits.
+	Command []string
 }
 
 // LocalTarget is a local host:port a cross-linked dependency should point at directly.

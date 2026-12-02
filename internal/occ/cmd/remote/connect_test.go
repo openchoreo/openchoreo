@@ -22,6 +22,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
 	"github.com/openchoreo/openchoreo/internal/remoteconnect"
 )
 
@@ -213,6 +214,61 @@ func TestConnectEndToEnd(t *testing.T) {
 	}
 	if gotServerName != "dp-default-doclet-development.remote-connect" {
 		t.Errorf("tunnel dialed wrong agent: serverName=%q", gotServerName)
+	}
+}
+
+func TestConnectRunsCommandInPlaceOfShell(t *testing.T) {
+	echo := startEchoServer(t)
+	resp := &remoteconnect.ResolveResponse{
+		Capability: "test-capability",
+		Targets: []remoteconnect.ResolvedTarget{{
+			Key:   remoteconnect.ResourceTargetKey("doclet-postgres", "client"),
+			Proto: "tcp",
+			Resource: &remoteconnect.ResourceRender{
+				Ref: "doclet-postgres", Address: "client", HostEnv: "DB_HOST", PortEnv: "DB_PORT",
+			},
+			AgentID: "dp-default-doclet-development",
+		}},
+		Agents: map[string]remoteconnect.AgentEndpoint{
+			"dp-default-doclet-development": {Endpoint: "router:8443", ServerName: "dp-default-doclet-development.remote-connect"},
+		},
+	}
+
+	d := New(&fakeResolver{resp: resp})
+	d.dialTunnel = func(_ context.Context, _ remoteconnect.AgentEndpoint, _ func() string) (tunnel, error) {
+		return &fakeTunnel{addr: echo.Addr().String()}, nil
+	}
+	d.runShell = func(context.Context, []string) error {
+		t.Error("runShell called, want the command to run instead")
+		return nil
+	}
+	var gotArgv []string
+	var roundTripErr error
+	d.runCommand = func(_ context.Context, argv, env []string) error {
+		gotArgv = argv
+		e := envToMap(env)
+		roundTripErr = tunnelRoundTrip(net.JoinHostPort(e["DB_HOST"], e["DB_PORT"]), "hello-command")
+		return &cmdutil.ExitCodeError{Code: 3}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := d.Connect(ctx, ConnectParams{
+		WorkloadPaths: []string{writeWorkloadFile(t)},
+		Namespace:     "default",
+		Environment:   "development",
+		Command:       []string{"aspire", "run"},
+	}, io.Discard)
+
+	var exitErr *cmdutil.ExitCodeError
+	if !errors.As(err, &exitErr) || exitErr.Code != 3 {
+		t.Fatalf("Connect err = %v, want the command's exit code 3", err)
+	}
+	if strings.Join(gotArgv, " ") != "aspire run" {
+		t.Errorf("command argv = %q, want [aspire run]", gotArgv)
+	}
+	if roundTripErr != nil {
+		t.Errorf("round trip through tunnel from the command failed: %v", roundTripErr)
 	}
 }
 

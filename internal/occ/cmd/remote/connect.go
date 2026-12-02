@@ -54,6 +54,9 @@ type Remote struct {
 	dialTunnel func(ctx context.Context, agent remoteconnect.AgentEndpoint, capability func() string) (tunnel, error)
 	// runShell spawns the subshell with the given environment; overridable in tests.
 	runShell func(ctx context.Context, env []string) error
+	// runCommand runs ConnectParams.Command with the given environment in place of the
+	// subshell; overridable in tests.
+	runCommand func(ctx context.Context, argv, env []string) error
 	// confirmSecrets asks whether --print-env may print the named fetched values in
 	// full; overridable in tests.
 	confirmSecrets func(out io.Writer, names []string) bool
@@ -67,6 +70,7 @@ func New(resolver Resolver) *Remote {
 			return dialRemoteAgentTunnel(ctx, agent, capability)
 		},
 		runShell:       runInteractiveShell,
+		runCommand:     runSessionCommand,
 		confirmSecrets: confirmShowSecrets,
 	}
 }
@@ -242,6 +246,12 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		go u.renew(renewCtx, d.resolver)
 	}
 
+	return d.serve(ctx, p, s, out)
+}
+
+// serve hands the open session to its consumer: printed bindings held until ctx ends,
+// the command after --, or the interactive subshell.
+func (d *Remote) serve(ctx context.Context, p ConnectParams, s *session, out io.Writer) error {
 	if p.PrintEnv {
 		// Explicit --show-secrets needs no prompt; without it, ask rather than leaving
 		// the developer to guess why a resolved binding has no value.
@@ -255,8 +265,13 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		return nil
 	}
 
+	env := mergeEnv(os.Environ(), s.overrides)
+	if len(p.Command) > 0 {
+		fmt.Fprintf(out, "\nTunnels open. The session renews automatically and ends when %s exits.\n", p.Command[0])
+		return d.runCommand(ctx, p.Command, env)
+	}
 	fmt.Fprintln(out, "\nTunnels open. The session renews automatically; exit the shell to disconnect.")
-	return d.runShell(ctx, mergeEnv(os.Environ(), s.overrides))
+	return d.runShell(ctx, env)
 }
 
 // declaresDependencies reports whether any of the workloads declares a dependency.
