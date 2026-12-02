@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,7 +18,10 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/watch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
@@ -103,6 +107,65 @@ func dataPlaneScheme(t *testing.T) *runtime.Scheme {
 func newDPClient(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 	return fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).WithObjects(objs...).Build()
+}
+
+// gatewayDeniedLists maps each collection the cluster-gateway refuses without a namespace,
+// for list and watch alike, to its resource name.
+var gatewayDeniedLists = map[string]string{"SecretList": "secrets", "ServiceAccountList": "serviceaccounts"}
+
+// gatewayFuncs refuses cluster-wide Secret and ServiceAccount lists and watches the way
+// the cluster-gateway does, and records each refused kind in denied.
+func gatewayFuncs(denied *[]string) interceptor.Funcs {
+	refuse := func(c client.WithWatch, list client.ObjectList, opts []client.ListOption) error {
+		gvk, err := apiutil.GVKForObject(list, c.Scheme())
+		if err != nil {
+			return err
+		}
+		resource, isDenied := gatewayDeniedLists[gvk.Kind]
+		if gvk.Group != "" || !isDenied || (&client.ListOptions{}).ApplyOptions(opts).Namespace != "" {
+			return nil
+		}
+		*denied = append(*denied, gvk.Kind)
+		return apierrors.NewForbidden(schema.GroupResource{Resource: resource}, "",
+			errors.New("cluster-wide collection refused by the cluster-gateway"))
+	}
+	return interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			if err := refuse(c, list, opts); err != nil {
+				return err
+			}
+			return c.List(ctx, list, opts...)
+		},
+		Watch: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) (watch.Interface, error) {
+			if err := refuse(c, list, opts); err != nil {
+				return nil, err
+			}
+			return c.Watch(ctx, list, opts...)
+		},
+	}
+}
+
+// agentObjectsIn returns, sorted, the kinds of agent object present in ns.
+func agentObjectsIn(t *testing.T, c client.Client, ns string) []string {
+	t.Helper()
+	var present []string
+	for kind, obj := range map[string]client.Object{
+		"Deployment":     &appsv1.Deployment{},
+		"Service":        &corev1.Service{},
+		"Secret":         &corev1.Secret{},
+		"ServiceAccount": &corev1.ServiceAccount{},
+		"Role":           &rbacv1.Role{},
+		"RoleBinding":    &rbacv1.RoleBinding{},
+	} {
+		err := c.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: remoteAgentName}, obj)
+		if err == nil {
+			present = append(present, kind)
+		} else if !apierrors.IsNotFound(err) {
+			t.Fatalf("get %s in %s: %v", kind, ns, err)
+		}
+	}
+	slices.Sort(present)
+	return present
 }
 
 // newReaper wires a reaper over the given control-plane objects and per-plane clients,
@@ -352,7 +415,8 @@ func orphanAgentObjects(ns, lastUsed string) []client.Object {
 		Annotations: map[string]string{lastUsedAnnotation: lastUsed},
 	}
 	return []client.Object{
-		&corev1.Secret{ObjectMeta: meta},
+		&corev1.Service{ObjectMeta: meta},
+		&corev1.Secret{ObjectMeta: *meta.DeepCopy()},
 		&corev1.ServiceAccount{ObjectMeta: *meta.DeepCopy()},
 	}
 }
@@ -372,6 +436,7 @@ func TestReaperReapsObjectsLeftWithoutADeployment(t *testing.T) {
 	r.reapOnce(context.Background())
 
 	for name, obj := range map[string]client.Object{
+		"service":        &corev1.Service{},
 		"secret":         &corev1.Secret{},
 		"serviceaccount": &corev1.ServiceAccount{},
 	} {
@@ -412,7 +477,7 @@ func TestReaperOrphanSweepSparesFreshAgentWithDeployment(t *testing.T) {
 // A namespace provisioned since the listing keeps its objects.
 func TestReaperOrphanSweepSkipsNamespaceProvisionedSinceListing(t *testing.T) {
 	const ns = "dp-default-raced-development"
-	// An old cert Secret and ServiceAccount, as the sweep would find them.
+	// An old Service, cert Secret and ServiceAccount, as the sweep would find them.
 	dpClient := newDPClient(t, orphanAgentObjects(ns, rfc3339(reaperNow.Add(-45*time.Minute)))...)
 	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
 		&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
@@ -429,6 +494,7 @@ func TestReaperOrphanSweepSkipsNamespaceProvisionedSinceListing(t *testing.T) {
 		map[string]bool{}) // snapshot taken before the Deployment existed
 
 	for name, obj := range map[string]client.Object{
+		"service":        &corev1.Service{},
 		"secret":         &corev1.Secret{},
 		"serviceaccount": &corev1.ServiceAccount{},
 		"deployment":     &appsv1.Deployment{},
@@ -437,6 +503,163 @@ func TestReaperOrphanSweepSkipsNamespaceProvisionedSinceListing(t *testing.T) {
 			client.ObjectKey{Namespace: ns, Name: remoteAgentName}, obj); err != nil {
 			t.Errorf("%s of the freshly provisioned agent must survive: %v", name, err)
 		}
+	}
+}
+
+// A failed re-read counts as provisioned: the namespace is kept and the next sweep
+// tries again, rather than deleting under an agent the reaper could not see.
+func TestReaperOrphanSweepKeepsNamespaceWhenReReadFails(t *testing.T) {
+	const ns = "dp-default-unreadable-development"
+	dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).
+		WithObjects(orphanAgentObjects(ns, rfc3339(reaperNow.Add(-45*time.Minute)))...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if _, isDep := obj.(*appsv1.Deployment); isDep {
+					return errors.New("data plane unreachable")
+				}
+				return c.Get(ctx, key, obj, opts...)
+			},
+		}).Build()
+	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+		&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+
+	r.reapOnce(context.Background())
+
+	for name, obj := range map[string]client.Object{
+		"service":        &corev1.Service{},
+		"secret":         &corev1.Secret{},
+		"serviceaccount": &corev1.ServiceAccount{},
+	} {
+		if err := dpClient.Get(context.Background(),
+			client.ObjectKey{Namespace: ns, Name: remoteAgentName}, obj); err != nil {
+			t.Errorf("%s must survive a failed re-read: %v", name, err)
+		}
+	}
+}
+
+// However far a provision gets before failing, it leaves its Service behind, so the
+// sweep finds it once idle and leaves it alone while it may still be in flight.
+func TestReaperFindsEveryPartialProvision(t *testing.T) {
+	const staleNS, inFlightNS = "dp-default-stale-development", "dp-default-inflight-development"
+	for _, failAt := range []string{"Service", "Secret", "ServiceAccount", "Role", "RoleBinding", "Deployment"} {
+		t.Run("failed at "+failAt, func(t *testing.T) {
+			var denied []string
+			funcs := gatewayFuncs(&denied)
+			injected := func(c client.WithWatch, obj client.Object) error {
+				gvk, err := apiutil.GVKForObject(obj, c.Scheme())
+				if err != nil {
+					return err
+				}
+				if gvk.Kind == failAt {
+					return errors.New("injected " + failAt + " write failure")
+				}
+				return nil
+			}
+			funcs.Create = func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if err := injected(c, obj); err != nil {
+					return err
+				}
+				return c.Create(ctx, obj, opts...)
+			}
+			funcs.Patch = func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				if err := injected(c, obj); err != nil {
+					return err
+				}
+				return c.Patch(ctx, obj, patch, opts...)
+			}
+			dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).WithInterceptorFuncs(funcs).Build()
+
+			reads := &agentReadSet{secrets: []string{"db-creds"}}
+			for ns, at := range map[string]time.Time{
+				staleNS:    reaperNow.Add(-45 * time.Minute),
+				inFlightNS: reaperNow.Add(-5 * time.Second),
+			} {
+				if _, err := certTestProvisioner(at).ensureAgent(context.Background(), dpClient, ns, reads); err == nil {
+					t.Fatalf("provision in %s was meant to fail at the %s", ns, failAt)
+				}
+			}
+			left := agentObjectsIn(t, dpClient, inFlightNS)
+			if failAt != "Service" && !slices.Contains(left, "Service") {
+				t.Fatalf("a provision that failed at the %s left %v without its Service", failAt, left)
+			}
+
+			r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+				&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+			r.reapOnce(context.Background())
+
+			if len(denied) > 0 {
+				t.Fatalf("the sweep asked for %v across all namespaces, which the cluster-gateway refuses", denied)
+			}
+			if got := agentObjectsIn(t, dpClient, staleNS); len(got) > 0 {
+				t.Errorf("idle partial provision was not reaped; left %v", got)
+			}
+			if got := agentObjectsIn(t, dpClient, inFlightNS); !slices.Equal(got, left) {
+				t.Errorf("in-flight provision lost objects: had %v, now %v", left, got)
+			}
+		})
+	}
+}
+
+// The cluster-gateway refuses cluster-wide Secret and ServiceAccount collections, so a
+// sweep must reap everything without asking for either.
+func TestReaperSweepsWithoutClusterWideSecretOrServiceAccountLists(t *testing.T) {
+	const idleNS, orphanNS = "dp-default-idle-development", "dp-default-orphan-development"
+	stale := rfc3339(reaperNow.Add(-2 * time.Hour))
+	objs := append(remoteAgentObjects(idleNS, stale, true), readGrantObjects(idleNS, stale)...)
+	objs = append(objs, orphanAgentObjects(orphanNS, stale)...)
+
+	var denied []string
+	dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).WithObjects(objs...).
+		WithInterceptorFuncs(gatewayFuncs(&denied)).Build()
+	// The stand-in must refuse what the gateway refuses, or this test proves nothing.
+	for _, list := range []client.ObjectList{&corev1.SecretList{}, &corev1.ServiceAccountList{}} {
+		if err := dpClient.List(context.Background(), list); !apierrors.IsForbidden(err) {
+			t.Fatalf("stand-in allowed a cluster-wide %T: %v", list, err)
+		}
+	}
+	denied = nil
+
+	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+		&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+	r.reapOnce(context.Background())
+
+	if len(denied) > 0 {
+		t.Fatalf("the sweep asked for %v across all namespaces, which the cluster-gateway refuses", denied)
+	}
+	for _, ns := range []string{idleNS, orphanNS} {
+		if got := agentObjectsIn(t, dpClient, ns); len(got) > 0 {
+			t.Errorf("%s: expected every agent object reaped, left %v", ns, got)
+		}
+	}
+}
+
+// A delete that fails part-way keeps the Service, so the next sweep finds the namespace
+// through it and finishes the job.
+func TestReaperKeepsServiceUntilTheRestIsDeleted(t *testing.T) {
+	const ns = "dp-default-halfdeleted-development"
+	failSecretDelete := true
+	dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).
+		WithObjects(remoteAgentObjects(ns, rfc3339(reaperNow.Add(-2*time.Hour)), true)...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+				if _, isSecret := obj.(*corev1.Secret); isSecret && failSecretDelete {
+					return errors.New("transient delete failure")
+				}
+				return c.Delete(ctx, obj, opts...)
+			},
+		}).Build()
+	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+		&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+
+	r.reapOnce(context.Background())
+	if got := agentObjectsIn(t, dpClient, ns); !slices.Equal(got, []string{"Secret", "Service"}) {
+		t.Fatalf("after a failed Secret delete, want the Secret and the Service kept, got %v", got)
+	}
+
+	failSecretDelete = false
+	r.reapOnce(context.Background())
+	if got := agentObjectsIn(t, dpClient, ns); len(got) > 0 {
+		t.Fatalf("the next sweep should finish the delete; left %v", got)
 	}
 }
 

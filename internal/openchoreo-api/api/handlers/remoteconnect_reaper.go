@@ -175,28 +175,30 @@ func (r *RemoteAgentReaper) reapRoleBindingsWithoutARole(ctx context.Context, dp
 	}
 }
 
-// reapOrphans removes agent objects in namespaces with no agent Deployment. The cert
-// Secret is applied first, so it is present for every partial provision.
+// reapOrphans removes agent objects in namespaces with no agent Deployment. The Service
+// is applied first and deleted last, so it is present after any partial provision or
+// partial delete. Services are listed rather than cert Secrets because the
+// cluster-gateway refuses cluster-wide Secret and ServiceAccount collections.
 func (r *RemoteAgentReaper) reapOrphans(ctx context.Context, dpClient client.Client, cutoff time.Time, withDeployment map[string]bool) {
-	var secrets corev1.SecretList
-	if err := dpClient.List(ctx, &secrets, client.MatchingLabels{"app.kubernetes.io/managed-by": managedByLabelValue}); err != nil {
-		r.logger.Warn("reaper: list remote-agent certs failed", "error", err)
+	var services corev1.ServiceList
+	if err := dpClient.List(ctx, &services, client.MatchingLabels{"app.kubernetes.io/managed-by": managedByLabelValue}); err != nil {
+		r.logger.Warn("reaper: list remote-agent services failed", "error", err)
 		return
 	}
-	for i := range secrets.Items {
-		sec := &secrets.Items[i]
-		if withDeployment[sec.Namespace] || !orphanIdle(sec, cutoff) {
+	for i := range services.Items {
+		svc := &services.Items[i]
+		if withDeployment[svc.Namespace] || !orphanIdle(svc, cutoff) {
 			continue
 		}
-		// The listing is a snapshot and a reused cert leaves the Secret's stamp untouched,
-		// so neither shows a namespace provisioned since. Re-read before deleting.
-		if r.agentProvisioned(ctx, dpClient, sec.Namespace) {
+		// The listing is a snapshot, so it does not show a namespace provisioned since.
+		// Re-read before deleting.
+		if r.agentProvisioned(ctx, dpClient, svc.Namespace) {
 			r.logger.Debug("reaper: remote-agent provisioned since listing; skipping orphan sweep",
-				"namespace", sec.Namespace)
+				"namespace", svc.Namespace)
 			continue
 		}
-		r.logger.Info("reaping orphaned remote-agent objects", "namespace", sec.Namespace)
-		r.deleteAgentObjects(ctx, dpClient, sec.Namespace)
+		r.logger.Info("reaping orphaned remote-agent objects", "namespace", svc.Namespace)
+		r.deleteAgentObjects(ctx, dpClient, svc.Namespace)
 	}
 }
 
@@ -250,20 +252,34 @@ func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient cli
 	// a half-finished delete).
 	objs := []client.Object{
 		&appsv1.Deployment{},
-		&corev1.Service{},
 		&corev1.Secret{},
 		&rbacv1.RoleBinding{},
 		&rbacv1.Role{},
 		&corev1.ServiceAccount{},
 	}
+	allGone := true
 	for _, obj := range objs {
-		obj.SetName(remoteAgentName)
-		obj.SetNamespace(ns)
-		err := dpClient.Delete(ctx, obj)
-		if client.IgnoreNotFound(err) != nil {
-			r.logger.Warn("reaper: delete failed", "namespace", ns, "error", err)
+		if !r.deleteAgentObject(ctx, dpClient, ns, obj) {
+			allGone = false
 		}
 	}
+	// The Service goes last, and only once the rest are gone: reapOrphans finds the
+	// namespace by it, so a delete that failed part-way is retried on the next sweep.
+	if allGone {
+		r.deleteAgentObject(ctx, dpClient, ns, &corev1.Service{})
+	}
+}
+
+// deleteAgentObject deletes the agent's object of obj's kind in ns and reports whether
+// it is gone.
+func (r *RemoteAgentReaper) deleteAgentObject(ctx context.Context, dpClient client.Client, ns string, obj client.Object) bool {
+	obj.SetName(remoteAgentName)
+	obj.SetNamespace(ns)
+	if err := client.IgnoreNotFound(dpClient.Delete(ctx, obj)); err != nil {
+		r.logger.Warn("reaper: delete failed", "namespace", ns, "error", err)
+		return false
+	}
+	return true
 }
 
 // dataPlaneClients returns a proxy client for every DataPlane and ClusterDataPlane.
