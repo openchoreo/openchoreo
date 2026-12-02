@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -404,7 +405,7 @@ func withoutLabel(all map[string]string, key string) map[string]string {
 // ─────────────────────────────────────────────────────────────
 
 func TestFindAllKnownGVKs(t *testing.T) {
-	const dpWellKnownCount = 20 // number of well-known GVKs for the data plane
+	const dpWellKnownCount = 17 // number of well-known GVKs for the data plane
 	const opWellKnownCount = 1  // number of well-known GVKs for the observability plane
 
 	containsGVK := func(gvks []schema.GroupVersionKind, group, kind string) bool {
@@ -436,6 +437,29 @@ func TestFindAllKnownGVKs(t *testing.T) {
 			if !containsGVK(gvks, check.group, check.kind) {
 				t.Errorf("expected well-known GVK %s/%s to be present", check.group, check.kind)
 			}
+		}
+	})
+
+	t.Run("secrets and cluster-scoped RBAC are listed only when the release uses them", func(t *testing.T) {
+		gvks := findAllKnownGVKs(nil, nil, targetPlaneDataPlane)
+		for _, check := range []struct{ group, kind string }{
+			{"", "Secret"},
+			{"rbac.authorization.k8s.io", "ClusterRole"},
+			{"rbac.authorization.k8s.io", "ClusterRoleBinding"},
+		} {
+			if containsGVK(gvks, check.group, check.kind) {
+				t.Errorf("%s/%s must not be in the safety net", check.group, check.kind)
+			}
+		}
+
+		secret := &unstructured.Unstructured{}
+		secret.SetGroupVersionKind(schema.GroupVersionKind{Version: "v1", Kind: "Secret"})
+		applied := []openchoreov1alpha1.RenderedManifestStatus{
+			{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole"},
+		}
+		gvks = findAllKnownGVKs([]*unstructured.Unstructured{secret}, applied, targetPlaneDataPlane)
+		if !containsGVK(gvks, "", "Secret") || !containsGVK(gvks, "rbac.authorization.k8s.io", "ClusterRole") {
+			t.Error("a Secret the release renders, and a ClusterRole it rendered before, must be listed")
 		}
 	})
 
@@ -1981,7 +2005,12 @@ func TestBuildResourceStatusReadsDesiredVersionAndNamespace(t *testing.T) {
 // rather than rely on each plane client to.
 func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	ctx := context.Background()
-	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"}}
+	release := &openchoreov1alpha1.RenderedRelease{
+		ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{Resources: []openchoreov1alpha1.RenderedManifestStatus{
+			{Version: "v1", Kind: "ConfigMap", Namespace: "dp-ns", Name: "app-config"},
+		}},
+	}
 	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
 
 	cm := &unstructured.Unstructured{}
@@ -2020,6 +2049,106 @@ func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	}
 	if got := live[0].GroupVersionKind(); got != configMapGVK {
 		t.Errorf("live GVK = %v, want %v", got, configMapGVK)
+	}
+}
+
+// TestListLiveResourcesByGVKsListsOnlyReleaseNamespaces pins that a namespaced kind is
+// listed in the namespaces the release's spec and status name, and never cluster-wide:
+// the cluster-gateway refuses a cluster-wide Secret list, and a label selector is not an
+// access boundary. Kinds the release renders without a namespace, and Namespace itself,
+// are still listed cluster-wide.
+func TestListLiveResourcesByGVKsListsOnlyReleaseNamespaces(t *testing.T) {
+	ctx := context.Background()
+	secretGVK := schema.GroupVersionKind{Version: "v1", Kind: "Secret"}
+	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
+	clusterRoleGVK := schema.GroupVersionKind{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole"}
+	namespaceGVK := schema.GroupVersionKind{Version: "v1", Kind: "Namespace"}
+
+	release := &openchoreov1alpha1.RenderedRelease{
+		ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-scope"},
+		Spec: openchoreov1alpha1.RenderedReleaseSpec{Resources: []openchoreov1alpha1.RenderedManifest{{
+			ID:     "db",
+			Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"Secret","metadata":{"name":"db","namespace":"dp-spec"}}`)},
+		}}},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{Resources: []openchoreov1alpha1.RenderedManifestStatus{
+			{Version: "v1", Kind: "ConfigMap", Namespace: "dp-status", Name: "cfg"},
+			{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole", Name: "reader"},
+		}},
+	}
+	tracked := func(gvk schema.GroupVersionKind, namespace, name string) client.Object {
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		obj.SetNamespace(namespace)
+		obj.SetName(name)
+		obj.SetLabels(map[string]string{
+			labels.LabelKeyManagedBy:          ControllerName,
+			labels.LabelKeyRenderedReleaseUID: string(release.UID),
+		})
+		return obj
+	}
+
+	var listed []string
+	planeClient := fake.NewClientBuilder().WithObjects(
+		tracked(secretGVK, "dp-spec", "db"),
+		tracked(configMapGVK, "dp-status", "cfg"),
+		tracked(configMapGVK, "elsewhere", "stray"),
+		tracked(clusterRoleGVK, "", "reader"),
+	).WithInterceptorFuncs(interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			listOpts := (&client.ListOptions{}).ApplyOptions(opts)
+			kind := list.GetObjectKind().GroupVersionKind().Kind
+			listed = append(listed, kind+"@"+listOpts.Namespace)
+			if listOpts.Namespace == "" && kind != "NamespaceList" && kind != "ClusterRoleList" {
+				return fmt.Errorf("cluster-wide list of a namespaced kind: %s", kind)
+			}
+			return c.List(ctx, list, opts...)
+		},
+	}).Build()
+
+	r := &Reconciler{}
+	live, err := r.listLiveResourcesByGVKs(ctx, planeClient, release,
+		[]schema.GroupVersionKind{secretGVK, configMapGVK, clusterRoleGVK, namespaceGVK})
+	if err != nil {
+		t.Fatalf("listLiveResourcesByGVKs: %v", err)
+	}
+
+	got := make([]string, 0, len(live))
+	for _, obj := range live {
+		got = append(got, obj.GetKind()+"/"+obj.GetNamespace()+"/"+obj.GetName())
+	}
+	slices.Sort(got)
+	if want := []string{"ClusterRole//reader", "ConfigMap/dp-status/cfg", "Secret/dp-spec/db"}; !slices.Equal(got, want) {
+		t.Errorf("live = %v, want %v", got, want)
+	}
+	wantListed := []string{
+		"SecretList@dp-spec", "SecretList@dp-status",
+		"ConfigMapList@dp-spec", "ConfigMapList@dp-status",
+		"ClusterRoleList@", "NamespaceList@",
+	}
+	if !slices.Equal(listed, wantListed) {
+		t.Errorf("lists = %v, want %v", listed, wantListed)
+	}
+}
+
+// TestListLiveResourcesByGVKsWithoutNamespaces pins that a release that names no
+// namespace lists no namespaced kind at all, rather than every namespace.
+func TestListLiveResourcesByGVKsWithoutNamespaces(t *testing.T) {
+	var listed []string
+	planeClient := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			listed = append(listed, list.GetObjectKind().GroupVersionKind().Kind)
+			return c.List(ctx, list, opts...)
+		},
+	}).Build()
+
+	r := &Reconciler{}
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-empty"}}
+	if _, err := r.listLiveResourcesByGVKs(context.Background(), planeClient, release,
+		findAllKnownGVKs(nil, nil, targetPlaneDataPlane)); err != nil {
+		t.Fatalf("listLiveResourcesByGVKs: %v", err)
+	}
+	if want := []string{"NamespaceList"}; !slices.Equal(listed, want) {
+		t.Errorf("lists = %v, want %v", listed, want)
 	}
 }
 

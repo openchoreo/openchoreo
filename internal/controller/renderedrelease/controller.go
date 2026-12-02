@@ -605,12 +605,14 @@ func (r *Reconciler) ensureNamespaces(ctx context.Context, planeClient client.Cl
 
 // wellKnownDataPlaneGVKs is the safety-net list for data-plane rendered releases.
 // It covers common Kubernetes resource types that the data-plane agent has permission
-// to list, so orphaned resources are caught even when status update fails.
+// to list, so orphaned resources are caught even when status update fails. Secrets,
+// ClusterRoles and ClusterRoleBindings are left out: they are listed only when the
+// release renders them now or did before, so a release that never used them needs no
+// list rights on them.
 var wellKnownDataPlaneGVKs = []schema.GroupVersionKind{
 	// Core Kubernetes Resources
 	{Group: "", Version: "v1", Kind: "Service"},
 	{Group: "", Version: "v1", Kind: "ConfigMap"},
-	{Group: "", Version: "v1", Kind: "Secret"},
 	{Group: "", Version: "v1", Kind: "ServiceAccount"},
 	{Group: "", Version: "v1", Kind: namespaceKind},
 	{Group: "", Version: "v1", Kind: "PersistentVolumeClaim"},
@@ -634,8 +636,6 @@ var wellKnownDataPlaneGVKs = []schema.GroupVersionKind{
 	// RBAC
 	{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "Role"},
 	{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "RoleBinding"},
-	{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole"},
-	{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRoleBinding"},
 
 	// Gateway API
 	{Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"},
@@ -715,55 +715,87 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 	return gvks
 }
 
-// listLiveResourcesByGVKs queries specific resource types with label selector
+// listLiveResourcesByGVKs lists the objects of the given kinds that carry this release's
+// tracking labels. A namespaced kind is listed only in the namespaces the release renders
+// into now or did before: the label selector is not an access boundary, and listing every
+// namespace would need list rights on every kind cluster-wide, Secrets included. An orphan
+// in a namespace the release no longer records is therefore not found.
 func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
+	selector, err := metav1.LabelSelectorAsSelector(&metav1.LabelSelector{
+		MatchLabels: map[string]string{
+			labels.LabelKeyManagedBy:          ControllerName,
+			labels.LabelKeyRenderedReleaseUID: string(release.UID),
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create label selector: %w", err)
+	}
+	namespaces, clusterScoped := releaseScope(release)
+
 	var allLiveResources []*unstructured.Unstructured
-
-	// Query each GVK with our label selector
 	for _, gvk := range gvks {
-		// Create unstructured list for this GVK
-		list := &unstructured.UnstructuredList{}
-		list.SetGroupVersionKind(schema.GroupVersionKind{
-			Group:   gvk.Group,
-			Version: gvk.Version,
-			Kind:    gvk.Kind + "List", // e.g., "Deployment" -> "DeploymentList"
-		})
-
-		// Build label selector
-		labelSelector := metav1.LabelSelector{
-			MatchLabels: map[string]string{
-				labels.LabelKeyManagedBy:          ControllerName,
-				labels.LabelKeyRenderedReleaseUID: string(release.UID),
-			},
+		listIn := namespaces
+		if clusterScoped.Has(gvk.GroupKind()) {
+			listIn = []string{metav1.NamespaceAll}
 		}
-		selector, err := metav1.LabelSelectorAsSelector(&labelSelector)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create label selector: %w", err)
-		}
-
-		// List resources with label selector
-		if err := planeClient.List(ctx, list, &client.ListOptions{
-			LabelSelector: selector,
-		}); err != nil {
-			if apimeta.IsNoMatchError(err) {
-				// GVK is not registered in this cluster — silently skip
-				continue
+		for _, namespace := range listIn {
+			list := &unstructured.UnstructuredList{}
+			list.SetGroupVersionKind(gvk.GroupVersion().WithKind(gvk.Kind + "List"))
+			if err := planeClient.List(ctx, list, &client.ListOptions{
+				LabelSelector: selector,
+				Namespace:     namespace,
+			}); err != nil {
+				if apimeta.IsNoMatchError(err) {
+					// GVK is not registered in this cluster — silently skip
+					break
+				}
+				return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
 			}
-			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
-		}
 
-		// Stamp each item with the GVK it was listed under: live resources are paired
-		// with desired ones by group and kind as well as name. The unstructured decoder
-		// only fills an item's kind from the list when the response names the list's
-		// own, so this does not rely on the plane client to do it.
-		for i := range list.Items {
-			item := &list.Items[i]
-			item.SetGroupVersionKind(gvk)
-			allLiveResources = append(allLiveResources, item)
+			// Stamp each item with the GVK it was listed under: live resources are paired
+			// with desired ones by group and kind as well as name. The unstructured decoder
+			// only fills an item's kind from the list when the response names the list's
+			// own, so this does not rely on the plane client to do it.
+			for i := range list.Items {
+				item := &list.Items[i]
+				item.SetGroupVersionKind(gvk)
+				allLiveResources = append(allLiveResources, item)
+			}
 		}
 	}
 
 	return allLiveResources, nil
+}
+
+// releaseScope returns, sorted, the namespaces a release renders into now or did before,
+// and the kinds to list cluster-wide: Namespace, and every kind the release renders
+// without a namespace. The spec counts as well as the status, so objects applied by a
+// pass whose status write failed are still found. A manifest that does not parse was
+// never applied, so it is skipped.
+func releaseScope(release *openchoreov1alpha1.RenderedRelease) ([]string, sets.Set[schema.GroupKind]) {
+	namespaces := sets.New[string]()
+	clusterScoped := sets.New(schema.GroupKind{Kind: namespaceKind})
+	add := func(gk schema.GroupKind, namespace string) {
+		if namespace == "" {
+			clusterScoped.Insert(gk)
+		} else {
+			namespaces.Insert(namespace)
+		}
+	}
+	for _, resource := range release.Spec.Resources {
+		if resource.Object == nil {
+			continue
+		}
+		obj := &unstructured.Unstructured{}
+		if err := obj.UnmarshalJSON(resource.Object.Raw); err != nil {
+			continue
+		}
+		add(obj.GroupVersionKind().GroupKind(), obj.GetNamespace())
+	}
+	for _, applied := range release.Status.Resources {
+		add(schema.GroupKind{Group: applied.Group, Kind: applied.Kind}, applied.Namespace)
+	}
+	return sets.List(namespaces), clusterScoped
 }
 
 // getStableRequeueInterval returns the requeue interval for stable resources: the
