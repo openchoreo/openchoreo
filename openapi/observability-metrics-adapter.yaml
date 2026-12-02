@@ -105,7 +105,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /api/v1alpha1/resource-metrics/query:
+  /api/v1alpha1/resources/metrics/query:
     post:
       tags:
         - Metrics
