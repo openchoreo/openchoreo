@@ -197,9 +197,36 @@ func (r *RemoteAgentReaper) reapOrphans(ctx context.Context, dpClient client.Cli
 				"namespace", svc.Namespace)
 			continue
 		}
+		current := r.idleAgentService(ctx, dpClient, svc.Namespace, cutoff)
+		if current == nil {
+			continue
+		}
 		r.logger.Info("reaping orphaned remote-agent objects", "namespace", svc.Namespace)
-		r.deleteAgentObjects(ctx, dpClient, svc.Namespace)
+		// A resolve that applies the Service after the re-read changes its
+		// resourceVersion, so the Service delete conflicts and the Service stays.
+		r.deleteAgentObjects(ctx, dpClient, svc.Namespace,
+			client.Preconditions{ResourceVersion: &current.ResourceVersion})
 	}
+}
+
+// idleAgentService re-reads the agent Service in ns, returning it only while still idle.
+// A resolve applies the Service before anything else, with a fresh stamp, so one that has
+// written anything since the listing shows here. A gone Service or a failed read also
+// returns nil.
+func (r *RemoteAgentReaper) idleAgentService(ctx context.Context, dpClient client.Client, ns string, cutoff time.Time) *corev1.Service {
+	svc := &corev1.Service{}
+	if err := dpClient.Get(ctx, client.ObjectKey{Namespace: ns, Name: remoteAgentName}, svc); err != nil {
+		if client.IgnoreNotFound(err) != nil {
+			r.logger.Warn("reaper: re-read remote-agent service failed", "namespace", ns, "error", err)
+		}
+		return nil
+	}
+	if !orphanIdle(svc, cutoff) {
+		r.logger.Debug("reaper: remote-agent service applied since listing; skipping orphan sweep",
+			"namespace", ns)
+		return nil
+	}
+	return svc
 }
 
 // agentProvisioned reports whether an agent Deployment exists in ns. A read failure
@@ -246,7 +273,8 @@ func (r *RemoteAgentReaper) deleteAgent(ctx context.Context, dpClient client.Cli
 }
 
 // deleteAgentObjects removes every object the provisioner applies for the agent in ns.
-func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient client.Client, ns string) {
+// svcOpts apply to the Service delete.
+func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient client.Client, ns string, svcOpts ...client.DeleteOption) {
 	// RoleBinding before Role before ServiceAccount, so a partial failure never leaves a
 	// binding pointing at a deleted Role (which reads as a misconfiguration rather than
 	// a half-finished delete).
@@ -266,20 +294,26 @@ func (r *RemoteAgentReaper) deleteAgentObjects(ctx context.Context, dpClient cli
 	// The Service goes last, and only once the rest are gone: reapOrphans finds the
 	// namespace by it, so a delete that failed part-way is retried on the next sweep.
 	if allGone {
-		r.deleteAgentObject(ctx, dpClient, ns, &corev1.Service{})
+		r.deleteAgentObject(ctx, dpClient, ns, &corev1.Service{}, svcOpts...)
 	}
 }
 
 // deleteAgentObject deletes the agent's object of obj's kind in ns and reports whether
-// it is gone.
-func (r *RemoteAgentReaper) deleteAgentObject(ctx context.Context, dpClient client.Client, ns string, obj client.Object) bool {
+// it is gone. An object that fails a delete precondition is kept.
+func (r *RemoteAgentReaper) deleteAgentObject(ctx context.Context, dpClient client.Client, ns string, obj client.Object, opts ...client.DeleteOption) bool {
 	obj.SetName(remoteAgentName)
 	obj.SetNamespace(ns)
-	if err := client.IgnoreNotFound(dpClient.Delete(ctx, obj)); err != nil {
+	err := client.IgnoreNotFound(dpClient.Delete(ctx, obj, opts...))
+	switch {
+	case err == nil:
+		return true
+	case apierrors.IsConflict(err):
+		r.logger.Debug("reaper: remote-agent object changed since it was read; keeping it",
+			"namespace", ns, "error", err)
+	default:
 		r.logger.Warn("reaper: delete failed", "namespace", ns, "error", err)
-		return false
 	}
-	return true
+	return false
 }
 
 // dataPlaneClients returns a proxy client for every DataPlane and ClusterDataPlane.

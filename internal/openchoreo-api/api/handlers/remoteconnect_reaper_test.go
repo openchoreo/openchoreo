@@ -506,18 +506,68 @@ func TestReaperOrphanSweepSkipsNamespaceProvisionedSinceListing(t *testing.T) {
 	}
 }
 
-// A failed re-read counts as provisioned: the namespace is kept and the next sweep
+// A failed re-read of the Deployment or the Service keeps the namespace: the next sweep
 // tries again, rather than deleting under an agent the reaper could not see.
 func TestReaperOrphanSweepKeepsNamespaceWhenReReadFails(t *testing.T) {
 	const ns = "dp-default-unreadable-development"
+	for _, unreadable := range []string{"Deployment", "Service"} {
+		t.Run(unreadable, func(t *testing.T) {
+			failing := true
+			dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).
+				WithObjects(orphanAgentObjects(ns, rfc3339(reaperNow.Add(-45*time.Minute)))...).
+				WithInterceptorFuncs(interceptor.Funcs{
+					Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+						gvk, err := apiutil.GVKForObject(obj, c.Scheme())
+						if err != nil {
+							return err
+						}
+						if failing && gvk.Kind == unreadable {
+							return errors.New("data plane unreachable")
+						}
+						return c.Get(ctx, key, obj, opts...)
+					},
+				}).Build()
+			r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+				&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+
+			r.reapOnce(context.Background())
+
+			failing = false
+			if got := agentObjectsIn(t, dpClient, ns); !slices.Equal(got, []string{"Secret", "Service", "ServiceAccount"}) {
+				t.Errorf("a failed %s re-read must keep the namespace; left %v", unreadable, got)
+			}
+		})
+	}
+}
+
+// restampService stands in for a resolve applying the agent Service in ns at the given
+// time, which changes its stamp and its resourceVersion.
+func restampService(ctx context.Context, c client.Client, ns string, at time.Time) error {
+	svc := &corev1.Service{}
+	if err := c.Get(ctx, client.ObjectKey{Namespace: ns, Name: remoteAgentName}, svc); err != nil {
+		return err
+	}
+	metav1.SetMetaDataAnnotation(&svc.ObjectMeta, lastUsedAnnotation, rfc3339(at))
+	return c.Update(ctx, svc)
+}
+
+// A resolve that applied the Service since the listing shows in the Service re-read, so
+// the sweep leaves the namespace alone although the listing called it idle.
+func TestReaperOrphanSweepSkipsServiceAppliedSinceListing(t *testing.T) {
+	const ns = "dp-default-reprovisioning-development"
+	applied := false
 	dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).
 		WithObjects(orphanAgentObjects(ns, rfc3339(reaperNow.Add(-45*time.Minute)))...).
 		WithInterceptorFuncs(interceptor.Funcs{
-			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-				if _, isDep := obj.(*appsv1.Deployment); isDep {
-					return errors.New("data plane unreachable")
+			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+				if err := c.List(ctx, list, opts...); err != nil {
+					return err
 				}
-				return c.Get(ctx, key, obj, opts...)
+				if _, isServices := list.(*corev1.ServiceList); !isServices || applied {
+					return nil
+				}
+				applied = true
+				return restampService(ctx, c, ns, reaperNow)
 			},
 		}).Build()
 	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
@@ -525,15 +575,73 @@ func TestReaperOrphanSweepKeepsNamespaceWhenReReadFails(t *testing.T) {
 
 	r.reapOnce(context.Background())
 
-	for name, obj := range map[string]client.Object{
-		"service":        &corev1.Service{},
-		"secret":         &corev1.Secret{},
-		"serviceaccount": &corev1.ServiceAccount{},
-	} {
-		if err := dpClient.Get(context.Background(),
-			client.ObjectKey{Namespace: ns, Name: remoteAgentName}, obj); err != nil {
-			t.Errorf("%s must survive a failed re-read: %v", name, err)
-		}
+	if !applied {
+		t.Fatal("the Service listing never happened, so the race was not exercised")
+	}
+	if got := agentObjectsIn(t, dpClient, ns); !slices.Equal(got, []string{"Secret", "Service", "ServiceAccount"}) {
+		t.Errorf("a namespace whose Service was applied since the listing must be kept; left %v", got)
+	}
+}
+
+// A resolve that applies the Service between its re-read and its delete changes the
+// resourceVersion, so the delete conflicts and the Service the resolve relies on stays.
+func TestReaperOrphanSweepKeepsServiceAppliedBeforeItsDelete(t *testing.T) {
+	const ns = "dp-default-reprovisioning-development"
+	applied := false
+	dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).
+		WithObjects(orphanAgentObjects(ns, rfc3339(reaperNow.Add(-45*time.Minute)))...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+				if _, isService := obj.(*corev1.Service); isService && !applied {
+					applied = true
+					if err := restampService(ctx, c, ns, reaperNow); err != nil {
+						return err
+					}
+				}
+				return c.Delete(ctx, obj, opts...)
+			},
+		}).Build()
+	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+		&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+
+	r.reapOnce(context.Background())
+
+	if !applied {
+		t.Fatal("the Service delete never happened, so the race was not exercised")
+	}
+	if err := dpClient.Get(context.Background(),
+		client.ObjectKey{Namespace: ns, Name: remoteAgentName}, &corev1.Service{}); err != nil {
+		t.Errorf("a Service applied after its re-read must survive the delete: %v", err)
+	}
+}
+
+// A failed Service listing skips only the orphan sweep: nothing is deleted on a guess,
+// and the rest of the sweep still runs.
+func TestReaperSweepContinuesWhenTheServiceListFails(t *testing.T) {
+	const orphanNS, busyNS = "dp-default-orphan-development", "dp-default-busy-development"
+	// An orphan the sweep cannot see, and a busy agent whose read grants went unread.
+	objs := append(orphanAgentObjects(orphanNS, rfc3339(reaperNow.Add(-45*time.Minute))),
+		remoteAgentObjects(busyNS, rfc3339(reaperNow.Add(-time.Minute)), true)...)
+	objs = append(objs, readGrantObjects(busyNS, rfc3339(reaperNow.Add(-time.Hour)))...)
+	dpClient := fake.NewClientBuilder().WithScheme(dataPlaneScheme(t)).WithObjects(objs...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+				if _, isServices := list.(*corev1.ServiceList); isServices {
+					return errors.New("data plane unreachable")
+				}
+				return c.List(ctx, list, opts...)
+			},
+		}).Build()
+	r := newReaper(t, []client.Object{reaperDataPlane("dp-1")},
+		&fakeDataPlaneClientProvider{clients: map[string]client.Client{"dp-1": dpClient}})
+
+	r.reapOnce(context.Background())
+
+	if got := agentObjectsIn(t, dpClient, orphanNS); !slices.Equal(got, []string{"Secret", "Service", "ServiceAccount"}) {
+		t.Errorf("an orphan the sweep could not list must wait for the next sweep; left %v", got)
+	}
+	if got := agentObjectsIn(t, dpClient, busyNS); !slices.Equal(got, []string{"Deployment", "Secret", "Service"}) {
+		t.Errorf("the busy agent should keep running with its unread grants dropped; left %v", got)
 	}
 }
 
