@@ -153,9 +153,12 @@ The type also publishes a `url` output — a full connection string, Secret-back
 Put a command after `--` to run it in place of the subshell. It gets the same environment, the tunnels stay up while it runs, and `occ remote` exits with the command's exit code (128 plus the signal number when a signal ended it):
 
 ```bash
-occ remote samples/local-development/workloads/web-app-workload.yaml \
-  --namespace default --env development -- npm run dev
+occ remote samples/local-development/workloads/db-api-workload.yaml \
+  samples/local-development/workloads/web-app-workload.yaml \
+  --namespace default --env development -- printenv DB_HOST DB_API_URL
 ```
+
+`printenv` prints the two values and exits, which ends the session. In your own project, put the command that starts your app there instead, such as `npm run dev`. In this form `occ remote` writes its own output to stderr, so the command's stdout carries only what the command prints.
 
 Use this form when something other than you starts the app, such as a local orchestrator like Aspire or an IDE launch configuration. In a terminal, Ctrl-C goes straight to the command. When `occ remote` itself receives SIGINT or SIGTERM, as it does when an IDE or orchestrator stops it, it sends SIGTERM to the command's process group and kills whatever is still in it after 10 seconds. The group holds the command and the processes it starts, except those that move to a group of their own, such as daemons, which `occ remote` does not stop. Anything the command leaves in the group when it exits gets the same SIGTERM and 10 seconds, because its tunnels close with the session. `occ remote` exits once this cleanup is done. On Windows, `occ remote` kills only the command, at once, and the processes it started keep running.
 

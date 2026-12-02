@@ -49,6 +49,7 @@ func NewRemoteCmd() *cobra.Command {
 			"is wired directly to a local host:port instead of being tunneled — see --local.\n\n" +
 			"To run a command instead of the subshell, put it after --. It gets the same " +
 			"environment, the tunnels stay up while it runs, and occ exits with its exit code. " +
+			"occ's own output goes to stderr, leaving stdout to the command. " +
 			"When occ is asked to stop, the command's process group gets SIGTERM and 10 seconds " +
 			"to exit before it is killed. Processes that leave the group, such as daemons, are " +
 			"not stopped. On Windows, occ kills only the command, at once. This suits tools " +
@@ -105,6 +106,11 @@ func NewRemoteCmd() *cobra.Command {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 
+			// A command owns stdout, so a program can read what it prints.
+			progress := cmd.OutOrStdout()
+			if len(command) > 0 {
+				progress = cmd.ErrOrStderr()
+			}
 			err = New(resolver).Connect(ctx, ConnectParams{
 				WorkloadPaths:  paths,
 				Namespace:      flags.GetNamespace(cmd),
@@ -115,7 +121,7 @@ func NewRemoteCmd() *cobra.Command {
 				NoSecrets:      noSecrets,
 				DryRun:         dryRun,
 				Command:        command,
-			}, cmd.OutOrStdout())
+			}, progress)
 			// The command already reported its own failure; occ only passes its code on.
 			var exitErr *cmdutil.ExitCodeError
 			if errors.As(err, &exitErr) {
