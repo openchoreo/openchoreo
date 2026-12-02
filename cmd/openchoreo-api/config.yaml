@@ -124,6 +124,10 @@ security:
       # How long to cache authorization decisions.
       ttl: 5m
 
+    # Honor the deprecated subject_context field on authz evaluate requests.
+    # When false, every request is evaluated against the authenticated caller.
+    allow_evaluate_subject_override: false
+
 identity:
   oidc:
     # OIDC provider issuer URL.

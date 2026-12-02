@@ -646,11 +646,101 @@ func TestEvaluate_NoAuthzCheck(t *testing.T) {
 	svc, mockSvc := newTestAuthzService(t, pdp)
 	reqs := []authzcore.EvaluateRequest{{Action: authzcore.ActionViewAuthzRole}}
 	decisions := []authzcore.Decision{{Decision: true}}
-	mockSvc.On("Evaluate", mock.Anything, reqs).Return(decisions, nil)
+	mockSvc.On("Evaluate", mock.Anything, mock.Anything).Return(decisions, nil)
 	out, err := svc.Evaluate(testutil.AuthzContext(), reqs)
 	require.NoError(t, err)
 	require.Equal(t, decisions, out)
 	require.Empty(t, pdp.Captured, "wrapper should not run PDP for Evaluate")
+}
+
+func TestEvaluate_SubjectResolution(t *testing.T) {
+	caller := &authzcore.SubjectContext{Type: "user", EntitlementClaim: "groups", EntitlementValues: []string{"org-admins"}}
+	other := &authzcore.SubjectContext{Type: "user", EntitlementClaim: "groups", EntitlementValues: []string{"platform-admins"}}
+	empty := &authzcore.SubjectContext{}
+
+	tests := []struct {
+		name          string
+		allowOverride bool
+		ctx           context.Context
+		subjects      []*authzcore.SubjectContext
+		want          []*authzcore.SubjectContext
+	}{
+		{
+			name:     "request subject is replaced by the caller by default",
+			ctx:      testutil.AuthzContext(),
+			subjects: []*authzcore.SubjectContext{other},
+			want:     []*authzcore.SubjectContext{caller},
+		},
+		{
+			name:     "omitted subject defaults to the caller",
+			ctx:      testutil.AuthzContext(),
+			subjects: []*authzcore.SubjectContext{nil},
+			want:     []*authzcore.SubjectContext{caller},
+		},
+		{
+			name:     "mixed batch evaluates every item as the caller",
+			ctx:      testutil.AuthzContext(),
+			subjects: []*authzcore.SubjectContext{nil, other},
+			want:     []*authzcore.SubjectContext{caller, caller},
+		},
+		{
+			name:     "request subject without an authenticated caller evaluates as empty",
+			ctx:      context.Background(),
+			subjects: []*authzcore.SubjectContext{other},
+			want:     []*authzcore.SubjectContext{empty},
+		},
+		{
+			name:          "request subject is honored when override is allowed",
+			allowOverride: true,
+			ctx:           testutil.AuthzContext(),
+			subjects:      []*authzcore.SubjectContext{other},
+			want:          []*authzcore.SubjectContext{other},
+		},
+		{
+			name:          "omitted subject defaults to the caller when override is allowed",
+			allowOverride: true,
+			ctx:           testutil.AuthzContext(),
+			subjects:      []*authzcore.SubjectContext{nil},
+			want:          []*authzcore.SubjectContext{caller},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockSvc := newMockService(t)
+			svc := &authzServiceWithAuthz{
+				internal:             mockSvc,
+				authz:                testutil.NewTestAuthzChecker(testutil.AllowPDP()),
+				allowSubjectOverride: tt.allowOverride,
+			}
+
+			reqs := make([]authzcore.EvaluateRequest, len(tt.subjects))
+			for i, s := range tt.subjects {
+				reqs[i] = authzcore.EvaluateRequest{
+					Action:         authzcore.ActionViewAuthzRole,
+					Resource:       authzcore.Resource{Type: rtAuthzRole, ID: "r-1", Hierarchy: nsHierarchy},
+					SubjectContext: s,
+				}
+			}
+
+			var got []authzcore.EvaluateRequest
+			mockSvc.On("Evaluate", mock.Anything, mock.Anything).
+				Run(func(args mock.Arguments) { got = args.Get(1).([]authzcore.EvaluateRequest) }).
+				Return(make([]authzcore.Decision, len(reqs)), nil)
+
+			_, err := svc.Evaluate(tt.ctx, reqs)
+			require.NoError(t, err)
+			require.Len(t, got, len(tt.want))
+			for i := range got {
+				require.Equal(t, tt.want[i], got[i].SubjectContext, "subject at index %d", i)
+				require.Equal(t, reqs[i].Action, got[i].Action)
+				require.Equal(t, reqs[i].Resource, got[i].Resource)
+			}
+			for i, s := range tt.subjects {
+				require.Same(t, s, reqs[i].SubjectContext, "caller's request slice must not be modified")
+			}
+		})
+	}
 }
 
 func TestListActions_NoAuthzCheck(t *testing.T) {

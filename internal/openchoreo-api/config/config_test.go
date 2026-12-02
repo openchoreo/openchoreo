@@ -142,6 +142,22 @@ func TestConfigValidate_ResourceTreeUnknownKeyNeedsRawCheck(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_AllowEvaluateSubjectOverride(t *testing.T) {
+	_, cfg := loadConfig(t, "")
+	if cfg.Security.Authorization.AllowEvaluateSubjectOverride {
+		t.Error("AllowEvaluateSubjectOverride = true by default, want false")
+	}
+
+	_, cfg = loadConfig(t, writeConfig(t, `
+security:
+  authorization:
+    allow_evaluate_subject_override: true
+`))
+	if !cfg.Security.Authorization.AllowEvaluateSubjectOverride {
+		t.Error("AllowEvaluateSubjectOverride = false, want true when set in the config file")
+	}
+}
+
 // writeConfig writes a config file to a temporary directory and returns its path.
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()

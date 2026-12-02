@@ -40,6 +40,7 @@ data:
         cache:
           {{- toYaml .Values.openchoreoApi.config.security.authorization.cache | nindent 10 }}
         resync_interval: {{ .Values.openchoreoApi.config.security.authorization.resync_interval | quote }}
+        allow_evaluate_subject_override: {{ .Values.openchoreoApi.config.security.authorization.allow_evaluate_subject_override | default false }}
 
     identity:
       oidc:

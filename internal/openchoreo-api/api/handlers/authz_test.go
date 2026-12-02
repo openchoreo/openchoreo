@@ -18,6 +18,7 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	authzcoremocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
 	svcpkg "github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
@@ -203,13 +204,7 @@ func TestEvaluatesHandler(t *testing.T) {
 		assert.IsType(t, gen.Evaluates500JSONResponse{}, resp)
 	})
 
-	t.Run("omitted subject defaults to authenticated caller", func(t *testing.T) {
-		callerCtx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
-			ID:                "u-1",
-			Type:              "user",
-			EntitlementClaim:  "groups",
-			EntitlementValues: []string{"admins"},
-		})
+	t.Run("omitted subject is passed to the service as nil", func(t *testing.T) {
 		body := []gen.EvaluateRequest{{
 			Action:         "view",
 			Resource:       gen.Resource{Type: "project"},
@@ -219,26 +214,17 @@ func TestEvaluatesHandler(t *testing.T) {
 		svc := authzmocks.NewMockService(t)
 		svc.EXPECT().Evaluate(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, reqs []authzcore.EvaluateRequest) ([]authzcore.Decision, error) {
 			require.Len(t, reqs, 1)
-			require.NotNil(t, reqs[0].SubjectContext)
-			assert.Equal(t, "user", reqs[0].SubjectContext.Type, "caller type must be used")
-			assert.Equal(t, "groups", reqs[0].SubjectContext.EntitlementClaim)
-			assert.Equal(t, []string{"admins"}, reqs[0].SubjectContext.EntitlementValues)
+			assert.Nil(t, reqs[0].SubjectContext)
 			return []authzcore.Decision{{Decision: true}}, nil
 		})
 		h := newHandlerWithAuthzService(t, svc, &config.Config{})
 
-		resp, err := h.Evaluates(callerCtx, gen.EvaluatesRequestObject{Body: &body})
+		resp, err := h.Evaluates(ctx, gen.EvaluatesRequestObject{Body: &body})
 		require.NoError(t, err)
-		typed, ok := resp.(gen.Evaluates200JSONResponse)
-		require.True(t, ok, "expected 200 response, got %T", resp)
-		require.Len(t, typed, 1)
-		assert.True(t, typed[0].Decision)
+		assert.IsType(t, gen.Evaluates200JSONResponse{}, resp)
 	})
 
-	t.Run("explicit subject overrides caller", func(t *testing.T) {
-		callerCtx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
-			ID: "u-1", Type: "user", EntitlementClaim: "groups", EntitlementValues: []string{"admins"},
-		})
+	t.Run("request subject is passed to the service unchanged", func(t *testing.T) {
 		body := []gen.EvaluateRequest{{
 			Action:   "view",
 			Resource: gen.Resource{Type: "project"},
@@ -253,93 +239,64 @@ func TestEvaluatesHandler(t *testing.T) {
 		svc.EXPECT().Evaluate(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, reqs []authzcore.EvaluateRequest) ([]authzcore.Decision, error) {
 			require.Len(t, reqs, 1)
 			require.NotNil(t, reqs[0].SubjectContext)
-			assert.Equal(t, "service_account", reqs[0].SubjectContext.Type, "explicit subject must override caller")
+			assert.Equal(t, "service_account", reqs[0].SubjectContext.Type)
 			assert.Equal(t, "sub", reqs[0].SubjectContext.EntitlementClaim)
 			assert.Equal(t, []string{"svc-a"}, reqs[0].SubjectContext.EntitlementValues)
 			return []authzcore.Decision{{Decision: true}}, nil
 		})
 		h := newHandlerWithAuthzService(t, svc, &config.Config{})
 
-		resp, err := h.Evaluates(callerCtx, gen.EvaluatesRequestObject{Body: &body})
+		resp, err := h.Evaluates(ctx, gen.EvaluatesRequestObject{Body: &body})
 		require.NoError(t, err)
 		assert.IsType(t, gen.Evaluates200JSONResponse{}, resp)
 	})
+}
 
-	t.Run("mixed batch resolves subject per item", func(t *testing.T) {
-		callerCtx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
-			ID: "u-1", Type: "user", EntitlementClaim: "groups", EntitlementValues: []string{"admins"},
-		})
-		body := []gen.EvaluateRequest{
-			{Action: "view", Resource: gen.Resource{Type: "project"}, SubjectContext: nil},
-			{Action: "view", Resource: gen.Resource{Type: "project"}, SubjectContext: &gen.SubjectContext{
-				Type: gen.SubjectContextType("service_account"), EntitlementClaim: "sub", EntitlementValues: []string{"svc-a"},
-			}},
-		}
-
-		svc := authzmocks.NewMockService(t)
-		svc.EXPECT().Evaluate(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, reqs []authzcore.EvaluateRequest) ([]authzcore.Decision, error) {
-			require.Len(t, reqs, 2)
-			require.NotNil(t, reqs[0].SubjectContext)
-			assert.Equal(t, "user", reqs[0].SubjectContext.Type, "item 0 defaults to caller")
-			require.NotNil(t, reqs[1].SubjectContext)
-			assert.Equal(t, "service_account", reqs[1].SubjectContext.Type, "item 1 uses explicit subject")
-			return []authzcore.Decision{{Decision: true}, {Decision: false}}, nil
-		})
-		h := newHandlerWithAuthzService(t, svc, &config.Config{})
-
-		resp, err := h.Evaluates(callerCtx, gen.EvaluatesRequestObject{Body: &body})
-		require.NoError(t, err)
-		assert.IsType(t, gen.Evaluates200JSONResponse{}, resp)
+func TestEvaluatesHandler_EvaluatesAsCaller(t *testing.T) {
+	callerCtx := auth.SetSubjectContext(context.Background(), &auth.SubjectContext{
+		ID: "u-1", Type: "user", EntitlementClaim: "groups", EntitlementValues: []string{"developers"},
 	})
+	body := []gen.EvaluateRequest{{
+		Action:   "component:view",
+		Resource: gen.Resource{Type: "component"},
+		SubjectContext: &gen.SubjectContext{
+			Type:              gen.SubjectContextType("user"),
+			EntitlementClaim:  "groups",
+			EntitlementValues: []string{"platform-admins"},
+		},
+	}}
 
-	t.Run("omitted subject with no caller evaluates to deny", func(t *testing.T) {
-		body := []gen.EvaluateRequest{{
-			Action:         "view",
-			Resource:       gen.Resource{Type: "project"},
-			SubjectContext: nil,
-		}}
+	tests := []struct {
+		name          string
+		allowOverride bool
+		wantValues    []string
+	}{
+		{name: "request subject is ignored by default", wantValues: []string{"developers"}},
+		{name: "request subject is honored when override is allowed", allowOverride: true, wantValues: []string{"platform-admins"}},
+	}
 
-		svc := authzmocks.NewMockService(t)
-		svc.EXPECT().Evaluate(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, reqs []authzcore.EvaluateRequest) ([]authzcore.Decision, error) {
-			require.Len(t, reqs, 1)
-			require.NotNil(t, reqs[0].SubjectContext)
-			assert.Equal(t, "", reqs[0].SubjectContext.Type)
-			assert.Empty(t, reqs[0].SubjectContext.EntitlementValues)
-			return []authzcore.Decision{{Decision: false}}, nil
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pdp := authzcoremocks.NewMockPDP(t)
+			pdp.EXPECT().BatchEvaluate(mock.Anything, mock.Anything).RunAndReturn(
+				func(_ context.Context, req *authzcore.BatchEvaluateRequest) (*authzcore.BatchEvaluateResponse, error) {
+					require.Len(t, req.Requests, 1)
+					require.NotNil(t, req.Requests[0].SubjectContext)
+					assert.Equal(t, tt.wantValues, req.Requests[0].SubjectContext.EntitlementValues)
+					return &authzcore.BatchEvaluateResponse{Decisions: []authzcore.Decision{{Decision: false}}}, nil
+				})
+			svc := authzsvc.NewServiceWithAuthz(
+				authzcoremocks.NewMockPAP(t), pdp,
+				config.AuthorizationConfig{AllowEvaluateSubjectOverride: tt.allowOverride},
+				slog.New(slog.NewTextHandler(io.Discard, nil)),
+			)
+			h := newHandlerWithAuthzService(t, svc, &config.Config{})
+
+			resp, err := h.Evaluates(callerCtx, gen.EvaluatesRequestObject{Body: &body})
+			require.NoError(t, err)
+			assert.IsType(t, gen.Evaluates200JSONResponse{}, resp)
 		})
-		h := newHandlerWithAuthzService(t, svc, &config.Config{})
-
-		resp, err := h.Evaluates(context.Background(), gen.EvaluatesRequestObject{Body: &body})
-		require.NoError(t, err)
-		typed, ok := resp.(gen.Evaluates200JSONResponse)
-		require.True(t, ok, "expected 200 response, got %T", resp)
-		require.Len(t, typed, 1)
-		assert.False(t, typed[0].Decision)
-	})
-
-	t.Run("explicit subject works without authenticated caller", func(t *testing.T) {
-		body := []gen.EvaluateRequest{{
-			Action:   "view",
-			Resource: gen.Resource{Type: "project"},
-			SubjectContext: &gen.SubjectContext{
-				Type: gen.SubjectContextType("user"), EntitlementClaim: "groups", EntitlementValues: []string{"admins"},
-			},
-		}}
-
-		svc := authzmocks.NewMockService(t)
-		svc.EXPECT().Evaluate(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, reqs []authzcore.EvaluateRequest) ([]authzcore.Decision, error) {
-			require.Len(t, reqs, 1)
-			require.NotNil(t, reqs[0].SubjectContext)
-			assert.Equal(t, "user", reqs[0].SubjectContext.Type)
-			assert.Equal(t, []string{"admins"}, reqs[0].SubjectContext.EntitlementValues)
-			return []authzcore.Decision{{Decision: true}}, nil
-		})
-		h := newHandlerWithAuthzService(t, svc, &config.Config{})
-
-		resp, err := h.Evaluates(context.Background(), gen.EvaluatesRequestObject{Body: &body})
-		require.NoError(t, err)
-		assert.IsType(t, gen.Evaluates200JSONResponse{}, resp)
-	})
+	}
 }
 
 func TestGetSubjectProfileHandler(t *testing.T) {
