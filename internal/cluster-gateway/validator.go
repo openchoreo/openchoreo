@@ -93,11 +93,13 @@ func (v *RequestValidator) ValidateRequest(r *http.Request, target, reqPath stri
 
 	if target == k8sTarget {
 		// The path arrives decoded and the agent re-parses it as a URL, so a
-		// leftover escape, '?' or '#' would change the path the API server sees.
+		// leftover escape, '?' or '#' would change the path the API server
+		// sees. The API server also keeps empty segments: it reads
+		// "namespaces//secrets" as the empty namespace, which means all of them.
 		if !isK8sPathSafe(reqPath) {
 			return &ValidationError{
 				Code:    http.StatusBadRequest,
-				Message: "Path contains characters not allowed in Kubernetes API paths",
+				Message: "Path is not a clean Kubernetes API path",
 			}
 		}
 
@@ -128,18 +130,18 @@ func (v *RequestValidator) ValidateRequest(r *http.Request, target, reqPath stri
 	return nil
 }
 
-// isK8sPathSafe reports whether reqPath uses only characters that appear in
-// Kubernetes API paths, so the agent cannot parse it differently.
+// isK8sPathSafe reports whether the agent and the API server read reqPath the
+// same way the deny check does. reqPath must already be clean (no empty or "."
+// segments; a trailing slash is fine), and must not contain '%', '?', '#' or a
+// control character, which the agent's URL parser would decode, cut or refuse.
+// Any other character reaches the API server unchanged.
 func isK8sPathSafe(reqPath string) bool {
-	for _, c := range reqPath {
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
-		case c == '/', c == '-', c == '.', c == '_', c == ':':
-		default:
-			return false
-		}
+	if clean := path.Clean(reqPath); reqPath != clean && reqPath != clean+"/" {
+		return false
 	}
-	return true
+	return !strings.ContainsFunc(reqPath, func(c rune) bool {
+		return c == '%' || c == '?' || c == '#' || c < 0x20 || c == 0x7f
+	})
 }
 
 // isDeniedCoreResourcePath reports whether reqPath addresses a denied core API

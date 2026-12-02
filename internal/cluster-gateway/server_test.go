@@ -210,7 +210,7 @@ func TestHandleHTTPProxy_BlockedPath(t *testing.T) {
 	}
 }
 
-func TestHandleHTTPProxy_DoubleEncodedPath(t *testing.T) {
+func TestHandleHTTPProxy_EncodedPathCharacters(t *testing.T) {
 	scheme := testScheme()
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
@@ -220,6 +220,7 @@ func TestHandleHTTPProxy_DoubleEncodedPath(t *testing.T) {
 		"/api/proxy/dataplane/prod/ns/dp1/k8s/api/v1/namespaces/kube-system/%2573ecrets",
 		"/api/proxy/dataplane/prod/ns/dp1/k8s/api/v1/secrets%3F",
 		"/api/proxy/dataplane/prod/ns/dp1/k8s/api/v1/namespaces/kube-system/secrets%23",
+		"/api/proxy/dataplane/prod/ns/dp1/k8s/api/v1/namespaces/%2Fsecrets",
 	} {
 		t.Run(p, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, p, nil)

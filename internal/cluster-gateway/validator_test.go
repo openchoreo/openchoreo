@@ -72,15 +72,12 @@ func TestValidateRequest_BlockedPaths(t *testing.T) {
 		{"cluster-wide secrets list", http.MethodGet, "/api/v1/secrets"},
 		{"cluster-wide secrets watch path", http.MethodGet, "/api/v1/watch/secrets"},
 		{"cluster-wide secrets trailing slash", http.MethodGet, "/api/v1/secrets/"},
-		{"cluster-wide secrets double slash", http.MethodGet, "//api/v1//secrets"},
-		{"cluster-wide secrets dot segment", http.MethodGet, "/api/v1/./secrets"},
 		{"cluster-wide secrets delete collection", http.MethodDelete, "/api/v1/secrets"},
 		{"cluster-wide service accounts list", http.MethodGet, "/api/v1/serviceaccounts"},
 		{"cluster-wide service accounts watch path", http.MethodGet, "/api/v1/watch/serviceaccounts"},
 		{"kube-system secrets list", http.MethodGet, "/api/v1/namespaces/kube-system/secrets"},
 		{"kube-system secret get", http.MethodGet, "/api/v1/namespaces/kube-system/secrets/my-secret"},
 		{"kube-system secrets watch path", http.MethodGet, "/api/v1/watch/namespaces/kube-system/secrets"},
-		{"kube-system secrets double slash", http.MethodGet, "/api/v1/namespaces/kube-system//secrets"},
 	}
 
 	for _, tt := range tests {
@@ -110,20 +107,28 @@ func TestValidateRequest_BlockedWatchQuery(t *testing.T) {
 	}
 }
 
-func TestValidateRequest_UnsafePathCharacters(t *testing.T) {
+func TestValidateRequest_UnsafePaths(t *testing.T) {
 	v := NewRequestValidator()
 
 	// The gateway decodes the path once and the agent re-parses it as a URL, so
-	// "%73" becomes "s" and a trailing "?" or "#" is cut off upstream.
+	// "%73" becomes "s" and a trailing "?" or "#" is cut off upstream. The API
+	// server keeps empty segments, so "namespaces//secrets" lists every namespace.
 	for _, p := range []string{
+		"/api/v1/namespaces//secrets",
+		"/api/v1/namespaces//serviceaccounts",
+		"/api/v1/watch/namespaces//secrets",
+		"/api/v1/namespaces/kube-system//secrets",
+		"//api/v1//secrets",
+		"/api/v1/./secrets",
+		"/api/v1/namespaces/./secrets",
 		"/api/v1/namespaces/kube-system/%73ecrets",
 		"/api/v1/%73ecrets",
 		"/api/v1/secrets?",
 		"/api/v1/secrets?x=y",
 		"/api/v1/secrets#",
 		"/api/v1/namespaces/kube-system/secrets?",
-		"/api/v1/secrets;x",
-		"/api/v1/secrets x",
+		"/api/v1/secrets\tx",
+		"/api/v1/secrets\x7f",
 	} {
 		t.Run(p, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/test", nil)
@@ -160,6 +165,12 @@ func TestValidateRequest_AllowedSensitivePaths(t *testing.T) {
 		{"kube-system configmaps", http.MethodGet, "/api/v1/namespaces/kube-system/configmaps"},
 		{"external secrets CRD", http.MethodGet, "/apis/external-secrets.io/v1/externalsecrets"},
 		{"group named secrets", http.MethodGet, "/apis/secrets.example.com/v1/secrets"},
+		{"path segment name with @", http.MethodGet, "/apis/rbac.authorization.k8s.io/v1/clusterroles/team@example.com"},
+		{"system name with colon", http.MethodGet, "/apis/rbac.authorization.k8s.io/v1/clusterroles/system:aggregate-to-view"},
+		{"secret name with sub-delims", http.MethodGet, "/api/v1/namespaces/dp-default/secrets/a+b~c"},
+		{"path segment name with a space", http.MethodGet, "/apis/rbac.authorization.k8s.io/v1/clusterroles/team viewer"},
+		{"path segment name with non-ASCII", http.MethodGet, "/apis/rbac.authorization.k8s.io/v1/clusterroles/équipe"},
+		{"trailing slash", http.MethodGet, "/api/v1/namespaces/dp-default/secrets/"},
 	}
 
 	for _, tt := range tests {
