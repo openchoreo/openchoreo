@@ -4,6 +4,7 @@
 package remoteconnect
 
 import (
+	"net"
 	"strconv"
 	"strings"
 )
@@ -300,10 +301,11 @@ func ComposeAddress(scheme, host string, port int, basePath string) string {
 		sb.WriteString(scheme)
 		sb.WriteString("://")
 	}
-	sb.WriteString(host)
 	if port != 0 {
-		sb.WriteString(":")
-		sb.WriteString(strconv.Itoa(port))
+		// Brackets an IPv6 host, which would otherwise run into the port.
+		sb.WriteString(net.JoinHostPort(host, strconv.Itoa(port)))
+	} else {
+		sb.WriteString(host)
 	}
 	if basePath != "" {
 		if !strings.HasPrefix(basePath, "/") {

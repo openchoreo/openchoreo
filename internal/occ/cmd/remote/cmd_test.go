@@ -70,3 +70,49 @@ func TestRemoteCmdRejectsCommandWithPrintOnlyModes(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateOutputFlags(t *testing.T) {
+	tests := []struct {
+		name          string
+		format        string
+		printEnv      bool
+		envFile       string
+		advertiseHost string
+		wantErr       string
+	}{
+		{name: "defaults"},
+		{name: "json to stdout", format: "json", printEnv: true},
+		{name: "dotenv to a file", format: "dotenv", envFile: ".env"},
+		{name: "unknown format", format: "yaml", printEnv: true, wantErr: "--format must be json or dotenv"},
+		{name: "format with nothing to format", format: "json", wantErr: "--format needs --print-env or --env-file"},
+		{name: "hostname", advertiseHost: "host.docker.internal"},
+		{name: "IPv4", advertiseHost: "172.17.0.1"},
+		{name: "IPv6", advertiseHost: "fd00::1"},
+		{name: "host and port", advertiseHost: "host.docker.internal:5432", wantErr: "not a hostname or IP address"},
+		{name: "URL", advertiseHost: "http://host.docker.internal", wantErr: "not a hostname or IP address"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateOutputFlags(tt.format, tt.printEnv, tt.envFile, tt.advertiseHost)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("err = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestRemoteCmdRejectsEnvFileWithDryRun(t *testing.T) {
+	cmd := NewRemoteCmd()
+	cmd.SetArgs([]string{"a.yaml", "--dry-run", "--env-file", ".env"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "env-file") {
+		t.Fatalf("err = %v, want --dry-run and --env-file rejected together", err)
+	}
+}
