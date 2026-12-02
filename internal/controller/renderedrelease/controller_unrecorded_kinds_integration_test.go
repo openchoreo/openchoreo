@@ -4,6 +4,7 @@
 package renderedrelease
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -41,14 +42,20 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 	released := func() bool {
 		return apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{}))
 	}
-	// finishDeletion runs passes until the release is gone, as the controller would.
+	// finishDeletion runs passes until the release is gone, as the controller would. Deletes
+	// finish asynchronously, such as a CRD's, which waits for its objects, so it waits for the
+	// release rather than counting passes.
 	finishDeletion := func() {
 		GinkgoHelper()
 		var err error
-		for i := 0; i < 10 && !released(); i++ {
-			_, err = f.pass()
-		}
-		Expect(released()).To(BeTrue(), "the release is still there, the last pass returned: %v", err)
+		Eventually(func() bool {
+			if !released() {
+				_, err = f.pass()
+			}
+			return released()
+		}).WithTimeout(30*time.Second).WithPolling(200*time.Millisecond).Should(BeTrue(), func() string {
+			return fmt.Sprintf("the release is still there, the last pass returned: %v", err)
+		})
 	}
 	failingPass := func() {
 		GinkgoHelper()
