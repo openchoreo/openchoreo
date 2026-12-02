@@ -2130,6 +2130,40 @@ func TestListLiveResourcesByGVKsListsOnlyReleaseNamespaces(t *testing.T) {
 	}
 }
 
+// TestReleaseScope pins where a release looks for its objects: in the namespaces its
+// spec and status name, and cluster-wide for Namespace and for kinds rendered without
+// one. A manifest with no object, or one that does not parse, was never applied.
+func TestReleaseScope(t *testing.T) {
+	manifest := func(raw string) openchoreov1alpha1.RenderedManifest {
+		return openchoreov1alpha1.RenderedManifest{ID: "m", Object: &runtime.RawExtension{Raw: []byte(raw)}}
+	}
+	release := &openchoreov1alpha1.RenderedRelease{
+		Spec: openchoreov1alpha1.RenderedReleaseSpec{Resources: []openchoreov1alpha1.RenderedManifest{
+			manifest(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"a","namespace":"ns-b"}}`),
+			manifest(`{"apiVersion":"example.com/v1","kind":"ClusterWidget","metadata":{"name":"w"}}`),
+			manifest(`not json`),
+			{ID: "no-object"},
+		}},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{Resources: []openchoreov1alpha1.RenderedManifestStatus{
+			{Version: "v1", Kind: "Secret", Namespace: "ns-a", Name: "s"},
+			{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole", Name: "r"},
+		}},
+	}
+
+	namespaces, clusterScoped := releaseScope(release)
+	if want := []string{"ns-a", "ns-b"}; !slices.Equal(namespaces, want) {
+		t.Errorf("namespaces = %v, want %v", namespaces, want)
+	}
+	want := sets.New(
+		schema.GroupKind{Kind: "Namespace"},
+		schema.GroupKind{Group: "example.com", Kind: "ClusterWidget"},
+		schema.GroupKind{Group: "rbac.authorization.k8s.io", Kind: "ClusterRole"},
+	)
+	if !clusterScoped.Equal(want) {
+		t.Errorf("cluster-scoped kinds = %v, want %v", clusterScoped.UnsortedList(), want.UnsortedList())
+	}
+}
+
 // TestListLiveResourcesByGVKsWithoutNamespaces pins that a release that names no
 // namespace lists no namespaced kind at all, rather than every namespace.
 func TestListLiveResourcesByGVKsWithoutNamespaces(t *testing.T) {
