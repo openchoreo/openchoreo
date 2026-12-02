@@ -4,11 +4,12 @@
 
 - Go version v1.26.0+
 - Docker version 23.0+
-- Make version 3.81+
-- Kubernetes cluster with version v1.30.0+
-- Kubectl version v1.30.0+
+- Make version 3.8+
+- Kubernetes cluster with version v1.31.0+
+- Kubectl version v1.31.0+
 - Helm version v3.16.0+
 - uv version 0.8.0+
+- k3d version 5.8+ (for the k3d development setup below)
 
 
 To verify the tool versions, run the following command:
@@ -27,64 +28,27 @@ make help
 
 ### Setting Up the k3d Kubernetes Cluster
 
-For testing and development, we recommend using k3d (Kubernetes in Docker). The k3d development environment provides a multi-node cluster (1 server + 2 agents) that closely mimics production workload distribution.
-
-#### Prerequisites for k3d Setup
-
-Before starting, ensure you have:
-- Docker 20.10+
-- k3d 5.8+
-- kubectl 1.37+
-- Helm 3.12+
-
-#### Quick Start Development Workflow
-
-For a complete setup in one command:
-
-```sh
-make k3d
-```
-
-This will create the cluster, build all components, load images, and install OpenChoreo. This typically takes 5-15 minutes depending on your internet bandwidth.
+For testing and development, we recommend using k3d (Kubernetes in Docker). The single-cluster setup creates one k3d cluster named `openchoreo` (kube context `k3d-openchoreo`) that runs all the planes. A multi-cluster setup, with one cluster per plane, is also available. See [install/k3d/README.md](../../install/k3d/README.md).
 
 #### Step-by-Step Setup
 
-1. Create k3d cluster:
+1. Create the cluster and install OpenChoreo by following the
+   [single-cluster setup guide](../../install/k3d/single-cluster/README.md). It creates the k3d cluster,
+   installs the prerequisites, and installs and registers each plane from your local checkout.
 
-   ```sh
-   make k3d.up
-   ```
-
-2. Build all OpenChoreo components:
+2. Build all OpenChoreo components with the `latest-dev` tag:
 
    ```sh
    make k3d.build
    ```
 
-3. Load component images into the cluster:
+3. Load the component images into the cluster:
 
    ```sh
    make k3d.load
    ```
 
-4. Install OpenChoreo (Control Plane, Data Plane, Workflow Plane, Observability Plane):
-
-   ```sh
-   make k3d.install
-   ```
-
-> [!NOTE]
-> This command installs all planes in the single k3d cluster. You can install specific planes with `make k3d.install.<plane-name>` where plane-name is control-plane, data-plane, workflow-plane, or observability-plane.
-
-5. Configure the DataPlane resource:
-
-   OpenChoreo requires a DataPlane resource to deploy and manage workloads.
-
-   ```sh
-   make k3d.configure
-   ```
-
-6. Verify the deployment:
+4. Verify the deployment:
 
    ```sh
    make k3d.status
@@ -92,17 +56,17 @@ This will create the cluster, build all components, load images, and install Ope
 
    Or check individual plane pods:
    ```sh
-   kubectl --context k3d-openchoreo-dev get pods -n openchoreo-control-plane
-   kubectl --context k3d-openchoreo-dev get pods -n openchoreo-data-plane
+   kubectl --context k3d-openchoreo get pods -n openchoreo-control-plane
+   kubectl --context k3d-openchoreo get pods -n openchoreo-data-plane
    ```
 
-7. Run controller manager locally (for development):
+5. Run controller manager locally (for development):
 
    To run the controller manager locally during development:
 
    - First, scale down the existing controller deployment:
    ```sh
-   kubectl --context k3d-openchoreo-dev -n openchoreo-control-plane scale deployment openchoreo-controller-manager --replicas=0
+   kubectl --context k3d-openchoreo -n openchoreo-control-plane scale deployment controller-manager --replicas=0
    ```
 
    - Then, run the manager with webhooks disabled:
@@ -115,10 +79,11 @@ This will create the cluster, build all components, load images, and install Ope
 
 ### Component-Specific Operations
 
-- Build specific component: `make k3d.build.<component>` (controller, openchoreo-api, observer)
-- Load specific component: `make k3d.load.<component>` (controller, openchoreo-api, observer)
+- Build specific component: `make k3d.build.<component>` (controller, openchoreo-api, observer, cluster-gateway, cluster-agent, remote-agent, remote-agent-router)
+- Load specific component: `make k3d.load.<component>` (same components as above)
 - Update specific component: `make k3d.update.<component>` (rebuild, load, and restart)
-- Upgrade specific plane: `make k3d.upgrade.<plane>` (control-plane, data-plane, workflow-plane, observability-plane)
+- Update all components: `make k3d.update` (rebuild, load, and restart)
+- Uninstall a plane: `make k3d.uninstall.<plane>` (control-plane, data-plane, workflow-plane, observability-plane), or `make k3d.uninstall` for all planes
 - View logs: `make k3d.logs.<component>` (controller, openchoreo-api, observer)
 
 ### Cleanup
@@ -126,17 +91,20 @@ This will create the cluster, build all components, load images, and install Ope
 To delete the k3d cluster:
 
 ```sh
-make k3d.down
+k3d cluster delete openchoreo
 ```
 
 ### Port Access
 
 Once the cluster is running, you can access services via localhost:
 
-- **Control Plane UI/API**: http://openchoreo.localhost:8080
+- **Control Plane UI**: http://openchoreo.localhost:8080 (when the portal is installed)
+- **Control Plane API**: http://api.openchoreo.localhost:8080
 - **Data Plane Workloads**: http://localhost:19080 (kgateway)
 - **Workflow Plane**: Argo Workflows at http://localhost:10081, Registry at http://localhost:10082
-- **Observability**: Observer API at http://localhost:11080, OpenSearch at http://localhost:11082
+- **Observability**: Observer API at http://observer.openchoreo.localhost:11080, OpenSearch API at http://localhost:11082
+
+See the [port mappings](../../install/k3d/single-cluster/README.md#port-mappings) for the full list.
 
 ### Building and Running the Binaries
 
