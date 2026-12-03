@@ -3,7 +3,10 @@
 
 package remote
 
-import "io"
+import (
+	"io"
+	"net"
+)
 
 // ConnectParams are the inputs to `occ remote`.
 type ConnectParams struct {
@@ -48,18 +51,35 @@ type ConnectParams struct {
 	Format string
 	// AdvertiseHost is the host written into the bindings in place of 127.0.0.1, for an
 	// app that reaches this machine under another name, such as a container using
-	// host.docker.internal. The listeners stay on 127.0.0.1.
+	// host.docker.internal. It does not change where the tunnels listen.
 	AdvertiseHost string
+	// Bind is the IP address every tunnel listens on, 127.0.0.1 when empty, such as the
+	// Docker bridge address for containers on Linux.
+	Bind string
 	// EnvOut is where PrintEnv writes the bindings. Connect's out when nil.
 	EnvOut io.Writer
 }
 
-// advertiseHost is the host the bindings point at.
+// listenHost is the address every tunnel listens on. One address for all of them is
+// what lets one host binding serve several addresses of the same resource.
+func (p ConnectParams) listenHost() string {
+	if p.Bind != "" {
+		return p.Bind
+	}
+	return loopbackHost
+}
+
+// advertiseHost is the host the bindings point at: AdvertiseHost, else a specific Bind
+// address, since loopback does not reach a listener bound elsewhere. A wildcard bind
+// also accepts loopback connections, so it keeps 127.0.0.1.
 func (p ConnectParams) advertiseHost() string {
 	if p.AdvertiseHost != "" {
 		return p.AdvertiseHost
 	}
-	return listenHost
+	if ip := net.ParseIP(p.Bind); ip != nil && !ip.IsUnspecified() {
+		return p.Bind
+	}
+	return loopbackHost
 }
 
 // LocalTarget is a local host:port a cross-linked dependency should point at directly.

@@ -107,6 +107,16 @@ func TestValidateOutputFlags(t *testing.T) {
 	}
 }
 
+func TestRemoteCmdRejectsHostnameBind(t *testing.T) {
+	cmd := NewRemoteCmd()
+	cmd.SetArgs([]string{"a.yaml", "--dry-run", "--bind", "localhost"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "not an IP address") {
+		t.Fatalf("err = %v, want --bind localhost rejected", err)
+	}
+}
+
 func TestRemoteCmdRejectsEnvFileWithDryRun(t *testing.T) {
 	cmd := NewRemoteCmd()
 	cmd.SetArgs([]string{"a.yaml", "--dry-run", "--env-file", ".env"})

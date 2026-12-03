@@ -103,7 +103,7 @@ func TestLocalOverridesPerReleaseLine(t *testing.T) {
 		provider string
 		port     int
 	}{{"hello", 9091}, {"hello@next", 9092}, {"web", 9093}, {"hello@canary", 9090}} {
-		_, port := localLink{provider: tt.provider, defaultPort: 9090}.target(overrides, listenHost)
+		_, port := localLink{provider: tt.provider, defaultPort: 9090}.target(overrides, loopbackHost)
 		if port != tt.port {
 			t.Errorf("%s: got port %d, want %d", tt.provider, port, tt.port)
 		}

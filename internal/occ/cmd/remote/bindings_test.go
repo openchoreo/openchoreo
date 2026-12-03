@@ -123,7 +123,7 @@ func TestConnectWritesEnvFileForCommand(t *testing.T) {
 		fileData = string(data)
 		cmdEnv = envToMap(env)
 		// The bindings name the advertised host; the listener stays on loopback.
-		roundTripErr = tunnelRoundTrip(net.JoinHostPort(listenHost, cmdEnv["DB_PORT"]), "hello-env-file")
+		roundTripErr = tunnelRoundTrip(net.JoinHostPort(loopbackHost, cmdEnv["DB_PORT"]), "hello-env-file")
 		return nil
 	}
 
@@ -209,9 +209,9 @@ func TestConnectEnvFileHoldsTunnelsOpen(t *testing.T) {
 		t.Fatalf("tunnels = %+v, want one", doc.Tunnels)
 	}
 	tn := doc.Tunnels[0]
-	if tn.Key != "res/doclet-postgres/client" || tn.Host != listenHost ||
+	if tn.Key != "res/doclet-postgres/client" || tn.Host != loopbackHost ||
 		!slices.Equal(tn.Env, []string{"DB_HOST", "DB_PORT", "DB_URL"}) {
-		t.Errorf("tunnel = %+v, want res/doclet-postgres/client on %s linked to DB_HOST, DB_PORT, DB_URL", tn, listenHost)
+		t.Errorf("tunnel = %+v, want res/doclet-postgres/client on %s linked to DB_HOST, DB_PORT, DB_URL", tn, loopbackHost)
 	}
 	if _, err := os.Stat(envFile); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("env file outlived the session: %v", err)

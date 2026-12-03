@@ -203,7 +203,18 @@ occ remote samples/local-development/workloads/db-api-workload.yaml \
   --advertise-host host.docker.internal --env-file .env.containers
 ```
 
-Point the service's `env_file` in your Compose file at `.env.containers`. Every binding in the session names the advertised host, including the environment of the subshell or command. The exception is a `--local` override, which is used exactly as typed, so give it a host your container can reach, such as `--local db-api=host.docker.internal:9000`. macOS itself does not resolve `host.docker.internal`, so when the same session also feeds apps running directly on your machine, keep the default host and use the JSON `tunnels` list to re-point only the values your containers use. On Linux, a container reaches the host on the Docker bridge address rather than on loopback, so `--advertise-host` alone is not enough there.
+Point the service's `env_file` in your Compose file at `.env.containers`. Every binding in the session names the advertised host, including the environment of the subshell or command. The exception is a `--local` override, which is used exactly as typed, so give it a host your container can reach, such as `--local db-api=host.docker.internal:9000`. macOS itself does not resolve `host.docker.internal`, so when the same session also feeds apps running directly on your machine, keep the default host and use the JSON `tunnels` list to re-point only the values your containers use.
+
+On Linux, a container reaches the host on the Docker bridge address rather than on loopback, so `--advertise-host` alone is not enough there. Pass that address to `--bind` instead, usually `172.17.0.1` for Docker's default `docker0` bridge. The tunnels then listen on it and the bindings name it, so the same values work from containers and from apps on the host:
+
+```bash
+occ remote samples/local-development/workloads/db-api-workload.yaml \
+  samples/local-development/workloads/web-app-workload.yaml \
+  --namespace default --env development \
+  --bind 172.17.0.1 --env-file .env.containers
+```
+
+`DB_API_URL` then names `172.17.0.1:4000`, so `db-api` has to listen on that address too, or on every interface. Anything that can reach a non-loopback address can use the tunnels with your access, and an HTTP endpoint without its own auth is fully exposed, so `occ remote` prints a warning whenever `--bind` names one. `--bind 0.0.0.0` listens on every interface and keeps `127.0.0.1` in the bindings.
 
 ## File bindings
 
