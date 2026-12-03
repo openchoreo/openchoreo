@@ -185,6 +185,45 @@ func (r *ResourceUIDResolver) GetComponentUID(
 	return res.uid, nil
 }
 
+// GetResourceUID resolves a Resource name to its UID within a namespace and project. A Resource
+// the named project does not own is not found, the same as one that does not exist, for the
+// reason GetComponentUID gives.
+func (r *ResourceUIDResolver) GetResourceUID(
+	ctx context.Context,
+	namespaceName, projectName, resourceName string,
+) (string, error) {
+	if resourceName == "" {
+		return "", nil
+	}
+
+	// Call API: GET /api/v1/namespaces/{ns}/resources/{resourceName}
+	path := fmt.Sprintf("/api/v1/namespaces/%s/resources/%s",
+		url.PathEscape(namespaceName),
+		url.PathEscape(resourceName))
+	res, err := r.fetchResource(ctx, path)
+	if err != nil {
+		return "", fmt.Errorf(
+			"failed to resolve resource UID for namespace %q project %q resource %q: %w",
+			namespaceName,
+			projectName,
+			resourceName,
+			namedNotFound(err, "resource", resourceName),
+		)
+	}
+
+	// Compared as stored: the schema accepts a whitespace-only owner, which trimming would
+	// turn into "no owner" and so into a match for every project.
+	if owner := res.ownerProject; owner != "" &&
+		projectName != "" && owner != projectName {
+		return "", fmt.Errorf(
+			"%w: resource %q in namespace %q belongs to project %q, not %q",
+			&NotFoundError{Kind: "resource", Name: resourceName}, resourceName, namespaceName, owner, projectName,
+		)
+	}
+
+	return res.uid, nil
+}
+
 // GetEnvironmentUID resolves an environment name to its UID within a namespace.
 func (r *ResourceUIDResolver) GetEnvironmentUID(ctx context.Context, namespaceName, environmentName string) (string, error) {
 	if environmentName == "" {

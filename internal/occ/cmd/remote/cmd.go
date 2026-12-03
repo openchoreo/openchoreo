@@ -7,6 +7,7 @@ package remote
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/openchoreo/openchoreo/internal/occ/auth"
+	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
 	"github.com/openchoreo/openchoreo/internal/occ/flags"
 	"github.com/openchoreo/openchoreo/internal/releaseline"
 )
@@ -25,15 +27,18 @@ import (
 // NewRemoteCmd builds the `remote` command.
 func NewRemoteCmd() *cobra.Command {
 	var (
-		printEnv    bool
-		noSecrets   bool
-		showSecrets bool
-		dryRun      bool
-		localArgs   []string
+		printEnv      bool
+		noSecrets     bool
+		showSecrets   bool
+		dryRun        bool
+		localArgs     []string
+		envFile       string
+		format        string
+		advertiseHost string
 	)
 
 	cmd := &cobra.Command{
-		Use:   "remote <path> [path...]",
+		Use:   "remote <path> [path...] [-- command [args...]]",
 		Short: "Tunnel one or more workloads' dependencies to your machine",
 		Long: "Resolve each workload's declared dependencies for an environment, open a local " +
 			"TCP listener for each remote one, and start a subshell whose environment points at " +
@@ -45,19 +50,51 @@ func NewRemoteCmd() *cobra.Command {
 			"Every workload in the resolved set is treated as running on your machine. When one " +
 			"of them declares an endpoint dependency on another's own component, that dependency " +
 			"is wired directly to a local host:port instead of being tunneled — see --local.\n\n" +
+			"To run a command instead of the subshell, put it after --. It gets the same " +
+			"environment, the tunnels stay up while it runs, and occ exits with its exit code. " +
+			"occ's own output goes to stderr, leaving stdout to the command. " +
+			"When occ is asked to stop, the command's process group gets SIGTERM and 10 seconds " +
+			"to exit before it is killed. Processes that leave the group, such as daemons, are " +
+			"not stopped. On Windows, occ kills only the command, at once. This suits tools " +
+			"that start their own processes, such as local orchestrators and IDE launchers.\n\n" +
+			"For a tool that reads the bindings rather than inheriting them, --env-file writes " +
+			"them to a file once the tunnels are up and removes it when the session ends, and " +
+			"--print-env --format json or dotenv prints them on stdout with progress on stderr. " +
+			"The JSON also lists each tunnel with the env vars that point at it. Use " +
+			"--advertise-host when the app reaches this machine under another name, such as " +
+			"host.docker.internal from a container.\n\n" +
 			"Values a dependency publishes through a Secret or ConfigMap are read in the data " +
 			"plane and returned over the tunnel, so they never pass through the control plane. " +
-			"They are placed in the subshell's environment (or, for file bindings, in a " +
-			"session-scoped directory removed on exit) and are not printed unless you ask for " +
-			"them with --print-env --show-secrets. Use --no-secrets to skip fetching them.",
+			"They are placed in the subshell's environment and any --env-file (or, for file " +
+			"bindings, in a session-scoped directory removed on exit) and are not printed unless " +
+			"you ask for them with --print-env --show-secrets. Use --no-secrets to skip fetching " +
+			"them.",
 		Example: "  occ remote comp1/workload.yaml --env development\n" +
 			"  occ remote comp1/workload.yaml comp2/workload.yaml --env development\n" +
 			"  occ remote components/ --env development\n" +
 			"  occ remote components/ ../shared/gateway.yaml --env development\n" +
 			"  occ remote components/ --dry-run\n" +
-			"  occ remote comp1/workload.yaml comp2/workload.yaml --local comp2=127.0.0.1:9091 --env development",
-		Args: cobra.MinimumNArgs(1),
+			"  occ remote comp1/workload.yaml comp2/workload.yaml --local comp2=127.0.0.1:9091 --env development\n" +
+			"  occ remote comp1/workload.yaml --env development -- npm run dev\n" +
+			"  occ remote comp1/workload.yaml --env development --env-file .env.local -- npm run dev\n" +
+			"  occ remote comp1/workload.yaml --env development --advertise-host host.docker.internal --env-file .env.containers\n" +
+			"  occ remote comp1/workload.yaml --env development --print-env --format json",
+		Args: func(cmd *cobra.Command, args []string) error {
+			_, _, err := sessionArgs(args, cmd.ArgsLenAtDash())
+			return err
+		},
 		PreRunE: func(cmd *cobra.Command, args []string) error {
+			if _, command, _ := sessionArgs(args, cmd.ArgsLenAtDash()); len(command) > 0 {
+				switch {
+				case printEnv:
+					return errors.New("--print-env cannot be combined with a command after --")
+				case dryRun:
+					return errors.New("--dry-run cannot be combined with a command after --")
+				}
+			}
+			if err := validateOutputFlags(format, printEnv, envFile, advertiseHost); err != nil {
+				return err
+			}
 			// --dry-run reads local files only.
 			if dryRun {
 				return nil
@@ -65,6 +102,10 @@ func NewRemoteCmd() *cobra.Command {
 			return auth.RequireLogin()(cmd, args)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			paths, command, err := sessionArgs(args, cmd.ArgsLenAtDash())
+			if err != nil {
+				return err
+			}
 			overrides, err := parseLocalOverrides(localArgs)
 			if err != nil {
 				return err
@@ -81,8 +122,13 @@ func NewRemoteCmd() *cobra.Command {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 
-			return New(resolver).Connect(ctx, ConnectParams{
-				WorkloadPaths:  args,
+			// A command, or bindings printed for a program, owns stdout.
+			progress := cmd.OutOrStdout()
+			if len(command) > 0 || (printEnv && format != "") {
+				progress = cmd.ErrOrStderr()
+			}
+			err = New(resolver).Connect(ctx, ConnectParams{
+				WorkloadPaths:  paths,
 				Namespace:      flags.GetNamespace(cmd),
 				Environment:    flags.GetEnvironment(cmd),
 				LocalOverrides: overrides,
@@ -90,7 +136,18 @@ func NewRemoteCmd() *cobra.Command {
 				ShowSecrets:    showSecrets,
 				NoSecrets:      noSecrets,
 				DryRun:         dryRun,
-			}, cmd.OutOrStdout())
+				Command:        command,
+				EnvFile:        envFile,
+				Format:         format,
+				AdvertiseHost:  advertiseHost,
+				EnvOut:         cmd.OutOrStdout(),
+			}, progress)
+			// The command already reported its own failure; occ only passes its code on.
+			var exitErr *cmdutil.ExitCodeError
+			if errors.As(err, &exitErr) {
+				cmd.SilenceErrors = true
+			}
+			return err
 		},
 	}
 
@@ -109,13 +166,60 @@ func NewRemoteCmd() *cobra.Command {
 		"Override the local host:port for a cross-linked dependency's provider component "+
 			"(component=host:port, or component@line=host:port for a release line), e.g. --local "+
 			"comp2=127.0.0.1:9091. Repeatable. Defaults to "+
-			"127.0.0.1:<the provider's declared endpoint port> when not given.")
+			"127.0.0.1:<the provider's declared endpoint port> when not given, with "+
+			"--advertise-host in place of 127.0.0.1 when set.")
+	cmd.Flags().StringVar(&envFile, "env-file", "", "Write the bindings to this file once the "+
+		"tunnels are up, and remove it when the session ends. It holds fetched secret values "+
+		"unless --no-secrets is set, and stays behind if occ is killed or crashes, for you to "+
+		"delete. Without a command after --, the tunnels stay open until Ctrl-C")
+	cmd.Flags().StringVar(&format, "format", "", "Format of --print-env and --env-file: "+
+		"json or dotenv. With --print-env, the bindings go to stdout and progress to stderr. "+
+		"Defaults to text for --print-env and dotenv for --env-file")
+	cmd.Flags().StringVar(&advertiseHost, "advertise-host", "", "Host the bindings point at "+
+		"instead of 127.0.0.1, such as host.docker.internal for an app in a container. The "+
+		"tunnels still listen on 127.0.0.1")
 	// --no-secrets fetches nothing, so there is nothing for --show-secrets to print.
 	cmd.MarkFlagsMutuallyExclusive("show-secrets", "no-secrets")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "print-env")
+	cmd.MarkFlagsMutuallyExclusive("dry-run", "env-file")
 	flags.AddNamespace(cmd)
 	flags.AddEnvironment(cmd)
 	return cmd
+}
+
+// validateOutputFlags checks --format, --env-file, and --advertise-host.
+func validateOutputFlags(format string, printEnv bool, envFile, advertiseHost string) error {
+	switch format {
+	case "", formatJSON, formatDotenv:
+	default:
+		return fmt.Errorf("--format must be %s or %s", formatJSON, formatDotenv)
+	}
+	if format != "" && !printEnv && envFile == "" {
+		return errors.New("--format needs --print-env or --env-file")
+	}
+	if advertiseHost != "" {
+		return validateAdvertiseHost(advertiseHost)
+	}
+	return nil
+}
+
+// sessionArgs splits the positional args at -- (dash is cobra's ArgsLenAtDash, -1 when
+// there is none) into the workload paths and the command to run instead of the subshell.
+func sessionArgs(args []string, dash int) (paths, command []string, err error) {
+	if dash < 0 {
+		if len(args) == 0 {
+			return nil, nil, errors.New("at least one workload path is required")
+		}
+		return args, nil, nil
+	}
+	paths, command = args[:dash], args[dash:]
+	if len(paths) == 0 {
+		return nil, nil, errors.New("at least one workload path is required before --")
+	}
+	if len(command) == 0 {
+		return nil, nil, errors.New("no command after --")
+	}
+	return paths, command, nil
 }
 
 // parseLocalOverrides parses --local component=host:port values into a lookup keyed

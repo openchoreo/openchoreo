@@ -105,6 +105,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /api/v1alpha1/resources/metrics/query:
+    post:
+      tags:
+        - Metrics
+      summary: Query the metrics of a Resource
+      description: >
+        Query the CPU and memory metrics of one OpenChoreo Resource in one environment.
+        Adapters filter on the openchoreo.dev/resource-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid pod labels.
+      operationId: queryResourceMetrics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceMetricsQueryRequest"
+      responses:
+        "200":
+          description: Metrics queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceMetricsTimeSeries"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # Runtime topology endpoint (for cell diagram with runtime observability)
   /api/v1alpha1/metrics/runtime-topology:
     post:
@@ -455,6 +497,51 @@ components:
           description: The step of the query to determine the number of points to return. E.g. 1m, 5m, 15m, 30m, 1h
         searchScope:
           $ref: "#/components/schemas/ComponentSearchScope"
+      required: [metric, startTime, endTime, searchScope]
+
+    ResourceSearchScope:
+      type: object
+      description: >
+        One OpenChoreo Resource in one environment, by UID. Every field is required, and an
+        adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+      properties:
+        namespace:
+          type: string
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+        resourceUid:
+          type: string
+          description: The UID of the Resource, matched on openchoreo.dev/resource-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched on openchoreo.dev/environment-uid
+      required: [namespace, projectUid, resourceUid, environmentUid]
+
+    ResourceMetricsQueryRequest:
+      type: object
+      description: >
+        A metrics query over one OpenChoreo Resource. Only the CPU and memory query,
+        metric resource, applies to Resources.
+      properties:
+        metric:
+          type: string
+          description: The type of query to execute
+          enum:
+            - resource
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        step:
+          type: string
+          description: The step of the query to determine the number of points to return. E.g. 1m, 5m, 15m, 30m, 1h
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
       required: [metric, startTime, endTime, searchScope]
 
     # Response schemas for metrics

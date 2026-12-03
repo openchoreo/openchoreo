@@ -34,6 +34,7 @@ var mcpEnrichment = map[string]mcpEnrichmentEntry{
 // mcpAliases covers a second tool name reaching an operation bound above.
 var mcpAliases = []audit.MCPAlias{
 	{OperationID: "QueryLogs", ToolName: "query_workflow_logs"},
+	{OperationID: "QueryLogs", ToolName: "query_resource_logs"},
 }
 
 // validateEnrichmentKeys reports an error if any key in enrichment doesn't

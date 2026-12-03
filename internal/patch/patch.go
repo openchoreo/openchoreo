@@ -6,6 +6,7 @@ package patch
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -93,6 +94,12 @@ func applyRFC6902(target map[string]any, op, rawPath string, value any) error {
 		// No matches for non-filter paths; treat as no-op
 		// This typically means an array-based path returned no results (empty array, etc.)
 		return nil
+	}
+
+	// Removing an array element shifts the ones after it, so remove matches from the highest index down.
+	// expandPaths returns pointers in ascending order, so reversing them is enough, nested arrays included.
+	if op == opRemove {
+		slices.Reverse(resolved)
 	}
 
 	// Apply the operation to each resolved location

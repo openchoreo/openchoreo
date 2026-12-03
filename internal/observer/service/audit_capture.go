@@ -76,6 +76,12 @@ func logsQueryParameters(req *types.LogsQueryRequest) map[string]any {
 			putString(scope, "component", c.Component)
 			putString(scope, "environment", c.Environment)
 		}
+		if r := req.SearchScope.Resource; r != nil {
+			putString(scope, "namespace", r.Namespace)
+			putString(scope, "project", r.Project)
+			putString(scope, "resource", r.Resource)
+			putString(scope, "environment", r.Environment)
+		}
 		if w := req.SearchScope.Workflow; w != nil {
 			putString(scope, "namespace", w.Namespace)
 			putString(scope, "workflowRunName", w.WorkflowRunName)

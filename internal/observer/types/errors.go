@@ -13,6 +13,8 @@ const (
 	ErrorCodeV1LogsRetrievalFailed = "OBS-V1-L-05"
 	// Not internal errors: the logs adapter cannot filter by release line.
 	ErrorCodeV1LogsReleaseLineNotSupported = "OBS-V1-L-06"
+	// Not internal errors: the logs adapter cannot query the logs of a Resource.
+	ErrorCodeV1LogsResourceScopeNotSupported = "OBS-V1-L-07"
 
 	// Events API (v1) internal server error codes.
 	ErrorCodeV1EventsInternalGeneric = "OBS-V1-E-01"
@@ -23,6 +25,8 @@ const (
 	ErrorCodeV1EventsNotImplemented  = "OBS-V1-E-06"
 	// Not internal errors: the logs adapter cannot filter events by release line.
 	ErrorCodeV1EventsReleaseLineNotSupported = "OBS-V1-E-07"
+	// Not internal errors: the logs adapter cannot query the events of a Resource.
+	ErrorCodeV1EventsResourceScopeNotSupported = "OBS-V1-E-08"
 
 	// Metrics API (v1) internal server error codes.
 	ErrorCodeV1MetricsInternalGeneric = "OBS-V1-M-01"
@@ -32,6 +36,8 @@ const (
 	ErrorCodeV1MetricsRetrievalFailed = "OBS-V1-M-05"
 	// Not internal errors: the metrics adapter cannot filter by release line.
 	ErrorCodeV1MetricsReleaseLineNotSupported = "OBS-V1-M-06"
+	// Not internal errors: the metrics adapter cannot query the metrics of a Resource.
+	ErrorCodeV1MetricsResourceScopeNotSupported = "OBS-V1-M-07"
 
 	// Traces API (v1alpha1) internal server error codes.
 	ErrorCodeV1TracesInternalGeneric = "OBS-V1-T-01"

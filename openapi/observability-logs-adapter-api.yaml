@@ -566,6 +566,98 @@ paths:
                     errorCode: ""
                     message: "Unscoped event queries are not supported by this adapter; set searchScope"
 
+  /api/v1alpha1/resources/logs/query:
+    post:
+      tags:
+        - Logs
+      summary: Query the logs of a Resource
+      description: >
+        Query the logs of one Resource in one environment. Adapters filter on the
+        openchoreo.dev/resource-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid labels.
+      operationId: queryResourceLogs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceLogsQueryRequest"
+      responses:
+        "200":
+          description: Logs queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceLogsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.resourceUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1alpha1/resources/events/query:
+    post:
+      tags:
+        - Events
+      summary: Query the Kubernetes events of a Resource
+      description: >
+        Query the Kubernetes events of one Resource in one environment. Adapters filter on
+        the openchoreo.dev/resource-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid labels of the event's involved object.
+      operationId: queryResourceEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceEventsQueryRequest"
+      responses:
+        "200":
+          description: Events queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.resourceUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/v1alpha1/alerts/rules:
     post:
       tags:
@@ -829,6 +921,127 @@ components:
           type: string
           description: Filter events to a specific workflow task
       required: [namespace]
+
+    ResourceSearchScope:
+      type: object
+      description: >
+        One Resource in one environment, by UID. Every field is required, and an adapter
+        MUST reject a scope that omits one with 400 rather than run a broader query.
+      properties:
+        namespace:
+          type: string
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+        resourceUid:
+          type: string
+          description: The UID of the Resource, matched on openchoreo.dev/resource-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched on openchoreo.dev/environment-uid
+      required: [namespace, projectUid, resourceUid, environmentUid]
+
+    ResourceLogsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
+        logLevels:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: ["DEBUG", "INFO", "WARN", "ERROR"]
+        searchPhrase:
+          type: string
+      required: [startTime, endTime, searchScope]
+
+    ResourceLogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          description: The timestamp of the log entry
+          format: date-time
+        log:
+          type: string
+          description: The log message
+        level:
+          type: string
+          description: The log level
+        metadata:
+          type: object
+          description: The metadata of the log entry
+          properties:
+            resourceName:
+              type: string
+              description: The OpenChoreo Resource name that generated the log, from the openchoreo.dev/resource label
+            resourceUid:
+              type: string
+              description: The OpenChoreo Resource UID that generated the log, from the openchoreo.dev/resource-uid label
+            projectName:
+              type: string
+              description: The OpenChoreo project name that generated the log
+            projectUid:
+              type: string
+              description: The OpenChoreo project UID that generated the log
+              format: uuid
+            environmentName:
+              type: string
+              description: The OpenChoreo environment name that generated the log
+            environmentUid:
+              type: string
+              description: The OpenChoreo environment UID that generated the log
+              format: uuid
+            namespaceName:
+              type: string
+              description: The OpenChoreo namespace name that generated the log
+            containerName:
+              type: string
+              description: The container name that generated the log
+            podName:
+              type: string
+              description: The Kubernetes pod name that generated the log
+            podNamespace:
+              type: string
+              description: The namespace of the Kubernetes pod that generated the log
+      required: [timestamp, log]
+
+    ResourceLogsQueryResponse:
+      type: object
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceLogEntry"
+          description: The logs queried successfully
+        total:
+          type: integer
+          description: The total number of matching log entries, capped at 1000
+        tookMs:
+          type: integer
+          description: The time taken to query the logs in milliseconds
 
     LogsQueryRequest:
       type: object
@@ -1942,6 +2155,34 @@ components:
       # queryEvents description and enforced by the adapter.
       required: [startTime, endTime]
 
+    ResourceEventsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
+      required: [startTime, endTime, searchScope]
+
     # Response schemas for events
     EventEntry:
       type: object
@@ -1987,6 +2228,12 @@ components:
               type: string
               description: The OpenChoreo environment UID the event is associated with
               format: uuid
+            resourceName:
+              type: string
+              description: The OpenChoreo Resource name the event is associated with. Set on resource-scoped queries.
+            resourceUid:
+              type: string
+              description: The OpenChoreo Resource UID the event is associated with. Set on resource-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)

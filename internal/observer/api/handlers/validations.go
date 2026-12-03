@@ -40,26 +40,8 @@ func ValidateLogsQueryRequest(req *types.LogsQueryRequest) error {
 		return fmt.Errorf("searchScope is required")
 	}
 
-	// Exactly one of component or workflow must be set
-	if req.SearchScope.Component == nil && req.SearchScope.Workflow == nil {
-		return fmt.Errorf("searchScope must be either a ComponentSearchScope (with namespace, and optionally project/component/environment) or WorkflowSearchScope (with namespace, and optionally workflowRunName)")
-	}
-	if req.SearchScope.Component != nil && req.SearchScope.Workflow != nil {
-		return fmt.Errorf("searchScope cannot be both ComponentSearchScope and WorkflowSearchScope")
-	}
-
-	// Validate component scope if present
-	if req.SearchScope.Component != nil {
-		if err := validateComponentScope(req.SearchScope.Component); err != nil {
-			return err
-		}
-	}
-
-	// Validate workflow scope if present
-	if req.SearchScope.Workflow != nil {
-		if err := validateWorkflowScope(req.SearchScope.Workflow); err != nil {
-			return err
-		}
+	if err := validateSearchScope(req.SearchScope); err != nil {
+		return err
 	}
 
 	// Validate time range
@@ -96,26 +78,8 @@ func ValidateEventsQueryRequest(req *types.EventsQueryRequest) error {
 		return fmt.Errorf("searchScope is required")
 	}
 
-	// Exactly one of component or workflow must be set
-	if req.SearchScope.Component == nil && req.SearchScope.Workflow == nil {
-		return fmt.Errorf("searchScope must be either a ComponentSearchScope (with namespace, and optionally project/component/environment) or WorkflowSearchScope (with namespace, and optionally workflowRunName)")
-	}
-	if req.SearchScope.Component != nil && req.SearchScope.Workflow != nil {
-		return fmt.Errorf("searchScope cannot be both ComponentSearchScope and WorkflowSearchScope")
-	}
-
-	// Validate component scope if present
-	if req.SearchScope.Component != nil {
-		if err := validateComponentScope(req.SearchScope.Component); err != nil {
-			return err
-		}
-	}
-
-	// Validate workflow scope if present
-	if req.SearchScope.Workflow != nil {
-		if err := validateWorkflowScope(req.SearchScope.Workflow); err != nil {
-			return err
-		}
+	if err := validateSearchScope(req.SearchScope); err != nil {
+		return err
 	}
 
 	// Validate time range
@@ -133,6 +97,51 @@ func ValidateEventsQueryRequest(req *types.EventsQueryRequest) error {
 		return err
 	}
 
+	return nil
+}
+
+// validateSearchScope requires exactly one of the component, resource and workflow scopes,
+// and validates the one that is set.
+func validateSearchScope(scope *types.SearchScope) error {
+	set := 0
+	for _, isSet := range []bool{scope.Component != nil, scope.Resource != nil, scope.Workflow != nil} {
+		if isSet {
+			set++
+		}
+	}
+	if set == 0 {
+		return fmt.Errorf("searchScope must be a ComponentSearchScope (with namespace, and optionally project/component/environment), a ResourceSearchScope (with namespace, project, resource and environment) or a WorkflowSearchScope (with namespace, and optionally workflowRunName)")
+	}
+	if set > 1 {
+		return fmt.Errorf("searchScope must be only one of ComponentSearchScope, ResourceSearchScope and WorkflowSearchScope")
+	}
+
+	switch {
+	case scope.Component != nil:
+		return validateComponentScope(scope.Component)
+	case scope.Resource != nil:
+		return validateResourceScope(scope.Resource)
+	default:
+		return validateWorkflowScope(scope.Workflow)
+	}
+}
+
+// validateResourceScope validates the ResourceSearchScope, which requires every field.
+func validateResourceScope(scope *types.ResourceSearchScope) error {
+	scope.Namespace = strings.TrimSpace(scope.Namespace)
+	scope.Project = strings.TrimSpace(scope.Project)
+	scope.Resource = strings.TrimSpace(scope.Resource)
+	scope.Environment = strings.TrimSpace(scope.Environment)
+	for _, field := range []struct{ name, value string }{
+		{"namespace", scope.Namespace},
+		{"project", scope.Project},
+		{"resource", scope.Resource},
+		{"environment", scope.Environment},
+	} {
+		if field.value == "" {
+			return fmt.Errorf("searchScope.%s is required", field.name)
+		}
+	}
 	return nil
 }
 
@@ -627,14 +636,23 @@ func ValidateMetricsQueryRequest(req *types.MetricsQueryRequest) error {
 	}
 
 	// Validate searchScope (required for metrics)
-	if req.SearchScope.Namespace == "" {
-		return fmt.Errorf("searchScope.namespace is required")
-	}
-	if req.SearchScope.Component != "" && req.SearchScope.Project == "" {
-		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
-	}
-	if err := validateReleaseLineScope(req.SearchScope.Component, req.SearchScope.Environment, req.SearchScope.ReleaseLine, req.SearchScope.AllReleaseLines); err != nil {
-		return err
+	if req.ResourceScope != nil {
+		if req.Metric != types.MetricTypeResource {
+			return fmt.Errorf("a resource searchScope supports only metric %s", types.MetricTypeResource)
+		}
+		if err := validateResourceScope(req.ResourceScope); err != nil {
+			return err
+		}
+	} else {
+		if req.SearchScope.Namespace == "" {
+			return fmt.Errorf("searchScope.namespace is required")
+		}
+		if req.SearchScope.Component != "" && req.SearchScope.Project == "" {
+			return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
+		}
+		if err := validateReleaseLineScope(req.SearchScope.Component, req.SearchScope.Environment, req.SearchScope.ReleaseLine, req.SearchScope.AllReleaseLines); err != nil {
+			return err
+		}
 	}
 
 	// Validate step format if provided

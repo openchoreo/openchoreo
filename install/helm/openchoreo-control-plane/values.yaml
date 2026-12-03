@@ -1274,9 +1274,9 @@ openchoreoApi:
           # @schema
           # type: string
           # description: Container image for the authz bootstrap job. Only needs to run `kubectl apply`, so any kubectl image works; override for airgapped/mirrored registries.
-          # default: registry.k8s.io/kubectl:v1.36.0
+          # default: registry.k8s.io/kubectl:v1.37.3
           # @schema
-          image: registry.k8s.io/kubectl:v1.36.0
+          image: registry.k8s.io/kubectl:v1.37.3
           # @schema
           # type: array
           # description: Default authorization roles to create at installation
@@ -1397,6 +1397,7 @@ openchoreoApi:
               system: true
               actions:
                 - "component:view"
+                - "resource:view"
                 - "project:view"
                 - "namespace:view"
                 - "environment:view"
@@ -4736,6 +4737,12 @@ portalAssistant:
     openchoreoApiUrl: "http://openchoreo-api.openchoreo-control-plane.svc.cluster.local:8080"
     observerApiUrl: "http://observer.openchoreo.localhost:11080"
     rcaAgentApiUrl: ""
+    # @schema
+    # type: string
+    # description: Backstage's MCP endpoint for the check authoring tools (BACKSTAGE_MCP_URL). Empty uses the in-cluster Backstage Service when backstage.enabled and backstage.features.scorecards.enabled are true; otherwise check authoring has no tools.
+    # default: ""
+    # @schema
+    backstageMcpUrl: ""
     maxConcurrentChats: 20
     authzTimeoutSeconds: 30
     logLevel: "INFO"

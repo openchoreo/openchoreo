@@ -1464,8 +1464,8 @@ spec:
               : oc_omit()}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: postgres
@@ -1534,8 +1534,8 @@ spec:
               app: ${metadata.name}-admin
           template:
             metadata:
-              labels:
-                app: ${metadata.name}-admin
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 - name: adminer
@@ -1740,8 +1740,8 @@ spec:
               app: ${metadata.name}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: valkey
@@ -1778,8 +1778,8 @@ spec:
               app: ${metadata.name}-admin
           template:
             metadata:
-              labels:
-                app: ${metadata.name}-admin
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 # Redis Commander upstream does not publish semver tags; only
@@ -1983,8 +1983,8 @@ spec:
               app: ${metadata.name}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: nats

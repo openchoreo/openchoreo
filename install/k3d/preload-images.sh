@@ -486,17 +486,17 @@ get_helm_chart_images() {
 #   k3d cluster create test --image rancher/k3s:vX.XX.X-k3sX
 #   kubectl get pods -A -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}' | sort -u
 #
-# Current versions are for k3s v1.36.1-k3s1 (as configured in install/k3d configs)
+# Current versions are for k3s v1.37.2-k3s1 (as configured in install/k3d configs)
 get_k3s_images() {
     cat <<EOF
-docker.io/rancher/klipper-helm:v0.10.0-build20260513
+docker.io/rancher/klipper-helm:v0.13.3-build20261021
 docker.io/rancher/klipper-lb:v0.4.17
-docker.io/rancher/local-path-provisioner:v0.0.36
-docker.io/rancher/mirrored-coredns-coredns:1.14.3
+docker.io/rancher/local-path-provisioner:v0.0.37
+docker.io/rancher/mirrored-coredns-coredns:1.14.7
 docker.io/rancher/mirrored-library-busybox:1.37.0
-docker.io/rancher/mirrored-library-traefik:3.6.13
-docker.io/rancher/mirrored-metrics-server:v0.8.1
-docker.io/rancher/mirrored-pause:3.6
+docker.io/rancher/mirrored-library-traefik:3.7.15
+docker.io/rancher/mirrored-metrics-server:v0.9.0
+docker.io/rancher/mirrored-pause:3.10.2
 EOF
 }
 

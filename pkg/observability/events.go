@@ -24,6 +24,19 @@ type ComponentEventsParams struct {
 	AllReleaseLines bool `json:"allReleaseLines,omitempty"`
 }
 
+// ResourceEventsParams holds parameters for the Kubernetes event queries of one Resource in one
+// environment.
+type ResourceEventsParams struct {
+	ResourceID    string    `json:"resourceId"`
+	EnvironmentID string    `json:"environmentId"`
+	ProjectID     string    `json:"projectId"`
+	Namespace     string    `json:"namespace"`
+	StartTime     time.Time `json:"startTime"`
+	EndTime       time.Time `json:"endTime"`
+	Limit         int       `json:"limit"`
+	SortOrder     string    `json:"sortOrder"`
+}
+
 // WorkflowEventsParams holds parameters for workflow run Kubernetes event queries
 type WorkflowEventsParams struct {
 	Namespace       string    `json:"namespace"`
@@ -51,6 +64,8 @@ type EventEntry struct {
 	ProjectID       string `json:"projectId,omitempty"`
 	ProjectName     string `json:"projectName,omitempty"`
 	NamespaceName   string `json:"namespaceName,omitempty"`
+	ResourceID      string `json:"resourceId,omitempty"`
+	ResourceName    string `json:"resourceName,omitempty"`
 	// Kubernetes object the event involves
 	ObjectKind      string `json:"objectKind,omitempty"`
 	ObjectName      string `json:"objectName,omitempty"`
@@ -64,6 +79,13 @@ type ComponentEventsResult struct {
 	Took       int          `json:"took"`
 	// ReleaseLineApplied is true when the adapter applied the release line part of the scope.
 	ReleaseLineApplied bool `json:"releaseLineApplied,omitempty"`
+}
+
+// ResourceEventsResult represents the result of a Resource event query
+type ResourceEventsResult struct {
+	Events     []EventEntry `json:"events"`
+	TotalCount int          `json:"totalCount"`
+	Took       int          `json:"took"`
 }
 
 // WorkflowEventsResult represents the result of a workflow run event query
@@ -82,4 +104,12 @@ type EventsAdapter interface {
 	// GetWorkflowEvents retrieves Kubernetes events for a workflow run
 	GetWorkflowEvents(ctx context.Context,
 		params WorkflowEventsParams) (*WorkflowEventsResult, error)
+}
+
+// ResourceEventsAdapter is implemented by events adapters that can query the Kubernetes events of
+// a Resource. Like ResourceLogsAdapter, it is separate from EventsAdapter so existing
+// implementations keep compiling.
+type ResourceEventsAdapter interface {
+	// GetResourceEvents retrieves the Kubernetes events of one Resource in one environment
+	GetResourceEvents(ctx context.Context, params ResourceEventsParams) (*ResourceEventsResult, error)
 }

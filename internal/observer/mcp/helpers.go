@@ -6,7 +6,10 @@ package mcp
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
+
+	"github.com/openchoreo/openchoreo/internal/observer/types"
 )
 
 var granularityPattern = regexp.MustCompile(`^[1-9][0-9]*[hdw]$`)
@@ -95,6 +98,39 @@ func validateComponentLineAnyEnvScope(namespace, project, component, releaseLine
 	}
 	if releaseLine != "" && component == "" {
 		return invalidArgument(fmt.Errorf("component is required when release_line is provided"))
+	}
+	return nil
+}
+
+// newResourceScope builds the scope of one Resource in one environment, which needs every name.
+func newResourceScope(namespace, project, resource, environment string) (*types.ResourceSearchScope, error) {
+	scope := &types.ResourceSearchScope{
+		Namespace:   strings.TrimSpace(namespace),
+		Project:     strings.TrimSpace(project),
+		Resource:    strings.TrimSpace(resource),
+		Environment: strings.TrimSpace(environment),
+	}
+	for _, field := range []struct{ name, value string }{
+		{"namespace", scope.Namespace},
+		{"project", scope.Project},
+		{"resource", scope.Resource},
+		{"environment", scope.Environment},
+	} {
+		if field.value == "" {
+			return nil, invalidArgument(fmt.Errorf("%s is required", field.name))
+		}
+	}
+	return scope, nil
+}
+
+// validateResourceMetricsArgs validates the arguments of query_resource_metrics that go with
+// resource: it needs project and environment, and can't take the component arguments.
+func validateResourceMetricsArgs(project, component, environment, releaseLine string, allReleaseLines bool) error {
+	if component != "" || releaseLine != "" || allReleaseLines {
+		return invalidArgument(fmt.Errorf("resource can't be combined with component, release_line or all_release_lines"))
+	}
+	if project == "" || environment == "" {
+		return invalidArgument(fmt.Errorf("project and environment are required when resource is provided"))
 	}
 	return nil
 }

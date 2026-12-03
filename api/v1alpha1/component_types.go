@@ -118,8 +118,12 @@ type ComponentTrait struct {
 	// InstanceName uniquely identifies this trait instance within the component
 	// Allows the same trait to be used multiple times with different configurations
 	// Must be unique across all traits in the component
+	// It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+	// because traits use it in resource and volume names.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	InstanceName string `json:"instanceName"`
 
 	// Parameters contains the trait parameter values

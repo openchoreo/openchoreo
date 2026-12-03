@@ -154,7 +154,7 @@ paths:
                 errorCode: "OBS-V1-L-29"
                 message: ""
         "501":
-          description: Not Implemented
+          description: The logs adapter can't filter by release line (OBS-V1-L-06) or doesn't support resource scopes (OBS-V1-L-07)
           content:
             application/json:
               schema:
@@ -226,7 +226,7 @@ paths:
                 errorCode: "OBS-V1-E-01"
                 message: ""
         "501":
-          description: Not Implemented
+          description: The logs adapter doesn't implement events (OBS-V1-E-06), can't filter them by release line (OBS-V1-E-07) or doesn't support resource scopes (OBS-V1-E-08)
           content:
             application/json:
               schema:
@@ -283,7 +283,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
         "501":
-          description: Not Implemented
+          description: The metrics adapter can't filter by release line (OBS-V1-M-06) or doesn't support resource scopes (OBS-V1-M-07)
           content:
             application/json:
               schema:
@@ -1681,6 +1681,19 @@ components:
           type: string
       required: [namespace]
 
+    ResourceSearchScope:
+      type: object
+      properties:
+        namespace:
+          type: string
+        project:
+          type: string
+        resource:
+          type: string
+        environment:
+          type: string
+      required: [namespace, project, resource, environment]
+
     LogsQueryRequest:
       type: object
       properties:
@@ -1706,9 +1719,11 @@ components:
             - desc
           default: desc
         searchScope:
-          oneOf:
+          description: The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+          anyOf:
             - $ref: "#/components/schemas/ComponentSearchScope"
             - $ref: "#/components/schemas/WorkflowSearchScope"
+            - $ref: "#/components/schemas/ResourceSearchScope"
         logLevels:
           type: array
           uniqueItems: true
@@ -1755,6 +1770,12 @@ components:
           type: string
           description: The UID of the component's release line that generated the log. Absent for its main line.
           format: uuid
+        resourceName:
+          type: string
+          description: The OpenChoreo Resource name that generated the log. Present for resource-scoped queries.
+        resourceUid:
+          type: string
+          description: The OpenChoreo Resource UID that generated the log. Present for resource-scoped queries.
         containerName:
           type: string
           description: The container name that generated the log
@@ -1765,10 +1786,10 @@ components:
           type: string
           description: The namespace of the Kubernetes pod that generated the log
 
-    # One entry type for both component- and workflow-scoped queries, matching
-    # types.LogEntry, which already serves both paths.
+    # One entry type for component-, resource- and workflow-scoped queries, matching
+    # types.LogEntry, which already serves every path.
     #
-    # This is deliberately not a oneOf over separate component and workflow
+    # This is deliberately not a oneOf over separate per-scope
     # schemas. Which fields are populated depends on the request's searchScope,
     # and a response schema cannot condition on the request: the payload carries
     # no discriminator, so a oneOf would claim the arms are distinguishable from
@@ -1778,7 +1799,7 @@ components:
       description: >-
         A single log entry. timestamp and log are always present. level and
         metadata are present when the queried scope provides them — component
-        queries populate both; workflow queries currently populate neither.
+        and resource queries populate both; workflow queries currently populate neither.
       required: [timestamp, log]
       properties:
         timestamp:
@@ -2861,9 +2882,11 @@ components:
             - desc
           default: desc
         searchScope:
-          oneOf:
+          description: The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+          anyOf:
             - $ref: "#/components/schemas/ComponentSearchScope"
             - $ref: "#/components/schemas/WorkflowSearchScope"
+            - $ref: "#/components/schemas/ResourceSearchScope"
       required: [startTime, endTime, searchScope]
 
     # Response schemas for events
@@ -2911,6 +2934,12 @@ components:
               type: string
               description: The OpenChoreo environment UID the event is associated with
               format: uuid
+            resourceName:
+              type: string
+              description: The OpenChoreo Resource name the event is associated with. Present for resource-scoped queries.
+            resourceUid:
+              type: string
+              description: The OpenChoreo Resource UID the event is associated with. Present for resource-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -2958,7 +2987,10 @@ components:
           type: string
           description: The step of the query to determine the number of points to return. E.g. 1m, 5m, 15m, 30m, 1h
         searchScope:
-          $ref: "#/components/schemas/ComponentSearchScope"
+          description: A resource scope accepts only metric resource.
+          anyOf:
+            - $ref: "#/components/schemas/ComponentSearchScope"
+            - $ref: "#/components/schemas/ResourceSearchScope"
       required: [metric, startTime, endTime, searchScope]
 
     # Response schemas for metrics
