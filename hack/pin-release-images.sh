@@ -37,7 +37,7 @@ Usage:
   $(basename "$0") --version <version>
       Pin openchoreo-cli to v<version> and drop the k3d agentImage tag override.
   $(basename "$0") --check
-      Fail if a YAML file under $(echo "$CHECK_DIRS" | sed 's/ /, /g') still references a latest-dev image.
+      Fail if a YAML file under ${CHECK_DIRS// /, } still references a latest-dev image.
 
 Tracked files:
 $(printf '%s\n%s\n' "$CLI_FILES" "$VALUES_FILES" | sed 's/^/  /')
@@ -79,9 +79,10 @@ apply() {
 
 check() {
     local dir hits=""
+    cd "$ROOT"
     for dir in $CHECK_DIRS; do
         # Image references (repo/name:latest-dev) and bare "tag: latest-dev" values.
-        hits+="$(cd "$ROOT" && grep -rnE --include='*.yaml' --include='*.yml' \
+        hits+="$(grep -rnE --include='*.yaml' --include='*.yml' \
             '[A-Za-z0-9._/-]+:latest-dev|^[[:space:]]*tag:[[:space:]]*"?latest-dev"?[[:space:]]*$' \
             "$dir" || true)"$'\n'
     done
