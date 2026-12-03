@@ -2516,7 +2516,7 @@ func NewQueryResourceEventsRequestWithBody(server string, contentType string, bo
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/api/v1alpha1/resource-events/query")
+	operationPath := fmt.Sprintf("/api/v1alpha1/resources/events/query")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2556,7 +2556,7 @@ func NewQueryResourceLogsRequestWithBody(server string, contentType string, body
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/api/v1alpha1/resource-logs/query")
+	operationPath := fmt.Sprintf("/api/v1alpha1/resources/logs/query")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}

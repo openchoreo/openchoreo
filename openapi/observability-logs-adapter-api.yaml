@@ -566,7 +566,7 @@ paths:
                     errorCode: ""
                     message: "Unscoped event queries are not supported by this adapter; set searchScope"
 
-  /api/v1alpha1/resource-logs/query:
+  /api/v1alpha1/resources/logs/query:
     post:
       tags:
         - Logs
@@ -612,7 +612,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /api/v1alpha1/resource-events/query:
+  /api/v1alpha1/resources/events/query:
     post:
       tags:
         - Events

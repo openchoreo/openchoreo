@@ -14,6 +14,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -2161,6 +2162,55 @@ func TestReleaseScope(t *testing.T) {
 	)
 	if !clusterScoped.Equal(want) {
 		t.Errorf("cluster-scoped kinds = %v, want %v", clusterScoped.UnsortedList(), want.UnsortedList())
+	}
+}
+
+// TestListLiveResourcesByGVKsFallsBackToClusterWideOnNotFound pins that a kind whose
+// namespaced list answers 404 is listed once cluster-wide. ProxyClient builds a namespaced
+// path for a cluster-scoped kind it does not know, such as one only status.appliedKinds
+// records, and the plane answers that path with a 404.
+func TestListLiveResourcesByGVKsFallsBackToClusterWideOnNotFound(t *testing.T) {
+	clusterRoleGVK := schema.GroupVersionKind{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole"}
+	release := &openchoreov1alpha1.RenderedRelease{
+		ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-fallback"},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{
+			Resources: []openchoreov1alpha1.RenderedManifestStatus{
+				{Version: "v1", Kind: "ConfigMap", Namespace: "ns-a", Name: "cfg"},
+				{Version: "v1", Kind: "ConfigMap", Namespace: "ns-b", Name: "cfg"},
+			},
+			AppliedKinds: []openchoreov1alpha1.AppliedKind{{Group: clusterRoleGVK.Group, Version: "v1", Kind: "ClusterRole"}},
+		},
+	}
+	role := &unstructured.Unstructured{}
+	role.SetGroupVersionKind(clusterRoleGVK)
+	role.SetName("reader")
+	role.SetLabels(map[string]string{
+		labels.LabelKeyManagedBy:          ControllerName,
+		labels.LabelKeyRenderedReleaseUID: string(release.UID),
+	})
+
+	var listed []string
+	planeClient := fake.NewClientBuilder().WithObjects(role).WithInterceptorFuncs(interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			listOpts := (&client.ListOptions{}).ApplyOptions(opts)
+			listed = append(listed, "ClusterRoleList@"+listOpts.Namespace)
+			if listOpts.Namespace != "" {
+				return apierrors.NewNotFound(schema.GroupResource{Group: clusterRoleGVK.Group, Resource: "clusterroles"}, "")
+			}
+			return c.List(ctx, list, opts...)
+		},
+	}).Build()
+
+	r := &Reconciler{}
+	live, err := r.listLiveResourcesByGVKs(context.Background(), planeClient, release, []schema.GroupVersionKind{clusterRoleGVK})
+	if err != nil {
+		t.Fatalf("listLiveResourcesByGVKs: %v", err)
+	}
+	if len(live) != 1 || live[0].GetName() != "reader" {
+		t.Errorf("live = %v, want the ClusterRole reader once", live)
+	}
+	if want := []string{"ClusterRoleList@ns-a", "ClusterRoleList@"}; !slices.Equal(listed, want) {
+		t.Errorf("lists = %v, want %v", listed, want)
 	}
 }
 

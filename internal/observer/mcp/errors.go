@@ -49,6 +49,7 @@ var unsupportedErrors = []error{
 	service.ErrPlatformLogFilterValuesNotSupported,
 	service.ErrAuditLogsNotSupported,
 	service.ErrAuditLogFilterValuesNotSupported,
+	service.ErrResourceScopeNotSupported,
 }
 
 // toolError turns an error from a tool into the message the MCP caller sees.
