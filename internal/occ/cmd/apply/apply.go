@@ -53,7 +53,7 @@ func Apply(c *client.Client, params Params) error {
 	defaultNamespace := resolveDefaultNamespace()
 
 	ctx := context.Background()
-	totalResources := 0
+	applied := 0
 	var errs, warnings []string
 
 	for _, filePath := range resourceFiles {
@@ -69,20 +69,19 @@ func Apply(c *client.Client, params Params) error {
 			continue
 		}
 
-		totalResources += len(resources)
 		for _, resource := range resources {
-			if err := applyResource(ctx, genClient, registry, resource, defaultNamespace); err != nil {
-				var w *applyWarning
-				if errors.As(err, &w) {
-					warnings = append(warnings, w.Error())
-				} else {
-					errs = append(errs, err.Error())
-				}
+			err := applyResource(ctx, genClient, registry, resource, defaultNamespace)
+			var w *applyWarning
+			switch {
+			case err == nil:
+				applied++
+			case errors.As(err, &w):
+				warnings = append(warnings, w.Error())
+			default:
+				errs = append(errs, err.Error())
 			}
 		}
 	}
-
-	applied := totalResources - len(errs) - len(warnings)
 
 	for _, w := range warnings {
 		fmt.Printf("Warning: %s\n", w)
