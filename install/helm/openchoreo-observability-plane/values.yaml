@@ -362,6 +362,7 @@ controllerManager:
     # @schema
     args:
       - --metrics-bind-address=:0
+      - --leader-elect
       - --health-probe-bind-address=:8081
       - --deployment-plane=observabilityplane
     # @schema
