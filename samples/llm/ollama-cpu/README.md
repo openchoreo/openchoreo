@@ -1,7 +1,6 @@
 # Self-hosted language model on CPU (Ollama)
 
 This sample runs a small language model inside the data plane, on plain CPU nodes, and makes it available to workloads as an OpenChoreo Resource. No GPU is needed, so it also runs on a laptop k3d cluster.
-
 The `ollama-cpu` ClusterResourceType deploys [Ollama](https://ollama.com), pulls the model you choose, and serves it through Ollama's OpenAI-compatible API. Workloads consume it with the same environment variables they would use for a hosted provider such as OpenAI, so application code does not need to know where the model runs.
 
 ```
