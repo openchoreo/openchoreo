@@ -262,18 +262,26 @@ spec:
           timeoutSeconds: {{ .Values.backstage.startupProbe.timeoutSeconds }}
           failureThreshold: {{ .Values.backstage.startupProbe.failureThreshold }}
         {{- end }}
+        {{- with .Values.backstage.livenessProbe }}
         livenessProbe:
           httpGet:
             path: /healthcheck
             port: http
-          initialDelaySeconds: 30
-          periodSeconds: 10
+          initialDelaySeconds: {{ .initialDelaySeconds }}
+          periodSeconds: {{ .periodSeconds }}
+          timeoutSeconds: {{ .timeoutSeconds }}
+          failureThreshold: {{ .failureThreshold }}
+        {{- end }}
+        {{- with .Values.backstage.readinessProbe }}
         readinessProbe:
           httpGet:
             path: /healthcheck
             port: http
-          initialDelaySeconds: 10
-          periodSeconds: 5
+          initialDelaySeconds: {{ .initialDelaySeconds }}
+          periodSeconds: {{ .periodSeconds }}
+          timeoutSeconds: {{ .timeoutSeconds }}
+          failureThreshold: {{ .failureThreshold }}
+        {{- end }}
         resources:
           {{- toYaml .Values.backstage.resources | nindent 12 }}
         {{- with .Values.backstage.containerSecurityContext }}
