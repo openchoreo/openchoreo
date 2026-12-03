@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
 	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
 )
 
@@ -32,17 +31,18 @@ Examples:
 		PreRunE: auth.RequireLogin(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath, _ := cmd.Flags().GetString("file")
+			dryRun, _ := cmd.Flags().GetBool("dry-run")
 			cl, err := f()
 			if err != nil {
 				return err
 			}
 			return Apply(cl.(*client.Client), Params{
 				FilePath: filePath,
-				DryRun:   flags.GetDryRun(cmd),
+				DryRun:   dryRun,
 			})
 		},
 	}
 	cmd.Flags().StringP("file", "f", "", "Path to the configuration file or directory to apply, or '-' to read from standard input")
-	flags.AddDryRun(cmd)
+	cmd.Flags().Bool("dry-run", false, "Preview client-side changes without sending requests or performing server-side validation")
 	return cmd
 }

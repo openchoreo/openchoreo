@@ -56,7 +56,8 @@ func Apply(c *client.Client, params Params) error {
 	defaultNamespace := resolveDefaultNamespace()
 
 	ctx := context.Background()
-	totalResources := 0
+	processedResources := 0
+	resourceErrors := 0
 	var errs []string
 
 	for _, filePath := range resourceFiles {
@@ -72,15 +73,19 @@ func Apply(c *client.Client, params Params) error {
 			continue
 		}
 
-		totalResources += len(resources)
 		for _, resource := range resources {
+			processedResources++
 			if err := applyResource(ctx, genClient, registry, resource, defaultNamespace, params.DryRun); err != nil {
+				resourceErrors++
 				errs = append(errs, err.Error())
 			}
 		}
 	}
 
-	applied := totalResources - len(errs)
+	applied := processedResources - resourceErrors
+	if applied < 0 {
+		applied = 0
+	}
 
 	for _, e := range errs {
 		fmt.Printf("Error: %s\n", e)
