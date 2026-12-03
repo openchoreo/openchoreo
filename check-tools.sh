@@ -13,23 +13,25 @@ checkCommand() {
 
 checkVersion() {
   commandName=$1
-  versionCommand=$2
-  versionLine=$3
-  versionExtractRegEx=$4
 
-  versionBounds=$(awk -F'|' -v tool="${commandName}" '
-    $2 ~ "^[[:space:]]*" tool "[[:space:]]*$" {
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $3)
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $4)
-      print $3 " " $4
+  versionCheck=$(awk -F'|' -v tool="${commandName}" '
+    {
+      for (i = 1; i <= NF; i++) {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
+        gsub(/`/, "", $i)
+      }
+    }
+    $2 == tool {
+      gsub(/&#124;/, "|", $5)
+      print $3 "\t" $4 "\t" $5 "\t" $6 "\t" $7
       exit
     }
   ' "$(dirname "$0")/docs/contributors/contribute.md")
-  if [ -z "${versionBounds}" ]; then
-    echo "Could not find version bounds for '${commandName}' in docs/contributors/contribute.md"
+  if [ -z "${versionCheck}" ]; then
+    echo "Could not find version check for '${commandName}' in docs/contributors/contribute.md"
     exit 1
   fi
-  read -r minVersion maxVersion <<< "${versionBounds}"
+  IFS=$'\t' read -r minVersion maxVersion versionCommand versionLine versionExtractRegEx <<< "${versionCheck}"
 
   cmd=$(echo "${versionCommand}" | cut -d " " -f1)
   if ! checkCommand "$cmd"; then
@@ -47,17 +49,17 @@ checkVersion() {
   fi
 }
 
-# Format: <Tool Name from contribute.md> <Version Command Line> <Version Line Number> <Version Extract RegEx>
-checkVersion "Go Language" "go version" 1 "[0-9]\.[0-9]+\.[0-9]+"
-checkVersion "GNU Make" "make -version" 1 "[0-9]\.[0-9]+"
-checkVersion "Kind" "kind version" 1 "v[0-9]\.[0-9]+\.[0-9]+"
-checkVersion "Docker Client" "docker version --format '{{.Client.Version}}'" 1 "[0-9]+\.[0-9]+\.[0-9]+"
-checkVersion "Docker Server" "docker version --format '{{.Server.Version}}'" 1 "[0-9]+\.[0-9]+\.[0-9]+"
-checkVersion "Kubectl Client" "kubectl version --client" 1 "v[0-9]\.[0-9]+\.[0-9]+"
-checkVersion "Kubectl Server" "kubectl version --request-timeout=10s" 3 "v[0-9]\.[0-9]+\.[0-9]+"
-checkVersion "Kubebuilder" "kubebuilder version | sed -E 's/.*KubeBuilderVersion:\"([^\"]+)\".*/\\1/'" 1 "[0-9]+\.[0-9]+\.[0-9]+"
-checkVersion "Helm" "helm version" 1 "v[0-9]+\.[0-9]+\.[0-9]+"
-checkVersion "uv" "uv --version" 1 "[0-9]+\.[0-9]+\.[0-9]+"
+# Tool version checks are defined in docs/contributors/contribute.md.
+checkVersion "Go Language"
+checkVersion "GNU Make"
+checkVersion "Kind"
+checkVersion "Docker Client"
+checkVersion "Docker Server"
+checkVersion "Kubectl Client"
+checkVersion "Kubectl Server"
+checkVersion "Kubebuilder"
+checkVersion "Helm"
+checkVersion "uv"
 
 if ((${#missingTools[@]} > 0)); then
   echo -e "\n\033[31mThe following tools/checks are missing or invalid:\033[0m"
