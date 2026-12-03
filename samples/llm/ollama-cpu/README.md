@@ -15,7 +15,7 @@ ollama-cpu/
 
 For each environment the Resource is bound to, the type renders:
 
-- A **StatefulSet** with one Ollama pod. An init container downloads the model before the server starts, so the pod only turns Ready once the model can be served.
+- A **StatefulSet** with one Ollama pod. An init container downloads the model before the server starts, so the pod only turns Ready once the model is on disk. Ready means the server is up: the model itself is loaded into memory on the first request, so a model too large for `memory` only fails then.
 - A **Service** on port `11434`, reachable only inside the cluster.
 - A **PVC** for downloaded models, only when `persistenceEnabled` is true. Otherwise models live in an `emptyDir` and are downloaded again when the pod restarts.
 
@@ -38,7 +38,7 @@ Set per environment on the `ResourceReleaseBinding` under `resourceTypeEnvironme
 | `cpu` | `"1"` | CPU request. No CPU limit is set, because a limit only throttles inference. |
 | `memory` | `2Gi` | Memory request and limit. See the sizing table below. |
 | `contextLength` | `4096` | Maximum context window in tokens (prompt plus answer). Larger values use more memory. |
-| `persistenceEnabled` | `false` | Keep downloaded models on a PVC across pod restarts. Only takes effect when the StatefulSet is first created. |
+| `persistenceEnabled` | `false` | Keep downloaded models on a PVC across pod restarts. Set it before the first deploy: changing it later fails to apply (see [Change persistence later](#change-persistence-later)). |
 | `storageSize` | `5Gi` | PVC size. Only used when `persistenceEnabled` is true. |
 | `storageClassName` | `""` | PVC storage class. Empty uses the cluster default. |
 
@@ -157,7 +157,43 @@ A resource type for a hosted provider that publishes the same three output names
 
 ## Change the model
 
-Edit `spec.parameters.model` on the Resource. This creates a new `ResourceRelease`. Promote it the same way as in step 2, and raise `memory` on the binding first if the new model is larger. The pod restarts and downloads the new model before it turns Ready.
+Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Note the release the binding uses now, then change the model:
+
+```bash
+current=$(kubectl get resourcereleasebinding demo-llm-development -n default -o jsonpath='{.spec.resourceRelease}')
+kubectl patch resource demo-llm -n default --type=merge -p '{"spec":{"parameters":{"model":"qwen2.5:1.5b"}}}'
+```
+
+Right after the edit, `status.latestRelease.name` can still name the old release. Wait until it changes:
+
+```bash
+for i in $(seq 1 30); do
+  release=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
+  [ -n "$release" ] && [ "$release" != "$current" ] && break
+  sleep 2
+done
+[ "$release" != "$current" ] && echo "new release: $release" || echo "no new release yet"
+```
+
+Promote it. A larger model needs more memory, so raise `memory` in the same patch:
+
+```bash
+kubectl patch resourcereleasebinding demo-llm-development -n default --type=merge \
+  -p "{\"spec\":{\"resourceRelease\":\"$release\",\"resourceTypeEnvironmentConfigs\":{\"memory\":\"2Gi\"}}}"
+```
+
+The pod restarts and downloads the new model before it turns Ready. For a few seconds after the patch the binding can still report Ready from the old pod, so wait for it to turn not Ready first, then Ready:
+
+```bash
+kubectl wait --for=condition=Ready=false resourcereleasebinding/demo-llm-development -n default --timeout=60s
+kubectl wait --for=condition=Ready resourcereleasebinding/demo-llm-development -n default --timeout=15m
+```
+
+## Change persistence later
+
+Kubernetes does not allow changing the `volumeClaimTemplates` of an existing StatefulSet, so changing `persistenceEnabled` on a binding that is already deployed fails. The binding turns `Ready=False` with a `Forbidden` error from the StatefulSet update, and the old pod keeps serving. Set the value back to recover.
+
+To switch it, delete the binding, apply it again with the new value, and promote it as in step 2. Deleting the binding deletes the StatefulSet and, when persistence was on, its PVC, so the model is downloaded again.
 
 ## Limitations
 
