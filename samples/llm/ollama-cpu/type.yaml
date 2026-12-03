@@ -137,8 +137,8 @@ spec:
               : oc_omit()}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               # Downloads the model before the server starts, so the pod only
               # turns Ready once the model is on disk. Skips the download when
