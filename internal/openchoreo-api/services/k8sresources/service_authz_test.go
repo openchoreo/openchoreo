@@ -336,3 +336,47 @@ func TestGetEndpointResourceTree_AuthzCheck(t *testing.T) {
 		require.Empty(t, pdp.Captured)
 	})
 }
+
+func TestGetEndpointResourceEvents_AuthzCheck(t *testing.T) {
+	newSvc := func(t *testing.T, pdp authzcore.PDP) (*mocks.MockService, k8sresources.Service) {
+		erb := testutil.NewEndpointReleaseBinding("ns-1", "proj-1", "ep-1", "dev", "ep-1-dev")
+		mockSvc := mocks.NewMockService(t)
+		return mockSvc, k8sresources.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(erb), pdp, testutil.TestLogger())
+	}
+
+	t.Run("checks endpointreleasebinding:view, then events:view on the endpoint", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		mockSvc, svc := newSvc(t, pdp)
+		expected := &models.ResourceEventsResponse{}
+		mockSvc.On("GetEndpointResourceEvents", mock.Anything, "ns-1", "ep-1-dev", "", "v1", "Service", "ep-1").Return(expected, nil)
+
+		result, err := svc.GetEndpointResourceEvents(testutil.AuthzContext(), "ns-1", "ep-1-dev", "", "v1", "Service", "ep-1")
+		require.NoError(t, err)
+		require.Equal(t, expected, result)
+		require.Len(t, pdp.Captured, 2)
+		hierarchy := authzcore.ResourceHierarchy{Namespace: "ns-1", Project: "proj-1"}
+		testutil.RequireEvalRequest(t, pdp.Captured[0],
+			"endpointreleasebinding:view", "endpointreleasebinding", "ep-1-dev", hierarchy)
+		testutil.RequireEvalRequest(t, pdp.Captured[1], "events:view", "endpoint", "ep-1", hierarchy)
+		require.Equal(t, "ns-1/dev", pdp.Captured[1].Context.Resource.Environment)
+	})
+
+	t.Run("denied without events:view", func(t *testing.T) {
+		pdp := &actionPDP{allowed: []string{"endpointreleasebinding:view"}}
+		_, svc := newSvc(t, pdp)
+
+		_, err := svc.GetEndpointResourceEvents(testutil.AuthzContext(), "ns-1", "ep-1-dev", "", "v1", "Service", "ep-1")
+		require.ErrorIs(t, err, services.ErrForbidden)
+		require.Len(t, pdp.Captured, 2)
+		require.Equal(t, "events:view", pdp.Captured[1].Action)
+	})
+
+	t.Run("denied without endpointreleasebinding:view", func(t *testing.T) {
+		pdp := &actionPDP{allowed: []string{"events:view"}}
+		_, svc := newSvc(t, pdp)
+
+		_, err := svc.GetEndpointResourceEvents(testutil.AuthzContext(), "ns-1", "ep-1-dev", "", "v1", "Service", "ep-1")
+		require.ErrorIs(t, err, services.ErrForbidden)
+		require.Len(t, pdp.Captured, 1, "events:view is not checked once the binding is denied")
+	})
+}

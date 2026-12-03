@@ -22,6 +22,7 @@ import (
 const (
 	resourceTypeReleaseBinding         = "releasebinding"
 	resourceTypeEndpointReleaseBinding = "endpointreleasebinding"
+	resourceTypeEndpoint               = "endpoint"
 	resourceTypeComponent              = "component"
 )
 
@@ -95,42 +96,73 @@ func (s *k8sResourcesServiceWithAuthz) TriggerCronJob(ctx context.Context, names
 }
 
 func (s *k8sResourcesServiceWithAuthz) GetEndpointResourceTree(ctx context.Context, namespaceName, bindingName string) (*K8sResourceTreeResult, error) {
-	if err := s.checkEndpointReleaseBindingAuthz(ctx, namespaceName, bindingName); err != nil {
+	if _, err := s.authorizeEndpointReleaseBinding(ctx, namespaceName, bindingName); err != nil {
 		return nil, err
 	}
 	return s.internal.GetEndpointResourceTree(ctx, namespaceName, bindingName)
 }
 
 func (s *k8sResourcesServiceWithAuthz) GetEndpointResourceEvents(ctx context.Context, namespaceName, bindingName, group, version, kind, name string) (*models.ResourceEventsResponse, error) {
-	if err := s.checkEndpointReleaseBindingAuthz(ctx, namespaceName, bindingName); err != nil {
+	b, err := s.authorizeEndpointReleaseBinding(ctx, namespaceName, bindingName)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkOwnerEndpointAuthz(ctx, namespaceName, b, authz.ActionViewEvents); err != nil {
 		return nil, err
 	}
 	return s.internal.GetEndpointResourceEvents(ctx, namespaceName, bindingName, group, version, kind, name)
 }
 
-// checkEndpointReleaseBindingAuthz fetches the endpoint release binding and
-// checks view authorization, as the endpoint release binding service does.
-func (s *k8sResourcesServiceWithAuthz) checkEndpointReleaseBindingAuthz(ctx context.Context, namespaceName, bindingName string) error {
-	var b openchoreov1alpha1.EndpointReleaseBinding
-	if err := s.k8sClient.Get(ctx, client.ObjectKey{Namespace: namespaceName, Name: bindingName}, &b); err != nil {
+// authorizeEndpointReleaseBinding fetches the endpoint release binding, checks
+// view authorization as the endpoint release binding service does, and returns
+// it so that a caller can make further checks without fetching it again.
+func (s *k8sResourcesServiceWithAuthz) authorizeEndpointReleaseBinding(ctx context.Context, namespaceName, bindingName string) (*openchoreov1alpha1.EndpointReleaseBinding, error) {
+	b := &openchoreov1alpha1.EndpointReleaseBinding{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Namespace: namespaceName, Name: bindingName}, b); err != nil {
 		if client.IgnoreNotFound(err) == nil {
-			return ErrEndpointReleaseBindingNotFound
+			return nil, ErrEndpointReleaseBindingNotFound
 		}
-		return fmt.Errorf("failed to get endpoint release binding: %w", err)
+		return nil, fmt.Errorf("failed to get endpoint release binding: %w", err)
 	}
 
-	return s.authz.Check(ctx, services.CheckRequest{
+	if err := s.authz.Check(ctx, services.CheckRequest{
 		Action:       authz.ActionViewEndpointReleaseBinding,
 		ResourceType: resourceTypeEndpointReleaseBinding,
 		ResourceID:   bindingName,
-		Hierarchy: authz.ResourceHierarchy{
-			Namespace: namespaceName,
-			Project:   b.Spec.Owner.ProjectName,
-		},
-		Context: authz.Context{
-			Resource: authz.ResourceAttribute{Environment: services.FormatDualScopedResourceName(namespaceName, b.Spec.Environment, false)},
-		},
+		Hierarchy:    endpointReleaseBindingHierarchy(namespaceName, b),
+		Context:      endpointReleaseBindingAuthzContext(namespaceName, b),
+	}); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// checkOwnerEndpointAuthz checks an action on the Endpoint that owns the
+// binding. Events need events:view on top of endpointreleasebinding:view, as
+// a release binding's events do on its component.
+func (s *k8sResourcesServiceWithAuthz) checkOwnerEndpointAuthz(ctx context.Context, namespaceName string, b *openchoreov1alpha1.EndpointReleaseBinding, action string) error {
+	return s.authz.Check(ctx, services.CheckRequest{
+		Action:       action,
+		ResourceType: resourceTypeEndpoint,
+		ResourceID:   b.Spec.Owner.EndpointName,
+		Hierarchy:    endpointReleaseBindingHierarchy(namespaceName, b),
+		Context:      endpointReleaseBindingAuthzContext(namespaceName, b),
 	})
+}
+
+// endpointReleaseBindingHierarchy is the ownership hierarchy of an endpoint release binding.
+func endpointReleaseBindingHierarchy(namespaceName string, b *openchoreov1alpha1.EndpointReleaseBinding) authz.ResourceHierarchy {
+	return authz.ResourceHierarchy{
+		Namespace: namespaceName,
+		Project:   b.Spec.Owner.ProjectName,
+	}
+}
+
+// endpointReleaseBindingAuthzContext carries the ABAC attributes of an endpoint release binding.
+func endpointReleaseBindingAuthzContext(namespaceName string, b *openchoreov1alpha1.EndpointReleaseBinding) authz.Context {
+	return authz.Context{
+		Resource: authz.ResourceAttribute{Environment: services.FormatDualScopedResourceName(namespaceName, b.Spec.Environment, false)},
+	}
 }
 
 // checkReleaseBindingAuthz fetches the release binding and checks view authorization.
