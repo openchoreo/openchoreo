@@ -676,21 +676,32 @@ func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 func TestRewriteAddrsSplitBracketsIPv6Host(t *testing.T) {
 	swaps := []addrSwap{newAddrSwap("pg.ns.svc:5432", "::1", "64168")}
 	env := map[string]string{
-		"URI":      "postgresql://pg.ns.svc/doclet?port=5432",
-		"USERINFO": "postgresql://app@pg.ns.svc/doclet?port=5432",
-		"KEYWORD":  "host=pg.ns.svc port=5432 dbname=doclet",
+		"URI":          "postgresql://pg.ns.svc/doclet?port=5432",
+		"USERINFO":     "postgresql://app@pg.ns.svc/doclet?port=5432",
+		"URI_LIST":     "postgresql://other.ns.svc,pg.ns.svc/doclet?port=5432",
+		"KEYWORD":      "host=pg.ns.svc port=5432 dbname=doclet",
+		"KEYWORD_LIST": "host=other.ns.svc,pg.ns.svc port=5432",
 	}
 	got := rewriteAddrs(env, swaps, "tc-pg", io.Discard)
 
 	want := map[string]string{
-		"URI":      "postgresql://[::1]/doclet?port=64168",
-		"USERINFO": "postgresql://app@[::1]/doclet?port=64168",
-		"KEYWORD":  "host=::1 port=64168 dbname=doclet",
+		"URI":          "postgresql://[::1]/doclet?port=64168",
+		"USERINFO":     "postgresql://app@[::1]/doclet?port=64168",
+		"URI_LIST":     "postgresql://other.ns.svc,[::1]/doclet?port=64168",
+		"KEYWORD":      "host=::1 port=64168 dbname=doclet",
+		"KEYWORD_LIST": "host=other.ns.svc,::1 port=64168",
 	}
 	for k, w := range want {
 		if got[k] != w {
 			t.Errorf("%s = %q, want %q", k, got[k], w)
 		}
+	}
+
+	// An in-cluster IPv6 host already sits in brackets, which it keeps.
+	swaps = []addrSwap{newAddrSwap("[fd00::5]:5432", "::1", "64168")}
+	got = rewriteAddrs(map[string]string{"URI": "postgresql://[fd00::5]/doclet?port=5432"}, swaps, "tc-pg", io.Discard)
+	if want := "postgresql://[::1]/doclet?port=64168"; got["URI"] != want {
+		t.Errorf("URI = %q, want %q", got["URI"], want)
 	}
 }
 

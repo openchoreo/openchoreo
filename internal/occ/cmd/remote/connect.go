@@ -852,27 +852,35 @@ func rewriteAddrs(env map[string]string, swaps []addrSwap, ref string, out io.Wr
 }
 
 // replaceHost replaces every occurrence of old in s with host. An IPv6 host is
-// bracketed where it opens a URI authority, after "//" or "@". Elsewhere, as in a
-// keyword value, it goes in bare.
+// bracketed inside a URI authority, including after userinfo or in a host list.
+// Elsewhere, as in a keyword value, it goes in bare.
 func replaceHost(s, old, host string) string {
 	if !strings.Contains(host, ":") {
 		return strings.ReplaceAll(s, old, host)
 	}
 	var b strings.Builder
-	for {
-		j := strings.Index(s, old)
+	for i := 0; ; {
+		j := strings.Index(s[i:], old)
 		if j < 0 {
-			b.WriteString(s)
+			b.WriteString(s[i:])
 			return b.String()
 		}
-		b.WriteString(s[:j])
-		if strings.HasSuffix(s[:j], "//") || strings.HasSuffix(s[:j], "@") {
+		j += i
+		b.WriteString(s[i:j])
+		if inAuthority(s, j) && (j == 0 || s[j-1] != '[') {
 			b.WriteString("[" + host + "]")
 		} else {
 			b.WriteString(host)
 		}
-		s = s[j+len(old):]
+		i = j + len(old)
 	}
+}
+
+// inAuthority reports whether s[i] lies in a URI authority: after "//", with no path,
+// query, fragment or space in between.
+func inAuthority(s string, i int) bool {
+	k := strings.LastIndex(s[:i], "//")
+	return k >= 0 && !strings.ContainsAny(s[k+2:i], "/?# ")
 }
 
 // containsPortToken reports whether port appears in s as a standalone token.
