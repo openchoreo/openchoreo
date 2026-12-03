@@ -157,22 +157,22 @@ A resource type for a hosted provider that publishes the same three output names
 
 ## Change the model
 
-Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Note the release the binding uses now, then change the model:
+Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Note the Resource's latest release, then change the model:
 
 ```bash
-current=$(kubectl get resourcereleasebinding demo-llm-development -n default -o jsonpath='{.spec.resourceRelease}')
+before=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
 kubectl patch resource demo-llm -n default --type=merge -p '{"spec":{"parameters":{"model":"qwen2.5:1.5b"}}}'
 ```
 
-Right after the edit, `status.latestRelease.name` can still name the old release. Wait until it changes:
+Right after the edit, `status.latestRelease.name` still names that release until the controller creates the new one. Wait until it changes:
 
 ```bash
 for i in $(seq 1 30); do
   release=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
-  [ -n "$release" ] && [ "$release" != "$current" ] && break
+  [ -n "$release" ] && [ "$release" != "$before" ] && break
   sleep 2
 done
-[ "$release" != "$current" ] && echo "new release: $release" || echo "no new release yet"
+[ "$release" != "$before" ] && echo "new release: $release" || echo "no new release yet"
 ```
 
 Promote it. A larger model needs more memory, so raise `memory` in the same patch:
@@ -182,10 +182,10 @@ kubectl patch resourcereleasebinding demo-llm-development -n default --type=merg
   -p "{\"spec\":{\"resourceRelease\":\"$release\",\"resourceTypeEnvironmentConfigs\":{\"memory\":\"2Gi\"}}}"
 ```
 
-The pod restarts and downloads the new model before it turns Ready. For a few seconds after the patch the binding can still report Ready from the old pod, so wait for it to turn not Ready first, then Ready:
+The pod restarts and downloads the new model before it turns Ready. For a few seconds after the patch the binding can still report Ready from the old pod, so give it up to 30 seconds to turn not Ready, then wait for Ready. If you run this after the rollout has already finished, the first command times out and the second returns right away:
 
 ```bash
-kubectl wait --for=condition=Ready=false resourcereleasebinding/demo-llm-development -n default --timeout=60s
+kubectl wait --for=condition=Ready=false resourcereleasebinding/demo-llm-development -n default --timeout=30s || true
 kubectl wait --for=condition=Ready resourcereleasebinding/demo-llm-development -n default --timeout=15m
 ```
 
