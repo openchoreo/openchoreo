@@ -2,13 +2,18 @@
 
 ## Prerequisites
 
-- Go version v1.27.0+
-- Docker version 23.0+
-- Make version 3.81+
-- Kubernetes cluster with version v1.30.0+
-- Kubectl version v1.30.0+
-- Helm version v3.16.0+
-- uv version 0.8.0+
+| Tool | Minimum version | Maximum version |
+| --- | --- | --- |
+| Go Language | 1.27.0 | 1.28.0 |
+| GNU Make | 3.8 | 4.5 |
+| Kind | v0.27.0 | v0.27.0 |
+| Docker Client | 23.0.0 | 28.0.0 |
+| Docker Server | 23.0.0 | 28.0.0 |
+| Kubectl Client | v1.31.0 | v1.39.0 |
+| Kubectl Server | v1.31.0 | v1.39.0 |
+| Kubebuilder | 4.3.0 | 4.4.0 |
+| Helm | v3.16.0 | v3.30.0 |
+| uv | 0.8.0 | 1.0.0 |
 
 
 To verify the tool versions, run the following command:
