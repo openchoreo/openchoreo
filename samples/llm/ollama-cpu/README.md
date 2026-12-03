@@ -157,15 +157,16 @@ A resource type for a hosted provider that publishes the same three output names
 
 ## Change the model
 
-Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Note the Resource's latest release, then change the model:
+Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Pick the model and the memory it needs from the [sizing table](#environment-configs), note the Resource's latest release, then change the model:
 
 ```bash
 model=qwen2.5:1.5b
+memory=2Gi
 before=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
 kubectl patch resource demo-llm -n default --type=merge -p "{\"spec\":{\"parameters\":{\"model\":\"$model\"}}}"
 ```
 
-Right after the edit, `status.latestRelease.name` still names that release until the controller creates the new one. Wait for a different release that contains the new model, then promote it. A larger model needs more memory, so the same patch raises `memory`. If no such release appears within a minute, nothing is promoted:
+Right after the edit, `status.latestRelease.name` still names that release until the controller creates the new one. Wait for a different release that contains the new model, then promote it. The same patch sets `memory` for the new model. If no such release appears within a minute, nothing is promoted:
 
 ```bash
 release=""
@@ -180,7 +181,7 @@ done
 if [ -n "$release" ]; then
   echo "promoting $release"
   kubectl patch resourcereleasebinding demo-llm-development -n default --type=merge \
-    -p "{\"spec\":{\"resourceRelease\":\"$release\",\"resourceTypeEnvironmentConfigs\":{\"memory\":\"2Gi\"}}}"
+    -p "{\"spec\":{\"resourceRelease\":\"$release\",\"resourceTypeEnvironmentConfigs\":{\"memory\":\"$memory\"}}}"
 else
   echo "no release with $model after 60s, not promoting"
 fi
@@ -200,8 +201,8 @@ host=$(kubectl get resourcereleasebinding demo-llm-development -n default \
   -o jsonpath='{.status.outputs[?(@.name=="host")].value}')
 ns=$(echo "$host" | cut -d. -f2); sts=$(echo "$host" | cut -d. -f1)
 kubectl wait --for=jsonpath='{.spec.template.spec.initContainers[0].env[?(@.name=="MODEL")].value}'="$model" \
-  statefulset/"$sts" -n "$ns" --timeout=2m
-kubectl rollout status statefulset/"$sts" -n "$ns" --timeout=15m
+  statefulset/"$sts" -n "$ns" --timeout=2m &&
+  kubectl rollout status statefulset/"$sts" -n "$ns" --timeout=15m
 ```
 
 ## Change persistence later
