@@ -671,6 +671,29 @@ func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 	}
 }
 
+// An IPv6 host substituted on its own is bracketed in a URI authority, which requires
+// it, and left bare in a keyword value, which does not accept brackets.
+func TestRewriteAddrsSplitBracketsIPv6Host(t *testing.T) {
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc:5432", "::1", "64168")}
+	env := map[string]string{
+		"URI":      "postgresql://pg.ns.svc/doclet?port=5432",
+		"USERINFO": "postgresql://app@pg.ns.svc/doclet?port=5432",
+		"KEYWORD":  "host=pg.ns.svc port=5432 dbname=doclet",
+	}
+	got := rewriteAddrs(env, swaps, "tc-pg", io.Discard)
+
+	want := map[string]string{
+		"URI":      "postgresql://[::1]/doclet?port=64168",
+		"USERINFO": "postgresql://app@[::1]/doclet?port=64168",
+		"KEYWORD":  "host=::1 port=64168 dbname=doclet",
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s = %q, want %q", k, got[k], w)
+		}
+	}
+}
+
 // The split path needs the port as a standalone token. A digit run that merely contains
 // it, or a hostname that ends in it, is not this endpoint's port.
 func TestRewriteAddrsSplitRequiresDelimitedPort(t *testing.T) {

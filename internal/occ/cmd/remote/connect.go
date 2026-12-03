@@ -832,7 +832,7 @@ func rewriteAddrs(env map[string]string, swaps []addrSwap, ref string, out io.Wr
 				// alone, and reported below as still pointing into the cluster.
 				continue
 			}
-			got = strings.ReplaceAll(got, sw.remoteHost, sw.host)
+			got = replaceHost(got, sw.remoteHost, sw.host)
 			got = replacePortToken(got, sw.remotePort, sw.localPort)
 			fmt.Fprintf(out, "  ~ %s: %s had its host and port re-pointed separately\n", ref, k)
 		}
@@ -849,6 +849,30 @@ func rewriteAddrs(env map[string]string, swaps []addrSwap, ref string, out io.Wr
 		rewritten[k] = got
 	}
 	return rewritten
+}
+
+// replaceHost replaces every occurrence of old in s with host. An IPv6 host is
+// bracketed where it opens a URI authority, after "//" or "@". Elsewhere, as in a
+// keyword value, it goes in bare.
+func replaceHost(s, old, host string) string {
+	if !strings.Contains(host, ":") {
+		return strings.ReplaceAll(s, old, host)
+	}
+	var b strings.Builder
+	for {
+		j := strings.Index(s, old)
+		if j < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		b.WriteString(s[:j])
+		if strings.HasSuffix(s[:j], "//") || strings.HasSuffix(s[:j], "@") {
+			b.WriteString("[" + host + "]")
+		} else {
+			b.WriteString(host)
+		}
+		s = s[j+len(old):]
+	}
 }
 
 // containsPortToken reports whether port appears in s as a standalone token.
