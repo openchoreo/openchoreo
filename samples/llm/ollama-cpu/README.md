@@ -160,17 +160,21 @@ A resource type for a hosted provider that publishes the same three output names
 Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Note the Resource's latest release, then change the model:
 
 ```bash
+model=qwen2.5:1.5b
 before=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
-kubectl patch resource demo-llm -n default --type=merge -p '{"spec":{"parameters":{"model":"qwen2.5:1.5b"}}}'
+kubectl patch resource demo-llm -n default --type=merge -p "{\"spec\":{\"parameters\":{\"model\":\"$model\"}}}"
 ```
 
-Right after the edit, `status.latestRelease.name` still names that release until the controller creates the new one. Wait for a different release, then promote it. A larger model needs more memory, so the same patch raises `memory`. If no new release appears within a minute, nothing is promoted:
+Right after the edit, `status.latestRelease.name` still names that release until the controller creates the new one. Wait for a different release that contains the new model, then promote it. A larger model needs more memory, so the same patch raises `memory`. If no such release appears within a minute, nothing is promoted:
 
 ```bash
 release=""
 for i in $(seq 1 30); do
   latest=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
-  if [ -n "$latest" ] && [ "$latest" != "$before" ]; then release=$latest; break; fi
+  if [ -n "$latest" ] && [ "$latest" != "$before" ] &&
+    [ "$(kubectl get resourcerelease "$latest" -n default -o jsonpath='{.spec.parameters.model}')" = "$model" ]; then
+    release=$latest; break
+  fi
   sleep 2
 done
 if [ -n "$release" ]; then
@@ -178,7 +182,7 @@ if [ -n "$release" ]; then
   kubectl patch resourcereleasebinding demo-llm-development -n default --type=merge \
     -p "{\"spec\":{\"resourceRelease\":\"$release\",\"resourceTypeEnvironmentConfigs\":{\"memory\":\"2Gi\"}}}"
 else
-  echo "no new release after 60s, not promoting"
+  echo "no release with $model after 60s, not promoting"
 fi
 ```
 
@@ -187,6 +191,17 @@ The pod restarts and downloads the new model before it turns Ready. For a few se
 ```bash
 kubectl wait --for=condition=Ready=false resourcereleasebinding/demo-llm-development -n default --timeout=30s || true
 kubectl wait --for=condition=Ready resourcereleasebinding/demo-llm-development -n default --timeout=15m
+```
+
+When `kubectl` can reach the data plane, you can check the rollout itself instead. This waits until the StatefulSet has the new model, then until its rollout is complete:
+
+```bash
+host=$(kubectl get resourcereleasebinding demo-llm-development -n default \
+  -o jsonpath='{.status.outputs[?(@.name=="host")].value}')
+ns=$(echo "$host" | cut -d. -f2); sts=$(echo "$host" | cut -d. -f1)
+kubectl wait --for=jsonpath='{.spec.template.spec.initContainers[0].env[?(@.name=="MODEL")].value}'="$model" \
+  statefulset/"$sts" -n "$ns" --timeout=2m
+kubectl rollout status statefulset/"$sts" -n "$ns" --timeout=15m
 ```
 
 ## Change persistence later
