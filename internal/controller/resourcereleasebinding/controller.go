@@ -22,6 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/controller"
@@ -503,6 +504,11 @@ func validateReleaseOwner(release *openchoreov1alpha1.ResourceRelease, binding *
 //   - Watches: ProjectReleaseBinding — the binding takes its namespace from the
 //     ProjectReleaseBinding of its project and environment, and renders
 //     nothing while that one is observed, unsettled, or one of several.
+//   - Watches: Environment, DataPlane, ClusterDataPlane — wakes bindings
+//     stuck on EnvironmentNotFound / DataPlaneNotFound when the missing
+//     object lands, and re-renders when environment or data plane spec
+//     (gateway, secret store) changes. All three ignore updates that leave
+//     the spec unchanged (status, finalizers).
 //
 // (Cluster)ResourceType is intentionally not watched. Rendering reads from
 // the immutable ResourceRelease.spec.resourceType.spec snapshot, so live
@@ -521,6 +527,10 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return fmt.Errorf("setup ResourceRelease ref index: %w", err)
 	}
 
+	if err := r.setupEnvironmentRefIndex(context.Background(), mgr); err != nil {
+		return fmt.Errorf("setup Environment ref index: %w", err)
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&openchoreov1alpha1.ResourceReleaseBinding{}).
 		Owns(&openchoreov1alpha1.RenderedRelease{}).
@@ -532,6 +542,20 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&openchoreov1alpha1.ProjectReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForProjectReleaseBinding),
 			builder.WithPredicates(projectreleasebinding.ObserveChangedPredicate())).
+		// The Environment and plane controllers write status and finalizers that
+		// rendering never reads, and plane status is rewritten every
+		// StatusUpdateInterval. Only create/delete and spec changes (generation
+		// bumps) can affect rendering or unstick a *NotFound binding, so skip
+		// the rest.
+		Watches(&openchoreov1alpha1.Environment{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForEnvironment),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(&openchoreov1alpha1.DataPlane{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForDataPlane),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(&openchoreov1alpha1.ClusterDataPlane{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForClusterDataPlane),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("resourcereleasebinding").
 		Complete(r)
 }
