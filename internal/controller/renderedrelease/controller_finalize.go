@@ -82,9 +82,10 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 		return ctrl.Result{}, fmt.Errorf("failed to get dataplane client for finalization: %w", err)
 	}
 
-	// STEP 3: List all live resources we manage (use empty desired resources since we want to delete everything)
-	var emptyDesiredResources []*unstructured.Unstructured
-	gvks := findAllKnownGVKs(emptyDesiredResources, release.Status.Resources, targetPlaneDataPlane)
+	// STEP 3: List all live resources we manage. Everything is deleted, so nothing is desired,
+	// but the kinds in spec.resources are searched too: status.resources misses what a pass
+	// applied before it failed, or before the release was deleted.
+	gvks := findAllKnownGVKs(r.specResources(ctx, release), release.Status.Resources, targetPlaneDataPlane)
 	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
@@ -187,15 +188,22 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 	return ctrl.Result{}, nil
 }
 
-// intersectObsPlaneGVKs returns the subset of GVKs from the release status that are in
-// wellKnownObservabilityPlaneGVKs
+// intersectObsPlaneGVKs returns the kinds in the release's status.resources and
+// spec.resources that are in wellKnownObservabilityPlaneGVKs
 func (r *Reconciler) intersectObsPlaneGVKs(ctx context.Context, release *openchoreov1alpha1.RenderedRelease) []schema.GroupVersionKind {
 	seen := make(map[schema.GroupVersionKind]bool)
 	var result []schema.GroupVersionKind
 	logger := log.FromContext(ctx).WithValues("release", release.Name)
 
+	candidates := make([]schema.GroupVersionKind, 0, len(release.Status.Resources)+len(release.Spec.Resources))
 	for _, rs := range release.Status.Resources {
-		gvk := schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind}
+		candidates = append(candidates, schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind})
+	}
+	for _, obj := range r.specResources(ctx, release) {
+		candidates = append(candidates, obj.GroupVersionKind())
+	}
+
+	for _, gvk := range candidates {
 		if seen[gvk] {
 			continue
 		}
@@ -209,4 +217,18 @@ func (r *Reconciler) intersectObsPlaneGVKs(ctx context.Context, release *opencho
 		}
 	}
 	return result
+}
+
+// specResources returns the objects in spec.resources, for the finalizer to search their kinds:
+// status.resources is written at the end of a pass that applied everything, so it misses what a
+// pass applied before it failed, or before the release was deleted. A spec that can't be decoded
+// is left out, since no pass could have applied it.
+func (r *Reconciler) specResources(ctx context.Context, release *openchoreov1alpha1.RenderedRelease) []*unstructured.Unstructured {
+	desired, err := r.makeDesiredResources(release)
+	if err != nil {
+		log.FromContext(ctx).Info("Leaving spec.resources out of the cleanup search", "release", release.Name,
+			"reason", err.Error())
+		return nil
+	}
+	return desired
 }
