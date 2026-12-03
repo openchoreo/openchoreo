@@ -35,7 +35,11 @@ if ! awk -F'|' '
   }
 ' "${CONTRIBUTOR_DOCS}" | {
   while IFS=$'\t' read -r commandName minVersion maxVersion versionCommand; do
-    checkVersion "${commandName}" "${minVersion}" "${maxVersion}" "${versionCommand}"
+    displayName=${commandName}
+    if [ "${commandName}" = "Kubectl Server" ]; then
+      displayName="${commandName} (context=$(kubectl config current-context))"
+    fi
+    checkVersion "${displayName}" "${minVersion}" "${maxVersion}" "${versionCommand}"
   done
 
   if ((${#missingTools[@]} > 0)); then
