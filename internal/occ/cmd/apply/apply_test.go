@@ -6,6 +6,7 @@ package apply
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -452,6 +453,149 @@ metadata:
 		require.Error(t, err)
 	})
 	assert.Contains(t, out, "name is required")
+}
+
+func TestApply_CoreV1ControlPlaneNamespace(t *testing.T) {
+	var postedBody string
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet {
+			return &http.Response{
+				StatusCode: http.StatusNotFound,
+				Body:       io.NopCloser(bytes.NewReader([]byte(`{"error":"not found"}`))),
+				Header:     http.Header{},
+			}, nil
+		}
+		if r.Method == http.MethodPost {
+			b, _ := io.ReadAll(r.Body)
+			postedBody = string(b)
+			return testutil.JSONResp(http.StatusCreated, map[string]any{}), nil
+		}
+		return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody, Header: http.Header{}}, nil
+	}))
+
+	dir := t.TempDir()
+	yamlFile := filepath.Join(dir, "namespace.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		err := Apply(cl, Params{FilePath: yamlFile})
+		require.NoError(t, err)
+	})
+	assert.Contains(t, out, "namespace/default created")
+	assert.NotContains(t, postedBody, "apiVersion")
+	assert.NotContains(t, postedBody, "kind")
+	assert.Contains(t, postedBody, `"name":"default"`)
+}
+
+func TestApply_CoreV1ControlPlaneNamespaceUpdate(t *testing.T) {
+	var puts []string
+	var putBody map[string]any
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/namespaces/default":
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodPut:
+			puts = append(puts, r.URL.Path)
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&putBody))
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "namespace.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+  annotations:
+    openchoreo.dev/display-name: Default
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "namespace/default configured")
+	assert.Equal(t, []string{"/api/v1/namespaces/default"}, puts)
+	assert.NotContains(t, putBody, "kind")
+	assert.NotContains(t, putBody, "apiVersion")
+	metadata, ok := putBody["metadata"].(map[string]any)
+	require.True(t, ok, "PUT body has no metadata: %v", putBody)
+	assert.Equal(t, map[string]any{"openchoreo.dev/control-plane": "true"}, metadata["labels"])
+	assert.Equal(t, map[string]any{"openchoreo.dev/display-name": "Default"}, metadata["annotations"])
+}
+
+func TestApply_CoreV1RejectedWithoutControlPlaneLabel(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+	}{
+		{
+			name: "unlabeled namespace",
+			yaml: `apiVersion: v1
+kind: Namespace
+metadata:
+  name: plain
+`,
+		},
+		{
+			name: "namespace with label set to false",
+			yaml: `apiVersion: v1
+kind: Namespace
+metadata:
+  name: plain
+  labels:
+    openchoreo.dev/control-plane: "false"
+`,
+		},
+		{
+			name: "other v1 kind with the label",
+			yaml: `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cm
+  namespace: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+`,
+		},
+		{
+			name: "namespace in a non-core group",
+			yaml: `apiVersion: apps/v1
+kind: Namespace
+metadata:
+  name: plain
+  labels:
+    openchoreo.dev/control-plane: "true"
+`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := setupApplyTest(t, testutil.RoundTripFunc(func(_ *http.Request) (*http.Response, error) {
+				t.Fatal("no HTTP call expected")
+				return nil, nil
+			}))
+
+			yamlFile := filepath.Join(t.TempDir(), "res.yaml")
+			require.NoError(t, os.WriteFile(yamlFile, []byte(tt.yaml), 0600))
+
+			out := testutil.CaptureStdout(t, func() {
+				err := Apply(cl, Params{FilePath: yamlFile})
+				require.Error(t, err)
+			})
+			assert.Contains(t, out, "unsupported apiVersion")
+		})
+	}
 }
 
 func TestApply_Directory(t *testing.T) {
