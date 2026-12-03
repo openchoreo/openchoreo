@@ -6,6 +6,7 @@ package apply
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -490,6 +491,46 @@ metadata:
 	assert.NotContains(t, postedBody, "apiVersion")
 	assert.NotContains(t, postedBody, "kind")
 	assert.Contains(t, postedBody, `"name":"default"`)
+}
+
+func TestApply_CoreV1ControlPlaneNamespaceUpdate(t *testing.T) {
+	var puts []string
+	var putBody map[string]any
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/namespaces/default":
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodPut:
+			puts = append(puts, r.URL.Path)
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&putBody))
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "namespace.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+  annotations:
+    openchoreo.dev/display-name: Default
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "namespace/default configured")
+	assert.Equal(t, []string{"/api/v1/namespaces/default"}, puts)
+	assert.NotContains(t, putBody, "kind")
+	assert.NotContains(t, putBody, "apiVersion")
+	metadata, ok := putBody["metadata"].(map[string]any)
+	require.True(t, ok, "PUT body has no metadata: %v", putBody)
+	assert.Equal(t, map[string]any{"openchoreo.dev/control-plane": "true"}, metadata["labels"])
+	assert.Equal(t, map[string]any{"openchoreo.dev/display-name": "Default"}, metadata["annotations"])
 }
 
 func TestApply_CoreV1RejectedWithoutControlPlaneLabel(t *testing.T) {
