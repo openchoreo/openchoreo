@@ -22,8 +22,7 @@ checkVersion() {
       }
     }
     $2 == tool {
-      gsub(/&#124;/, "|", $5)
-      print $3 "\t" $4 "\t" $5 "\t" $6 "\t" $7
+      print $3 "\t" $4 "\t" $5
       exit
     }
   ' "$(dirname "$0")/docs/contributors/contribute.md")
@@ -31,15 +30,25 @@ checkVersion() {
     echo "Could not find version check for '${commandName}' in docs/contributors/contribute.md"
     exit 1
   fi
-  IFS=$'\t' read -r minVersion maxVersion versionCommand versionLine versionExtractRegEx <<< "${versionCheck}"
+  IFS=$'\t' read -r minVersion maxVersion versionCommand <<< "${versionCheck}"
 
-  cmd=$(echo "${versionCommand}" | cut -d " " -f1)
+  case "${commandName}" in
+    "Go Language") cmd=go ;;
+    "GNU Make") cmd=make ;;
+    "Kind") cmd=kind ;;
+    "Docker Client"|"Docker Server") cmd=docker ;;
+    "Kubectl Client"|"Kubectl Server") cmd=kubectl ;;
+    "Kubebuilder") cmd=kubebuilder ;;
+    "Helm") cmd=helm ;;
+    "uv") cmd=uv ;;
+    *) echo "Unknown tool '${commandName}'"; exit 1 ;;
+  esac
   if ! checkCommand "$cmd"; then
     missingTools+=("${commandName} (${cmd} not found)")
     return
   fi
 
-  currentVersion=$(eval "${versionCommand}" | sed -n "${versionLine}"p | grep -Eo "${versionExtractRegEx}")
+  currentVersion=$(eval "${versionCommand}")
 
   if [ "$(printf '%s\n%s\n%s\n' "${minVersion}" "${currentVersion}" "${maxVersion}" | sort -V | sed -n 2p)" = "${currentVersion}" ]; then
     echo -e "\033[32mThe '${commandName}' version '${currentVersion}' is OK\033[0m"

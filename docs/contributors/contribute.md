@@ -2,18 +2,18 @@
 
 ## Prerequisites
 
-| Tool | Minimum version | Maximum version | Version command | Output line | Version pattern |
-| --- | --- | --- | --- | --- | --- |
-| Go Language | 1.27.0 | 1.28.0 | `go version` | 1 | `[0-9]\.[0-9]+\.[0-9]+` |
-| GNU Make | 3.8 | 4.5 | `make -version` | 1 | `[0-9]\.[0-9]+` |
-| Kind | v0.27.0 | v0.27.0 | `kind version` | 1 | `v[0-9]\.[0-9]+\.[0-9]+` |
-| Docker Client | 23.0.0 | 28.0.0 | `docker version --format '{{.Client.Version}}'` | 1 | `[0-9]+\.[0-9]+\.[0-9]+` |
-| Docker Server | 23.0.0 | 28.0.0 | `docker version --format '{{.Server.Version}}'` | 1 | `[0-9]+\.[0-9]+\.[0-9]+` |
-| Kubectl Client | v1.31.0 | v1.39.0 | `kubectl version --client` | 1 | `v[0-9]\.[0-9]+\.[0-9]+` |
-| Kubectl Server | v1.31.0 | v1.39.0 | `kubectl version --request-timeout=10s` | 3 | `v[0-9]\.[0-9]+\.[0-9]+` |
-| Kubebuilder | 4.3.0 | 4.4.0 | `kubebuilder version &#124; sed -E 's/.*KubeBuilderVersion:\"([^\"]+)\".*/\1/'` | 1 | `[0-9]+\.[0-9]+\.[0-9]+` |
-| Helm | v3.16.0 | v3.30.0 | `helm version` | 1 | `v[0-9]+\.[0-9]+\.[0-9]+` |
-| uv | 0.8.0 | 1.0.0 | `uv --version` | 1 | `[0-9]+\.[0-9]+\.[0-9]+` |
+| Tool | Minimum version | Maximum version | Version check command |
+| --- | --- | --- | --- |
+| Go Language | 1.27.0 | 1.28.0 | `grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' < <(go version)` |
+| GNU Make | 3.8 | 4.5 | `grep -Eo '[0-9]+\.[0-9]+' < <(sed -n '1p' < <(make -version))` |
+| Kind | v0.27.0 | v0.27.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(kind version)` |
+| Docker Client | 23.0.0 | 28.0.0 | `grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' < <(docker version --format '{{.Client.Version}}')` |
+| Docker Server | 23.0.0 | 28.0.0 | `grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' < <(docker version --format '{{.Server.Version}}')` |
+| Kubectl Client | v1.31.0 | v1.39.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(sed -n '1p' < <(kubectl version --client))` |
+| Kubectl Server | v1.31.0 | v1.39.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(sed -n '3p' < <(kubectl version --request-timeout=10s))` |
+| Kubebuilder | 4.3.0 | 4.4.0 | `sed -nE 's/.*KubeBuilderVersion:\"([^\"]+)\".*/\1/p' < <(kubebuilder version)` |
+| Helm | v3.16.0 | v3.30.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(helm version)` |
+| uv | 0.8.0 | 1.0.0 | `grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' < <(uv --version)` |
 
 
 To verify the tool versions, run the following command:
