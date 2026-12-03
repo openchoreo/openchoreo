@@ -267,7 +267,8 @@ The RenderedRelease controller implements cleanup through finalizers:
 
 **Finalization Process**:
 1. **Status Update**: Sets "Finalizing" condition
-2. **Resource Discovery**: Finds all managed resources in data plane
+2. **Resource Discovery**: Finds all managed resources in data plane, searching the kinds in `spec.resources`
+   and `status.resources`, and the well-known kinds. A kind the plane does not serve has no objects to find
 3. **Cleanup**: Deletes all managed resources
 4. **Verification**: Retries if resources still exist (5-second intervals)
 5. **Finalizer Removal**: Removes finalizer once cleanup is complete

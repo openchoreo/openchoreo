@@ -616,6 +616,13 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 				// GVK is not registered in this cluster — silently skip
 				continue
 			}
+			// ProxyClient reports a kind the plane does not serve as NotFound, since the plane's
+			// API server answers its list with a 404. Neither the gateway nor the agent answers
+			// 404 on this path, so there are no objects of this kind, such as after the release
+			// deleted the CRD that served it.
+			if apierrors.IsNotFound(err) {
+				continue
+			}
 			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
 		}
 
