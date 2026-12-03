@@ -216,6 +216,37 @@ spec:
           status:
             description: RenderedReleaseStatus defines the observed state of RenderedRelease.
             properties:
+              appliedKinds:
+                description: |-
+                  AppliedKinds lists the kinds of objects this release may have applied to the
+                  target plane. The controller adds a kind before it applies anything of that kind,
+                  and removes it once the kind is no longer in spec.resources and none of the
+                  release's objects of that kind are left. Cleanup searches these kinds, so it finds
+                  objects that resources does not list, such as those applied by a pass that failed
+                  partway.
+                items:
+                  description: |-
+                    AppliedKind is a kind of object a RenderedRelease may have applied, at the API
+                    version it was applied with.
+                  properties:
+                    group:
+                      description: Group is the API group of the kind. Empty for the
+                        core group.
+                      type: string
+                    kind:
+                      description: Kind is the kind of the objects.
+                      minLength: 1
+                      type: string
+                    version:
+                      description: Version is the API version the objects were applied
+                        with.
+                      minLength: 1
+                      type: string
+                  required:
+                  - kind
+                  - version
+                  type: object
+                type: array
               conditions:
                 description: Conditions represent the latest available observations
                   of the RenderedRelease's current state.
