@@ -81,12 +81,6 @@ spec:
       value: "http://${metadata.name}.${metadata.namespace}.svc.cluster.local:11434/v1"
     - name: model
       value: "${parameters.model}"
-    # Ollama does not check API keys, but OpenAI SDKs refuse to start without
-    # one. Publishing a placeholder keeps the output names the same as a
-    # hosted provider's, so a workload can switch between them without
-    # changing its env bindings.
-    - name: apiKey
-      value: ollama
 
   resources:
     - id: service

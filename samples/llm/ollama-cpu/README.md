@@ -1,6 +1,6 @@
 # Self-hosted language model on CPU (Ollama)
 
-This sample runs a small language model inside the data plane, on plain CPU nodes, and makes it available to workloads as an OpenChoreo Resource. No GPU is needed, so it also runs on a laptop k3d cluster.
+This sample runs a small language model inside the data plane, on plain CPU nodes, and makes it available to workloads as an OpenChoreo Resource.
 The `ollama-cpu` ClusterResourceType deploys [Ollama](https://ollama.com), pulls the model you choose, and serves it through Ollama's OpenAI-compatible API. Workloads consume it with the same environment variables they would use for a hosted provider such as OpenAI, so application code does not need to know where the model runs.
 
 ```
@@ -57,7 +57,6 @@ Raise `memory` if you raise `contextLength` a lot or the pod is OOMKilled.
 |---|---|---|
 | `baseURL` | `http://<name>.<dp-namespace>.svc.cluster.local:11434/v1` | Base URL for OpenAI-compatible clients |
 | `model` | `qwen2.5:0.5b` | Model name to send in each request |
-| `apiKey` | `ollama` | Placeholder. Ollama does not check API keys, but OpenAI SDKs require one to be set |
 | `host` | `<name>.<dp-namespace>.svc.cluster.local` | Service host, for clients that build their own URL |
 | `port` | `11434` | Service port |
 
@@ -123,7 +122,7 @@ curl -s http://localhost:11434/v1/chat/completions \
 
 ## 4. Use it from a workload
 
-Bind the outputs to the environment variables that OpenAI SDKs read by default:
+Bind the outputs to environment variables in the workload:
 
 ```yaml
 apiVersion: openchoreo.dev/v1alpha1
@@ -134,74 +133,7 @@ spec:
       - ref: demo-llm
         envBindings:
           baseURL: OPENAI_BASE_URL
-          apiKey: OPENAI_API_KEY
           model: LLM_MODEL
-```
-
-The application then needs no Ollama-specific code. For example, in Python:
-
-```python
-import os
-from openai import OpenAI
-
-client = OpenAI()  # reads OPENAI_BASE_URL and OPENAI_API_KEY
-reply = client.chat.completions.create(
-    model=os.environ["LLM_MODEL"],
-    messages=[{"role": "user", "content": "Hello"}],
-)
-print(reply.choices[0].message.content)
-```
-
-A resource type for a hosted provider that publishes the same three output names can replace `demo-llm` without changing the workload.
-
-## Change the model
-
-Changing `spec.parameters.model` on the Resource creates a new `ResourceRelease`, which you then promote. Pick the model and the memory it needs from the [sizing table](#environment-configs), note the Resource's latest release, then change the model:
-
-```bash
-model=qwen2.5:1.5b
-memory=2Gi
-before=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
-kubectl patch resource demo-llm -n default --type=merge -p "{\"spec\":{\"parameters\":{\"model\":\"$model\"}}}"
-```
-
-Right after the edit, `status.latestRelease.name` still names that release until the controller creates the new one. Wait for a different release that contains the new model, then promote it. The same patch sets `memory` for the new model. If no such release appears within a minute, nothing is promoted:
-
-```bash
-release=""
-for i in $(seq 1 30); do
-  latest=$(kubectl get resource demo-llm -n default -o jsonpath='{.status.latestRelease.name}')
-  if [ -n "$latest" ] && [ "$latest" != "$before" ] &&
-    [ "$(kubectl get resourcerelease "$latest" -n default -o jsonpath='{.spec.parameters.model}')" = "$model" ]; then
-    release=$latest; break
-  fi
-  sleep 2
-done
-if [ -n "$release" ]; then
-  echo "promoting $release"
-  kubectl patch resourcereleasebinding demo-llm-development -n default --type=merge \
-    -p "{\"spec\":{\"resourceRelease\":\"$release\",\"resourceTypeEnvironmentConfigs\":{\"memory\":\"$memory\"}}}"
-else
-  echo "no release with $model after 60s, not promoting"
-fi
-```
-
-The pod restarts and downloads the new model before it turns Ready. For a few seconds after the patch the binding can still report Ready from the old pod, so give it up to 30 seconds to turn not Ready, then wait for Ready. If you run this after the rollout has already finished, the first command times out and the second returns right away:
-
-```bash
-kubectl wait --for=condition=Ready=false resourcereleasebinding/demo-llm-development -n default --timeout=30s || true
-kubectl wait --for=condition=Ready resourcereleasebinding/demo-llm-development -n default --timeout=15m
-```
-
-When `kubectl` can reach the data plane, you can check the rollout itself instead. This waits until the StatefulSet has the new model, then until its rollout is complete:
-
-```bash
-host=$(kubectl get resourcereleasebinding demo-llm-development -n default \
-  -o jsonpath='{.status.outputs[?(@.name=="host")].value}')
-ns=$(echo "$host" | cut -d. -f2); sts=$(echo "$host" | cut -d. -f1)
-kubectl wait --for=jsonpath='{.spec.template.spec.initContainers[0].env[?(@.name=="MODEL")].value}'="$model" \
-  statefulset/"$sts" -n "$ns" --timeout=2m &&
-  kubectl rollout status statefulset/"$sts" -n "$ns" --timeout=15m
 ```
 
 ## Change persistence later
