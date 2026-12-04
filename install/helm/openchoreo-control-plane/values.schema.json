@@ -761,6 +761,47 @@
           "title": "integrations",
           "type": "object"
         },
+        "livenessProbe": {
+          "additionalProperties": false,
+          "description": "Liveness probe for the Backstage container on /healthcheck. The defaults are the values the probe has always used. /healthcheck is served by the same event loop that runs catalog processing and scaffolder tasks, so on a busy node you may want a longer timeoutSeconds or a higher failureThreshold before a working container is restarted. Set to null to leave the probe out.",
+          "properties": {
+            "failureThreshold": {
+              "default": 3,
+              "description": "Consecutive failures before the container is restarted",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "initialDelaySeconds": {
+              "default": 30,
+              "description": "Seconds after the container starts (and after the startup probe succeeds, when enabled) before the liveness probe is first run",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "initialDelaySeconds",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 10,
+              "description": "How often the liveness probe is run, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 1,
+              "description": "Timeout of each liveness probe check, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "livenessProbe",
+          "type": "object"
+        },
         "metrics": {
           "additionalProperties": false,
           "description": "Prometheus metrics configuration",
@@ -1028,6 +1069,47 @@
           },
           "required": [],
           "title": "priorityClass",
+          "type": "object"
+        },
+        "readinessProbe": {
+          "additionalProperties": false,
+          "description": "Readiness probe for the Backstage container on /healthcheck. The defaults are the values the probe has always used. Set to null to leave the probe out.",
+          "properties": {
+            "failureThreshold": {
+              "default": 3,
+              "description": "Consecutive failures before the pod is removed from Service endpoints",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "initialDelaySeconds": {
+              "default": 10,
+              "description": "Seconds after the container starts (and after the startup probe succeeds, when enabled) before the readiness probe is first run",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "initialDelaySeconds",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 5,
+              "description": "How often the readiness probe is run, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 1,
+              "description": "Timeout of each readiness probe check, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "readinessProbe",
           "type": "object"
         },
         "replicas": {
