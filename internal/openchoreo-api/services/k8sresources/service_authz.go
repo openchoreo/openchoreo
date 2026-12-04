@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	resourceTypeReleaseBinding = "releasebinding"
-	resourceTypeComponent      = "component"
+	resourceTypeReleaseBinding         = "releasebinding"
+	resourceTypeComponent              = "component"
+	resourceTypeEndpointReleaseBinding = "endpointreleasebinding"
+	resourceTypeEndpoint               = "endpoint"
 )
 
 // k8sResourcesServiceWithAuthz wraps a Service and adds authorization checks.
@@ -91,6 +93,74 @@ func (s *k8sResourcesServiceWithAuthz) TriggerCronJob(ctx context.Context, names
 		return nil, err
 	}
 	return s.internal.TriggerCronJob(ctx, namespaceName, releaseBindingName, overrides)
+}
+
+func (s *k8sResourcesServiceWithAuthz) GetEndpointResourceTree(ctx context.Context, namespaceName, endpointReleaseBindingName string) (*K8sResourceTreeResult, error) {
+	if _, err := s.authorizeEndpointReleaseBinding(ctx, namespaceName, endpointReleaseBindingName); err != nil {
+		return nil, err
+	}
+	return s.internal.GetEndpointResourceTree(ctx, namespaceName, endpointReleaseBindingName)
+}
+
+func (s *k8sResourcesServiceWithAuthz) GetEndpointResourceEvents(ctx context.Context, namespaceName, endpointReleaseBindingName, group, version, kind, name string) (*models.ResourceEventsResponse, error) {
+	erb, err := s.authorizeEndpointReleaseBinding(ctx, namespaceName, endpointReleaseBindingName)
+	if err != nil {
+		return nil, err
+	}
+	// Events need events:view on top of endpointreleasebinding:view, as they do
+	// for a release binding. An Endpoint sits under its project, so the check is
+	// made on the Endpoint at project scope.
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewEvents,
+		ResourceType: resourceTypeEndpoint,
+		ResourceID:   erb.Spec.Owner.EndpointName,
+		Hierarchy:    endpointReleaseBindingHierarchy(namespaceName, erb),
+		Context:      endpointReleaseBindingAuthzContext(namespaceName, erb),
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.GetEndpointResourceEvents(ctx, namespaceName, endpointReleaseBindingName, group, version, kind, name)
+}
+
+// authorizeEndpointReleaseBinding fetches the endpoint release binding, checks
+// view authorization on it, and returns it for further checks.
+func (s *k8sResourcesServiceWithAuthz) authorizeEndpointReleaseBinding(ctx context.Context, namespaceName, endpointReleaseBindingName string) (*openchoreov1alpha1.EndpointReleaseBinding, error) {
+	erb := &openchoreov1alpha1.EndpointReleaseBinding{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Namespace: namespaceName, Name: endpointReleaseBindingName}, erb); err != nil {
+		if client.IgnoreNotFound(err) == nil {
+			return nil, ErrEndpointReleaseBindingNotFound
+		}
+		return nil, fmt.Errorf("failed to get endpoint release binding: %w", err)
+	}
+
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewEndpointReleaseBinding,
+		ResourceType: resourceTypeEndpointReleaseBinding,
+		ResourceID:   endpointReleaseBindingName,
+		Hierarchy:    endpointReleaseBindingHierarchy(namespaceName, erb),
+		Context:      endpointReleaseBindingAuthzContext(namespaceName, erb),
+	}); err != nil {
+		return nil, err
+	}
+	return erb, nil
+}
+
+// endpointReleaseBindingHierarchy is the ownership hierarchy of an endpoint
+// release binding, as the endpointreleasebinding service checks it.
+func endpointReleaseBindingHierarchy(namespaceName string, erb *openchoreov1alpha1.EndpointReleaseBinding) authz.ResourceHierarchy {
+	return authz.ResourceHierarchy{
+		Namespace: namespaceName,
+		Project:   erb.Spec.Owner.ProjectName,
+	}
+}
+
+// endpointReleaseBindingAuthzContext carries the ABAC attributes of an endpoint release binding.
+func endpointReleaseBindingAuthzContext(namespaceName string, erb *openchoreov1alpha1.EndpointReleaseBinding) authz.Context {
+	return authz.Context{
+		Resource: authz.ResourceAttribute{
+			Environment: services.FormatDualScopedResourceName(namespaceName, erb.Spec.Environment, false),
+		},
+	}
 }
 
 // checkReleaseBindingAuthz fetches the release binding and checks view authorization.

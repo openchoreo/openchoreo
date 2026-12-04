@@ -3903,13 +3903,19 @@ type RenderedReleaseSpec struct {
 	// Interval Watch interval for stable rendered release resources (e.g. 5m, 30s)
 	Interval *string `json:"interval,omitempty"`
 
-	// Owner Owner identifies the component and project this RenderedRelease belongs to
+	// Owner Owner identifies the project and the component, resource or endpoint this RenderedRelease belongs to
 	Owner struct {
-		// ComponentName Name of the component
-		ComponentName string `json:"componentName"`
+		// ComponentName Name of the component, set when a ReleaseBinding owns the RenderedRelease
+		ComponentName *string `json:"componentName,omitempty"`
+
+		// EndpointName Name of the endpoint, set when an EndpointReleaseBinding owns the RenderedRelease
+		EndpointName *string `json:"endpointName,omitempty"`
 
 		// ProjectName Name of the project
 		ProjectName string `json:"projectName"`
+
+		// ResourceName Name of the resource, set when a ResourceReleaseBinding owns the RenderedRelease
+		ResourceName *string `json:"resourceName,omitempty"`
 	} `json:"owner"`
 
 	// ProgressingInterval Watch interval for transitioning rendered release resources (e.g. 10s)
@@ -5949,6 +5955,21 @@ type ListEndpointReleaseBindingsParams struct {
 	// Cursor Opaque pagination cursor from a previous response.
 	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetEndpointReleaseBindingK8sResourceEventsParams defines parameters for GetEndpointReleaseBindingK8sResourceEvents.
+type GetEndpointReleaseBindingK8sResourceEventsParams struct {
+	// Group API group of the resource (empty string or omitted for core resources)
+	Group *string `form:"group,omitempty" json:"group,omitempty"`
+
+	// Version API version of the resource (e.g. v1)
+	Version string `form:"version" json:"version"`
+
+	// Kind Kind of the resource
+	Kind string `form:"kind" json:"kind"`
+
+	// Name Name of the resource
+	Name string `form:"name" json:"name"`
 }
 
 // ListEndpointReleasesParams defines parameters for ListEndpointReleases.
