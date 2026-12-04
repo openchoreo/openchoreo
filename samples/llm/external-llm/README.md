@@ -103,7 +103,8 @@ base_url=$(echo "$outputs" | jq -r '.[] | select(.name=="baseURL") | .value')
 model=$(echo "$outputs" | jq -r '.[] | select(.name=="model") | .value')
 secret=$(echo "$outputs" | jq -r '.[] | select(.name=="apiKey") | .secretKeyRef.name')
 dp_namespace=$(kubectl get projectreleasebinding default-development -n default -o jsonpath='{.status.namespace}')
-api_key=$(kubectl get secret "$secret" -n "$dp_namespace" -o jsonpath='{.data.apiKey}' | base64 -d)
+api_key=$(kubectl get secret "$secret" -n "${dp_namespace:?data plane namespace not found}" \
+  -o jsonpath='{.data.apiKey}' | base64 -d)
 
 curl -s "$base_url/chat/completions" \
   -H "Authorization: Bearer $api_key" \
