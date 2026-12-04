@@ -443,7 +443,7 @@ func (t *Toolsets) RegisterGetResourceTree(s *mcp.Server, perms map[string]ToolP
 
 func (t *Toolsets) RegisterGetResourceEvents(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "get_resource_events"
-	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewReleaseBinding}
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewEvents}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "Get Kubernetes events for a specific rendered resource in a deployment. " +
@@ -675,7 +675,7 @@ func (t *Toolsets) RegisterGetWorkflowRunStatus(s *mcp.Server, perms map[string]
 
 func (t *Toolsets) RegisterGetWorkflowRunLogs(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "get_workflow_run_logs"
-	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewLogs}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "Get live logs for a specific workflow run from the workflow plane. " +
@@ -706,7 +706,7 @@ func (t *Toolsets) RegisterGetWorkflowRunLogs(s *mcp.Server, perms map[string]To
 
 func (t *Toolsets) RegisterGetWorkflowRunEvents(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "get_workflow_run_events"
-	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewWorkflowRun}
+	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionViewEvents}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "Get Kubernetes events for a specific workflow run. " +

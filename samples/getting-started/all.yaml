@@ -391,6 +391,7 @@ kind: ClusterComponentType
 metadata:
   name: service
   annotations:
+    openchoreo.dev/legacy-endpoints: "true"
     openchoreo.dev/description: "A long-running request-serving component with one or more endpoints"
 spec:
   workloadType: deployment
@@ -691,6 +692,7 @@ kind: ClusterComponentType
 metadata:
   name: web-application
   annotations:
+    openchoreo.dev/legacy-endpoints: "true"
     openchoreo.dev/description: "A long-running component that serves web requests and exposes at least one HTTP endpoint"
 spec:
   workloadType: deployment
@@ -1462,8 +1464,8 @@ spec:
               : oc_omit()}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: postgres
@@ -1532,8 +1534,8 @@ spec:
               app: ${metadata.name}-admin
           template:
             metadata:
-              labels:
-                app: ${metadata.name}-admin
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 - name: adminer
@@ -1738,8 +1740,8 @@ spec:
               app: ${metadata.name}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: valkey
@@ -1776,8 +1778,8 @@ spec:
               app: ${metadata.name}-admin
           template:
             metadata:
-              labels:
-                app: ${metadata.name}-admin
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 # Redis Commander upstream does not publish semver tags; only
@@ -1981,8 +1983,8 @@ spec:
               app: ${metadata.name}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: nats
@@ -3062,7 +3064,7 @@ spec:
 
   validations:
     - rule: "${(has(environmentConfigs.actions) && has(environmentConfigs.actions.notifications) && environmentConfigs.actions.notifications.channels.size() > 0) || (has(environment.defaultNotificationChannel) && environment.defaultNotificationChannel != '')}"
-      message: "A notification channel is mandatory for alert rules (incident-only rules are not supported). Provide environmentConfigs.actions.notifications.channels or set environment.defaultNotificationChannel."
+      message: "A notification channel is mandatory for alert rules (incident-only rules are not supported). Provide environmentConfigs.actions.notifications.channels or mark an ObservabilityAlertsNotificationChannel of this environment as the default (spec.isEnvDefault: true)."
     - rule: "${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiRca == false || environmentConfigs.actions.incident.enabled == true}"
       message: "incident.enabled must be true when triggerAiRca is true. AI-powered root cause analysis requires incident creation to be enabled."
     - rule: "${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiCostAnalysis == false || environmentConfigs.actions.incident.enabled == true}"

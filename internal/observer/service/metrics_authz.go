@@ -34,16 +34,17 @@ func (s *metricsServiceWithAuthz) QueryMetrics(ctx context.Context, req *types.M
 		return nil, fmt.Errorf("metrics query request is required")
 	}
 	scope := req.SearchScope
+	authzScope := &types.SearchScope{Component: &scope}
 	resourceType, resourceName, hierarchy := observerAuthz.ComponentScopeAuthz(scope.Namespace, scope.Project, scope.Component)
-	// TODO: currently the obs API is not equipped to provide cluster level environments,
-	// once that is done update false to proper isClusterScoped value.
+	if req.ResourceScope != nil {
+		authzScope = &types.SearchScope{Resource: req.ResourceScope}
+		resourceType, resourceName, hierarchy = observerAuthz.ResourceScopeAuthz(req.ResourceScope)
+	}
 	if err := observerAuthz.CheckAuthorization(
 		ctx, s.logger, s.pdp,
 		observerAuthz.ActionViewMetrics,
 		resourceType, resourceName, hierarchy,
-		authzcore.Context{Resource: authzcore.ResourceAttribute{
-			Environment: observerAuthz.FormatDualScopedResourceName(scope.Namespace, scope.Environment, false),
-		}},
+		observerAuthz.SearchScopeAuthzContext(authzScope),
 	); err != nil {
 		return nil, err
 	}

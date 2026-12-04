@@ -87,6 +87,7 @@ const reasonTraceSummaryRead = "Returns trace summaries, which carry no span att
 // listed here, so a new tool cannot go unaudited by nobody noticing.
 var MCPToolExemptions = map[string]string{
 	"query_component_events": reasonTelemetryRead,
+	"query_resource_events":  reasonTelemetryRead,
 	"query_workflow_events":  reasonTelemetryRead,
 	"query_resource_metrics": reasonTelemetryRead,
 	"query_http_metrics":     reasonTelemetryRead,

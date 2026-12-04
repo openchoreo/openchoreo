@@ -1,0 +1,16 @@
+# ResourceReleaseBinding for external-llm in the `development` env.
+# spec.resourceRelease is intentionally omitted. The binding stays pending
+# until promoted to a specific ResourceRelease. See the README's step 3.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: external-llm-development
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    resourceName: external-llm
+  environment: development
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    apiKeySecretKey: openai-api-key

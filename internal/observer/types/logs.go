@@ -28,10 +28,41 @@ type WorkflowSearchScope struct {
 	TaskName        string `json:"taskName,omitempty"`
 }
 
+// ResourceSearchScope selects the logs, events or metrics of one Resource in one environment.
+// Matches OpenAPI ResourceSearchScope schema
+type ResourceSearchScope struct {
+	Namespace   string `json:"namespace"`
+	Project     string `json:"project"`
+	Resource    string `json:"resource"`
+	Environment string `json:"environment"`
+}
+
+// resourceScopeExclusiveFields mark the component and workflow scopes. A scope that names a
+// resource can't set any of them.
+var resourceScopeExclusiveFields = []string{"component", "releaseLine", "workflowRunName"}
+
+// decodeResourceScope returns the resource scope in a searchScope object, or nil when the
+// object doesn't name a resource.
+func decodeResourceScope(data []byte, raw map[string]json.RawMessage) (*ResourceSearchScope, error) {
+	if _, ok := raw["resource"]; !ok {
+		return nil, nil
+	}
+	for _, field := range resourceScopeExclusiveFields {
+		if _, ok := raw[field]; ok {
+			return nil, fmt.Errorf("searchScope cannot mix resource with %s", field)
+		}
+	}
+	var scope ResourceSearchScope
+	if err := json.Unmarshal(data, &scope); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal as ResourceSearchScope: %w", err)
+	}
+	return &scope, nil
+}
+
 // LogsQueryRequest represents the request body for POST /api/v1/logs/query
 // Matches OpenAPI LogsQueryRequest schema
 type LogsQueryRequest struct {
-	// SearchScope defines where to search for logs (component or workflow)
+	// SearchScope defines where to search for logs (component, resource or workflow)
 	SearchScope *SearchScope `json:"searchScope" validate:"required"`
 
 	// Time range for the query (required)
@@ -47,20 +78,31 @@ type LogsQueryRequest struct {
 	SortOrder string `json:"sortOrder,omitempty"` // asc or desc, default: desc
 }
 
-// SearchScope is a union type for component or workflow search scope
-// Implements oneOf from OpenAPI spec - can be either ComponentSearchScope or WorkflowSearchScope
+// SearchScope is a union type for component, resource or workflow search scope
+// Implements oneOf from OpenAPI spec - can be a ComponentSearchScope, ResourceSearchScope or WorkflowSearchScope
 type SearchScope struct {
 	Component *ComponentSearchScope `json:"-"`
+	Resource  *ResourceSearchScope  `json:"-"`
 	Workflow  *WorkflowSearchScope  `json:"-"`
 }
 
 // UnmarshalJSON implements custom JSON unmarshaling to handle oneOf
-// The JSON can be either a ComponentSearchScope or WorkflowSearchScope directly
+// The JSON can be a ComponentSearchScope, ResourceSearchScope or WorkflowSearchScope directly
 func (s *SearchScope) UnmarshalJSON(data []byte) error {
 	// First, unmarshal into a map to check for distinguishing fields
-	var raw map[string]interface{}
+	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return fmt.Errorf("failed to parse searchScope: %w", err)
+	}
+
+	// resource marks a ResourceSearchScope, which also has project and environment
+	resource, err := decodeResourceScope(data, raw)
+	if err != nil {
+		return err
+	}
+	if resource != nil {
+		s.Resource = resource
+		return nil
 	}
 
 	// Check for distinguishing fields:
@@ -107,14 +149,23 @@ func (s *SearchScope) UnmarshalJSON(data []byte) error {
 
 // MarshalJSON implements custom JSON marshaling
 func (s *SearchScope) MarshalJSON() ([]byte, error) {
-	if s.Component != nil && s.Workflow != nil {
-		return nil, fmt.Errorf("searchScope cannot contain both component and workflow")
+	set := 0
+	for _, scope := range []bool{s.Component != nil, s.Resource != nil, s.Workflow != nil} {
+		if scope {
+			set++
+		}
 	}
-	if s.Component == nil && s.Workflow == nil {
-		return nil, fmt.Errorf("searchScope must contain either component or workflow")
+	if set > 1 {
+		return nil, fmt.Errorf("searchScope must contain only one of component, resource or workflow")
+	}
+	if set == 0 {
+		return nil, fmt.Errorf("searchScope must contain one of component, resource or workflow")
 	}
 	if s.Component != nil {
 		return json.Marshal(s.Component)
+	}
+	if s.Resource != nil {
+		return json.Marshal(s.Resource)
 	}
 	return json.Marshal(s.Workflow)
 }
@@ -134,9 +185,12 @@ type LogMetadata struct {
 	// ReleaseLineName and ReleaseLineUID are empty for the component's main line.
 	ReleaseLineName string `json:"releaseLineName,omitempty"`
 	ReleaseLineUID  string `json:"releaseLineUid,omitempty"`
-	ContainerName   string `json:"containerName,omitempty"`
-	PodName         string `json:"podName,omitempty"`
-	PodNamespace    string `json:"podNamespace,omitempty"`
+	// ResourceName and ResourceUID are set for resource-scoped queries.
+	ResourceName  string `json:"resourceName,omitempty"`
+	ResourceUID   string `json:"resourceUid,omitempty"`
+	ContainerName string `json:"containerName,omitempty"`
+	PodName       string `json:"podName,omitempty"`
+	PodNamespace  string `json:"podNamespace,omitempty"`
 }
 
 // LogEntry represents a single log entry in the response

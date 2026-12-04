@@ -86,6 +86,12 @@ func TestToolError(t *testing.T) {
 			notWant: []string{"logs.internal"},
 		},
 		{
+			name:    "an adapter without resource scopes says so",
+			err:     fmt.Errorf("%w: metrics adapter", service.ErrResourceScopeNotSupported),
+			want:    service.ErrResourceScopeNotSupported.Error(),
+			notWant: []string{"internal error"},
+		},
+		{
 			name: "an adapter failure does not leak its response body",
 			err: fmt.Errorf("%w: metrics adapter returned HTTP %d: %s",
 				service.ErrMetricsRetrieval, 500, `{"trace":"prometheus.monitoring.svc:9090"}`),

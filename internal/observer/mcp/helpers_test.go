@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -221,6 +222,59 @@ func TestValidateComponentLineScope(t *testing.T) {
 			err := validateComponentLineScope("ns", "proj", tt.component, tt.env, tt.line, tt.all)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("validateComponentLineScope() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestNewResourceScope(t *testing.T) {
+	t.Run("trims every name", func(t *testing.T) {
+		got, err := newResourceScope(" acme ", " shop ", " orders-db ", " dev ")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got.Namespace != "acme" || got.Project != "shop" || got.Resource != "orders-db" || got.Environment != "dev" {
+			t.Errorf("names were not trimmed: %+v", got)
+		}
+	})
+
+	for _, tc := range []struct {
+		missing                                   string
+		namespace, project, resource, environment string
+	}{
+		{"namespace", "", "shop", "orders-db", "dev"},
+		{"project", "acme", " ", "orders-db", "dev"},
+		{"resource", "acme", "shop", "", "dev"},
+		{"environment", "acme", "shop", "orders-db", ""},
+	} {
+		t.Run("requires "+tc.missing, func(t *testing.T) {
+			_, err := newResourceScope(tc.namespace, tc.project, tc.resource, tc.environment)
+			var invalid *invalidArgumentError
+			if !errors.As(err, &invalid) {
+				t.Fatalf("expected an invalid argument error, got %v", err)
+			}
+			if want := tc.missing + " is required"; err.Error() != want {
+				t.Errorf("expected %q, got %q", want, err.Error())
+			}
+		})
+	}
+}
+
+func TestValidateResourceMetricsArgs(t *testing.T) {
+	if err := validateResourceMetricsArgs("shop", "", "dev", "", false); err != nil {
+		t.Errorf("expected no error with project and environment only, got %v", err)
+	}
+	for name, call := range map[string]func() error{
+		"component":             func() error { return validateResourceMetricsArgs("shop", "api", "dev", "", false) },
+		"release_line":          func() error { return validateResourceMetricsArgs("shop", "", "dev", "v2", false) },
+		"all_release_lines":     func() error { return validateResourceMetricsArgs("shop", "", "dev", "", true) },
+		"a missing project":     func() error { return validateResourceMetricsArgs("", "", "dev", "", false) },
+		"a missing environment": func() error { return validateResourceMetricsArgs("shop", "", "", "", false) },
+	} {
+		t.Run("rejects "+name, func(t *testing.T) {
+			var invalid *invalidArgumentError
+			if err := call(); !errors.As(err, &invalid) {
+				t.Errorf("expected an invalid argument error, got %v", err)
 			}
 		})
 	}

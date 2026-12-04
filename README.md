@@ -26,7 +26,7 @@
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fopenchoreo%2Fopenchoreo.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fopenchoreo%2Fopenchoreo?ref=badge_shield)
 [![CNCF Sandbox](https://img.shields.io/badge/CNCF-Sandbox-00ADD8?logo=cloud-native-computing-foundation&logoColor=white)](https://www.cncf.io/projects/openchoreo/)
 [![Twitter Follow](https://img.shields.io/twitter/follow/openchoreo?style=social)](https://x.com/openchoreo)
-[![Slack](https://img.shields.io/badge/slack-openchoreo-blue?logo=slack)](https://cloud-native.slack.com/archives/C0ABYRG1MND)
+[![Slack](https://img.shields.io/badge/slack-openchoreo-blue?logo=slack)](https://openchoreo.dev/slack/)
 
 <!-- Security & Compliance -->
 
@@ -71,7 +71,7 @@ OpenChoreo is built around a multi-plane architecture, where each plane handles 
 </div>
 </br>
 
-- The **Experience Plane** is where developers, platform engineers, and SREs interact with the platform via a Backstage-powered OpenChoreo Portal, CLI, GitOps, or AI agents.
+- The **Experience Plane** is where developers, platform engineers, and SREs interact with the platform: the Backstage-powered OpenChoreo Portal (installed by default, and optional), the CLI, GitOps, or AI agents.
 
 - The **Control Plane** sits at the center of OpenChoreo. It takes developer intent and platform intent expressed through high-level abstractions like components, endpoints, dependencies, environments, pipelines, and namespaces and translates them into the underlying Kubernetes resources. It also reflects runtime reality back up, so what developers see always matches what's actually running.
 
@@ -119,7 +119,7 @@ Whether you’re fixing a bug, improving documentation, or suggesting new featur
 
 - **[Contributor Guide](./docs/contributors/README.md)** – Learn how to get started.
 - **[Report an Issue](https://github.com/openchoreo/openchoreo/issues)** – Help us improve OpenChoreo.
-- **[Join our Slack](https://cloud-native.slack.com/archives/C0ABYRG1MND)** – Be part of the community.
+- **[Join our Slack](https://openchoreo.dev/slack/)** – Be part of the community.
 
 We’re excited to have you onboard!
 

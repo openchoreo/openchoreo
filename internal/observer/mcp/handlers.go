@@ -25,7 +25,13 @@ type MCPHandler struct {
 	finopsService           service.FinOpsQuerier
 	auditLogsService        service.AuditLogsQuerier
 	deliveryInsightsService service.DeliveryInsightsService
-	logger                  *slog.Logger
+	// environments lets the DORA tools default to production; see
+	// dora_environments.go. Optional, set through WithEnvironmentLister.
+	environments EnvironmentLister
+	// authorizer checks the caller before environments are listed. It is set
+	// whenever environments is.
+	authorizer scopeAuthorizer
+	logger     *slog.Logger
 }
 
 func NewMCPHandler(
@@ -117,6 +123,29 @@ func (h *MCPHandler) QueryComponentLogs(ctx context.Context, namespace, project,
 	return auditedResult(ctx, resp, err)
 }
 
+func (h *MCPHandler) QueryResourceLogs(ctx context.Context, namespace, project, resource, environment,
+	startTime, endTime, searchPhrase string, logLevels []string, limit int, sortOrder string) (any, error) {
+	limit, sortOrder, logLevels = setDefaults(limit, sortOrder, logLevels)
+	scope, err := newResourceScope(namespace, project, resource, environment)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateTimeRange(startTime, endTime); err != nil {
+		return nil, err
+	}
+	req := &types.LogsQueryRequest{
+		SearchScope:  &types.SearchScope{Resource: scope},
+		StartTime:    startTime,
+		EndTime:      endTime,
+		SearchPhrase: searchPhrase,
+		LogLevels:    logLevels,
+		Limit:        limit,
+		SortOrder:    sortOrder,
+	}
+	resp, err := h.logsService.QueryLogs(ctx, req)
+	return auditedResult(ctx, resp, err)
+}
+
 func (h *MCPHandler) QueryWorkflowLogs(ctx context.Context, namespace, workflowRunName, taskName,
 	startTime, endTime, searchPhrase string, logLevels []string, limit int, sortOrder string) (any, error) {
 	limit, sortOrder, logLevels = setDefaults(limit, sortOrder, logLevels)
@@ -167,6 +196,26 @@ func (h *MCPHandler) QueryComponentEvents(ctx context.Context, namespace, projec
 	return h.eventsService.QueryEvents(ctx, req)
 }
 
+func (h *MCPHandler) QueryResourceEvents(ctx context.Context, namespace, project, resource, environment,
+	startTime, endTime string, limit int, sortOrder string) (any, error) {
+	limit, sortOrder, _ = setDefaults(limit, sortOrder, nil)
+	scope, err := newResourceScope(namespace, project, resource, environment)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateTimeRange(startTime, endTime); err != nil {
+		return nil, err
+	}
+	req := &types.EventsQueryRequest{
+		SearchScope: &types.SearchScope{Resource: scope},
+		StartTime:   startTime,
+		EndTime:     endTime,
+		Limit:       limit,
+		SortOrder:   sortOrder,
+	}
+	return h.eventsService.QueryEvents(ctx, req)
+}
+
 func (h *MCPHandler) QueryWorkflowEvents(ctx context.Context, namespace, workflowRunName,
 	startTime, endTime string, limit int, sortOrder string) (any, error) {
 	limit, sortOrder, _ = setDefaults(limit, sortOrder, nil)
@@ -206,6 +255,26 @@ func (h *MCPHandler) QueryResourceMetrics(ctx context.Context, namespace, projec
 			ReleaseLine:     releaseLine,
 			AllReleaseLines: allReleaseLines,
 		},
+	}
+	return h.metricsService.QueryMetrics(ctx, req)
+}
+
+// QueryResourceScopeMetrics queries the CPU and memory metrics of one Resource in one environment.
+func (h *MCPHandler) QueryResourceScopeMetrics(ctx context.Context, namespace, project, resource, environment,
+	startTime, endTime string, step *string) (any, error) {
+	scope, err := newResourceScope(namespace, project, resource, environment)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateTimeRange(startTime, endTime); err != nil {
+		return nil, err
+	}
+	req := &types.MetricsQueryRequest{
+		Metric:        types.MetricTypeResource,
+		StartTime:     startTime,
+		EndTime:       endTime,
+		Step:          step,
+		ResourceScope: scope,
 	}
 	return h.metricsService.QueryMetrics(ctx, req)
 }
@@ -405,7 +474,14 @@ func (h *MCPHandler) QueryRecommendations(ctx context.Context, namespace, enviro
 }
 
 func (h *MCPHandler) QueryDoraMetrics(ctx context.Context, namespace, project, component, environment, releaseLine string, allReleaseLines bool,
-	granularity, startTime, endTime string, metrics []string) (any, error) {
+	allEnvironments, byEnvironment bool, granularity, startTime, endTime string, metrics []string) (any, error) {
+	if environment != "" && (allEnvironments || byEnvironment) {
+		return nil, invalidArgument(fmt.Errorf("environment can't be combined with all_environments or by_environment"))
+	}
+	if allEnvironments && byEnvironment {
+		return nil, invalidArgument(fmt.Errorf("all_environments and by_environment can't be combined"))
+	}
+
 	start, err := parseRFC3339Time(startTime)
 	if err != nil {
 		return nil, fmt.Errorf("invalid start_time: %w", err)
@@ -448,6 +524,9 @@ func (h *MCPHandler) QueryDoraMetrics(ctx context.Context, namespace, project, c
 		return nil, invalidArgument(err)
 	}
 
+	if environment == "" {
+		return h.doraMetricsForEnvironments(ctx, req, allEnvironments, byEnvironment)
+	}
 	return h.deliveryInsightsService.QueryDoraMetrics(ctx, req)
 }
 

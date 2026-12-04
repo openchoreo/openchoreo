@@ -55,7 +55,7 @@ spec:
             - name: tools
               mountPath: /tools
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.2
+        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE
             value: '{{inputs.parameters.image}}'
@@ -129,10 +129,26 @@ spec:
               exit 1
             fi
 
+            DESCRIPTOR_PATH="$(readlink -f -- "$DESCRIPTOR_PATH")"
+            case "${DESCRIPTOR_PATH}/" in
+              "$(readlink -f -- /mnt/vol/source)"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
+
             # --- Step 1: Generate workload CR using occ ---
             # A run of a release line publishes that line's Workload.
             WORKLOAD_FROM_SOURCE="false"
             if [ -f "${DESCRIPTOR_PATH}/workload.yaml" ]; then
+              case "$(readlink -f -- "${DESCRIPTOR_PATH}/workload.yaml")" in
+                "$(readlink -f -- /mnt/vol/source)"/*) ;;
+                *)
+                  echo ">> Error: The workload descriptor resolves outside the repository"
+                  exit 1
+                  ;;
+              esac
               WORKLOAD_FROM_SOURCE="true"
               echo ">> Generating workload CR from workload descriptor"
               cd "${DESCRIPTOR_PATH}"

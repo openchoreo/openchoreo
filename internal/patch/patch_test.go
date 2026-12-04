@@ -120,6 +120,91 @@ spec:
 `,
 		},
 		{
+			name: "remove every element matched by a filter",
+			initial: `
+spec:
+  ports:
+    - name: a
+      protocol: TCP
+    - name: b
+      protocol: UDP
+    - name: c
+      protocol: TCP
+    - name: d
+      protocol: UDP
+    - name: e
+      protocol: TCP
+`,
+			operations: []JSONPatchOperation{
+				{
+					Op:   "remove",
+					Path: "/spec/ports[?(@.protocol=='UDP')]",
+				},
+			},
+			want: `
+spec:
+  ports:
+    - name: a
+      protocol: TCP
+    - name: c
+      protocol: TCP
+    - name: e
+      protocol: TCP
+`,
+		},
+		{
+			name: "remove every element with a wildcard",
+			initial: `
+spec:
+  tolerations:
+    - key: a
+    - key: b
+    - key: c
+`,
+			operations: []JSONPatchOperation{
+				{
+					Op:   "remove",
+					Path: "/spec/tolerations/[*]",
+				},
+			},
+			want: `
+spec:
+  tolerations: []
+`,
+		},
+		{
+			name: "remove matched elements in nested arrays",
+			initial: `
+spec:
+  containers:
+    - name: app
+      env:
+        - name: DEBUG
+        - name: KEEP
+        - name: DEBUG
+    - name: sidecar
+      env:
+        - name: DEBUG
+        - name: KEEP
+`,
+			operations: []JSONPatchOperation{
+				{
+					Op:   "remove",
+					Path: "/spec/containers/[*]/env[?(@.name=='DEBUG')]",
+				},
+			},
+			want: `
+spec:
+  containers:
+    - name: app
+      env:
+        - name: KEEP
+    - name: sidecar
+      env:
+        - name: KEEP
+`,
+		},
+		{
 			name: "mergeShallow annotations without clobbering existing",
 			initial: `
 spec:

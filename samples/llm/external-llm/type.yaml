@@ -1,0 +1,108 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: external-llm
+  annotations:
+    openchoreo.dev/description: >-
+      Existing language model endpoint that speaks the OpenAI-compatible API,
+      such as OpenAI or a self-hosted vLLM or LiteLLM server. Nothing is
+      deployed for the model: the type copies the API key from the platform
+      secret store into the data plane and publishes the base URL, model and
+      API key as outputs.
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required:
+        - model
+      properties:
+        baseURL:
+          type: string
+          minLength: 1
+          default: https://api.openai.com/v1
+          description: >-
+            Base URL of the OpenAI-compatible API, including the version path.
+            Clients append paths such as /chat/completions to it. The same in
+            every environment.
+        model:
+          type: string
+          minLength: 1
+          description: >-
+            Model name to send in each request, as the provider names it (for
+            OpenAI, an ID from GET /v1/models). The same in every environment.
+
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      required:
+        - apiKeySecretKey
+      properties:
+        apiKeySecretKey:
+          type: string
+          minLength: 1
+          description: >-
+            Key in the platform secret store (the data plane's
+            ClusterSecretStore) that holds the API key. Use a different key
+            per environment to keep development and production keys apart.
+        apiKeySecretProperty:
+          type: string
+          minLength: 1
+          default: value
+          description: >-
+            Property of that secret that holds the API key. The default
+            matches a secret stored with `bao kv put secret/<key> value=...`.
+
+  retainPolicy: Delete
+
+  outputs:
+    - name: baseURL
+      value: "${parameters.baseURL}"
+    - name: model
+      value: "${parameters.model}"
+    # The API key stays on the data plane: the output only names the Secret
+    # that the ExternalSecret below writes, so workloads read it as a secret
+    # env var and the control plane never sees the key.
+    - name: apiKey
+      secretKeyRef:
+        name: "${metadata.name}-creds"
+        key: apiKey
+
+  resources:
+    # Copies the API key from the platform secret store into a data plane
+    # Secret. An ExternalSecret counts as healthy as soon as it exists, so
+    # readyWhen waits for ESO to report a successful sync. A missing key
+    # keeps the binding not Ready instead of handing workloads an empty
+    # Secret.
+    - id: creds
+      readyWhen: >-
+        ${has(applied.creds.status.conditions) &&
+          applied.creds.status.conditions.exists(c, c.type == "Ready" && c.status == "True")}
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${metadata.name}-creds
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshInterval: 1h
+          secretStoreRef:
+            name: ${dataplane.secretStore}
+            kind: ClusterSecretStore
+          target:
+            name: ${metadata.name}-creds
+            creationPolicy: Owner
+            # With a template, ESO builds the Secret from it instead of
+            # copying the ExternalSecret's labels onto it. Those labels
+            # include the platform's resource ID, and OpenChoreo v1.3 then
+            # mistakes the Secret for the ExternalSecret and never sees the
+            # sync finish.
+            template:
+              type: Opaque
+              data:
+                apiKey: "{{ .apiKey }}"
+          data:
+            - secretKey: apiKey
+              remoteRef:
+                key: ${environmentConfigs.apiKeySecretKey}
+                property: ${environmentConfigs.apiKeySecretProperty}

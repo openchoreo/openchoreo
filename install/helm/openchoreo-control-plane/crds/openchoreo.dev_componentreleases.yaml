@@ -2,7 +2,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.21.0
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: componentreleases.openchoreo.dev
 spec:
   group: openchoreo.dev
@@ -71,9 +71,13 @@ spec:
                         the instance name (unique within the component), and any user-supplied parameters.
                       properties:
                         instanceName:
-                          description: InstanceName uniquely identifies this trait
-                            instance within the component.
+                          description: |-
+                            InstanceName uniquely identifies this trait instance within the component.
+                            It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+                            because traits use it in resource and volume names.
+                          maxLength: 63
                           minLength: 1
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                           type: string
                         kind:
                           description: Kind identifies whether this is a namespace-scoped
@@ -475,7 +479,11 @@ spec:
                                 InstanceName uniquely identifies this trait instance.
                                 Must be unique across all embedded traits in the ComponentType
                                 and must not collide with any component-level trait instance names.
+                                It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+                                because traits use it in resource and volume names.
+                              maxLength: 63
                               minLength: 1
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                               type: string
                             kind:
                               default: Trait

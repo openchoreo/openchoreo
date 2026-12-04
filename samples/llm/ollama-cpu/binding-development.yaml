@@ -1,0 +1,18 @@
+# ResourceReleaseBinding for demo-llm in the `development` env.
+# spec.resourceRelease is intentionally omitted. The binding stays pending
+# until promoted to a specific ResourceRelease. See the README's step 2.
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  name: demo-llm-development
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    resourceName: demo-llm
+  environment: development
+  retainPolicy: Delete
+  resourceTypeEnvironmentConfigs:
+    cpu: "1"
+    memory: 1Gi
+    contextLength: 4096

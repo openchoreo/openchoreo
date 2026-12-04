@@ -24,10 +24,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
 	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openchoreo/openchoreo/internal/controller/projectreleasebinding"
 	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
 	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
 	"github.com/openchoreo/openchoreo/internal/labels"
@@ -175,6 +177,23 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, err
 	}
 
+	// The namespace comes from the project's ProjectReleaseBinding. Under an
+	// observed one, or while it is unsettled, nothing is rendered or applied.
+	// Undeploy needs no namespace: it only deletes the binding's own releases.
+	var dataPlaneNamespace string
+	if releaseBinding.Spec.State != openchoreov1alpha1.ReleaseStateUndeploy {
+		namespace, held, why, err := projectreleasebinding.ManagedNamespace(ctx, r.Client,
+			releaseBinding.Namespace, releaseBinding.Spec.Owner.ProjectName, releaseBinding.Spec.Environment)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if namespace == "" {
+			markNotSynced(releaseBinding, held, why)
+			return ctrl.Result{}, nil
+		}
+		dataPlaneNamespace = namespace
+	}
+
 	// Fetch ComponentRelease
 	componentRelease := &openchoreov1alpha1.ComponentRelease{}
 	if err := r.Get(ctx, types.NamespacedName{
@@ -275,7 +294,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, err
 	}
 
-	return r.reconcileRelease(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project, releaseLineUID)
+	return r.reconcileRelease(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project,
+		releaseLineUID, dataPlaneNamespace)
 }
 
 // validateComponentRelease validates the ComponentRelease configuration
@@ -313,6 +333,7 @@ func (r *Reconciler) validateComponentRelease(componentRelease *openchoreov1alph
 
 // buildMetadataContext creates the MetadataContext from ComponentRelease, component, project, dataplane,
 // and environment. releaseLineUID is the UID of the release's ReleaseLine, empty without one.
+// dataPlaneNamespace is the namespace the project's ProjectReleaseBinding reports.
 func (r *Reconciler) buildMetadataContext(
 	componentRelease *openchoreov1alpha1.ComponentRelease,
 	component *openchoreov1alpha1.Component,
@@ -321,6 +342,7 @@ func (r *Reconciler) buildMetadataContext(
 	environment *openchoreov1alpha1.Environment,
 	environmentName string,
 	releaseLineUID string,
+	dataPlaneNamespace string,
 ) pipelinecontext.MetadataContext {
 	// Extract information
 	namespaceName := componentRelease.Namespace
@@ -339,13 +361,6 @@ func (r *Reconciler) buildMetadataContext(
 	if releaseLine != "" {
 		baseName = releaseline.ObjectBaseName(componentName, releaseLine, environmentName)
 	}
-
-	// Generate namespace using platform naming conventions
-	// Format: dp-{namespace}-{project}-{env}-{hash}
-	namespace := dpkubernetes.GenerateK8sNameWithLengthLimit(
-		dpkubernetes.MaxNamespaceNameLength,
-		"dp", namespaceName, projectName, environmentName,
-	)
 
 	// Build standard labels
 	standardLabels := map[string]string{
@@ -378,7 +393,7 @@ func (r *Reconciler) buildMetadataContext(
 
 	return pipelinecontext.MetadataContext{
 		Name:               baseName,
-		Namespace:          namespace,
+		Namespace:          dataPlaneNamespace,
 		ComponentNamespace: namespaceName,
 		ReleaseLineName:    releaseLine,
 		Labels:             standardLabels,
@@ -492,12 +507,13 @@ func (r *Reconciler) collectSecretReferences(ctx context.Context, workload *open
 func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openchoreov1alpha1.ReleaseBinding,
 	componentRelease *openchoreov1alpha1.ComponentRelease, environment *openchoreov1alpha1.Environment,
 	dataPlaneResult *controller.DataPlaneResult, component *openchoreov1alpha1.Component, project *openchoreov1alpha1.Project,
-	releaseLineUID string) (ctrl.Result, error) {
+	releaseLineUID, dataPlaneNamespace string) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	// Handle undeploy state - delete Release resources if they exist
 	if releaseBinding.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy {
 		releaseBinding.Status.Endpoints = nil
+		releaseBinding.Status.EndpointsObservedGeneration = 0
 		return r.handleUndeploy(ctx, releaseBinding, componentRelease)
 	}
 
@@ -506,19 +522,15 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 	dataPlane := dataPlaneResult.ToDataPlane()
 
 	// Build MetadataContext with computed names
-	metadataContext := r.buildMetadataContext(componentRelease, component, project, dataPlane, environment, releaseBinding.Spec.Environment, releaseLineUID)
+	metadataContext := r.buildMetadataContext(componentRelease, component, project, dataPlane, environment,
+		releaseBinding.Spec.Environment, releaseLineUID, dataPlaneNamespace)
 
 	// Fetch default notification channel for the environment if available
 	// This will be passed to the rendering pipeline and made available in the trait CEL context
 	defaultNotificationChannel, err := r.getDefaultNotificationChannelName(ctx, releaseBinding.Namespace, releaseBinding.Spec.Environment)
 	if err != nil {
-		if strings.Contains(err.Error(), "no default ObservabilityAlertsNotificationChannel found for environment") {
-			logger.V(1).Info("Default notification channel not configured", "environment", releaseBinding.Spec.Environment)
-			defaultNotificationChannel = ""
-		} else {
-			logger.Error(err, "Failed to resolve default notification channel", "environment", releaseBinding.Spec.Environment)
-			return ctrl.Result{}, err
-		}
+		logger.Error(err, "Failed to resolve default notification channel", "environment", releaseBinding.Spec.Environment)
+		return ctrl.Result{}, err
 	}
 
 	// Build Component from ComponentRelease for rendering
@@ -803,6 +815,11 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		componentRelease.Spec.Workload.Endpoints,
 		releaseBinding.Status.Endpoints,
 	)
+	// Record which generation the endpoints describe before the guards below
+	// can return, so an Endpoint routing to this component can tell a missing
+	// Service from one not reported yet without waiting on this binding's own
+	// dependencies.
+	releaseBinding.Status.EndpointsObservedGeneration = releaseBinding.Generation
 
 	// Connection stability guard: check after endpoint URL resolution so that
 	// this component's own endpoint URLs are always kept up to date (unblocking
@@ -1684,20 +1701,37 @@ func resolveGatewayEndpointByVisibility(
 	return spec.Ingress.Internal
 }
 
-// getDefaultNotificationChannelName returns the default ObservabilityAlertsNotificationChannel name for an environment.
+// getDefaultNotificationChannelName returns the name of the environment's default
+// ObservabilityAlertsNotificationChannel, or "" when no channel is marked as default.
+// When several are marked, the most recently created one wins, with the name as tie-break.
 func (r *Reconciler) getDefaultNotificationChannelName(ctx context.Context, namespace, environment string) (string, error) {
 	var channels openchoreov1alpha1.ObservabilityAlertsNotificationChannelList
 	if err := r.List(ctx, &channels, client.InNamespace(namespace)); err != nil {
 		return "", fmt.Errorf("failed to list ObservabilityAlertsNotificationChannels: %w", err)
 	}
 
-	for _, ch := range channels.Items {
-		if ch.Spec.Environment == environment && ch.Spec.IsEnvDefault && ch.DeletionTimestamp.IsZero() {
-			return ch.Name, nil
+	var def *openchoreov1alpha1.ObservabilityAlertsNotificationChannel
+	marked := 0
+	for i := range channels.Items {
+		ch := &channels.Items[i]
+		if ch.Spec.Environment != environment || !ch.Spec.IsEnvDefault || !ch.DeletionTimestamp.IsZero() {
+			continue
+		}
+		marked++
+		if def == nil ||
+			ch.CreationTimestamp.After(def.CreationTimestamp.Time) ||
+			(ch.CreationTimestamp.Time.Equal(def.CreationTimestamp.Time) && ch.Name < def.Name) {
+			def = ch
 		}
 	}
-
-	return "", fmt.Errorf("no default ObservabilityAlertsNotificationChannel found for environment %q", environment)
+	if def == nil {
+		return "", nil
+	}
+	if marked > 1 {
+		log.FromContext(ctx).V(1).Info("Multiple default notification channels found, using the most recently created",
+			"environment", environment, "channel", def.Name, "count", marked)
+	}
+	return def.Name, nil
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -1727,6 +1761,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup resource dependency targets index: %w", err)
 	}
 
+	// Setup field index for the target Environment (reads from spec.environment)
+	if err := r.setupEnvironmentIndex(ctx, mgr); err != nil {
+		return fmt.Errorf("failed to setup environment index: %w", err)
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&openchoreov1alpha1.ReleaseBinding{}).
 		Owns(&openchoreov1alpha1.RenderedRelease{}).
@@ -1739,7 +1778,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForReleaseLine)).
 		Watches(&openchoreov1alpha1.ProjectReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForProjectReleaseBinding),
-			builder.WithPredicates(projectReleaseBindingObserveChangedPredicate())).
+			builder.WithPredicates(projectreleasebinding.ObserveChangedPredicate())).
 		Watches(
 			&openchoreov1alpha1.SecretReference{},
 			handler.EnqueueRequestsFromMapFunc(r.listReleaseBindingsForSecretReference),
@@ -1772,6 +1811,22 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&openchoreov1alpha1.ClusterDataPlane{},
 			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForClusterDataPlane),
 			builder.WithPredicates(dataPlaneRenderInputsChangedPredicate()),
+		).
+		// Wake bindings stuck on EnvironmentNotFound when their Environment appears, and
+		// re-render on spec changes (the gateway settings feed the render context). The
+		// Environment controller also writes status and a finalizer, which rendering
+		// never reads, so skip updates that leave the generation unchanged.
+		Watches(
+			&openchoreov1alpha1.Environment{},
+			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForEnvironment),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		).
+		// The environment's default notification channel feeds the render context
+		// (environment.defaultNotificationChannel), so re-render when it may have changed.
+		Watches(
+			&openchoreov1alpha1.ObservabilityAlertsNotificationChannel{},
+			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForNotificationChannel),
+			builder.WithPredicates(notificationChannelDefaultChangedPredicate()),
 		).
 		Named("releasebinding").
 		Complete(r)

@@ -260,6 +260,24 @@ type AlertingRuleSyncResponseAction string
 // AlertingRuleSyncResponseStatus The status of the alert rule
 type AlertingRuleSyncResponseStatus string
 
+// DeleteAlertRuleParams defines parameters for DeleteAlertRule.
+type DeleteAlertRuleParams struct {
+	// Namespace The namespace of the alert rule CR. A rule is identified by its namespace and name.
+	Namespace string `form:"namespace" json:"namespace"`
+}
+
+// GetAlertRuleParams defines parameters for GetAlertRule.
+type GetAlertRuleParams struct {
+	// Namespace The namespace of the alert rule CR. A rule is identified by its namespace and name.
+	Namespace string `form:"namespace" json:"namespace"`
+}
+
+// UpdateAlertRuleParams defines parameters for UpdateAlertRule.
+type UpdateAlertRuleParams struct {
+	// Namespace The namespace of the alert rule CR. A rule is identified by its namespace and name.
+	Namespace string `form:"namespace" json:"namespace"`
+}
+
 // CreateAlertRuleJSONRequestBody defines body for CreateAlertRule for application/json ContentType.
 type CreateAlertRuleJSONRequestBody = AlertRuleRequest
 
@@ -276,13 +294,13 @@ type ServerInterface interface {
 	CreateAlertRule(w http.ResponseWriter, r *http.Request, sourceType string)
 	// Delete alert rule
 	// (DELETE /api/v1alpha1/alerts/sources/{sourceType}/rules/{ruleName})
-	DeleteAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string)
+	DeleteAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string, params DeleteAlertRuleParams)
 	// Get alert rule
 	// (GET /api/v1alpha1/alerts/sources/{sourceType}/rules/{ruleName})
-	GetAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string)
+	GetAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string, params GetAlertRuleParams)
 	// Update alert rule
 	// (PUT /api/v1alpha1/alerts/sources/{sourceType}/rules/{ruleName})
-	UpdateAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string)
+	UpdateAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string, params UpdateAlertRuleParams)
 	// Handles triggered alerts from the alerting backend
 	// (POST /api/v1alpha1/alerts/webhook)
 	HandleAlertWebhook(w http.ResponseWriter, r *http.Request)
@@ -345,8 +363,26 @@ func (siw *ServerInterfaceWrapper) DeleteAlertRule(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteAlertRuleParams
+
+	// ------------- Required query parameter "namespace" -------------
+
+	if paramValue := r.URL.Query().Get("namespace"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "namespace"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "namespace", r.URL.Query(), &params.Namespace)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "namespace", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAlertRule(w, r, sourceType, ruleName)
+		siw.Handler.DeleteAlertRule(w, r, sourceType, ruleName, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -379,8 +415,26 @@ func (siw *ServerInterfaceWrapper) GetAlertRule(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAlertRuleParams
+
+	// ------------- Required query parameter "namespace" -------------
+
+	if paramValue := r.URL.Query().Get("namespace"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "namespace"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "namespace", r.URL.Query(), &params.Namespace)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "namespace", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAlertRule(w, r, sourceType, ruleName)
+		siw.Handler.GetAlertRule(w, r, sourceType, ruleName, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -413,8 +467,26 @@ func (siw *ServerInterfaceWrapper) UpdateAlertRule(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateAlertRuleParams
+
+	// ------------- Required query parameter "namespace" -------------
+
+	if paramValue := r.URL.Query().Get("namespace"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "namespace"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "namespace", r.URL.Query(), &params.Namespace)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "namespace", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateAlertRule(w, r, sourceType, ruleName)
+		siw.Handler.UpdateAlertRule(w, r, sourceType, ruleName, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -615,6 +687,7 @@ func (response CreateAlertRule500JSONResponse) VisitCreateAlertRuleResponse(w ht
 type DeleteAlertRuleRequestObject struct {
 	SourceType string `json:"sourceType"`
 	RuleName   string `json:"ruleName"`
+	Params     DeleteAlertRuleParams
 }
 
 type DeleteAlertRuleResponseObject interface {
@@ -660,6 +733,7 @@ func (response DeleteAlertRule500JSONResponse) VisitDeleteAlertRuleResponse(w ht
 type GetAlertRuleRequestObject struct {
 	SourceType string `json:"sourceType"`
 	RuleName   string `json:"ruleName"`
+	Params     GetAlertRuleParams
 }
 
 type GetAlertRuleResponseObject interface {
@@ -705,6 +779,7 @@ func (response GetAlertRule500JSONResponse) VisitGetAlertRuleResponse(w http.Res
 type UpdateAlertRuleRequestObject struct {
 	SourceType string `json:"sourceType"`
 	RuleName   string `json:"ruleName"`
+	Params     UpdateAlertRuleParams
 	Body       *UpdateAlertRuleJSONRequestBody
 }
 
@@ -865,11 +940,12 @@ func (sh *strictHandler) CreateAlertRule(w http.ResponseWriter, r *http.Request,
 }
 
 // DeleteAlertRule operation middleware
-func (sh *strictHandler) DeleteAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string) {
+func (sh *strictHandler) DeleteAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string, params DeleteAlertRuleParams) {
 	var request DeleteAlertRuleRequestObject
 
 	request.SourceType = sourceType
 	request.RuleName = ruleName
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteAlertRule(ctx, request.(DeleteAlertRuleRequestObject))
@@ -892,11 +968,12 @@ func (sh *strictHandler) DeleteAlertRule(w http.ResponseWriter, r *http.Request,
 }
 
 // GetAlertRule operation middleware
-func (sh *strictHandler) GetAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string) {
+func (sh *strictHandler) GetAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string, params GetAlertRuleParams) {
 	var request GetAlertRuleRequestObject
 
 	request.SourceType = sourceType
 	request.RuleName = ruleName
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetAlertRule(ctx, request.(GetAlertRuleRequestObject))
@@ -919,11 +996,12 @@ func (sh *strictHandler) GetAlertRule(w http.ResponseWriter, r *http.Request, so
 }
 
 // UpdateAlertRule operation middleware
-func (sh *strictHandler) UpdateAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string) {
+func (sh *strictHandler) UpdateAlertRule(w http.ResponseWriter, r *http.Request, sourceType string, ruleName string, params UpdateAlertRuleParams) {
 	var request UpdateAlertRuleRequestObject
 
 	request.SourceType = sourceType
 	request.RuleName = ruleName
+	request.Params = params
 
 	var body UpdateAlertRuleJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -986,41 +1064,41 @@ func (sh *strictHandler) HandleAlertWebhook(w http.ResponseWriter, r *http.Reque
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"i2oqAAA=",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

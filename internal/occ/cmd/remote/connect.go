@@ -28,9 +28,10 @@ import (
 	"github.com/openchoreo/openchoreo/internal/remoteconnect"
 )
 
-// localHost is where every tunnel terminates, which is what lets one host binding
-// serve several addresses of the same resource.
-const localHost = "127.0.0.1"
+// listenHost is where every tunnel listens, which is what lets one host binding serve
+// several addresses of the same resource. It is also the host written into the
+// bindings unless --advertise-host names another.
+const listenHost = "127.0.0.1"
 
 // tunnel is one yamux session to a project+env remote-agent; each accepted local
 // connection opens a stream on it for a resolved target key.
@@ -54,6 +55,9 @@ type Remote struct {
 	dialTunnel func(ctx context.Context, agent remoteconnect.AgentEndpoint, capability func() string) (tunnel, error)
 	// runShell spawns the subshell with the given environment; overridable in tests.
 	runShell func(ctx context.Context, env []string) error
+	// runCommand runs ConnectParams.Command with the given environment in place of the
+	// subshell; overridable in tests.
+	runCommand func(ctx context.Context, argv, env []string) error
 	// confirmSecrets asks whether --print-env may print the named fetched values in
 	// full; overridable in tests.
 	confirmSecrets func(out io.Writer, names []string) bool
@@ -67,6 +71,7 @@ func New(resolver Resolver) *Remote {
 			return dialRemoteAgentTunnel(ctx, agent, capability)
 		},
 		runShell:       runInteractiveShell,
+		runCommand:     runSessionCommand,
 		confirmSecrets: confirmShowSecrets,
 	}
 }
@@ -106,11 +111,13 @@ type localLink struct {
 	defaultPort int
 }
 
-func (l localLink) target(overrides map[string]LocalTarget) (string, int) {
+// target is where the link points: the --local override, or the provider's declared
+// port on this machine, named by host.
+func (l localLink) target(overrides map[string]LocalTarget, host string) (string, int) {
 	if t, ok := overrides[l.provider]; ok {
 		return t.Host, t.Port
 	}
-	return "127.0.0.1", l.defaultPort
+	return host, l.defaultPort
 }
 
 func (l localLink) resolvedTarget() remoteconnect.ResolvedTarget {
@@ -127,8 +134,9 @@ func (l localLink) resolvedTarget() remoteconnect.ResolvedTarget {
 
 // Connect resolves each workload's dependencies, opens a local listener per tunnellable
 // remote target, wires any dependency on another of the given workloads straight to a
-// local host:port, renders the merged env bindings, and spawns a subshell (or prints the
-// env with --print-env). Tunnels live until the subshell exits or ctx is cancelled.
+// local host:port, renders the merged env bindings, and spawns a subshell (or runs the
+// command after --, or prints or writes the bindings). Tunnels live until the subshell or
+// command exits or ctx is cancelled.
 func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) error {
 	if len(p.WorkloadPaths) == 0 {
 		return fmt.Errorf("at least one workload is required")
@@ -157,7 +165,7 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		printDiscovered(out, disc.sources, found)
 		// byIdentity is nil on a collision, which would understate the links.
 		if dupErr == nil {
-			printPlannedLinks(out, found, byIdentity, p.LocalOverrides)
+			printPlannedLinks(out, found, byIdentity, p.LocalOverrides, p.advertiseHost())
 			printBindingCollisions(out, found)
 			printUnmatchedOverrides(out, found, p.LocalOverrides)
 		}
@@ -172,6 +180,12 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		fmt.Fprintf(out, "%s from %s, all treated as running locally\n",
 			countWorkloads(len(found)), strings.Join(disc.sources, ", "))
 	}
+	// Checked before connecting, so a file occ may not overwrite costs no session.
+	if p.EnvFile != "" {
+		if err := checkEnvFile(p.EnvFile); err != nil {
+			return err
+		}
+	}
 
 	s := &session{
 		overrides: map[string]string{},
@@ -182,6 +196,9 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 	// Ctrl-C takes — so credentials written to disk do not outlive the tunnels that
 	// fetched them.
 	defer func() {
+		if s.envFile != "" {
+			removeEnvFile(s.envFile, s.envFileID)
+		}
 		for _, ln := range s.listeners {
 			_ = ln.Close()
 		}
@@ -242,21 +259,87 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		go u.renew(renewCtx, d.resolver)
 	}
 
-	if p.PrintEnv {
-		// Explicit --show-secrets needs no prompt; without it, ask rather than leaving
-		// the developer to guess why a resolved binding has no value.
-		show := p.ShowSecrets
-		if names := sortedKeys(s.sensitive); !show && len(names) > 0 {
-			show = d.confirmSecrets(out, names)
+	return d.serve(ctx, p, s, out)
+}
+
+// serve hands the open session to its consumer: the command after --, the interactive
+// subshell, or, for printed or written bindings alone, nothing until ctx ends.
+func (d *Remote) serve(ctx context.Context, p ConnectParams, s *session, out io.Writer) error {
+	if p.AdvertiseHost != "" {
+		fmt.Fprintf(out, "Bindings point at %s; the tunnels listen on %s.\n", p.AdvertiseHost, listenHost)
+	}
+	if p.EnvFile != "" {
+		if err := s.writeEnvFile(p); err != nil {
+			return err
 		}
-		printEnvBindings(out, s.overrides, s.sensitive, show)
+		fmt.Fprintf(out, "Wrote the bindings to %s; it is removed when the session ends.\n", p.EnvFile)
+	}
+	if p.PrintEnv {
+		if err := d.printBindings(p, s, out); err != nil {
+			return err
+		}
+	}
+	if p.PrintEnv || len(p.Command) == 0 && p.EnvFile != "" {
 		fmt.Fprintln(out, "\nTunnels open. The session renews automatically; press Ctrl-C to disconnect.")
 		<-ctx.Done()
 		return nil
 	}
 
+	env := mergeEnv(os.Environ(), s.overrides)
+	if len(p.Command) > 0 {
+		fmt.Fprintf(out, "\nTunnels open. The session renews automatically and ends when %s exits.\n", p.Command[0])
+		return d.runCommand(ctx, p.Command, env)
+	}
 	fmt.Fprintln(out, "\nTunnels open. The session renews automatically; exit the shell to disconnect.")
-	return d.runShell(ctx, mergeEnv(os.Environ(), s.overrides))
+	return d.runShell(ctx, env)
+}
+
+// writeEnvFile writes the bindings to --env-file in full, as the subshell would get them,
+// and registers the file for removal.
+func (s *session) writeEnvFile(p ConnectParams) error {
+	format := p.Format
+	if format == "" {
+		format = formatDotenv
+	}
+	data, err := s.renderBindings(p, format, nil, true)
+	if err != nil {
+		return err
+	}
+	written, err := writeEnvFile(p.EnvFile, data)
+	if err != nil {
+		return err
+	}
+	s.envFile, s.envFileID = p.EnvFile, written
+	return nil
+}
+
+// printBindings prints the bindings for --print-env to p.EnvOut, falling back to out.
+func (d *Remote) printBindings(p ConnectParams, s *session, out io.Writer) error {
+	w := p.EnvOut
+	if w == nil {
+		w = out
+	}
+	show := p.ShowSecrets
+	if p.Format == "" {
+		// Explicit --show-secrets needs no prompt; without it, ask rather than leaving
+		// the developer to guess why a resolved binding has no value.
+		if names := sortedKeys(s.sensitive); !show && len(names) > 0 {
+			show = d.confirmSecrets(out, names)
+		}
+		printEnvBindings(w, s.overrides, s.sensitive, show)
+		return nil
+	}
+	// A machine-readable format is read by a program, so there is no one to ask.
+	var hidden map[string]bool
+	if !show {
+		hidden = s.sensitive
+	}
+	data, err := s.renderBindings(p, p.Format, hidden, false)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(data)
+	return err
 }
 
 // declaresDependencies reports whether any of the workloads declares a dependency.
@@ -282,6 +365,20 @@ type session struct {
 	// units is one entry per fully connected workload, each holding the capability its
 	// streams are authorized by.
 	units []*remoteUnit
+	// targets is one entry per local listener of a fully connected workload.
+	targets []openTarget
+	// envFile is the --env-file this session wrote, removed when it ends unless the file
+	// is no longer envFileID.
+	envFile   string
+	envFileID os.FileInfo
+}
+
+// openTarget is a remote target served by a local listener, with the bindings it
+// rendered, so the machine-readable output can name the env vars that point at it.
+type openTarget struct {
+	key      string
+	port     int
+	rendered map[string]string
 }
 
 // connectWorkload wires one workload's dependencies into s. A failure here is confined
@@ -294,7 +391,7 @@ func (d *Remote) connectWorkload(ctx context.Context, p ConnectParams, f discove
 	err := d.connectRemote(ctx, p, f, remoteEndpoints, s, out)
 	// Local links need no control plane, so they hold even when the remote half failed.
 	for _, link := range links {
-		host, port := link.target(p.LocalOverrides)
+		host, port := link.target(p.LocalOverrides, p.advertiseHost())
 		mergeOverrides(s.overrides, out, remoteconnect.RenderEnv(link.resolvedTarget(), host, port))
 		fmt.Fprintf(out, "  %-28s -> %s:%d  (local)\n", link.key, host, port)
 	}
@@ -328,6 +425,8 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 	// Per resource, the in-cluster address each of its addresses resolved to and
 	// the local listener that now stands in for it.
 	localAddrs := map[string][]addrSwap{}
+	var opened []openTarget
+	host := p.advertiseHost()
 	// Hoisted out of the target loop: fetching values needs the same tunnels the
 	// listeners use, and a resource with no address at all still needs one.
 	// Built before the tunnels, because each tunnel is handed unit.cap.
@@ -352,7 +451,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 				return fmt.Errorf("resolve returned no remote-agent %q for target %s", t.AgentID, t.Key)
 			}
 
-			ln, lerr := net.Listen("tcp", net.JoinHostPort(localHost, "0"))
+			ln, lerr := net.Listen("tcp", net.JoinHostPort(listenHost, "0"))
 			if lerr != nil {
 				return fmt.Errorf("open local listener for %s: %w", t.Key, lerr)
 			}
@@ -363,12 +462,14 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 			open := func() (net.Conn, error) { return unit.openStream(key) }
 			go forward(ln, key, open, reporter.report)
 
-			mergeOverrides(staged, out, remoteconnect.RenderEnv(t, localHost, port))
+			rendered := remoteconnect.RenderEnv(t, host, port)
+			mergeOverrides(staged, out, rendered)
+			opened = append(opened, openTarget{key: t.Key, port: port, rendered: rendered})
 			if t.Resource != nil && t.Resource.RemoteAddr != "" {
 				localAddrs[t.Resource.Ref] = append(localAddrs[t.Resource.Ref],
-					newAddrSwap(t.Resource.RemoteAddr, strconv.Itoa(port)))
+					newAddrSwap(t.Resource.RemoteAddr, host, strconv.Itoa(port)))
 			}
-			fmt.Fprintf(out, "  %-28s -> %s:%d  (%s)\n", t.Key, localHost, port, targetKind(t))
+			fmt.Fprintf(out, "  %-28s -> %s:%d  (%s)\n", t.Key, listenHost, port, targetKind(t))
 		}
 	}
 	applyResourceBindings(staged, out, resp, localAddrs)
@@ -388,6 +489,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 	}
 	// Registered only once the whole workload is up, so a failed one is never renewed.
 	s.units = append(s.units, unit)
+	s.targets = append(s.targets, opened...)
 	return nil
 }
 
@@ -638,7 +740,8 @@ func applyResourceBindings(
 // and port at separate positions can be re-pointed too.
 type addrSwap struct {
 	remote     string // in-cluster "host:port"
-	local      string // "127.0.0.1:<local port>"
+	local      string // "<advertised host>:<local port>"
+	host       string // the advertised host
 	remoteHost string
 	remotePort string
 	localPort  string
@@ -647,10 +750,11 @@ type addrSwap struct {
 // newAddrSwap splits an in-cluster address so both the fused pair and its
 // parts can be substituted. A remote address that will not split yields a swap that
 // only ever matches as a whole.
-func newAddrSwap(remote, localPort string) addrSwap {
+func newAddrSwap(remote, host, localPort string) addrSwap {
 	sw := addrSwap{
 		remote:    remote,
-		local:     net.JoinHostPort(localHost, localPort),
+		local:     net.JoinHostPort(host, localPort),
+		host:      host,
 		localPort: localPort,
 	}
 	if host, port, err := net.SplitHostPort(remote); err == nil {
@@ -715,7 +819,7 @@ func rewriteAddrs(env map[string]string, swaps []addrSwap, ref string, out io.Wr
 				// alone, and reported below as still pointing into the cluster.
 				continue
 			}
-			got = strings.ReplaceAll(got, sw.remoteHost, localHost)
+			got = strings.ReplaceAll(got, sw.remoteHost, sw.host)
 			got = replacePortToken(got, sw.remotePort, sw.localPort)
 			fmt.Fprintf(out, "  ~ %s: %s had its host and port re-pointed separately\n", ref, k)
 		}

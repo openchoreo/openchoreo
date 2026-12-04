@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -121,9 +120,9 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 		return ctrl.Result{}, fmt.Errorf("failed to get dataplane client for finalization: %w", err)
 	}
 
-	// STEP 3: List all live resources we manage (use empty desired resources since we want to delete everything)
-	var emptyDesiredResources []*unstructured.Unstructured
-	gvks := findAllKnownGVKs(emptyDesiredResources, release.Status.Resources, targetPlaneDataPlane)
+	// STEP 3: List all live resources we manage. Everything is deleted, so nothing is
+	// desired, but the kinds in spec.resources are searched with the recorded ones.
+	gvks := cleanupGVKs(release, r.specResources(ctx, release), targetPlaneDataPlane)
 	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
@@ -132,14 +131,15 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 		}
 		return ctrl.Result{}, fmt.Errorf("failed to list live resources for cleanup: %w", err)
 	}
-	// Only what this controller applied is deleted, and only that is waited for below:
-	// an object that merely carries our labels (e.g. the Secret ESO creates for an
-	// ExternalSecret) belongs to its creator and may legitimately outlive the release.
-	// Observed objects are never deleted, even one this release applied earlier.
-	liveResources = excludeObserved(appliedByController(liveResources), resolveObservedResources(release.Spec.ObservedResources))
+	// Only what this release applied is cleaned up, and only what it deletes is waited for
+	// below: an object that merely carries our labels (e.g. the Secret ESO creates for an
+	// ExternalSecret) belongs to its creator and may legitimately outlive the release, and
+	// so does one that is given back. The claims are not read, so a read that fails can't
+	// block the finalizer.
+	plan := planCleanup(release, renderedSet{}, liveResources)
 
-	// STEP 4: Delete all live resources (since we want to delete everything, all live resources are "stale")
-	if err := r.deleteResources(ctx, planeClient, liveResources); err != nil {
+	// STEP 4: Give back and delete
+	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
 			return ctrl.Result{}, updateErr
@@ -148,8 +148,8 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 	}
 
 	// STEP 5: Check if any resources still exist - if so, requeue for retry
-	if len(liveResources) > 0 {
-		return r.cleanupPending(ctx, old, release, len(liveResources))
+	if len(plan.remove) > 0 {
+		return r.cleanupPending(ctx, old, release, len(plan.remove))
 	}
 
 	// STEP 6: All resources cleaned up - remove the finalizer
@@ -203,12 +203,11 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 		}
 		return ctrl.Result{}, fmt.Errorf("failed to list live resources for cleanup: %w", err)
 	}
-	// As on the data plane: delete, and wait for, only what this controller applied,
-	// and never an observed object.
-	liveResources = excludeObserved(appliedByController(liveResources), resolveObservedResources(release.Spec.ObservedResources))
+	// As on the data plane: only what this release applied, and wait only for the deletes.
+	plan := planCleanup(release, renderedSet{}, liveResources)
 
-	// STEP 4: Delete all live resources
-	if err := r.deleteResources(ctx, planeClient, liveResources); err != nil {
+	// STEP 4: Give back and delete
+	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
 			return ctrl.Result{}, updateErr
@@ -217,8 +216,8 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 	}
 
 	// STEP 5: Check if any resources still exist - if so, requeue for retry
-	if len(liveResources) > 0 {
-		return r.cleanupPending(ctx, old, release, len(liveResources))
+	if len(plan.remove) > 0 {
+		return r.cleanupPending(ctx, old, release, len(plan.remove))
 	}
 
 	// STEP 6: All resources cleaned up - remove the finalizer
@@ -231,15 +230,25 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 	return ctrl.Result{}, nil
 }
 
-// intersectObsPlaneGVKs returns the subset of GVKs from the release status that are in
-// wellKnownObservabilityPlaneGVKs
+// intersectObsPlaneGVKs returns the kinds in the release's status.resources,
+// status.appliedKinds and spec.resources that are in wellKnownObservabilityPlaneGVKs
 func (r *Reconciler) intersectObsPlaneGVKs(ctx context.Context, release *openchoreov1alpha1.RenderedRelease) []schema.GroupVersionKind {
 	seen := make(map[schema.GroupVersionKind]bool)
 	var result []schema.GroupVersionKind
 	logger := log.FromContext(ctx).WithValues("release", release.Name)
 
+	candidates := make([]schema.GroupVersionKind, 0, len(release.Status.Resources)+len(release.Status.AppliedKinds))
 	for _, rs := range release.Status.Resources {
-		gvk := schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind}
+		candidates = append(candidates, schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind})
+	}
+	for _, kind := range release.Status.AppliedKinds {
+		candidates = append(candidates, gvkOf(kind))
+	}
+	for _, obj := range r.specResources(ctx, release) {
+		candidates = append(candidates, obj.GroupVersionKind())
+	}
+
+	for _, gvk := range candidates {
 		if seen[gvk] {
 			continue
 		}

@@ -400,7 +400,7 @@
           "properties": {
             "githubActions": {
               "additionalProperties": false,
-              "description": "GitHub Actions CI integration configuration. Requires Components to carry the `github.com/project-slug` annotation. The API token must be provided via the Secret referenced by `backstage.secretName` under key `github-actions-token` (a GitHub PAT or GitHub App installation token).",
+              "description": "GitHub Actions CI integration configuration. Requires Components to carry the `github.com/project-slug` annotation. The API token must be provided via the Secret referenced by `backstage.secretName` under key `github-actions-token` (a GitHub PAT or GitHub App installation token). When backstage.integrations.github is enabled, its host, API base URL and token are used instead.",
               "properties": {
                 "apiBaseUrl": {
                   "default": "",
@@ -591,8 +591,8 @@
               "description": "Delivery Insights (DORA metrics) portal page",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "description": "Show the Delivery Insights page in the portal navigation. Feature preview - off by default, and separate from the Observer flag that collects the data (observer.featurePreview.deliveryInsights.enabled on the observability plane). Both are needed for the page to show anything. Maps to OPENCHOREO_FEATURES_DELIVERY_INSIGHTS_ENABLED in the Backstage container.",
+                  "default": true,
+                  "description": "Show the Delivery Insights page in the portal navigation. Feature preview - on by default, and separate from the Observer flag that collects the data (observer.featurePreview.deliveryInsights.enabled on the observability plane). Both are needed for the page to show anything. Maps to OPENCHOREO_FEATURES_DELIVERY_INSIGHTS_ENABLED in the Backstage container.",
                   "title": "enabled",
                   "type": "boolean"
                 }
@@ -717,6 +717,89 @@
           },
           "required": [],
           "title": "image",
+          "type": "object"
+        },
+        "integrations": {
+          "additionalProperties": false,
+          "description": "Source control integrations the portal reads through, independent of any CI integration",
+          "properties": {
+            "github": {
+              "additionalProperties": false,
+              "description": "GitHub integration the Scorecards GitHub fact collector reads repositories through. Without it the collector still reads public github.com repositories, unauthenticated at 60 requests an hour, and checks on GitHub facts show no result for repositories it can't read. When enabled, it replaces the host, API base URL and token set under externalCI.githubActions, which also reads through it.",
+              "properties": {
+                "apiBaseUrl": {
+                  "default": "",
+                  "description": "GitHub API base URL. Leave empty for public GitHub (Backstage will derive `https://api.github.com` from the host). For GitHub Enterprise Server, set to `https://\u003chost\u003e/api/v3`.",
+                  "title": "apiBaseUrl",
+                  "type": "string"
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Configure the GitHub integration from this block",
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "host": {
+                  "default": "github.com",
+                  "description": "GitHub host. Use `github.com` for public GitHub or the hostname of your GitHub Enterprise Server (e.g., `ghe.example.com`).",
+                  "title": "host",
+                  "type": "string"
+                },
+                "tokenSecretKey": {
+                  "default": "github-token",
+                  "description": "Key within backstage.secretName that holds the GitHub personal access token. Set it to `github-actions-token` to reuse the token already provided for externalCI.githubActions.",
+                  "title": "tokenSecretKey",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "github",
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "integrations",
+          "type": "object"
+        },
+        "livenessProbe": {
+          "additionalProperties": false,
+          "description": "Liveness probe for the Backstage container on /healthcheck. The defaults are the values the probe has always used. /healthcheck is served by the same event loop that runs catalog processing and scaffolder tasks, so on a busy node you may want a longer timeoutSeconds or a higher failureThreshold before a working container is restarted. Set to null to leave the probe out.",
+          "properties": {
+            "failureThreshold": {
+              "default": 3,
+              "description": "Consecutive failures before the container is restarted",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "initialDelaySeconds": {
+              "default": 30,
+              "description": "Seconds after the container starts (and after the startup probe succeeds, when enabled) before the liveness probe is first run",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "initialDelaySeconds",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 10,
+              "description": "How often the liveness probe is run, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 1,
+              "description": "Timeout of each liveness probe check, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "livenessProbe",
           "type": "object"
         },
         "metrics": {
@@ -988,6 +1071,47 @@
           "title": "priorityClass",
           "type": "object"
         },
+        "readinessProbe": {
+          "additionalProperties": false,
+          "description": "Readiness probe for the Backstage container on /healthcheck. The defaults are the values the probe has always used. Set to null to leave the probe out.",
+          "properties": {
+            "failureThreshold": {
+              "default": 3,
+              "description": "Consecutive failures before the pod is removed from Service endpoints",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "initialDelaySeconds": {
+              "default": 10,
+              "description": "Seconds after the container starts (and after the startup probe succeeds, when enabled) before the readiness probe is first run",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "initialDelaySeconds",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 5,
+              "description": "How often the readiness probe is run, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 1,
+              "description": "Timeout of each readiness probe check, in seconds",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "readinessProbe",
+          "type": "object"
+        },
         "replicas": {
           "default": 1,
           "description": "Number of Backstage replicas",
@@ -1048,7 +1172,7 @@
         },
         "secretName": {
           "default": "",
-          "description": "Name of a Secret containing backstage credentials. Required keys: backend-secret, client-secret, jenkins-api-key. Optional keys: github-actions-token (required when externalCI.githubActions.enabled=true), service-client-secret (if backstage.auth.serviceClientSecretKey is set to a different key). When database.type=postgresql, also requires: postgres-host, postgres-port, postgres-user, postgres-password, postgres-db.",
+          "description": "Name of a Secret containing backstage credentials. Required keys: backend-secret, client-secret, jenkins-api-key. Optional keys: the GitHub token, needed for authenticated GitHub access but not for the pod to start, read from integrations.github.tokenSecretKey (default github-token) when integrations.github.enabled=true, else from github-actions-token when externalCI.githubActions.enabled=true; service-client-secret (if backstage.auth.serviceClientSecretKey is set to a different key). When database.type=postgresql, also requires: postgres-host, postgres-port, postgres-user, postgres-password, postgres-db.",
           "title": "secretName",
           "type": "string"
         },
@@ -3148,6 +3272,16 @@
               "description": "Hostname pattern for the HTTPS listener (SNI matching)",
               "title": "hostname",
               "type": "string"
+            },
+            "options": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "default": {},
+              "description": "TLS options for the HTTPS listener, rendered into its Gateway API tls.options. When gatewayClassName is kgateway,\nthe chart adds kgateway.dev/ecdh-curves: \"X25519MLKEM768,X25519,P-256\" unless it is set here, which enables\nhybrid post-quantum key exchange and falls back to X25519 for clients that don't offer it.\nSet a key to an empty string to remove it. kgateway.dev/min-tls-version: \"1.3\" is an opt-in that rejects TLS 1.2 clients.\n",
+              "required": [],
+              "title": "options",
+              "type": "object"
             }
           },
           "required": [],
@@ -3930,7 +4064,7 @@
                       "description": "Default authorization roles and bindings, upserted via a post-install/upgrade hook on every install and upgrade. Hand-edits made directly against these objects in the cluster do not survive the next upgrade; customize here instead.",
                       "properties": {
                         "image": {
-                          "default": "registry.k8s.io/kubectl:v1.36.0",
+                          "default": "registry.k8s.io/kubectl:v1.37.3",
                           "description": "Container image for the authz bootstrap job. Only needs to run `kubectl apply`, so any kubectl image works; override for airgapped/mirrored registries.",
                           "title": "image",
                           "type": "string"
@@ -4938,6 +5072,12 @@
               "default": 30,
               "title": "authzTimeoutSeconds",
               "type": "integer"
+            },
+            "backstageMcpUrl": {
+              "default": "",
+              "description": "Backstage's MCP endpoint for the check authoring tools (BACKSTAGE_MCP_URL). Empty uses the in-cluster Backstage Service when backstage.enabled and backstage.features.scorecards.enabled are true; otherwise check authoring has no tools.",
+              "title": "backstageMcpUrl",
+              "type": "string"
             },
             "logLevel": {
               "default": "INFO",

@@ -44,14 +44,16 @@ const (
 	obsMCPAuthzLabelKey = "e2e-obsmcp/run"
 )
 
-// allObserverTools is the exact set of 17 tools the observer MCP server
+// allObserverTools is the exact set of 19 tools the observer MCP server
 // registers (internal/observer/mcp/server.go). Pinned here so O3 catches an
 // accidental add/remove.
 var allObserverTools = []string{
 	"query_component_logs",
+	"query_resource_logs",
 	"query_workflow_logs",
 	"query_platform_logs",
 	"query_component_events",
+	"query_resource_events",
 	"query_workflow_events",
 	"query_resource_metrics",
 	"query_http_metrics",
@@ -177,15 +179,15 @@ var _ = Describe("Observer MCP", Ordered, Label("tier3"), func() {
 		framework.ExpectUnsupportedProtocolVersionRejected(mcObserverMCPEndpoint, adminToken)
 	})
 
-	It("O3: all 17 observer tools are registered/visible (no visibility filter)", func() {
-		// O3: all 17 observer tools must be registered/visible; observer has NO visibility filter,
-		// so an unbound subject still sees all 17 (unlike the control-plane MCP). Pins the live registered
+	It("O3: all 19 observer tools are registered/visible (no visibility filter)", func() {
+		// O3: all 19 observer tools must be registered/visible; observer has NO visibility filter,
+		// so an unbound subject still sees all 19 (unlike the control-plane MCP). Pins the live registered
 		// inventory and the no-filter behavior end to end.
 		//
 		// Toolset narrowing / filterByAuthz specs are N/A here: the observer's
 		// NewHTTPServer registers no tool-filter middleware — only audit — so there
 		// is no per-tool authz visibility filter and the unbound subject sees the
-		// same 17 tools (pinned in O6).
+		// same 19 tools (pinned in O6).
 		adminNames, err := framework.ListMCPToolNames(adminSession)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(adminNames).To(ConsistOf(allObserverTools),
@@ -200,9 +202,9 @@ var _ = Describe("Observer MCP", Ordered, Label("tier3"), func() {
 	// O4 — tool chain: exactly one tool per distinct signal/service path
 	// (logs / metrics / events / traces).
 	//
-	// Selection rationale (4 of the 17 tools):
+	// Selection rationale (4 of the 19 tools):
 	//
-	// The 17 observer MCP tools share one integration path — jwt → MCP handler → authz-wrapped
+	// The 19 observer MCP tools share one integration path — jwt → MCP handler → authz-wrapped
 	// service → CP PDP (only for the tools that carry an authz check; get_span_details passes
 	// through, see traces_authz.go:67-70) → JSON-marshalled `TextContent`
 	// (internal/observer/mcp/server.go:29-42).
@@ -218,15 +220,15 @@ var _ = Describe("Observer MCP", Ordered, Label("tier3"), func() {
 	// e2e earns its (expensive, ingestion-lag-prone, CPU-starved tier3) keep by exercising one
 	// representative tool per signal/service path — query_component_logs, query_resource_metrics,
 	// query_component_events, query_traces — which proves the wiring to each external system end
-	// to end. The remaining 13 tools add no new signal path: they are the same service behind a
+	// to end. The remaining 15 tools add no new signal path: they are the same service behind a
 	// different query (query_workflow_logs/query_http_metrics/query_workflow_events/
 	// query_incidents), a follow-up read off a trace_id (query_trace_spans, get_span_details),
 	// or owned by another suite's fixtures (query_alerts/query_incidents ← alerts suite). Their
 	// per-tool logic (arg validation, validateComponentScope, query construction, response
-	// decoding, defaults) is pure and is covered by unit/integration tests. Testing all 13 here
+	// decoding, defaults) is pure and is covered by unit/integration tests. Testing all 15 here
 	// would re-prove the same integration path 9× at full e2e cost for zero new signal-path coverage.
 	//
-	// (O3 already asserts all 17 tools are registered/visible; O4 deliberately exercises only the
+	// (O3 already asserts all 19 tools are registered/visible; O4 deliberately exercises only the
 	// 4 backend-representatives. Distinguishing "listed" from "exercised" is intentional.)
 	//
 	// Tools deliberately NOT exercised in e2e, and where their coverage lives instead:
@@ -236,6 +238,8 @@ var _ = Describe("Observer MCP", Ordered, Label("tier3"), func() {
 	//   | query_workflow_logs | same OpenObserve backend as query_component_logs, different query;| unit/integration: logs adapter +      |
 	//   |                     | no WorkflowRun fixture here (build suite owns it)               | query builder                          |
 	//   | query_workflow_events| same events service path as query_component_events; no WorkflowRun| unit/integration: events adapter      |
+	//   | query_resource_logs,  | same logs and events services as the component tools, with a     | unit: mcp/server_test.go +              |
+	//   | query_resource_events | Resource scope; no Resource fixture in this suite                 | service/resource_scope_test.go          |
 	//   | query_http_metrics  | same Prometheus backend as query_resource_metrics; no envoy/    | unit/integration: metrics adapter      |
 	//   |                     | instrumentation in e2e (observability_test.go:174-179)         |                                        |
 	//   | query_trace_spans   | follow-up read off a trace_id on the SAME tracing receiver as   | unit/integration: trace service        |
