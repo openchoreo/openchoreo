@@ -455,6 +455,106 @@ metadata:
 	assert.Contains(t, out, "name is required")
 }
 
+func TestApply_ExistingCreateOnlyResourceIsWarning(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet {
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "release.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentRelease
+metadata:
+  name: backend-54dfc8bb9f
+  namespace: default
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "Warning: componentrelease/backend-54dfc8bb9f: resource already exists and cannot be updated (create-only resource)")
+	assert.NotContains(t, out, "Error:")
+	assert.Contains(t, out, "Applied 0 resource(s) from 1 file(s) with 1 warning(s)")
+}
+
+func TestApply_WarningsAndErrorsTogether(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		isRelease := strings.Contains(r.URL.Path, "componentreleases")
+		switch {
+		case r.Method == http.MethodGet && isRelease:
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodGet:
+			return testutil.JSONResp(http.StatusNotFound, map[string]any{"error": "not found"}), nil
+		case r.Method == http.MethodPost && !isRelease:
+			return testutil.JSONResp(http.StatusBadRequest, map[string]any{"error": "name is invalid"}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "mixed.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentRelease
+metadata:
+  name: backend-54dfc8bb9f
+  namespace: default
+---
+kind: Namespace
+metadata:
+  name: bad-ns
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		err := Apply(cl, Params{FilePath: yamlFile})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "apply completed with 1 error(s)")
+	})
+	assert.Contains(t, out, "Warning: componentrelease/backend-54dfc8bb9f")
+	assert.Contains(t, out, "Error: namespace/bad-ns: create failed: name is invalid")
+	assert.Contains(t, out, "Applied 0 resource(s) from 1 file(s) with 1 error(s) and 1 warning(s)")
+}
+
+func TestApply_FileErrorWithWarningCountsAppliedResources(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		isRelease := strings.Contains(r.URL.Path, "componentreleases")
+		switch {
+		case r.Method == http.MethodGet && isRelease:
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodGet:
+			return testutil.JSONResp(http.StatusNotFound, map[string]any{"error": "not found"}), nil
+		case r.Method == http.MethodPost && !isRelease:
+			return testutil.JSONResp(http.StatusCreated, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "valid.yaml"), []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentRelease
+metadata:
+  name: backend-54dfc8bb9f
+  namespace: default
+---
+kind: Namespace
+metadata:
+  name: ns1
+`), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "broken.yaml"), []byte("kind: [unclosed\n"), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		err := Apply(cl, Params{FilePath: dir})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "apply completed with 1 error(s)")
+	})
+	assert.Contains(t, out, "Warning: componentrelease/backend-54dfc8bb9f")
+	assert.Contains(t, out, "Error: failed to parse")
+	assert.Contains(t, out, "Applied 1 resource(s) from 2 file(s) with 1 error(s) and 1 warning(s)")
+}
+
 func TestApply_CoreV1ControlPlaneNamespace(t *testing.T) {
 	var postedBody string
 	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
