@@ -253,6 +253,18 @@ async def test_a_valid_rule_in_structured_output_only_is_valid(caplog):
     assert "rule valid after 1 validation(s)" in caplog.text
 
 
+async def test_structured_output_wins_over_the_text():
+    both = ["tech-insights__validate-check", "tech-insights__dry-run-check"]
+    for structured, text, tools in ((True, False, ["tech-insights__dry-run-check"]), (False, True, both)):
+        mw = DryRunStopMiddleware()
+        result = _tool_message({"valid": text, "problems": []})
+        result.artifact = {"structured_content": {"valid": structured, "problems": []}}
+
+        await _call_tool(mw, "tech-insights__validate-check", result)
+
+        assert await _tools_now(mw, "allow internal repos too") == tools, structured
+
+
 async def test_invalid_results_allow_up_to_three_attempts():
     mw = DryRunStopMiddleware()
     problem = ["Unknown operator: equals (at /conditions/all/0/operator)"]
