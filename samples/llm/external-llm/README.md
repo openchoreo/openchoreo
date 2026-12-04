@@ -95,15 +95,15 @@ kubectl get resourcereleasebinding external-llm-development -n default -o jsonpa
 
 ## 4. Try it
 
-When `kubectl` can reach the data plane (for example on a single-cluster k3d install), read the key back from the data plane Secret and send a chat request with it:
+When `kubectl` can reach the data plane (for example on a single-cluster k3d install), read the key back from the data plane Secret and send a chat request with it. The Secret is in the data plane namespace of the `default` project's `development` environment, which the project's `default-development` ProjectReleaseBinding reports in `status.namespace`:
 
 ```bash
 outputs=$(kubectl get resourcereleasebinding external-llm-development -n default -o jsonpath='{.status.outputs}')
 base_url=$(echo "$outputs" | jq -r '.[] | select(.name=="baseURL") | .value')
 model=$(echo "$outputs" | jq -r '.[] | select(.name=="model") | .value')
 secret=$(echo "$outputs" | jq -r '.[] | select(.name=="apiKey") | .secretKeyRef.name')
-api_key=$(kubectl get secret -A --field-selector "metadata.name=$secret" \
-  -o jsonpath='{.items[0].data.apiKey}' | base64 -d)
+dp_namespace=$(kubectl get projectreleasebinding default-development -n default -o jsonpath='{.status.namespace}')
+api_key=$(kubectl get secret "$secret" -n "$dp_namespace" -o jsonpath='{.data.apiKey}' | base64 -d)
 
 curl -s "$base_url/chat/completions" \
   -H "Authorization: Bearer $api_key" \
@@ -129,7 +129,7 @@ spec:
           apiKey: OPENAI_API_KEY
 ```
 
-The `ollama-cpu` sample publishes the same `baseURL` and `model` outputs, so the same workload can use a self-hosted model by changing `ref`. It has no `apiKey` output, so set `OPENAI_API_KEY` to any value there, because the OpenAI SDKs raise an error when it is missing.
+The `ollama-cpu` sample publishes the same `baseURL` and `model` outputs, so the same workload can use a self-hosted model by pointing `ref` at an `ollama-cpu` Resource such as `demo-llm`. That type has no `apiKey` output, so also remove the `apiKey` line from `envBindings`: a binding to an output the Resource does not have leaves the whole dependency pending. Set `OPENAI_API_KEY` to any value as a plain container env var instead, because the OpenAI SDKs raise an error when it is missing.
 
 ## Other OpenAI-compatible servers
 
