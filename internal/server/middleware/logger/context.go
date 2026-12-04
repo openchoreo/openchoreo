@@ -23,3 +23,26 @@ func GetLogger(ctx context.Context) *slog.Logger {
 	}
 	return logger
 }
+
+type subjectKey struct{}
+
+type subject struct {
+	id, issuer, actorType string
+}
+
+func withSubjectHolder(ctx context.Context) context.Context {
+	return context.WithValue(ctx, subjectKey{}, &subject{})
+}
+
+// SetSubject records the authenticated subject for the access log line of the current
+// request. It does nothing when no access logger wraps the request.
+func SetSubject(ctx context.Context, id, issuer, actorType string) {
+	if s, ok := ctx.Value(subjectKey{}).(*subject); ok {
+		s.id, s.issuer, s.actorType = id, issuer, actorType
+	}
+}
+
+func subjectFrom(ctx context.Context) *subject {
+	s, _ := ctx.Value(subjectKey{}).(*subject)
+	return s
+}
