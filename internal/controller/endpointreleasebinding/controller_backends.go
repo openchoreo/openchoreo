@@ -38,6 +38,9 @@ type resolvedBackends struct {
 	// policyTargets are the pods each resolved backend runs on, in spec order,
 	// for the network policies that admit the Endpoint's visibility to them.
 	policyTargets []policyTarget
+
+	// matches is each backend's match in this environment, by backend name.
+	matches map[string]*openchoreov1alpha1.EndpointMatch
 }
 
 // policyTarget is what a backend's network policy selects and opens: the pods
@@ -74,12 +77,12 @@ func (r *Reconciler) resolveBackends(
 	release *openchoreov1alpha1.EndpointRelease,
 	md endpointpipeline.MetadataContext,
 ) (*resolvedBackends, error) {
-	out := &resolvedBackends{}
+	out := &resolvedBackends{matches: map[string]*openchoreov1alpha1.EndpointMatch{}}
 
 	for _, ref := range release.Spec.BackendRefs {
-		weight := int32(1)
-		if ref.Weight != nil {
-			weight = *ref.Weight
+		weight := endpointpipeline.EffectiveWeight(binding, release.Spec.BackendRefs, ref)
+		if m := endpointpipeline.EffectiveMatch(binding, ref); m != nil {
+			out.matches[ref.Name] = m
 		}
 
 		res, err := r.resolveBackend(ctx, binding, ref, md)
@@ -91,6 +94,7 @@ func (r *Reconciler) resolveBackends(
 			Name:   ref.Name,
 			Kind:   ref.Kind,
 			Weight: weight,
+			Mirror: endpointpipeline.EffectiveMirror(binding, ref),
 		}
 		if res.backend == nil {
 			status.Reason = res.reason
@@ -110,6 +114,7 @@ func (r *Reconciler) resolveBackends(
 		out.policyTargets = append(out.policyTargets, res.target)
 	}
 
+	out.backends = endpointpipeline.WithPercents(out.backends)
 	return out, nil
 }
 
