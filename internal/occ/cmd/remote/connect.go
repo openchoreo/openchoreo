@@ -867,7 +867,7 @@ func replaceHost(s, old, host string) string {
 		}
 		j += i
 		b.WriteString(s[i:j])
-		if inAuthority(s, j) && (j == 0 || s[j-1] != '[') {
+		if inAuthority(s, j) && s[j-1] != '[' {
 			b.WriteString("[" + host + "]")
 		} else {
 			b.WriteString(host)
@@ -876,11 +876,12 @@ func replaceHost(s, old, host string) string {
 	}
 }
 
-// inAuthority reports whether s[i] lies in a URI authority: after "//", with no path,
-// query, fragment or space in between.
+// inAuthority reports whether s[i] lies in the authority of the first URI in s: after
+// its "://", with no path, query, fragment or space in between. A "//" later on, as in
+// a query value, does not start another.
 func inAuthority(s string, i int) bool {
-	k := strings.LastIndex(s[:i], "//")
-	return k >= 0 && !strings.ContainsAny(s[k+2:i], "/?# ")
+	k := strings.Index(s, "://")
+	return k >= 0 && i >= k+3 && !strings.ContainsAny(s[k+3:i], "/?# ")
 }
 
 // containsPortToken reports whether port appears in s as a standalone token.

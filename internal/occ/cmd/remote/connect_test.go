@@ -672,13 +672,15 @@ func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 }
 
 // An IPv6 host substituted on its own is bracketed in a URI authority, which requires
-// it, and left bare in a keyword value, which does not accept brackets.
+// it, and left bare in a keyword value or query parameter, which take no brackets.
 func TestRewriteAddrsSplitBracketsIPv6Host(t *testing.T) {
 	swaps := []addrSwap{newAddrSwap("pg.ns.svc:5432", "::1", "64168")}
 	env := map[string]string{
 		"URI":          "postgresql://pg.ns.svc/doclet?port=5432",
 		"USERINFO":     "postgresql://app@pg.ns.svc/doclet?port=5432",
 		"URI_LIST":     "postgresql://other.ns.svc,pg.ns.svc/doclet?port=5432",
+		"QUERY_HOST":   "postgresql:///doclet?application_name=//&host=pg.ns.svc&port=5432",
+		"QUERY_URL":    "postgresql:///doclet?fallback=http://x&host=pg.ns.svc&port=5432",
 		"KEYWORD":      "host=pg.ns.svc port=5432 dbname=doclet",
 		"KEYWORD_LIST": "host=other.ns.svc,pg.ns.svc port=5432",
 	}
@@ -688,6 +690,8 @@ func TestRewriteAddrsSplitBracketsIPv6Host(t *testing.T) {
 		"URI":          "postgresql://[::1]/doclet?port=64168",
 		"USERINFO":     "postgresql://app@[::1]/doclet?port=64168",
 		"URI_LIST":     "postgresql://other.ns.svc,[::1]/doclet?port=64168",
+		"QUERY_HOST":   "postgresql:///doclet?application_name=//&host=::1&port=64168",
+		"QUERY_URL":    "postgresql:///doclet?fallback=http://x&host=::1&port=64168",
 		"KEYWORD":      "host=::1 port=64168 dbname=doclet",
 		"KEYWORD_LIST": "host=other.ns.svc,::1 port=64168",
 	}
