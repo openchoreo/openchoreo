@@ -13104,10 +13104,9 @@ components:
       properties:
         owner:
           type: object
-          description: Owner identifies the component and project this RenderedRelease belongs to
+          description: Owner identifies the project and the component, resource or endpoint this RenderedRelease belongs to
           required:
             - projectName
-            - componentName
           properties:
             projectName:
               type: string
@@ -13115,8 +13114,16 @@ components:
               example: my-project
             componentName:
               type: string
-              description: Name of the component
+              description: Name of the component, set when a ReleaseBinding owns the RenderedRelease
               example: api-service
+            resourceName:
+              type: string
+              description: Name of the resource, set when a ResourceReleaseBinding owns the RenderedRelease
+              example: orders-db
+            endpointName:
+              type: string
+              description: Name of the endpoint, set when an EndpointReleaseBinding owns the RenderedRelease
+              example: orders-api
         environmentName:
           type: string
           description: Target environment for this rendered release

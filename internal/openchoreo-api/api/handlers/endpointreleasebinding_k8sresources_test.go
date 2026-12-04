@@ -64,6 +64,7 @@ func TestGetEndpointReleaseBindingK8sResourceTreeHandler_ConvertsReleases(t *tes
 
 	rendered := &openchoreov1alpha1.RenderedRelease{}
 	rendered.Name = "rr-1"
+	rendered.Spec.Owner = openchoreov1alpha1.RenderedReleaseOwner{ProjectName: "proj-1", EndpointName: "ep-1"}
 
 	svc := k8sresourcesmocks.NewMockService(t)
 	svc.EXPECT().GetEndpointResourceTree(mock.Anything, "test-ns", "erb-1").Return(&k8sresourcessvc.K8sResourceTreeResult{
@@ -89,6 +90,12 @@ func TestGetEndpointReleaseBindingK8sResourceTreeHandler_ConvertsReleases(t *tes
 	require.Len(t, ok.RenderedReleases[0].Nodes, 1)
 	assert.Equal(t, "HTTPRoute", ok.RenderedReleases[0].Nodes[0].Kind)
 	require.NotNil(t, ok.RenderedReleases[0].RenderedRelease)
+	require.NotNil(t, ok.RenderedReleases[0].RenderedRelease.Spec)
+	owner := ok.RenderedReleases[0].RenderedRelease.Spec.Owner
+	assert.Equal(t, "proj-1", owner.ProjectName)
+	require.NotNil(t, owner.EndpointName, "the endpoint that owns the release survives the conversion")
+	assert.Equal(t, "ep-1", *owner.EndpointName)
+	assert.Nil(t, owner.ComponentName)
 }
 
 func TestGetEndpointReleaseBindingK8sResourceEventsHandler_DefaultsGroupToEmptyString(t *testing.T) {
