@@ -146,12 +146,6 @@ security:
     # default: true
     # @schema
     enabled: true
-  # @schema
-  # type: string
-  # description: Base URL for the authorization server (used for OAuth metadata)
-  # default: ""
-  # @schema
-  authServerBaseUrl: ""
 
 # @schema
 # type: object
@@ -3534,14 +3528,6 @@ backstage:
     # default: "client-secret"
     # @schema
     serviceClientSecretKey: "client-secret"
-    # @schema
-    # type: array
-    # description: OAuth redirect URLs
-    # items:
-    #   type: string
-    # default: []
-    # @schema
-    redirectUrls: []
 
   # @schema
   # type: object
