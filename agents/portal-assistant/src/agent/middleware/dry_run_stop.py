@@ -45,10 +45,15 @@ def _payload(result: ToolMessage | Command) -> dict | None:
     """The JSON object a successful tool result carries, if any."""
     if not isinstance(result, ToolMessage) or result.status == "error":
         return None
-    try:
-        payload = json.loads(_text(result))
-    except TypeError, ValueError:
-        return None
+    # The tool's structured output first, as call_backstage_tool reads it;
+    # its text only when there is none.
+    artifact = getattr(result, "artifact", None)
+    payload = artifact.get("structured_content") if isinstance(artifact, dict) else None
+    if payload is None:
+        try:
+            payload = json.loads(_text(result))
+        except TypeError, ValueError:
+            return None
     return payload if isinstance(payload, dict) else None
 
 
