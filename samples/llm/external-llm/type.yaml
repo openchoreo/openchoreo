@@ -18,6 +18,7 @@ spec:
       properties:
         baseURL:
           type: string
+          minLength: 1
           default: https://api.openai.com/v1
           description: >-
             Base URL of the OpenAI-compatible API, including the version path.
@@ -25,6 +26,7 @@ spec:
             every environment.
         model:
           type: string
+          minLength: 1
           description: >-
             Model name to send in each request, as the provider names it (for
             OpenAI, an ID from GET /v1/models). The same in every environment.
@@ -37,12 +39,14 @@ spec:
       properties:
         apiKeySecretKey:
           type: string
+          minLength: 1
           description: >-
             Key in the platform secret store (the data plane's
             ClusterSecretStore) that holds the API key. Use a different key
             per environment to keep development and production keys apart.
         apiKeySecretProperty:
           type: string
+          minLength: 1
           default: value
           description: >-
             Property of that secret that holds the API key. The default
