@@ -1672,7 +1672,8 @@ func extractFirstPathValue(obj *unstructured.Unstructured) string {
 // resolveGatewayEndpointByVisibility returns the GatewayEndpointSpec for the ingress gateway
 // based on endpoint visibility. External visibility maps to the external gateway endpoint;
 // all other visibilities (internal, namespace, project) map to the internal gateway endpoint.
-// Environment-level gateway configuration takes precedence over dataplane-level configuration.
+// Environment-level gateway configuration takes precedence over dataplane-level configuration,
+// per endpoint, the same way the rendering context merges them (mergeGatewayNetworkData).
 // Returns nil if no gateway endpoint is configured for the given visibility.
 func resolveGatewayEndpointByVisibility(
 	visibility openchoreov1alpha1.EndpointVisibility,
@@ -1683,22 +1684,25 @@ func resolveGatewayEndpointByVisibility(
 		return nil
 	}
 
-	// Use environment-level gateway config if present, otherwise fall back to dataplane.
-	spec := dp.Spec.Gateway
-	if env != nil && env.Spec.Gateway.Ingress != nil {
-		spec = env.Spec.Gateway
-	}
-
-	// If no ingress configured, we can't resolve an endpoint as we don't support egress gateways.
+	// Only ingress endpoints are resolved as we don't support egress gateways.
 	// TODO: (lahirude@wso2.com) Add support for egress gateway endpoints and update this logic accordingly.
-	if spec.Ingress == nil {
-		return nil
+	pick := func(ingress *openchoreov1alpha1.GatewayNetworkSpec) *openchoreov1alpha1.GatewayEndpointSpec {
+		if ingress == nil {
+			return nil
+		}
+		if visibility == openchoreov1alpha1.EndpointVisibilityExternal {
+			return ingress.External
+		}
+		return ingress.Internal
 	}
 
-	if visibility == openchoreov1alpha1.EndpointVisibilityExternal {
-		return spec.Ingress.External
+	// Use the environment-level endpoint if present, otherwise fall back to the dataplane one.
+	if env != nil {
+		if endpoint := pick(env.Spec.Gateway.Ingress); endpoint != nil {
+			return endpoint
+		}
 	}
-	return spec.Ingress.Internal
+	return pick(dp.Spec.Gateway.Ingress)
 }
 
 // getDefaultNotificationChannelName returns the name of the environment's default
