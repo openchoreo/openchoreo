@@ -579,7 +579,7 @@ func TestForwardReportsNonExpiryFailure(t *testing.T) {
 // A composed connection URL must be re-pointed at the tunnel, so an app that reads
 // only the URL works from the developer's machine.
 func TestRewriteAddrsComposedValues(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", listenHost, "55445")}
+	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", loopbackHost, "55445")}
 	env := map[string]string{
 		"URLOUT_URL": "redis://:urlonlycase@cache.ns.svc.cluster.local:6379",
 		"CONNSTR":    "cache.ns.svc.cluster.local:6379,password=pw",
@@ -606,7 +606,7 @@ func TestRewriteAddrsComposedValues(t *testing.T) {
 // Only the full host:port pair is replaced. A value naming the host with a different
 // port stays as resolved and is reported, rather than being silently rewritten.
 func TestRewriteAddrsLeavesOtherPortsAlone(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", listenHost, "60001")}
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", loopbackHost, "60001")}
 	env := map[string]string{"ADMIN": "http://pg.ns.svc.cluster.local:8080/admin"}
 	var out bytes.Buffer
 	got := rewriteAddrs(env, swaps, "tc-pg", &out)
@@ -622,7 +622,7 @@ func TestRewriteAddrsLeavesOtherPortsAlone(t *testing.T) {
 // A bare host must never be rewritten -- doing so would break TLS verification for a
 // value that is a server name rather than a dial target.
 func TestRewriteAddrsNeverRewritesBareHost(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", listenHost, "60001")}
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", loopbackHost, "60001")}
 	env := map[string]string{"SSL_SERVERNAME": "pg.ns.svc.cluster.local"}
 	var out bytes.Buffer
 	got := rewriteAddrs(env, swaps, "tc-pg", &out)
@@ -636,7 +636,7 @@ func TestRewriteAddrsNeverRewritesBareHost(t *testing.T) {
 // substituted on its own. This is the shape a resource type takes when its only output
 // is a driver connection string: there are no discrete host and port outputs to name.
 func TestRewriteAddrsSplitHostAndPort(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", listenHost, "64168")}
+	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", loopbackHost, "64168")}
 	env := map[string]string{
 		"CONNSTR": "host=cache.ns.svc.cluster.local,port=6379,password=mys3cret",
 	}
@@ -657,8 +657,8 @@ func TestRewriteAddrsSplitHostAndPort(t *testing.T) {
 // second and its port is left pointing into the cluster.
 func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 	swaps := []addrSwap{
-		newAddrSwap("nats.ns.svc.cluster.local:4222", listenHost, "64168"),
-		newAddrSwap("nats.ns.svc.cluster.local:8222", listenHost, "64169"),
+		newAddrSwap("nats.ns.svc.cluster.local:4222", loopbackHost, "64168"),
+		newAddrSwap("nats.ns.svc.cluster.local:8222", loopbackHost, "64169"),
 	}
 	env := map[string]string{
 		"CONNSTR": "host=nats.ns.svc.cluster.local,port=4222,monitor=8222",
@@ -671,10 +671,48 @@ func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 	}
 }
 
+// An IPv6 host substituted on its own is bracketed in a URI authority, which requires
+// it, and left bare in a keyword value or query parameter, which take no brackets.
+func TestRewriteAddrsSplitBracketsIPv6Host(t *testing.T) {
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc:5432", "::1", "64168")}
+	env := map[string]string{
+		"URI":          "postgresql://pg.ns.svc/doclet?port=5432",
+		"USERINFO":     "postgresql://app@pg.ns.svc/doclet?port=5432",
+		"URI_LIST":     "postgresql://other.ns.svc,pg.ns.svc/doclet?port=5432",
+		"QUERY_HOST":   "postgresql:///doclet?application_name=//&host=pg.ns.svc&port=5432",
+		"QUERY_URL":    "postgresql:///doclet?fallback=http://x&host=pg.ns.svc&port=5432",
+		"KEYWORD":      "host=pg.ns.svc port=5432 dbname=doclet",
+		"KEYWORD_LIST": "host=other.ns.svc,pg.ns.svc port=5432",
+	}
+	got := rewriteAddrs(env, swaps, "tc-pg", io.Discard)
+
+	want := map[string]string{
+		"URI":          "postgresql://[::1]/doclet?port=64168",
+		"USERINFO":     "postgresql://app@[::1]/doclet?port=64168",
+		"URI_LIST":     "postgresql://other.ns.svc,[::1]/doclet?port=64168",
+		"QUERY_HOST":   "postgresql:///doclet?application_name=//&host=::1&port=64168",
+		"QUERY_URL":    "postgresql:///doclet?fallback=http://x&host=::1&port=64168",
+		"KEYWORD":      "host=::1 port=64168 dbname=doclet",
+		"KEYWORD_LIST": "host=other.ns.svc,::1 port=64168",
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s = %q, want %q", k, got[k], w)
+		}
+	}
+
+	// An in-cluster IPv6 host already sits in brackets, which it keeps.
+	swaps = []addrSwap{newAddrSwap("[fd00::5]:5432", "::1", "64168")}
+	got = rewriteAddrs(map[string]string{"URI": "postgresql://[fd00::5]/doclet?port=5432"}, swaps, "tc-pg", io.Discard)
+	if want := "postgresql://[::1]/doclet?port=64168"; got["URI"] != want {
+		t.Errorf("URI = %q, want %q", got["URI"], want)
+	}
+}
+
 // The split path needs the port as a standalone token. A digit run that merely contains
 // it, or a hostname that ends in it, is not this endpoint's port.
 func TestRewriteAddrsSplitRequiresDelimitedPort(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", listenHost, "64168")}
+	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", loopbackHost, "64168")}
 	env := map[string]string{
 		"LONGER": "host=cache.ns.svc.cluster.local,port=63790",
 		"SUFFIX": "host=cache.ns.svc.cluster.local,peer=cache6379.ns",
@@ -695,7 +733,7 @@ func TestRewriteAddrsSplitRequiresDelimitedPort(t *testing.T) {
 // A value carrying the fused pair must not also take the split path: the host may
 // appear a second time as a server name, which a bare-host rewrite would corrupt.
 func TestRewriteAddrsFusedPairSuppressesSplit(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", listenHost, "60001")}
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", loopbackHost, "60001")}
 	env := map[string]string{
 		"DSN": "postgres://pg.ns.svc.cluster.local:5432/db?sslmode=verify-full&host=pg.ns.svc.cluster.local",
 	}
@@ -790,11 +828,11 @@ func TestConnectEndToEndEndpointDependency(t *testing.T) {
 	if gotKey != "ep/finance/ledger-svc/http" {
 		t.Errorf("tunnel opened for %q, want ep/finance/ledger-svc/http", gotKey)
 	}
-	if gotEnv["LEDGER_HOST"] != listenHost {
-		t.Errorf("LEDGER_HOST = %q, want %s", gotEnv["LEDGER_HOST"], listenHost)
+	if gotEnv["LEDGER_HOST"] != loopbackHost {
+		t.Errorf("LEDGER_HOST = %q, want %s", gotEnv["LEDGER_HOST"], loopbackHost)
 	}
 	// The composed address must carry the local port and the provider's base path.
-	want := httpEndpointName + "://" + net.JoinHostPort(listenHost, gotEnv["LEDGER_PORT"]) + "/api"
+	want := httpEndpointName + "://" + net.JoinHostPort(loopbackHost, gotEnv["LEDGER_PORT"]) + "/api"
 	if gotEnv["LEDGER_URL"] != want {
 		t.Errorf("LEDGER_URL = %q, want %q", gotEnv["LEDGER_URL"], want)
 	}
@@ -931,9 +969,9 @@ func TestFetchBindingsNeverPrintsTheValue(t *testing.T) {
 // in-cluster port; substituting into that would silently undo the first rewrite.
 func TestRewriteAddrsSkipsPortThatIsAnotherEndpointsLocalPort(t *testing.T) {
 	swaps := []addrSwap{
-		newAddrSwap("pg.ns.svc:5432", listenHost, "40001"),
+		newAddrSwap("pg.ns.svc:5432", loopbackHost, "40001"),
 		// This endpoint's in-cluster port is the first endpoint's local port.
-		newAddrSwap("pg.ns.svc:40001", listenHost, "50002"),
+		newAddrSwap("pg.ns.svc:40001", loopbackHost, "50002"),
 	}
 	env := map[string]string{"DSN": "host=pg.ns.svc,port=5432,fallbackPort=40001"}
 	var buf bytes.Buffer
@@ -943,7 +981,7 @@ func TestRewriteAddrsSkipsPortThatIsAnotherEndpointsLocalPort(t *testing.T) {
 	if !strings.Contains(got["DSN"], "port=40001") {
 		t.Errorf("first rewrite was clobbered: %q", got["DSN"])
 	}
-	if !strings.Contains(got["DSN"], listenHost) {
+	if !strings.Contains(got["DSN"], loopbackHost) {
 		t.Errorf("host was not re-pointed: %q", got["DSN"])
 	}
 	if strings.Contains(got["DSN"], "port=50002") {
@@ -999,7 +1037,7 @@ func TestFetchBindingsRepointsTunneledAddressInFetchedValue(t *testing.T) {
 	t.Cleanup(store.cleanup)
 
 	localAddrs := map[string][]addrSwap{
-		"local-dev-postgres": {newAddrSwap(remote, listenHost, "40001")},
+		"local-dev-postgres": {newAddrSwap(remote, loopbackHost, "40001")},
 	}
 	overrides := map[string]string{}
 	var buf bytes.Buffer
@@ -1010,7 +1048,7 @@ func TestFetchBindingsRepointsTunneledAddressInFetchedValue(t *testing.T) {
 	if strings.Contains(got, remote) {
 		t.Errorf("fetched URL still points into the cluster: %q", got)
 	}
-	if !strings.Contains(got, listenHost+":40001") {
+	if !strings.Contains(got, loopbackHost+":40001") {
 		t.Errorf("fetched URL was not re-pointed at the tunnel: %q", got)
 	}
 	// The credential inside the URL must survive the rewrite untouched.

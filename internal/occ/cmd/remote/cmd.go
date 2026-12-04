@@ -35,6 +35,7 @@ func NewRemoteCmd() *cobra.Command {
 		envFile       string
 		format        string
 		advertiseHost string
+		bind          string
 	)
 
 	cmd := &cobra.Command{
@@ -62,7 +63,9 @@ func NewRemoteCmd() *cobra.Command {
 			"--print-env --format json or dotenv prints them on stdout with progress on stderr. " +
 			"The JSON also lists each tunnel with the env vars that point at it. Use " +
 			"--advertise-host when the app reaches this machine under another name, such as " +
-			"host.docker.internal from a container.\n\n" +
+			"host.docker.internal from a container, and --bind to listen on an address other " +
+			"than 127.0.0.1, such as the Docker bridge on Linux. A specific --bind address is " +
+			"also the host the bindings name.\n\n" +
 			"Values a dependency publishes through a Secret or ConfigMap are read in the data " +
 			"plane and returned over the tunnel, so they never pass through the control plane. " +
 			"They are placed in the subshell's environment and any --env-file (or, for file " +
@@ -78,6 +81,7 @@ func NewRemoteCmd() *cobra.Command {
 			"  occ remote comp1/workload.yaml --env development -- npm run dev\n" +
 			"  occ remote comp1/workload.yaml --env development --env-file .env.local -- npm run dev\n" +
 			"  occ remote comp1/workload.yaml --env development --advertise-host host.docker.internal --env-file .env.containers\n" +
+			"  occ remote comp1/workload.yaml --env development --bind 172.17.0.1 --env-file .env.containers\n" +
 			"  occ remote comp1/workload.yaml --env development --print-env --format json",
 		Args: func(cmd *cobra.Command, args []string) error {
 			_, _, err := sessionArgs(args, cmd.ArgsLenAtDash())
@@ -94,6 +98,11 @@ func NewRemoteCmd() *cobra.Command {
 			}
 			if err := validateOutputFlags(format, printEnv, envFile, advertiseHost); err != nil {
 				return err
+			}
+			if bind != "" {
+				if err := validateBind(bind); err != nil {
+					return err
+				}
 			}
 			// --dry-run reads local files only.
 			if dryRun {
@@ -140,6 +149,7 @@ func NewRemoteCmd() *cobra.Command {
 				EnvFile:        envFile,
 				Format:         format,
 				AdvertiseHost:  advertiseHost,
+				Bind:           bind,
 				EnvOut:         cmd.OutOrStdout(),
 			}, progress)
 			// The command already reported its own failure; occ only passes its code on.
@@ -166,8 +176,8 @@ func NewRemoteCmd() *cobra.Command {
 		"Override the local host:port for a cross-linked dependency's provider component "+
 			"(component=host:port, or component@line=host:port for a release line), e.g. --local "+
 			"comp2=127.0.0.1:9091. Repeatable. Defaults to "+
-			"127.0.0.1:<the provider's declared endpoint port> when not given, with "+
-			"--advertise-host in place of 127.0.0.1 when set.")
+			"127.0.0.1:<the provider's declared endpoint port> when not given, with the "+
+			"advertised host in place of 127.0.0.1 (see --advertise-host and --bind).")
 	cmd.Flags().StringVar(&envFile, "env-file", "", "Write the bindings to this file once the "+
 		"tunnels are up, and remove it when the session ends. It holds fetched secret values "+
 		"unless --no-secrets is set, and stays behind if occ is killed or crashes, for you to "+
@@ -175,9 +185,13 @@ func NewRemoteCmd() *cobra.Command {
 	cmd.Flags().StringVar(&format, "format", "", "Format of --print-env and --env-file: "+
 		"json or dotenv. With --print-env, the bindings go to stdout and progress to stderr. "+
 		"Defaults to text for --print-env and dotenv for --env-file")
-	cmd.Flags().StringVar(&advertiseHost, "advertise-host", "", "Host the bindings point at "+
-		"instead of 127.0.0.1, such as host.docker.internal for an app in a container. The "+
-		"tunnels still listen on 127.0.0.1")
+	cmd.Flags().StringVar(&advertiseHost, "advertise-host", "", "Host the bindings point at, "+
+		"such as host.docker.internal for an app in a container. Defaults to 127.0.0.1, or to "+
+		"a specific --bind address. It does not change where the tunnels listen")
+	cmd.Flags().StringVar(&bind, "bind", "", "IP address the tunnels listen on instead of "+
+		"127.0.0.1, such as 172.17.0.1 for containers on Linux or 0.0.0.0 for every interface. "+
+		"A specific address is also the host the bindings point at unless --advertise-host is "+
+		"set. Anything that can reach a non-loopback address can use the tunnels with your access")
 	// --no-secrets fetches nothing, so there is nothing for --show-secrets to print.
 	cmd.MarkFlagsMutuallyExclusive("show-secrets", "no-secrets")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "print-env")
