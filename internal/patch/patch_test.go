@@ -205,6 +205,86 @@ spec:
 `,
 		},
 		{
+			name: "add before every element matched by a filter",
+			initial: `
+a:
+  - k: x
+  - k: other
+  - k: x
+`,
+			operations: []JSONPatchOperation{
+				{
+					Op:    "add",
+					Path:  "/a[?(@.k=='x')]",
+					Value: map[string]any{"k": "NEW"},
+				},
+			},
+			want: `
+a:
+  - k: NEW
+  - k: x
+  - k: other
+  - k: NEW
+  - k: x
+`,
+		},
+		{
+			name: "add before every element with a wildcard",
+			initial: `
+items:
+  - one
+  - two
+`,
+			operations: []JSONPatchOperation{
+				{
+					Op:    "add",
+					Path:  "/items/[*]",
+					Value: "PREFIX",
+				},
+			},
+			want: `
+items:
+  - PREFIX
+  - one
+  - PREFIX
+  - two
+`,
+		},
+		{
+			name: "add before matched elements in nested arrays",
+			initial: `
+spec:
+  containers:
+    - name: app
+      env:
+        - name: X
+        - name: KEEP
+    - name: sidecar
+      env:
+        - name: X
+`,
+			operations: []JSONPatchOperation{
+				{
+					Op:    "add",
+					Path:  "/spec/containers/[*]/env[?(@.name=='X')]",
+					Value: map[string]any{"name": "BEFORE"},
+				},
+			},
+			want: `
+spec:
+  containers:
+    - name: app
+      env:
+        - name: BEFORE
+        - name: X
+        - name: KEEP
+    - name: sidecar
+      env:
+        - name: BEFORE
+        - name: X
+`,
+		},
+		{
 			name: "mergeShallow annotations without clobbering existing",
 			initial: `
 spec:
