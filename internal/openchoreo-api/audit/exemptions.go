@@ -59,6 +59,8 @@ var RESTExemptions = map[string]string{
 	"GetEndpointReleaseBinding":                   reasonRead,
 	"GetEndpointType":                             reasonRead,
 	"GetEndpointTypeSchema":                       reasonRead,
+	"GetEndpointReleaseBindingK8sResourceEvents":  reasonRead,
+	"GetEndpointReleaseBindingK8sResourceTree":    reasonRead,
 	"GetEnvironment":                              reasonRead,
 	"GetHealth":                                   reasonRead,
 	"GetMetadata":                                 reasonRead,
