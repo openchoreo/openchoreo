@@ -81,8 +81,6 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
-          # Picks up a rotated key within an hour. Workloads read it as an
-          # env var at pod start, so restart them after a rotation.
           refreshInterval: 1h
           secretStoreRef:
             name: ${dataplane.secretStore}
