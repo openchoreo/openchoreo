@@ -3189,7 +3189,7 @@ paths:
     post:
       operationId: evaluates
       summary: Evaluate authorization
-      description: Evaluates one or more authorization requests in a single call.
+      description: Evaluates one or more authorization requests for the authenticated caller in a single call.
       tags: [Authorization]
       requestBody:
         required: true
@@ -13953,7 +13953,10 @@ components:
         subject_context:
           allOf:
             - $ref: '#/components/schemas/SubjectContext'
-          description: Subject to evaluate. Optional; defaults to the authenticated caller when omitted.
+          deprecated: true
+          description: >-
+            Deprecated: requests are evaluated against the authenticated caller. This field is ignored
+            unless the server sets security.authorization.allow_evaluate_subject_override.
         resource:
           $ref: '#/components/schemas/Resource'
         action:

@@ -2722,7 +2722,8 @@ type EvaluateRequest struct {
 	// Resource Resource for authorization evaluation
 	Resource Resource `json:"resource"`
 
-	// SubjectContext Subject to evaluate. Optional; defaults to the authenticated caller when omitted.
+	// SubjectContext Deprecated: requests are evaluated against the authenticated caller. This field is ignored unless the server sets security.authorization.allow_evaluate_subject_override.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SubjectContext *SubjectContext `json:"subject_context,omitempty"`
 }
 

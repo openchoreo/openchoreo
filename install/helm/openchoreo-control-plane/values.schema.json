@@ -4059,6 +4059,12 @@
                   "additionalProperties": false,
                   "description": "Authorization settings. Policies are loaded from ClusterAuthzRole, AuthzRole, ClusterAuthzRoleBinding, and AuthzRoleBinding CRDs.",
                   "properties": {
+                    "allow_evaluate_subject_override": {
+                      "default": false,
+                      "description": "Honor the deprecated subject_context field on authorization evaluate requests, letting any authenticated caller evaluate policies for an arbitrary subject. When false, every request is evaluated against the authenticated caller. Enable only for integrations that still rely on evaluating another subject.",
+                      "title": "allow_evaluate_subject_override",
+                      "type": "boolean"
+                    },
                     "bootstrap": {
                       "additionalProperties": false,
                       "description": "Default authorization roles and bindings, upserted via a post-install/upgrade hook on every install and upgrade. Hand-edits made directly against these objects in the cluster do not survive the next upgrade; customize here instead.",

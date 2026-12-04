@@ -12,7 +12,6 @@ import (
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
 	"github.com/openchoreo/openchoreo/pkg/mcp/tools"
 )
 
@@ -253,8 +252,6 @@ func (h *MCPHandler) DeleteClusterAuthzRoleBinding(ctx context.Context, bindingN
 // ---------------------------------------------------------------------------
 
 func (h *MCPHandler) EvaluateAuthz(ctx context.Context, requests []gen.EvaluateRequest) (any, error) {
-	callerSubject, _ := auth.GetSubjectContextFromContext(ctx)
-
 	internal := make([]authzcore.EvaluateRequest, len(requests))
 	for i, r := range requests {
 		var authzCtx authzcore.Context
@@ -265,7 +262,7 @@ func (h *MCPHandler) EvaluateAuthz(ctx context.Context, requests []gen.EvaluateR
 			}
 			authzCtx = converted
 		}
-		subject := resolveEvaluateSubject(r.SubjectContext, callerSubject)
+		subject := requestedEvaluateSubject(r.SubjectContext)
 		internal[i] = authzcore.EvaluateRequest{
 			Action: r.Action,
 			Resource: authzcore.Resource{
@@ -465,22 +462,17 @@ func clusterAuthzRoleBindingDetail(b *openchoreov1alpha1.ClusterAuthzRoleBinding
 // Helpers — diagnostics
 // ---------------------------------------------------------------------------
 
-// resolveEvaluateSubject returns the subject context to evaluate against. When
-// the request omits a subject it defaults to the caller — the "can I do X?"
-// case is overwhelmingly the common one for agents. An explicit subject
-// overrides the caller; when neither is present the subject stays empty (deny).
-func resolveEvaluateSubject(genSubject *gen.SubjectContext, caller *auth.SubjectContext) *authzcore.SubjectContext {
-	if genSubject != nil {
-		return &authzcore.SubjectContext{
-			Type:              string(genSubject.Type),
-			EntitlementClaim:  genSubject.EntitlementClaim,
-			EntitlementValues: genSubject.EntitlementValues,
-		}
+// requestedEvaluateSubject converts the optional subject_context of an evaluate
+// request item. The authz service decides whether it is honored.
+func requestedEvaluateSubject(genSubject *gen.SubjectContext) *authzcore.SubjectContext {
+	if genSubject == nil {
+		return nil
 	}
-	if caller == nil {
-		return &authzcore.SubjectContext{}
+	return &authzcore.SubjectContext{
+		Type:              string(genSubject.Type),
+		EntitlementClaim:  genSubject.EntitlementClaim,
+		EntitlementValues: genSubject.EntitlementValues,
 	}
-	return authzcore.GetAuthzSubjectContext(caller)
 }
 
 func derefString(s *string) string {
