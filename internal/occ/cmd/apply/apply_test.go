@@ -977,7 +977,7 @@ metadata:
 	assert.False(t, putCalled, "PUT should not be called in dry-run mode")
 }
 
-func TestApply_DryRun_CreateOnly_Error(t *testing.T) {
+func TestApply_DryRun_CreateOnly_Warning(t *testing.T) {
 	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == http.MethodGet {
 			return testutil.JSONResp(http.StatusOK, map[string]any{
@@ -996,14 +996,13 @@ metadata:
 `), 0600))
 
 	out := testutil.CaptureStdout(t, func() {
-		err := Apply(cl, Params{FilePath: yamlFile, DryRun: true})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "dry run completed with 1 error(s)")
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile, DryRun: true}))
 	})
-	assert.Contains(t, out, "resource already exists and cannot be updated (create-only resource)")
+	assert.Contains(t, out, "Warning: projectrelease/p1: resource already exists and cannot be updated (create-only resource)")
+	assert.Contains(t, out, "Dry run: 0 resource(s) would be applied from 1 file(s) with 1 warning(s)")
 }
 
-func TestApply_CreateOnly_Error(t *testing.T) {
+func TestApply_CreateOnly_Warning(t *testing.T) {
 	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == http.MethodGet {
 			return testutil.JSONResp(http.StatusOK, map[string]any{
@@ -1022,11 +1021,10 @@ metadata:
 `), 0600))
 
 	out := testutil.CaptureStdout(t, func() {
-		err := Apply(cl, Params{FilePath: yamlFile})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "apply completed with 1 error(s)")
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
 	})
-	assert.Contains(t, out, "resource already exists and cannot be updated (create-only resource)")
+	assert.Contains(t, out, "Warning: projectrelease/p1: resource already exists and cannot be updated (create-only resource)")
+	assert.Contains(t, out, "Applied 0 resource(s) from 1 file(s) with 1 warning(s)")
 }
 
 func TestApply_Stdin_DryRun(t *testing.T) {
