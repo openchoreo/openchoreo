@@ -86,3 +86,4 @@ Resource types that give workloads access to a language model through an OpenAI-
 
 **Available Samples:**
 - **[Self-hosted Model on CPU (Ollama)](./llm/ollama-cpu/)** - Serve a small language model inside the data plane without a GPU
+- **[Existing Model Endpoint (OpenAI-compatible)](./llm/external-llm/)** - Connect workloads to OpenAI or another OpenAI-compatible API, with the API key kept in the data plane
