@@ -155,10 +155,6 @@ spec:
     apiKeySecretKey: openai-api-key-production
 ```
 
-## Rotate the key
-
-Store the new key under the same secret store key. The ExternalSecret picks it up within an hour. Workloads read the key when their pods start, so restart them after it has synced.
-
 ## Limitations
 
 - **Ready only means the key synced.** Nothing calls the provider, so a wrong `baseURL`, an unknown `model`, or a revoked key only shows up on the first request.
