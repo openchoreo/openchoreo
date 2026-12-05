@@ -267,6 +267,45 @@ func resourcePath(resource Resource, owner resourceOwner) (string, error) {
 	return strings.Join(parts, "/"), nil
 }
 
+func multiRepoPath(monoPath string) (string, error) {
+	parts := strings.Split(monoPath, "/")
+	if parts[0] == "platform-shared" {
+		return path.Join("platform", monoPath), nil
+	}
+	if parts[0] != "namespaces" || len(parts) < 3 {
+		return "", fmt.Errorf("cannot map export path %q to multi-repository layout", monoPath)
+	}
+	if len(parts) == 3 && parts[2] == "namespace.yaml" ||
+		len(parts) >= 4 && parts[2] == "platform" {
+		return path.Join("platform", monoPath), nil
+	}
+	return path.Join("applications", monoPath), nil
+}
+
+func multiRepoFiles(files []SerializedFile) ([]SerializedFile, error) {
+	result := make([]SerializedFile, len(files))
+	for i, file := range files {
+		mapped, err := multiRepoPath(file.Path)
+		if err != nil {
+			return nil, err
+		}
+		result[i] = SerializedFile{Path: mapped, Data: file.Data}
+	}
+	return result, nil
+}
+
+func multiRepoPaths(paths map[string]struct{}) (map[string]struct{}, error) {
+	result := make(map[string]struct{}, len(paths))
+	for name := range paths {
+		mapped, err := multiRepoPath(name)
+		if err != nil {
+			return nil, err
+		}
+		result[mapped] = struct{}{}
+	}
+	return result, nil
+}
+
 // portablePathPart escapes Windows device names with ~ and doubles literal ~ characters.
 func portablePathPart(value string) string {
 	encoded := strings.ReplaceAll(value, "~", "~~")
@@ -531,7 +570,7 @@ func planFileChanges(ctx context.Context, root *os.Root, files []SerializedFile,
 
 func findManagedFiles(ctx context.Context, root *os.Root, preservedPaths map[string]struct{}) (map[string]*fileSnapshot, error) {
 	managed := make(map[string]*fileSnapshot)
-	for _, prefix := range []string{"platform-shared", "namespaces"} {
+	for _, prefix := range []string{"platform-shared", "namespaces", "platform", "applications"} {
 		err := fs.WalkDir(root.FS(), prefix, func(name string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				if name == prefix && errors.Is(walkErr, os.ErrNotExist) {
@@ -603,7 +642,14 @@ func isManagedManifest(name string, data []byte) bool {
 	}
 	resource := Resource{Kind: identity.Kind, Name: identity.Metadata.Name, Namespace: identity.Metadata.Namespace}
 	expected, err := resourcePath(resource, identity.Spec.Owner)
-	return err == nil && expected == name
+	if err != nil {
+		return false
+	}
+	if expected == name {
+		return true
+	}
+	multiPath, err := multiRepoPath(expected)
+	return err == nil && multiPath == name
 }
 
 func checkDestination(root *os.Root, name string, managed map[string]*fileSnapshot) error {
