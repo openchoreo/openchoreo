@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/stretchr/testify/assert"
 	"pgregory.net/rapid"
 
 	apisvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/bindingrevision"
@@ -66,8 +67,7 @@ func FuzzParseRevisionName(f *testing.F) {
 }
 
 // literal promises a change message "cannot move the cursor, recolour or
-// rewrite the terminal". Check no control rune survives except \n and \t, and
-// report invisible bidi/format characters that still pass through.
+// rewrite the terminal". Check no control rune survives except \n and \t.
 func FuzzLiteral(f *testing.F) {
 	f.Add("ok")
 	f.Add("\x1b[31mred\x1b[0m")
@@ -83,15 +83,16 @@ func FuzzLiteral(f *testing.F) {
 	})
 }
 
-func TestLiteralBidiAndFormatCharacters(t *testing.T) {
+// literal must also escape invisible format characters (unicode.Cf): bidi
+// overrides and isolates reorder the rest of the line in the terminal
+// (Trojan Source), and zero-width characters hide text.
+func TestLiteralEscapesFormatCharacters(t *testing.T) {
 	for _, r := range []rune{'\u202e', '\u2066', '\u2067', '\u2068', '\u2069', '\u200b', '\u061c'} {
 		out := literal("a" + string(r) + "b")
-		if strings.ContainsRune(out, r) {
-			t.Logf("FINDING: literal keeps invisible format character %U (unicode.Cf), which can reorder or hide text in the terminal", r)
-		}
+		assert.NotContains(t, out, string(r), "literal keeps format character %U", r)
 	}
 	if out := literal("ok\nRolled back to r1 (fake line)"); strings.Contains(out, "\n") {
-		t.Logf("NOTE: literal keeps newlines, so a message can add lines that look like occ output outside table view")
+		t.Logf("NOTE: literal keeps newlines, so a message can add lines that look like occ output")
 	}
 }
 
