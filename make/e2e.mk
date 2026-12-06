@@ -38,6 +38,8 @@ E2E_SETTLE_STABLE_HITS   ?= 3
 E2E_HELM_RETRY_ATTEMPTS  ?= 3
 # Probes for the API-server gate after cluster create, see e2e_wait_nodes_ready.
 E2E_NODE_READY_ATTEMPTS  ?= 30
+# Lookups, 3 seconds apart, until the CoreDNS rewrite answers, see e2e_wait_coredns_rewrite.
+E2E_COREDNS_REWRITE_ATTEMPTS ?= 40
 # Lines of pod log kept per container by the diagnostics targets. A UI leg runs
 # for ~an hour, so a small tail captures only the last few seconds of it.
 E2E_DIAGNOSTICS_LOG_TAIL ?= 20000
@@ -363,6 +365,33 @@ define e2e_wait_nodes_ready
 	kubectl $(1) wait --for=condition=Ready nodes --all --timeout=120s
 endef
 
+# Restarts CoreDNS so a just-applied coredns-custom ConfigMap is loaded now,
+# not after the ConfigMap volume sync (~100s), then waits until CoreDNS answers
+# the rewritten name with host.k3d.internal's address. Queried from the k3s node
+# with its busybox nslookup, so no extra image is pulled. On timeout it prints
+# the CoreDNS config and logs and fails, so a broken rewrite shows up here, not
+# minutes later as a component that cannot reach *.e2e-*.local.
+# Usage: $(call e2e_wait_coredns_rewrite,<kubectl command>,<k3d server node>,<rewritten name>)
+define e2e_wait_coredns_rewrite
+	$(1) -n kube-system rollout restart deployment/coredns
+	$(1) -n kube-system rollout status deployment/coredns --timeout=120s
+	@dns=$$($(1) -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'); \
+	lookup() { docker exec $(2) nslookup "$$1" "$$dns" 2>/dev/null \
+		| awk '/^Name:/ {found=1} found && /^Address/ {print $$NF; exit}' || true; }; \
+	for i in $$(seq 1 $(E2E_COREDNS_REWRITE_ATTEMPTS)); do \
+		host_ip=$$(lookup host.k3d.internal); got=$$(lookup $(3)); \
+		if [ -n "$$host_ip" ] && [ "$$got" = "$$host_ip" ]; then \
+			echo "CoreDNS resolves $(3) to host.k3d.internal ($$host_ip)"; exit 0; \
+		fi; \
+		sleep 3; \
+	done; \
+	echo "CoreDNS does not resolve $(3) to host.k3d.internal (host.k3d.internal='$$host_ip', $(3)='$$got')"; \
+	echo "--- coredns ConfigMap"; $(1) -n kube-system get configmap coredns -o yaml || true; \
+	echo "--- coredns-custom ConfigMap"; $(1) -n kube-system get configmap coredns-custom -o yaml || true; \
+	echo "--- coredns logs"; $(1) -n kube-system logs deployment/coredns --tail=50 || true; \
+	exit 1
+endef
+
 # Retries a full helm command up to E2E_HELM_RETRY_ATTEMPTS times, since a
 # just-created k3s API server can transiently drop connections.
 # Usage: $(call e2e_helm_retry,<full helm command>)
@@ -465,6 +494,7 @@ e2e.setup-cluster: ## Create k3d cluster
 	$(call e2e_wait_nodes_ready,--context $(E2E_KUBECONTEXT),cluster)
 	@$(call log_info, Applying CoreDNS rewrite for e2e domains)
 	$(E2E_KUBECTL) apply -f $(E2E_K3D_DIR)/coredns-custom.yaml
+	$(call e2e_wait_coredns_rewrite,$(E2E_KUBECTL),k3d-$(E2E_CLUSTER_NAME)-server-0,thunder.e2e-cp.local)
 	@$(call log_success, k3d cluster '$(E2E_CLUSTER_NAME)' created)
 
 .PHONY: e2e.setup-prerequisites
@@ -802,6 +832,11 @@ e2e.diagnostics: ## Collect logs, events, and resource dumps from all namespaces
 			$(E2E_KUBECTL) logs $$pod -n $$ns --all-containers --tail=$(E2E_DIAGNOSTICS_LOG_TAIL) > $(E2E_DIAGNOSTICS_DIR)/logs-$$ns-$$pod.txt 2>&1 || true; \
 		done; \
 	done
+	@# kube-system holds CoreDNS, whose rewrite every *.e2e-*.local name depends on.
+	@$(E2E_KUBECTL) get pods -n kube-system -o wide > $(E2E_DIAGNOSTICS_DIR)/pods-kube-system.txt 2>&1 || true
+	@$(E2E_KUBECTL) get events -n kube-system --sort-by=.lastTimestamp > $(E2E_DIAGNOSTICS_DIR)/events-kube-system.txt 2>&1 || true
+	@$(E2E_KUBECTL) logs -n kube-system deployment/coredns --tail=$(E2E_DIAGNOSTICS_LOG_TAIL) > $(E2E_DIAGNOSTICS_DIR)/logs-kube-system-coredns.txt 2>&1 || true
+	@$(E2E_KUBECTL) get configmap coredns coredns-custom -n kube-system -o yaml > $(E2E_DIAGNOSTICS_DIR)/coredns-configmaps.yaml 2>&1 || true
 	@$(E2E_KUBECTL) get clusterdataplane,workflowplane,observabilityplane -n default -o yaml > $(E2E_DIAGNOSTICS_DIR)/plane-resources.yaml 2>&1 || true
 	@$(E2E_KUBECTL) get component,componentrelease,releasebinding,renderedrelease -A -o yaml > $(E2E_DIAGNOSTICS_DIR)/release-chain.yaml 2>&1 || true
 	@$(call log_success, Diagnostics collected to $(E2E_DIAGNOSTICS_DIR))
