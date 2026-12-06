@@ -113,12 +113,12 @@ func Middleware(baseLogger *slog.Logger) func(http.Handler) http.Handler {
 				slog.String("request_id", requestID),
 			)
 
-			ctx := WithLogger(r.Context(), reqLogger)
+			ctx := withSubjectHolder(WithLogger(r.Context(), reqLogger))
 			next.ServeHTTP(rw, r.WithContext(ctx))
 
 			// Log access log with additional fields after request completes
 			duration := time.Since(start)
-			baseLogger.Info("ACCESS-LOG",
+			attrs := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
 				slog.String("remote_addr", r.RemoteAddr),
@@ -127,7 +127,15 @@ func Middleware(baseLogger *slog.Logger) func(http.Handler) http.Handler {
 				slog.Int("status", rw.statusCode),
 				slog.Int("bytes", rw.bytes),
 				slog.Duration("duration", duration),
-			)
+			}
+			if s := subjectFrom(ctx); s != nil && s.id != "" {
+				attrs = append(attrs,
+					slog.String("actor_subject", s.id),
+					slog.String("actor_issuer", s.issuer),
+					slog.String("actor_type", s.actorType),
+				)
+			}
+			baseLogger.LogAttrs(ctx, slog.LevelInfo, "ACCESS-LOG", attrs...)
 		})
 	}
 }

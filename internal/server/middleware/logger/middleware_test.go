@@ -6,6 +6,7 @@ package logger
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net"
@@ -244,4 +245,79 @@ func TestMiddleware_HijackLogsSwitchingProtocols(t *testing.T) {
 	if status := lines[0]["status"]; status != float64(http.StatusSwitchingProtocols) {
 		t.Errorf("access log status = %v, want %d", status, http.StatusSwitchingProtocols)
 	}
+}
+
+func TestMiddleware_AccessLogCarriesSubjectWhenSet(t *testing.T) {
+	logger, buf := newTestLogger()
+	handler := Middleware(logger)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		SetSubject(r.Context(), "sub-1", "https://idp", "user")
+		w.WriteHeader(http.StatusOK)
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/namespaces", nil))
+
+	line := accessLogLine(t, buf)
+	for k, want := range map[string]string{"actor_subject": "sub-1", "actor_issuer": "https://idp", "actor_type": "user"} {
+		if line[k] != want {
+			t.Errorf("%s = %v, want %v", k, line[k], want)
+		}
+	}
+}
+
+func TestMiddleware_AccessLogOmitsSubjectWhenUnset(t *testing.T) {
+	logger, buf := newTestLogger()
+	handler := Middleware(logger)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/namespaces", nil))
+
+	line := accessLogLine(t, buf)
+	for _, k := range []string{"actor_subject", "actor_issuer", "actor_type"} {
+		if _, present := line[k]; present {
+			t.Errorf("%s must be absent on an unauthenticated request", k)
+		}
+	}
+}
+
+func TestSetSubjectWithoutHolderIsNoop(t *testing.T) {
+	SetSubject(context.Background(), "sub-1", "https://idp", "user")
+}
+
+func TestMiddleware_SubjectHolderIsPerRequest(t *testing.T) {
+	logger, buf := newTestLogger()
+	handler := Middleware(logger)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/a" {
+			SetSubject(r.Context(), "sub-a", "https://idp", "user")
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/a", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/b", nil))
+
+	lines := logLines(t, buf)
+	var a, b map[string]any
+	for _, l := range lines {
+		switch l["path"] {
+		case "/a":
+			a = l
+		case "/b":
+			b = l
+		}
+	}
+	if a["actor_subject"] != "sub-a" {
+		t.Errorf("/a actor_subject = %v", a["actor_subject"])
+	}
+	if _, present := b["actor_subject"]; present {
+		t.Error("/b must not inherit the subject recorded by /a")
+	}
+}
+
+func accessLogLine(t *testing.T, buf *bytes.Buffer) map[string]any {
+	t.Helper()
+	for _, l := range logLines(t, buf) {
+		if l["msg"] == "ACCESS-LOG" {
+			return l
+		}
+	}
+	t.Fatal("no ACCESS-LOG line")
+	return nil
 }
