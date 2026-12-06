@@ -40,6 +40,8 @@ func KubectlGetJsonpath(kubeContext, namespace, resource, name, jsonpath string)
 }
 
 // KubectlLogs runs: kubectl logs -n <namespace> -l <labelSelector> --tail=<tail>
+// A tail of -1 returns the whole log; with a label selector kubectl otherwise
+// defaults to the last 10 lines per pod.
 func KubectlLogs(kubeContext, namespace, labelSelector string, tail int) (string, error) {
 	return Kubectl(kubeContext, "logs", "-n", namespace, "-l", labelSelector,
 		"--tail", fmt.Sprintf("%d", tail))
