@@ -269,8 +269,10 @@ func main() {
 			os.Exit(1)
 		}
 		// Resolve: authenticated by the JWT middleware; authorization (component:connect)
-		// enforced inside the handler.
-		baseMux.Handle("POST /api/v1/remote-connect:resolve", jwtMiddleware(remoteConnectHandler))
+		// enforced inside the handler. Access-logged: the request logger is outermost so
+		// requests the JWT middleware rejects with a 401 are logged too.
+		baseMux.Handle("POST /api/v1/remote-connect:resolve",
+			withRequestLogger(logger.With("component", "remote-connect"), jwtMiddleware, remoteConnectHandler))
 		// Authorize: the remote-agent's per-stream callback. Registered WITHOUT the JWT
 		// middleware — the remote-agent has no user JWT; the CP-signed capability in the
 		// request body is the credential, verified inside the handler.
@@ -495,4 +497,16 @@ func setupRuntime(
 	}
 
 	return rt, nil
+}
+
+// withRequestLogger wraps handler so the request logger runs outermost and the
+// JWT middleware sits inside it. The logger has to run first so it can create
+// the request ID and so the access log also records requests the JWT middleware
+// rejects.
+func withRequestLogger(
+	l *slog.Logger,
+	jwtMiddleware func(http.Handler) http.Handler,
+	handler http.Handler,
+) http.Handler {
+	return apilogger.LoggerMiddleware(l)(jwtMiddleware(handler))
 }
