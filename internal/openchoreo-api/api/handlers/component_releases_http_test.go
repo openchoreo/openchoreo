@@ -21,8 +21,10 @@ import (
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	componentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/component"
 	componentreleasesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/componentrelease"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/handlerservices"
+	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
 )
 
 // crBundle holds the real HTTP handler wired to a fake K8s client so tests can
@@ -56,6 +58,29 @@ func seedComponentRelease(name string) *openchoreov1alpha1.ComponentRelease {
 			Namespace: testNS,
 		},
 	}
+}
+
+// componentReleaseLiveState seeds the live objects a submitted ComponentRelease is
+// validated against, and returns a request body (named name) whose platform-owned
+// snapshot matches them — the round trip from a generated release back through the
+// create endpoint. It mirrors what GenerateRelease produces, so the create path accepts it.
+func componentReleaseLiveState(t *testing.T, name string) ([]client.Object, []byte) {
+	t.Helper()
+	objs := []client.Object{
+		testutil.NewComponent(testNS, "test-project", "test-comp"),
+		testutil.NewComponentType(testNS, "web-app"),
+		testutil.NewWorkload(testNS, "test-project", "test-comp", "wl-main"),
+	}
+	fc := fake.NewClientBuilder().WithScheme(newTestScheme(t)).WithObjects(objs...).Build()
+	spec, err := componentsvc.NewReleaseSpecBuilder(fc, slog.Default()).
+		BuildReleaseSpec(context.Background(), testNS, "test-comp", "")
+	require.NoError(t, err)
+	body, err := json.Marshal(openchoreov1alpha1.ComponentRelease{
+		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Spec:       *spec,
+	})
+	require.NoError(t, err)
+	return objs, body
 }
 
 // --- List ---
@@ -141,11 +166,9 @@ func TestComponentReleaseHTTPGetForbidden(t *testing.T) {
 // --- Create ---
 
 func TestComponentReleaseHTTPCreate(t *testing.T) {
-	bundle := newCRBundle(t, nil, &allowAllPDP{})
+	objs, body := componentReleaseLiveState(t, "cr-1")
+	bundle := newCRBundle(t, objs, &allowAllPDP{})
 
-	body, _ := json.Marshal(gen.ComponentRelease{
-		Metadata: gen.ObjectMeta{Name: "cr-1"},
-	})
 	req, rec := doRequest(t, bundle.handler, http.MethodPost,
 		"/api/v1/namespaces/"+testNS+"/componentreleases", body)
 

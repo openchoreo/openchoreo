@@ -4,6 +4,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"log/slog"
 	"testing"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/handlerservices"
 	resourcereleasesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resourcerelease"
+	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
 )
 
 func newResourceReleaseService(t *testing.T, objects []client.Object, pdp authzcore.PDP) resourcereleasesvc.Service {
@@ -161,26 +163,21 @@ func TestCreateResourceReleaseHandler(t *testing.T) {
 	const ns = "test-ns"
 
 	t.Run("success", func(t *testing.T) {
-		svc := newResourceReleaseService(t, nil, &allowAllPDP{})
+		// Seed the Resource and ResourceType the snapshot is validated against, and build
+		// a body whose embedded ResourceType matches — the shape the Resource controller cuts.
+		objs := []client.Object{
+			testutil.NewResource(ns, "test-project", "test-r"),
+			testutil.NewResourceType(ns, "mysql"),
+		}
+		rrObj := testutil.NewResourceRelease(ns, "test-project", "test-r", "rr-new")
+		var body gen.ResourceRelease
+		raw, err := json.Marshal(rrObj)
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(raw, &body))
+
+		svc := newResourceReleaseService(t, objs, &allowAllPDP{})
 		h := newHandlerWithResourceReleaseService(svc)
 
-		body := gen.ResourceRelease{
-			Metadata: gen.ObjectMeta{Name: "rr-new"},
-			Spec: &gen.ResourceReleaseSpec{
-				Owner: struct {
-					ProjectName  string `json:"projectName"`
-					ResourceName string `json:"resourceName"`
-				}{ProjectName: "test-project", ResourceName: "test-r"},
-				ResourceType: struct {
-					Kind gen.ResourceReleaseSpecResourceTypeKind `json:"kind"`
-					Name string                                  `json:"name"`
-					Spec gen.ResourceTypeSpec                    `json:"spec"`
-				}{
-					Kind: gen.ResourceReleaseSpecResourceTypeKindResourceType,
-					Name: "mysql",
-				},
-			},
-		}
 		resp, err := h.CreateResourceRelease(ctx, gen.CreateResourceReleaseRequestObject{
 			NamespaceName: ns,
 			Body:          &body,
@@ -189,6 +186,26 @@ func TestCreateResourceReleaseHandler(t *testing.T) {
 		typed, ok := resp.(gen.CreateResourceRelease201JSONResponse)
 		require.True(t, ok, "expected 201 response, got %T", resp)
 		assert.Equal(t, "rr-new", typed.Metadata.Name)
+	})
+
+	t.Run("forged snapshot returns 422", func(t *testing.T) {
+		objs := []client.Object{
+			testutil.NewResource(ns, "test-project", "test-r"),
+			testutil.NewResourceType(ns, "mysql"),
+		}
+		rrObj := testutil.NewResourceRelease(ns, "test-project", "test-r", "rr-new")
+		rrObj.Spec.ResourceType.Name = "forged"
+		var body gen.ResourceRelease
+		raw, err := json.Marshal(rrObj)
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(raw, &body))
+
+		svc := newResourceReleaseService(t, objs, &allowAllPDP{})
+		h := newHandlerWithResourceReleaseService(svc)
+
+		resp, err := h.CreateResourceRelease(ctx, gen.CreateResourceReleaseRequestObject{NamespaceName: ns, Body: &body})
+		require.NoError(t, err)
+		assert.IsType(t, gen.CreateResourceRelease422JSONResponse{}, resp)
 	})
 
 	t.Run("nil body returns 400", func(t *testing.T) {

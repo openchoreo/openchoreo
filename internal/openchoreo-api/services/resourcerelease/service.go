@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -121,6 +122,10 @@ func (s *resourceReleaseService) CreateResourceRelease(ctx context.Context, name
 		return nil, fmt.Errorf("failed to check resource release existence: %w", err)
 	}
 
+	if err := s.validateAgainstLiveState(ctx, namespaceName, rr); err != nil {
+		return nil, err
+	}
+
 	rr.Namespace = namespaceName
 	rr.Status = openchoreov1alpha1.ResourceReleaseStatus{}
 
@@ -139,6 +144,88 @@ func (s *resourceReleaseService) CreateResourceRelease(ctx context.Context, name
 	rr.TypeMeta = resourceReleaseTypeMeta
 	s.logger.Debug("Resource release created successfully", "namespace", namespaceName, "resourceRelease", rr.Name)
 	return rr, nil
+}
+
+// validateAgainstLiveState rejects a ResourceRelease whose embedded ResourceType snapshot
+// (which carries the data-plane manifests) differs from the (Cluster)ResourceType the owning
+// Resource currently references, so resourcerelease:create cannot supply arbitrary manifests.
+func (s *resourceReleaseService) validateAgainstLiveState(ctx context.Context, namespaceName string, rr *openchoreov1alpha1.ResourceRelease) error {
+	owner := rr.Spec.Owner
+	resource := &openchoreov1alpha1.Resource{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: owner.ResourceName, Namespace: namespaceName}, resource); err != nil {
+		if apierrors.IsNotFound(err) {
+			return &services.ValidationError{
+				Msg:        fmt.Sprintf("resource %q not found in namespace %q", owner.ResourceName, namespaceName),
+				StatusCode: http.StatusUnprocessableEntity,
+			}
+		}
+		return fmt.Errorf("failed to get resource %q: %w", owner.ResourceName, err)
+	}
+	if owner.ProjectName != "" && owner.ProjectName != resource.Spec.Owner.ProjectName {
+		return &services.ValidationError{
+			Msg:        fmt.Sprintf("spec.owner.projectName %q does not match resource %q (project %q)", owner.ProjectName, owner.ResourceName, resource.Spec.Owner.ProjectName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+
+	expected, err := s.resolveResourceType(ctx, namespaceName, &resource.Spec.Type)
+	if err != nil {
+		return err
+	}
+
+	if rr.Spec.ResourceType.Kind != expected.Kind || rr.Spec.ResourceType.Name != expected.Name {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.resourceType %s %q does not match the type referenced by resource %q (%s %q)",
+				rr.Spec.ResourceType.Kind, rr.Spec.ResourceType.Name, owner.ResourceName, expected.Kind, expected.Name),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	if eq, err := services.JSONEqual(rr.Spec.ResourceType.Spec, expected.Spec); err != nil {
+		return fmt.Errorf("failed to compare resource types: %w", err)
+	} else if !eq {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.resourceType.spec does not match %s %q referenced by resource %q; "+
+				"the release snapshot must match the current type", expected.Kind, expected.Name, owner.ResourceName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	return nil
+}
+
+// resolveResourceType returns the ResourceType snapshot the Resource's spec.type
+// references, mirroring the Resource controller's resolution (empty kind means a
+// namespace-scoped ResourceType).
+func (s *resourceReleaseService) resolveResourceType(ctx context.Context, namespaceName string, ref *openchoreov1alpha1.ResourceTypeRef) (openchoreov1alpha1.ResourceReleaseResourceType, error) {
+	kind := ref.Kind
+	if kind == "" {
+		kind = openchoreov1alpha1.ResourceTypeRefKindResourceType
+	}
+	switch kind {
+	case openchoreov1alpha1.ResourceTypeRefKindClusterResourceType:
+		crt := &openchoreov1alpha1.ClusterResourceType{}
+		if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: ref.Name}, crt); err != nil {
+			if apierrors.IsNotFound(err) {
+				return openchoreov1alpha1.ResourceReleaseResourceType{}, &services.ValidationError{
+					Msg:        fmt.Sprintf("ClusterResourceType %q not found", ref.Name),
+					StatusCode: http.StatusUnprocessableEntity,
+				}
+			}
+			return openchoreov1alpha1.ResourceReleaseResourceType{}, fmt.Errorf("failed to get ClusterResourceType %q: %w", ref.Name, err)
+		}
+		return openchoreov1alpha1.ResourceReleaseResourceType{Kind: kind, Name: ref.Name, Spec: openchoreov1alpha1.ResourceTypeSpec(crt.Spec)}, nil
+	default:
+		rt := &openchoreov1alpha1.ResourceType{}
+		if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: ref.Name, Namespace: namespaceName}, rt); err != nil {
+			if apierrors.IsNotFound(err) {
+				return openchoreov1alpha1.ResourceReleaseResourceType{}, &services.ValidationError{
+					Msg:        fmt.Sprintf("ResourceType %q not found in namespace %q", ref.Name, namespaceName),
+					StatusCode: http.StatusUnprocessableEntity,
+				}
+			}
+			return openchoreov1alpha1.ResourceReleaseResourceType{}, fmt.Errorf("failed to get ResourceType %q: %w", ref.Name, err)
+		}
+		return openchoreov1alpha1.ResourceReleaseResourceType{Kind: kind, Name: ref.Name, Spec: rt.Spec}, nil
+	}
 }
 
 func (s *resourceReleaseService) DeleteResourceRelease(ctx context.Context, namespaceName, resourceReleaseName string) error {

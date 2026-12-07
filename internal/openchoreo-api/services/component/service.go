@@ -48,6 +48,10 @@ var _ Service = (*componentService)(nil)
 // It internally creates an unwrapped project service for project validation,
 // avoiding double authz when used within the authz-wrapped component service.
 func NewService(k8sClient client.Client, logger *slog.Logger) Service {
+	return newComponentService(k8sClient, logger)
+}
+
+func newComponentService(k8sClient client.Client, logger *slog.Logger) *componentService {
 	return &componentService{
 		k8sClient:      k8sClient,
 		projectService: projectsvc.NewService(k8sClient, logger.With("component", "project-service-internal")),
@@ -250,13 +254,15 @@ func (s *componentService) DeleteComponent(ctx context.Context, namespaceName, c
 	return nil
 }
 
-func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, componentName string, req *GenerateReleaseRequest) (*openchoreov1alpha1.ComponentRelease, error) {
-	releaseName := strings.TrimSpace(req.ReleaseName)
-	lineName := releaseline.Normalize(req.ReleaseLine)
+// BuildReleaseSpec assembles the ComponentReleaseSpec for a component (optionally a
+// release line) from live cluster state: the Component and its line overrides, the
+// Workload, the referenced (Cluster)ComponentType and all referenced (Cluster)Traits.
+// GenerateRelease uses it to cut a release, and the ComponentRelease create path uses
+// it to reject a submitted release whose platform-owned snapshot does not match the
+// live types. Keeping both on this one builder stops the two from drifting apart.
+func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string) (*openchoreov1alpha1.ComponentReleaseSpec, error) {
+	lineName := releaseline.Normalize(releaseLine)
 
-	s.logger.Debug("Generating component release", "namespace", namespaceName, "component", componentName, "release", releaseName, "releaseLine", lineName)
-
-	// Get the component to derive the project and component type
 	component, err := s.GetComponent(ctx, namespaceName, componentName)
 	if err != nil {
 		return nil, err
@@ -268,28 +274,16 @@ func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, c
 		return nil, err
 	}
 
-	// Find the workload for this component
 	workload, err := s.findWorkload(ctx, namespaceName, projectName, componentName, lineName)
 	if err != nil {
 		return nil, err
 	}
 
-	// Generate release name if not provided
-	if releaseName == "" {
-		generated, err := s.generateReleaseName(ctx, namespaceName, projectName, componentName, lineName)
-		if err != nil {
-			return nil, err
-		}
-		releaseName = generated
-	}
-
-	// Fetch ComponentType spec
 	componentTypeSpec, err := s.fetchComponentTypeSpec(ctx, &component.Spec.ComponentType, namespaceName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch component type: %w", err)
 	}
 
-	// Fetch all trait specs (embedded from ComponentType + component-level)
 	traits, clusterTraits, err := s.fetchAllTraits(ctx, componentTypeSpec, component)
 	if err != nil {
 		return nil, err
@@ -310,6 +304,28 @@ func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, c
 		return nil, fmt.Errorf("failed to build ComponentReleaseSpec: %w", err)
 	}
 	crSpec.Owner.ReleaseLine = lineName
+	return crSpec, nil
+}
+
+func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, componentName string, req *GenerateReleaseRequest) (*openchoreov1alpha1.ComponentRelease, error) {
+	releaseName := strings.TrimSpace(req.ReleaseName)
+	lineName := releaseline.Normalize(req.ReleaseLine)
+
+	s.logger.Debug("Generating component release", "namespace", namespaceName, "component", componentName, "release", releaseName, "releaseLine", lineName)
+
+	crSpec, err := s.BuildReleaseSpec(ctx, namespaceName, componentName, req.ReleaseLine)
+	if err != nil {
+		return nil, err
+	}
+	projectName := crSpec.Owner.ProjectName
+
+	if releaseName == "" {
+		generated, err := s.generateReleaseName(ctx, namespaceName, projectName, componentName, lineName)
+		if err != nil {
+			return nil, err
+		}
+		releaseName = generated
+	}
 
 	componentRelease := &openchoreov1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{

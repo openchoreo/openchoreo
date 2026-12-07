@@ -5,8 +5,10 @@ package componentrelease
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -14,13 +16,15 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
+	componentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/component"
 )
 
 // componentReleaseService handles component release business logic without authorization checks.
 // Other services within this layer should use this directly to avoid double authz.
 type componentReleaseService struct {
-	k8sClient client.Client
-	logger    *slog.Logger
+	k8sClient      client.Client
+	releaseBuilder componentsvc.ReleaseSpecBuilder
+	logger         *slog.Logger
 }
 
 var componentReleaseTypeMeta = metav1.TypeMeta{
@@ -33,8 +37,9 @@ var _ Service = (*componentReleaseService)(nil)
 // NewService creates a new component release service without authorization.
 func NewService(k8sClient client.Client, logger *slog.Logger) Service {
 	return &componentReleaseService{
-		k8sClient: k8sClient,
-		logger:    logger,
+		k8sClient:      k8sClient,
+		releaseBuilder: componentsvc.NewReleaseSpecBuilder(k8sClient, logger),
+		logger:         logger,
 	}
 }
 
@@ -130,6 +135,10 @@ func (s *componentReleaseService) CreateComponentRelease(ctx context.Context, na
 		return nil, err
 	}
 
+	if err := s.validateAgainstLiveState(ctx, namespaceName, cr); err != nil {
+		return nil, err
+	}
+
 	cr.Namespace = namespaceName
 	cr.Status = openchoreov1alpha1.ComponentReleaseStatus{}
 
@@ -148,6 +157,140 @@ func (s *componentReleaseService) CreateComponentRelease(ctx context.Context, na
 	cr.TypeMeta = componentReleaseTypeMeta
 	s.logger.Debug("Component release created successfully", "namespace", namespaceName, "componentRelease", cr.Name)
 	return cr, nil
+}
+
+// validateAgainstLiveState rejects a ComponentRelease whose platform-owned snapshot (the
+// ComponentType and Traits, which carry the data-plane manifests) differs from what the
+// component's current types would produce, so the create path imports a faithful snapshot
+// rather than injecting manifests the ComponentType/Trait view-only RBAC withholds.
+func (s *componentReleaseService) validateAgainstLiveState(ctx context.Context, namespaceName string, cr *openchoreov1alpha1.ComponentRelease) error {
+	owner := cr.Spec.Owner
+	expected, err := s.releaseBuilder.BuildReleaseSpec(ctx, namespaceName, owner.ComponentName, owner.ReleaseLine)
+	if err != nil {
+		return buildReleaseValidationError(err)
+	}
+
+	if owner.ProjectName != "" && owner.ProjectName != expected.Owner.ProjectName {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.owner.projectName %q does not match component %q (project %q)",
+				owner.ProjectName, owner.ComponentName, expected.Owner.ProjectName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+
+	ct := cr.Spec.ComponentType
+	if ct.Kind != expected.ComponentType.Kind || ct.Name != expected.ComponentType.Name {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.componentType %s %q does not match the type referenced by component %q (%s %q); "+
+				"generate the release from the component instead of supplying the type snapshot",
+				ct.Kind, ct.Name, owner.ComponentName, expected.ComponentType.Kind, expected.ComponentType.Name),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	if eq, err := services.DefaultedJSONEqual(ct.Spec, expected.ComponentType.Spec, componentTypeSchema(ct.Kind)); err != nil {
+		return fmt.Errorf("failed to compare component types: %w", err)
+	} else if !eq {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.componentType.spec does not match %s %q referenced by component %q; "+
+				"generate the release from the component instead of supplying the type snapshot",
+				ct.Kind, ct.Name, owner.ComponentName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+
+	submitted := traitsByRef(cr.Spec.Traits)
+	if len(submitted) != len(cr.Spec.Traits) {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.traits has duplicate (kind, name) entries for component %q; "+
+				"generate the release from the component instead of supplying trait snapshots", owner.ComponentName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	if err := validateTraitsMatch(submitted, traitsByRef(expected.Traits), owner.ComponentName); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// validateTraitsMatch rejects submitted trait snapshots that do not match, by (kind, name)
+// reference, the traits the component's live ComponentType and profile resolve to. Each spec
+// is compared with its schema defaults applied, so a snapshot that omits an API-server-defaulted
+// field still matches the live trait.
+func validateTraitsMatch(submitted, expected map[string]openchoreov1alpha1.ComponentReleaseTrait, componentName string) error {
+	mismatch := func() error {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.traits do not match the traits of component %q and its ComponentType; "+
+				"generate the release from the component instead of supplying trait snapshots", componentName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	if len(submitted) != len(expected) {
+		return mismatch()
+	}
+	for ref, submittedTrait := range submitted {
+		expectedTrait, ok := expected[ref]
+		if !ok {
+			return mismatch()
+		}
+		eq, err := services.DefaultedJSONEqual(submittedTrait.Spec, expectedTrait.Spec, traitSchema(submittedTrait.Kind))
+		if err != nil {
+			return fmt.Errorf("failed to compare traits: %w", err)
+		}
+		if !eq {
+			return mismatch()
+		}
+	}
+	return nil
+}
+
+// buildReleaseValidationError maps a BuildReleaseSpec failure to a 422 when the submitted
+// owner references an object that cannot be resolved, and leaves genuine infrastructure
+// errors to surface as 500.
+func buildReleaseValidationError(err error) error {
+	var vErr *services.ValidationError
+	if errors.As(err, &vErr) {
+		return vErr
+	}
+	if errors.Is(err, componentsvc.ErrComponentNotFound) ||
+		errors.Is(err, componentsvc.ErrWorkloadNotFound) ||
+		errors.Is(err, componentsvc.ErrComponentTypeNotFound) ||
+		errors.Is(err, componentsvc.ErrTraitNotFound) ||
+		errors.Is(err, componentsvc.ErrReleaseLineNotFound) {
+		return &services.ValidationError{
+			Msg:        fmt.Sprintf("cannot validate release against the component's current state: %v", err),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	return fmt.Errorf("failed to build release from live state: %w", err)
+}
+
+// traitsByRef keys traits by their (kind, name) reference so ordering does not affect
+// comparison. Callers reject a slice whose entries do not map one-to-one, so a duplicate
+// reference cannot mask a forged entry.
+func traitsByRef(traits []openchoreov1alpha1.ComponentReleaseTrait) map[string]openchoreov1alpha1.ComponentReleaseTrait {
+	byRef := make(map[string]openchoreov1alpha1.ComponentReleaseTrait, len(traits))
+	for _, t := range traits {
+		byRef[string(t.Kind)+"/"+t.Name] = t
+	}
+	return byRef
+}
+
+// componentTypeSchema returns the structural schema for a component type snapshot, matching
+// the ref's scope so the API-server defaults applied before comparison are the right ones.
+func componentTypeSchema(kind openchoreov1alpha1.ComponentTypeRefKind) services.TypeSpecSchema {
+	if kind == openchoreov1alpha1.ComponentTypeRefKindClusterComponentType {
+		return services.ClusterComponentTypeSpecSchema
+	}
+	return services.ComponentTypeSpecSchema
+}
+
+// traitSchema returns the structural schema for a trait snapshot, matching the ref's scope.
+func traitSchema(kind openchoreov1alpha1.TraitRefKind) services.TypeSpecSchema {
+	if kind == openchoreov1alpha1.TraitRefKindClusterTrait {
+		return services.ClusterTraitSpecSchema
+	}
+	return services.TraitSpecSchema
 }
 
 func (s *componentReleaseService) DeleteComponentRelease(ctx context.Context, namespaceName, componentReleaseName string) error {

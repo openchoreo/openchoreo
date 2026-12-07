@@ -47,7 +47,8 @@ func (t *Toolsets) RegisterPECreateProjectRelease(s *mcp.Server, perms map[strin
 		Description: "Create a ProjectRelease (immutable snapshot of Project.spec + the referenced " +
 			"(Cluster)ProjectType.spec). Normally created by the Project controller; expose this for " +
 			"GitOps-style manual snapshots. The type_spec argument must contain the full ProjectType " +
-			"snapshot to embed in the release.",
+			"snapshot to embed in the release, and it must match the (Cluster)ProjectType the Project " +
+			"currently references — the server rejects a snapshot that does not.",
 		InputSchema: createSchema(map[string]any{
 			"namespace_name": defaultStringProperty(),
 			"name":           stringProperty("Release name. Convention: {project}-{hash}."),

@@ -5,8 +5,10 @@ package component
 
 import (
 	"context"
+	"log/slog"
 
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
@@ -31,4 +33,20 @@ type Service interface {
 	GenerateRelease(ctx context.Context, namespaceName, componentName string, req *GenerateReleaseRequest) (*openchoreov1alpha1.ComponentRelease, error)
 	GetComponentSchema(ctx context.Context, namespaceName, componentName string) (*extv1.JSONSchemaProps, error)
 	GetComponentReleaseSchema(ctx context.Context, namespaceName, releaseName, componentName string) (*extv1.JSONSchemaProps, error)
+}
+
+// ReleaseSpecBuilder builds a ComponentReleaseSpec from live cluster state. The
+// ComponentRelease create path uses it, through NewReleaseSpecBuilder, to validate a
+// submitted release against the current ComponentType and Traits without taking on the
+// full component Service or its authorization wrapper.
+type ReleaseSpecBuilder interface {
+	BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string) (*openchoreov1alpha1.ComponentReleaseSpec, error)
+}
+
+var _ ReleaseSpecBuilder = (*componentService)(nil)
+
+// NewReleaseSpecBuilder returns a ReleaseSpecBuilder backed by the cluster client. It
+// performs no authorization: callers authorize the create they are validating.
+func NewReleaseSpecBuilder(k8sClient client.Client, logger *slog.Logger) ReleaseSpecBuilder {
+	return newComponentService(k8sClient, logger)
 }

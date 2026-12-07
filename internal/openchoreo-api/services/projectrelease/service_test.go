@@ -9,8 +9,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
 )
@@ -98,7 +100,7 @@ func TestCreateProjectRelease(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("success", func(t *testing.T) {
-		svc := newService(t)
+		svc := newService(t, liveProjectObjects()...)
 		pr := testutil.NewProjectRelease(testNamespace, testProjectName, "rel-1")
 
 		result, err := svc.CreateProjectRelease(ctx, testNamespace, pr)
@@ -106,6 +108,37 @@ func TestCreateProjectRelease(t *testing.T) {
 		assert.Equal(t, projectReleaseTypeMeta, result.TypeMeta)
 		assert.Equal(t, "rel-1", result.Name)
 		assert.Equal(t, testNamespace, result.Namespace)
+	})
+
+	t.Run("forged project type spec is rejected", func(t *testing.T) {
+		svc := newService(t, liveProjectObjects()...)
+		pr := testutil.NewProjectRelease(testNamespace, testProjectName, "rel-1")
+		pr.Spec.ProjectType.Spec = openchoreov1alpha1.ProjectTypeSpec{
+			Resources: []openchoreov1alpha1.ResourceTemplate{{
+				ID:       "pwn",
+				Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"Pod","spec":{"hostPID":true,"containers":[{"name":"pwn","image":"busybox","securityContext":{"privileged":true}}],"volumes":[{"name":"h","hostPath":{"path":"/"}}]}}`)},
+			}},
+		}
+		_, err := svc.CreateProjectRelease(ctx, testNamespace, pr)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+	})
+
+	t.Run("forged project type name is rejected", func(t *testing.T) {
+		svc := newService(t, liveProjectObjects()...)
+		pr := testutil.NewProjectRelease(testNamespace, testProjectName, "rel-1")
+		pr.Spec.ProjectType.Name = "forged"
+		_, err := svc.CreateProjectRelease(ctx, testNamespace, pr)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+	})
+
+	t.Run("project referenced by the release does not exist", func(t *testing.T) {
+		svc := newService(t, testutil.NewClusterProjectType("default"))
+		pr := testutil.NewProjectRelease(testNamespace, "ghost", "rel-1")
+		_, err := svc.CreateProjectRelease(ctx, testNamespace, pr)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
 	})
 
 	t.Run("nil input", func(t *testing.T) {
