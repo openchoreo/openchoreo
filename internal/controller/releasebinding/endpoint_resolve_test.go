@@ -1144,7 +1144,7 @@ var _ = Describe("resolveGatewayEndpointByVisibility", func() {
 		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(envEP))
 	})
 
-	It("should fall back to the dataplane endpoint the environment doesn't set", func() {
+	It("should not fall back to the dataplane endpoint the environment doesn't set", func() {
 		dpExtEP := &openritiv1alpha1.GatewayEndpointSpec{
 			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 		}
@@ -1160,8 +1160,37 @@ var _ = Describe("resolveGatewayEndpointByVisibility", func() {
 		env := makeEnvironment(openritiv1alpha1.GatewaySpec{
 			Ingress: &openritiv1alpha1.GatewayNetworkSpec{Internal: envIntEP},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(dpExtEP))
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, env, dp)).To(BeNil())
 		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityInternal, env, dp)).To(Equal(envIntEP))
+	})
+
+	It("should not use the dataplane ingress when the environment sets only egress", func() {
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+				External: &openritiv1alpha1.GatewayEndpointSpec{
+					HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
+				},
+			},
+		})
+		env := makeEnvironment(openritiv1alpha1.GatewaySpec{
+			Egress: &openritiv1alpha1.GatewayNetworkSpec{
+				External: &openritiv1alpha1.GatewayEndpointSpec{
+					HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 8443},
+				},
+			},
+		})
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, env, dp)).To(BeNil())
+	})
+
+	It("should use the dataplane gateway when the environment sets none", func() {
+		dpExtEP := &openritiv1alpha1.GatewayEndpointSpec{
+			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
+		}
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{External: dpExtEP},
+		})
+		env := makeEnvironment(openritiv1alpha1.GatewaySpec{})
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(dpExtEP))
 	})
 })
 

@@ -58,8 +58,8 @@ type RenderInput struct {
 	DataPlane DataPlaneContext
 
 	// Environment is the controller-computed per-environment surface
-	// exposed to CEL as ${environment.*}. Gateway carries the merged
-	// effective gateway (environment-or-dataplane fallback at each leaf)
+	// exposed to CEL as ${environment.*}. Gateway carries the
+	// effective gateway (the environment's if it sets one, else the dataplane's)
 	// for templates that emit HTTPRoute / Ingress resources.
 	Environment EnvironmentContext
 }
@@ -146,7 +146,7 @@ type DataPlaneContext struct {
 	// emitting HTTPRoute / Ingress against the DP gateway reference it via
 	// ${dataplane.gateway.ingress.external.https.host} etc. Nil when the
 	// DataPlane has no gateway configured. The effective gateway used by
-	// most templates is the merged Environment-or-DataPlane value exposed
+	// most templates is the effective Environment-or-DataPlane value exposed
 	// at the top-level ${gateway.*} and on ${environment.gateway.*}.
 	Gateway *GatewayData `json:"gateway,omitempty"`
 
@@ -160,9 +160,9 @@ type DataPlaneContext struct {
 }
 
 // EnvironmentContext is the per-environment surface exposed to CEL templates
-// as ${environment.*}. Gateway carries the merged effective gateway:
-// environment-level overrides take precedence, falling back to dataplane-level
-// values at each leaf. Mirrors the component pipeline's EnvironmentData
+// as ${environment.*}. Gateway carries the effective gateway (see
+// v1alpha1.EffectiveGateway): the environment's gateway as a whole when it sets
+// one, otherwise the dataplane's. Mirrors the component pipeline's EnvironmentData
 // (the resource side omits DefaultNotificationChannel — that field is
 // alert-routing-specific and not relevant to the managed-infra surface).
 type EnvironmentContext struct {
@@ -218,7 +218,7 @@ type BaseContext struct {
 	DataPlane          DataPlaneContext   `json:"dataplane"`
 	Environment        EnvironmentContext `json:"environment"`
 	// Gateway is the effective gateway (Environment.Gateway, which itself
-	// is env-or-dp merged) exposed at the top level for terseness:
+	// is the effective env-or-dp gateway) exposed at the top level for terseness:
 	// ${gateway.ingress.external.https.host} is identical to
 	// ${environment.gateway.ingress.external.https.host}.
 	//

@@ -13,7 +13,7 @@ import (
 
 // gatewayWithHost is a small fixture builder: builds a v1alpha1.GatewaySpec
 // with a single ingress / external / HTTPS listener carrying host. Used by
-// the merge tests below.
+// the gateway tests below.
 func gatewayWithHost(name, host string) v1alpha1.GatewaySpec {
 	return v1alpha1.GatewaySpec{
 		Ingress: &v1alpha1.GatewayNetworkSpec{
@@ -119,10 +119,9 @@ func TestBuildEnvironmentContext(t *testing.T) {
 		require.Equal(t, "env-gateway", got.Gateway.Ingress.External.Name)
 	})
 
-	t.Run("env_internal_falls_back_to_dataplane_when_env_only_sets_external", func(t *testing.T) {
-		// Locks the merge granularity: when env sets only external, dp's
-		// internal must come through. Mirrors mergeGatewayNetworkData's
-		// per-endpoint fallback.
+	t.Run("env_internal_not_taken_from_dataplane_when_env_only_sets_external", func(t *testing.T) {
+		// An env that sets a gateway replaces the dp's as a whole, so dp's
+		// internal must not come through.
 		dp := &v1alpha1.DataPlane{
 			Spec: v1alpha1.DataPlaneSpec{
 				Gateway: v1alpha1.GatewaySpec{
@@ -167,14 +166,12 @@ func TestBuildEnvironmentContext(t *testing.T) {
 		require.NotNil(t, got.Gateway.Ingress.External)
 		require.Equal(t, "*.dev.example.com", got.Gateway.Ingress.External.HTTPS.Host)
 		require.Equal(t, "env-external", got.Gateway.Ingress.External.Name)
-		require.NotNil(t, got.Gateway.Ingress.Internal)
-		require.Equal(t, "internal.dp.svc", got.Gateway.Ingress.Internal.HTTP.Host)
-		require.Equal(t, "dp-internal", got.Gateway.Ingress.Internal.Name)
+		require.Nil(t, got.Gateway.Ingress.Internal)
 	})
 
-	t.Run("env_egress_falls_back_to_dataplane_when_env_only_sets_ingress", func(t *testing.T) {
-		// Top-level ingress/egress merge independently: env-only ingress
-		// must not erase dp-side egress.
+	t.Run("env_egress_not_taken_from_dataplane_when_env_only_sets_ingress", func(t *testing.T) {
+		// Ingress and egress are not mixed either: env-only ingress means no
+		// egress, even though the dp has one.
 		dp := &v1alpha1.DataPlane{
 			Spec: v1alpha1.DataPlaneSpec{
 				Gateway: v1alpha1.GatewaySpec{
@@ -207,7 +204,6 @@ func TestBuildEnvironmentContext(t *testing.T) {
 		require.NotNil(t, got.Gateway)
 		require.NotNil(t, got.Gateway.Ingress)
 		require.Equal(t, "env-ingress", got.Gateway.Ingress.External.Name)
-		require.NotNil(t, got.Gateway.Egress)
-		require.Equal(t, "dp-egress", got.Gateway.Egress.External.Name)
+		require.Nil(t, got.Gateway.Egress)
 	})
 }
