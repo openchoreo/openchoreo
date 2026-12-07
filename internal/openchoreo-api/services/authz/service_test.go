@@ -20,6 +20,7 @@ import (
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
 	authzcoremocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
+	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
 )
@@ -775,6 +776,6 @@ func TestGetSubjectProfile(t *testing.T) {
 func TestNewServiceWithAuthz(t *testing.T) {
 	pap := authzcoremocks.NewMockPAP(t)
 	pdp := authzcoremocks.NewMockPDP(t)
-	svc := NewServiceWithAuthz(pap, pdp, testutil.TestLogger())
+	svc := NewServiceWithAuthz(pap, pdp, config.AuthorizationDefaults(), testutil.TestLogger())
 	require.NotNil(t, svc)
 }

@@ -309,6 +309,10 @@ type AuthorizationConfig struct {
 	// This triggers re-listing of CRDs and OnUpdate callbacks for reconciliation.
 	// Set to 0 to disable periodic resync (watch events still work).
 	ResyncInterval time.Duration `koanf:"resync_interval"`
+	// AllowEvaluateSubjectOverride lets authz evaluate requests supply their own
+	// subject_context. When false, every request is evaluated against the
+	// authenticated caller and any subject_context in the request is ignored.
+	AllowEvaluateSubjectOverride bool `koanf:"allow_evaluate_subject_override"`
 }
 
 // AuthzCacheConfig defines caching settings for authorization.
@@ -330,9 +334,10 @@ func AuthzCacheDefaults() AuthzCacheConfig {
 // AuthorizationDefaults returns the default authorization configuration.
 func AuthorizationDefaults() AuthorizationConfig {
 	return AuthorizationConfig{
-		Enabled:        false,
-		Cache:          AuthzCacheDefaults(),
-		ResyncInterval: 10 * time.Minute,
+		Enabled:                      false,
+		Cache:                        AuthzCacheDefaults(),
+		ResyncInterval:               10 * time.Minute,
+		AllowEvaluateSubjectOverride: false,
 	}
 }
 

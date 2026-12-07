@@ -9,7 +9,9 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
+	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
 )
 
 const (
@@ -21,17 +23,22 @@ const (
 
 // authzServiceWithAuthz wraps a Service and adds authorization checks.
 type authzServiceWithAuthz struct {
-	internal Service
-	authz    *services.AuthzChecker
+	internal             Service
+	authz                *services.AuthzChecker
+	allowSubjectOverride bool
 }
 
 var _ Service = (*authzServiceWithAuthz)(nil)
 
 // NewServiceWithAuthz creates an authz service with authorization checks.
-func NewServiceWithAuthz(pap authzcore.PAP, pdp authzcore.PDP, logger *slog.Logger) Service {
+// authzCfg.AllowEvaluateSubjectOverride controls whether Evaluate honors a
+// subject supplied in the request; when false, every request is evaluated
+// against the caller.
+func NewServiceWithAuthz(pap authzcore.PAP, pdp authzcore.PDP, authzCfg config.AuthorizationConfig, logger *slog.Logger) Service {
 	return &authzServiceWithAuthz{
-		internal: NewService(pap, pdp, logger),
-		authz:    services.NewAuthzChecker(pdp, logger),
+		internal:             NewService(pap, pdp, logger),
+		authz:                services.NewAuthzChecker(pdp, logger),
+		allowSubjectOverride: authzCfg.AllowEvaluateSubjectOverride,
 	}
 }
 
@@ -271,9 +278,27 @@ func (s *authzServiceWithAuthz) DeleteNamespaceRoleBinding(ctx context.Context, 
 
 // --- Evaluation & Profile ---
 
-// Evaluate delegates to the internal service without authz checks (requests contain their own subject context).
+// Evaluate evaluates each request against the authenticated caller's subject.
+// A request's own SubjectContext is used only when subject override is allowed;
+// otherwise any caller could query the policy for an arbitrary subject.
 func (s *authzServiceWithAuthz) Evaluate(ctx context.Context, requests []authzcore.EvaluateRequest) ([]authzcore.Decision, error) {
-	return s.internal.Evaluate(ctx, requests)
+	var caller *authzcore.SubjectContext
+	if subjectCtx, ok := auth.GetSubjectContextFromContext(ctx); ok {
+		caller = authzcore.GetAuthzSubjectContext(subjectCtx)
+	}
+	if caller == nil {
+		// An empty subject matches no Casbin policy.
+		caller = &authzcore.SubjectContext{}
+	}
+
+	resolved := make([]authzcore.EvaluateRequest, len(requests))
+	for i, req := range requests {
+		resolved[i] = req
+		if req.SubjectContext == nil || !s.allowSubjectOverride {
+			resolved[i].SubjectContext = caller
+		}
+	}
+	return s.internal.Evaluate(ctx, resolved)
 }
 
 // ListActions delegates to the internal service without authz checks (actions are public metadata).
