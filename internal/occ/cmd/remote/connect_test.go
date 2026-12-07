@@ -57,11 +57,17 @@ type fakeTunnel struct {
 	values   map[string][]byte
 	fetchErr error
 	fetched  []string
+	// openErr fails every stream, as an agent's refusal does.
+	openErr error
+	closed  atomic.Bool
 }
 
 func (f *fakeTunnel) OpenStreamWith(key, _ string) (net.Conn, error) {
 	if f.onOpen != nil {
 		f.onOpen(key)
+	}
+	if f.openErr != nil {
+		return nil, f.openErr
 	}
 	return net.Dial("tcp", f.addr)
 }
@@ -78,7 +84,12 @@ func (f *fakeTunnel) Fetch(key string) ([]byte, error) {
 	return v, nil
 }
 
-func (f *fakeTunnel) Close() error { return nil }
+func (f *fakeTunnel) IsClosed() bool { return f.closed.Load() }
+
+func (f *fakeTunnel) Close() error {
+	f.closed.Store(true)
+	return nil
+}
 
 // startEchoServer starts a plain TCP echo server, standing in for the far end of a
 // remote-connect stream (in production, this is the tunneled dependency).

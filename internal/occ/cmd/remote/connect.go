@@ -42,6 +42,8 @@ type tunnel interface {
 	// namespace. Separate from OpenStream because a fetch stream is a single
 	// request/response, not a byte pipe.
 	Fetch(key string) ([]byte, error)
+	// IsClosed reports whether the session has ended, so the tunnel must be redialed.
+	IsClosed() bool
 	Close() error
 }
 
@@ -198,15 +200,12 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		for _, ln := range s.listeners {
 			_ = ln.Close()
 		}
+		// Units first, so a tunnel closed here is not taken for a lost one and redialed.
+		for _, u := range s.units {
+			u.close()
+		}
 		for _, tn := range s.tunnels {
 			_ = tn.Close()
-		}
-		// Tunnels a renewal superseded stay open for the streams still running on them,
-		// so the session closes them here.
-		for _, u := range s.units {
-			for _, tn := range u.retiredTunnels() {
-				_ = tn.Close()
-			}
 		}
 		s.files.cleanup()
 	}()
@@ -676,6 +675,11 @@ func (r *streamErrorReporter) report(key string, err error) {
 	// Every failure nudges, not only the first one printed; the renewal loop decides
 	// whether the capability is what is failing.
 	r.unit.nudge()
+	// The unit reports a lost tunnel once for every dependency it serves.
+	var down *tunnelDownError
+	if errors.As(err, &down) {
+		return
+	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()

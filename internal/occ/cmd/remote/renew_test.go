@@ -267,6 +267,38 @@ func TestAdoptRetriesAgentAfterFailedRedial(t *testing.T) {
 	_ = c.Close()
 }
 
+// A renewal redials a tunnel whose session ended even when the agent's endpoint is
+// unchanged, so a scheduled renewal heals one no connection has noticed yet.
+func TestAdoptRedialsAClosedTunnel(t *testing.T) {
+	out := &syncBuf{}
+	u, dialed := unitFixture(t, out)
+	old := servingTunnel(u)
+	_ = old.Close()
+
+	u.adopt(context.Background(), &remoteconnect.ResolveResponse{
+		Capability: "capability-2",
+		Targets: []remoteconnect.ResolvedTarget{
+			{Key: "res/postgres/primary", Proto: "tcp", AgentID: "dp-a"},
+		},
+		Agents: map[string]remoteconnect.AgentEndpoint{"dp-a": {ServerName: "dp-a.remote-connect"}},
+	})
+
+	if len(*dialed) != 1 {
+		t.Fatalf("a closed tunnel should be redialed, got dials %v", *dialed)
+	}
+	if servingTunnel(u) == old {
+		t.Error("the closed tunnel still serves dp-a")
+	}
+	c, err := u.openStream("res/postgres/primary")
+	if err != nil {
+		t.Fatalf("open stream on the redialed tunnel: %v", err)
+	}
+	_ = c.Close()
+	if got := out.String(); got != "" {
+		t.Errorf("a quiet replacement needs no message, got %q", got)
+	}
+}
+
 // A dependency added upstream cannot be given a local port mid-session, so it is
 // reported once.
 func TestAdoptWarnsAboutUnboundTarget(t *testing.T) {

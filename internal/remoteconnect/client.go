@@ -151,6 +151,12 @@ func (c *TunnelClient) Fetch(key string) ([]byte, error) {
 	return res.Value, nil
 }
 
+// IsClosed reports whether the tunnel's session has ended, after which no stream can be
+// opened on it. A session ends when its connection drops or a keepalive goes unanswered.
+func (c *TunnelClient) IsClosed() bool {
+	return c.session.IsClosed()
+}
+
 // Close tears down the session and underlying connection.
 func (c *TunnelClient) Close() error {
 	if c.session != nil {
