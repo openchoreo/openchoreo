@@ -38,8 +38,9 @@ E2E_SETTLE_STABLE_HITS   ?= 3
 E2E_HELM_RETRY_ATTEMPTS  ?= 3
 # Probes for the API-server gate after cluster create, see e2e_wait_nodes_ready.
 E2E_NODE_READY_ATTEMPTS  ?= 30
-# Lookups, 3 seconds apart, until the CoreDNS rewrite answers, see e2e_wait_coredns_rewrite.
-E2E_COREDNS_REWRITE_ATTEMPTS ?= 40
+# Lookups, 3 seconds apart, until the CoreDNS rewrite answers (about 4 minutes), see e2e_wait_coredns_rewrite.
+# On GitHub runners the rewrite took about 96s to answer even after the CoreDNS restart.
+E2E_COREDNS_REWRITE_ATTEMPTS ?= 80
 # Lines of pod log kept per container by the diagnostics targets. A UI leg runs
 # for ~an hour, so a small tail captures only the last few seconds of it.
 E2E_DIAGNOSTICS_LOG_TAIL ?= 20000
