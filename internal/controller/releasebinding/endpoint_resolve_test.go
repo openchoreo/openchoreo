@@ -1144,7 +1144,7 @@ var _ = Describe("resolveGatewayEndpointByVisibility", func() {
 		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(envEP))
 	})
 
-	It("should fall back to the dataplane endpoint the environment doesn't set", func() {
+	It("should not fall back to the dataplane endpoint the environment doesn't set", func() {
 		dpExtEP := &openchoreov1alpha1.GatewayEndpointSpec{
 			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
 		}
@@ -1160,8 +1160,37 @@ var _ = Describe("resolveGatewayEndpointByVisibility", func() {
 		env := makeEnvironment(openchoreov1alpha1.GatewaySpec{
 			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{Internal: envIntEP},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(dpExtEP))
+		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(BeNil())
 		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityInternal, env, dp)).To(Equal(envIntEP))
+	})
+
+	It("should not use the dataplane ingress when the environment sets only egress", func() {
+		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
+			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
+				External: &openchoreov1alpha1.GatewayEndpointSpec{
+					HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+				},
+			},
+		})
+		env := makeEnvironment(openchoreov1alpha1.GatewaySpec{
+			Egress: &openchoreov1alpha1.GatewayNetworkSpec{
+				External: &openchoreov1alpha1.GatewayEndpointSpec{
+					HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 8443},
+				},
+			},
+		})
+		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(BeNil())
+	})
+
+	It("should use the dataplane gateway when the environment sets none", func() {
+		dpExtEP := &openchoreov1alpha1.GatewayEndpointSpec{
+			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+		}
+		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
+			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{External: dpExtEP},
+		})
+		env := makeEnvironment(openchoreov1alpha1.GatewaySpec{})
+		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(dpExtEP))
 	})
 })
 

@@ -254,78 +254,13 @@ func toGatewayEndpointData(e *v1alpha1.GatewayEndpointSpec) *GatewayEndpointData
 }
 
 // extractEnvironmentData extracts EnvironmentData from Environment and DataPlane resources.
-// Gateway configuration is merged at each dimension: ingress/egress and external/internal.
-// Environment-level values take precedence; missing values fall back to the DataPlane level.
+// The gateway is the effective one (see v1alpha1.EffectiveGateway): the Environment's
+// gateway as a whole when it sets one, otherwise the DataPlane's. The two are never merged.
 func extractEnvironmentData(env *v1alpha1.Environment, dp *v1alpha1.DataPlane, defaultNotificationChannel string) EnvironmentData {
 	return EnvironmentData{
-		Gateway:                    mergeGatewayData(&env.Spec.Gateway, &dp.Spec.Gateway),
+		Gateway:                    toGatewayData(v1alpha1.EffectiveGateway(&env.Spec.Gateway, &dp.Spec.Gateway)),
 		DefaultNotificationChannel: defaultNotificationChannel,
 	}
-}
-
-// mergeGatewayData merges environment-level and dataplane-level gateway specs.
-// Ingress and egress are merged independently, so specifying only one at the environment
-// level still falls back to the dataplane value for the other.
-func mergeGatewayData(envGW, dpGW *v1alpha1.GatewaySpec) *GatewayData {
-	var envIngress, dpIngress *v1alpha1.GatewayNetworkSpec
-	var envEgress, dpEgress *v1alpha1.GatewayNetworkSpec
-
-	if envGW != nil {
-		envIngress = envGW.Ingress
-		envEgress = envGW.Egress
-	}
-	if dpGW != nil {
-		dpIngress = dpGW.Ingress
-		dpEgress = dpGW.Egress
-	}
-
-	data := &GatewayData{
-		Ingress: mergeGatewayNetworkData(envIngress, dpIngress),
-		Egress:  mergeGatewayNetworkData(envEgress, dpEgress),
-	}
-	if data.Ingress == nil && data.Egress == nil {
-		return nil
-	}
-	return data
-}
-
-// mergeGatewayNetworkData merges environment-level and dataplane-level gateway network specs.
-// External and internal endpoints are merged independently, preferring environment values
-// and falling back to dataplane values for any unspecified endpoint.
-func mergeGatewayNetworkData(envNetwork, dpNetwork *v1alpha1.GatewayNetworkSpec) *GatewayNetworkData {
-	if envNetwork == nil && dpNetwork == nil {
-		return nil
-	}
-
-	var envExternal, dpExternal *v1alpha1.GatewayEndpointSpec
-	var envInternal, dpInternal *v1alpha1.GatewayEndpointSpec
-
-	if envNetwork != nil {
-		envExternal = envNetwork.External
-		envInternal = envNetwork.Internal
-	}
-	if dpNetwork != nil {
-		dpExternal = dpNetwork.External
-		dpInternal = dpNetwork.Internal
-	}
-
-	external := envExternal
-	if external == nil {
-		external = dpExternal
-	}
-	internal := envInternal
-	if internal == nil {
-		internal = dpInternal
-	}
-
-	data := &GatewayNetworkData{
-		External: toGatewayEndpointData(external),
-		Internal: toGatewayEndpointData(internal),
-	}
-	if data.External == nil && data.Internal == nil {
-		return nil
-	}
-	return data
 }
 
 // ExtractWorkloadData extracts relevant workload information for the rendering context.
