@@ -89,6 +89,24 @@ async def test_tools_are_removed_after_a_failed_dry_run():
     assert await _tools_seen_by_model(mw) == []
 
 
+def _structured_only(payload):
+    # A tool can return its result only as structured output, with no text.
+    return ToolMessage(
+        content=[],
+        artifact={"structured_content": payload},
+        tool_call_id="1",
+        status="success",
+    )
+
+
+async def test_a_dry_run_result_in_structured_output_only_ends_the_loop():
+    mw = DryRunStopMiddleware()
+
+    await _call_tool(mw, "tech-insights__dry-run-check", _structured_only({"status": "passed"}))
+
+    assert await _tools_seen_by_model(mw) == []
+
+
 async def test_a_malformed_status_is_not_a_result():
     for status in (["failed"], {"value": "failed"}, None):
         mw = DryRunStopMiddleware()
@@ -223,6 +241,28 @@ async def test_a_valid_rule_leaves_only_the_dry_run():
     await _call_tool(mw, "tech-insights__validate-check", _validation(True))
 
     assert await _tools_now(mw, "allow internal repos too") == ["tech-insights__dry-run-check"]
+
+
+async def test_a_valid_rule_in_structured_output_only_is_valid(caplog):
+    mw = DryRunStopMiddleware()
+
+    with caplog.at_level("INFO"):
+        await _call_tool(mw, "tech-insights__validate-check", _structured_only({"valid": True, "problems": []}))
+
+    assert await _tools_now(mw, "allow internal repos too") == ["tech-insights__dry-run-check"]
+    assert "rule valid after 1 validation(s)" in caplog.text
+
+
+async def test_structured_output_wins_over_the_text():
+    both = ["tech-insights__validate-check", "tech-insights__dry-run-check"]
+    for structured, text, tools in ((True, False, ["tech-insights__dry-run-check"]), (False, True, both)):
+        mw = DryRunStopMiddleware()
+        result = _tool_message({"valid": text, "problems": []})
+        result.artifact = {"structured_content": {"valid": structured, "problems": []}}
+
+        await _call_tool(mw, "tech-insights__validate-check", result)
+
+        assert await _tools_now(mw, "allow internal repos too") == tools, structured
 
 
 async def test_invalid_results_allow_up_to_three_attempts():
