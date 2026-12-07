@@ -28,10 +28,9 @@ import (
 	"github.com/openchoreo/openchoreo/internal/remoteconnect"
 )
 
-// listenHost is where every tunnel listens, which is what lets one host binding serve
-// several addresses of the same resource. It is also the host written into the
-// bindings unless --advertise-host names another.
-const listenHost = "127.0.0.1"
+// loopbackHost is where the tunnels listen and what the bindings name unless --bind or
+// --advertise-host says otherwise.
+const loopbackHost = "127.0.0.1"
 
 // tunnel is one yamux session to a project+env remote-agent; each accepted local
 // connection opens a stream on it for a resolved target key.
@@ -180,11 +179,8 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		fmt.Fprintf(out, "%s from %s, all treated as running locally\n",
 			countWorkloads(len(found)), strings.Join(disc.sources, ", "))
 	}
-	// Checked before connecting, so a file occ may not overwrite costs no session.
-	if p.EnvFile != "" {
-		if err := checkEnvFile(p.EnvFile); err != nil {
-			return err
-		}
+	if err := preflight(p, out); err != nil {
+		return err
 	}
 
 	s := &session{
@@ -262,11 +258,28 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 	return d.serve(ctx, p, s, out)
 }
 
+// preflight runs the checks that can fail before connecting, so a file occ may not
+// overwrite or an address it cannot listen on costs no session.
+func preflight(p ConnectParams, out io.Writer) error {
+	if p.EnvFile != "" {
+		if err := checkEnvFile(p.EnvFile); err != nil {
+			return err
+		}
+	}
+	if p.Bind != "" {
+		if err := checkBind(p.Bind); err != nil {
+			return err
+		}
+		warnExposedBind(out, p.Bind)
+	}
+	return nil
+}
+
 // serve hands the open session to its consumer: the command after --, the interactive
 // subshell, or, for printed or written bindings alone, nothing until ctx ends.
 func (d *Remote) serve(ctx context.Context, p ConnectParams, s *session, out io.Writer) error {
-	if p.AdvertiseHost != "" {
-		fmt.Fprintf(out, "Bindings point at %s; the tunnels listen on %s.\n", p.AdvertiseHost, listenHost)
+	if host := p.advertiseHost(); host != p.listenHost() {
+		fmt.Fprintf(out, "Bindings point at %s; the tunnels listen on %s.\n", host, p.listenHost())
 	}
 	if p.EnvFile != "" {
 		if err := s.writeEnvFile(p); err != nil {
@@ -393,7 +406,7 @@ func (d *Remote) connectWorkload(ctx context.Context, p ConnectParams, f discove
 	for _, link := range links {
 		host, port := link.target(p.LocalOverrides, p.advertiseHost())
 		mergeOverrides(s.overrides, out, remoteconnect.RenderEnv(link.resolvedTarget(), host, port))
-		fmt.Fprintf(out, "  %-28s -> %s:%d  (local)\n", link.key, host, port)
+		fmt.Fprintf(out, "  %-28s -> %s  (local)\n", link.key, net.JoinHostPort(host, strconv.Itoa(port)))
 	}
 	return err
 }
@@ -451,7 +464,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 				return fmt.Errorf("resolve returned no remote-agent %q for target %s", t.AgentID, t.Key)
 			}
 
-			ln, lerr := net.Listen("tcp", net.JoinHostPort(listenHost, "0"))
+			ln, lerr := net.Listen(listenNetwork(p.listenHost()), net.JoinHostPort(p.listenHost(), "0"))
 			if lerr != nil {
 				return fmt.Errorf("open local listener for %s: %w", t.Key, lerr)
 			}
@@ -469,7 +482,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 				localAddrs[t.Resource.Ref] = append(localAddrs[t.Resource.Ref],
 					newAddrSwap(t.Resource.RemoteAddr, host, strconv.Itoa(port)))
 			}
-			fmt.Fprintf(out, "  %-28s -> %s:%d  (%s)\n", t.Key, listenHost, port, targetKind(t))
+			fmt.Fprintf(out, "  %-28s -> %s  (%s)\n", t.Key, net.JoinHostPort(p.listenHost(), strconv.Itoa(port)), targetKind(t))
 		}
 	}
 	applyResourceBindings(staged, out, resp, localAddrs)
@@ -819,7 +832,7 @@ func rewriteAddrs(env map[string]string, swaps []addrSwap, ref string, out io.Wr
 				// alone, and reported below as still pointing into the cluster.
 				continue
 			}
-			got = strings.ReplaceAll(got, sw.remoteHost, sw.host)
+			got = replaceHost(got, sw.remoteHost, sw.host)
 			got = replacePortToken(got, sw.remotePort, sw.localPort)
 			fmt.Fprintf(out, "  ~ %s: %s had its host and port re-pointed separately\n", ref, k)
 		}
@@ -836,6 +849,39 @@ func rewriteAddrs(env map[string]string, swaps []addrSwap, ref string, out io.Wr
 		rewritten[k] = got
 	}
 	return rewritten
+}
+
+// replaceHost replaces every occurrence of old in s with host. An IPv6 host is
+// bracketed inside a URI authority, including after userinfo or in a host list.
+// Elsewhere, as in a keyword value, it goes in bare.
+func replaceHost(s, old, host string) string {
+	if !strings.Contains(host, ":") {
+		return strings.ReplaceAll(s, old, host)
+	}
+	var b strings.Builder
+	for i := 0; ; {
+		j := strings.Index(s[i:], old)
+		if j < 0 {
+			b.WriteString(s[i:])
+			return b.String()
+		}
+		j += i
+		b.WriteString(s[i:j])
+		if inAuthority(s, j) && s[j-1] != '[' {
+			b.WriteString("[" + host + "]")
+		} else {
+			b.WriteString(host)
+		}
+		i = j + len(old)
+	}
+}
+
+// inAuthority reports whether s[i] lies in the authority of the first URI in s: after
+// its "://", with no path, query, fragment or space in between. A "//" later on, as in
+// a query value, does not start another.
+func inAuthority(s string, i int) bool {
+	k := strings.Index(s, "://")
+	return k >= 0 && i >= k+3 && !strings.ContainsAny(s[k+3:i], "/?# ")
 }
 
 // containsPortToken reports whether port appears in s as a standalone token.
