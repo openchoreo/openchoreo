@@ -373,6 +373,9 @@ endef
 # minutes later as a component that cannot reach *.e2e-*.local.
 # Usage: $(call e2e_wait_coredns_rewrite,<kubectl command>,<k3d server node>,<rewritten name>)
 define e2e_wait_coredns_rewrite
+	@# k3s deploys CoreDNS from its bundled manifests on its own schedule, so the
+	@# Deployment and kube-dns Service may not exist yet when the node is Ready.
+	$(1) -n kube-system wait --for=create deployment/coredns service/kube-dns --timeout=120s
 	$(1) -n kube-system rollout restart deployment/coredns
 	$(1) -n kube-system rollout status deployment/coredns --timeout=120s
 	@dns=$$($(1) -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'); \
