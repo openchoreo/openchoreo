@@ -26,7 +26,7 @@ func Run(ctx context.Context, c client.Interface, params Params) (*ExportResult,
 	if err := params.validate(); err != nil {
 		return nil, err
 	}
-	directory, err := canonicalOutputDir(params.OutputDir)
+	directory, err := getCanonicalOutputDir(params.OutputDir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve output directory: %w", err)
 	}
@@ -47,11 +47,11 @@ func Run(ctx context.Context, c client.Interface, params Params) (*ExportResult,
 	}
 	preservedPaths := fetched.PreservedPaths
 	if params.MultiRepo {
-		files, err = multiRepoFiles(files)
+		files, err = getMultiRepoFiles(files)
 		if err != nil {
 			return nil, err
 		}
-		preservedPaths, err = multiRepoPaths(preservedPaths)
+		preservedPaths, err = getMultiRepoPaths(preservedPaths)
 		if err != nil {
 			return nil, err
 		}
@@ -70,7 +70,7 @@ func Run(ctx context.Context, c client.Interface, params Params) (*ExportResult,
 }
 
 func needsLayoutSwitchConfirmation(ctx context.Context, outputDir string, multiRepo bool) (bool, error) {
-	directory, err := canonicalOutputDir(outputDir)
+	directory, err := getCanonicalOutputDir(outputDir)
 	if err != nil {
 		return false, fmt.Errorf("resolve output directory: %w", err)
 	}
@@ -209,8 +209,8 @@ func hasUnrestrictedAccess(capabilities map[string]gen.ActionCapability, action 
 	return allowed
 }
 
-// canonicalOutputDir resolves an absolute output path through existing symlinks.
-func canonicalOutputDir(directory string) (string, error) {
+// getCanonicalOutputDir resolves an absolute output path through existing symlinks.
+func getCanonicalOutputDir(directory string) (string, error) {
 	absolute, err := filepath.Abs(directory)
 	if err != nil {
 		return "", err

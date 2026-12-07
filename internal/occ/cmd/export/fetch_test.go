@@ -783,7 +783,7 @@ func TestFetch_MissingOrDeletingReferencedRelease(t *testing.T) {
 	}
 }
 
-func TestReleaseCutoff_CalendarMonthsAndUTC(t *testing.T) {
+func TestGetReleaseCutoff_CalendarMonthsAndUTC(t *testing.T) {
 	for _, tc := range []struct{ now, want string }{
 		{"2026-11-19T10:20:30Z", "2026-08-19T10:20:30Z"},
 		{"2026-05-31T10:20:30Z", "2026-02-28T10:20:30Z"},
@@ -793,7 +793,7 @@ func TestReleaseCutoff_CalendarMonthsAndUTC(t *testing.T) {
 		t.Run(tc.now, func(t *testing.T) {
 			now, err := time.Parse(time.RFC3339, tc.now)
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, releaseCutoff(now).Format(time.RFC3339))
+			assert.Equal(t, tc.want, getReleaseCutoff(now).Format(time.RFC3339))
 		})
 	}
 }

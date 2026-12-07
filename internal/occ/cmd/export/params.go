@@ -29,8 +29,8 @@ func (p Params) validate() error {
 	return nil
 }
 
-// pageParams supplies the page limit and optional cursor.
-func pageParams(limit int, cursor string) (*gen.LimitParam, *gen.CursorParam) {
+// getPageParams supplies the page limit and optional cursor.
+func getPageParams(limit int, cursor string) (*gen.LimitParam, *gen.CursorParam) {
 	if cursor == "" {
 		return &limit, nil
 	}
