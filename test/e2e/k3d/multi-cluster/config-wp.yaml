@@ -28,6 +28,11 @@ options:
       - arg: "--disable=traefik"
         nodeFilters:
           - server:*
+      # k3s 1.37+ installs the Gateway API CRDs itself (gateway-api-crd add-on).
+      # Disable it so the pinned upstream CRDs we apply are not in conflict.
+      - arg: "--disable=gateway-api-crd"
+        nodeFilters:
+          - server:*
 # Pull cr.openchoreo.dev images (modules, workflow templates) from ghcr.io directly
 registries:
   config: |
