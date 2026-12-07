@@ -39,7 +39,6 @@ E2E_HELM_RETRY_ATTEMPTS  ?= 3
 # Probes for the API-server gate after cluster create, see e2e_wait_nodes_ready.
 E2E_NODE_READY_ATTEMPTS  ?= 30
 # Seconds to wait for the CoreDNS rewrite to answer, see e2e_wait_coredns_rewrite.
-# On GitHub runners the rewrite took about 96s to answer even after the CoreDNS restart.
 E2E_COREDNS_REWRITE_TIMEOUT ?= 240
 # Lines of pod log kept per container by the diagnostics targets. A UI leg runs
 # for ~an hour, so a small tail captures only the last few seconds of it.
@@ -366,18 +365,11 @@ define e2e_wait_nodes_ready
 	kubectl $(1) wait --for=condition=Ready nodes --all --timeout=120s
 endef
 
-# Restarts CoreDNS so a just-applied coredns-custom ConfigMap is loaded now,
-# not after the ConfigMap volume sync (~100s), then waits until CoreDNS answers
-# the rewritten name with host.k3d.internal's address. Queried from the k3s node
-# with its busybox nslookup, so no extra image is pulled. Each lookup waits at
-# most 2s (busybox defaults to 5s), so the check ends within a few seconds of
-# E2E_COREDNS_REWRITE_TIMEOUT even if kube-dns drops queries. On timeout it prints
-# the CoreDNS config and logs and fails, so a broken rewrite shows up here, not
-# minutes later as a component that cannot reach *.e2e-*.local.
+# Waits until CoreDNS resolves the rewritten name to host.k3d.internal's address
+# (the coredns-custom rewrite can take ~100s to load). Prints the CoreDNS state and
+# fails on timeout.
 # Usage: $(call e2e_wait_coredns_rewrite,<kubectl command>,<k3d server node>,<rewritten name>)
 define e2e_wait_coredns_rewrite
-	@# k3s deploys CoreDNS from its bundled manifests on its own schedule, so the
-	@# Deployment and kube-dns Service may not exist yet when the node is Ready.
 	$(1) -n kube-system wait --for=create deployment/coredns service/kube-dns --timeout=120s
 	$(1) -n kube-system rollout restart deployment/coredns
 	$(1) -n kube-system rollout status deployment/coredns --timeout=120s
@@ -840,7 +832,6 @@ e2e.diagnostics: ## Collect logs, events, and resource dumps from all namespaces
 			$(E2E_KUBECTL) logs $$pod -n $$ns --all-containers --tail=$(E2E_DIAGNOSTICS_LOG_TAIL) > $(E2E_DIAGNOSTICS_DIR)/logs-$$ns-$$pod.txt 2>&1 || true; \
 		done; \
 	done
-	@# kube-system holds CoreDNS, whose rewrite every *.e2e-*.local name depends on.
 	@$(E2E_KUBECTL) get pods -n kube-system -o wide > $(E2E_DIAGNOSTICS_DIR)/pods-kube-system.txt 2>&1 || true
 	@$(E2E_KUBECTL) get events -n kube-system --sort-by=.lastTimestamp > $(E2E_DIAGNOSTICS_DIR)/events-kube-system.txt 2>&1 || true
 	@$(E2E_KUBECTL) logs -n kube-system deployment/coredns --tail=$(E2E_DIAGNOSTICS_LOG_TAIL) > $(E2E_DIAGNOSTICS_DIR)/logs-kube-system-coredns.txt 2>&1 || true
