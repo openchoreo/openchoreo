@@ -38,9 +38,9 @@ E2E_SETTLE_STABLE_HITS   ?= 3
 E2E_HELM_RETRY_ATTEMPTS  ?= 3
 # Probes for the API-server gate after cluster create, see e2e_wait_nodes_ready.
 E2E_NODE_READY_ATTEMPTS  ?= 30
-# Lookups, 3 seconds apart, until the CoreDNS rewrite answers (about 4 minutes), see e2e_wait_coredns_rewrite.
+# Seconds to wait for the CoreDNS rewrite to answer, see e2e_wait_coredns_rewrite.
 # On GitHub runners the rewrite took about 96s to answer even after the CoreDNS restart.
-E2E_COREDNS_REWRITE_ATTEMPTS ?= 80
+E2E_COREDNS_REWRITE_TIMEOUT ?= 240
 # Lines of pod log kept per container by the diagnostics targets. A UI leg runs
 # for ~an hour, so a small tail captures only the last few seconds of it.
 E2E_DIAGNOSTICS_LOG_TAIL ?= 20000
@@ -369,7 +369,9 @@ endef
 # Restarts CoreDNS so a just-applied coredns-custom ConfigMap is loaded now,
 # not after the ConfigMap volume sync (~100s), then waits until CoreDNS answers
 # the rewritten name with host.k3d.internal's address. Queried from the k3s node
-# with its busybox nslookup, so no extra image is pulled. On timeout it prints
+# with its busybox nslookup, so no extra image is pulled. Each lookup waits at
+# most 2s (busybox defaults to 5s), so the check ends within a few seconds of
+# E2E_COREDNS_REWRITE_TIMEOUT even if kube-dns drops queries. On timeout it prints
 # the CoreDNS config and logs and fails, so a broken rewrite shows up here, not
 # minutes later as a component that cannot reach *.e2e-*.local.
 # Usage: $(call e2e_wait_coredns_rewrite,<kubectl command>,<k3d server node>,<rewritten name>)
@@ -380,16 +382,18 @@ define e2e_wait_coredns_rewrite
 	$(1) -n kube-system rollout restart deployment/coredns
 	$(1) -n kube-system rollout status deployment/coredns --timeout=120s
 	@dns=$$($(1) -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'); \
-	lookup() { docker exec $(2) nslookup "$$1" "$$dns" 2>/dev/null \
+	lookup() { docker exec $(2) nslookup -timeout=2 "$$1" "$$dns" 2>/dev/null \
 		| awk '/^Name:/ {found=1} found && /^Address/ {print $$NF; exit}' || true; }; \
-	for i in $$(seq 1 $(E2E_COREDNS_REWRITE_ATTEMPTS)); do \
+	deadline=$$((SECONDS + $(E2E_COREDNS_REWRITE_TIMEOUT))); \
+	while :; do \
 		host_ip=$$(lookup host.k3d.internal); got=$$(lookup $(3)); \
 		if [ -n "$$host_ip" ] && [ "$$got" = "$$host_ip" ]; then \
 			echo "CoreDNS resolves $(3) to host.k3d.internal ($$host_ip)"; exit 0; \
 		fi; \
+		[ $$SECONDS -lt $$deadline ] || break; \
 		sleep 3; \
 	done; \
-	echo "CoreDNS does not resolve $(3) to host.k3d.internal (host.k3d.internal='$$host_ip', $(3)='$$got')"; \
+	echo "CoreDNS does not resolve $(3) to host.k3d.internal after $(E2E_COREDNS_REWRITE_TIMEOUT)s (host.k3d.internal='$$host_ip', $(3)='$$got')"; \
 	echo "--- coredns ConfigMap"; $(1) -n kube-system get configmap coredns -o yaml || true; \
 	echo "--- coredns-custom ConfigMap"; $(1) -n kube-system get configmap coredns-custom -o yaml || true; \
 	echo "--- coredns logs"; $(1) -n kube-system logs deployment/coredns --tail=50 || true; \
