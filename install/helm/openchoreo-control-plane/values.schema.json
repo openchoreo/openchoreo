@@ -763,7 +763,7 @@
         },
         "livenessProbe": {
           "additionalProperties": false,
-          "description": "Liveness probe for the Backstage container on /healthcheck. The defaults are the values the probe has always used. /healthcheck is served by the same event loop that runs catalog processing and scaffolder tasks, so on a busy node you may want a longer timeoutSeconds or a higher failureThreshold before a working container is restarted. Set to null to leave the probe out.",
+          "description": "Liveness probe for the Backstage container on /.backstage/health/v1/liveness, which succeeds while the backend responds. The defaults are the values the probe has always used. The endpoint is served by the same event loop that runs catalog processing and scaffolder tasks, so on a busy node you may want a longer timeoutSeconds or a higher failureThreshold before a working container is restarted. Set to null to leave the probe out.",
           "properties": {
             "failureThreshold": {
               "default": 3,
@@ -1073,7 +1073,7 @@
         },
         "readinessProbe": {
           "additionalProperties": false,
-          "description": "Readiness probe for the Backstage container on /healthcheck. The defaults are the values the probe has always used. Set to null to leave the probe out.",
+          "description": "Readiness probe for the Backstage container on /.backstage/health/v1/readiness, which fails until every plugin has started and again once shutdown begins. The defaults are the values the probe has always used. Set to null to leave the probe out.",
           "properties": {
             "failureThreshold": {
               "default": 3,
@@ -1239,7 +1239,7 @@
         },
         "startupProbe": {
           "additionalProperties": false,
-          "description": "Startup probe for the Backstage container. Backstage can take minutes to load its plugins on a slow or busy machine; until this probe succeeds, the liveness and readiness probes are not run, so a slow start is not killed as a hung container. It gives Backstage up to periodSeconds x failureThreshold to start.",
+          "description": "Startup probe for the Backstage container. Backstage can take minutes to load its plugins on a slow or busy machine; until this probe succeeds, the liveness and readiness probes are not run, so a slow start is not killed as a hung container. It probes /.backstage/health/v1/readiness, which succeeds only once every plugin has started, and gives Backstage up to periodSeconds x failureThreshold to start.",
           "properties": {
             "enabled": {
               "default": true,

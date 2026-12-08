@@ -256,7 +256,7 @@ spec:
         {{- if and .Values.backstage.startupProbe .Values.backstage.startupProbe.enabled }}
         startupProbe:
           httpGet:
-            path: /healthcheck
+            path: /.backstage/health/v1/readiness
             port: http
           periodSeconds: {{ .Values.backstage.startupProbe.periodSeconds }}
           timeoutSeconds: {{ .Values.backstage.startupProbe.timeoutSeconds }}
@@ -265,7 +265,7 @@ spec:
         {{- with .Values.backstage.livenessProbe }}
         livenessProbe:
           httpGet:
-            path: /healthcheck
+            path: /.backstage/health/v1/liveness
             port: http
           initialDelaySeconds: {{ .initialDelaySeconds }}
           periodSeconds: {{ .periodSeconds }}
@@ -275,7 +275,7 @@ spec:
         {{- with .Values.backstage.readinessProbe }}
         readinessProbe:
           httpGet:
-            path: /healthcheck
+            path: /.backstage/health/v1/readiness
             port: http
           initialDelaySeconds: {{ .initialDelaySeconds }}
           periodSeconds: {{ .periodSeconds }}
