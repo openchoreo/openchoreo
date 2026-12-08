@@ -62,8 +62,6 @@ func checkPortableRegex(re *syntax.Regexp, captures *int) error {
 		return fmt.Errorf("regexPhrase can use ^ and $ only at the start and end of the pattern")
 	case syntax.OpWordBoundary, syntax.OpNoWordBoundary:
 		return fmt.Errorf("regexPhrase cannot use \\b or \\B")
-	case syntax.OpNoMatch:
-		return fmt.Errorf("regexPhrase can never match")
 	case syntax.OpCharClass:
 		if len(re.Rune) == 0 {
 			return fmt.Errorf("regexPhrase can never match")

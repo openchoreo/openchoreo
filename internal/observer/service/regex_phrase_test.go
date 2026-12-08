@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/openchoreo/openchoreo/internal/observer/config"
 	"github.com/openchoreo/openchoreo/internal/observer/types"
 	"github.com/openchoreo/openchoreo/pkg/observability"
 )
@@ -176,6 +177,23 @@ func TestLogsService_RegexPhrase(t *testing.T) {
 
 		_, err := newLogsServiceForTest(t, adapter).QueryLogs(ctx, workflowRegexRequest(""))
 		require.NoError(t, err)
+	})
+
+	t.Run("an unconfirmed pattern fails a component query", func(t *testing.T) {
+		adapter := &fakeLogsAdapter{componentResult: &observability.ComponentApplicationLogsResult{}}
+		svc, err := NewLogsService(adapter, newReleaseLineResolver(t), &config.Config{}, discardLogger())
+		require.NoError(t, err)
+		scope := lineScope()
+		scope.ReleaseLine = ""
+
+		_, err = svc.QueryLogs(ctx, &types.LogsQueryRequest{
+			SearchScope: &types.SearchScope{Component: &scope},
+			StartTime:   "2026-12-07T10:00:00Z",
+			EndTime:     "2026-12-07T11:00:00Z",
+			RegexPhrase: "(?i)timeout",
+		})
+		require.ErrorIs(t, err, ErrRegexPhraseNotSupported)
+		assert.Equal(t, "(?i)timeout", adapter.lastComponent.RegexPhrase)
 	})
 
 	t.Run("an unconfirmed pattern fails a resource query", func(t *testing.T) {
