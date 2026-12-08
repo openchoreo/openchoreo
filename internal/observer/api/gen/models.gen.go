@@ -1598,9 +1598,12 @@ type LogsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Limit The maximum number of items to return
-	Limit        *int                         `json:"limit,omitempty"`
-	LogLevels    *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
-	SearchPhrase *string                      `json:"searchPhrase,omitempty"`
+	Limit     *int                         `json:"limit,omitempty"`
+	LogLevels *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
+
+	// RegexPhrase Returns only the log lines that contain a match for this regular expression, combined with searchPhrase and logLevels by AND. It uses RE2 syntax and is case-sensitive; start it with (?i) to ignore case. A match can start anywhere in the line: put ^ at the start or $ at the end of the pattern to anchor it. So that every logs backend can run it, a pattern can't use ^ or $ anywhere else, other flags, \b or \B, named groups, or more than 16 capture groups. A logs adapter that can't apply it fails the query with 501 (OBS-V1-L-08) instead of returning unfiltered logs.
+	RegexPhrase  *string `json:"regexPhrase,omitempty"`
+	SearchPhrase *string `json:"searchPhrase,omitempty"`
 
 	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 	SearchScope LogsQueryRequest_SearchScope `json:"searchScope"`

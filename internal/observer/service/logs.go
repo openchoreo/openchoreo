@@ -28,7 +28,18 @@ var (
 	ErrLogsResolveSearchScope = errors.New("logs search scope resolution failed")
 	// ErrLogsRetrieval indicates a failure while retrieving logs from the adapter.
 	ErrLogsRetrieval = errors.New("logs retrieval failed")
+	// ErrRegexPhraseNotSupported indicates the adapter did not confirm that it applied regexPhrase.
+	ErrRegexPhraseNotSupported = errors.New("the adapter does not support regexPhrase")
 )
+
+// checkRegexPhraseApplied fails a query whose regexPhrase the adapter didn't confirm it applied,
+// since its result would hold log lines the pattern doesn't match.
+func checkRegexPhraseApplied(regexPhrase string, applied bool) error {
+	if regexPhrase != "" && !applied {
+		return fmt.Errorf("%w: logs adapter", ErrRegexPhraseNotSupported)
+	}
+	return nil
+}
 
 // NewLogsService creates a new LogsService instance backed by the HTTP logs adapter.
 // The resolver is passed in as it's shared across multiple services.
@@ -80,6 +91,7 @@ func (s *LogsService) QueryLogs(ctx context.Context, req *types.LogsQueryRequest
 		"startTime", req.StartTime,
 		"endTime", req.EndTime,
 		"hasSearchPhrase", req.SearchPhrase != "",
+		"hasRegexPhrase", req.RegexPhrase != "",
 		"limit", req.Limit)
 
 	// Convert request to internal representation with resolved UIDs
@@ -131,6 +143,7 @@ func (s *LogsService) queryResourceLogs(
 		StartTime:     startTime,
 		EndTime:       endTime,
 		SearchPhrase:  req.SearchPhrase,
+		RegexPhrase:   req.RegexPhrase,
 		LogLevels:     req.LogLevels,
 		Limit:         req.Limit,
 		SortOrder:     req.SortOrder,
@@ -141,6 +154,9 @@ func (s *LogsService) queryResourceLogs(
 	}
 	if result == nil {
 		return nil, fmt.Errorf("%w: resource logs adapter returned nil result", ErrLogsRetrieval)
+	}
+	if err := checkRegexPhraseApplied(req.RegexPhrase, result.RegexPhraseApplied); err != nil {
+		return nil, err
 	}
 
 	logs := make([]types.LogEntry, 0, len(result.Logs))
@@ -191,6 +207,7 @@ func (s *LogsService) queryComponentLogs(
 		StartTime:       startTime,
 		EndTime:         endTime,
 		SearchPhrase:    req.SearchPhrase,
+		RegexPhrase:     req.RegexPhrase,
 		LogLevels:       req.LogLevels,
 		Limit:           req.Limit,
 		SortOrder:       req.SortOrder,
@@ -209,6 +226,9 @@ func (s *LogsService) queryComponentLogs(
 
 	if err := s.resolver.CheckReleaseLineApplied(ctx, scope.NamespaceName, scope.ComponentName,
 		scope.ReleaseLines, result.ReleaseLineApplied, "logs adapter"); err != nil {
+		return nil, err
+	}
+	if err := checkRegexPhraseApplied(req.RegexPhrase, result.RegexPhraseApplied); err != nil {
 		return nil, err
 	}
 
@@ -237,6 +257,7 @@ func (s *LogsService) queryWorkflowLogs(
 		StartTime:       startTime,
 		EndTime:         endTime,
 		SearchPhrase:    req.SearchPhrase,
+		RegexPhrase:     req.RegexPhrase,
 		LogLevels:       req.LogLevels,
 		Limit:           req.Limit,
 		SortOrder:       req.SortOrder,
@@ -249,6 +270,9 @@ func (s *LogsService) queryWorkflowLogs(
 	}
 	if result == nil {
 		return nil, fmt.Errorf("%w: workflow logs adapter returned nil result", ErrLogsRetrieval)
+	}
+	if err := checkRegexPhraseApplied(req.RegexPhrase, result.RegexPhraseApplied); err != nil {
+		return nil, err
 	}
 
 	s.logger.Debug("Workflow logs retrieved from adapter",

@@ -71,6 +71,7 @@ type LogsQueryRequest struct {
 
 	// Optional filters
 	SearchPhrase string   `json:"searchPhrase,omitempty"`
+	RegexPhrase  string   `json:"regexPhrase,omitempty"`
 	LogLevels    []string `json:"logLevels,omitempty"`
 
 	// Pagination and sorting

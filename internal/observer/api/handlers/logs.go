@@ -64,6 +64,14 @@ func (h *Handler) QueryLogs(
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1LogsResourceScopeNotSupported, err.Error()), nil
 		}
+		if errors.Is(err, service.ErrRegexPhraseNotSupported) {
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1LogsRegexPhraseNotSupported, err.Error()), nil
+		}
+		var rejected *service.RegexPhraseRejectedError
+		if errors.As(err, &rejected) {
+			return errorResponse(http.StatusBadRequest, gen.BadRequest, "", rejected.Error()), nil
+		}
 		h.logger.Error("Failed to query logs", "error", err)
 		errorCode := types.ErrorCodeV1LogsInternalGeneric
 		switch {
