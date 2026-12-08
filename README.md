@@ -3,22 +3,22 @@
   <picture>
     <source
       media="(prefers-color-scheme: dark)"
-      srcset="./docs/images/openchoreo-horizontal-color-dark.png"
+      srcset="./docs/images/openriti-horizontal-white.svg"
     />
     <source
       media="(prefers-color-scheme: light)"
-      srcset="./docs/images/openchoreo-horizontal-color.png"
+      srcset="./docs/images/openriti-horizontal-ink.svg"
     />
     <img
-      src="./docs/images/openchoreo-horizontal-color.png"
-      alt="OpenChoreo Platform Abstractions"
+      src="./docs/images/openriti-horizontal-ink.svg"
+      alt="OpenRiti"
       width="600"
     />
   </picture>
   <h1 style="font-size: 1.5em;">
     A complete, open-source developer platform for Kubernetes
   </h1>
-  <p>OpenChoreo is a developer platform for Kubernetes that lets developers and AI agents build, deploy, and operate apps, resources, and agentic workloads. It provides development and platform abstractions, a Backstage-powered developer portal, CI/CD, GitOps, and observability.</P>
+  <p>OpenRiti (formerly OpenChoreo) is a developer platform for Kubernetes that lets developers and AI agents build, deploy, and operate apps, resources, and agentic workloads. It provides development and platform abstractions, a Backstage-powered developer portal, CI/CD, GitOps, and observability.</P>
 
 <!-- License & Community -->
 
@@ -26,7 +26,7 @@
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fopenchoreo%2Fopenchoreo.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fopenchoreo%2Fopenchoreo?ref=badge_shield)
 [![CNCF Sandbox](https://img.shields.io/badge/CNCF-Sandbox-00ADD8?logo=cloud-native-computing-foundation&logoColor=white)](https://www.cncf.io/projects/openchoreo/)
 [![Twitter Follow](https://img.shields.io/twitter/follow/openchoreo?style=social)](https://x.com/openchoreo)
-[![Slack](https://img.shields.io/badge/slack-openchoreo-blue?logo=slack)](https://openchoreo.dev/slack/)
+[![Slack](https://img.shields.io/badge/slack-openchoreo-blue?logo=slack)](https://openriti.dev/slack/)
 
 <!-- Security & Compliance -->
 
@@ -96,11 +96,11 @@ The diagram below illustrates some of the core concepts of the Platform API and 
 
 ## Getting Started
 
-The easiest way to try OpenChoreo is by following the **[Quick Start Guide](https://openchoreo.dev/docs/getting-started/quick-start-guide/)**. It walks you through setting up OpenChoreo using a Dev Container, so you can start experimenting without affecting your local environment.
+The easiest way to try OpenChoreo is by following the **[Quick Start Guide](https://openriti.dev/docs/getting-started/quick-start-guide/)**. It walks you through setting up OpenChoreo using a Dev Container, so you can start experimenting without affecting your local environment.
 
-For a deeper understanding of OpenChoreo's architecture, see **[OpenChoreo Concepts](https://openchoreo.dev/docs/category/concepts/)**.
+For a deeper understanding of OpenChoreo's architecture, see **[OpenChoreo Concepts](https://openriti.dev/docs/category/concepts/)**.
 
-Visit **[Installation Guide](https://openchoreo.dev/docs/getting-started/try-it-out/on-k3d-locally/)** to learn more about installation methods.
+Visit **[Installation Guide](https://openriti.dev/docs/getting-started/try-it-out/on-k3d-locally/)** to learn more about installation methods.
 
 ## Samples
 
@@ -119,7 +119,7 @@ Whether you’re fixing a bug, improving documentation, or suggesting new featur
 
 - **[Contributor Guide](./docs/contributors/README.md)** – Learn how to get started.
 - **[Report an Issue](https://github.com/openchoreo/openchoreo/issues)** – Help us improve OpenChoreo.
-- **[Join our Slack](https://openchoreo.dev/slack/)** – Be part of the community.
+- **[Join our Slack](https://openriti.dev/slack/)** – Be part of the community.
 
 We’re excited to have you onboard!
 
