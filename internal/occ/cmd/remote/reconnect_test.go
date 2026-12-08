@@ -448,6 +448,34 @@ func TestCloseStopsRedials(t *testing.T) {
 	}
 }
 
+// A renewal whose dial lands after the session closed the unit closes what it dialed
+// instead of installing a tunnel nothing would close.
+func TestRenewalAfterCloseClosesItsTunnel(t *testing.T) {
+	out := &syncBuf{}
+	r := &redialer{addr: startLocalEcho(t), gate: make(chan struct{})}
+	u, first := redialUnit(t, out, r.dial)
+	_ = first.Close() // lost, so the renewal redials it
+
+	adopted := make(chan struct{})
+	go func() {
+		defer close(adopted)
+		u.adopt(t.Context(), redialResponse("capability-2"))
+	}()
+	eventually(t, "the renewal dials", func() bool { return r.count() == 1 })
+	u.close()
+	close(r.gate)
+	<-adopted
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.dialed) != 1 || !r.dialed[0].IsClosed() {
+		t.Fatal("the renewal's tunnel was left open after the unit closed")
+	}
+	if servingTunnel(u) != first {
+		t.Error("the renewal installed a tunnel after the unit closed")
+	}
+}
+
 // A lost tunnel is reported by the unit, once for every dependency it serves.
 func TestStreamReporterLeavesTunnelOutagesToTheUnit(t *testing.T) {
 	out := &syncBuf{}

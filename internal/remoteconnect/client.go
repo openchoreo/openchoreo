@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"time"
 
 	"github.com/hashicorp/yamux"
 )
@@ -41,8 +42,18 @@ func (e *HandshakeRejectedError) Error() string {
 // connection (TLS in production; plain in tests) and layers a yamux client session.
 // capability is called once per stream opened on this tunnel; it must not be nil.
 func NewTunnelClient(conn net.Conn, capability func() string) (*TunnelClient, error) {
+	return newTunnelClient(context.Background(), conn, capability)
+}
+
+// newTunnelClient is NewTunnelClient with the handshake bounded by ctx's deadline, so an
+// agent that completes TLS and never answers Hello cannot hold the dial past it.
+func newTunnelClient(ctx context.Context, conn net.Conn, capability func() string) (*TunnelClient, error) {
 	if capability == nil {
 		return nil, errors.New("remoteconnect: capability provider is required")
+	}
+	deadline, bounded := ctx.Deadline()
+	if bounded {
+		_ = conn.SetDeadline(deadline)
 	}
 	if err := WriteMessage(conn, Hello{ProtocolVersion: ProtocolVersion}); err != nil {
 		return nil, fmt.Errorf("remoteconnect: send hello: %w", err)
@@ -53,6 +64,10 @@ func NewTunnelClient(conn net.Conn, capability func() string) (*TunnelClient, er
 	}
 	if !res.OK {
 		return nil, &HandshakeRejectedError{Reason: res.Error}
+	}
+	if bounded {
+		// Cleared before yamux takes the connection, so the session outlives the dial.
+		_ = conn.SetDeadline(time.Time{})
 	}
 
 	ycfg := yamux.DefaultConfig()
@@ -85,7 +100,7 @@ func DialTunnel(ctx context.Context, endpoint, caBundle, serverName string, capa
 	if err != nil {
 		return nil, fmt.Errorf("remoteconnect: dial remote-agent %s: %w", endpoint, err)
 	}
-	c, err := NewTunnelClient(conn, capability)
+	c, err := newTunnelClient(ctx, conn, capability)
 	if err != nil {
 		_ = conn.Close()
 		return nil, err

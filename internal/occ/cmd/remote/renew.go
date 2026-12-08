@@ -324,6 +324,15 @@ func (u *remoteUnit) adopt(ctx context.Context, resp *remoteconnect.ResolveRespo
 	}
 
 	u.mu.Lock()
+	if u.closed {
+		// The session closed the unit while this renewal dialed, so nothing else would
+		// close these.
+		u.mu.Unlock()
+		for _, tn := range dialed {
+			_ = tn.Close()
+		}
+		return unreached
+	}
 	defer u.mu.Unlock()
 
 	for agentID, tn := range dialed {

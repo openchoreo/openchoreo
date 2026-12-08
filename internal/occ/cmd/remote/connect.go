@@ -443,6 +443,19 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 	// listeners use, and a resource with no address at all still needs one.
 	// Built before the tunnels, because each tunnel is handed unit.cap.
 	unit := newRemoteUnit(req, resp, out, d.dialTunnel)
+	// A workload that fails part way is closed here, so its listeners stop serving and
+	// its unit cannot redial a tunnel the session would never close.
+	var listeners []net.Listener
+	up := false
+	defer func() {
+		if up {
+			return
+		}
+		for _, ln := range listeners {
+			_ = ln.Close()
+		}
+		unit.close()
+	}()
 	agentTunnels := make(map[string]tunnel, len(resp.Agents))
 	for id, agent := range resp.Agents {
 		tn, terr := d.dialTunnel(ctx, agent, unit.cap)
@@ -467,7 +480,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 			if lerr != nil {
 				return fmt.Errorf("open local listener for %s: %w", t.Key, lerr)
 			}
-			s.listeners = append(s.listeners, ln)
+			listeners = append(listeners, ln)
 			port := ln.Addr().(*net.TCPAddr).Port
 
 			key := t.Key
@@ -501,7 +514,9 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 	}
 	// Registered only once the whole workload is up, so a failed one is never renewed.
 	s.units = append(s.units, unit)
+	s.listeners = append(s.listeners, listeners...)
 	s.targets = append(s.targets, opened...)
+	up = true
 	return nil
 }
 
