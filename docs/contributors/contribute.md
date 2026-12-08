@@ -11,7 +11,7 @@
 | Docker Server | 23.0.0 | 28.0.0 | `grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' < <(docker version --format '{{.Server.Version}}')` |
 | Kubectl Client | v1.31.0 | v1.39.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(sed -n '1p' < <(kubectl version --client))` |
 | Kubectl Server | v1.31.0 | v1.39.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(sed -n '3p' < <(kubectl version --request-timeout=10s))` |
-| Kubebuilder | 4.3.0 | 4.4.0 | `sed -nE 's/.*KubeBuilderVersion:\"v?([0-9]+\.[0-9]+\.[0-9]+)\".*/\1/p' < <(kubebuilder version)` |
+| Kubebuilder | 4.3.0 | 4.4.0 | `sed -nE 's/.*KubeBuilderVersion:\"v?([0-9]+\.[0-9]+\.[0-9]+)[^\"]*\".*/\1/p' < <(kubebuilder version)` |
 | Helm | v3.16.0 | v3.30.0 | `grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' < <(helm version)` |
 | uv | 0.8.0 | 1.0.0 | `grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' < <(uv --version)` |
 
