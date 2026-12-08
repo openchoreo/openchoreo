@@ -57,11 +57,17 @@ type fakeTunnel struct {
 	values   map[string][]byte
 	fetchErr error
 	fetched  []string
+	// openErr fails every stream, as an agent's refusal does.
+	openErr error
+	closed  atomic.Bool
 }
 
 func (f *fakeTunnel) OpenStreamWith(key, _ string) (net.Conn, error) {
 	if f.onOpen != nil {
 		f.onOpen(key)
+	}
+	if f.openErr != nil {
+		return nil, f.openErr
 	}
 	return net.Dial("tcp", f.addr)
 }
@@ -78,7 +84,12 @@ func (f *fakeTunnel) Fetch(key string) ([]byte, error) {
 	return v, nil
 }
 
-func (f *fakeTunnel) Close() error { return nil }
+func (f *fakeTunnel) IsClosed() bool { return f.closed.Load() }
+
+func (f *fakeTunnel) Close() error {
+	f.closed.Store(true)
+	return nil
+}
 
 // startEchoServer starts a plain TCP echo server, standing in for the far end of a
 // remote-connect stream (in production, this is the tunneled dependency).
@@ -1110,6 +1121,77 @@ func TestConnectAnnouncesAttemptNotSuccessWhenDialFails(t *testing.T) {
 	}
 	if strings.Contains(got, "->") {
 		t.Fatalf("expected no tunnel lines when the dial failed, got %q", got)
+	}
+}
+
+// A workload that fails after opening a listener leaves nothing serving: the listener
+// closes and its unit's tunnels close, so none can be redialed behind the session.
+func TestConnectClosesAWorkloadThatFailsPartWay(t *testing.T) {
+	echo := startEchoServer(t)
+	const agent = "dp-default-finance-development"
+	resp := &remoteconnect.ResolveResponse{
+		Capability: "cap",
+		Targets: []remoteconnect.ResolvedTarget{
+			{
+				Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
+				Proto: "tcp",
+				Endpoint: &remoteconnect.EndpointRender{
+					Scheme:   httpEndpointName,
+					Bindings: remoteconnect.EndpointEnvBindings{Host: "LEDGER_HOST", Port: "LEDGER_PORT"},
+				},
+				AgentID: agent,
+			},
+			// Names an agent the resolve did not describe, so setup fails after the
+			// first listener is open.
+			{Key: "res/postgres/primary", Proto: "tcp", AgentID: "dp-missing"},
+		},
+		Agents: map[string]remoteconnect.AgentEndpoint{
+			agent: {Endpoint: "router:8443", ServerName: agent + ".remote-connect"},
+		},
+	}
+
+	d := New(&fakeResolver{resp: resp})
+	var dialed []*fakeTunnel
+	d.dialTunnel = func(context.Context, remoteconnect.AgentEndpoint, func() string) (tunnel, error) {
+		tn := &fakeTunnel{addr: echo.Addr().String()}
+		dialed = append(dialed, tn)
+		return tn, nil
+	}
+
+	disc, err := discoverWorkloads([]string{writeWorkloadFileContent(t, "workload.yaml", testEndpointWorkloadYAML)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := assignIdentities(disc.workloads, "default"); err != nil {
+		t.Fatal(err)
+	}
+	byIdentity, err := indexByIdentity(disc.workloads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &session{overrides: map[string]string{}, sensitive: map[string]bool{}, files: newFileStore()}
+	t.Cleanup(s.files.cleanup)
+	var out bytes.Buffer
+	err = d.connectWorkload(context.Background(), ConnectParams{Namespace: "default", Environment: "development"},
+		disc.workloads[0], byIdentity, s, &out)
+	if err == nil || !strings.Contains(err.Error(), `no remote-agent "dp-missing"`) {
+		t.Fatalf("want the missing agent reported, got %v", err)
+	}
+
+	if len(s.units) != 0 || len(s.listeners) != 0 {
+		t.Errorf("a failed workload was kept: %d units, %d listeners", len(s.units), len(s.listeners))
+	}
+	if len(dialed) != 1 || !dialed[0].IsClosed() {
+		t.Error("the failed workload's tunnel was left open")
+	}
+	_, rest, found := strings.Cut(out.String(), "-> ")
+	if !found {
+		t.Fatalf("the first listener was never opened: %q", out.String())
+	}
+	addr := strings.Fields(rest)[0]
+	if c, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
+		_ = c.Close()
+		t.Errorf("the failed workload's listener %s still accepts connections", addr)
 	}
 }
 

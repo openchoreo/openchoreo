@@ -42,6 +42,8 @@ type tunnel interface {
 	// namespace. Separate from OpenStream because a fetch stream is a single
 	// request/response, not a byte pipe.
 	Fetch(key string) ([]byte, error)
+	// IsClosed reports whether the session has ended, so the tunnel must be redialed.
+	IsClosed() bool
 	Close() error
 }
 
@@ -198,15 +200,12 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 		for _, ln := range s.listeners {
 			_ = ln.Close()
 		}
+		// Units first, so a tunnel closed here is not taken for a lost one and redialed.
+		for _, u := range s.units {
+			u.close()
+		}
 		for _, tn := range s.tunnels {
 			_ = tn.Close()
-		}
-		// Tunnels a renewal superseded stay open for the streams still running on them,
-		// so the session closes them here.
-		for _, u := range s.units {
-			for _, tn := range u.retiredTunnels() {
-				_ = tn.Close()
-			}
 		}
 		s.files.cleanup()
 	}()
@@ -444,6 +443,19 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 	// listeners use, and a resource with no address at all still needs one.
 	// Built before the tunnels, because each tunnel is handed unit.cap.
 	unit := newRemoteUnit(req, resp, out, d.dialTunnel)
+	// A workload that fails part way is closed here, so its listeners stop serving and
+	// its unit cannot redial a tunnel the session would never close.
+	var listeners []net.Listener
+	up := false
+	defer func() {
+		if up {
+			return
+		}
+		for _, ln := range listeners {
+			_ = ln.Close()
+		}
+		unit.close()
+	}()
 	agentTunnels := make(map[string]tunnel, len(resp.Agents))
 	for id, agent := range resp.Agents {
 		tn, terr := d.dialTunnel(ctx, agent, unit.cap)
@@ -468,7 +480,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 			if lerr != nil {
 				return fmt.Errorf("open local listener for %s: %w", t.Key, lerr)
 			}
-			s.listeners = append(s.listeners, ln)
+			listeners = append(listeners, ln)
 			port := ln.Addr().(*net.TCPAddr).Port
 
 			key := t.Key
@@ -502,7 +514,9 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 	}
 	// Registered only once the whole workload is up, so a failed one is never renewed.
 	s.units = append(s.units, unit)
+	s.listeners = append(s.listeners, listeners...)
 	s.targets = append(s.targets, opened...)
+	up = true
 	return nil
 }
 
@@ -676,6 +690,11 @@ func (r *streamErrorReporter) report(key string, err error) {
 	// Every failure nudges, not only the first one printed; the renewal loop decides
 	// whether the capability is what is failing.
 	r.unit.nudge()
+	// The unit reports a lost tunnel once for every dependency it serves.
+	var down *tunnelDownError
+	if errors.As(err, &down) {
+		return
+	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()

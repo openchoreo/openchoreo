@@ -55,6 +55,12 @@ type remoteUnit struct {
 	// retired holds tunnels a renewal replaced. They stay open for the streams already
 	// running on them and are closed with the session.
 	retired []tunnel
+	// links tracks each agent's tunnel through an outage, keyed like tunnels.
+	links map[string]*link
+	// ctx bounds every redial; close cancels it and sets closed.
+	ctx    context.Context
+	cancel context.CancelFunc
+	closed bool
 
 	// renewStopped is set once the renewal loop returns for good.
 	renewStopped bool
@@ -92,7 +98,10 @@ func (u *remoteUnit) tick() time.Duration {
 func newRemoteUnit(req remoteconnect.ResolveRequest, resp *remoteconnect.ResolveResponse,
 	out io.Writer,
 	dial func(context.Context, remoteconnect.AgentEndpoint, func() string) (tunnel, error)) *remoteUnit {
+	ctx, cancel := context.WithCancel(context.Background())
 	u := &remoteUnit{
+		ctx:           ctx,
+		cancel:        cancel,
 		req:           req,
 		out:           out,
 		dial:          dial,
@@ -106,6 +115,7 @@ func newRemoteUnit(req remoteconnect.ResolveRequest, resp *remoteconnect.Resolve
 		bound:         map[string]string{},
 		live:          map[string]string{},
 		warnedUnbound: map[string]bool{},
+		links:         map[string]*link{},
 		kick:          make(chan struct{}, 1),
 	}
 	for id, a := range resp.Agents {
@@ -184,10 +194,10 @@ func (u *remoteUnit) stopRenewing() {
 // waitFor blocks until d has elapsed on the wall clock, waking every waitTick to
 // re-measure it. Reports false if ctx ended first.
 //
-// A nudge ends the wait early once the capability has lapsed and minInterval has passed;
-// it is held until then rather than dropped. Callers backing off from a failed renewal
-// pass nudgeable=false, so streams refused by the same control plane cannot replace the
-// backoff with a minInterval poll.
+// A nudge ends the wait early once minInterval has passed and either the capability has
+// lapsed or a lost tunnel could not be redialed; it is held until then rather than
+// dropped. Callers backing off from a failed renewal pass nudgeable=false, so streams
+// refused by the same control plane cannot replace the backoff with a minInterval poll.
 func (u *remoteUnit) waitFor(ctx context.Context, d time.Duration, nudgeable bool) bool {
 	start := u.wallClock()
 	due := start.Add(d)
@@ -198,7 +208,7 @@ func (u *remoteUnit) waitFor(ctx context.Context, d time.Duration, nudgeable boo
 	nudged := false
 	for {
 		elapsed := u.wallClock().Sub(start)
-		if nudged && elapsed >= u.minInterval && u.lapsed() {
+		if nudged && elapsed >= u.minInterval && (u.lapsed() || u.reconnecting()) {
 			return true
 		}
 		remaining := due.Sub(u.wallClock())
@@ -224,8 +234,24 @@ func (u *remoteUnit) waitFor(ctx context.Context, d time.Duration, nudgeable boo
 
 // openStream opens a stream for one target key on whichever tunnel currently serves it.
 // The lookup is per call so that a renewal moving a dependency to a different agent, or
-// dropping it, takes effect on the next connection.
+// dropping it, takes effect on the next connection. A tunnel whose session ended is
+// redialed and the stream tried once more, so the connection waits instead of failing.
 func (u *remoteUnit) openStream(key string) (net.Conn, error) {
+	conn, agentID, tn, err := u.tryOpen(key)
+	// An agent's refusal comes over a working tunnel, so only an ended session is redialed.
+	if err == nil || tn == nil || !tn.IsClosed() {
+		return conn, err
+	}
+	if rerr := u.reconnect(agentID, tn); rerr != nil {
+		return nil, rerr
+	}
+	conn, _, _, err = u.tryOpen(key)
+	return conn, err
+}
+
+// tryOpen opens a stream on the tunnel serving key and returns that tunnel and its agent
+// for the caller to redial. It does not try a tunnel whose session already ended.
+func (u *remoteUnit) tryOpen(key string) (net.Conn, string, tunnel, error) {
 	u.mu.RLock()
 	agentID, live := u.live[key]
 	tn := u.tunnels[agentID]
@@ -234,12 +260,16 @@ func (u *remoteUnit) openStream(key string) (net.Conn, error) {
 	u.mu.RUnlock()
 
 	if !live {
-		return nil, errRevoked
+		return nil, "", nil, errRevoked
 	}
 	if tn == nil {
-		return nil, fmt.Errorf("no remote-agent tunnel for %s", key)
+		return nil, "", nil, fmt.Errorf("no remote-agent tunnel for %s", key)
 	}
-	return tn.OpenStreamWith(key, capability)
+	if tn.IsClosed() {
+		return nil, agentID, tn, fmt.Errorf("the connection to the remote-agent serving %s closed", agentID)
+	}
+	conn, err := tn.OpenStreamWith(key, capability)
+	return conn, agentID, tn, err
 }
 
 // errRevoked is returned for a key the current capability no longer authorizes.
@@ -265,7 +295,8 @@ func (u *remoteUnit) adopt(ctx context.Context, resp *remoteconnect.ResolveRespo
 		if !ok {
 			continue // resolve named an agent it did not describe; leave the old tunnel
 		}
-		if existing, have := u.tunnels[agentID]; have && existing != nil && u.agents[agentID] == endpoint {
+		// A tunnel whose session ended is redialed even at an unchanged endpoint.
+		if !u.lost(agentID) && u.agents[agentID] == endpoint {
 			continue
 		}
 		needed[agentID] = endpoint
@@ -276,17 +307,32 @@ func (u *remoteUnit) adopt(ctx context.Context, resp *remoteconnect.ResolveRespo
 	unreached := 0
 	for agentID, endpoint := range needed {
 		tn, err := u.dial(ctx, endpoint, u.cap)
-		if err != nil {
-			unreached++
+		if err == nil {
+			dialed[agentID] = tn
+			continue
+		}
+		unreached++
+		u.mu.Lock()
+		if u.lost(agentID) {
+			u.redialFailed(agentID, err)
+		} else {
 			// Leave the old tunnel in place: a failed re-dial must not take down a
 			// session that is otherwise working.
 			fmt.Fprintf(u.out, "  ! could not connect the remote-agent serving %s after renewal: %v\n", agentID, err)
-			continue
 		}
-		dialed[agentID] = tn
+		u.mu.Unlock()
 	}
 
 	u.mu.Lock()
+	if u.closed {
+		// The session closed the unit while this renewal dialed, so nothing else would
+		// close these.
+		u.mu.Unlock()
+		for _, tn := range dialed {
+			_ = tn.Close()
+		}
+		return unreached
+	}
 	defer u.mu.Unlock()
 
 	for agentID, tn := range dialed {
@@ -294,6 +340,9 @@ func (u *remoteUnit) adopt(ctx context.Context, resp *remoteconnect.ResolveRespo
 			u.retired = append(u.retired, old)
 		}
 		u.tunnels[agentID] = tn
+		if l := u.links[agentID]; l != nil && l.recovered() {
+			fmt.Fprintf(u.out, "  reconnected to the remote-agent serving %s\n", agentID)
+		}
 	}
 	// An endpoint is recorded only once a tunnel serves it, so a failed re-dial still reads
 	// as changed and is retried on the next renewal.
@@ -337,13 +386,6 @@ func (u *remoteUnit) needsRenewal() bool {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 	return len(u.bound) > 0
-}
-
-// retiredTunnels returns the tunnels superseded by renewals, for the session to close.
-func (u *remoteUnit) retiredTunnels() []tunnel {
-	u.mu.RLock()
-	defer u.mu.RUnlock()
-	return append([]tunnel(nil), u.retired...)
 }
 
 // nextInterval is how long to wait before the next renewal attempt.
