@@ -12,6 +12,7 @@ import (
 	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
 	"github.com/openchoreo/openchoreo/internal/observer/service"
 	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
 // QueryLogs handles POST /api/v1/logs/query
@@ -32,7 +33,12 @@ func (h *Handler) QueryLogs(
 	// Validate request
 	if err := ValidateLogsQueryRequest(req); err != nil {
 		h.logger.Debug("Validation failed", "error", err)
-		return errorResponse(http.StatusBadRequest, gen.BadRequest, "", err.Error()), nil
+		errorCode := ""
+		var invalid *invalidRegexPhraseError
+		if errors.As(err, &invalid) {
+			errorCode = types.ErrorCodeV1LogsInvalidRegexPhrase
+		}
+		return errorResponse(http.StatusBadRequest, gen.BadRequest, errorCode, err.Error()), nil
 	}
 
 	if h.logsService == nil {
@@ -70,7 +76,8 @@ func (h *Handler) QueryLogs(
 		}
 		var rejected *service.RegexPhraseRejectedError
 		if errors.As(err, &rejected) {
-			return errorResponse(http.StatusBadRequest, gen.BadRequest, "", rejected.Error()), nil
+			return errorResponse(http.StatusBadRequest, gen.BadRequest,
+				types.ErrorCodeV1LogsInvalidRegexPhrase, rejected.Error()), nil
 		}
 		h.logger.Error("Failed to query logs", "error", err)
 		errorCode := types.ErrorCodeV1LogsInternalGeneric
@@ -95,5 +102,10 @@ func (h *Handler) QueryLogs(
 		), nil
 	}
 
-	return jsonResponse(http.StatusOK, result), nil
+	// The service fails any query whose regexPhrase the adapter didn't apply, so every result
+	// honors it. The header lets clients tell this Observer from one that ignores regexPhrase.
+	resp := jsonResponse(http.StatusOK, result)
+	resp.header = http.Header{}
+	resp.header.Set(observability.RegexPhraseAppliedHeader, "true")
+	return resp, nil
 }

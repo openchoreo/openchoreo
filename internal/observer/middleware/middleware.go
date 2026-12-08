@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+
+	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
 // Recovery returns a middleware that recovers from panics
@@ -56,8 +58,9 @@ func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 				w.Header().Set("Access-Control-Max-Age", "3600")
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
-				// Not readable by browser scripts unless exposed; a 429 carries it.
-				w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
+				// Not readable by browser scripts unless exposed. A 429 carries Retry-After;
+				// a logs query response carries the regexPhrase confirmation.
+				w.Header().Set("Access-Control-Expose-Headers", "Retry-After, "+observability.RegexPhraseAppliedHeader)
 				w.Header().Set("Vary", "Origin")
 			}
 

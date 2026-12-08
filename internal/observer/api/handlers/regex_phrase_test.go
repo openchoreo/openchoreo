@@ -6,6 +6,7 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/observer/service"
 	servicemocks "github.com/openchoreo/openchoreo/internal/observer/service/mocks"
 	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
 func TestValidateRegexPhrase(t *testing.T) {
@@ -86,13 +88,24 @@ func TestValidateRegexPhrase(t *testing.T) {
 func TestValidateLogsQueryRequest_RegexPhrase(t *testing.T) {
 	t.Parallel()
 
+	var invalid *invalidRegexPhraseError
+
 	req := validLogsQueryRequest()
 	req.RegexPhrase = "("
-	require.ErrorContains(t, ValidateLogsQueryRequest(req), "regexPhrase is not a valid regular expression")
+	err := ValidateLogsQueryRequest(req)
+	require.ErrorContains(t, err, "regexPhrase is not a valid regular expression")
+	assert.ErrorAs(t, err, &invalid, "a regexPhrase error is marked as one")
 
 	req = validLogsQueryRequest()
 	req.RegexPhrase = ".*(ERROR|WARN).*"
 	require.NoError(t, ValidateLogsQueryRequest(req))
+
+	req = validLogsQueryRequest()
+	req.RegexPhrase = ".*(ERROR|WARN).*"
+	req.SortOrder = "sideways"
+	err = ValidateLogsQueryRequest(req)
+	require.Error(t, err)
+	assert.False(t, errors.As(err, &invalid), "other errors aren't marked as regexPhrase errors")
 }
 
 func validLogsQueryRequest() *types.LogsQueryRequest {
@@ -132,6 +145,19 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 		rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1/logs/query", logsRequestBodyWithRegex(t, "(?i)timeout")))
 
 		assert.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "true", rr.Header().Get(observability.RegexPhraseAppliedHeader))
+	})
+
+	t.Run("confirms regexPhrase support on a query without a pattern", func(t *testing.T) {
+		t.Parallel()
+		svc := servicemocks.NewMockLogsQuerier(t)
+		svc.On("QueryLogs", mock.Anything, mock.Anything).Return(&types.LogsQueryResponse{}, nil)
+		h := &Handler{baseHandler: baseHandler{logger: noopLogger()}, logsService: svc}
+
+		rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1/logs/query", logsRequestBodyWithRegex(t, "")))
+
+		assert.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "true", rr.Header().Get(observability.RegexPhraseAppliedHeader))
 	})
 
 	t.Run("rejects an unportable pattern without querying", func(t *testing.T) {
@@ -142,6 +168,8 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 
 		assert.Equal(t, http.StatusBadRequest, rr.Code)
 		assert.Contains(t, rr.Body.String(), `regexPhrase cannot use \\b or \\B`)
+		assert.Contains(t, rr.Body.String(), `"errorCode":"`+types.ErrorCodeV1LogsInvalidRegexPhrase+`"`)
+		assert.Empty(t, rr.Header().Get(observability.RegexPhraseAppliedHeader))
 	})
 
 	t.Run("an adapter without support fails with 501", func(t *testing.T) {
@@ -168,5 +196,6 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 
 		assert.Equal(t, http.StatusBadRequest, rr.Code)
 		assert.Contains(t, rr.Body.String(), `"message":"OpenSearch can't run regexPhrase: too complex"`)
+		assert.Contains(t, rr.Body.String(), `"errorCode":"`+types.ErrorCodeV1LogsInvalidRegexPhrase+`"`)
 	})
 }

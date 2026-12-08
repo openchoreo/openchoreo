@@ -104,9 +104,9 @@ func TestLogsAdapter_RegexPhrase(t *testing.T) {
 		assert.False(t, result.RegexPhraseApplied)
 	})
 
-	t.Run("a 400 for a pattern is a rejection with the adapter's message", func(t *testing.T) {
+	t.Run("a 400 with the regexPhrase code is a rejection with the adapter's message", func(t *testing.T) {
 		adapter := newTestLogsAdapter(t, newRegexAdapterServer(t, http.StatusBadRequest,
-			`{"title":"badRequest","message":"OpenSearch can't run regexPhrase: too complex"}`, false, nil))
+			`{"title":"badRequest","errorCode":"OBS-V1-L-09","message":"OpenSearch can't run regexPhrase: too complex"}`, false, nil))
 
 		_, err := adapter.GetComponentApplicationLogs(ctx, observability.ComponentApplicationLogsParams{
 			Namespace: "acme", StartTime: regexTestWindow.start, EndTime: regexTestWindow.end, RegexPhrase: "(a|b)*c",
@@ -122,8 +122,8 @@ func TestLogsAdapter_RegexPhrase(t *testing.T) {
 		require.ErrorAs(t, err, &rejected)
 	})
 
-	t.Run("a 400 without a message still names the pattern", func(t *testing.T) {
-		adapter := newTestLogsAdapter(t, newRegexAdapterServer(t, http.StatusBadRequest, `not json`, false, nil))
+	t.Run("a rejection without a message still names the pattern", func(t *testing.T) {
+		adapter := newTestLogsAdapter(t, newRegexAdapterServer(t, http.StatusBadRequest, `{"errorCode":"OBS-V1-L-09"}`, false, nil))
 
 		_, err := adapter.GetWorkflowLogs(ctx, observability.WorkflowLogsParams{
 			Namespace: "acme", StartTime: regexTestWindow.start, EndTime: regexTestWindow.end, RegexPhrase: "x",
@@ -131,6 +131,19 @@ func TestLogsAdapter_RegexPhrase(t *testing.T) {
 		var rejected *RegexPhraseRejectedError
 		require.ErrorAs(t, err, &rejected)
 		assert.Equal(t, "the logs backend can't run regexPhrase", rejected.Message)
+	})
+
+	t.Run("a 400 without the regexPhrase code stays an adapter failure with its body", func(t *testing.T) {
+		for _, body := range []string{`{"title":"badRequest","message":"limit too high"}`, `limit too high`} {
+			adapter := newTestLogsAdapter(t, newRegexAdapterServer(t, http.StatusBadRequest, body, false, nil))
+
+			_, err := adapter.GetComponentApplicationLogs(ctx, observability.ComponentApplicationLogsParams{
+				Namespace: "acme", StartTime: regexTestWindow.start, EndTime: regexTestWindow.end, RegexPhrase: "x",
+			})
+			require.ErrorContains(t, err, "limit too high")
+			var rejected *RegexPhraseRejectedError
+			assert.False(t, errors.As(err, &rejected), body)
+		}
 	})
 
 	t.Run("a 400 without a pattern stays an adapter failure", func(t *testing.T) {

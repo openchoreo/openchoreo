@@ -990,7 +990,7 @@ type LogsQueryRequest struct {
 	Limit     *int                         `json:"limit,omitempty"`
 	LogLevels *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
 
-	// RegexPhrase A regular expression in RE2 syntax that a log line must contain a match for, combined with searchPhrase and logLevels by AND. The Observer sends only patterns that every backend can run: an optional leading (?i) for case-insensitive matching, ^ and $ only at the start and end of the pattern, and no other flags, \b or \B, named groups, or more than 16 capture groups. Adapters that support it set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return 400 when the backend rejects the pattern.
+	// RegexPhrase A regular expression in RE2 syntax that a log line must contain a match for, combined with searchPhrase and logLevels by AND. The Observer sends only patterns that every backend can run: an optional leading (?i) for case-insensitive matching, ^ and $ only at the start and end of the pattern, and no other flags, \b or \B, named groups, or more than 16 capture groups. Adapters that support it set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return 400 with errorCode OBS-V1-L-09 when the backend rejects the pattern.
 	RegexPhrase  *string                      `json:"regexPhrase,omitempty"`
 	SearchPhrase *string                      `json:"searchPhrase,omitempty"`
 	SearchScope  LogsQueryRequest_SearchScope `json:"searchScope"`
@@ -1254,7 +1254,7 @@ type ResourceLogsQueryRequest struct {
 	Limit     *int                                 `json:"limit,omitempty"`
 	LogLevels *[]ResourceLogsQueryRequestLogLevels `json:"logLevels,omitempty"`
 
-	// RegexPhrase A regular expression in RE2 syntax that a log line must contain a match for, combined with searchPhrase and logLevels by AND. The Observer sends only patterns that every backend can run: an optional leading (?i) for case-insensitive matching, ^ and $ only at the start and end of the pattern, and no other flags, \b or \B, named groups, or more than 16 capture groups. Adapters that support it set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return 400 when the backend rejects the pattern.
+	// RegexPhrase A regular expression in RE2 syntax that a log line must contain a match for, combined with searchPhrase and logLevels by AND. The Observer sends only patterns that every backend can run: an optional leading (?i) for case-insensitive matching, ^ and $ only at the start and end of the pattern, and no other flags, \b or \B, named groups, or more than 16 capture groups. Adapters that support it set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return 400 with errorCode OBS-V1-L-09 when the backend rejects the pattern.
 	RegexPhrase  *string `json:"regexPhrase,omitempty"`
 	SearchPhrase *string `json:"searchPhrase,omitempty"`
 

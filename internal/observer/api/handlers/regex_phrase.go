@@ -19,6 +19,15 @@ const (
 	regexPhraseCaseInsensitive = "(?i)"
 )
 
+// invalidRegexPhraseError marks a validation error in a request's regexPhrase.
+type invalidRegexPhraseError struct {
+	err error
+}
+
+func (e *invalidRegexPhraseError) Error() string { return e.err.Error() }
+
+func (e *invalidRegexPhraseError) Unwrap() error { return e.err }
+
 // validateRegexPhrase checks that a regexPhrase is valid RE2 and uses only what every logs
 // backend can run: OpenSearch (Lucene, after the adapter translates it), RE2 (Google Cloud
 // Logging, Azure Log Analytics) and Rust regex (OpenObserve).

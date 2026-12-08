@@ -997,7 +997,7 @@ components:
             matching, ^ and $ only at the start and end of the pattern, and no other flags,
             \b or \B, named groups, or more than 16 capture groups. Adapters that support it
             set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return
-            400 when the backend rejects the pattern.
+            400 with errorCode OBS-V1-L-09 when the backend rejects the pattern.
       required: [startTime, endTime, searchScope]
 
     ResourceLogEntry:
@@ -1112,7 +1112,7 @@ components:
             matching, ^ and $ only at the start and end of the pattern, and no other flags,
             \b or \B, named groups, or more than 16 capture groups. Adapters that support it
             set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return
-            400 when the backend rejects the pattern.
+            400 with errorCode OBS-V1-L-09 when the backend rejects the pattern.
       required: [startTime, endTime, searchScope]
 
     # Response schemas for logs

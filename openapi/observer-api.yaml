@@ -109,12 +109,22 @@ paths:
       responses:
         "200":
           description: Logs queried successfully
+          headers:
+            OpenChoreo-Regex-Phrase-Applied:
+              description: >-
+                "true" on every response of an Observer that supports regexPhrase, which means
+                the result is filtered by any regexPhrase in the request. An older Observer
+                ignores regexPhrase and doesn't set the header.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LogsQueryResponse"
         "400":
-          description: Invalid request
+          description: >-
+            Invalid request. An invalid regexPhrase, or one the logs backend can't run, has
+            errorCode OBS-V1-L-09.
           content:
             application/json:
               schema:
@@ -1741,9 +1751,10 @@ components:
             case-sensitive; start it with (?i) to ignore case. A match can start anywhere in
             the line: put ^ at the start or $ at the end of the pattern to anchor it. So that
             every logs backend can run it, a pattern can't use ^ or $ anywhere else, other
-            flags, \b or \B, named groups, or more than 16 capture groups. A logs adapter
-            that can't apply it fails the query with 501 (OBS-V1-L-08) instead of returning
-            unfiltered logs.
+            flags, \b or \B, named groups, or more than 16 capture groups. A pattern that
+            breaks these rules, or that the logs backend can't run, fails the query with 400
+            (OBS-V1-L-09). A logs adapter that can't apply it fails the query with 501
+            (OBS-V1-L-08) instead of returning unfiltered logs.
       required: [startTime, endTime, searchScope]
 
     # Response schemas for logs

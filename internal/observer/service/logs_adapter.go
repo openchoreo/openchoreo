@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/openchoreo/openchoreo/internal/observer/api/logsadapterclientgen"
+	"github.com/openchoreo/openchoreo/internal/observer/types"
 	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
@@ -30,17 +31,23 @@ func (e *RegexPhraseRejectedError) Error() string {
 	return e.Message
 }
 
-// regexPhraseRejection returns a RegexPhraseRejectedError for an adapter's 400 response to a
-// query with a regexPhrase, which adapters return when their backend rejects the pattern, and
-// nil for any other response.
+// regexPhraseRejection returns a RegexPhraseRejectedError for an adapter's 400 response with
+// errorCode OBS-V1-L-09, which adapters return when their backend rejects the pattern, and nil
+// for any other response. It leaves resp.Body readable from the start.
 func regexPhraseRejection(resp *http.Response, regexPhrase string) error {
 	if regexPhrase == "" || resp.StatusCode != http.StatusBadRequest {
 		return nil
 	}
+	head, _ := io.ReadAll(io.LimitReader(resp.Body, maxRejectionBodyBytes))
+	resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(head), resp.Body))
+
 	var body struct {
-		Message string `json:"message"`
+		ErrorCode string `json:"errorCode"`
+		Message   string `json:"message"`
 	}
-	_ = json.NewDecoder(io.LimitReader(resp.Body, maxRejectionBodyBytes)).Decode(&body)
+	if json.Unmarshal(head, &body) != nil || body.ErrorCode != types.ErrorCodeV1LogsInvalidRegexPhrase {
+		return nil
+	}
 	message := strings.TrimSpace(body.Message)
 	if message == "" {
 		message = "the logs backend can't run regexPhrase"
