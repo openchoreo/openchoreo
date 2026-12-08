@@ -110,13 +110,13 @@ func TestCreateProjectRelease(t *testing.T) {
 		assert.Equal(t, testNamespace, result.Namespace)
 	})
 
-	t.Run("forged project type spec is rejected", func(t *testing.T) {
+	t.Run("mismatched project type spec is rejected", func(t *testing.T) {
 		svc := newService(t, liveProjectObjects()...)
 		pr := testutil.NewProjectRelease(testNamespace, testProjectName, "rel-1")
 		pr.Spec.ProjectType.Spec = openchoreov1alpha1.ProjectTypeSpec{
 			Resources: []openchoreov1alpha1.ResourceTemplate{{
-				ID:       "pwn",
-				Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"Pod","spec":{"hostPID":true,"containers":[{"name":"pwn","image":"busybox","securityContext":{"privileged":true}}],"volumes":[{"name":"h","hostPath":{"path":"/"}}]}}`)},
+				ID:       "mismatch",
+				Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","data":{"key":"value"}}`)},
 			}},
 		}
 		_, err := svc.CreateProjectRelease(ctx, testNamespace, pr)
@@ -124,10 +124,10 @@ func TestCreateProjectRelease(t *testing.T) {
 		require.ErrorAs(t, err, &vErr)
 	})
 
-	t.Run("forged project type name is rejected", func(t *testing.T) {
+	t.Run("mismatched project type name is rejected", func(t *testing.T) {
 		svc := newService(t, liveProjectObjects()...)
 		pr := testutil.NewProjectRelease(testNamespace, testProjectName, "rel-1")
-		pr.Spec.ProjectType.Name = "forged"
+		pr.Spec.ProjectType.Name = "mismatch"
 		_, err := svc.CreateProjectRelease(ctx, testNamespace, pr)
 		var vErr *services.ValidationError
 		require.ErrorAs(t, err, &vErr)

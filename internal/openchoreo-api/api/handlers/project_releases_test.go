@@ -162,8 +162,7 @@ func TestCreateProjectReleaseHandler(t *testing.T) {
 	const ns = "test-ns"
 
 	t.Run("success", func(t *testing.T) {
-		// Seed the Project and ClusterProjectType the snapshot is validated against, and
-		// build a body whose embedded ProjectType matches — the shape the controller cuts.
+		// The body's ProjectType snapshot must match the seeded live type.
 		project := testutil.NewProject(ns, "my-app")
 		project.Spec.Type = openchoreov1alpha1.ProjectTypeRef{
 			Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType,

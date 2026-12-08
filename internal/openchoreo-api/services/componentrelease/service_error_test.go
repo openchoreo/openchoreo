@@ -19,9 +19,6 @@ import (
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
 )
 
-// TestCreateComponentReleaseInfraErrorNot422 asserts that a transient failure while building the
-// expected release from live state surfaces as a server error (500), not a client ValidationError
-// (422): only a not-found reference is a client error, an infrastructure failure is not.
 func TestCreateComponentReleaseInfraErrorNot422(t *testing.T) {
 	ctx := context.Background()
 	objs, spec := validLiveState(t, "")

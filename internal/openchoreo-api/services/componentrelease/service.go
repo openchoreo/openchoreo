@@ -17,6 +17,7 @@ import (
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
 	componentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/component"
+	componentvalidation "github.com/openchoreo/openchoreo/internal/validation/component"
 )
 
 // componentReleaseService handles component release business logic without authorization checks.
@@ -159,10 +160,8 @@ func (s *componentReleaseService) CreateComponentRelease(ctx context.Context, na
 	return cr, nil
 }
 
-// validateAgainstLiveState rejects a ComponentRelease whose platform-owned snapshot (the
-// ComponentType and Traits, which carry the data-plane manifests) differs from what the
-// component's current types would produce, so the create path imports a faithful snapshot
-// rather than injecting manifests the ComponentType/Trait view-only RBAC withholds.
+// validateAgainstLiveState rejects a ComponentRelease whose owner project or ComponentType/Trait snapshot
+// differs from what the live component produces, or whose profile traits break the type's trait rules.
 func (s *componentReleaseService) validateAgainstLiveState(ctx context.Context, namespaceName string, cr *openchoreov1alpha1.ComponentRelease) error {
 	owner := cr.Spec.Owner
 	expected, err := s.releaseBuilder.BuildReleaseSpec(ctx, namespaceName, owner.ComponentName, owner.ReleaseLine)
@@ -210,13 +209,30 @@ func (s *componentReleaseService) validateAgainstLiveState(ctx context.Context, 
 		return err
 	}
 
+	return validateProfileTraits(cr.Spec.ComponentProfile, &expected.ComponentType.Spec)
+}
+
+// validateProfileTraits applies the Component trait rules (allowedTraits and instance-name
+// uniqueness) to the profile traits, which the release binding renders as component traits.
+func validateProfileTraits(profile *openchoreov1alpha1.ComponentProfile, ctSpec *openchoreov1alpha1.ComponentTypeSpec) error {
+	if profile == nil || len(profile.Traits) == 0 {
+		return nil
+	}
+	compTraits := make([]openchoreov1alpha1.ComponentTrait, 0, len(profile.Traits))
+	for _, t := range profile.Traits {
+		compTraits = append(compTraits, openchoreov1alpha1.ComponentTrait(t))
+	}
+	if err := componentvalidation.ValidateAllowedTraits(compTraits, ctSpec.AllowedTraits); err != nil {
+		return &services.ValidationError{Msg: "spec.componentProfile.traits: " + err.Error(), StatusCode: http.StatusUnprocessableEntity}
+	}
+	if err := componentvalidation.ValidateTraitInstanceNameUniqueness(compTraits, ctSpec.Traits); err != nil {
+		return &services.ValidationError{Msg: "spec.componentProfile.traits: " + err.Error(), StatusCode: http.StatusUnprocessableEntity}
+	}
 	return nil
 }
 
-// validateTraitsMatch rejects submitted trait snapshots that do not match, by (kind, name)
-// reference, the traits the component's live ComponentType and profile resolve to. Each spec
-// is compared with its schema defaults applied, so a snapshot that omits an API-server-defaulted
-// field still matches the live trait.
+// validateTraitsMatch requires the submitted traits to match the expected ones by (kind, name)
+// reference, comparing specs with their schema defaults applied.
 func validateTraitsMatch(submitted, expected map[string]openchoreov1alpha1.ComponentReleaseTrait, componentName string) error {
 	mismatch := func() error {
 		return &services.ValidationError{
@@ -244,9 +260,8 @@ func validateTraitsMatch(submitted, expected map[string]openchoreov1alpha1.Compo
 	return nil
 }
 
-// buildReleaseValidationError maps a BuildReleaseSpec failure to a 422 when the submitted
-// owner references an object that cannot be resolved, and leaves genuine infrastructure
-// errors to surface as 500.
+// buildReleaseValidationError maps unresolvable references and invalid live component or
+// release-line state to 422; other BuildReleaseSpec failures stay 500.
 func buildReleaseValidationError(err error) error {
 	var vErr *services.ValidationError
 	if errors.As(err, &vErr) {
@@ -256,7 +271,8 @@ func buildReleaseValidationError(err error) error {
 		errors.Is(err, componentsvc.ErrWorkloadNotFound) ||
 		errors.Is(err, componentsvc.ErrComponentTypeNotFound) ||
 		errors.Is(err, componentsvc.ErrTraitNotFound) ||
-		errors.Is(err, componentsvc.ErrReleaseLineNotFound) {
+		errors.Is(err, componentsvc.ErrReleaseLineNotFound) ||
+		errors.Is(err, componentsvc.ErrValidation) {
 		return &services.ValidationError{
 			Msg:        fmt.Sprintf("cannot validate release against the component's current state: %v", err),
 			StatusCode: http.StatusUnprocessableEntity,
@@ -265,9 +281,8 @@ func buildReleaseValidationError(err error) error {
 	return fmt.Errorf("failed to build release from live state: %w", err)
 }
 
-// traitsByRef keys traits by their (kind, name) reference so ordering does not affect
-// comparison. Callers reject a slice whose entries do not map one-to-one, so a duplicate
-// reference cannot mask a forged entry.
+// traitsByRef keys traits by (kind, name). Callers must reject duplicate references,
+// which the map collapses.
 func traitsByRef(traits []openchoreov1alpha1.ComponentReleaseTrait) map[string]openchoreov1alpha1.ComponentReleaseTrait {
 	byRef := make(map[string]openchoreov1alpha1.ComponentReleaseTrait, len(traits))
 	for _, t := range traits {

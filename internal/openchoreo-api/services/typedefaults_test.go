@@ -47,7 +47,7 @@ func TestDefaultedJSONEqual(t *testing.T) {
 			want:   true,
 		},
 		{
-			name:   "component type: forged nested scalar is not masked by defaulting",
+			name:   "component type: differing nested scalar is not masked by defaulting",
 			a:      componentTypeSpec(openchoreov1alpha1.TargetPlaneObservabilityPlane),
 			b:      componentTypeSpec(openchoreov1alpha1.TargetPlaneDataPlane),
 			schema: ComponentTypeSpecSchema,

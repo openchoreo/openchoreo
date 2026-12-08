@@ -17,6 +17,7 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	"github.com/openchoreo/openchoreo/internal/localdevaddresses"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/handlerservices"
 	resourcereleasesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resourcerelease"
@@ -163,8 +164,7 @@ func TestCreateResourceReleaseHandler(t *testing.T) {
 	const ns = "test-ns"
 
 	t.Run("success", func(t *testing.T) {
-		// Seed the Resource and ResourceType the snapshot is validated against, and build
-		// a body whose embedded ResourceType matches — the shape the Resource controller cuts.
+		// The body's ResourceType snapshot must match the seeded live type.
 		objs := []client.Object{
 			testutil.NewResource(ns, "test-project", "test-r"),
 			testutil.NewResourceType(ns, "mysql"),
@@ -188,13 +188,33 @@ func TestCreateResourceReleaseHandler(t *testing.T) {
 		assert.Equal(t, "rr-new", typed.Metadata.Name)
 	})
 
-	t.Run("forged snapshot returns 422", func(t *testing.T) {
+	t.Run("local-dev-addresses annotation matching the type returns 201", func(t *testing.T) {
+		annotations := map[string]string{localdevaddresses.AnnotationKey: "database=outputs.host:outputs.port"}
+		rt := testutil.NewResourceType(ns, "mysql")
+		rt.Annotations = annotations
+		objs := []client.Object{testutil.NewResource(ns, "test-project", "test-r"), rt}
+		rrObj := testutil.NewResourceRelease(ns, "test-project", "test-r", "rr-new")
+		rrObj.Annotations = annotations
+		var body gen.ResourceRelease
+		raw, err := json.Marshal(rrObj)
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(raw, &body))
+
+		svc := newResourceReleaseService(t, objs, &allowAllPDP{})
+		h := newHandlerWithResourceReleaseService(svc)
+
+		resp, err := h.CreateResourceRelease(ctx, gen.CreateResourceReleaseRequestObject{NamespaceName: ns, Body: &body})
+		require.NoError(t, err)
+		assert.IsType(t, gen.CreateResourceRelease201JSONResponse{}, resp)
+	})
+
+	t.Run("mismatched snapshot returns 422", func(t *testing.T) {
 		objs := []client.Object{
 			testutil.NewResource(ns, "test-project", "test-r"),
 			testutil.NewResourceType(ns, "mysql"),
 		}
 		rrObj := testutil.NewResourceRelease(ns, "test-project", "test-r", "rr-new")
-		rrObj.Spec.ResourceType.Name = "forged"
+		rrObj.Spec.ResourceType.Name = "mismatch"
 		var body gen.ResourceRelease
 		raw, err := json.Marshal(rrObj)
 		require.NoError(t, err)

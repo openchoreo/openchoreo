@@ -6,6 +6,7 @@ package componentrelease
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -198,12 +199,201 @@ func TestCreateComponentRelease(t *testing.T) {
 		_, err := svc.CreateComponentRelease(ctx, testNamespace, cr)
 		require.ErrorIs(t, err, ErrComponentReleaseAlreadyExists)
 	})
+
+	t.Run("component whose live traits are not allowed by its type", func(t *testing.T) {
+		comp := testutil.NewComponent(testNamespace, testProjectName, testComponentName)
+		comp.Spec.Traits = []openchoreov1alpha1.ComponentTrait{
+			{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "extra", InstanceName: "extra"},
+		}
+		svc := newService(t,
+			comp,
+			testutil.NewComponentType(testNamespace, "web-app"),
+			testutil.NewTrait(testNamespace, "extra"),
+			testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-main"),
+		)
+		cr := &openchoreov1alpha1.ComponentRelease{
+			ObjectMeta: metav1.ObjectMeta{Name: testReleaseName},
+			Spec: openchoreov1alpha1.ComponentReleaseSpec{
+				Owner: openchoreov1alpha1.ComponentReleaseOwner{
+					ProjectName:   testProjectName,
+					ComponentName: testComponentName,
+				},
+			},
+		}
+
+		_, err := svc.CreateComponentRelease(ctx, testNamespace, cr)
+		requireValidationError(t, err, "no traits are allowed")
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+		assert.Equal(t, http.StatusUnprocessableEntity, vErr.StatusCode)
+	})
 }
 
-// validLiveState seeds the live objects a release is validated against (Component,
-// its ComponentType, and the Workload for the line) and returns them together with the
-// ComponentReleaseSpec the server rebuilds from them. Submitting that spec is the only
-// body the create path accepts.
+func TestCreateComponentReleaseValidatesProfileTraits(t *testing.T) {
+	ctx := context.Background()
+
+	requireProfileTraitsRejected := func(t *testing.T, err error, msg string) {
+		t.Helper()
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+		assert.Equal(t, http.StatusUnprocessableEntity, vErr.StatusCode)
+		assert.Contains(t, vErr.Msg, "spec.componentProfile.traits")
+		assert.Contains(t, vErr.Msg, msg)
+	}
+
+	componentTypeWithEmbeddedTrait := func() *openchoreov1alpha1.ComponentType {
+		ct := testutil.NewComponentType(testNamespace, "web-app")
+		ct.Spec.Traits = []openchoreov1alpha1.ComponentTypeTrait{
+			{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "storage", InstanceName: "logs"},
+		}
+		return ct
+	}
+
+	addProfileTrait := func(spec *openchoreov1alpha1.ComponentReleaseSpec, instanceName string) {
+		if spec.ComponentProfile == nil {
+			spec.ComponentProfile = &openchoreov1alpha1.ComponentProfile{}
+		}
+		spec.ComponentProfile.Traits = append(spec.ComponentProfile.Traits, openchoreov1alpha1.ComponentProfileTrait{
+			Kind:         openchoreov1alpha1.TraitRefKindTrait,
+			Name:         "storage",
+			InstanceName: instanceName,
+		})
+	}
+
+	t.Run("profile trait not in allowedTraits is rejected", func(t *testing.T) {
+		objs := []client.Object{
+			testutil.NewComponent(testNamespace, testProjectName, testComponentName),
+			componentTypeWithEmbeddedTrait(),
+			testutil.NewTrait(testNamespace, "storage"),
+			testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-main"),
+		}
+		spec := buildReleaseSpec(t, objs, "")
+		addProfileTrait(spec, "mine")
+
+		_, err := newService(t, objs...).CreateComponentRelease(ctx, testNamespace,
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: testReleaseName}, Spec: *spec})
+		requireProfileTraitsRejected(t, err, "no traits are allowed")
+	})
+
+	t.Run("profile trait instance name colliding with an embedded trait is rejected", func(t *testing.T) {
+		ct := componentTypeWithEmbeddedTrait()
+		ct.Spec.AllowedTraits = []openchoreov1alpha1.TraitRef{{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "storage"}}
+		objs := []client.Object{
+			testutil.NewComponent(testNamespace, testProjectName, testComponentName),
+			ct,
+			testutil.NewTrait(testNamespace, "storage"),
+			testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-main"),
+		}
+		spec := buildReleaseSpec(t, objs, "")
+		addProfileTrait(spec, "logs")
+
+		_, err := newService(t, objs...).CreateComponentRelease(ctx, testNamespace,
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: testReleaseName}, Spec: *spec})
+		requireProfileTraitsRejected(t, err, "collide with embedded traits")
+	})
+
+	t.Run("allowed cluster trait on a cluster component type is accepted", func(t *testing.T) {
+		cct := testutil.NewClusterComponentType("web-app")
+		cct.Spec.AllowedTraits = []openchoreov1alpha1.ClusterTraitRef{
+			{Kind: openchoreov1alpha1.ClusterTraitRefKindClusterTrait, Name: "ingress"},
+		}
+		comp := testutil.NewComponent(testNamespace, testProjectName, testComponentName)
+		comp.Spec.ComponentType = openchoreov1alpha1.ComponentTypeRef{
+			Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+			Name: "deployment/web-app",
+		}
+		comp.Spec.Traits = []openchoreov1alpha1.ComponentTrait{
+			{Kind: openchoreov1alpha1.TraitRefKindClusterTrait, Name: "ingress", InstanceName: "public"},
+		}
+		objs := []client.Object{
+			comp,
+			cct,
+			testutil.NewClusterTrait("ingress"),
+			testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-main"),
+		}
+		spec := buildReleaseSpec(t, objs, "")
+		require.NotNil(t, spec.ComponentProfile)
+		require.Len(t, spec.ComponentProfile.Traits, 1)
+
+		_, err := newService(t, objs...).CreateComponentRelease(ctx, testNamespace,
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: testReleaseName}, Spec: *spec})
+		require.NoError(t, err)
+	})
+
+	t.Run("embedded trait outside a non-empty allowedTraits is rejected", func(t *testing.T) {
+		ct := componentTypeWithEmbeddedTrait()
+		ct.Spec.AllowedTraits = []openchoreov1alpha1.TraitRef{{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "other"}}
+		objs := []client.Object{
+			testutil.NewComponent(testNamespace, testProjectName, testComponentName),
+			ct,
+			testutil.NewTrait(testNamespace, "storage"),
+			testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-main"),
+		}
+		spec := buildReleaseSpec(t, objs, "")
+		addProfileTrait(spec, "mine")
+
+		_, err := newService(t, objs...).CreateComponentRelease(ctx, testNamespace,
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: testReleaseName}, Spec: *spec})
+		requireProfileTraitsRejected(t, err, "traits [Trait:storage] are not in the allowed list")
+	})
+
+	const line = "next"
+	lineReleaseObjects := func(lineTraits ...openchoreov1alpha1.ComponentTrait) []client.Object {
+		ct := componentTypeWithEmbeddedTrait()
+		ct.Spec.AllowedTraits = []openchoreov1alpha1.TraitRef{{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "ingress"}}
+		lineWl := testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-"+line)
+		lineWl.Spec.Owner.ReleaseLine = line
+		return []client.Object{
+			testutil.NewComponent(testNamespace, testProjectName, testComponentName),
+			ct,
+			testutil.NewTrait(testNamespace, "storage"),
+			testutil.NewTrait(testNamespace, "ingress"),
+			&openchoreov1alpha1.ReleaseLine{
+				ObjectMeta: metav1.ObjectMeta{Name: line, Namespace: testNamespace},
+				Spec: openchoreov1alpha1.ReleaseLineSpec{
+					Owner:  openchoreov1alpha1.ReleaseLineOwner{ProjectName: testProjectName, ComponentName: testComponentName},
+					Traits: lineTraits,
+				},
+			},
+			lineWl,
+		}
+	}
+
+	t.Run("release line trait override is accepted", func(t *testing.T) {
+		objs := lineReleaseObjects(openchoreov1alpha1.ComponentTrait{
+			Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "ingress", InstanceName: "public",
+		})
+		spec := buildReleaseSpec(t, objs, line)
+		require.NotNil(t, spec.ComponentProfile)
+		require.Len(t, spec.ComponentProfile.Traits, 1)
+		assert.Equal(t, "ingress", spec.ComponentProfile.Traits[0].Name)
+
+		_, err := newService(t, objs...).CreateComponentRelease(ctx, testNamespace,
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: testReleaseName}, Spec: *spec})
+		require.NoError(t, err)
+	})
+
+	t.Run("release line release with an extra embedded-only profile trait is rejected", func(t *testing.T) {
+		objs := lineReleaseObjects()
+		spec := buildReleaseSpec(t, objs, line)
+		addProfileTrait(spec, "mine")
+
+		_, err := newService(t, objs...).CreateComponentRelease(ctx, testNamespace,
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: testReleaseName}, Spec: *spec})
+		requireProfileTraitsRejected(t, err, "traits [Trait:storage] are not in the allowed list")
+	})
+}
+
+func buildReleaseSpec(t *testing.T, objs []client.Object, line string) *openchoreov1alpha1.ComponentReleaseSpec {
+	t.Helper()
+	spec, err := componentsvc.NewReleaseSpecBuilder(testutil.NewFakeClient(objs...), testutil.TestLogger()).
+		BuildReleaseSpec(context.Background(), testNamespace, testComponentName, line)
+	require.NoError(t, err)
+	return spec
+}
+
+// validLiveState returns a Component, its ComponentType and Workload (plus the release line
+// when set) together with the ComponentReleaseSpec built from them.
 func validLiveState(t *testing.T, line string) ([]client.Object, *openchoreov1alpha1.ComponentReleaseSpec) {
 	t.Helper()
 	objs := []client.Object{
@@ -230,16 +420,12 @@ func validLiveState(t *testing.T, line string) ([]client.Object, *openchoreov1al
 	return objs, spec
 }
 
-// TestCreateComponentReleaseRejectsForgedSnapshot asserts the invariant that a create with
-// only componentrelease:create cannot supply a ComponentType or Trait snapshot that differs
-// from the component's live types, which the release controller would otherwise render to
-// the data plane verbatim.
-func TestCreateComponentReleaseRejectsForgedSnapshot(t *testing.T) {
+func TestCreateComponentReleaseRejectsMismatchedSnapshot(t *testing.T) {
 	ctx := context.Background()
-	privileged := &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment","spec":{"template":{"spec":{"hostPID":true,"containers":[{"name":"pwn","image":"busybox","securityContext":{"privileged":true}}],"volumes":[{"name":"host","hostPath":{"path":"/"}}]}}}}`)}
-	forgedCTSpec := openchoreov1alpha1.ComponentTypeSpec{
+	differentTemplate := &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment","spec":{"replicas":3,"template":{"spec":{"containers":[{"name":"app","image":"nginx:1.27"}]}}}}`)}
+	mismatchedCTSpec := openchoreov1alpha1.ComponentTypeSpec{
 		WorkloadType: "deployment",
-		Resources:    []openchoreov1alpha1.ResourceTemplate{{ID: "deployment", Template: privileged}},
+		Resources:    []openchoreov1alpha1.ResourceTemplate{{ID: "deployment", Template: differentTemplate}},
 	}
 	requireRejected := func(t *testing.T, err error) {
 		t.Helper()
@@ -251,44 +437,44 @@ func TestCreateComponentReleaseRejectsForgedSnapshot(t *testing.T) {
 		objs, spec := validLiveState(t, "")
 		spec.ComponentType = openchoreov1alpha1.ComponentReleaseComponentType{
 			Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
-			Name: "deployment/pwn",
-			Spec: forgedCTSpec,
+			Name: "deployment/mismatch",
+			Spec: mismatchedCTSpec,
 		}
 		svc := newService(t, objs...)
 		_, err := svc.CreateComponentRelease(ctx, testNamespace,
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "pwn"}, Spec: *spec})
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
 		requireRejected(t, err)
 	})
 
-	t.Run("live component type name with a forged spec", func(t *testing.T) {
+	t.Run("live component type name with a mismatched spec", func(t *testing.T) {
 		objs, spec := validLiveState(t, "")
-		spec.ComponentType.Spec = forgedCTSpec
+		spec.ComponentType.Spec = mismatchedCTSpec
 		svc := newService(t, objs...)
 		_, err := svc.CreateComponentRelease(ctx, testNamespace,
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "pwn"}, Spec: *spec})
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
 		requireRejected(t, err)
 	})
 
-	t.Run("forged trait snapshot", func(t *testing.T) {
+	t.Run("mismatched trait snapshot", func(t *testing.T) {
 		objs, spec := validLiveState(t, "")
 		spec.Traits = []openchoreov1alpha1.ComponentReleaseTrait{{
 			Kind: openchoreov1alpha1.TraitRefKindClusterTrait,
-			Name: "pwn",
-			Spec: openchoreov1alpha1.TraitSpec{Creates: []openchoreov1alpha1.TraitCreate{{Template: privileged}}},
+			Name: "mismatch",
+			Spec: openchoreov1alpha1.TraitSpec{Creates: []openchoreov1alpha1.TraitCreate{{Template: differentTemplate}}},
 		}}
 		svc := newService(t, objs...)
 		_, err := svc.CreateComponentRelease(ctx, testNamespace,
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "pwn"}, Spec: *spec})
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
 		requireRejected(t, err)
 	})
 
 	t.Run("component referenced by the release does not exist", func(t *testing.T) {
 		svc := newService(t)
 		cr := &openchoreov1alpha1.ComponentRelease{
-			ObjectMeta: metav1.ObjectMeta{Name: "pwn"},
+			ObjectMeta: metav1.ObjectMeta{Name: "mismatch"},
 			Spec: openchoreov1alpha1.ComponentReleaseSpec{
 				Owner:         openchoreov1alpha1.ComponentReleaseOwner{ProjectName: testProjectName, ComponentName: "ghost"},
-				ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType, Name: "deployment/pwn", Spec: forgedCTSpec},
+				ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType, Name: "deployment/mismatch", Spec: mismatchedCTSpec},
 			},
 		}
 		_, err := svc.CreateComponentRelease(ctx, testNamespace, cr)
@@ -300,18 +486,18 @@ func TestCreateComponentReleaseRejectsForgedSnapshot(t *testing.T) {
 		spec.Owner.ProjectName = "other-project"
 		svc := newService(t, objs...)
 		_, err := svc.CreateComponentRelease(ctx, testNamespace,
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "pwn"}, Spec: *spec})
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
 		requireRejected(t, err)
 	})
 
-	t.Run("forged targetPlane on an otherwise matching snapshot", func(t *testing.T) {
+	t.Run("mismatched targetPlane on an otherwise matching snapshot", func(t *testing.T) {
 		objs, spec := validLiveState(t, "")
 		for i := range spec.ComponentType.Spec.Resources {
 			spec.ComponentType.Spec.Resources[i].TargetPlane = openchoreov1alpha1.TargetPlaneObservabilityPlane
 		}
 		svc := newService(t, objs...)
 		_, err := svc.CreateComponentRelease(ctx, testNamespace,
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "pwn"}, Spec: *spec})
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
 		requireRejected(t, err)
 	})
 
@@ -320,21 +506,20 @@ func TestCreateComponentReleaseRejectsForgedSnapshot(t *testing.T) {
 		dup := openchoreov1alpha1.ComponentReleaseTrait{
 			Kind: openchoreov1alpha1.TraitRefKindClusterTrait,
 			Name: "dup",
-			Spec: openchoreov1alpha1.TraitSpec{Creates: []openchoreov1alpha1.TraitCreate{{Template: privileged}}},
+			Spec: openchoreov1alpha1.TraitSpec{Creates: []openchoreov1alpha1.TraitCreate{{Template: differentTemplate}}},
 		}
 		spec.Traits = []openchoreov1alpha1.ComponentReleaseTrait{dup, dup}
 		svc := newService(t, objs...)
 		_, err := svc.CreateComponentRelease(ctx, testNamespace,
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "pwn"}, Spec: *spec})
+			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
 		var vErr *services.ValidationError
 		require.ErrorAs(t, err, &vErr)
 		require.Contains(t, vErr.Msg, "duplicate")
 	})
 }
 
-// TestCreateComponentReleaseToleratesApiserverDefaults asserts that a faithful snapshot that
-// omits a field the API server would default (here targetPlane on a live ComponentType) is
-// accepted, so the offline `occ componentrelease generate` → `occ apply` flow keeps working.
+// TestCreateComponentReleaseToleratesApiserverDefaults covers offline `occ componentrelease
+// generate` output, which omits API-server defaults (here targetPlane) that the live type carries.
 func TestCreateComponentReleaseToleratesApiserverDefaults(t *testing.T) {
 	ctx := context.Background()
 	ct := testutil.NewComponentType(testNamespace, "web-app")

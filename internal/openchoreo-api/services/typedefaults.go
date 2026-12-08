@@ -38,13 +38,8 @@ var (
 	structuralCache = map[TypeSpecSchema]*apiextschema.Structural{}
 )
 
-// DefaultedJSONEqual reports whether a and b are equal after the structural schema's
-// defaults are applied to both. The API server defaults a type's fields at admission, so a
-// live (Cluster)ComponentType carries values an offline-emitted snapshot (occ componentrelease
-// generate loads raw YAML) omits; applying the same defaults to both before comparison lets a
-// faithful snapshot match the live type instead of being rejected for an omitted default.
-// Filling an absent field with its schema default can only remove a difference, never add
-// content, so the comparison stays as strict as JSONEqual against forged values.
+// DefaultedJSONEqual reports JSONEqual after applying schemaName's structural defaults to both
+// a and b, so a snapshot that omits an API-server-defaulted field still matches the live object.
 func DefaultedJSONEqual(a, b any, schemaName TypeSpecSchema) (bool, error) {
 	structural, err := typeSpecStructural(schemaName)
 	if err != nil {

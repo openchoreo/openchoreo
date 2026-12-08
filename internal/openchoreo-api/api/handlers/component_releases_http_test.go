@@ -60,10 +60,8 @@ func seedComponentRelease(name string) *openchoreov1alpha1.ComponentRelease {
 	}
 }
 
-// componentReleaseLiveState seeds the live objects a submitted ComponentRelease is
-// validated against, and returns a request body (named name) whose platform-owned
-// snapshot matches them — the round trip from a generated release back through the
-// create endpoint. It mirrors what GenerateRelease produces, so the create path accepts it.
+// componentReleaseLiveState returns the live objects for a component and a create body named
+// name whose spec is the release built from them.
 func componentReleaseLiveState(t *testing.T, name string) ([]client.Object, []byte) {
 	t.Helper()
 	objs := []client.Object{

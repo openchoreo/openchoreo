@@ -150,15 +150,15 @@ func TestCreateComponentReleaseHandler(t *testing.T) {
 		assert.IsType(t, gen.CreateComponentRelease201JSONResponse{}, resp)
 	})
 
-	t.Run("forged snapshot returns 422", func(t *testing.T) {
+	t.Run("mismatched snapshot returns 422", func(t *testing.T) {
 		objs, body := componentReleaseLiveState(t, "new-cr")
 		var cr openchoreov1alpha1.ComponentRelease
 		require.NoError(t, json.Unmarshal(body, &cr))
-		cr.Spec.ComponentType.Name = "deployment/forged"
-		forged, err := json.Marshal(cr)
+		cr.Spec.ComponentType.Name = "deployment/mismatch"
+		mismatched, err := json.Marshal(cr)
 		require.NoError(t, err)
 		var genCR gen.ComponentRelease
-		require.NoError(t, json.Unmarshal(forged, &genCR))
+		require.NoError(t, json.Unmarshal(mismatched, &genCR))
 		svc := newComponentReleaseService(t, objs, &allowAllPDP{})
 		h := newHandlerWithComponentReleaseService(svc)
 

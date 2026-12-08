@@ -8,13 +8,8 @@ import (
 	"reflect"
 )
 
-// JSONEqual reports whether a and b are equal once reduced to their canonical JSON
-// form. Both are marshaled and re-parsed into generic values before comparison, so
-// object key order and the byte-level formatting of embedded runtime.RawExtension
-// fields do not affect the result, and numbers that differ only in JSON formatting
-// (1 vs 1.0) compare equal. It does not normalise apiserver-applied field defaults: a
-// submitted spec that omits a field the live object has defaulted compares unequal; use
-// DefaultedJSONEqual where that parity is needed.
+// JSONEqual reports whether a and b marshal to the same JSON value, ignoring key order and
+// number formatting. It applies no schema defaults; see DefaultedJSONEqual.
 func JSONEqual(a, b any) (bool, error) {
 	na, err := canonicalJSON(a)
 	if err != nil {

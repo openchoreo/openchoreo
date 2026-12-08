@@ -24,9 +24,7 @@ import (
 
 func newServiceWithInterceptor(t *testing.T, funcs interceptor.Funcs) Service {
 	t.Helper()
-	// Seed the Project and ClusterProjectType that NewProjectRelease's snapshot is
-	// validated against, so create-path error handling (not snapshot validation) is
-	// what these tests exercise.
+	// Seeded so creates pass snapshot validation and reach the intercepted calls.
 	c := fake.NewClientBuilder().WithScheme(testutil.NewScheme()).
 		WithObjects(liveProjectObjects()...).
 		WithInterceptorFuncs(funcs).Build()

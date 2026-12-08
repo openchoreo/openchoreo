@@ -254,12 +254,8 @@ func (s *componentService) DeleteComponent(ctx context.Context, namespaceName, c
 	return nil
 }
 
-// BuildReleaseSpec assembles the ComponentReleaseSpec for a component (optionally a
-// release line) from live cluster state: the Component and its line overrides, the
-// Workload, the referenced (Cluster)ComponentType and all referenced (Cluster)Traits.
-// GenerateRelease uses it to cut a release, and the ComponentRelease create path uses
-// it to reject a submitted release whose platform-owned snapshot does not match the
-// live types. Keeping both on this one builder stops the two from drifting apart.
+// BuildReleaseSpec assembles the ComponentReleaseSpec for a component, or one of its release
+// lines, from the live Component, Workload, (Cluster)ComponentType and (Cluster)Traits.
 func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string) (*openchoreov1alpha1.ComponentReleaseSpec, error) {
 	lineName := releaseline.Normalize(releaseLine)
 

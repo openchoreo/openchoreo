@@ -146,11 +146,8 @@ func (s *projectReleaseService) CreateProjectRelease(ctx context.Context, namesp
 	return pr, nil
 }
 
-// validateAgainstLiveState rejects a ProjectRelease whose embedded ProjectType snapshot
-// (which carries the data-plane manifests) differs from the (Cluster)ProjectType the owning
-// Project currently references, so projectrelease:create cannot supply arbitrary manifests.
-// Parameters are left to render time, as the Project controller does: the pinned templates
-// bound what the values can do.
+// validateAgainstLiveState rejects a ProjectRelease whose ProjectType snapshot differs from the
+// type the owning Project references. Parameters are left to render time, as in the Project controller.
 func (s *projectReleaseService) validateAgainstLiveState(ctx context.Context, namespaceName string, pr *openchoreov1alpha1.ProjectRelease) error {
 	projectName := pr.Spec.Owner.ProjectName
 	project := &openchoreov1alpha1.Project{}
@@ -188,9 +185,8 @@ func (s *projectReleaseService) validateAgainstLiveState(ctx context.Context, na
 	return nil
 }
 
-// resolveProjectType returns the ProjectType snapshot the Project's spec.type references,
-// mirroring the Project controller's resolution (empty kind means a namespace-scoped
-// ProjectType).
+// resolveProjectType returns the snapshot the Project controller would cut for ref (empty kind
+// means a namespace-scoped ProjectType).
 func (s *projectReleaseService) resolveProjectType(ctx context.Context, namespaceName string, ref *openchoreov1alpha1.ProjectTypeRef) (openchoreov1alpha1.ProjectReleaseProjectType, error) {
 	kind := ref.Kind
 	if kind == "" {
