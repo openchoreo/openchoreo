@@ -126,3 +126,13 @@ func TestRemoteCmdRejectsEnvFileWithDryRun(t *testing.T) {
 		t.Fatalf("err = %v, want --dry-run and --env-file rejected together", err)
 	}
 }
+
+func TestRemoteCmdRejectsStatusFileWithDryRun(t *testing.T) {
+	cmd := NewRemoteCmd()
+	cmd.SetArgs([]string{"a.yaml", "--dry-run", "--status-file", "status.json"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "status-file") {
+		t.Fatalf("err = %v, want --dry-run and --status-file rejected together", err)
+	}
+}

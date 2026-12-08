@@ -216,6 +216,41 @@ occ remote samples/local-development/workloads/db-api-workload.yaml \
 
 `DB_API_URL` then names `172.17.0.1:4000`, so `db-api` has to listen on that address too, or on every interface. Anything that can reach a non-loopback address can use the tunnels with your access, and an HTTP endpoint without its own auth is fully exposed, so `occ remote` prints a warning whenever `--bind` names one. `--bind 0.0.0.0` listens on every interface and keeps `127.0.0.1` in the bindings.
 
+### Watch the session's state
+
+A tool that shows the session or waits for it can read `--status-file`. `occ remote` writes it as JSON when the session starts, keeps it up to date while the session runs, and removes it when the session ends:
+
+```bash
+occ remote samples/local-development/workloads/db-api-workload.yaml \
+  samples/local-development/workloads/web-app-workload.yaml \
+  --namespace default --env development \
+  --env-file bindings.json --format json --status-file status.json
+```
+
+The session is `starting` until every workload has been tried. It is then `ready`, or `degraded` while a workload could not be connected, a renewal is retrying or has stopped, or a tunnel is not `up`. A tunnel is `disconnected` when its connection to the remote-agent closed, which the next connection or renewal repairs. It is `reconnecting` while a reconnect runs or waits to retry, and `expired` or `revoked` when the session can no longer authorize it. Each workload also has the time its session expires unless a renewal extends it (abridged here):
+
+```json
+{
+  "version": 1,
+  "pid": 48213,
+  "state": "ready",
+  "updatedAt": "2026-12-08T08:26:14Z",
+  "workloads": [
+    {
+      "project": "default",
+      "component": "db-api",
+      "expiresAt": "2026-12-08T08:36:06Z",
+      "renewal": { "state": "scheduled", "nextAt": "2026-12-08T08:32:54Z" },
+      "tunnels": [
+        { "key": "res/local-dev-postgres/client", "host": "127.0.0.1", "port": 54011, "state": "up" }
+      ]
+    }
+  ]
+}
+```
+
+`updatedAt` changes only when the content does. If `occ remote` is killed or crashes, the file stays behind, so check that the process named by `pid` is still running before you trust it.
+
 ## File bindings
 
 `fileBindings` maps an output name to a **mount path** rather than an env var. A deployed component gets a volume mount; `occ remote` writes the value to a session-scoped directory instead and removes it when the session ends.
