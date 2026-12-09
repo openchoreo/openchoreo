@@ -73,6 +73,9 @@ paths:
       responses:
         "200":
           description: Metrics queried successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -97,6 +100,48 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1alpha1/resources/metrics/query:
+    post:
+      tags:
+        - Metrics
+      summary: Query the metrics of a Resource
+      description: >
+        Query the CPU and memory metrics of one OpenChoreo Resource in one environment.
+        Adapters filter on the openchoreo.dev/resource-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid pod labels.
+      operationId: queryResourceMetrics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceMetricsQueryRequest"
+      responses:
+        "200":
+          description: Metrics queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceMetricsTimeSeries"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
           content:
             application/json:
               schema:
@@ -179,6 +224,9 @@ paths:
       responses:
         "201":
           description: Alert rule created successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -244,6 +292,27 @@ paths:
         description: The name of the alert rule
         schema:
           type: string
+      # TODO(#5421): make this required in v1.5, since every observer from v1.4 sends it, and drop
+      # the name-only fallback in the adapters.
+      - name: namespace
+        in: query
+        required: false
+        description: >
+          The namespace of the alert rule CR. Rules from different namespaces can have the
+          same name, so a rule is identified by its namespace and name. When this parameter
+          is set, the adapter must only return, update or delete the backend rule of that
+          namespace's rule.
+
+
+          This parameter is optional only so that adapters keep working with observers
+          released before it was added. Those observers omit it, and the adapter then falls
+          back to looking the rule up by name alone, which is ambiguous when several
+          namespaces use the same rule name. The observer always sends it. A future release
+          of this API will make it required and drop the name-only fallback, so adapters
+          must not depend on that fallback.
+        schema:
+          type: string
+          minLength: 1
     get:
       tags:
         - Alerts
@@ -290,6 +359,9 @@ paths:
       responses:
         "200":
           description: Alert rule updated successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -339,6 +411,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
 components:
+  headers:
+    ReleaseLineApplied:
+      description: >
+        "true" when the adapter applied the release line part of a component scope,
+        releaseLineUid or allReleaseLines. Adapters with release line support set it for every
+        component scope. An adapter without it ignores both fields and matches
+        openchoreo.dev/component-uid, which only the main line's pods carry, so any other
+        value or no header means the result covers the component's main line only.
+      schema:
+        type: string
   schemas:
     ErrorResponse:
       type: object
@@ -370,8 +452,26 @@ components:
           type: string
         componentUid:
           type: string
+          description: >
+            The UID of the component. On its own it covers the component's main line:
+            openchoreo.dev/component-uid without an openchoreo.dev/release-line-uid label.
         environmentUid:
           type: string
+        releaseLineUid:
+          type: string
+          description: >
+            The UID of one of the component's release lines to restrict the result to. Adapters
+            that support it filter on the openchoreo.dev/release-line-uid label alone, since
+            release line pods don't carry the openchoreo.dev/component-uid label, and set
+            the OpenChoreo-Release-Line-Applied response header to "true".
+        allReleaseLines:
+          type: boolean
+          description: >
+            Covers every line of the component, its main line and its release lines:
+            openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid, which
+            release line pods carry instead. Has no effect without componentUid, and
+            releaseLineUid takes precedence. Adapters that support it set the
+            OpenChoreo-Release-Line-Applied response header to "true".
       required: [namespace]
 
     # Request schemas for metrics
@@ -397,6 +497,51 @@ components:
           description: The step of the query to determine the number of points to return. E.g. 1m, 5m, 15m, 30m, 1h
         searchScope:
           $ref: "#/components/schemas/ComponentSearchScope"
+      required: [metric, startTime, endTime, searchScope]
+
+    ResourceSearchScope:
+      type: object
+      description: >
+        One OpenChoreo Resource in one environment, by UID. Every field is required, and an
+        adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+      properties:
+        namespace:
+          type: string
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+        resourceUid:
+          type: string
+          description: The UID of the Resource, matched on openchoreo.dev/resource-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched on openchoreo.dev/environment-uid
+      required: [namespace, projectUid, resourceUid, environmentUid]
+
+    ResourceMetricsQueryRequest:
+      type: object
+      description: >
+        A metrics query over one OpenChoreo Resource. Only the CPU and memory query,
+        metric resource, applies to Resources.
+      properties:
+        metric:
+          type: string
+          description: The type of query to execute
+          enum:
+            - resource
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        step:
+          type: string
+          description: The step of the query to determine the number of points to return. E.g. 1m, 5m, 15m, 30m, 1h
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
       required: [metric, startTime, endTime, searchScope]
 
     # Response schemas for metrics
@@ -812,6 +957,14 @@ components:
             componentUid:
               type: string
               description: The OpenChoreo component UID to query
+              format: uuid
+            releaseLineUid:
+              type: string
+              description: >
+                The UID of the component's release line the rule evaluates, filtered on the
+                openchoreo.dev/release-line-uid label alone. Absent for the component's main line,
+                which componentUid covers. Adapters that scope the rule to it set the
+                OpenChoreo-Release-Line-Applied response header to "true".
               format: uuid
         source:
           type: object

@@ -14,9 +14,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
@@ -37,6 +40,10 @@ type Reconciler struct {
 	ClientMgr     *kubernetesClient.KubeMultiClientManager
 	GatewayClient *gatewayClient.Client // Client for notifying cluster-gateway
 	CacheVersion  string                // Cache key version prefix (e.g., "v2")
+	// PlaneClientProvider reaches the plane cluster to sweep plane namespaces.
+	PlaneClientProvider kubernetesClient.ObservabilityPlaneClientProvider
+	// APIReader confirms a control plane namespace is gone before its plane namespaces are deleted.
+	APIReader client.Reader
 }
 
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterobservabilityplanes,verbs=get;list;watch;create;update;patch;delete
@@ -89,12 +96,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			// Don't fail reconciliation for status query errors
 		}
 
+		r.sweepPlaneNamespaces(ctx, clusterObservabilityPlane)
+
 		if err := r.Status().Update(ctx, clusterObservabilityPlane); err != nil {
 			logger.Error(err, "failed to update ClusterObservabilityPlane status")
 		}
 
 		// Requeue to refresh agent connection status
-		return ctrl.Result{RequeueAfter: controller.StatusUpdateInterval}, nil
+		return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 	}
 
 	// Set the observed generation
@@ -141,7 +150,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	r.Recorder.Event(clusterObservabilityPlane, corev1.EventTypeNormal, "ReconcileComplete", fmt.Sprintf("Successfully created %s", clusterObservabilityPlane.Name))
 
 	// Requeue to refresh agent connection status
-	return ctrl.Result{RequeueAfter: controller.StatusUpdateInterval}, nil
+	return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 }
 
 func (r *Reconciler) shouldIgnoreReconcile(clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) bool {
@@ -167,6 +176,27 @@ func (r *Reconciler) finalize(ctx context.Context, _, clusterObservabilityPlane 
 
 	if !controllerutil.ContainsFinalizer(clusterObservabilityPlane, ClusterObservabilityPlaneCleanupFinalizer) {
 		return ctrl.Result{}, nil
+	}
+
+	// Runs before the gateway notification, which disconnects the plane's agents.
+	if r.PlaneClientProvider != nil && r.APIReader != nil {
+		msg, err := controller.FinalizeClusterPlane(ctx, r.Client, r.APIReader,
+			string(openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane), clusterObservabilityPlane.Name,
+			func() (client.Client, error) {
+				return r.PlaneClientProvider.ClusterObservabilityPlaneClient(clusterObservabilityPlane)
+			})
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if msg != "" {
+			logger.Info(msg)
+			if meta.SetStatusCondition(&clusterObservabilityPlane.Status.Conditions, controller.NewPlaneDeletionBlockedCondition(clusterObservabilityPlane.Generation, msg)) {
+				if err := r.Status().Update(ctx, clusterObservabilityPlane); err != nil {
+					return ctrl.Result{}, err
+				}
+			}
+			return ctrl.Result{RequeueAfter: controller.PlaneDeletionRetryInterval}, nil
+		}
 	}
 
 	// Notify gateway of ClusterObservabilityPlane deletion before removing finalizer
@@ -259,6 +289,18 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterO
 		return err
 	}
 
+	// Agents are connected to the plane but none is authorized for this CR: the
+	// gateway missed its grant. It grants only when notified, so notify it again.
+	if status.GrantMissing() {
+		logger.Info("plane has connected agents but none is authorized for this ClusterObservabilityPlane, re-notifying gateway",
+			"planeID", clusterObservabilityPlane.Spec.PlaneID,
+			"planeConnectedAgents", status.PlaneConnectedAgents,
+		)
+		if err := r.notifyGateway(ctx, clusterObservabilityPlane, "updated"); err != nil {
+			logger.Error(err, "failed to re-notify gateway", "planeID", clusterObservabilityPlane.Spec.PlaneID)
+		}
+	}
+
 	// Populate ClusterObservabilityPlane status fields (caller will persist to API server)
 	now := metav1.Now()
 	if clusterObservabilityPlane.Status.AgentConnection == nil {
@@ -272,7 +314,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterO
 	clusterObservabilityPlane.Status.AgentConnection.ConnectedAgents = status.ConnectedAgents
 
 	if status.Connected {
-		clusterObservabilityPlane.Status.AgentConnection.LastHeartbeatTime = &metav1.Time{Time: status.LastSeen}
+		controller.RecordAgentHeartbeat(clusterObservabilityPlane.Status.AgentConnection, status.LastSeen)
 
 		// Only update LastConnectedTime on transition from disconnected to connected
 		if !previouslyConnected {
@@ -320,7 +362,41 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ClusterObservabilityPlane{}).
+		For(&openchoreov1alpha1.ClusterObservabilityPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
+		// A removed control plane namespace triggers a sweep of its plane namespaces.
+		Watches(
+			&corev1.Namespace{},
+			handler.EnqueueRequestsFromMapFunc(r.allClusterObservabilityPlanes),
+			builder.WithPredicates(controller.ControlPlaneNamespaceRemovedPredicate()),
+		).
 		Named("clusterobservabilityplane").
 		Complete(r)
+}
+
+// sweepPlaneNamespaces deletes the plane namespaces in this plane's cluster whose
+// control plane namespace is gone, while an agent is connected.
+func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) {
+	if r.PlaneClientProvider == nil || r.APIReader == nil {
+		return
+	}
+	if clusterObservabilityPlane.Status.AgentConnection == nil || !clusterObservabilityPlane.Status.AgentConnection.Connected {
+		return
+	}
+	controller.SweepPlaneNamespaces(ctx, r.Client, r.APIReader, func() (client.Client, error) {
+		return r.PlaneClientProvider.ClusterObservabilityPlaneClient(clusterObservabilityPlane)
+	})
+}
+
+// allClusterObservabilityPlanes enqueues every ClusterObservabilityPlane so each sweeps its cluster.
+func (r *Reconciler) allClusterObservabilityPlanes(ctx context.Context, _ client.Object) []reconcile.Request {
+	var list openchoreov1alpha1.ClusterObservabilityPlaneList
+	if err := r.List(ctx, &list); err != nil {
+		log.FromContext(ctx).Error(err, "Failed to list ClusterObservabilityPlanes")
+		return nil
+	}
+	requests := make([]reconcile.Request, 0, len(list.Items))
+	for i := range list.Items {
+		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKey{Name: list.Items[i].Name}})
+	}
+	return requests
 }

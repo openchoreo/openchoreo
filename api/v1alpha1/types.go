@@ -7,54 +7,6 @@ import "encoding/json"
 
 // This file contains common types shared across multiple OpenChoreo CRDs
 
-// EndpointStatus represents the observed state of an endpoint.
-// Used by ServiceBinding, WebApplicationBinding, and other binding types.
-// TODO: chathurangas: organization endpoint = inter-project endpoint. This is not being used. Refactor later
-type EndpointStatus struct {
-	// Name is the endpoint identifier matching spec.endpoints
-	Name string `json:"name"`
-
-	// Type is the endpoint type (uses EndpointType from endpoint_types.go)
-	Type EndpointType `json:"type"`
-
-	// Project contains access info for project-level visibility
-	// +optional
-	Project *EndpointAccess `json:"project,omitempty"`
-
-	// Organization contains access info for organization-level visibility
-	// +optional
-	Organization *EndpointAccess `json:"organization,omitempty"`
-
-	// Public contains access info for public visibility
-	// +optional
-	Public *EndpointAccess `json:"public,omitempty"`
-}
-
-// EndpointAccess contains all the information needed to connect to an endpoint
-type EndpointAccess struct {
-	// Host is the hostname or service name
-	Host string `json:"host"`
-
-	// Port is the port number
-	Port int32 `json:"port"`
-
-	// Scheme is the connection scheme (http, https, grpc, tcp)
-	// +optional
-	Scheme string `json:"scheme,omitempty"`
-
-	// BasePath is the base URL path (for HTTP-based endpoints)
-	// +optional
-	BasePath string `json:"basePath,omitempty"`
-
-	// URI is the computed URI for connecting to the endpoint
-	// This field is automatically generated from host, port, scheme, and basePath
-	// Examples: https://api.example.com:8080/v1, grpc://service:5050, tcp://localhost:9000
-	// +optional
-	URI string `json:"uri,omitempty"`
-
-	// TODO: Add TLS and other details if needed
-}
-
 // ReleaseState defines the desired state of the Release created by a binding
 type ReleaseState string
 
@@ -67,6 +19,42 @@ const (
 	// The Release resource is deleted, triggering cleanup of all data plane resources.
 	ReleaseStateUndeploy ReleaseState = "Undeploy"
 )
+
+// BindingMode decides whether a binding deploys what OpenChoreo renders or
+// observes objects that already run on the data plane.
+// +kubebuilder:validation:Enum=Manage;Observe
+type BindingMode string
+
+const (
+	// BindingModeManage renders the binding's release and applies it.
+	BindingModeManage BindingMode = "Manage"
+
+	// BindingModeObserve renders nothing. The binding reads the objects it
+	// claims and reports their status, without writing to them.
+	BindingModeObserve BindingMode = "Observe"
+)
+
+// ObservedResourceClaim names an existing object for a binding in observe mode
+// to read. The object is in the namespace the binding observes, so only
+// namespaced kinds can be claimed.
+type ObservedResourceClaim struct {
+	// APIVersion is the object's API version, such as "apps/v1" or "v1".
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^([^/]+/)?[^/]+$`
+	APIVersion string `json:"apiVersion"`
+
+	// Kind is the object's kind, such as "Deployment".
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[A-Z][A-Za-z0-9]*$`
+	Kind string `json:"kind"`
+
+	// Name is the object's name.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name"`
+}
 
 // EntitlementClaim represents a claim-value pair for subject identification
 // Used by AuthzRoleBinding and ClusterAuthzRoleBinding
@@ -402,6 +390,33 @@ type ResourceTypeRef struct {
 	Kind ResourceTypeRefKind `json:"kind,omitempty"`
 
 	// Name is the name of the ResourceType or ClusterResourceType to reference.
+	// Must be a valid DNS-1123 label since it identifies a Kubernetes object.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Name string `json:"name"`
+}
+
+// EndpointTypeRefKind defines the kind of endpoint type referenced by an EndpointTypeRef.
+// +kubebuilder:validation:Enum=EndpointType;ClusterEndpointType
+type EndpointTypeRefKind string
+
+const (
+	// EndpointTypeRefKindEndpointType references a namespace-scoped EndpointType.
+	EndpointTypeRefKindEndpointType EndpointTypeRefKind = "EndpointType"
+
+	// EndpointTypeRefKindClusterEndpointType references a cluster-scoped ClusterEndpointType.
+	EndpointTypeRefKindClusterEndpointType EndpointTypeRefKind = "ClusterEndpointType"
+)
+
+// EndpointTypeRef represents a reference to an EndpointType or ClusterEndpointType.
+type EndpointTypeRef struct {
+	// Kind is the kind of endpoint type (EndpointType or ClusterEndpointType).
+	// +optional
+	// +kubebuilder:default=EndpointType
+	Kind EndpointTypeRefKind `json:"kind,omitempty"`
+
+	// Name is the name of the EndpointType or ClusterEndpointType to reference.
 	// Must be a valid DNS-1123 label since it identifies a Kubernetes object.
 	// +required
 	// +kubebuilder:validation:MinLength=1

@@ -327,6 +327,8 @@ func TestListWorkflowRuns_Authz(t *testing.T) {
 // GetWorkflowRun authz tests
 // ---------------------------------------------------------------------------
 
+const testReleaseLine = "next"
+
 func TestGetWorkflowRun_Authz(t *testing.T) {
 	run := newWorkflowRun(testRunName, testProjectName, testComponentName)
 
@@ -354,6 +356,22 @@ func TestGetWorkflowRun_Authz(t *testing.T) {
 		svc := newAuthzService(t, mockSvc, mockPDP)
 		_, err := svc.GetWorkflowRun(ctxWithSubject(), testNamespace, testRunName)
 		require.ErrorIs(t, err, services.ErrForbidden)
+	})
+
+	t.Run("release line label in the authz context", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		lineRun := newWorkflowRun(testRunName, testProjectName, testComponentName)
+		lineRun.Labels[ocLabels.LabelKeyReleaseLine] = testReleaseLine
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(lineRun, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Context.Resource.ReleaseLine == testReleaseLine
+		})).Return(allowDecision(), nil)
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRun(ctxWithSubject(), testNamespace, testRunName)
+		require.NoError(t, err)
 	})
 
 	t.Run("not found does not check authz", func(t *testing.T) {
@@ -504,6 +522,63 @@ func TestGetWorkflowRunLogs_Authz(t *testing.T) {
 		assert.Len(t, result, 1)
 		assert.Equal(t, "test log", result[0].Log)
 	})
+
+	// workflowrun:view alone used to be enough to read the logs.
+	t.Run("denied without logs:view", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(run, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewWorkflowRun
+		})).Return(allowDecision(), nil).Once()
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewLogs
+		})).Return(denyDecision(), nil).Once()
+		// mockSvc.GetWorkflowRunLogs should NOT be called
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRunLogs(ctxWithSubject(), testNamespace, testRunName, "", nil)
+		require.ErrorIs(t, err, services.ErrForbidden)
+	})
+
+	logsViewCheck := func(t *testing.T, wr *openchoreov1alpha1.WorkflowRun, want authz.ResourceHierarchy) {
+		t.Helper()
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(wr, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewWorkflowRun
+		})).Return(allowDecision(), nil).Once()
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewLogs &&
+				req.Resource.Type == workflowrun.ExportResourceType &&
+				req.Resource.ID == testRunName &&
+				req.Resource.Hierarchy == want &&
+				req.Context.Resource.ReleaseLine == testReleaseLine
+		})).Return(allowDecision(), nil).Once()
+		mockSvc.EXPECT().GetWorkflowRunLogs(mock.Anything, testNamespace, testRunName, "", (*int64)(nil)).
+			Return([]models.WorkflowRunLogEntry{}, nil)
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRunLogs(ctxWithSubject(), testNamespace, testRunName, "", nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("checks logs:view on the component of a component build", func(t *testing.T) {
+		build := newWorkflowRun(testRunName, testProjectName, testComponentName)
+		build.Labels[ocLabels.LabelKeyReleaseLine] = testReleaseLine
+		logsViewCheck(t, build, authz.ResourceHierarchy{
+			Namespace: testNamespace, Project: testProjectName, Component: testComponentName,
+		})
+	})
+
+	t.Run("checks logs:view on the namespace of any other run", func(t *testing.T) {
+		standalone := newWorkflowRun(testRunName, "", "")
+		standalone.Labels = map[string]string{ocLabels.LabelKeyReleaseLine: testReleaseLine}
+		logsViewCheck(t, standalone, authz.ResourceHierarchy{Namespace: testNamespace})
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -552,6 +627,63 @@ func TestGetWorkflowRunEvents_Authz(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
 		assert.Equal(t, "Started", result[0].Reason)
+	})
+
+	// workflowrun:view alone used to be enough to read the events.
+	t.Run("denied without events:view", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(run, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewWorkflowRun
+		})).Return(allowDecision(), nil).Once()
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewEvents
+		})).Return(denyDecision(), nil).Once()
+		// mockSvc.GetWorkflowRunEvents should NOT be called
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRunEvents(ctxWithSubject(), testNamespace, testRunName, "")
+		require.ErrorIs(t, err, services.ErrForbidden)
+	})
+
+	eventsViewCheck := func(t *testing.T, wr *openchoreov1alpha1.WorkflowRun, want authz.ResourceHierarchy) {
+		t.Helper()
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(wr, nil)
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewWorkflowRun
+		})).Return(allowDecision(), nil).Once()
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionViewEvents &&
+				req.Resource.Type == workflowrun.ExportResourceType &&
+				req.Resource.ID == testRunName &&
+				req.Resource.Hierarchy == want &&
+				req.Context.Resource.ReleaseLine == testReleaseLine
+		})).Return(allowDecision(), nil).Once()
+		mockSvc.EXPECT().GetWorkflowRunEvents(mock.Anything, testNamespace, testRunName, "").
+			Return([]models.WorkflowRunEventEntry{}, nil)
+
+		svc := newAuthzService(t, mockSvc, mockPDP)
+		_, err := svc.GetWorkflowRunEvents(ctxWithSubject(), testNamespace, testRunName, "")
+		require.NoError(t, err)
+	}
+
+	t.Run("checks events:view on the component of a component build", func(t *testing.T) {
+		build := newWorkflowRun(testRunName, testProjectName, testComponentName)
+		build.Labels[ocLabels.LabelKeyReleaseLine] = testReleaseLine
+		eventsViewCheck(t, build, authz.ResourceHierarchy{
+			Namespace: testNamespace, Project: testProjectName, Component: testComponentName,
+		})
+	})
+
+	t.Run("checks events:view on the namespace of any other run", func(t *testing.T) {
+		standalone := newWorkflowRun(testRunName, "", "")
+		standalone.Labels = map[string]string{ocLabels.LabelKeyReleaseLine: testReleaseLine}
+		eventsViewCheck(t, standalone, authz.ResourceHierarchy{Namespace: testNamespace})
 	})
 }
 
@@ -627,7 +759,7 @@ func TestTriggerWorkflow_Authz(t *testing.T) {
 		// mockSvc.TriggerWorkflow should NOT be called
 
 		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(triggerComp), mockPDP, testutil.TestLogger())
-		_, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f")
+		_, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f", "")
 		require.ErrorIs(t, err, services.ErrForbidden)
 	})
 
@@ -645,7 +777,7 @@ func TestTriggerWorkflow_Authz(t *testing.T) {
 		})).Return(denyDecision(), nil)
 
 		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(triggerComp), mockPDP, testutil.TestLogger())
-		_, _ = svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f")
+		_, _ = svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f", "")
 	})
 
 	t.Run("allowed delegates to internal service", func(t *testing.T) {
@@ -660,14 +792,31 @@ func TestTriggerWorkflow_Authz(t *testing.T) {
 			Status:        workflowrun.ExportStatusPending,
 		}
 		mockPDP.EXPECT().Evaluate(mock.Anything, mock.Anything).Return(allowDecision(), nil)
-		mockSvc.EXPECT().TriggerWorkflow(mock.Anything, testNamespace, "proj", "my-comp", "abc1234f").
+		mockSvc.EXPECT().TriggerWorkflow(mock.Anything, testNamespace, "proj", "my-comp", "abc1234f", "").
 			Return(triggerResp, nil)
 
 		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(triggerComp), mockPDP, testutil.TestLogger())
-		result, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f")
+		result, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f", "")
 		require.NoError(t, err)
 		assert.Equal(t, "my-comp", result.ComponentName)
 		assert.Equal(t, workflowrun.ExportStatusPending, result.Status)
+	})
+
+	t.Run("authorizes against the component's project when the caller doesn't name it", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		comp := &openchoreov1alpha1.Component{
+			ObjectMeta: metav1.ObjectMeta{Name: testComponentName, Namespace: testNamespace},
+			Spec:       openchoreov1alpha1.ComponentSpec{Owner: openchoreov1alpha1.ComponentOwner{ProjectName: testProjectName}},
+		}
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Resource.Hierarchy.Project == testProjectName && req.Resource.Hierarchy.Component == testComponentName
+		})).Return(denyDecision(), nil)
+
+		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(comp), mockPDP, testutil.TestLogger())
+		_, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "", testComponentName, "abc1234f", testReleaseLine)
+		require.ErrorIs(t, err, services.ErrForbidden)
 	})
 
 	t.Run("missing component returns ErrComponentNotFound without calling PDP", func(t *testing.T) {
@@ -675,7 +824,7 @@ func TestTriggerWorkflow_Authz(t *testing.T) {
 		mockPDP := authzmocks.NewMockPDP(t)
 
 		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(), mockPDP, testutil.TestLogger())
-		_, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "missing-comp", "abc1234f")
+		_, err := svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "missing-comp", "abc1234f", "")
 		require.ErrorIs(t, err, component.ErrComponentNotFound)
 	})
 
@@ -700,7 +849,20 @@ func TestTriggerWorkflow_Authz(t *testing.T) {
 		})).Return(denyDecision(), nil)
 
 		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, fakeClient, mockPDP, testutil.TestLogger())
-		_, _ = svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f")
+		_, _ = svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f", "")
+	})
+
+	t.Run("populates resource.releaseLine from the request", func(t *testing.T) {
+		mockSvc := wfrmocks.NewMockService(t)
+		mockPDP := authzmocks.NewMockPDP(t)
+
+		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
+			return req.Action == authz.ActionCreateWorkflowRun &&
+				req.Context.Resource.ReleaseLine == testReleaseLine
+		})).Return(denyDecision(), nil)
+
+		svc := workflowrun.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(triggerComp), mockPDP, testutil.TestLogger())
+		_, _ = svc.TriggerWorkflow(ctxWithSubject(), testNamespace, "proj", "my-comp", "abc1234f", testReleaseLine)
 	})
 }
 

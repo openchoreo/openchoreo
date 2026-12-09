@@ -128,11 +128,13 @@ type RenderedReleaseSpec struct {
     // Resources contains the Kubernetes resources to deploy
     Resources []Resource `json:"resources,omitempty"`
     
-    // Interval is the watch interval for stable resources (defaults to 5m)
+    // Interval is the watch interval for stable resources
+    // (defaults to --renderedrelease-stable-interval, 1m)
     // Set to 0 to disable requeuing
     Interval *metav1.Duration `json:"interval,omitempty"`
     
-    // ProgressingInterval is the watch interval for transitioning resources (defaults to 10s)
+    // ProgressingInterval is the watch interval for transitioning resources
+    // (defaults to --renderedrelease-progressing-interval, 10s)
     // Set to 0 to disable requeuing
     ProgressingInterval *metav1.Duration `json:"progressingInterval,omitempty"`
 }
@@ -160,6 +162,9 @@ type Resource struct {
 type RenderedReleaseStatus struct {
     // Resources tracks successfully applied resources
     Resources []ResourceStatus `json:"resources,omitempty"`
+
+    // AppliedKinds lists the kinds of objects the release may have applied
+    AppliedKinds []AppliedKind `json:"appliedKinds,omitempty"`
     
     // Conditions represent the latest available observations
     Conditions []metav1.Condition `json:"conditions,omitempty"`
@@ -200,18 +205,59 @@ The RenderedRelease controller implements a reconciliation process:
   - `openchoreo.dev/rendered-release-namespace`: Namespace of the RenderedRelease that manages the resource
 - Applies resources to data plane using server-side apply
 
+### Existing Objects
+An object belongs to a RenderedRelease when its `managedFields` have an apply entry of
+`renderedrelease-controller` and its labels name that RenderedRelease.
+
+- A release that renders into its project's own `dp-*` namespace, or that Namespace itself, applies its
+  resources over whatever exists, except the ones it lists in `spec.observedResources`, which it reads first
+  as described below
+- Any other release reads its objects before it writes anything. If one exists that does not belong to it
+  and is not listed in `spec.observedResources`, nothing is applied, and `ResourcesApplied` is False with the
+  reason `ApplyRefused` and a message that names the objects. The release is checked again at its progressing
+  interval, or at its next change when that interval is 0
+- An existing object that is also listed in `spec.observedResources` is taken over in Manage mode. Fields the
+  manifest sets are changed, and the others are left as they are. Takeovers are dry-run before anything is
+  written, and come after all other resources are applied
+- A listed object that belongs to another release is never taken over. It is refused, in any namespace
+
+### Protected Objects
+- An object that is applied while it is listed in `spec.observedResources` gets the label
+  `openchoreo.dev/claimed`, before the apply if it exists, or right after it if the release creates it. From
+  then on the controller never deletes it
+- When the release stops rendering such an object, moves to Observe mode or is deleted, the object is given
+  back: the tracking labels, the claimed label and the controller's `managedFields` entry are removed, and
+  nothing else changes
+- To let the controller delete it again, remove it from `spec.observedResources` and remove the label while the
+  release still applies it. An object that was given back no longer belongs to the release, so delete it by hand
+  if it should go
+
 ### Live Resource Discovery
 - Queries data plane for all resources managed by this RenderedRelease
 - Uses GVK (GroupVersionKind) discovery combining:
   - Current desired resources (from spec)
   - Previously applied resources (from status)
+  - Kinds recorded in `status.appliedKinds`
   - Well-known Kubernetes resource types (safety net)
 - Supports discovery of any CRDs without hardcoded lists
+- A kind the plane does not serve, such as one whose CRD was deleted, has no objects to find
+
+### Applied Kinds
+- Before a pass applies anything, it records the kinds it renders in `status.appliedKinds`. If that write
+  fails, such as when the release is being deleted, nothing is applied
+- `status.resources` is only written at the end of a pass that applied everything, so it misses what a pass
+  applied before it failed, or before the release was deleted. Discovery searches the recorded kinds, so those
+  objects are still cleaned up
+- A kind stays recorded until it is no longer in `spec.resources` and none of the release's objects of that
+  kind are left
 
 ### Stale Resource Cleanup
 - Identifies resources that exist in data plane but not in current spec
 - Implements Flux-style inventory cleanup to prevent resource accumulation
-- Deletes orphaned resources (e.g., ConfigMaps removed from spec)
+- Deletes orphaned resources (e.g., ConfigMaps removed from spec) that belong to the release, except protected
+  objects, which are given back
+- Deletes by UID, so an object that was recreated since it was found is kept
+- Tries all of it when one delete fails
 
 ### Namespace Pre-creation
 - Identifies all namespaces referenced by resources before deployment
@@ -240,8 +286,17 @@ The controller detects transitioning states to adjust reconciliation frequency:
 - **Other Resources**: Considered stable (ConfigMaps, Secrets, Services, etc.)
 
 **Reconciliation Intervals:**
-- **Stable Resources**: Uses `interval` field (default 5m) with 20% jitter
-- **Transitioning Resources**: Uses `progressingInterval` field (default 10s) with 20% jitter
+- **Stable Resources**: Uses the `interval` field with 20% jitter. When unset, uses the controller's
+  `--renderedrelease-stable-interval` flag (`RENDEREDRELEASE_STABLE_INTERVAL`, Helm value
+  `controllerManager.manager.renderedRelease.stableInterval`), 1m by default
+- **Transitioning Resources**: Uses the `progressingInterval` field with 20% jitter. When unset, uses the
+  controller's `--renderedrelease-progressing-interval` flag (`RENDEREDRELEASE_PROGRESSING_INTERVAL`, Helm
+  value `controllerManager.manager.renderedRelease.progressingInterval`), 10s by default
+- **Capacity**: Every stable release costs one reconcile per interval, so the controller needs about
+  `releases x reconcile time / stable interval` workers to keep up. With hundreds of releases on a remote
+  data plane, raise the stable interval (e.g. 5m). A longer interval also delays noticing drift and health
+  changes on stable releases, including ResourceReleaseBinding `readyWhen` on custom resources, which are
+  treated as healthy once applied
 - **Jitter**: Prevents thundering herd by adding random delay to requeue intervals
 - **Disable Requeue**: Set interval to 0 to disable automatic reconciliation
 
@@ -267,8 +322,9 @@ The RenderedRelease controller implements cleanup through finalizers:
 
 **Finalization Process**:
 1. **Status Update**: Sets "Finalizing" condition
-2. **Resource Discovery**: Finds all managed resources in data plane
-3. **Cleanup**: Deletes all managed resources
+2. **Resource Discovery**: Finds all managed resources in data plane, searching the kinds in `spec.resources`,
+   `status.resources` and `status.appliedKinds`, and the well-known kinds
+3. **Cleanup**: Gives protected objects back and deletes all other managed resources
 4. **Verification**: Retries if resources still exist (5-second intervals)
 5. **Finalizer Removal**: Removes finalizer once cleanup is complete
 

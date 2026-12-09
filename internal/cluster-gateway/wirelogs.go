@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 // wirelogsAgentConn is the subset of *AgentConnection that handleWirelogs uses.
 type wirelogsAgentConn interface {
 	SendRawMessage(data []byte) error
+	IsValidForCR(crKey string) bool
 }
 
 // getAgentConnectionForWirelogs defers to the server's ConnectionManager.
@@ -26,7 +29,7 @@ var getAgentConnectionForWirelogs = func(s *Server, planeIdentifier, crKey strin
 }
 
 // handleWirelogs handles the wirelogs (Cilium Hubble flow) Server-Sent Events endpoint.
-// URL: /api/wirelogs/{planeType}/{planeID}/{crNamespace}/{crName}?environment=...&namespace=...[&project=...][&component=...]
+// URL: /api/wirelogs/{planeType}/{planeID}/{crNamespace}/{crName}?environment=...&namespace=...[&project=...][&component=...][&releaseLine=...|&allReleaseLines=true]
 // project and component are optional Hubble flow filters; when both are omitted
 // the stream covers the entire environment.
 func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +53,8 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 	namespace := query.Get("namespace")
 	project := query.Get("project")
 	component := query.Get("component")
+	releaseLine := query.Get("releaseLine")
+	allReleaseLines, _ := strconv.ParseBool(query.Get("allReleaseLines"))
 	if environment == "" || namespace == "" {
 		http.Error(w, "environment and namespace query parameters are required", http.StatusBadRequest)
 		return
@@ -68,6 +73,8 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 		"environment", environment,
 		"project", project,
 		"component", component,
+		"releaseLine", releaseLine,
+		"allReleaseLines", allReleaseLines,
 	)
 
 	flusher, ok := w.(http.Flusher)
@@ -93,23 +100,25 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	session := &streamSession{
-		requestID: requestID,
-		fromAgent: make(chan *messaging.HTTPTunnelStreamChunk, 256),
-		done:      make(chan struct{}),
+		requestID:       requestID,
+		planeIdentifier: planeIdentifier,
+		crKey:           crKey,
+		fromAgent:       make(chan *messaging.HTTPTunnelStreamChunk, 256),
+		done:            make(chan struct{}),
 	}
 
 	s.registerStreamSession(requestID, session)
 	defer s.unregisterStreamSession(requestID)
 
-	agentQuery := url.Values{}
-	agentQuery.Set("namespace", namespace)
-	agentQuery.Set("environment", environment)
-	if project != "" {
-		agentQuery.Set("project", project)
+	// Same check as in handleExec: a revocation that ran before the session
+	// was registered could not close it.
+	if !conn.IsValidForCR(crKey) {
+		logger.Warn("CR was revoked while the wirelogs stream was starting")
+		http.Error(w, "no agent available: CR is no longer authorized", http.StatusServiceUnavailable)
+		return
 	}
-	if component != "" {
-		agentQuery.Set("component", component)
-	}
+
+	agentQuery := wirelogsAgentQuery(namespace, environment, project, component, releaseLine, allReleaseLines)
 
 	streamInit := &messaging.HTTPTunnelStreamInit{
 		RequestID:    requestID,
@@ -149,6 +158,13 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("agent rejected stream: %s", string(chunk.Data)), http.StatusBadGateway)
 			return
 		}
+		// An agent without release line support ignores releaseLine and would stream every line.
+		if releaseLine != "" && !slices.Contains(chunk.Applied, messaging.AppliedReleaseLine) {
+			logger.Warn("Agent did not apply the release line filter; closing stream")
+			closeAgentStream(conn, requestID)
+			http.Error(w, "the data plane's cluster agent does not support filtering wirelogs by release line; upgrade the data plane", http.StatusNotImplemented)
+			return
+		}
 		// Commit to SSE: write headers + flush before any data frames.
 		writeSSEHeaders(w)
 		flusher.Flush()
@@ -165,6 +181,9 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 		logger.Info("Client disconnected before stream started")
 		return
 	case <-session.done:
+		// The agent already has the stream init and may still start the
+		// stream, so tell it to stop.
+		closeAgentStream(conn, requestID)
 		http.Error(w, "stream closed before start", http.StatusBadGateway)
 		return
 	}
@@ -173,11 +192,7 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 	// so it can cancel the upstream gRPC stream against hubble-relay.
 	go func() {
 		<-r.Context().Done()
-		closeChunk, _ := json.Marshal(&messaging.HTTPTunnelStreamChunk{
-			RequestID: requestID,
-			IsClose:   true,
-		})
-		_ = conn.SendRawMessage(closeChunk)
+		closeAgentStream(conn, requestID)
 		session.close()
 	}()
 
@@ -202,6 +217,31 @@ func (s *Server) handleWirelogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// wirelogsAgentQuery builds the query of a hubble stream init.
+func wirelogsAgentQuery(namespace, environment, project, component, releaseLine string, allReleaseLines bool) url.Values {
+	q := url.Values{}
+	q.Set("namespace", namespace)
+	q.Set("environment", environment)
+	for key, value := range map[string]string{"project": project, "component": component, "releaseLine": releaseLine} {
+		if value != "" {
+			q.Set(key, value)
+		}
+	}
+	if allReleaseLines {
+		q.Set("allReleaseLines", strconv.FormatBool(allReleaseLines))
+	}
+	return q
+}
+
+// closeAgentStream asks the agent to end the hubble stream.
+func closeAgentStream(conn wirelogsAgentConn, requestID string) {
+	closeChunk, _ := json.Marshal(&messaging.HTTPTunnelStreamChunk{
+		RequestID: requestID,
+		IsClose:   true,
+	})
+	_ = conn.SendRawMessage(closeChunk)
 }
 
 // writeSSEHeaders sets the response headers required for a Server-Sent Events

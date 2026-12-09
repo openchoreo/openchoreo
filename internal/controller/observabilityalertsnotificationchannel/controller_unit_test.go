@@ -107,6 +107,7 @@ func TestCreateConfigMap_EmailFull(t *testing.T) {
 		Body:    "Alert ${alert.name} fired",
 	}
 	ch.Spec.EmailConfig.SMTP.TLS = &openchoreov1alpha1.SMTPTLSConfig{InsecureSkipVerify: true}
+	ch.Spec.EmailConfig.FromName = "Example Alerts"
 
 	cm := r.createConfigMap(ch)
 
@@ -130,6 +131,7 @@ func TestCreateConfigMap_EmailFull(t *testing.T) {
 		{"type", "email"},
 		{"isEnvDefault", "true"},
 		{"from", "sender@example.com"},
+		{"fromName", "Example Alerts"},
 		{"smtp.host", "smtp.example.com"},
 		{"smtp.port", "587"},
 		{"smtp.tls.insecureSkipVerify", "true"},
@@ -146,6 +148,25 @@ func TestCreateConfigMap_EmailFull(t *testing.T) {
 	}
 }
 
+func TestCreateConfigMap_EmailContentType(t *testing.T) {
+	r := newReconcilerWithObjects(t)
+	ch := newEmailChannel("email-html", "development")
+	ch.Spec.EmailConfig.Template = &openchoreov1alpha1.EmailTemplate{
+		Subject:     "[HTML test] ${alertName}",
+		Body:        `<html><body><h1>${alertName}</h1></body></html>`,
+		ContentType: "text/html",
+	}
+
+	cm := r.createConfigMap(ch)
+
+	if got, want := cm.Data["template.contentType"], "text/html"; got != want {
+		t.Errorf("Data[template.contentType]: got %q, want %q", got, want)
+	}
+	if got, want := cm.Data["template.body"], `<html><body><h1>${alertName}</h1></body></html>`; got != want {
+		t.Errorf("Data[template.body]: got %q, want %q", got, want)
+	}
+}
+
 func TestCreateConfigMap_EmailWithoutTemplateOrTLS(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newEmailChannel("email-min", "dev")
@@ -158,8 +179,14 @@ func TestCreateConfigMap_EmailWithoutTemplateOrTLS(t *testing.T) {
 	if _, ok := cm.Data["template.body"]; ok {
 		t.Error("template.body should be absent when Template is nil")
 	}
+	if _, ok := cm.Data["template.contentType"]; ok {
+		t.Error("template.contentType should be absent when Template is nil")
+	}
 	if _, ok := cm.Data["smtp.tls.insecureSkipVerify"]; ok {
 		t.Error("smtp.tls.insecureSkipVerify should be absent when TLS is nil")
+	}
+	if _, ok := cm.Data["fromName"]; ok {
+		t.Error("fromName should be absent when FromName is empty")
 	}
 	if cm.Data["isEnvDefault"] != "false" {
 		t.Errorf("isEnvDefault: got %q, want %q", cm.Data["isEnvDefault"], "false")
@@ -217,6 +244,20 @@ func TestCreateConfigMap_WebhookSecretRefHeaders(t *testing.T) {
 	}
 	if cm.Data["webhook.headers"] != "Authorization" {
 		t.Errorf("webhook.headers: got %q, want %q", cm.Data["webhook.headers"], "Authorization")
+	}
+}
+
+func TestCreateConfigMap_WebhookURLFromSecret(t *testing.T) {
+	r := newReconcilerWithObjects(t)
+	ch := newWebhookChannelWithURLRef("wh-secret-url", "wh-url")
+
+	cm := r.createConfigMap(ch)
+
+	if _, ok := cm.Data["webhook.url"]; ok {
+		t.Error("a webhook URL that comes from a secret must not appear in ConfigMap data")
+	}
+	if cm.Data["type"] != "webhook" {
+		t.Errorf("type: got %q, want %q", cm.Data["type"], "webhook")
 	}
 }
 
@@ -365,6 +406,37 @@ func TestCreateSecret_WebhookHeaderResolved(t *testing.T) {
 	}
 }
 
+func TestCreateSecret_WebhookURLResolved(t *testing.T) {
+	srcSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "wh-url", Namespace: "default"},
+		Type:       corev1.SecretTypeOpaque,
+		Data:       map[string][]byte{testURLKey: []byte("https://hooks.example.com/services/T000/B000/token\n")},
+	}
+	r := newReconcilerWithObjects(t, srcSecret)
+	ch := newWebhookChannelWithURLRef("wh-url-secret", "wh-url")
+
+	sec, err := r.createSecret(context.Background(), ch)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := string(sec.Data["webhook.url"]), "https://hooks.example.com/services/T000/B000/token"; got != want {
+		t.Errorf("webhook.url: got %q, want %q", got, want)
+	}
+}
+
+func TestCreateSecret_WebhookURLSecretMissing(t *testing.T) {
+	r := newReconcilerWithObjects(t)
+	ch := newWebhookChannelWithURLRef("wh-url-missing", "nope")
+
+	_, err := r.createSecret(context.Background(), ch)
+	if err == nil {
+		t.Fatal("expected error when webhook URL secret is missing, got nil")
+	}
+	if !strings.Contains(err.Error(), "webhook URL") {
+		t.Errorf("error should mention webhook URL; got %q", err.Error())
+	}
+}
+
 func TestCreateSecret_WebhookHeaderSecretMissing(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newWebhookChannel("wh-missing", "dev")
@@ -451,106 +523,6 @@ func TestResolveSecretKeyRef(t *testing.T) {
 			t.Errorf("error should describe missing key; got %q", err.Error())
 		}
 	})
-}
-
-// ---------------------------------------------------------------------------
-// ensureDefaultChannel
-// ---------------------------------------------------------------------------
-
-func TestEnsureDefaultChannel_AlreadyDefault(t *testing.T) {
-	ch := newEmailChannel("ch1", "dev")
-	ch.Spec.IsEnvDefault = true
-	r := newReconcilerWithObjects(t, ch)
-
-	changed, err := r.ensureDefaultChannel(context.Background(), ch)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if changed {
-		t.Error("expected no change when channel is already default")
-	}
-}
-
-func TestEnsureDefaultChannel_FirstChannelBecomesDefault(t *testing.T) {
-	ch := newEmailChannel("only", "dev")
-	r := newReconcilerWithObjects(t, ch)
-
-	changed, err := r.ensureDefaultChannel(context.Background(), ch)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !changed {
-		t.Fatal("expected first channel in env to be marked as default")
-	}
-
-	// Verify the patch persisted in the fake client.
-	got := &openchoreov1alpha1.ObservabilityAlertsNotificationChannel{}
-	if err := r.Get(context.Background(), types.NamespacedName{Name: "only", Namespace: "default"}, got); err != nil {
-		t.Fatalf("unexpected get error: %v", err)
-	}
-	if !got.Spec.IsEnvDefault {
-		t.Error("expected IsEnvDefault=true to be persisted")
-	}
-}
-
-func TestEnsureDefaultChannel_ExistingDefaultLeavesNewChannelUnchanged(t *testing.T) {
-	existing := newEmailChannel("ch1", "dev")
-	existing.Spec.IsEnvDefault = true
-	// new channel for the same environment; should remain non-default.
-	newCh := newEmailChannel("ch2", "dev")
-	r := newReconcilerWithObjects(t, existing, newCh)
-
-	changed, err := r.ensureDefaultChannel(context.Background(), newCh)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if changed {
-		t.Error("expected no change when an env default already exists")
-	}
-	if newCh.Spec.IsEnvDefault {
-		t.Error("new channel must not be marked default when one already exists")
-	}
-}
-
-func TestEnsureDefaultChannel_DifferentEnvironmentDoesNotInterfere(t *testing.T) {
-	other := newEmailChannel("ch-prod", "production")
-	other.Spec.IsEnvDefault = true
-	target := newEmailChannel("ch-dev", "dev")
-	r := newReconcilerWithObjects(t, other, target)
-
-	changed, err := r.ensureDefaultChannel(context.Background(), target)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !changed {
-		t.Fatal("expected target to be marked default because no default exists in its env")
-	}
-	if !target.Spec.IsEnvDefault {
-		t.Error("expected target.Spec.IsEnvDefault=true")
-	}
-}
-
-func TestEnsureDefaultChannel_SkipsChannelsBeingDeleted(t *testing.T) {
-	// A channel that's mid-deletion in the same env must not block the new one
-	// from becoming the default.
-	now := metav1.Now()
-	deleting := newEmailChannel("ch-deleting", "dev")
-	deleting.DeletionTimestamp = &now
-	// Channels with a deletion timestamp need a finalizer for the fake client
-	// to accept the object (it otherwise rejects creation with a deletion ts).
-	deleting.Finalizers = []string{NotificationChannelCleanupFinalizer}
-	deleting.Spec.IsEnvDefault = true
-
-	target := newEmailChannel("ch-new", "dev")
-	r := newReconcilerWithObjects(t, deleting, target)
-
-	changed, err := r.ensureDefaultChannel(context.Background(), target)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !changed {
-		t.Fatal("expected target to become default because the existing default is being deleted")
-	}
 }
 
 // ---------------------------------------------------------------------------

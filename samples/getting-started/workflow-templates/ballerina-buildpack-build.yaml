@@ -20,7 +20,7 @@ spec:
         - name: generated-artifacts
           emptyDir: {}
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.2
+        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -53,6 +53,15 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            APP_PATH_ABS=$(readlink -f -- "$WORKDIR/$APP_PATH")
+            case "${APP_PATH_ABS}/" in
+              "$(readlink -f -- "$WORKDIR")"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<EOF
@@ -110,10 +119,11 @@ spec:
 
             echo ">> Building image with Ballerina buildpack"
             pack build "$IMAGE" \
+              --network host \
               --builder "$BUILDER" \
               --run-image "$RUN_IMAGE" \
               --docker-host inherit \
-              --path "$WORKDIR/$APP_PATH" \
+              --path "$APP_PATH_ABS" \
               --volume "/generated-artifacts:/app/generated-artifacts:rw" \
               --pull-policy always \
               "$@"

@@ -121,8 +121,7 @@ func filterListTools(
 		subjectCtx, _ := auth.GetSubjectContextFromContext(ctx)
 		if subjectCtx == nil {
 			// No authenticated user in context — return no tools.
-			listResult.Tools = []*mcp.Tool{}
-			return listResult, nil
+			return failClosedListTools(listResult), nil
 		}
 		profile, err = pdp.GetSubjectProfile(ctx, &authzcore.ProfileRequest{
 			SubjectContext: authzcore.GetAuthzSubjectContext(subjectCtx),
@@ -130,8 +129,7 @@ func filterListTools(
 		if err != nil {
 			// On PDP error, be safe: return no tools. The service layer will
 			// independently deny any calls the user makes.
-			listResult.Tools = []*mcp.Tool{}
-			return listResult, nil
+			return failClosedListTools(listResult), nil
 		}
 	}
 
@@ -147,6 +145,14 @@ func filterListTools(
 	}
 	listResult.Tools = filtered
 	return listResult, nil
+}
+
+// failClosedListTools empties a tools/list result and marks it immediately
+// stale, so a client does not cache a list emptied by a transient failure.
+func failClosedListTools(listResult *mcp.ListToolsResult) *mcp.ListToolsResult {
+	listResult.Tools = []*mcp.Tool{}
+	listResult.TTLMs = 0
+	return listResult
 }
 
 // filterCallTool checks whether the user is permitted to call the requested tool
@@ -331,6 +337,14 @@ func callToolScopeArg(req mcp.Request) string {
 // It looks for the conventional namespace_name, project_name, component_name and
 // resource_name fields used by MCP tools in this package. Missing fields remain
 // empty, which the PDP interprets as a broader scope.
+//
+// component_name and resource_name are only used together with project_name. The
+// PDP matches scopes by path prefix, so a component or resource path without the
+// project segment (ns/<ns>/component/<c>) matches no project- or component-scoped
+// policy (ns/<ns>/project/<p>[/component/<c>]) and would wrongly deny users bound
+// at project scope. Without project_name the scope falls back to the namespace,
+// whose profile also covers the narrower policies; the service layer then checks
+// the exact hierarchy of the resource it loads.
 func callToolScope(req mcp.Request) authzcore.ResourceHierarchy {
 	if req == nil {
 		return authzcore.ResourceHierarchy{}
@@ -352,10 +366,15 @@ func callToolScope(req mcp.Request) authzcore.ResourceHierarchy {
 	if err := json.Unmarshal(p.Arguments, &args); err != nil {
 		return authzcore.ResourceHierarchy{}
 	}
-	return authzcore.ResourceHierarchy{
+	scope := authzcore.ResourceHierarchy{
 		Namespace: args.NamespaceName,
 		Project:   args.ProjectName,
 		Component: args.ComponentName,
 		Resource:  args.ResourceName,
 	}
+	if scope.Project == "" {
+		scope.Component = ""
+		scope.Resource = ""
+	}
+	return scope
 }

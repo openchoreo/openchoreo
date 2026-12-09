@@ -17,12 +17,15 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -31,7 +34,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
@@ -453,7 +458,7 @@ func TestVerifyClientCertificatePerCR_ValidCert(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(dp).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	validCRs, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
+	validCRs, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
 	require.NoError(t, err)
 	assert.Contains(t, validCRs, "ns/dp1")
 }
@@ -489,7 +494,7 @@ func TestVerifyClientCertificatePerCR_MultipleCRs(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(dp1, dp2).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	validCRs, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "shared")
+	validCRs, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "shared")
 	require.NoError(t, err)
 	assert.Contains(t, validCRs, "ns-a/dp1")
 	assert.NotContains(t, validCRs, "ns-b/dp2")
@@ -553,7 +558,7 @@ func TestVerifyClientCertificatePerCR_EmptyCAFailsClosed(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(dp).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	validCRs, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
+	validCRs, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
 	require.Error(t, err, "a CR with no client CA must not authorize any certificate")
 	assert.Empty(t, validCRs)
 }
@@ -585,7 +590,7 @@ func TestVerifyClientCertificatePerCR_SharedCAMergesTrustDomains(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(dp1, dp2).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	validCRs, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "shared")
+	validCRs, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "shared")
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"tenant-a/dp1", "tenant-b/dp2"}, validCRs,
 		"one CA signing for both CRs must grant access to both — that is the hazard being warned about")
@@ -599,7 +604,7 @@ func TestVerifyClientCertificatePerCR_NoCRsFound(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	_, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "nonexistent")
+	_, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "nonexistent")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "no dataplane CRs found")
 }
@@ -626,7 +631,7 @@ func TestVerifyClientCertificatePerCR_CertInvalidForAll(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(dp).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	_, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
+	_, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "certificate not valid for any CR")
 }
@@ -652,7 +657,7 @@ func TestVerifyClientCertificatePerCR_NilCAData(t *testing.T) {
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(dp).Build()
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
-	_, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
+	_, _, err := s.verifyClientCertificatePerCR(clientCert, nil, "dataplane", "prod")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "certificate not valid for any CR")
 }
@@ -699,7 +704,7 @@ func TestVerifyClientCertificatePerCR_WithIntermediates(t *testing.T) {
 	s := &Server{k8sClient: fakeClient, logger: testLogger()}
 
 	// Pass intermediate cert chain
-	validCRs, err := s.verifyClientCertificatePerCR(clientCert, buildIntermediatePool([]*x509.Certificate{intermediateCert}), "dataplane", "prod")
+	validCRs, _, err := s.verifyClientCertificatePerCR(clientCert, buildIntermediatePool([]*x509.Certificate{intermediateCert}), "dataplane", "prod")
 	require.NoError(t, err)
 	assert.Contains(t, validCRs, "ns/dp1")
 }
@@ -898,6 +903,7 @@ func (m *mockGatewayConn) isClosed() bool {
 
 func (m *mockGatewayConn) WriteControl(_ int, _ []byte, _ time.Time) error { return nil }
 func (m *mockGatewayConn) SetReadDeadline(_ time.Time) error               { return nil }
+func (m *mockGatewayConn) SetWriteDeadline(_ time.Time) error              { return nil }
 func (m *mockGatewayConn) SetPongHandler(_ func(string) error)             {}
 func (m *mockGatewayConn) Close() error {
 	m.mu.Lock()
@@ -915,6 +921,7 @@ func (c *closeErrorGatewayConn) ReadMessage() (int, []byte, error)              
 func (c *closeErrorGatewayConn) WriteMessage(_ int, _ []byte) error              { return nil }
 func (c *closeErrorGatewayConn) WriteControl(_ int, _ []byte, _ time.Time) error { return nil }
 func (c *closeErrorGatewayConn) SetReadDeadline(_ time.Time) error               { return nil }
+func (c *closeErrorGatewayConn) SetWriteDeadline(_ time.Time) error              { return nil }
 func (c *closeErrorGatewayConn) SetPongHandler(_ func(string) error)             {}
 func (c *closeErrorGatewayConn) Close() error                                    { return nil }
 
@@ -1235,6 +1242,206 @@ func TestInternalListener_MTLSDisabled_AcceptsNoClientCert(t *testing.T) {
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+// --- listener TLS version tests ---
+
+const testServerName = "cluster-gateway.test"
+
+// generateTestServerKeyPair creates a server certificate for testServerName
+// signed by the given CA.
+func generateTestServerKeyPair(t *testing.T, caCert *x509.Certificate, caKey *ecdsa.PrivateKey) tls.Certificate {
+	t.Helper()
+	serverKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+
+	serverTemplate := &x509.Certificate{
+		SerialNumber: big.NewInt(4),
+		Subject:      pkix.Name{CommonName: testServerName},
+		DNSNames:     []string{testServerName},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+
+	serverDER, err := x509.CreateCertificate(rand.Reader, serverTemplate, caCert, &serverKey.PublicKey, caKey)
+	require.NoError(t, err)
+
+	return tls.Certificate{Certificate: [][]byte{serverDER}, PrivateKey: serverKey}
+}
+
+// tlsHandshake runs a TLS handshake over loopback TCP and returns the client's
+// connection state with the errors from both sides. Loopback rather than
+// net.Pipe because a TLS 1.3 server that requests client certificates writes
+// session tickets after the client's handshake has already returned.
+func tlsHandshake(t *testing.T, serverCfg, clientCfg *tls.Config) (tls.ConnectionState, error) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer ln.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	serverErr := make(chan error, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			serverErr <- err
+			return
+		}
+		defer conn.Close()
+		serverErr <- tls.Server(conn, serverCfg).HandshakeContext(ctx)
+	}()
+
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "tcp", ln.Addr().String())
+	require.NoError(t, err)
+	defer conn.Close()
+
+	client := tls.Client(conn, clientCfg)
+	clientErr := client.HandshakeContext(ctx)
+	if clientErr != nil {
+		_ = conn.Close()
+	}
+	return client.ConnectionState(), errors.Join(clientErr, <-serverErr)
+}
+
+// TestListenerTLSConfigs_MinimumVersion checks every listener against a client
+// capped at TLS 1.2 and a default client. Only the public listener in
+// forwarded-header mode, where a TLS-terminating proxy is the peer, accepts
+// TLS 1.2; everything else requires TLS 1.3. The internal listener is derived
+// from a TLS 1.2 base to show it never inherits the lower floor.
+func TestListenerTLSConfigs_MinimumVersion(t *testing.T) {
+	caCert, caKey := generateTestCA(t)
+	caPool := x509.NewCertPool()
+	caPool.AddCert(caCert)
+
+	base := baseTestTLSConfig()
+	base.Certificates = []tls.Certificate{generateTestServerKeyPair(t, caCert, caKey)}
+
+	internalConfig := func(t *testing.T, cfg *Config) *tls.Config {
+		t.Helper()
+		tlsConfig, err := buildInternalTLSConfig(base, cfg)
+		require.NoError(t, err)
+		return tlsConfig
+	}
+	internalMTLS := func(mode AgentAuthMode) *Config {
+		return &Config{
+			AgentAuthMode:        mode,
+			InternalMTLSEnabled:  true,
+			InternalClientCAPath: writeTestCAFile(t, caCert),
+		}
+	}
+
+	tests := []struct {
+		name         string
+		serverCfg    *tls.Config
+		acceptsTLS12 bool
+	}{
+		{name: "public listener, default agent auth mode", serverCfg: buildPublicTLSConfig(base, "")},
+		{name: "public listener, mtls", serverCfg: buildPublicTLSConfig(base, AgentAuthModeMTLS)},
+		{name: "public listener, forwarded-header", serverCfg: buildPublicTLSConfig(base, AgentAuthModeForwardedHeader), acceptsTLS12: true},
+		{name: "internal listener, mtls", serverCfg: internalConfig(t, &Config{AgentAuthMode: AgentAuthModeMTLS})},
+		{name: "internal listener, forwarded-header", serverCfg: internalConfig(t, &Config{AgentAuthMode: AgentAuthModeForwardedHeader})},
+		{name: "internal listener with mTLS, mtls", serverCfg: internalConfig(t, internalMTLS(AgentAuthModeMTLS))},
+		{name: "internal listener with mTLS, forwarded-header", serverCfg: internalConfig(t, internalMTLS(AgentAuthModeForwardedHeader))},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clientCfg := &tls.Config{
+				Certificates: []tls.Certificate{generateTestClientKeyPair(t, caCert, caKey)},
+				RootCAs:      caPool,
+				ServerName:   testServerName,
+				MinVersion:   tls.VersionTLS12,
+			}
+
+			state, err := tlsHandshake(t, tt.serverCfg, clientCfg)
+			require.NoError(t, err)
+			assert.Equal(t, uint16(tls.VersionTLS13), state.Version)
+
+			tls12Client := clientCfg.Clone()
+			tls12Client.MaxVersion = tls.VersionTLS12
+			state, err = tlsHandshake(t, tt.serverCfg, tls12Client)
+			if tt.acceptsTLS12 {
+				require.NoError(t, err)
+				assert.Equal(t, uint16(tls.VersionTLS12), state.Version)
+				return
+			}
+			require.Error(t, err, "a client capped at TLS 1.2 must be rejected")
+			assert.Contains(t, err.Error(), "protocol version")
+		})
+	}
+}
+
+// TestPublicListener_AgentNegotiatesHybridKeyExchange handshakes a client
+// configured like the cluster-agent dialer (TLS 1.2 floor, default curve
+// preferences) with the public listener and expects the hybrid post-quantum
+// key exchange in every agent auth mode.
+func TestPublicListener_AgentNegotiatesHybridKeyExchange(t *testing.T) {
+	caCert, caKey := generateTestCA(t)
+	caPool := x509.NewCertPool()
+	caPool.AddCert(caCert)
+
+	base := baseTestTLSConfig()
+	base.Certificates = []tls.Certificate{generateTestServerKeyPair(t, caCert, caKey)}
+
+	tests := []struct {
+		name string
+		mode AgentAuthMode
+	}{
+		{name: "default agent auth mode", mode: ""},
+		{name: "mtls", mode: AgentAuthModeMTLS},
+		{name: "forwarded-header", mode: AgentAuthModeForwardedHeader},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			agentCfg := &tls.Config{
+				Certificates: []tls.Certificate{generateTestClientKeyPair(t, caCert, caKey)},
+				RootCAs:      caPool,
+				ServerName:   testServerName,
+				MinVersion:   tls.VersionTLS12,
+			}
+
+			state, err := tlsHandshake(t, buildPublicTLSConfig(base, tt.mode), agentCfg)
+			require.NoError(t, err)
+			assert.Equal(t, uint16(tls.VersionTLS13), state.Version)
+			assert.Equal(t, tls.X25519MLKEM768, state.CurveID)
+		})
+	}
+}
+
+// TestBuildListeners_TLSMinVersion checks the TLS floors on the servers Start
+// installs for each agent auth mode, without binding any port.
+func TestBuildListeners_TLSMinVersion(t *testing.T) {
+	tests := []struct {
+		name            string
+		mode            AgentAuthMode
+		wantPublicMin   uint16
+		wantInternalMin uint16
+	}{
+		{name: "default agent auth mode", mode: "", wantPublicMin: tls.VersionTLS13, wantInternalMin: tls.VersionTLS13},
+		{name: "mtls", mode: AgentAuthModeMTLS, wantPublicMin: tls.VersionTLS13, wantInternalMin: tls.VersionTLS13},
+		{name: "forwarded-header", mode: AgentAuthModeForwardedHeader, wantPublicMin: tls.VersionTLS12, wantInternalMin: tls.VersionTLS13},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := New(&Config{AgentAuthMode: tt.mode}, nil, testLogger())
+
+			require.NoError(t, s.buildListeners(&tls.Config{
+				ClientAuth: tls.RequestClientCert,
+				MinVersion: tls.VersionTLS13,
+			}))
+			require.NotNil(t, s.httpServer.TLSConfig)
+			require.NotNil(t, s.internalServer.TLSConfig)
+			assert.Equal(t, tt.wantPublicMin, s.httpServer.TLSConfig.MinVersion, "public listener MinVersion")
+			assert.Equal(t, tt.wantInternalMin, s.internalServer.TLSConfig.MinVersion, "internal listener MinVersion")
+		})
+	}
 }
 
 // --- handleWebSocket tests ---
@@ -1616,7 +1823,8 @@ func TestServer_ForwardViaMesh_EndToEnd(t *testing.T) {
 	require.NoError(t, err)
 
 	waitForCondition(t, "registry convergence on gw-b", func() bool {
-		return registryB.CountForCR("dataplane/prod", "ns/dp1") == 1
+		forCR, _ := registryB.CountForCRAndPlane("dataplane/prod", "ns/dp1")
+		return forCR == 1
 	})
 
 	// Simulate the agent: answer the tunnel request that gw-a writes to the
@@ -1660,7 +1868,7 @@ func TestServer_ForwardViaMesh_EndToEnd(t *testing.T) {
 	// Unregistering on gw-a must converge on gw-b too.
 	serverA.connMgr.DisconnectAllForPlane("dataplane", "prod")
 	waitForCondition(t, "removal convergence on gw-b", func() bool {
-		return registryB.CountForPlane("dataplane/prod") == 0
+		return registryB.SummaryForPlane("dataplane/prod").Count == 0
 	})
 }
 
@@ -1688,7 +1896,8 @@ func TestServer_ForwardViaMesh_ConvergesWhenRegisteredBeforeDial(t *testing.T) {
 
 	discB.ch <- []fabric.Peer{{ID: "gw-a", Addr: addrA}}
 	waitForCondition(t, "gw-b pulls gw-a's initial snapshot", func() bool {
-		return registryB.CountForCR("workflowplane/canary", "ns/wf1") == 1
+		forCR, _ := registryB.CountForCRAndPlane("workflowplane/canary", "ns/wf1")
+		return forCR == 1
 	})
 
 	// Now register the real connection — gw-a doesn't know about gw-b yet,
@@ -1701,7 +1910,8 @@ func TestServer_ForwardViaMesh_ConvergesWhenRegisteredBeforeDial(t *testing.T) {
 	discA.ch <- []fabric.Peer{{ID: "gw-b", Addr: addrB}}
 
 	waitForCondition(t, "registry convergence on gw-b despite pre-dial registration", func() bool {
-		return registryB.CountForCR("dataplane/prod", "ns/dp1") == 1
+		forCR, _ := registryB.CountForCRAndPlane("dataplane/prod", "ns/dp1")
+		return forCR == 1
 	})
 
 	// Convergence must be real, not just a registry entry: a forwarded
@@ -1785,6 +1995,178 @@ func TestServer_PlaneStatusIncludesRemoteAgents(t *testing.T) {
 	assert.Equal(t, 2, all[0].ConnectedAgents)
 }
 
+// A replica that does not own the agent connection must still report its
+// liveness: controllers poll status through the load balancer and record
+// LastSeen as the plane's heartbeat. Local and remote LastSeen merge to the
+// latest, and a peer that publishes none (an older gateway) adds to the count
+// without hiding a known LastSeen.
+func TestServer_StatusMergesRemoteLastSeen(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	registry := fabric.NewRegistry(testLogger())
+	disc := &staticPeerDiscovery{ch: make(chan []fabric.Peer, 1)}
+	mesh := fabric.NewMesh(fabric.MeshConfig{Self: fabric.Peer{ID: "gw-self"}}, registry, disc, s, testLogger())
+	s.SetFabric(mesh, registry)
+
+	peerSeen := time.Now().Add(-10 * time.Second).Round(0)
+	require.True(t, registry.ApplyDelta(fabric.Delta{
+		Op: fabric.DeltaOpAdd, Owner: "gw-peer", Seq: 1,
+		Entry: fabric.AgentEntry{
+			PlaneIdentifier: "dataplane/prod", ConnID: "c1", ValidCRs: []string{"ns/dp1"}, LastSeen: peerSeen,
+		},
+	}))
+	require.True(t, registry.ApplyDelta(fabric.Delta{
+		Op: fabric.DeltaOpAdd, Owner: "gw-old", Seq: 1,
+		Entry: fabric.AgentEntry{PlaneIdentifier: "dataplane/prod", ConnID: "c2", ValidCRs: []string{"ns/dp1"}},
+	}))
+
+	// No local connection: LastSeen comes from the peer that published one.
+	status := s.PlaneStatus("dataplane", "prod")
+	assert.Equal(t, 2, status.ConnectedAgents)
+	assert.True(t, status.LastSeen.Equal(peerSeen), "got %v", status.LastSeen)
+	crStatus := s.CRAuthorizationStatus("dataplane", "prod", "ns", "dp1")
+	assert.Equal(t, 2, crStatus.ConnectedAgents)
+	assert.Equal(t, 2, crStatus.PlaneConnectedAgents)
+	assert.True(t, crStatus.LastSeen.Equal(peerSeen), "got %v", crStatus.LastSeen)
+	all := s.AllPlaneStatuses()
+	require.Len(t, all, 1)
+	assert.True(t, all[0].Connected)
+	assert.True(t, all[0].LastSeen.Equal(peerSeen), "got %v", all[0].LastSeen)
+
+	// A local connection registered now is the latest.
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns/dp1"}, nil, nil)
+	require.NoError(t, err)
+	localSeen := s.connMgr.GetPlaneStatus("dataplane", "prod").LastSeen
+	require.True(t, localSeen.After(peerSeen))
+	assert.True(t, s.PlaneStatus("dataplane", "prod").LastSeen.Equal(localSeen))
+	assert.True(t, s.CRAuthorizationStatus("dataplane", "prod", "ns", "dp1").LastSeen.Equal(localSeen))
+	assert.True(t, s.AllPlaneStatuses()[0].LastSeen.Equal(localSeen))
+
+	// A peer that heard from its agent after the local one did wins.
+	newer := localSeen.Add(time.Minute)
+	require.True(t, registry.ApplyDelta(fabric.Delta{
+		Op: fabric.DeltaOpAdd, Owner: "gw-peer", Seq: 2,
+		Entry: fabric.AgentEntry{
+			PlaneIdentifier: "dataplane/prod", ConnID: "c1", ValidCRs: []string{"ns/dp1"}, LastSeen: newer,
+		},
+	}))
+	assert.True(t, s.PlaneStatus("dataplane", "prod").LastSeen.Equal(newer))
+	assert.Equal(t, 3, s.PlaneStatus("dataplane", "prod").ConnectedAgents)
+}
+
+// The reported bug, end to end: the agent is connected to gw-a and the status
+// request lands on gw-b. gw-b must answer with the agent's LastSeen, not zero.
+func TestServer_PlaneStatusLastSeenOnNonOwnerReplica(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	serverA, _, discA, addrA := newFabricServer(t, ctx, "gw-a")
+	serverB, registryB, discB, addrB := newFabricServer(t, ctx, "gw-b")
+
+	discA.ch <- []fabric.Peer{{ID: "gw-b", Addr: addrB}}
+	discB.ch <- []fabric.Peer{{ID: "gw-a", Addr: addrA}}
+
+	before := time.Now()
+	_, err := serverA.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns/dp1"}, nil, nil)
+	require.NoError(t, err)
+
+	waitForCondition(t, "registry convergence on gw-b", func() bool {
+		forCR, _ := registryB.CountForCRAndPlane("dataplane/prod", "ns/dp1")
+		return forCR == 1
+	})
+
+	status := serverB.PlaneStatus("dataplane", "prod")
+	assert.True(t, status.Connected)
+	assert.False(t, status.LastSeen.Before(before.Round(0)), "non-owner LastSeen %v predates registration", status.LastSeen)
+	crStatus := serverB.CRAuthorizationStatus("dataplane", "prod", "ns", "dp1")
+	assert.True(t, crStatus.Connected)
+	assert.False(t, crStatus.LastSeen.IsZero())
+}
+
+// pongGatewayConn hands the pong handler handleConnection installs to the test
+// and keeps the connection open until Close.
+type pongGatewayConn struct {
+	mockGatewayConn
+	pongHandler chan func(string) error
+	closed      chan struct{}
+	closeOnce   sync.Once
+}
+
+func newPongGatewayConn() *pongGatewayConn {
+	return &pongGatewayConn{
+		pongHandler: make(chan func(string) error, 1),
+		closed:      make(chan struct{}),
+	}
+}
+
+func (c *pongGatewayConn) ReadMessage() (int, []byte, error) {
+	<-c.closed
+	return 0, nil, errors.New("connection closed")
+}
+
+func (c *pongGatewayConn) SetPongHandler(h func(string) error) { c.pongHandler <- h }
+
+func (c *pongGatewayConn) Close() error {
+	c.closeOnce.Do(func() { close(c.closed) })
+	return nil
+}
+
+// Registration publishes LastSeen once. After that the agent's pongs are the
+// only thing that moves it on peers, so the pong handler has to republish: a
+// non-owner replica would otherwise report the registration time forever.
+func TestServer_PongRefreshesLastSeenOnNonOwnerReplica(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	serverA, _, discA, addrA := newFabricServer(t, ctx, "gw-a")
+	serverB, _, discB, addrB := newFabricServer(t, ctx, "gw-b")
+
+	discA.ch <- []fabric.Peer{{ID: "gw-b", Addr: addrB}}
+	discB.ch <- []fabric.Peer{{ID: "gw-a", Addr: addrA}}
+
+	conn := newPongGatewayConn()
+	connID, err := serverA.connMgr.Register("dataplane", "prod", conn, []string{"ns/dp1"}, nil, nil)
+	require.NoError(t, err)
+
+	handlerDone := make(chan struct{})
+	go func() {
+		defer close(handlerDone)
+		serverA.handleConnection("dataplane/prod", connID, conn)
+	}()
+	t.Cleanup(func() {
+		_ = conn.Close()
+		<-handlerDone
+	})
+	pong := <-conn.pongHandler
+
+	// Age the published entry past the publish throttle, as if the agent
+	// registered a minute ago, so the pong below is due a refresh.
+	stale := time.Now().Add(-time.Minute).Round(0)
+	serverA.fabricMesh.LocalUpsert(fabric.AgentEntry{
+		PlaneIdentifier: "dataplane/prod",
+		ConnID:          connID,
+		ValidCRs:        []string{"ns/dp1"},
+		LastSeen:        stale,
+	})
+	waitForCondition(t, "aged entry on gw-b", func() bool {
+		return serverB.PlaneStatus("dataplane", "prod").LastSeen.Equal(stale)
+	})
+
+	before := time.Now().Round(0)
+	require.NoError(t, pong(""))
+
+	waitForCondition(t, "pong refresh on gw-b", func() bool {
+		return !serverB.PlaneStatus("dataplane", "prod").LastSeen.Before(before)
+	})
+	crStatus := serverB.CRAuthorizationStatus("dataplane", "prod", "ns", "dp1")
+	assert.True(t, crStatus.Connected)
+	assert.False(t, crStatus.LastSeen.Before(before), "CR LastSeen %v predates the pong", crStatus.LastSeen)
+	all := serverB.AllPlaneStatuses()
+	require.Len(t, all, 1)
+	assert.False(t, all[0].LastSeen.Before(before), "listed LastSeen %v predates the pong", all[0].LastSeen)
+}
+
 // With no remote candidates the caller gets the original routing error, so
 // error semantics (e.g. the 403 "no agents authorized" mapping) are preserved.
 func TestServer_ForwardViaMesh_NoCandidates(t *testing.T) {
@@ -1797,6 +2179,173 @@ func TestServer_ForwardViaMesh_NoCandidates(t *testing.T) {
 	_, _, err := serverB.SendHTTPTunnelRequestForCR("dataplane/prod", "ns/dp1", req, time.Second)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no agents found for plane")
+}
+
+// A CR that no replica is authorized for is an authorization miss on every
+// replica. A pod with no local agent used to report it as "no agents found for
+// plane", which reads as a disconnected agent and is answered with 502, not 403.
+func TestServer_ForwardViaMesh_PeerAgentsNotAuthorizedForCR(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	caller, registry, _, _ := newFabricServer(t, ctx, "gw-caller")
+	require.True(t, registry.ApplyDelta(fabric.Delta{
+		Op: fabric.DeltaOpAdd, Owner: "gw-a", Seq: 1,
+		Entry: fabric.AgentEntry{
+			PlaneIdentifier: "dataplane/prod",
+			ConnID:          "conn-0",
+			ValidCRs:        []string{"ns/dp1"},
+		},
+	}))
+
+	req := messaging.NewHTTPTunnelRequest("k8s", "GET", "/x", "", nil, nil)
+	_, _, err := caller.SendHTTPTunnelRequestForCR("dataplane/prod", "ns/dp2", req, time.Second)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no agents authorized for CR ns/dp2")
+}
+
+// A forward that was attempted and failed is a transport failure. Reporting
+// this pod's local "not authorized" view instead would answer 403, which
+// callers treat as permanent, while a peer holds an authorized agent.
+func TestServer_ForwardViaMesh_FailedForwardIsNotAnAuthorizationError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	caller, registry, _, _ := newFabricServer(t, ctx, "gw-caller")
+
+	// This pod's own agent is not authorized for the CR.
+	_, err := caller.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns/other"}, nil, nil)
+	require.NoError(t, err)
+
+	// A peer advertises an authorized agent, but no link to it exists.
+	require.True(t, registry.ApplyDelta(fabric.Delta{
+		Op: fabric.DeltaOpAdd, Owner: "gw-a", Seq: 1,
+		Entry: fabric.AgentEntry{
+			PlaneIdentifier: "dataplane/prod",
+			ConnID:          "conn-0",
+			ValidCRs:        []string{"ns/dp1"},
+		},
+	}))
+
+	req := messaging.NewHTTPTunnelRequest("k8s", "GET", "/x", "", nil, nil)
+	_, _, err = caller.SendHTTPTunnelRequestForCR("dataplane/prod", "ns/dp1", req, time.Second)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, fabric.ErrNoLink)
+	assert.NotContains(t, err.Error(), "no agents authorized for CR")
+}
+
+// A draining replica is skipped by the forward, but its agents are still
+// connected and about to reconnect elsewhere. A CR they are authorized for must
+// not be answered with an authorization error in the meantime: that is a 403,
+// which callers do not retry, for every such CR on each gateway rolling restart.
+func TestServer_ForwardViaMesh_DrainingAuthorizedAgentIsNotAnAuthorizationError(t *testing.T) {
+	tests := []struct {
+		name                    string
+		localUnauthorizedAgent  bool
+		remoteUnauthorizedAgent bool
+	}{
+		{name: "no other agent on the plane"},
+		{name: "this pod's agent is not authorized for the CR", localUnauthorizedAgent: true},
+		{name: "another peer's agent is not authorized for the CR", remoteUnauthorizedAgent: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+
+			caller, registry, _, _ := newFabricServer(t, ctx, "gw-caller")
+			require.True(t, registry.ApplyDelta(fabric.Delta{
+				Op: fabric.DeltaOpAdd, Owner: "gw-draining", Seq: 1,
+				Entry: fabric.AgentEntry{
+					PlaneIdentifier: "dataplane/prod",
+					ConnID:          "conn-0",
+					ValidCRs:        []string{"ns/dp1"},
+				},
+			}))
+			registry.SetDraining("gw-draining")
+
+			if tt.localUnauthorizedAgent {
+				_, err := caller.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns/other"}, nil, nil)
+				require.NoError(t, err)
+			}
+			if tt.remoteUnauthorizedAgent {
+				require.True(t, registry.ApplyDelta(fabric.Delta{
+					Op: fabric.DeltaOpAdd, Owner: "gw-b", Seq: 1,
+					Entry: fabric.AgentEntry{
+						PlaneIdentifier: "dataplane/prod",
+						ConnID:          "conn-1",
+						ValidCRs:        []string{"ns/other"},
+					},
+				}))
+			}
+
+			req := messaging.NewHTTPTunnelRequest("k8s", "GET", "/x", "", nil, nil)
+			_, _, err := caller.SendHTTPTunnelRequestForCR("dataplane/prod", "ns/dp1", req, time.Second)
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), "no agents authorized for CR")
+		})
+	}
+}
+
+// An owner that answers NoAgent speaks only for itself. When another owner
+// could not be reached at all, that owner may still hold an authorized agent,
+// so its failure is what the caller must see. Reporting the NoAgent answer
+// instead can turn an unreachable peer into a 403.
+func TestServer_ForwardViaMesh_UnreachablePeerOutranksNoAgentAnswer(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	caller, registry, discCaller, addrCaller := newFabricServer(t, ctx, "gw-caller")
+
+	// Sorted first, so it is the candidate tried first. It is never pushed into
+	// discovery, so there is no link to it.
+	require.True(t, registry.ApplyDelta(fabric.Delta{
+		Op: fabric.DeltaOpAdd, Owner: "gw-a-down", Seq: 1,
+		Entry: fabric.AgentEntry{
+			PlaneIdentifier: "dataplane/prod",
+			ConnID:          "conn-down",
+			ValidCRs:        []string{"ns/dp1"},
+		},
+	}))
+
+	// Reachable, but its own view says its agent is not authorized for the CR.
+	stale, discStale, addrStale := newMeshPeer(t, ctx, "gw-b-stale", &stubMeshDelegate{
+		noAgent:      true,
+		noAgentError: "no agents authorized for CR ns/dp1",
+	})
+	discCaller.ch <- []fabric.Peer{{ID: "gw-b-stale", Addr: addrStale}}
+	discStale.ch <- []fabric.Peer{{ID: "gw-caller", Addr: addrCaller}}
+	stale.LocalUpsert(fabric.AgentEntry{
+		PlaneIdentifier: "dataplane/prod",
+		ConnID:          "conn-stale",
+		ValidCRs:        []string{"ns/dp1"},
+	})
+
+	// Counted and probed rather than looked up: Lookup advances the round-robin
+	// cursor, which decides the candidate order under test.
+	waitForCondition(t, "the caller to see the stale peer's entry", func() bool {
+		return registry.CountByOwner()["gw-b-stale"] == 1
+	})
+	waitForCondition(t, "an outbound link to the stale peer", func() bool {
+		probeCtx, probeCancel := context.WithTimeout(context.Background(), time.Second)
+		defer probeCancel()
+		rsp, err := caller.fabricMesh.Forward(probeCtx, "gw-b-stale", &fabric.ForwardRequest{
+			PlaneIdentifier: "dataplane/prod",
+			CRKey:           "ns/dp1",
+			TimeoutMillis:   time.Second.Milliseconds(),
+			Request:         &messaging.HTTPTunnelRequest{Target: "k8s", Method: http.MethodGet},
+		})
+		return err == nil && rsp != nil && rsp.NoAgent
+	})
+
+	// Twice, so both candidate orders are exercised: the cursor rotates per call.
+	for _, order := range []string{"unreachable peer tried first", "unreachable peer tried second"} {
+		req := &messaging.HTTPTunnelRequest{Target: "k8s", Method: http.MethodGet, Path: "/api/v1/pods"}
+		_, _, err := caller.SendHTTPTunnelRequestForCR("dataplane/prod", "ns/dp1", req, 5*time.Second)
+		require.Error(t, err, order)
+		assert.ErrorIs(t, err, fabric.ErrNoLink, order)
+		assert.NotContains(t, err.Error(), "no agents authorized for CR", order)
+	}
 }
 
 // The choreographed drain: GOAWAY frames go out to every connection, then the
@@ -1859,6 +2408,84 @@ func TestServer_HandleReadyDuringDrain(t *testing.T) {
 	w = httptest.NewRecorder()
 	s.handleReady(w, httptest.NewRequest(http.MethodGet, "/ready", nil))
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+}
+
+// On a large cluster the first list of plane CRs can take longer than the
+// liveness probe allows. A gateway that waited for it before starting would be
+// restarted before it had served a single agent, over and over. So it starts
+// at once and keeps out of the way until the list is there: alive, not ready,
+// and refusing agents, because an agent checked against a partial list would be
+// authorized for too little.
+func TestServer_StaysNotReadyAndRefusesAgentsWhilePlaneCRsLoad(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+	loaded := make(chan struct{})
+	s.SetPlaneReader(fakeClient, func(ctx context.Context) bool {
+		select {
+		case <-loaded:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	})
+	waited := make(chan error, 1)
+	go func() { waited <- s.awaitPlaneReader(context.Background()) }()
+
+	probe := func(handler http.HandlerFunc, target string) int {
+		w := httptest.NewRecorder()
+		handler(w, httptest.NewRequest(http.MethodGet, target, nil))
+		return w.Code
+	}
+	const agentConnect = "/ws?planeType=dataplane&planeID=prod"
+
+	assert.Equal(t, http.StatusOK, probe(s.handleHealth, "/health"), "the pod must not be restarted while it loads")
+	assert.Equal(t, http.StatusServiceUnavailable, probe(s.handleReady, "/ready"))
+	assert.Equal(t, http.StatusServiceUnavailable, probe(s.handleWebSocket, agentConnect))
+
+	close(loaded)
+	require.NoError(t, <-waited)
+	assert.Equal(t, http.StatusOK, probe(s.handleReady, "/ready"))
+	// The connect now gets as far as asking for the agent's certificate.
+	assert.Equal(t, http.StatusUnauthorized, probe(s.handleWebSocket, agentConnect))
+}
+
+// Waiting without limit is right when the first list is slow. When the cache is
+// stuck, a restart can be what gets it going, and an operator may prefer that
+// to a pod that stays not ready. The limit is theirs to set: the gateway gives
+// up only when one is set and has passed.
+func TestServer_GivesUpOnLoadingPlaneCRsOnlyWhenALimitIsSet(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	neverLoaded := func(ctx context.Context) bool {
+		<-ctx.Done()
+		return false
+	}
+
+	t.Run("with a limit it gives up once the limit has passed", func(t *testing.T) {
+		s := New(&Config{PlaneCacheSyncTimeout: 20 * time.Millisecond}, fakeClient, testLogger())
+		s.SetPlaneReader(fakeClient, neverLoaded)
+
+		err := s.awaitPlaneReader(context.Background())
+
+		require.Error(t, err)
+		assert.False(t, s.planeReaderReady())
+	})
+
+	t.Run("without a limit it waits until the server shuts down", func(t *testing.T) {
+		s := New(&Config{}, fakeClient, testLogger())
+		s.SetPlaneReader(fakeClient, neverLoaded)
+		ctx, shutDown := context.WithCancel(context.Background())
+		waited := make(chan error, 1)
+		go func() { waited <- s.awaitPlaneReader(ctx) }()
+
+		select {
+		case err := <-waited:
+			t.Fatalf("stopped waiting with no limit set: %v", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+
+		shutDown()
+		assert.NoError(t, <-waited, "shutting down is not a failure to load")
+	})
 }
 
 // --- connection rebalancing ---
@@ -2236,6 +2863,28 @@ func TestConnectionManager_UpdateLastSeenUnknownIsNoop(t *testing.T) {
 	assert.Equal(t, 0, s.connMgr.Count())
 }
 
+// Every agent connection starts a ping sender. Stopping its ticker does not end
+// it, so unless it is told the connection is gone it stays parked for the life
+// of the pod: one goroutine for every connection an agent ever made.
+func TestHandleConnection_PingSenderEndsWithConnection(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{HeartbeatInterval: time.Hour, HeartbeatTimeout: time.Hour}, fakeClient, testLogger())
+
+	const connections = 50
+	before := runtime.NumGoroutine()
+	for range connections {
+		mock := &closeErrorGatewayConn{err: errors.New("connection closed")}
+		connID, err := s.connMgr.Register("dataplane", "prod", mock, []string{"ns/dp1"}, nil, nil)
+		require.NoError(t, err)
+		s.handleConnection("dataplane/prod", connID, mock)
+	}
+
+	// Half the connection count is slack for goroutines unrelated to this test.
+	assert.Eventually(t, func() bool {
+		return runtime.NumGoroutine() < before+connections/2
+	}, 2*time.Second, 10*time.Millisecond, "ping senders outlived their connections")
+}
+
 // writeErrorGatewayConn fails every write, standing in for a socket that died
 // between selection and dispatch.
 type writeErrorGatewayConn struct {
@@ -2255,6 +2904,7 @@ func (c *writeErrorGatewayConn) WriteMessage(_ int, _ []byte) error {
 
 func (c *writeErrorGatewayConn) WriteControl(_ int, _ []byte, _ time.Time) error { return c.err }
 func (c *writeErrorGatewayConn) SetReadDeadline(_ time.Time) error               { return nil }
+func (c *writeErrorGatewayConn) SetWriteDeadline(_ time.Time) error              { return nil }
 func (c *writeErrorGatewayConn) SetPongHandler(_ func(string) error)             {}
 func (c *writeErrorGatewayConn) Close() error                                    { return nil }
 
@@ -2702,6 +3352,598 @@ func TestServer_PropagatePlaneEventReachesPeers(t *testing.T) {
 	})
 }
 
+// A named deletion traveling over the mesh must reach the replica that owns
+// the agent and revoke only that CR there: the peer stops routing the deleted
+// CR and republishes the connection so the fleet's registry forgets it too,
+// while the other CR sharing the planeID stays served by the same connection.
+func TestServer_PropagateNamedDeletionRevokesOnlyThatCROnPeers(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	notified, _, discNotified, addrNotified := newFabricServer(t, ctx, "gw-notified")
+	peer, _, discPeer, addrPeer := newFabricServer(t, ctx, "gw-peer")
+
+	discNotified.ch <- []fabric.Peer{{ID: "gw-peer", Addr: addrPeer}}
+	discPeer.ch <- []fabric.Peer{{ID: "gw-notified", Addr: addrNotified}}
+
+	mock := &mockGatewayConn{}
+	_, err := peer.connMgr.Register("dataplane", "prod", mock, []string{"ns1/dp", "ns2/dp"}, nil, nil)
+	require.NoError(t, err)
+	waitForCondition(t, "the mesh link to come up", func() bool {
+		return len(notified.fabricRegistry.Lookup("dataplane/prod", "ns1/dp")) == 1 &&
+			len(notified.fabricRegistry.Lookup("dataplane/prod", "ns2/dp")) == 1
+	})
+
+	notified.propagatePlaneEvent(fabric.PlaneEvent{
+		PlaneType: "dataplane", PlaneID: "prod", Event: "deleted",
+		Namespace: "ns1", Name: "dp",
+	})
+
+	waitForCondition(t, "the peer to stop routing the deleted CR", func() bool {
+		_, err := peer.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+		return err != nil
+	})
+	waitForCondition(t, "the fleet registry to forget the deleted CR", func() bool {
+		return len(notified.fabricRegistry.Lookup("dataplane/prod", "ns1/dp")) == 0
+	})
+
+	// The surviving CR keeps its agent, locally and in the registry.
+	_, err = peer.connMgr.GetForCR("dataplane/prod", "ns2/dp")
+	assert.NoError(t, err)
+	assert.Len(t, notified.fabricRegistry.Lookup("dataplane/prod", "ns2/dp"), 1)
+	mock.mu.Lock()
+	closed := mock.closed
+	mock.mu.Unlock()
+	assert.False(t, closed)
+}
+
+// Revoking a deleted CR leaves the shared agent connection open, so streaming
+// sessions opened for that CR would otherwise keep running against a CR that
+// no longer exists. Only those sessions end; another CR's session on the same
+// connection carries on.
+func TestServer_ApplyPlaneEventDeletedClosesOnlyThatCRsStreamSessions(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns1/dp", "ns2/dp"}, nil, nil)
+	require.NoError(t, err)
+
+	newSession := func(id, crKey string) *streamSession {
+		session := &streamSession{
+			requestID:       id,
+			planeIdentifier: "dataplane/prod",
+			crKey:           crKey,
+			done:            make(chan struct{}),
+		}
+		s.registerStreamSession(id, session)
+		return session
+	}
+	deleted := newSession("req-deleted", "ns1/dp")
+	surviving := newSession("req-surviving", "ns2/dp")
+
+	s.ApplyPlaneEvent(fabric.PlaneEvent{
+		PlaneType: "dataplane", PlaneID: "prod", Event: "deleted",
+		Namespace: "ns1", Name: "dp",
+	})
+
+	select {
+	case <-deleted.done:
+	default:
+		t.Fatal("the deleted CR's stream session was left running")
+	}
+	select {
+	case <-surviving.done:
+		t.Fatal("another CR's stream session was closed")
+	default:
+	}
+}
+
+// A session can be ended while the gateway still waits for the agent to
+// acknowledge the stream init: its CR was revoked. The agent has the init and
+// starts the exec anyway, and a shell with stdin open never exits by itself,
+// so the gateway must tell the agent to stop. Nothing else would.
+func TestHandleExec_ClosedBeforeAgentStartsTellsAgentToStop(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	agent := &mockGatewayConn{}
+	_, err := s.connMgr.Register("dataplane", "prod", agent, []string{"ns1/dp"}, nil, nil)
+	require.NoError(t, err)
+
+	srv := httptest.NewServer(http.HandlerFunc(s.handleExec))
+	t.Cleanup(srv.Close)
+	execURL := "ws" + strings.TrimPrefix(srv.URL, "http") +
+		"/api/exec/dataplane/prod/ns1/dp?podNamespace=default&podName=web"
+	apiConn, resp, err := websocket.DefaultDialer.Dial(execURL, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = resp.Body.Close()
+		_ = apiConn.Close()
+	})
+
+	waitForCondition(t, "the stream init to reach the agent", func() bool {
+		return len(agent.getWrittenMessages()) == 1
+	})
+
+	// What revoking the CR does to its sessions.
+	require.Equal(t, 1, s.closeStreamSessionsForCR("dataplane/prod", "ns1/dp"))
+
+	waitForCondition(t, "the agent to be told to stop the exec", func() bool {
+		sent := agent.getWrittenMessages()
+		if len(sent) != 2 {
+			return false
+		}
+		var chunk messaging.HTTPTunnelStreamChunk
+		return json.Unmarshal(sent[1], &chunk) == nil && chunk.IsClose && chunk.RequestID != ""
+	})
+}
+
+// A revocation closes the sessions registered for its CR. One that lands after
+// the handler picked its agent connection but before it registered the session
+// has nothing to close, so the handler must notice by itself. Otherwise the
+// exec starts and runs on for a CR that no longer exists.
+func TestHandleExec_CRRevokedBeforeSessionRegistered(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	agent := &mockGatewayConn{}
+	_, err := s.connMgr.Register("dataplane", "prod", agent, []string{"ns1/dp", "ns2/dp"}, nil, nil)
+	require.NoError(t, err)
+
+	// The WebSocket upgrade sits between the handler's agent lookup and its
+	// session registration, so its origin check runs exactly in that window.
+	s.upgrader.CheckOrigin = func(*http.Request) bool {
+		s.revokeCR("dataplane", "prod", "ns1", "dp")
+		return true
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(s.handleExec))
+	t.Cleanup(srv.Close)
+	execURL := "ws" + strings.TrimPrefix(srv.URL, "http") +
+		"/api/exec/dataplane/prod/ns1/dp?podNamespace=default&podName=web"
+	apiConn, resp, err := websocket.DefaultDialer.Dial(execURL, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = resp.Body.Close()
+		_ = apiConn.Close()
+	})
+
+	// The handler gives up and closes the caller's connection.
+	require.NoError(t, apiConn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	_, _, err = apiConn.ReadMessage()
+	require.Error(t, err)
+
+	assert.Empty(t, agent.getWrittenMessages(), "no exec may be started for a revoked CR")
+	assert.False(t, agent.isClosed(), "the agent still serves the other CR")
+}
+
+// terminatingDataPlane is the DataPlane ns1/dp on plane "prod", being deleted,
+// with caPEM as its client CA.
+func terminatingDataPlane(caPEM string) *openchoreov1alpha1.DataPlane {
+	now := metav1.Now()
+	return &openchoreov1alpha1.DataPlane{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "dp", Namespace: "ns1",
+			DeletionTimestamp: &now, Finalizers: []string{"openchoreo.dev/dataplane-cleanup"},
+		},
+		Spec: openchoreov1alpha1.DataPlaneSpec{
+			PlaneID: "prod",
+			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
+				ClientCA: openchoreov1alpha1.ValueFrom{Value: caPEM},
+			},
+		},
+	}
+}
+
+// getFailingClient answers lists but fails every Get, like an API server that
+// drops one call of a handler and serves the next.
+func getFailingClient(objects ...client.Object) client.Client {
+	return fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(objects...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+				return errors.New("api server unavailable")
+			},
+		}).Build()
+}
+
+// Propagated plane events are retried with a backoff that starts at a second.
+// The tests exercise the retry, not the wait.
+func init() { planeEventRetryBackoff = time.Millisecond }
+
+// flakyGetClient fails the first `failures` Get calls and serves the rest. It
+// counts every Get in calls.
+func flakyGetClient(failures int32, calls *atomic.Int32, objects ...client.Object) client.Client {
+	return fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(objects...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if calls.Add(1) <= failures {
+					return errors.New("api server unavailable")
+				}
+				return c.Get(ctx, key, obj, opts...)
+			},
+		}).Build()
+}
+
+// liveDataPlane is the DataPlane ns1/dp on plane "prod" with caPEM as its
+// client CA.
+func liveDataPlane(caPEM string) *openchoreov1alpha1.DataPlane {
+	return &openchoreov1alpha1.DataPlane{
+		ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: "ns1"},
+		Spec: openchoreov1alpha1.DataPlaneSpec{
+			PlaneID: "prod",
+			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
+				ClientCA: openchoreov1alpha1.ValueFrom{Value: caPEM},
+			},
+		},
+	}
+}
+
+var updatedNs1Dp = fabric.PlaneEvent{
+	PlaneType: "dataplane", PlaneID: "prod", Event: "updated",
+	Namespace: "ns1", Name: "dp",
+}
+
+// The replica that received a notification has already answered the
+// controller, so a peer whose CA lookup fails is not told again. Its agents
+// stay unauthorized for the CR, and when another replica's agent serves that CR
+// the status reports it connected, so the controller does not re-notify either.
+// The peer has to retry the lookup itself.
+func TestServer_ApplyPlaneEventRetriesAFailedLookup(t *testing.T) {
+	caCert, caKey := generateTestCA(t)
+	clientCert := generateTestClientCert(t, caCert, caKey)
+	var gets atomic.Int32
+	s := New(&Config{}, flakyGetClient(2, &gets, liveDataPlane(string(encodeCertToPEM(t, caCert)))), testLogger())
+
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns2/dp"}, clientCert, nil)
+	require.NoError(t, err)
+
+	s.ApplyPlaneEvent(updatedNs1Dp)
+
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+	require.NoError(t, err, "the CR must be granted once its lookup succeeds")
+	assert.Equal(t, int32(3), gets.Load(), "two failed lookups, then the one that succeeded")
+}
+
+// A lookup that keeps failing is given up on, so a propagated event cannot hold
+// a goroutine and keep reading the API server indefinitely.
+func TestServer_ApplyPlaneEventGivesUpAfterBoundedAttempts(t *testing.T) {
+	caCert, caKey := generateTestCA(t)
+	clientCert := generateTestClientCert(t, caCert, caKey)
+	var gets atomic.Int32
+	s := New(&Config{}, flakyGetClient(1000, &gets, liveDataPlane(string(encodeCertToPEM(t, caCert)))), testLogger())
+
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns2/dp"}, clientCert, nil)
+	require.NoError(t, err)
+
+	s.ApplyPlaneEvent(updatedNs1Dp)
+
+	assert.Equal(t, int32(planeEventAttempts), gets.Load())
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+	assert.Error(t, err, "a CR whose CA was never read must not be granted")
+}
+
+// A CR that no longer exists has nothing to grant. Retrying its lookup would
+// only repeat a read whose answer cannot change the outcome.
+func TestServer_ApplyPlaneEventDoesNotRetryAMissingCR(t *testing.T) {
+	var gets atomic.Int32
+	s := New(&Config{}, flakyGetClient(0, &gets), testLogger())
+
+	s.ApplyPlaneEvent(updatedNs1Dp)
+
+	assert.Equal(t, int32(1), gets.Load())
+}
+
+// Once a CR's "deleted" event is applied, knowing that the CR is still
+// terminating is all that stops a stale "updated" from granting it again. If
+// that lookup fails the gateway cannot tell, and the CA lookup after it can
+// still succeed, so the propagated event must be dropped rather than applied.
+func TestServer_ApplyPlaneEventUpdatedDoesNotGrantWhenTerminationLookupFails(t *testing.T) {
+	caCert, caKey := generateTestCA(t)
+	clientCert := generateTestClientCert(t, caCert, caKey)
+	plane := terminatingDataPlane(string(encodeCertToPEM(t, caCert)))
+	s := New(&Config{}, getFailingClient(plane), testLogger())
+
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns2/dp"}, clientCert, nil)
+	require.NoError(t, err)
+
+	for _, event := range []string{"deleted", "updated"} {
+		s.ApplyPlaneEvent(fabric.PlaneEvent{
+			PlaneType: "dataplane", PlaneID: "prod", Event: event,
+			Namespace: "ns1", Name: "dp",
+		})
+	}
+
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+	assert.Error(t, err, "the revoked CR must not be granted again")
+}
+
+// A "deleted" event can be lost on its way to the pod that owns the agent, and
+// nothing else withdraws a CR-scoped authorization, so the deleted CR would
+// stay routable. The sweep must revoke a CR that no longer exists and leave
+// every CR that does: a live one, and a terminating one whose finalizer still
+// cleans up through the agent.
+func TestServer_RevokeDeletedCRsRecoversAMissedDeletion(t *testing.T) {
+	now := metav1.Now()
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&openchoreov1alpha1.DataPlane{
+			ObjectMeta: metav1.ObjectMeta{Name: "live", Namespace: "ns1"},
+			Spec:       openchoreov1alpha1.DataPlaneSpec{PlaneID: "prod"},
+		},
+		&openchoreov1alpha1.DataPlane{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "terminating", Namespace: "ns1",
+				DeletionTimestamp: &now, Finalizers: []string{"openchoreo.dev/dataplane-cleanup"},
+			},
+			Spec: openchoreov1alpha1.DataPlaneSpec{PlaneID: "prod"},
+		},
+		&openchoreov1alpha1.ClusterDataPlane{
+			ObjectMeta: metav1.ObjectMeta{Name: "live"},
+			Spec:       openchoreov1alpha1.ClusterDataPlaneSpec{PlaneID: "prod"},
+		},
+	).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	mock := &mockGatewayConn{}
+	_, err := s.connMgr.Register("dataplane", "prod", mock,
+		[]string{"ns1/live", "ns1/terminating", "/live", "ns1/gone", "/gone"}, nil, nil)
+	require.NoError(t, err)
+
+	s.revokeDeletedCRs(context.Background())
+
+	for crKey, wantServed := range map[string]bool{
+		"ns1/live":        true,
+		"ns1/terminating": true,
+		"/live":           true,
+		"ns1/gone":        false,
+		"/gone":           false,
+	} {
+		_, err := s.connMgr.GetForCR("dataplane/prod", crKey)
+		assert.Equal(t, wantServed, err == nil, "CR %q", crKey)
+	}
+	mock.mu.Lock()
+	closed := mock.closed
+	mock.mu.Unlock()
+	assert.False(t, closed, "the agent still serves existing CRs")
+}
+
+// The sweep targets planes shared by well over a thousand CRs, and it runs on
+// every replica every minute. A pass that asked the API server about each CR
+// would exhaust the client's rate limit, which agent connects and
+// revalidations share. Its cost must not depend on the number of CRs.
+func TestServer_RevokeDeletedCRsCostDoesNotGrowWithCRs(t *testing.T) {
+	const crCount = 200
+	objects := make([]client.Object, 0, crCount)
+	crKeys := make([]string, 0, crCount)
+	for i := range crCount {
+		name := fmt.Sprintf("dp-%d", i)
+		objects = append(objects, &openchoreov1alpha1.DataPlane{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"},
+			Spec:       openchoreov1alpha1.DataPlaneSpec{PlaneID: "prod"},
+		})
+		crKeys = append(crKeys, "ns/"+name)
+	}
+
+	var gets, lists atomic.Int32
+	countingClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(objects...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				gets.Add(1)
+				return c.Get(ctx, key, obj, opts...)
+			},
+			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+				lists.Add(1)
+				return c.List(ctx, list, opts...)
+			},
+		}).Build()
+	s := New(&Config{}, countingClient, testLogger())
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, crKeys, nil, nil)
+	require.NoError(t, err)
+
+	s.revokeDeletedCRs(context.Background())
+
+	assert.Equal(t, int32(2), lists.Load(), "one listing each for DataPlanes and ClusterDataPlanes")
+	assert.Zero(t, gets.Load(), "no per-CR lookups")
+	_, err = s.connMgr.GetForCR("dataplane/prod", crKeys[0])
+	assert.NoError(t, err)
+}
+
+// A listing that fails says nothing about which CRs exist. Reading it as an
+// empty result would revoke every CR on the pod, so the pass must be skipped.
+func TestServer_RevokeDeletedCRsSkipsThePassWhenListingFails(t *testing.T) {
+	listFailingClient := fake.NewClientBuilder().WithScheme(testScheme()).
+		WithInterceptorFuncs(interceptor.Funcs{
+			List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
+				return errors.New("api server unavailable")
+			},
+		}).Build()
+	s := New(&Config{}, listFailingClient, testLogger())
+	mock := &mockGatewayConn{}
+	_, err := s.connMgr.Register("dataplane", "prod", mock, []string{"ns1/dp", "ns2/dp"}, nil, nil)
+	require.NoError(t, err)
+
+	s.revokeDeletedCRs(context.Background())
+
+	for _, crKey := range []string{"ns1/dp", "ns2/dp"} {
+		_, err := s.connMgr.GetForCR("dataplane/prod", crKey)
+		assert.NoError(t, err, "CR %q", crKey)
+	}
+	assert.False(t, mock.isClosed())
+}
+
+// The listing can predate a CR that was deleted and re-created under the same
+// name. Revoking it then removes the new CR's grant, and no later event grants
+// it again, so the pass must grant it itself once it sees the CR exists.
+func TestServer_RevokeDeletedCRsRegrantsARecreatedCR(t *testing.T) {
+	caCert, caKey := generateTestCA(t)
+	clientCert := generateTestClientCert(t, caCert, caKey)
+	recreated := &openchoreov1alpha1.DataPlane{
+		ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: "ns1"},
+		Spec: openchoreov1alpha1.DataPlaneSpec{
+			PlaneID: "prod",
+			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
+				ClientCA: openchoreov1alpha1.ValueFrom{Value: string(encodeCertToPEM(t, caCert))},
+			},
+		},
+	}
+
+	// The sweep's two listings come back empty, as if taken before the CR was
+	// re-created. Every later call sees it.
+	var lists atomic.Int32
+	staleListingClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(recreated).
+		WithInterceptorFuncs(interceptor.Funcs{
+			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+				if lists.Add(1) <= 2 {
+					return nil
+				}
+				return c.List(ctx, list, opts...)
+			},
+		}).Build()
+	s := New(&Config{}, staleListingClient, testLogger())
+	mock := &mockGatewayConn{}
+	_, err := s.connMgr.Register("dataplane", "prod", mock, []string{"ns1/dp", "ns2/other"}, clientCert, nil)
+	require.NoError(t, err)
+
+	s.revokeDeletedCRs(context.Background())
+
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+	assert.NoError(t, err, "the re-created CR must end up authorized")
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns2/other")
+	assert.Error(t, err, "a CR that is really gone stays revoked")
+}
+
+// planeID can be changed on a live CR, and a CR can be re-created under the
+// same name on another plane. Its events then revalidate only the new plane,
+// so the old plane's grant would stay forever unless the sweep compares plane
+// IDs, not just names. A DataPlane without a planeID belongs to the plane
+// named after it.
+func TestServer_RevokeDeletedCRsRevokesACRThatMovedPlane(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&openchoreov1alpha1.DataPlane{
+			ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: "ns1"},
+			Spec:       openchoreov1alpha1.DataPlaneSpec{PlaneID: "staging"},
+		},
+		&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "prod", Namespace: "ns2"}},
+	).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns1/dp", "ns2/prod"}, nil, nil)
+	require.NoError(t, err)
+
+	s.revokeDeletedCRs(context.Background())
+
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+	assert.Error(t, err, "the CR moved to staging must not stay authorized on prod")
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns2/prod")
+	assert.NoError(t, err, "a DataPlane without a planeID is on the plane named after it")
+}
+
+// The listing can predate a CR that was re-created under the same name. If the
+// check revoked first and asked questions later, a re-created CR that was its
+// connection's only CR would get the agent disconnected. The CR is looked up
+// before anything is revoked, and a lookup that fails proves nothing.
+func TestServer_RevokeDeletedCRsLooksUpBeforeRevoking(t *testing.T) {
+	recreated := &openchoreov1alpha1.DataPlane{
+		ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: "ns1"},
+		Spec:       openchoreov1alpha1.DataPlaneSpec{PlaneID: "prod"},
+	}
+	for _, tc := range []struct {
+		name    string
+		failGet bool
+	}{
+		{name: "re-created CR is left alone"},
+		{name: "failed lookup revokes nothing", failGet: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The listing is empty, as if taken before the CR was re-created.
+			staleListingClient := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(recreated).
+				WithInterceptorFuncs(interceptor.Funcs{
+					List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
+						return nil
+					},
+					Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+						if tc.failGet {
+							return errors.New("api server unavailable")
+						}
+						return c.Get(ctx, key, obj, opts...)
+					},
+				}).Build()
+			s := New(&Config{}, staleListingClient, testLogger())
+			mock := &mockGatewayConn{}
+			_, err := s.connMgr.Register("dataplane", "prod", mock, []string{"ns1/dp"}, nil, nil)
+			require.NoError(t, err)
+
+			s.revokeDeletedCRs(context.Background())
+
+			_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+			assert.NoError(t, err)
+			assert.False(t, mock.isClosed(), "the agent's only CR was never revoked")
+		})
+	}
+}
+
+// Shutdown cancels the sweep's context. A pass that ignored it would go on to
+// look up every remaining CR, and revoke, from a pod that is on its way out.
+func TestServer_RevokeDeletedCRsStopsWhenCanceled(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	// The CR is gone, so a pass that ran would revoke it.
+	_, err := s.connMgr.Register("dataplane", "prod", &mockGatewayConn{}, []string{"ns1/gone", "ns2/gone"}, nil, nil)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.revokeDeletedCRs(ctx)
+
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/gone")
+	assert.NoError(t, err, "a canceled pass must change nothing")
+}
+
+// The sweep is bound to the server's lifetime: one that outlived it would keep
+// querying the API server and revoking from a pod that is shutting down.
+func TestServer_RunDeletedCRSweepStopsWithItsContext(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		s.runDeletedCRSweep(ctx)
+		close(stopped)
+	}()
+
+	cancel()
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the deleted-CR sweep outlived its context")
+	}
+}
+
+// A propagated deletion that names its CR must leave a peer's agent connected
+// when that agent still serves other CRs sharing the planeID.
+func TestServer_ApplyPlaneEventDeletedKeepsSharedPlaneAgent(t *testing.T) {
+	fakeClient := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+	s := New(&Config{}, fakeClient, testLogger())
+
+	mock := &mockGatewayConn{}
+	_, err := s.connMgr.Register("dataplane", "prod", mock, []string{"ns1/dp", "ns2/dp"}, nil, nil)
+	require.NoError(t, err)
+
+	s.ApplyPlaneEvent(fabric.PlaneEvent{
+		PlaneType: "dataplane", PlaneID: "prod", Event: "deleted",
+		Namespace: "ns1", Name: "dp",
+	})
+
+	mock.mu.Lock()
+	closed := mock.closed
+	mock.mu.Unlock()
+	assert.False(t, closed)
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns2/dp")
+	assert.NoError(t, err)
+	_, err = s.connMgr.GetForCR("dataplane/prod", "ns1/dp")
+	assert.Error(t, err)
+}
+
 // Without a mesh there is nobody to tell, and the notification path is shared:
 // a single-replica gateway must take it silently rather than panic.
 func TestServer_PropagatePlaneEventWithoutMeshIsNoop(t *testing.T) {
@@ -2760,6 +4002,8 @@ func TestStart_MeshStartFailureIsSurfaced(t *testing.T) {
 // registry view disagreed and it never dispatched the request.
 type stubMeshDelegate struct {
 	noAgent bool
+	// noAgentError overrides the reason given with a NoAgent answer.
+	noAgentError string
 	// dispatchErr answers as a pod that did dispatch to an agent and failed,
 	// leaving it unknown whether the request ran.
 	dispatchErr bool
@@ -2775,7 +4019,11 @@ func (d *stubMeshDelegate) ServeForward(req *fabric.ForwardRequest) *fabric.Forw
 
 	switch {
 	case d.noAgent:
-		return &fabric.ForwardResponse{CorrID: req.CorrID, NoAgent: true, Error: "no agents found"}
+		reason := "no agents found"
+		if d.noAgentError != "" {
+			reason = d.noAgentError
+		}
+		return &fabric.ForwardResponse{CorrID: req.CorrID, NoAgent: true, Error: reason}
 	case d.dispatchErr:
 		return &fabric.ForwardResponse{CorrID: req.CorrID, Error: "agent stopped responding"}
 	}

@@ -83,6 +83,22 @@ func sampleRecord(t *testing.T, eventTime string) obsgen.AuditLogRecord {
 	}
 }
 
+func TestQuery_CustomColumns(t *testing.T) {
+	setupConfig(t)
+	mc := enabledMetadata(t)
+	testutil.SetTransport(t, testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+		return testutil.JSONResp(http.StatusOK, obsgen.AuditLogsResponse{
+			Records: []obsgen.AuditLogRecord{sampleRecord(t, "2026-11-10T08:21:04.512Z")},
+		}), nil
+	}))
+	params := defaultParams()
+	params.Output = "custom-columns=event_time,actor.id,resource.namespace,action,result"
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, New(mc).Query(params))
+	})
+	assert.Equal(t, "2026-11-10T08:21:04.512Z\talice@example.com\tacme-corp\tcreate_project\tsuccess\n", out)
+}
+
 func TestQuery_SendsFiltersAndPrintsTable(t *testing.T) {
 	setupConfig(t)
 	mc := enabledMetadata(t)
@@ -109,6 +125,7 @@ func TestQuery_SendsFiltersAndPrintsTable(t *testing.T) {
 	params.Categories = []string{"Management"}
 	params.Namespaces = []string{"acme-corp"}
 	params.Environments = []string{"production"}
+	params.ReturnedItems = []string{"db-creds"}
 	params.Search = "store"
 
 	out := testutil.CaptureStdout(t, func() {
@@ -126,14 +143,55 @@ func TestQuery_SendsFiltersAndPrintsTable(t *testing.T) {
 		"namespace":   []any{"acme-corp"},
 		"environment": []any{"acme-corp/production"},
 	}, got["resource"])
+	assert.Equal(t, map[string]any{"items": map[string]any{"name": []any{"db-creds"}}}, got["returned"])
 	assert.NotContains(t, got, "result")
 
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	require.Len(t, lines, 2)
-	assert.Equal(t, []string{"TIME", "RESULT", "ACTOR", "ACTION", "NAMESPACE", "RESOURCE"}, strings.Fields(lines[0]))
+	assert.Equal(t, []string{"TIME", "RESULT", "ACTOR", "ACTION", "NAMESPACE", "RESOURCE", "RETURNED"},
+		strings.Fields(lines[0]))
 	assert.Equal(t, []string{
-		"2026-08-14T16:30:00Z", "success", "alice@example.com", "create_project", "acme-corp", "project/online-store",
+		"2026-08-14T16:30:00Z", "success", "alice@example.com", "create_project", "acme-corp", "project/online-store", "-",
 	}, strings.Fields(lines[1]))
+}
+
+func TestReturnedLabel(t *testing.T) {
+	item := func(name string) obsgen.AuditLogReturnedItem {
+		return obsgen.AuditLogReturnedItem{Type: "secret", Name: name}
+	}
+	items := func(names ...string) *[]obsgen.AuditLogReturnedItem {
+		out := make([]obsgen.AuditLogReturnedItem, 0, len(names))
+		for _, n := range names {
+			out = append(out, item(n))
+		}
+		return &out
+	}
+
+	tests := []struct {
+		name     string
+		returned *obsgen.AuditLogReturned
+		want     string
+	}{
+		{name: "absent", returned: nil, want: ""},
+		{name: "count only", returned: &obsgen.AuditLogReturned{Count: 120}, want: "120"},
+		{name: "zero", returned: &obsgen.AuditLogReturned{Count: 0}, want: "0"},
+		{name: "one item", returned: &obsgen.AuditLogReturned{Count: 1, Items: items("db-creds")}, want: "1 db-creds"},
+		{
+			name:     "more than the column shows",
+			returned: &obsgen.AuditLogReturned{Count: 5, Items: items("a", "b", "c", "d", "e")},
+			want:     "5 a,b,c,+2",
+		},
+		{
+			name:     "a cut list counts what the record left out too",
+			returned: &obsgen.AuditLogReturned{Count: 150, Items: items("a", "b")},
+			want:     "150 a,b,+148",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, returnedLabel(tt.returned))
+		})
+	}
 }
 
 func TestQuery_JSONOutputIsOneRecordPerLine(t *testing.T) {
@@ -229,13 +287,38 @@ func TestQuery_ObserverErrors(t *testing.T) {
 	}
 }
 
+func TestBuildRequest_OutputValidation(t *testing.T) {
+	for _, tc := range []struct {
+		output  string
+		wantErr string
+	}{
+		{output: ""},
+		{output: outputText},
+		{output: outputJSON},
+		{output: "custom-columns=event_time,action,result"},
+		{output: "yaml", wantErr: `invalid log format "yaml": must be text, json, or 'custom-columns=FIELD,...'`},
+		{output: "custom-columns=event_time,,result", wantErr: `invalid custom column "": use non-empty dot-separated attribute names`},
+	} {
+		t.Run(tc.output, func(t *testing.T) {
+			params := defaultParams()
+			params.Output = tc.output
+			_, err := buildRequest(params, time.Now())
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tc.wantErr)
+		})
+	}
+}
+
 func TestBuildRequest_Validation(t *testing.T) {
 	tests := []struct {
 		name    string
 		modify  func(*QueryParams)
 		wantErr string
 	}{
-		{name: "output", modify: func(p *QueryParams) { p.Output = "yaml" }, wantErr: `invalid --output "yaml"`},
+		{name: "output", modify: func(p *QueryParams) { p.Output = "yaml" }, wantErr: `invalid log format "yaml"`},
 		{name: "sort", modify: func(p *QueryParams) { p.SortOrder = "newest" }, wantErr: `invalid --sort "newest"`},
 		{name: "limit too low", modify: func(p *QueryParams) { p.Limit = 0 }, wantErr: "invalid --limit 0"},
 		{name: "limit too high", modify: func(p *QueryParams) { p.Limit = 1001 }, wantErr: "invalid --limit 1001"},
@@ -295,6 +378,7 @@ func TestBuildRequest_CleansValues(t *testing.T) {
 	params.ActorIDs = []string{"alice", " bob", "", "alice"}
 	params.Results = []string{" Denied", "denied"}
 	params.Namespaces = []string{" acme-corp "}
+	params.ReleaseLines = []string{" next ", "next"}
 	params.Environments = []string{" production", "acme-corp/ staging "}
 	params.Actions = append(distinct(20), "v0", " v1 ")
 
@@ -304,6 +388,7 @@ func TestBuildRequest_CleansValues(t *testing.T) {
 	assert.Equal(t, []string{"alice", "bob"}, *body.Actor.Id)
 	assert.Equal(t, []obsgen.AuditLogsQueryRequestResult{"denied"}, *body.Result)
 	assert.Equal(t, []string{"acme-corp"}, *body.Resource.Namespace)
+	assert.Equal(t, []string{"next"}, *body.Resource.ReleaseLine)
 	assert.Equal(t, []string{"acme-corp/production", "acme-corp/staging"}, *body.Resource.Environment)
 	assert.Len(t, *body.Action, 20)
 }

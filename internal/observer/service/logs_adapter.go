@@ -30,10 +30,12 @@ type LogsAdapterConfig struct {
 // componentSearchScope represents the search scope for component log queries
 // matching the adapter's expected request format.
 type componentSearchScope struct {
-	Namespace      string `json:"namespace"`
-	ProjectUID     string `json:"projectUid,omitempty"`
-	ComponentUID   string `json:"componentUid,omitempty"`
-	EnvironmentUID string `json:"environmentUid,omitempty"`
+	Namespace       string `json:"namespace"`
+	ProjectUID      string `json:"projectUid,omitempty"`
+	ComponentUID    string `json:"componentUid,omitempty"`
+	EnvironmentUID  string `json:"environmentUid,omitempty"`
+	ReleaseLineUID  string `json:"releaseLineUid,omitempty"`
+	AllReleaseLines bool   `json:"allReleaseLines,omitempty"`
 }
 
 // workflowSearchScope represents the search scope for workflow log queries
@@ -76,6 +78,8 @@ type backendComponentLogMetadata struct {
 	ProjectUID      string `json:"projectUid"`
 	ProjectName     string `json:"projectName"`
 	NamespaceName   string `json:"namespaceName"`
+	ReleaseLineUID  string `json:"releaseLineUid"`
+	ReleaseLineName string `json:"releaseLineName"`
 	PodName         string `json:"podName"`
 	PodNamespace    string `json:"podNamespace"`
 	ContainerName   string `json:"containerName"`
@@ -122,10 +126,12 @@ func (p *LogsAdapter) GetComponentApplicationLogs(ctx context.Context, params ob
 
 	adapterReq := backendLogsRequest{
 		SearchScope: componentSearchScope{
-			Namespace:      params.Namespace,
-			ProjectUID:     params.ProjectID,
-			ComponentUID:   params.ComponentID,
-			EnvironmentUID: params.EnvironmentID,
+			Namespace:       params.Namespace,
+			ProjectUID:      params.ProjectID,
+			ComponentUID:    params.ComponentID,
+			EnvironmentUID:  params.EnvironmentID,
+			ReleaseLineUID:  params.ReleaseLineID,
+			AllReleaseLines: params.AllReleaseLines,
 		},
 		StartTime:    params.StartTime,
 		EndTime:      params.EndTime,
@@ -180,13 +186,16 @@ func (p *LogsAdapter) GetComponentApplicationLogs(ctx context.Context, params ob
 			PodName:         l.Metadata.PodName,
 			PodNamespace:    l.Metadata.PodNamespace,
 			ContainerName:   l.Metadata.ContainerName,
+			ReleaseLineName: l.Metadata.ReleaseLineName,
+			ReleaseLineID:   l.Metadata.ReleaseLineUID,
 		})
 	}
 
 	return &observability.ComponentApplicationLogsResult{
-		Logs:       logs,
-		TotalCount: adapterResp.Total,
-		Took:       adapterResp.TookMs,
+		Logs:               logs,
+		TotalCount:         adapterResp.Total,
+		Took:               adapterResp.TookMs,
+		ReleaseLineApplied: observability.ReleaseLineApplied(resp.Header),
 	}, nil
 }
 
@@ -255,6 +264,111 @@ func (p *LogsAdapter) GetWorkflowLogs(ctx context.Context, params observability.
 	}
 
 	return &observability.WorkflowLogsResult{
+		Logs:       logs,
+		TotalCount: adapterResp.Total,
+		Took:       adapterResp.TookMs,
+	}, nil
+}
+
+// backendResourceLogsResponse matches the adapter's JSON response format for Resource logs.
+// UIDs are decoded as strings, as for component logs, so a malformed label value doesn't fail
+// the whole response.
+type backendResourceLogsResponse struct {
+	Logs   []backendResourceLogEntry `json:"logs"`
+	Total  int                       `json:"total"`
+	TookMs int                       `json:"tookMs"`
+}
+
+type backendResourceLogEntry struct {
+	Timestamp time.Time                  `json:"timestamp"`
+	Log       string                     `json:"log"`
+	Level     string                     `json:"level"`
+	Metadata  backendResourceLogMetadata `json:"metadata"`
+}
+
+type backendResourceLogMetadata struct {
+	ResourceUID     string `json:"resourceUid"`
+	ResourceName    string `json:"resourceName"`
+	EnvironmentUID  string `json:"environmentUid"`
+	EnvironmentName string `json:"environmentName"`
+	ProjectUID      string `json:"projectUid"`
+	ProjectName     string `json:"projectName"`
+	NamespaceName   string `json:"namespaceName"`
+	PodName         string `json:"podName"`
+	PodNamespace    string `json:"podNamespace"`
+	ContainerName   string `json:"containerName"`
+}
+
+var _ observability.ResourceLogsAdapter = (*LogsAdapter)(nil)
+
+// GetResourceLogs implements observability.ResourceLogsAdapter by calling the adapter's
+// resource logs endpoint.
+func (p *LogsAdapter) GetResourceLogs(
+	ctx context.Context,
+	params observability.ResourceLogsParams,
+) (*observability.ResourceLogsResult, error) {
+	adapterReq := logsadapterclientgen.ResourceLogsQueryRequest{
+		StartTime: params.StartTime,
+		EndTime:   params.EndTime,
+		SearchScope: logsadapterclientgen.ResourceSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			ResourceUid:    params.ResourceID,
+			EnvironmentUid: params.EnvironmentID,
+		},
+		SearchPhrase: nonEmptyStrPtr(params.SearchPhrase),
+	}
+	if params.Limit > 0 {
+		adapterReq.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := logsadapterclientgen.ResourceLogsQueryRequestSortOrder(params.SortOrder)
+		adapterReq.SortOrder = &sortOrder
+	}
+	if len(params.LogLevels) > 0 {
+		levels := make([]logsadapterclientgen.ResourceLogsQueryRequestLogLevels, 0, len(params.LogLevels))
+		for _, level := range params.LogLevels {
+			levels = append(levels, logsadapterclientgen.ResourceLogsQueryRequestLogLevels(level))
+		}
+		adapterReq.LogLevels = &levels
+	}
+
+	resp, err := p.adapterClient.QueryResourceLogs(ctx, adapterReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call logs adapter query resource logs: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := resourceScopeHTTPError(resp, "logs adapter"); err != nil {
+		return nil, err
+	}
+
+	var adapterResp backendResourceLogsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&adapterResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	logs := make([]observability.LogEntry, 0, len(adapterResp.Logs))
+	for _, l := range adapterResp.Logs {
+		logs = append(logs, observability.LogEntry{
+			Timestamp:       l.Timestamp,
+			Log:             l.Log,
+			LogLevel:        l.Level,
+			ResourceID:      l.Metadata.ResourceUID,
+			ResourceName:    l.Metadata.ResourceName,
+			EnvironmentID:   l.Metadata.EnvironmentUID,
+			EnvironmentName: l.Metadata.EnvironmentName,
+			ProjectID:       l.Metadata.ProjectUID,
+			ProjectName:     l.Metadata.ProjectName,
+			Namespace:       l.Metadata.NamespaceName,
+			NamespaceName:   l.Metadata.NamespaceName,
+			PodName:         l.Metadata.PodName,
+			PodNamespace:    l.Metadata.PodNamespace,
+			ContainerName:   l.Metadata.ContainerName,
+		})
+	}
+
+	return &observability.ResourceLogsResult{
 		Logs:       logs,
 		TotalCount: adapterResp.Total,
 		Took:       adapterResp.TookMs,

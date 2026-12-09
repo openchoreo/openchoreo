@@ -17,8 +17,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
@@ -29,6 +31,29 @@ import (
 
 func int32Ptr(v int32) *int32 { return &v }
 func boolPtr(v bool) *bool    { return &v }
+
+// esoFieldManager is a field manager other than this controller. External Secrets
+// Operator writes the Secrets it creates as "externalsecrets.external-secrets.io/<name>"
+// (an Update); tests use it for objects that carry this controller's tracking labels
+// without having been applied by it.
+const esoFieldManager = "externalsecrets.external-secrets.io/app-secrets"
+
+// setManagedBy gives obj a single managedFields entry for manager and operation,
+// the way the API server records a write.
+func setManagedBy(obj *unstructured.Unstructured, manager string, operation metav1.ManagedFieldsOperationType) {
+	obj.SetManagedFields([]metav1.ManagedFieldsEntry{{
+		Manager:    manager,
+		Operation:  operation,
+		APIVersion: obj.GetAPIVersion(),
+		FieldsType: "FieldsV1",
+		FieldsV1:   &metav1.FieldsV1{Raw: []byte(`{"f:metadata":{"f:labels":{}}}`)},
+	}})
+}
+
+// markAppliedByController records obj as server-side applied by this controller.
+func markAppliedByController(obj *unstructured.Unstructured) {
+	setManagedBy(obj, ControllerName, metav1.ManagedFieldsOperationApply)
+}
 
 // toUnstructured converts a typed object to *unstructured.Unstructured using the default converter.
 func toUnstructured(t *testing.T, obj interface{}) *unstructured.Unstructured {
@@ -76,38 +101,54 @@ func TestAddJitter(t *testing.T) {
 // getStableRequeueInterval
 // ─────────────────────────────────────────────────────────────
 
-func TestGetStableRequeueInterval(t *testing.T) {
-	t.Run("nil interval defaults to 5m with jitter", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
-		result := getStableRequeueInterval(release)
-		if result < 5*time.Minute || result >= 6*time.Minute {
-			t.Errorf("expected result in [5m, 6m), got %v", result)
+// expectJitteredInterval calls get repeatedly and fails unless every result is in
+// [base, base+20%), the jitter both requeue intervals add.
+func expectJitteredInterval(t *testing.T, base time.Duration, get func() time.Duration) {
+	t.Helper()
+	upper := base + base/5
+	for i := 0; i < 200; i++ {
+		if result := get(); result < base || result >= upper {
+			t.Fatalf("expected result in [%v, %v), got %v", base, upper, result)
 		}
+	}
+}
+
+func TestGetStableRequeueInterval(t *testing.T) {
+	t.Run("nil interval uses the controller default with 20pct jitter", func(t *testing.T) {
+		release := &openchoreov1alpha1.RenderedRelease{}
+		expectJitteredInterval(t, 3*time.Minute, func() time.Duration {
+			return getStableRequeueInterval(release, 3*time.Minute)
+		})
 	})
 
-	t.Run("interval set to 0 returns zero", func(t *testing.T) {
+	t.Run("nil interval without a controller default uses 1m", func(t *testing.T) {
+		release := &openchoreov1alpha1.RenderedRelease{}
+		expectJitteredInterval(t, time.Minute, func() time.Duration {
+			return getStableRequeueInterval(release, 0)
+		})
+	})
+
+	t.Run("interval set to 0 returns zero despite the controller default", func(t *testing.T) {
 		release := &openchoreov1alpha1.RenderedRelease{
 			Spec: openchoreov1alpha1.RenderedReleaseSpec{
 				Interval: &metav1.Duration{Duration: 0},
 			},
 		}
-		result := getStableRequeueInterval(release)
+		result := getStableRequeueInterval(release, 3*time.Minute)
 		if result != 0 {
 			t.Errorf("expected 0, got %v", result)
 		}
 	})
 
-	t.Run("custom interval uses it as base with 20pct jitter", func(t *testing.T) {
+	t.Run("spec interval overrides the controller default", func(t *testing.T) {
 		release := &openchoreov1alpha1.RenderedRelease{
 			Spec: openchoreov1alpha1.RenderedReleaseSpec{
 				Interval: &metav1.Duration{Duration: 10 * time.Minute},
 			},
 		}
-		result := getStableRequeueInterval(release)
-		// 20% jitter: [10m, 12m)
-		if result < 10*time.Minute || result >= 12*time.Minute {
-			t.Errorf("expected result in [10m, 12m), got %v", result)
-		}
+		expectJitteredInterval(t, 10*time.Minute, func() time.Duration {
+			return getStableRequeueInterval(release, 3*time.Minute)
+		})
 	})
 }
 
@@ -116,55 +157,110 @@ func TestGetStableRequeueInterval(t *testing.T) {
 // ─────────────────────────────────────────────────────────────
 
 func TestGetProgressingRequeueInterval(t *testing.T) {
-	t.Run("nil interval defaults to 10s with jitter", func(t *testing.T) {
+	t.Run("nil interval uses the controller default with 20pct jitter", func(t *testing.T) {
 		release := &openchoreov1alpha1.RenderedRelease{}
-		result := getProgressingRequeueInterval(release)
-		if result < 10*time.Second || result >= 12*time.Second {
-			t.Errorf("expected result in [10s, 12s), got %v", result)
-		}
+		expectJitteredInterval(t, 20*time.Second, func() time.Duration {
+			return getProgressingRequeueInterval(release, 20*time.Second)
+		})
 	})
 
-	t.Run("interval set to 0 returns zero", func(t *testing.T) {
+	t.Run("nil interval without a controller default uses 10s", func(t *testing.T) {
+		release := &openchoreov1alpha1.RenderedRelease{}
+		expectJitteredInterval(t, 10*time.Second, func() time.Duration {
+			return getProgressingRequeueInterval(release, 0)
+		})
+	})
+
+	t.Run("interval set to 0 returns zero despite the controller default", func(t *testing.T) {
 		release := &openchoreov1alpha1.RenderedRelease{
 			Spec: openchoreov1alpha1.RenderedReleaseSpec{
 				ProgressingInterval: &metav1.Duration{Duration: 0},
 			},
 		}
-		result := getProgressingRequeueInterval(release)
+		result := getProgressingRequeueInterval(release, 20*time.Second)
 		if result != 0 {
 			t.Errorf("expected 0, got %v", result)
 		}
 	})
 
-	t.Run("custom interval uses it as base with 20pct jitter", func(t *testing.T) {
+	t.Run("spec interval overrides the controller default", func(t *testing.T) {
 		release := &openchoreov1alpha1.RenderedRelease{
 			Spec: openchoreov1alpha1.RenderedReleaseSpec{
 				ProgressingInterval: &metav1.Duration{Duration: 30 * time.Second},
 			},
 		}
-		result := getProgressingRequeueInterval(release)
-		// 20% jitter: [30s, 36s)
-		if result < 30*time.Second || result >= 36*time.Second {
-			t.Errorf("expected result in [30s, 36s), got %v", result)
-		}
+		expectJitteredInterval(t, 30*time.Second, func() time.Duration {
+			return getProgressingRequeueInterval(release, 20*time.Second)
+		})
 	})
 }
 
 // ─────────────────────────────────────────────────────────────
-// findStaleResources
+// planCleanup
 // ─────────────────────────────────────────────────────────────
 
-func TestFindStaleResources(t *testing.T) {
-	r := &Reconciler{}
-
+func TestPlanCleanup(t *testing.T) {
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Name: "api-prod", Namespace: "acme"}}
 	makeObj := func(resourceID string) *unstructured.Unstructured {
-		obj := &unstructured.Unstructured{}
-		obj.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: resourceID})
+		obj := unstructuredObj("v1", "ConfigMap", "prod", "cm-"+resourceID)
+		obj.SetLabels(map[string]string{
+			labels.LabelKeyRenderedReleaseResourceID: resourceID,
+			labels.LabelKeyRenderedReleaseName:       release.Name,
+			labels.LabelKeyRenderedReleaseNamespace:  release.Namespace,
+		})
+		markAppliedByController(obj)
 		return obj
 	}
+	find := func(live, desired []*unstructured.Unstructured) []*unstructured.Unstructured {
+		return planCleanup(release, renderedSetOf(desired), live).remove
+	}
+
+	// ESO copies an ExternalSecret's labels onto the Secret it creates when the
+	// ExternalSecret has no target template, so that Secret carries our tracking
+	// labels and comes back from the list. It was never applied by us, and it must
+	// not be deleted as ours: with creationPolicy Orphan it should outlive the
+	// ExternalSecret, and with Merge it existed before and belongs to someone else.
+	t.Run("live resource another manager wrote is not stale", func(t *testing.T) {
+		copied := makeObj("res-1")
+		setManagedBy(copied, esoFieldManager, metav1.ManagedFieldsOperationApply)
+		stale := find([]*unstructured.Unstructured{copied}, []*unstructured.Unstructured{makeObj("res-2")})
+		if len(stale) != 0 {
+			t.Errorf("expected 0 stale (not applied by %s), got %d", ControllerName, len(stale))
+		}
+	})
+
+	t.Run("live resource with no managedFields is not stale", func(t *testing.T) {
+		bare := makeObj("res-1")
+		bare.SetManagedFields(nil)
+		stale := find([]*unstructured.Unstructured{bare}, []*unstructured.Unstructured{makeObj("res-2")})
+		if len(stale) != 0 {
+			t.Errorf("expected 0 stale (no managedFields), got %d", len(stale))
+		}
+	})
+
+	t.Run("an Update entry from our manager is not an apply", func(t *testing.T) {
+		updated := makeObj("res-1")
+		setManagedBy(updated, ControllerName, metav1.ManagedFieldsOperationUpdate)
+		stale := find([]*unstructured.Unstructured{updated}, []*unstructured.Unstructured{makeObj("res-2")})
+		if len(stale) != 0 {
+			t.Errorf("expected 0 stale (only an Update entry), got %d", len(stale))
+		}
+	})
+
+	t.Run("our Apply entry after another manager's entry still counts", func(t *testing.T) {
+		applied := makeObj("res-1")
+		applied.SetManagedFields(append([]metav1.ManagedFieldsEntry{{
+			Manager:   esoFieldManager,
+			Operation: metav1.ManagedFieldsOperationUpdate,
+		}}, applied.GetManagedFields()...))
+		stale := find([]*unstructured.Unstructured{applied}, []*unstructured.Unstructured{makeObj("res-2")})
+		if len(stale) != 1 {
+			t.Errorf("expected 1 stale (applied by %s, listed after another manager), got %d", ControllerName, len(stale))
+		}
+	})
 
 	t.Run("empty live resources returns empty", func(t *testing.T) {
-		result := r.findStaleResources(nil, nil)
+		result := find(nil, nil)
 		if len(result) != 0 {
 			t.Errorf("expected 0, got %d", len(result))
 		}
@@ -173,7 +269,7 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("live resource not in desired is stale", func(t *testing.T) {
 		live := []*unstructured.Unstructured{makeObj("res-1")}
 		desired := []*unstructured.Unstructured{makeObj("res-2")}
-		stale := r.findStaleResources(live, desired)
+		stale := find(live, desired)
 		if len(stale) != 1 {
 			t.Fatalf("expected 1 stale, got %d", len(stale))
 		}
@@ -185,25 +281,29 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("live resource in desired is not stale", func(t *testing.T) {
 		live := []*unstructured.Unstructured{makeObj("res-1")}
 		desired := []*unstructured.Unstructured{makeObj("res-1")}
-		stale := r.findStaleResources(live, desired)
+		stale := find(live, desired)
 		if len(stale) != 0 {
 			t.Errorf("expected 0 stale, got %d", len(stale))
 		}
 	})
 
 	t.Run("live resource with no ID label is not stale", func(t *testing.T) {
-		noIDObj := &unstructured.Unstructured{}
-		noIDObj.SetLabels(map[string]string{"other": "label"})
-		stale := r.findStaleResources([]*unstructured.Unstructured{noIDObj}, nil)
+		// Applied by this release, so it is the missing ID that keeps it from being stale.
+		noIDObj := makeObj("res-1")
+		noIDObj.SetLabels(withoutLabel(noIDObj.GetLabels(), labels.LabelKeyRenderedReleaseResourceID))
+		stale := find([]*unstructured.Unstructured{noIDObj}, nil)
 		if len(stale) != 0 {
 			t.Errorf("expected 0 (no ID label skipped), got %d", len(stale))
+		}
+		if stale = planCleanup(release, renderedSet{}, []*unstructured.Unstructured{noIDObj}).remove; len(stale) != 1 {
+			t.Errorf("expected 1 once nothing is rendered, got %d", len(stale))
 		}
 	})
 
 	t.Run("mixed: some stale, some current", func(t *testing.T) {
 		live := []*unstructured.Unstructured{makeObj("keep"), makeObj("remove")}
 		desired := []*unstructured.Unstructured{makeObj("keep")}
-		stale := r.findStaleResources(live, desired)
+		stale := find(live, desired)
 		if len(stale) != 1 {
 			t.Fatalf("expected 1 stale, got %d", len(stale))
 		}
@@ -211,6 +311,92 @@ func TestFindStaleResources(t *testing.T) {
 			t.Error("wrong stale resource")
 		}
 	})
+
+	t.Run("live resource whose labels do not name this release is not stale", func(t *testing.T) {
+		for _, key := range []string{labels.LabelKeyRenderedReleaseName, labels.LabelKeyRenderedReleaseNamespace} {
+			removed, changed := makeObj("res-1"), makeObj("res-2")
+			removed.SetLabels(withoutLabel(removed.GetLabels(), key))
+			changed.SetLabels(withLabel(changed.GetLabels(), key, "another"))
+			plan := planCleanup(release, renderedSet{}, []*unstructured.Unstructured{removed, changed})
+			if len(plan.remove)+len(plan.giveBack) != 0 {
+				t.Errorf("%s: expected nothing to do, got %v", key, plan)
+			}
+		}
+	})
+
+	t.Run("an object listed under two API versions is stale once", func(t *testing.T) {
+		v1, v2 := makeObj("res-1"), makeObj("res-1")
+		v1.SetAPIVersion("autoscaling/v1")
+		v2.SetAPIVersion("autoscaling/v2")
+		stale := find([]*unstructured.Unstructured{v1, v2}, nil)
+		if len(stale) != 1 || stale[0] != v1 {
+			t.Errorf("expected the first copy only, got %d", len(stale))
+		}
+	})
+
+	t.Run("claimed objects are given back", func(t *testing.T) {
+		object := func(apiVersion, kind, namespace string) *unstructured.Unstructured {
+			obj := makeObj("res-1")
+			obj.SetAPIVersion(apiVersion)
+			obj.SetKind(kind)
+			obj.SetNamespace(namespace)
+			obj.SetName("api")
+			return obj
+		}
+		claimedDeploy := object("apps/v1", "Deployment", "prod")
+		// The same object listed under another version is the same claimed one.
+		claimedOtherVersion := object("apps/v1beta2", "Deployment", "prod")
+		otherNamespace := object("apps/v1", "Deployment", "staging")
+		otherKind := object("v1", "Service", "prod")
+		live := []*unstructured.Unstructured{claimedDeploy, claimedOtherVersion, otherNamespace, otherKind}
+
+		// The kind is compared case-insensitively, as ProxyClient builds the request path
+		// from it: an entry spelled DEPLOYMENT reads, and protects, the Deployment.
+		for _, kind := range []string{"Deployment", "DEPLOYMENT"} {
+			claiming := release.DeepCopy()
+			claiming.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{observedRes("api", "apps/v1", kind, "prod", "api")}
+			plan := planCleanup(claiming, renderedSet{}, live)
+			if len(plan.giveBack) != 1 || plan.giveBack[0] != claimedDeploy {
+				t.Errorf("%s: %d objects are given back, want the claimed one, once", kind, len(plan.giveBack))
+			}
+			if len(plan.remove) != 2 || plan.remove[0] != otherNamespace || plan.remove[1] != otherKind {
+				t.Errorf("%s: %d objects are stale, want only the two that are not claimed", kind, len(plan.remove))
+			}
+		}
+	})
+
+	t.Run("labeled objects are given back, whatever the label's value", func(t *testing.T) {
+		for _, value := range []string{"true", "false", ""} {
+			labeled := makeObj("res-1")
+			labeled.SetLabels(withLabel(labeled.GetLabels(), labels.LabelKeyClaimed, value))
+			plan := planCleanup(release, renderedSet{}, []*unstructured.Unstructured{labeled})
+			if len(plan.giveBack) != 1 || len(plan.remove) != 0 {
+				t.Errorf("%q: got %v", value, plan)
+			}
+		}
+	})
+
+	t.Run("a rendered object is neither given back nor stale, though claimed, labeled, or listed under an old ID", func(t *testing.T) {
+		claiming := release.DeepCopy()
+		claiming.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{observedRes("cm", "v1", "ConfigMap", "prod", "cm-res-1")}
+		live := makeObj("res-1")
+		live.SetLabels(withLabel(live.GetLabels(), labels.LabelKeyClaimed, "true"))
+		live.SetLabels(withLabel(live.GetLabels(), labels.LabelKeyRenderedReleaseResourceID, "old"))
+		plan := planCleanup(claiming, renderedSetOf([]*unstructured.Unstructured{makeObj("res-1")}), []*unstructured.Unstructured{live})
+		if len(plan.giveBack)+len(plan.remove) != 0 {
+			t.Errorf("expected nothing to do, got %v", plan)
+		}
+	})
+}
+
+func withLabel(all map[string]string, key, value string) map[string]string {
+	all[key] = value
+	return all
+}
+
+func withoutLabel(all map[string]string, key string) map[string]string {
+	delete(all, key)
+	return all
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -393,24 +579,48 @@ func TestHasTransitioningResources(t *testing.T) {
 // ─────────────────────────────────────────────────────────────
 
 func TestHasResurrectableWorkload(t *testing.T) {
-	// desired is a rendered manifest carrying its GVK + resource-ID label; live is the object
-	// fetched back from the plane (no GVK on list items) sharing the same resource-ID label.
+	// desired is a rendered manifest carrying its GVK, name and resource-ID label; live is the
+	// object fetched back from the plane, stamped with the GVK it was listed under. Each
+	// resource ID names its object ("d1" lives at dp-ns/d1) unless a case says otherwise.
 	desired := func(resID string, gvk schema.GroupVersionKind) *unstructured.Unstructured {
 		u := &unstructured.Unstructured{}
 		u.SetGroupVersionKind(gvk)
+		u.SetNamespace("dp-ns")
+		u.SetName(resID)
 		u.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: resID})
 		return u
 	}
 	deploymentGVK := schema.GroupVersionKind{Group: "apps", Version: "v1", Kind: "Deployment"}
 	statefulSetGVK := schema.GroupVersionKind{Group: "apps", Version: "v1", Kind: "StatefulSet"}
-	liveDeployment := func(resID string, replicas *int32, paused bool) *unstructured.Unstructured {
-		u := toUnstructured(t, &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Replicas: replicas, Paused: paused}})
+	listed := func(u *unstructured.Unstructured, gvk schema.GroupVersionKind, name, resID string) *unstructured.Unstructured {
+		u.SetGroupVersionKind(gvk)
+		u.SetNamespace("dp-ns")
+		u.SetName(name)
 		u.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: resID})
 		return u
 	}
+	liveDeployment := func(resID string, replicas *int32, paused bool) *unstructured.Unstructured {
+		u := toUnstructured(t, &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Replicas: replicas, Paused: paused}})
+		return listed(u, deploymentGVK, resID, resID)
+	}
 	liveStatefulSet := func(resID string, replicas *int32) *unstructured.Unstructured {
 		u := toUnstructured(t, &appsv1.StatefulSet{Spec: appsv1.StatefulSetSpec{Replicas: replicas}})
-		u.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: resID})
+		return listed(u, statefulSetGVK, resID, resID)
+	}
+	// A different object that carries d1's resource-ID label, e.g. one an operator
+	// copied the tracking labels onto. It must not stand in for d1.
+	idTwinStatefulSet := func(replicas *int32) *unstructured.Unstructured {
+		u := toUnstructured(t, &appsv1.StatefulSet{Spec: appsv1.StatefulSetSpec{Replicas: replicas}})
+		return listed(u, statefulSetGVK, "d1", "d1")
+	}
+	idTwinDeployment := func(replicas *int32) *unstructured.Unstructured {
+		u := toUnstructured(t, &appsv1.Deployment{Spec: appsv1.DeploymentSpec{Replicas: replicas}})
+		return listed(u, deploymentGVK, "d1-copy", "d1")
+	}
+	// The same kind and name as d1 in another namespace.
+	otherNamespaceDeployment := func(replicas *int32) *unstructured.Unstructured {
+		u := liveDeployment("d1", replicas, false)
+		u.SetNamespace("other-ns")
 		return u
 	}
 	serviceGVK := schema.GroupVersionKind{Version: "v1", Kind: "Service"}
@@ -472,6 +682,42 @@ func TestHasResurrectableWorkload(t *testing.T) {
 			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK), desired("d2", deploymentGVK)},
 			live:    []*unstructured.Unstructured{liveDeployment("d1", int32Ptr(1), false), liveDeployment("d2", int32Ptr(0), false)},
 			want:    true,
+		},
+		{
+			name:    "same-id object of another kind listed after the deployment is not read",
+			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK)},
+			live:    []*unstructured.Unstructured{liveDeployment("d1", int32Ptr(1), false), idTwinStatefulSet(int32Ptr(0))},
+			want:    false,
+		},
+		{
+			name:    "same-id object of another kind listed before the deployment is not read",
+			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK)},
+			live:    []*unstructured.Unstructured{idTwinStatefulSet(int32Ptr(0)), liveDeployment("d1", int32Ptr(1), false)},
+			want:    false,
+		},
+		{
+			name:    "same-id deployment under another name is not read",
+			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK)},
+			live:    []*unstructured.Unstructured{liveDeployment("d1", int32Ptr(1), false), idTwinDeployment(int32Ptr(0))},
+			want:    false,
+		},
+		{
+			name:    "deployment at zero is found among same-id objects",
+			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK)},
+			live:    []*unstructured.Unstructured{liveDeployment("d1", int32Ptr(0), false), idTwinDeployment(int32Ptr(2))},
+			want:    true,
+		},
+		{
+			name:    "same name at zero in another namespace is not read",
+			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK)},
+			live:    []*unstructured.Unstructured{liveDeployment("d1", int32Ptr(1), false), otherNamespaceDeployment(int32Ptr(0))},
+			want:    false,
+		},
+		{
+			name:    "same name at zero in another namespace is not read, listed first",
+			desired: []*unstructured.Unstructured{desired("d1", deploymentGVK)},
+			live:    []*unstructured.Unstructured{otherNamespaceDeployment(int32Ptr(0)), liveDeployment("d1", int32Ptr(1), false)},
+			want:    false,
 		},
 	}
 
@@ -1287,8 +1533,12 @@ func TestEnsureNamespaces(t *testing.T) {
 
 	t.Run("creates namespace that does not exist", func(t *testing.T) {
 		cl := fake.NewClientBuilder().Build()
-		if err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("new-ns")}); err != nil {
+		created, err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("new-ns")})
+		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
+		}
+		if !created.Has("new-ns") || created.Len() != 1 {
+			t.Errorf("expected new-ns to be reported as created, got %v", sets.List(created))
 		}
 		got := &corev1.Namespace{}
 		if err := cl.Get(ctx, client.ObjectKey{Name: "new-ns"}, got); err != nil {
@@ -1298,14 +1548,18 @@ func TestEnsureNamespaces(t *testing.T) {
 
 	t.Run("is idempotent when namespace already exists", func(t *testing.T) {
 		cl := fake.NewClientBuilder().WithObjects(makeNamespace("existing-ns")).Build()
-		if err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("existing-ns")}); err != nil {
+		created, err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("existing-ns")})
+		if err != nil {
 			t.Fatalf("unexpected error for existing namespace: %v", err)
+		}
+		if created.Len() != 0 {
+			t.Errorf("expected nothing to be reported as created, got %v", sets.List(created))
 		}
 	})
 
 	t.Run("empty list is a no-op", func(t *testing.T) {
 		cl := fake.NewClientBuilder().Build()
-		if err := r.ensureNamespaces(ctx, cl, nil); err != nil {
+		if _, err := r.ensureNamespaces(ctx, cl, nil); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})
@@ -1575,6 +1829,197 @@ func TestBuildResourceStatusMixedResources(t *testing.T) {
 	}
 	if byID["res-2"].LastObservedTime != nil {
 		t.Error("res-2: expected nil LastObservedTime when no live resource")
+	}
+}
+
+// TestBuildResourceStatusMatchesLiveByIdentity pins that a desired resource takes
+// its status from its own live object, not from another listed object that
+// carries the same resource ID.
+//
+// ESO copies an ExternalSecret's labels onto the Secret it creates when
+// spec.target.template is unset, our tracking labels included, and Secret is in
+// the well-known list, so both come back from the list under one resource ID and,
+// by ESO's default, one name. Keyed by resource ID alone, whichever was listed
+// last won, and the list order follows map iteration in findAllKnownGVKs: the
+// stored status flipped between the ExternalSecret's and none, and each flip was
+// a status write that requeued the release.
+func TestBuildResourceStatusMatchesLiveByIdentity(t *testing.T) {
+	ctx := context.Background()
+	r := &Reconciler{}
+	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+
+	const resourceID = "es"
+	esGVK := schema.GroupVersionKind{Group: "external-secrets.io", Version: "v1", Kind: "ExternalSecret"}
+	secretGVK := schema.GroupVersionKind{Version: "v1", Kind: "Secret"}
+	tracked := func(gvk schema.GroupVersionKind) *unstructured.Unstructured {
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		obj.SetNamespace("dp-ns")
+		obj.SetName("app-secrets")
+		obj.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: resourceID})
+		return obj
+	}
+
+	desiredES := tracked(esGVK)
+	liveES := tracked(esGVK)
+	liveES.Object["status"] = map[string]any{
+		"refreshTime": "2026-11-05T13:20:11Z",
+		"conditions": []any{
+			map[string]any{"type": "Ready", "status": "True", "reason": "SecretSynced"},
+		},
+	}
+	liveSecret := tracked(secretGVK)
+	liveSecret.Object["type"] = "Opaque"
+	liveSecret.Object["data"] = map[string]any{"password": "c2VjcmV0"}
+
+	for _, tc := range []struct {
+		name string
+		live []*unstructured.Unstructured
+	}{
+		{name: "secret listed after the ExternalSecret", live: []*unstructured.Unstructured{liveES, liveSecret}},
+		{name: "secret listed before the ExternalSecret", live: []*unstructured.Unstructured{liveSecret, liveES}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := r.buildResourceStatus(ctx, emptyRelease, []*unstructured.Unstructured{desiredES}, tc.live)
+			if len(result) != 1 {
+				t.Fatalf("expected 1 result, got %d", len(result))
+			}
+			if result[0].Status == nil {
+				t.Fatal("status is nil: the ExternalSecret was paired with the Secret that shares its resource ID")
+			}
+			var got map[string]any
+			if err := json.Unmarshal(result[0].Status.Raw, &got); err != nil {
+				t.Fatalf("unmarshal status: %v", err)
+			}
+			if got["refreshTime"] != "2026-11-05T13:20:11Z" {
+				t.Errorf("status = %v, want the ExternalSecret's status", got)
+			}
+		})
+	}
+}
+
+// TestBuildResourceStatusReadsDesiredVersionAndNamespace pins that a desired
+// resource only takes status from the live object in its own namespace, listed
+// under its own version.
+//
+// The same object is listed once per version the controller knows for its kind
+// (the spec's and the one recorded in the previous status), and each copy comes
+// back in that version's shape. Storing another version's status under the
+// desired version would let readyWhen and outputs written against the desired
+// version read fields it does not have.
+func TestBuildResourceStatusReadsDesiredVersionAndNamespace(t *testing.T) {
+	ctx := context.Background()
+	r := &Reconciler{}
+	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+
+	hpaV1 := schema.GroupVersionKind{Group: "autoscaling", Version: "v1", Kind: "HorizontalPodAutoscaler"}
+	hpaV2 := schema.GroupVersionKind{Group: "autoscaling", Version: "v2", Kind: "HorizontalPodAutoscaler"}
+	hpa := func(gvk schema.GroupVersionKind, namespace string, status map[string]any) *unstructured.Unstructured {
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		obj.SetNamespace(namespace)
+		obj.SetName("app")
+		obj.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: "hpa"})
+		if status != nil {
+			obj.Object["status"] = status
+		}
+		return obj
+	}
+	desired := hpa(hpaV2, "dp-ns", nil)
+	v1Copy := hpa(hpaV1, "dp-ns", map[string]any{"currentCPUUtilizationPercentage": int64(40)})
+	v2Copy := hpa(hpaV2, "dp-ns", map[string]any{"currentMetrics": []any{}})
+	otherNamespace := hpa(hpaV2, "other-ns", map[string]any{"currentReplicas": int64(9)})
+
+	statusOf := func(t *testing.T, live []*unstructured.Unstructured) map[string]any {
+		t.Helper()
+		result := r.buildResourceStatus(ctx, emptyRelease, []*unstructured.Unstructured{desired}, live)
+		if len(result) != 1 {
+			t.Fatalf("expected 1 result, got %d", len(result))
+		}
+		if result[0].Status == nil {
+			return nil
+		}
+		var got map[string]any
+		if err := json.Unmarshal(result[0].Status.Raw, &got); err != nil {
+			t.Fatalf("unmarshal status: %v", err)
+		}
+		return got
+	}
+
+	for _, tc := range []struct {
+		name string
+		live []*unstructured.Unstructured
+	}{
+		{name: "other version listed first", live: []*unstructured.Unstructured{v1Copy, v2Copy, otherNamespace}},
+		{name: "other version listed last", live: []*unstructured.Unstructured{otherNamespace, v2Copy, v1Copy}},
+	} {
+		t.Run("reads the desired version's copy: "+tc.name, func(t *testing.T) {
+			got := statusOf(t, tc.live)
+			if _, ok := got["currentMetrics"]; !ok || len(got) != 1 {
+				t.Errorf("status = %v, want the v2 copy's status", got)
+			}
+		})
+	}
+
+	t.Run("does not fall back to a copy listed under another version", func(t *testing.T) {
+		if got := statusOf(t, []*unstructured.Unstructured{v1Copy}); got != nil {
+			t.Errorf("status = %v, want none: only the v1 copy was listed and the spec asks for v2", got)
+		}
+	})
+
+	t.Run("does not read the same name in another namespace", func(t *testing.T) {
+		if got := statusOf(t, []*unstructured.Unstructured{otherNamespace}); got != nil {
+			t.Errorf("status = %v, want none: the only live object is in another namespace", got)
+		}
+	})
+}
+
+// TestListLiveResourcesByGVKsStampsListedGVK pins that every live item carries
+// the GVK it was listed under, which identity matching relies on. The
+// unstructured decoder only fills an item's kind and apiVersion when the item
+// has none and the list response names its own, so the controller stamps them
+// rather than rely on each plane client to.
+func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
+	ctx := context.Background()
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"}}
+	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
+
+	cm := &unstructured.Unstructured{}
+	cm.SetGroupVersionKind(configMapGVK)
+	cm.SetNamespace("dp-ns")
+	cm.SetName("app-config")
+	cm.SetLabels(map[string]string{
+		labels.LabelKeyManagedBy:                 ControllerName,
+		labels.LabelKeyRenderedReleaseUID:        string(release.UID),
+		labels.LabelKeyRenderedReleaseResourceID: "cm",
+	})
+
+	// A plane client whose list items come back without kind/apiVersion.
+	planeClient := fake.NewClientBuilder().WithObjects(cm).WithInterceptorFuncs(interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			if err := c.List(ctx, list, opts...); err != nil {
+				return err
+			}
+			if ul, ok := list.(*unstructured.UnstructuredList); ok {
+				for i := range ul.Items {
+					delete(ul.Items[i].Object, "kind")
+					delete(ul.Items[i].Object, "apiVersion")
+				}
+			}
+			return nil
+		},
+	}).Build()
+
+	r := &Reconciler{}
+	live, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, []schema.GroupVersionKind{configMapGVK})
+	if err != nil {
+		t.Fatalf("listLiveResourcesByGVKs: %v", err)
+	}
+	if len(live) != 1 {
+		t.Fatalf("expected 1 live resource, got %d", len(live))
+	}
+	if got := live[0].GroupVersionKind(); got != configMapGVK {
+		t.Errorf("live GVK = %v, want %v", got, configMapGVK)
 	}
 }
 
@@ -1999,7 +2444,7 @@ func TestUpdateStatusPersistsConditionOnlyChange(t *testing.T) {
 		LastTransitionTime: metav1.Now(),
 	}}
 
-	changed, err := r.updateStatus(ctx, old, updated, statuses)
+	changed, err := r.updateStatus(ctx, old, updated, statuses, nil)
 	if err != nil {
 		t.Fatalf("updateStatus returned %v", err)
 	}

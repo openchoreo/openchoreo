@@ -5,8 +5,11 @@ package notifications
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/mail"
 	"net/smtp"
 	"strconv"
 	"strings"
@@ -21,6 +24,8 @@ type SMTPConfig struct {
 	Username string
 	Password string
 	From     string
+	// FromName is an optional sender display name used only in the From header.
+	FromName string
 }
 
 // EmailConfig holds email-specific configuration
@@ -29,6 +34,7 @@ type EmailConfig struct {
 	To              []string
 	SubjectTemplate string
 	BodyTemplate    string
+	ContentType     string // text/plain or text/html
 }
 
 // NotificationChannelConfig combines email and webhook configuration
@@ -38,18 +44,19 @@ type NotificationChannelConfig struct {
 	Webhook WebhookConfig
 }
 
-var smtpSendMail = smtp.SendMail
+var smtpSendMail = sendMailContext
 
-// SendEmailWithConfig sends an alert email using the provided configuration.
-func SendEmailWithConfig(_ context.Context, config *NotificationChannelConfig, subject, body string) error {
+// SendEmailWithConfig sends an alert email using the provided configuration. The send is bounded
+// by ctx: it dials with ctx and gives the connection ctx's deadline.
+func SendEmailWithConfig(ctx context.Context, config *NotificationChannelConfig, subject, body string) error {
 	to := config.Email.To
 	if len(to) == 0 {
-		return fmt.Errorf("no recipients specified")
+		return newDeliveryError(ReasonChannelConfig, "no recipients", fmt.Errorf("no recipients specified"))
 	}
 
-	// Skip sending if no SMTP host is configured
+	// A channel without a real SMTP host cannot deliver; report it rather than claim success.
 	if config.Email.SMTP.Host == "" || config.Email.SMTP.Host == "smtp.example.com" {
-		return nil
+		return newDeliveryError(ReasonChannelConfig, "SMTP host is not configured", fmt.Errorf("SMTP host is not configured"))
 	}
 
 	addr := fmt.Sprintf("%s:%d", config.Email.SMTP.Host, config.Email.SMTP.Port)
@@ -58,14 +65,116 @@ func SendEmailWithConfig(_ context.Context, config *NotificationChannelConfig, s
 		auth = smtp.PlainAuth("", config.Email.SMTP.Username, config.Email.SMTP.Password, config.Email.SMTP.Host)
 	}
 
-	message := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s",
-		config.Email.SMTP.From,
+	contentType := config.Email.ContentType
+	if contentType != "text/html" {
+		contentType = "text/plain" // default to text/plain if not specified
+	}
+
+	// The From header carries the display name (if any); the envelope sender (MAIL FROM)
+	// must remain the bare address. mail.Address quotes the name and RFC 2047-encodes
+	// non-ASCII or control characters, so the name cannot inject extra headers.
+	// A whitespace-only name is treated as unset, so the header never shows a blank name.
+	fromHeader := config.Email.SMTP.From
+	if fromName := strings.TrimSpace(config.Email.SMTP.FromName); fromName != "" {
+		fromHeader = (&mail.Address{Name: fromName, Address: config.Email.SMTP.From}).String()
+	}
+
+	message := fmt.Sprintf(
+		"From: %s\r\n"+
+			"To: %s\r\n"+
+			"Subject: %s\r\n"+
+			"MIME-Version: 1.0\r\n"+
+			"Content-Type: %s; charset=\"UTF-8\"\r\n"+
+			"Content-Transfer-Encoding: 8bit\r\n"+
+			"\r\n"+
+			"%s",
+		fromHeader,
 		strings.Join(to, ","),
 		subject,
+		contentType,
 		body,
 	)
 
-	return smtpSendMail(addr, auth, config.Email.SMTP.From, to, []byte(message))
+	return smtpSendMail(ctx, addr, auth, config.Email.SMTP.From, to, []byte(message))
+}
+
+// sendMailContext sends like smtp.SendMail (STARTTLS when offered, then AUTH, MAIL, RCPT and
+// DATA), but bounded by ctx. smtp.SendMail has no deadline, so a server that accepts the
+// connection and stays silent would hold the send forever.
+func sendMailContext(ctx context.Context, addr string, auth smtp.Auth, from string, to []string, msg []byte) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return newDeliveryError(ReasonChannelConfig, "invalid SMTP address", err)
+	}
+
+	conn, err := smtpDial(ctx, "tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if deadline, ok := ctx.Deadline(); ok {
+		if err := conn.SetDeadline(deadline); err != nil {
+			return err
+		}
+	}
+	// Canceling ctx unblocks a pending read or write.
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		return contextErr(ctx, err)
+	}
+	defer c.Close()
+
+	// Extension hides a failed greeting, so greet first to report why it failed.
+	if err := c.Hello("localhost"); err != nil {
+		return contextErr(ctx, err)
+	}
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return contextErr(ctx, err)
+		}
+	}
+	if auth != nil {
+		if ok, _ := c.Extension("AUTH"); !ok {
+			return newDeliveryError(ReasonChannelConfig, "SMTP server does not support AUTH",
+				fmt.Errorf("smtp: server doesn't support AUTH"))
+		}
+		if err := c.Auth(auth); err != nil {
+			return contextErr(ctx, err)
+		}
+	}
+	if err := c.Mail(from); err != nil {
+		return contextErr(ctx, err)
+	}
+	for _, rcpt := range to {
+		if err := c.Rcpt(rcpt); err != nil {
+			return contextErr(ctx, err)
+		}
+	}
+	w, err := c.Data()
+	if err != nil {
+		return contextErr(ctx, err)
+	}
+	if _, err := w.Write(msg); err != nil {
+		return contextErr(ctx, err)
+	}
+	if err := w.Close(); err != nil {
+		return contextErr(ctx, err)
+	}
+	// The server has accepted the message, so a failed QUIT must not cause a resend.
+	_ = c.Quit()
+	return nil
+}
+
+// contextErr reports an error caused by ctx ending as ctx's error, since closing the connection
+// on cancellation surfaces as a plain network error.
+func contextErr(ctx context.Context, err error) error {
+	if err != nil && ctx.Err() != nil {
+		return fmt.Errorf("%w: %w", ctx.Err(), err)
+	}
+	return err
 }
 
 // PrepareEmailNotificationConfig prepares email notification configuration from ConfigMap and Secret
@@ -86,15 +195,22 @@ func PrepareEmailNotificationConfig(configMap *corev1.ConfigMap, secret *corev1.
 		recipients = parseRecipientsList(toStr)
 	}
 
+	contentType := configMap.Data["template.contentType"]
+	if contentType == "" {
+		contentType = "text/plain" // default to text/plain if not specified
+	}
+
 	emailConfig := EmailConfig{
 		SMTP: SMTPConfig{
-			Host: configMap.Data["smtp.host"],
-			Port: smtpPort,
-			From: configMap.Data["from"],
+			Host:     configMap.Data["smtp.host"],
+			Port:     smtpPort,
+			From:     configMap.Data["from"],
+			FromName: configMap.Data["fromName"],
 		},
 		To:              recipients,
 		SubjectTemplate: configMap.Data["template.subject"],
 		BodyTemplate:    configMap.Data["template.body"],
+		ContentType:     contentType,
 	}
 
 	// Read SMTP credentials directly from the secret
@@ -124,6 +240,7 @@ func PrepareEmailNotificationConfig(configMap *corev1.ConfigMap, secret *corev1.
 		"host", emailConfig.SMTP.Host,
 		"port", emailConfig.SMTP.Port,
 		"from", emailConfig.SMTP.From,
+		"fromName", emailConfig.SMTP.FromName,
 		"hasUsername", emailConfig.SMTP.Username != "",
 		"hasPassword", emailConfig.SMTP.Password != "")
 

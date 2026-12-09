@@ -57,6 +57,17 @@ func GetResource(cmd *cobra.Command) string {
 	return val
 }
 
+// --- Endpoint ---
+
+func AddEndpoint(cmd *cobra.Command) {
+	cmd.Flags().String("endpoint", "", "Name of the endpoint (e.g., orders-api)")
+}
+
+func GetEndpoint(cmd *cobra.Command) string {
+	val, _ := cmd.Flags().GetString("endpoint")
+	return val
+}
+
 // --- Environment ---
 
 func AddEnvironment(cmd *cobra.Command) {
@@ -170,7 +181,7 @@ func GetTargetEnv(cmd *cobra.Command) string {
 // --- Release ---
 
 func AddRelease(cmd *cobra.Command) {
-	cmd.Flags().String("release", "", "Component release name to deploy to lowest environment")
+	cmd.Flags().String("release", "", "Component release to deploy; with --to, binds this release instead of promoting the source environment's")
 }
 
 func GetRelease(cmd *cobra.Command) string {
@@ -191,12 +202,33 @@ func GetTo(cmd *cobra.Command) string {
 
 // --- WorkflowRun ---
 
+func AddReleaseLine(cmd *cobra.Command) {
+	cmd.Flags().String("release-line", "", "Release line of the component; omit it or use main for its main line")
+}
+
+func GetReleaseLine(cmd *cobra.Command) string {
+	val, _ := cmd.Flags().GetString("release-line")
+	return val
+}
+
 func AddWorkflowRun(cmd *cobra.Command) {
 	cmd.Flags().String("workflowrun", "", "Workflow run name (defaults to latest run)")
 }
 
 func GetWorkflowRun(cmd *cobra.Command) string {
 	val, _ := cmd.Flags().GetString("workflowrun")
+	return val
+}
+
+// --- Output ---
+
+func AddOutput(cmd *cobra.Command, exampleColumns string) {
+	cmd.Flags().StringP("output", "o", "text",
+		"Output format: text, json (one object per line), or custom-columns=FIELD,...; e.g. custom-columns="+exampleColumns)
+}
+
+func GetOutput(cmd *cobra.Command) string {
+	val, _ := cmd.Flags().GetString("output")
 	return val
 }
 

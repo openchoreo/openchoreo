@@ -155,7 +155,7 @@ security:
 
 # @schema
 # type: object
-# description: Feature flags shared across the control plane (API server and Backstage).
+# description: Feature flags shared across the control plane (controller, API server and Backstage).
 # @schema
 features:
   # @schema
@@ -176,6 +176,25 @@ features:
     # default: secret
     # @schema
     remoteKeyPrefix: "secret"
+
+    # @schema
+    # enum: ["/", "-", "_", ".", "+", "=", "@"]
+    # description: Separator that joins the segments of every key written to the external secret store, including the segments of a nested remoteKeyPrefix. "/" gives path-style keys <prefix>/<namespace>/<type>/<name> for OpenBao, Vault and AWS Secrets Manager. "-" is the only separator Azure Key Vault allows and works with every store. "_" works with GCP Secret Manager, AWS Secrets Manager, OpenBao and Vault, and ".", "+", "=" and "@" work with AWS Secrets Manager, OpenBao and Vault. With "-" or ".", two different secrets can map to the same key, since those characters can also appear in namespace and secret names. This is an install-time setting, since changing it after secrets exist does not move existing entries.
+    # default: "/"
+    # @schema
+    remoteKeySeparator: "/"
+
+  # @schema
+  # type: object
+  # description: Referenced-config rollout. Controls which changes to a component restart its pods.
+  # @schema
+  referencedConfigRollout:
+    # @schema
+    # type: boolean
+    # description: Limit the configuration changes that restart a component's pods to the ConfigMaps, Secrets and ExternalSecrets their pod template references, instead of any change to the component's rendered resources, such as a Service, HTTPRoute or HorizontalPodAutoscaler. Also enables the openchoreo.dev/restart-on-change annotation, which lets ComponentType and Trait authors include or exclude a resource. Changes to the pod template itself, such as a new image, still roll out the pods. Turning it on does not restart pods by itself.
+    # default: false
+    # @schema
+    enabled: false
 
 # @schema
 # type: object
@@ -771,6 +790,25 @@ controllerManager:
     # @schema
     maxConcurrentReconciles: 1
     # @schema
+    # type: object
+    # description: RenderedRelease controller settings
+    # @schema
+    renderedRelease:
+      # @schema
+      # type: string
+      # description: How long a RenderedRelease whose resources are all stable waits before the controller checks it again (Go duration, e.g. "1m"), unless the release sets spec.interval. 20% jitter is added. Every stable release costs one reconcile per interval, so the controller needs about releases x reconcile time / interval workers; with hundreds of releases on a remote data plane raise it (e.g. "5m"). Longer intervals also delay noticing drift and health changes on stable releases, including ResourceReleaseBinding readyWhen on custom resources. Must be greater than 0. Empty uses the controller's built-in default (1m).
+      # default: "1m"
+      # pattern: ^((([0-9]+([.][0-9]+)?|[.][0-9]+)(ns|us|µs|μs|ms|s|m|h))+)?$
+      # @schema
+      stableInterval: "1m"
+      # @schema
+      # type: string
+      # description: How long a RenderedRelease with transitioning resources (Progressing, Unknown or Degraded) waits before the controller checks it again (Go duration, e.g. "10s"), unless the release sets spec.progressingInterval. 20% jitter is added. Must be greater than 0. Empty uses the controller's built-in default (10s).
+      # default: "10s"
+      # pattern: ^((([0-9]+([.][0-9]+)?|[.][0-9]+)(ns|us|µs|μs|ms|s|m|h))+)?$
+      # @schema
+      progressingInterval: "10s"
+    # @schema
     # description: |
     #   Log verbosity level for the controller-manager, passed as --zap-log-level.
     #   Empty string leaves controller-runtime's zap default (debug) in place.
@@ -1236,9 +1274,9 @@ openchoreoApi:
           # @schema
           # type: string
           # description: Container image for the authz bootstrap job. Only needs to run `kubectl apply`, so any kubectl image works; override for airgapped/mirrored registries.
-          # default: registry.k8s.io/kubectl:v1.36.0
+          # default: registry.k8s.io/kubectl:v1.37.3
           # @schema
-          image: registry.k8s.io/kubectl:v1.36.0
+          image: registry.k8s.io/kubectl:v1.37.3
           # @schema
           # type: array
           # description: Default authorization roles to create at installation
@@ -1268,13 +1306,20 @@ openchoreoApi:
               system: true
               actions:
                 - "component:view"
+                - "componentrelease:view"
+                - "releaseline:view"
+                - "releasebinding:view"
                 - "componenttype:view"
                 - "resource:view"
                 - "resourcerelease:view"
                 - "projectrelease:view"
                 - "resourcereleasebinding:view"
+                - "endpoint:view"
+                - "endpointrelease:view"
+                - "endpointreleasebinding:view"
                 - "projectreleasebinding:view"
                 - "resourcetype:view"
+                - "endpointtype:view"
                 - "projecttype:view"
                 - "namespace:view"
                 - "project:view"
@@ -1285,16 +1330,20 @@ openchoreoApi:
                 - "workflowplane:view"
                 - "clusterworkflowplane:view"
                 - "workflow:view"
+                - "workflowrun:view"
                 - "deploymentpipeline:view"
                 - "observabilityplane:view"
                 - "clusterobservabilityplane:view"
                 - "clusterdataplane:view"
                 - "clustercomponenttype:view"
                 - "clusterresourcetype:view"
+                - "clusterendpointtype:view"
                 - "clusterprojecttype:view"
                 - "clustertrait:view"
                 - "clusterworkflow:view"
                 - "observabilityalertsnotificationchannel:view"
+                - "alerts:view"
+                - "incidents:view"
 
             # FinOps agent role for cost analysis and resource overprovisioning assessment
             - name: finops-agent
@@ -1312,12 +1361,15 @@ openchoreoApi:
               system: true
               actions:
                 - "component:view"
+                - "releaseline:view"
                 - "project:view"
                 - "namespace:view"
                 - "componentrelease:view"
                 - "releasebinding:view"
                 - "resource:view"
                 - "resourcereleasebinding:view"
+                - "endpoint:view"
+                - "endpointreleasebinding:view"
                 - "workflowrun:view"
                 - "environment:view"
                 - "workload:view"
@@ -1345,9 +1397,11 @@ openchoreoApi:
               system: true
               actions:
                 - "component:view"
+                - "resource:view"
                 - "project:view"
                 - "namespace:view"
                 - "environment:view"
+                - "releaseline:view"
 
             # Admin role with full permissions to all resources
             - name: admin
@@ -1363,6 +1417,7 @@ openchoreoApi:
                 - "clusterobservabilityplane:view"
                 - "clustercomponenttype:view"
                 - "clusterresourcetype:view"
+                - "clusterendpointtype:view"
                 - "clusterprojecttype:view"
                 - "clustertrait:view"
                 - "clusterworkflow:view"
@@ -1380,6 +1435,7 @@ openchoreoApi:
                 - "observabilityplane:view"
                 - "componenttype:view"
                 - "resourcetype:view"
+                - "endpointtype:view"
                 - "projecttype:view"
                 - "trait:view"
                 - "workflow:view"
@@ -1395,6 +1451,7 @@ openchoreoApi:
                 - "clusterobservabilityplane:view"
                 - "clustercomponenttype:view"
                 - "clusterresourcetype:view"
+                - "clusterendpointtype:view"
                 - "clusterprojecttype:view"
                 - "clustertrait:view"
                 - "clusterworkflow:view"
@@ -1406,6 +1463,7 @@ openchoreoApi:
                 - "observabilityplane:view"
                 - "componenttype:view"
                 - "resourcetype:view"
+                - "endpointtype:view"
                 - "projecttype:view"
                 - "trait:view"
                 - "workflow:view"
@@ -1416,6 +1474,10 @@ openchoreoApi:
                 - "component:delete"
                 - "component:exec"
                 - "component:connect"
+                - "releaseline:view"
+                - "releaseline:create"
+                - "releaseline:update"
+                - "releaseline:delete"
                 - "componentrelease:view"
                 - "componentrelease:create"
                 - "releasebinding:view"
@@ -1435,6 +1497,15 @@ openchoreoApi:
                 - "resourcereleasebinding:create"
                 - "resourcereleasebinding:update"
                 - "resourcereleasebinding:delete"
+                - "endpoint:view"
+                - "endpoint:create"
+                - "endpoint:update"
+                - "endpoint:delete"
+                - "endpointrelease:view"
+                - "endpointreleasebinding:view"
+                - "endpointreleasebinding:create"
+                - "endpointreleasebinding:update"
+                - "endpointreleasebinding:delete"
                 - "projectreleasebinding:view"
                 - "projectreleasebinding:create"
                 - "projectreleasebinding:update"
@@ -1471,6 +1542,7 @@ openchoreoApi:
                 - "clusterobservabilityplane:view"
                 - "clustercomponenttype:view"
                 - "clusterresourcetype:view"
+                - "clusterendpointtype:view"
                 - "clusterprojecttype:view"
                 - "clustertrait:view"
                 - "clusterworkflow:view"
@@ -1482,11 +1554,13 @@ openchoreoApi:
                 - "observabilityplane:view"
                 - "componenttype:view"
                 - "resourcetype:view"
+                - "endpointtype:view"
                 - "projecttype:view"
                 - "trait:view"
                 - "workflow:view"
                 - "project:view"
                 - "component:view"
+                - "releaseline:view"
                 - "componentrelease:view"
                 - "componentrelease:create"
                 - "releasebinding:view"
@@ -1497,6 +1571,10 @@ openchoreoApi:
                 - "projectrelease:view"
                 - "resourcereleasebinding:view"
                 - "resourcereleasebinding:update"
+                - "endpoint:view"
+                - "endpointrelease:view"
+                - "endpointreleasebinding:view"
+                - "endpointreleasebinding:update"
                 - "projectreleasebinding:view"
                 - "workflowrun:view"
                 - "workflowrun:create"
@@ -1537,6 +1615,10 @@ openchoreoApi:
                 - "component:delete"
                 - "component:exec"
                 - "component:connect"
+                - "releaseline:view"
+                - "releaseline:create"
+                - "releaseline:update"
+                - "releaseline:delete"
                 - "componentrelease:view"
                 - "componentrelease:create"
                 - "releasebinding:view"
@@ -1559,6 +1641,16 @@ openchoreoApi:
                 - "resourcereleasebinding:create"
                 - "resourcereleasebinding:update"
                 - "resourcereleasebinding:delete"
+                - "endpoint:view"
+                - "endpoint:create"
+                - "endpoint:update"
+                - "endpoint:delete"
+                - "endpointrelease:view"
+                - "endpointrelease:delete"
+                - "endpointreleasebinding:view"
+                - "endpointreleasebinding:create"
+                - "endpointreleasebinding:update"
+                - "endpointreleasebinding:delete"
                 - "projectreleasebinding:view"
                 - "projectreleasebinding:create"
                 - "projectreleasebinding:update"
@@ -1587,6 +1679,10 @@ openchoreoApi:
                 - "resourcetype:create"
                 - "resourcetype:update"
                 - "resourcetype:delete"
+                - "endpointtype:view"
+                - "endpointtype:create"
+                - "endpointtype:update"
+                - "endpointtype:delete"
                 - "projecttype:view"
                 - "projecttype:create"
                 - "projecttype:update"
@@ -1624,6 +1720,7 @@ openchoreoApi:
                 - "events:view"
                 - "metrics:view"
                 - "traces:view"
+                - "traces:rawquery"
                 - "alerts:view"
                 - "incidents:view"
                 - "rcareport:view"
@@ -1632,6 +1729,8 @@ openchoreoApi:
                 - "finopsreport:update"
                 - "finops:view"
                 - "deliveryinsights:view"
+                - "scorecards:view"
+                - "scorecards:manage"
                 - "portal-assistant:invoke"
                 - "observabilityalertsnotificationchannel:view"
                 - "observabilityalertsnotificationchannel:create"
@@ -1657,6 +1756,10 @@ openchoreoApi:
                 - "clusterresourcetype:create"
                 - "clusterresourcetype:update"
                 - "clusterresourcetype:delete"
+                - "clusterendpointtype:view"
+                - "clusterendpointtype:create"
+                - "clusterendpointtype:update"
+                - "clusterendpointtype:delete"
                 - "clusterprojecttype:view"
                 - "clusterprojecttype:create"
                 - "clusterprojecttype:update"
@@ -1876,10 +1979,10 @@ openchoreoApi:
       enabled: true
       # @schema
       # type: array
-      # description: "List of enabled MCP toolsets. Each toolset exposes a group of related operations. Allowed toolsets: namespace, project, component, deployment, build, pe, resource"
+      # description: "List of enabled MCP toolsets. Each toolset exposes a group of related operations. Allowed toolsets: namespace, project, component, deployment, build, pe, resource, endpoint"
       # items:
       #   type: string
-      # default: ["namespace", "project", "component", "deployment", "build", "pe", "resource"]
+      # default: ["namespace", "project", "component", "deployment", "build", "pe", "resource", "endpoint"]
       # @schema
       toolsets:
         - "namespace"
@@ -1889,6 +1992,7 @@ openchoreoApi:
         - "build"
         - "pe"
         - "resource"
+        - "endpoint"
     # @schema
     # type: object
     # description: Audit logging configuration
@@ -1943,9 +2047,19 @@ openchoreoApi:
       # items:
       #   type: object
       #   additionalProperties: true
-      # default: []
+      # default: [{"match":{"operations":["GetReleaseBindingK8sResourceLogs","GetWorkflowRunLogs"]},"set":{"publish":false}}]
       # @schema
-      policies: []
+      # Secret reads are published. Live pod and workflow log reads are
+      # defined but unpublished: occ and the portal poll them while following
+      # logs, and each record carries what was asked for and how many lines
+      # came back. Drop an operation from this entry to record its reads.
+      policies:
+        - match:
+            operations:
+              - "GetReleaseBindingK8sResourceLogs"
+              - "GetWorkflowRunLogs"
+          set:
+            publish: false
       # @schema
       # type: object
       # description: Audit actor settings
@@ -2795,7 +2909,7 @@ backstage:
 
   # @schema
   # type: string
-  # description: "Name of a Secret containing backstage credentials. Required keys: backend-secret, client-secret, jenkins-api-key. Optional keys: github-actions-token (required when externalCI.githubActions.enabled=true), service-client-secret (if backstage.auth.serviceClientSecretKey is set to a different key). When database.type=postgresql, also requires: postgres-host, postgres-port, postgres-user, postgres-password, postgres-db."
+  # description: "Name of a Secret containing backstage credentials. Required keys: backend-secret, client-secret, jenkins-api-key. Optional keys: the GitHub token, needed for authenticated GitHub access but not for the pod to start, read from integrations.github.tokenSecretKey (default github-token) when integrations.github.enabled=true, else from github-actions-token when externalCI.githubActions.enabled=true; service-client-secret (if backstage.auth.serviceClientSecretKey is set to a different key). When database.type=postgresql, also requires: postgres-host, postgres-port, postgres-user, postgres-password, postgres-db."
   # default: ""
   # @schema
   secretName: ""
@@ -2894,6 +3008,121 @@ backstage:
       # default: 256Mi
       # @schema
       memory: 256Mi
+
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # description: Startup probe for the Backstage container. Backstage can take minutes to load its plugins on a slow or busy machine; until this probe succeeds, the liveness and readiness probes are not run, so a slow start is not killed as a hung container. It probes /.backstage/health/v1/readiness, which succeeds only once every plugin has started, and gives Backstage up to periodSeconds x failureThreshold to start.
+  # @schema
+  startupProbe:
+    # @schema
+    # type: boolean
+    # description: Enable the startup probe
+    # default: true
+    # @schema
+    enabled: true
+    # @schema
+    # type: integer
+    # description: How often the startup probe is run, in seconds
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 10
+    # @schema
+    periodSeconds: 10
+    # @schema
+    # type: integer
+    # description: Timeout of each startup probe check, in seconds
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 10
+    # @schema
+    timeoutSeconds: 10
+    # @schema
+    # type: integer
+    # description: Consecutive failures before the container is restarted. With the defaults, Backstage has up to 5 minutes to start.
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 30
+    # @schema
+    failureThreshold: 30
+
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # description: Liveness probe for the Backstage container on /.backstage/health/v1/liveness, which succeeds while the backend responds. The defaults are the values the probe has always used. The endpoint is served by the same event loop that runs catalog processing and scaffolder tasks, so on a busy node you may want a longer timeoutSeconds or a higher failureThreshold before a working container is restarted. Set to null to leave the probe out.
+  # @schema
+  livenessProbe:
+    # @schema
+    # type: integer
+    # description: Seconds after the container starts (and after the startup probe succeeds, when enabled) before the liveness probe is first run
+    # minimum: 0
+    # maximum: 2147483647
+    # default: 30
+    # @schema
+    initialDelaySeconds: 30
+    # @schema
+    # type: integer
+    # description: How often the liveness probe is run, in seconds
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 10
+    # @schema
+    periodSeconds: 10
+    # @schema
+    # type: integer
+    # description: Timeout of each liveness probe check, in seconds
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 1
+    # @schema
+    timeoutSeconds: 1
+    # @schema
+    # type: integer
+    # description: Consecutive failures before the container is restarted
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 3
+    # @schema
+    failureThreshold: 3
+
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # description: Readiness probe for the Backstage container on /.backstage/health/v1/readiness, which fails until every plugin has started and again once shutdown begins. The defaults are the values the probe has always used. Set to null to leave the probe out.
+  # @schema
+  readinessProbe:
+    # @schema
+    # type: integer
+    # description: Seconds after the container starts (and after the startup probe succeeds, when enabled) before the readiness probe is first run
+    # minimum: 0
+    # maximum: 2147483647
+    # default: 10
+    # @schema
+    initialDelaySeconds: 10
+    # @schema
+    # type: integer
+    # description: How often the readiness probe is run, in seconds
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 5
+    # @schema
+    periodSeconds: 5
+    # @schema
+    # type: integer
+    # description: Timeout of each readiness probe check, in seconds
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 1
+    # @schema
+    timeoutSeconds: 1
+    # @schema
+    # type: integer
+    # description: Consecutive failures before the pod is removed from Service endpoints
+    # minimum: 1
+    # maximum: 2147483647
+    # default: 3
+    # @schema
+    failureThreshold: 3
 
   # @schema
   # type: object
@@ -2998,10 +3227,10 @@ backstage:
     deliveryInsights:
       # @schema
       # type: boolean
-      # description: Show the Delivery Insights page in the portal navigation. Feature preview - off by default, and separate from the Observer flag that collects the data (observer.featurePreview.deliveryInsights.enabled on the observability plane). Both are needed for the page to show anything. Maps to OPENCHOREO_FEATURES_DELIVERY_INSIGHTS_ENABLED in the Backstage container.
-      # default: false
+      # description: Show the Delivery Insights page in the portal navigation. Feature preview - on by default, and separate from the Observer flag that collects the data (observer.featurePreview.deliveryInsights.enabled on the observability plane). Both are needed for the page to show anything. Maps to OPENCHOREO_FEATURES_DELIVERY_INSIGHTS_ENABLED in the Backstage container.
+      # default: true
       # @schema
-      enabled: false
+      enabled: true
     # @schema
     # type: object
     # description: Cost Insights portal feature
@@ -3013,6 +3242,17 @@ backstage:
       # default: false
       # @schema
       enabled: false
+    # @schema
+    # type: object
+    # description: Scorecards portal feature
+    # @schema
+    scorecards:
+      # @schema
+      # type: boolean
+      # description: Show Scorecards (Tech Insights checks) in the portal. Maps to OPENCHOREO_FEATURES_SCORECARDS_ENABLED in the Backstage container. Checks authored in the portal are stored in the Backstage database, which is SQLite on an emptyDir by default, so they are lost when the pod restarts. Set backstage.database.type to postgresql or enable backstage.database.sqlite.persistence to keep them.
+      # default: true
+      # @schema
+      enabled: true
     # @schema
     # type: object
     # description: Authentication feature flags
@@ -3067,6 +3307,41 @@ backstage:
 
   # @schema
   # type: object
+  # description: Source control integrations the portal reads through, independent of any CI integration
+  # @schema
+  integrations:
+    # @schema
+    # type: object
+    # description: GitHub integration the Scorecards GitHub fact collector reads repositories through. Without it the collector still reads public github.com repositories, unauthenticated at 60 requests an hour, and checks on GitHub facts show no result for repositories it can't read. When enabled, it replaces the host, API base URL and token set under externalCI.githubActions, which also reads through it.
+    # @schema
+    github:
+      # @schema
+      # type: boolean
+      # description: Configure the GitHub integration from this block
+      # default: false
+      # @schema
+      enabled: false
+      # @schema
+      # type: string
+      # description: GitHub host. Use `github.com` for public GitHub or the hostname of your GitHub Enterprise Server (e.g., `ghe.example.com`).
+      # default: "github.com"
+      # @schema
+      host: "github.com"
+      # @schema
+      # type: string
+      # description: GitHub API base URL. Leave empty for public GitHub (Backstage will derive `https://api.github.com` from the host). For GitHub Enterprise Server, set to `https://<host>/api/v3`.
+      # default: ""
+      # @schema
+      apiBaseUrl: ""
+      # @schema
+      # type: string
+      # description: Key within backstage.secretName that holds the GitHub personal access token. Set it to `github-actions-token` to reuse the token already provided for externalCI.githubActions.
+      # default: "github-token"
+      # @schema
+      tokenSecretKey: "github-token"
+
+  # @schema
+  # type: object
   # description: External CI platform integrations (Jenkins, GitHub Actions). GitLab support coming soon.
   # @schema
   externalCI:
@@ -3095,7 +3370,7 @@ backstage:
       username: "jenkins-user"
     # @schema
     # type: object
-    # description: GitHub Actions CI integration configuration. Requires Components to carry the `github.com/project-slug` annotation. The API token must be provided via the Secret referenced by `backstage.secretName` under key `github-actions-token` (a GitHub PAT or GitHub App installation token).
+    # description: GitHub Actions CI integration configuration. Requires Components to carry the `github.com/project-slug` annotation. The API token must be provided via the Secret referenced by `backstage.secretName` under key `github-actions-token` (a GitHub PAT or GitHub App installation token). When backstage.integrations.github is enabled, its host, API base URL and token are used instead.
     # @schema
     githubActions:
       # @schema
@@ -3818,6 +4093,13 @@ clusterGateway:
   drainWindow: 10s
 
   # @schema
+  # type: string
+  # description: How long the gateway waits for its plane CR cache to load before it exits and is restarted. While it waits it is not ready and refuses agent connections. The default, 0s, waits without limit.
+  # default: 0s
+  # @schema
+  planeCacheSyncTimeout: 0s
+
+  # @schema
   # type: object
   # additionalProperties: false
   # description: Readiness probe timing. /ready reports 503 while draining and until the mesh registry has converged, so the probe needs to react quickly in both directions - a slow probe keeps a draining pod in Service endpoints and admits a fresh pod before it can route.
@@ -4320,6 +4602,19 @@ gateway:
     # @schema
     certificateRefs: []
 
+    # @schema
+    # type: object
+    # description: |
+    #   TLS options for the HTTPS listener, rendered into its Gateway API tls.options. When gatewayClassName is kgateway,
+    #   the chart adds kgateway.dev/ecdh-curves: "X25519MLKEM768,X25519,P-256" unless it is set here, which enables
+    #   hybrid post-quantum key exchange and falls back to X25519 for clients that don't offer it.
+    #   Set a key to an empty string to remove it. kgateway.dev/min-tls-version: "1.3" is an opt-in that rejects TLS 1.2 clients.
+    # additionalProperties:
+    #   type: string
+    # default: {}
+    # @schema
+    options: {}
+
 # @schema
 # type: object
 # description: Event-forwarder configuration — watches OpenChoreo Kubernetes resources via informers and forwards change-notification webhooks to subscribers (typically Backstage's events plugin) for near-real-time catalog updates.
@@ -4472,6 +4767,7 @@ portalAssistant:
   replicas: 1
 
   llm:
+    # Secret holding PORTAL_ASSISTANT_LLM_API_KEY. Not needed when auth is azure.
     secretName: ""
     modelName: ""
     # Optional OpenAI-compatible base URL. Set to route LLM calls through the
@@ -4479,11 +4775,52 @@ portalAssistant:
     # instead of the provider directly; the provider key is then managed at the
     # gateway and the secret's PORTAL_ASSISTANT_LLM_API_KEY may be a placeholder.
     baseUrl: ""
+    # @schema
+    # description: How the Portal Assistant authenticates to the LLM endpoint. api_key sends PORTAL_ASSISTANT_LLM_API_KEY from secretName. azure sends a Microsoft Entra ID token from DefaultAzureCredential instead, for an Azure OpenAI or Azure AI Foundry endpoint set in baseUrl (e.g., https://<resource>.openai.azure.com/openai/v1/), and secretName is optional. On AKS, use workload identity - the azure.workload.identity/client-id annotation in serviceAccount.annotations and the azure.workload.identity/use label in podLabels. Set modelName to the deployment name, and name the deployment after its model (e.g., gpt-5-mini). The Portal Assistant needs a model name LangChain recognizes, so other deployment names fail, even when prefixed as openai:<deployment>.
+    # enum: [api_key, azure]
+    # default: api_key
+    # @schema
+    auth: api_key
+    # @schema
+    # type: string
+    # description: Microsoft Entra ID scope of the LLM token when auth is azure. Empty uses https://cognitiveservices.azure.com/.default, the scope of Azure OpenAI and Azure AI Foundry.
+    # default: ""
+    # @schema
+    tokenScope: ""
+
+  # @schema
+  # type: object
+  # description: Service account configuration for the Portal Assistant
+  # @schema
+  serviceAccount:
+    # @schema
+    # type: object
+    # description: Annotations to add to the Portal Assistant service account, for example azure.workload.identity/client-id or eks.amazonaws.com/role-arn
+    # additionalProperties:
+    #   type: string
+    # default: {}
+    # @schema
+    annotations: {}
+
+  # @schema
+  # type: object
+  # description: Labels to add to Portal Assistant pods, for example azure.workload.identity/use to opt the pod into Azure Workload Identity token projection
+  # additionalProperties:
+  #   type: string
+  # default: {}
+  # @schema
+  podLabels: {}
 
   config:
     openchoreoApiUrl: "http://openchoreo-api.openchoreo-control-plane.svc.cluster.local:8080"
     observerApiUrl: "http://observer.openchoreo.localhost:11080"
     rcaAgentApiUrl: ""
+    # @schema
+    # type: string
+    # description: Backstage's MCP endpoint for the check authoring tools (BACKSTAGE_MCP_URL). Empty uses the in-cluster Backstage Service when backstage.enabled and backstage.features.scorecards.enabled are true; otherwise check authoring has no tools.
+    # default: ""
+    # @schema
+    backstageMcpUrl: ""
     maxConcurrentChats: 20
     authzTimeoutSeconds: 30
     logLevel: "INFO"

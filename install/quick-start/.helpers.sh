@@ -41,6 +41,15 @@ OPENCHOREO_VERSION="${OPENCHOREO_VERSION:-latest}"
 DEV_MODE="${DEV_MODE:-false}"
 DEV_HELM_CHARTS_DIR="/helm"
 
+# Control-plane values the portal-less path turns off. install_control_plane
+# passes these to helm, and preload_images renders the chart with the same
+# values so a --without-portal run does not pull images for a portal it will
+# never install. Kept in one place so the two cannot drift.
+PORTAL_DISABLED_VALUES=(
+    "backstage.enabled=false"
+    "eventForwarder.enabled=false"
+)
+
 # Logging functions
 log_info() {
     echo -e "${BLUE}[INFO]${RESET} $1"
@@ -612,15 +621,23 @@ install_kgateway() {
 install_thunder() {
     log_info "Installing ThunderID ($THUNDER_VERSION)..."
 
-    local thunder_values="$SCRIPT_DIR/../k3d/common/values-thunder.yaml"
-    if [[ ! -f "$thunder_values" ]]; then
+    local thunder_dir="$SCRIPT_DIR/../k3d/common"
+    if [[ ! -f "$thunder_dir/values-thunder.yaml" ]]; then
         # Inside container
-        thunder_values="/home/openchoreo/install/k3d/common/values-thunder.yaml"
+        thunder_dir="/home/openchoreo/install/k3d/common"
+    fi
+
+    # The portal's ThunderID application is a separate values file, layered only
+    # when the portal is installed: the base seeds the shared users, groups and
+    # the CLI/MCP clients, which a portal-less install still needs.
+    local thunder_values=("--values" "$thunder_dir/values-thunder.yaml")
+    if [[ "${ENABLE_PORTAL:-true}" == "true" ]]; then
+        thunder_values+=("--values" "$thunder_dir/values-thunder-portal.yaml")
     fi
 
     install_helm_chart "thunder" "oci://ghcr.io/thunder-id/helm-charts/thunderid" "$THUNDER_NS" "true" "false" "true" "600" \
         "--version" "$THUNDER_VERSION" \
-        "--values" "$thunder_values"
+        "${thunder_values[@]}"
 
     log_success "ThunderID installed"
 }
@@ -703,7 +720,7 @@ install_openbao() {
     log_info "Installing OpenBao..."
 
     # values-openbao.yaml runs OpenBao in dev mode and, via its postStart hook,
-    # configures Kubernetes auth + reader/writer policies and seeds the platform
+    # configures Kubernetes auth for the ClusterSecretStore and seeds the platform
     # secrets that the ExternalSecrets sync into each plane. Shared with the k3d
     # installer (install/k3d/k3d-install.sh).
     local openbao_values="$SCRIPT_DIR/../k3d/common/values-openbao.yaml"
@@ -872,6 +889,8 @@ spec:
       value: |
 $(echo "$agent_ca" | sed 's/^/        /')
   observerURL: http://observer.openchoreo.localhost:11080
+  secretStoreRef:
+    name: default
 OPEOF
 
     log_success "ClusterObservabilityPlane resource created"
@@ -938,13 +957,23 @@ install_control_plane() {
             "--set" "openchoreoApi.config.audit.observabilityPlaneRef.name=default"
         )
     fi
+    local portal_args=()
+    if [[ "${ENABLE_PORTAL:-true}" == "true" ]]; then
+        portal_args=("--set-string" "backstage.image.tag=$BACKSTAGE_VERSION")
+    else
+        # The chart drops the portal's webhook endpoint already; skip the pod too.
+        local cp_portal_value
+        for cp_portal_value in "${PORTAL_DISABLED_VALUES[@]}"; do
+            portal_args+=("--set" "$cp_portal_value")
+        done
+    fi
     # Disable --wait for control plane to avoid deadlock with webhook cert hooks
     # But keep monitoring enabled to track pod status
     install_helm_chart "openchoreo-control-plane" "openchoreo-control-plane" "$CONTROL_PLANE_NS" "true" "false" "true" "1800" \
         "--values" "$SCRIPT_DIR/.values-cp.yaml" \
-        "--set" "controllerManager.image.tag=$OPENCHOREO_VERSION" \
-        "--set" "openchoreoApi.image.tag=$OPENCHOREO_VERSION" \
-        "--set" "backstage.image.tag=$BACKSTAGE_VERSION" \
+        "--set-string" "controllerManager.image.tag=$OPENCHOREO_VERSION" \
+        "--set-string" "openchoreoApi.image.tag=$OPENCHOREO_VERSION" \
+        ${portal_args[@]+"${portal_args[@]}"} \
         ${audit_args[@]+"${audit_args[@]}"}
 
     # Wait for cluster-gateway to be ready (required for agent connections)
@@ -1086,6 +1115,29 @@ spec:
         key: opensearch-password
         property: value
 ---
+# Users of the OpenSearch tracing module, apart from the admin credentials: the read-only user raw trace queries run as
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: opensearch-traces-users
+  namespace: ${namespace}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: default
+  target:
+    name: opensearch-traces-users
+  data:
+    - secretKey: rawQueryUsername
+      remoteRef:
+        key: opensearch-raw-query-username
+        property: value
+    - secretKey: rawQueryPassword
+      remoteRef:
+        key: opensearch-raw-query-password
+        property: value
+---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -1107,7 +1159,7 @@ ESEOF
 
     if ! kubectl wait -n "$namespace" \
         --for=condition=Ready externalsecret/opensearch-admin-credentials \
-        externalsecret/observer-secret --timeout=120s >/dev/null 2>&1; then
+        externalsecret/opensearch-traces-users externalsecret/observer-secret --timeout=120s >/dev/null 2>&1; then
         log_error "observability ExternalSecrets did not sync in $namespace"
         return 1
     fi
@@ -1125,7 +1177,7 @@ install_observability_plane() {
 
     install_helm_chart "openchoreo-observability-plane" "openchoreo-observability-plane" "$OBSERVABILITY_NS" "true" "true" "true" "1800" \
         "--values" "$SCRIPT_DIR/.values-op.yaml" \
-        "--set" "observer.image.tag=$OPENCHOREO_VERSION" \
+        "--set-string" "observer.image.tag=$OPENCHOREO_VERSION" \
         "--set" "observer.audit.enabled=true"
 
     # Install logs and metrics observability modules
@@ -1545,6 +1597,15 @@ preload_images() {
         "--thunder-version" "$THUNDER_VERSION"
         "--thunder-values" "$thunder_values"
     )
+
+    # Render the control plane the way install_control_plane will install it, so
+    # the portal's images are not pulled on a --without-portal run.
+    if [[ "${ENABLE_PORTAL:-true}" != "true" ]]; then
+        local preload_portal_value
+        for preload_portal_value in "${PORTAL_DISABLED_VALUES[@]}"; do
+            preload_args+=("--cp-set" "$preload_portal_value")
+        done
+    fi
 
     # Use local charts when in dev mode
     if [[ "$DEV_MODE" == "true" ]]; then

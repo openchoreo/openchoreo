@@ -40,26 +40,8 @@ func ValidateLogsQueryRequest(req *types.LogsQueryRequest) error {
 		return fmt.Errorf("searchScope is required")
 	}
 
-	// Exactly one of component or workflow must be set
-	if req.SearchScope.Component == nil && req.SearchScope.Workflow == nil {
-		return fmt.Errorf("searchScope must be either a ComponentSearchScope (with namespace, and optionally project/component/environment) or WorkflowSearchScope (with namespace, and optionally workflowRunName)")
-	}
-	if req.SearchScope.Component != nil && req.SearchScope.Workflow != nil {
-		return fmt.Errorf("searchScope cannot be both ComponentSearchScope and WorkflowSearchScope")
-	}
-
-	// Validate component scope if present
-	if req.SearchScope.Component != nil {
-		if err := validateComponentScope(req.SearchScope.Component); err != nil {
-			return err
-		}
-	}
-
-	// Validate workflow scope if present
-	if req.SearchScope.Workflow != nil {
-		if err := validateWorkflowScope(req.SearchScope.Workflow); err != nil {
-			return err
-		}
+	if err := validateSearchScope(req.SearchScope); err != nil {
+		return err
 	}
 
 	// Validate time range
@@ -96,26 +78,8 @@ func ValidateEventsQueryRequest(req *types.EventsQueryRequest) error {
 		return fmt.Errorf("searchScope is required")
 	}
 
-	// Exactly one of component or workflow must be set
-	if req.SearchScope.Component == nil && req.SearchScope.Workflow == nil {
-		return fmt.Errorf("searchScope must be either a ComponentSearchScope (with namespace, and optionally project/component/environment) or WorkflowSearchScope (with namespace, and optionally workflowRunName)")
-	}
-	if req.SearchScope.Component != nil && req.SearchScope.Workflow != nil {
-		return fmt.Errorf("searchScope cannot be both ComponentSearchScope and WorkflowSearchScope")
-	}
-
-	// Validate component scope if present
-	if req.SearchScope.Component != nil {
-		if err := validateComponentScope(req.SearchScope.Component); err != nil {
-			return err
-		}
-	}
-
-	// Validate workflow scope if present
-	if req.SearchScope.Workflow != nil {
-		if err := validateWorkflowScope(req.SearchScope.Workflow); err != nil {
-			return err
-		}
+	if err := validateSearchScope(req.SearchScope); err != nil {
+		return err
 	}
 
 	// Validate time range
@@ -136,6 +100,51 @@ func ValidateEventsQueryRequest(req *types.EventsQueryRequest) error {
 	return nil
 }
 
+// validateSearchScope requires exactly one of the component, resource and workflow scopes,
+// and validates the one that is set.
+func validateSearchScope(scope *types.SearchScope) error {
+	set := 0
+	for _, isSet := range []bool{scope.Component != nil, scope.Resource != nil, scope.Workflow != nil} {
+		if isSet {
+			set++
+		}
+	}
+	if set == 0 {
+		return fmt.Errorf("searchScope must be a ComponentSearchScope (with namespace, and optionally project/component/environment), a ResourceSearchScope (with namespace, project, resource and environment) or a WorkflowSearchScope (with namespace, and optionally workflowRunName)")
+	}
+	if set > 1 {
+		return fmt.Errorf("searchScope must be only one of ComponentSearchScope, ResourceSearchScope and WorkflowSearchScope")
+	}
+
+	switch {
+	case scope.Component != nil:
+		return validateComponentScope(scope.Component)
+	case scope.Resource != nil:
+		return validateResourceScope(scope.Resource)
+	default:
+		return validateWorkflowScope(scope.Workflow)
+	}
+}
+
+// validateResourceScope validates the ResourceSearchScope, which requires every field.
+func validateResourceScope(scope *types.ResourceSearchScope) error {
+	scope.Namespace = strings.TrimSpace(scope.Namespace)
+	scope.Project = strings.TrimSpace(scope.Project)
+	scope.Resource = strings.TrimSpace(scope.Resource)
+	scope.Environment = strings.TrimSpace(scope.Environment)
+	for _, field := range []struct{ name, value string }{
+		{"namespace", scope.Namespace},
+		{"project", scope.Project},
+		{"resource", scope.Resource},
+		{"environment", scope.Environment},
+	} {
+		if field.value == "" {
+			return fmt.Errorf("searchScope.%s is required", field.name)
+		}
+	}
+	return nil
+}
+
 // validateComponentScope validates the ComponentSearchScope
 // Per OpenAPI spec, only namespace is required
 func validateComponentScope(scope *types.ComponentSearchScope) error {
@@ -144,6 +153,7 @@ func validateComponentScope(scope *types.ComponentSearchScope) error {
 	scope.Project = strings.TrimSpace(scope.Project)
 	scope.Component = strings.TrimSpace(scope.Component)
 	scope.Environment = strings.TrimSpace(scope.Environment)
+	scope.ReleaseLine = strings.TrimSpace(scope.ReleaseLine)
 	if scope.Namespace == "" {
 		return fmt.Errorf("searchScope.namespace is required")
 	}
@@ -151,6 +161,37 @@ func validateComponentScope(scope *types.ComponentSearchScope) error {
 	// but if component is provided, project is required
 	if scope.Project == "" && scope.Component != "" {
 		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
+	}
+	return validateReleaseLineScope(scope.Component, scope.Environment, scope.ReleaseLine, scope.AllReleaseLines)
+}
+
+// validateReleaseLineScope requires a component and an environment alongside a release line.
+func validateReleaseLineScope(component, environment, releaseLine string, allReleaseLines bool) error {
+	if err := validateAllReleaseLines(releaseLine, allReleaseLines); err != nil {
+		return err
+	}
+	if strings.TrimSpace(releaseLine) != "" && (strings.TrimSpace(component) == "" || strings.TrimSpace(environment) == "") {
+		return fmt.Errorf("searchScope.component and searchScope.environment are required when searchScope.releaseLine is provided")
+	}
+	return nil
+}
+
+// validateReleaseLineComponentScope validates a release line on a query that spans environments,
+// which needs only the component the line belongs to.
+func validateReleaseLineComponentScope(component, releaseLine string, allReleaseLines bool) error {
+	if err := validateAllReleaseLines(releaseLine, allReleaseLines); err != nil {
+		return err
+	}
+	if strings.TrimSpace(releaseLine) != "" && strings.TrimSpace(component) == "" {
+		return fmt.Errorf("searchScope.component is required when searchScope.releaseLine is provided")
+	}
+	return nil
+}
+
+// validateAllReleaseLines rejects allReleaseLines alongside a release line.
+func validateAllReleaseLines(releaseLine string, allReleaseLines bool) error {
+	if allReleaseLines && strings.TrimSpace(releaseLine) != "" {
+		return fmt.Errorf("set searchScope.releaseLine or searchScope.allReleaseLines, not both")
 	}
 	return nil
 }
@@ -342,28 +383,30 @@ var auditLogsTimelineInterval = regexp.MustCompile(auditLogsTimelineIntervalPatt
 // There is deliberately no companion length limit: an over-long value matches
 // no record, which is an answer rather than an error.
 var auditLogsFilterMaxItems = map[string]int{
-	"actor.id":             20,
-	"actor.type":           4,
-	"actor.issuer":         20,
-	"actor.session_id":     20,
-	"actor.entitlements":   20,
-	"resource.type":        20,
-	"resource.namespace":   20,
-	"resource.environment": 20,
-	"resource.project":     20,
-	"resource.component":   20,
-	"resource.resource":    20,
-	"resource.name":        20,
-	"action":               20,
-	"category":             3,
-	"result":               3,
-	"surface":              2,
-	"producer":             20,
-	"operation_id":         20,
-	"request_id":           20,
-	"event_id":             20,
-	"source_ip":            20,
-	"user_agent":           20,
+	"actor.id":              20,
+	"actor.type":            4,
+	"actor.issuer":          20,
+	"actor.session_id":      20,
+	"actor.entitlements":    20,
+	"resource.type":         20,
+	"resource.namespace":    20,
+	"resource.environment":  20,
+	"resource.project":      20,
+	"resource.component":    20,
+	"resource.release_line": 20,
+	"resource.resource":     20,
+	"resource.name":         20,
+	"returned.items.name":   20,
+	"action":                20,
+	"category":              3,
+	"result":                3,
+	"surface":               2,
+	"producer":              20,
+	"operation_id":          20,
+	"request_id":            20,
+	"event_id":              20,
+	"source_ip":             20,
+	"user_agent":            20,
 }
 
 // auditLogsFilterPaths are the filters QueryAuditLogFilterValues can list
@@ -372,26 +415,27 @@ var auditLogsFilterMaxItems = map[string]int{
 // event_id and request_id are absent deliberately: both are near-unique per
 // record, so a list of them is not something a client picks from.
 var auditLogsFilterPaths = map[string]bool{
-	"actor.id":             true,
-	"actor.type":           true,
-	"actor.issuer":         true,
-	"actor.session_id":     true,
-	"actor.entitlements":   true,
-	"resource.type":        true,
-	"resource.namespace":   true,
-	"resource.environment": true,
-	"resource.project":     true,
-	"resource.component":   true,
-	"resource.resource":    true,
-	"resource.name":        true,
-	"action":               true,
-	"category":             true,
-	"result":               true,
-	"producer":             true,
-	"surface":              true,
-	"operation_id":         true,
-	"source_ip":            true,
-	"user_agent":           true,
+	"actor.id":              true,
+	"actor.type":            true,
+	"actor.issuer":          true,
+	"actor.session_id":      true,
+	"actor.entitlements":    true,
+	"resource.type":         true,
+	"resource.namespace":    true,
+	"resource.environment":  true,
+	"resource.project":      true,
+	"resource.component":    true,
+	"resource.release_line": true,
+	"resource.resource":     true,
+	"resource.name":         true,
+	"action":                true,
+	"category":              true,
+	"result":                true,
+	"producer":              true,
+	"surface":               true,
+	"operation_id":          true,
+	"source_ip":             true,
+	"user_agent":            true,
 }
 
 var (
@@ -445,8 +489,10 @@ func ValidateAuditLogsQueryRequest(req *types.AuditLogsQueryRequest) error {
 		{"resource.environment", req.Resource.Environments},
 		{"resource.project", req.Resource.Projects},
 		{"resource.component", req.Resource.Components},
+		{"resource.release_line", req.Resource.ReleaseLines},
 		{"resource.resource", req.Resource.Resources},
 		{"resource.name", req.Resource.Names},
+		{"returned.items.name", req.Returned.Items.Names},
 		{"action", req.Actions},
 		{"category", req.Categories},
 		{"result", req.Results},
@@ -590,11 +636,23 @@ func ValidateMetricsQueryRequest(req *types.MetricsQueryRequest) error {
 	}
 
 	// Validate searchScope (required for metrics)
-	if req.SearchScope.Namespace == "" {
-		return fmt.Errorf("searchScope.namespace is required")
-	}
-	if req.SearchScope.Component != "" && req.SearchScope.Project == "" {
-		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
+	if req.ResourceScope != nil {
+		if req.Metric != types.MetricTypeResource {
+			return fmt.Errorf("a resource searchScope supports only metric %s", types.MetricTypeResource)
+		}
+		if err := validateResourceScope(req.ResourceScope); err != nil {
+			return err
+		}
+	} else {
+		if req.SearchScope.Namespace == "" {
+			return fmt.Errorf("searchScope.namespace is required")
+		}
+		if req.SearchScope.Component != "" && req.SearchScope.Project == "" {
+			return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
+		}
+		if err := validateReleaseLineScope(req.SearchScope.Component, req.SearchScope.Environment, req.SearchScope.ReleaseLine, req.SearchScope.AllReleaseLines); err != nil {
+			return err
+		}
 	}
 
 	// Validate step format if provided
@@ -629,6 +687,9 @@ func ValidateRuntimeTopologyRequest(req *types.RuntimeTopologyRequest) error {
 	}
 	if strings.TrimSpace(scope.Environment) == "" {
 		return fmt.Errorf("searchScope.environment is required")
+	}
+	if strings.TrimSpace(scope.ReleaseLine) != "" {
+		return fmt.Errorf("searchScope.releaseLine is not supported for runtime topology")
 	}
 
 	if err := ValidateTimeRange(req.StartTime, req.EndTime); err != nil {
@@ -665,6 +726,9 @@ func validateAlertRuleRequest(req internalgen.AlertRuleRequest) error {
 	// Metadata validations
 	if strings.TrimSpace(req.Metadata.Name) == "" {
 		return fmt.Errorf("metadata.name is required")
+	}
+	if strings.TrimSpace(req.Metadata.Namespace) == "" {
+		return fmt.Errorf("metadata.namespace is required")
 	}
 	if req.Metadata.ComponentUid == (openapi_types.UUID{}) {
 		return fmt.Errorf("metadata.componentUid is required")
@@ -774,6 +838,10 @@ func ValidateTracesQueryRequest(req *gen.TracesQueryRequest) error {
 	if componentVal != "" && projectVal == "" {
 		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
 	}
+	if err := validateReleaseLineScope(componentVal, derefString(req.SearchScope.Environment), derefString(req.SearchScope.ReleaseLine),
+		derefBool(req.SearchScope.AllReleaseLines)); err != nil {
+		return err
+	}
 
 	// Validate and set defaults for limit
 	if req.Limit != nil {
@@ -819,6 +887,10 @@ func ValidateAlertsQueryRequest(req *gen.AlertsQueryRequest) error {
 		(req.SearchScope.Project == nil || strings.TrimSpace(*req.SearchScope.Project) == "") {
 		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
 	}
+	if err := validateReleaseLineComponentScope(derefString(req.SearchScope.Component), derefString(req.SearchScope.ReleaseLine),
+		derefBool(req.SearchScope.AllReleaseLines)); err != nil {
+		return err
+	}
 	if req.Limit != nil {
 		if *req.Limit <= 0 {
 			return fmt.Errorf("limit must be a positive integer greater than zero")
@@ -858,6 +930,10 @@ func ValidateIncidentsQueryRequest(req *gen.IncidentsQueryRequest) error {
 	if req.SearchScope.Component != nil && strings.TrimSpace(*req.SearchScope.Component) != "" &&
 		(req.SearchScope.Project == nil || strings.TrimSpace(*req.SearchScope.Project) == "") {
 		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
+	}
+	if err := validateReleaseLineComponentScope(derefString(req.SearchScope.Component), derefString(req.SearchScope.ReleaseLine),
+		derefBool(req.SearchScope.AllReleaseLines)); err != nil {
+		return err
 	}
 	if req.Limit != nil {
 		if *req.Limit <= 0 {
@@ -917,6 +993,12 @@ func ValidateCostQueryRequest(req *types.CostQueryRequest) error {
 	if strings.TrimSpace(req.Component) != "" && strings.TrimSpace(req.Project) == "" {
 		return fmt.Errorf("component requires project to also be set")
 	}
+	if req.AllReleaseLines && strings.TrimSpace(req.ReleaseLine) != "" {
+		return fmt.Errorf("set releaseLine or allReleaseLines, not both")
+	}
+	if strings.TrimSpace(req.ReleaseLine) != "" && strings.TrimSpace(req.Component) == "" {
+		return fmt.Errorf("releaseLine requires component to also be set")
+	}
 	if req.Granularity != "" && !timeGranularityPattern.MatchString(req.Granularity) {
 		return fmt.Errorf("granularity must match <count><unit> notation (e.g. 1h, 2d, 3w)")
 	}
@@ -939,6 +1021,12 @@ func ValidateRecommendationQueryRequest(req *types.RecommendationQueryRequest) e
 	}
 	if strings.TrimSpace(req.Component) != "" && strings.TrimSpace(req.Project) == "" {
 		return fmt.Errorf("component requires project to also be set")
+	}
+	if req.AllReleaseLines && strings.TrimSpace(req.ReleaseLine) != "" {
+		return fmt.Errorf("set releaseLine or allReleaseLines, not both")
+	}
+	if strings.TrimSpace(req.ReleaseLine) != "" && strings.TrimSpace(req.Component) == "" {
+		return fmt.Errorf("releaseLine requires component to also be set")
 	}
 	return nil
 }
@@ -1076,5 +1164,6 @@ func validateDoraScopeAndWindow(scope *gen.ComponentSearchScope, startTime, endT
 		(scope.Project == nil || strings.TrimSpace(*scope.Project) == "") {
 		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
 	}
-	return nil
+	return validateReleaseLineComponentScope(derefString(scope.Component), derefString(scope.ReleaseLine),
+		derefBool(scope.AllReleaseLines))
 }

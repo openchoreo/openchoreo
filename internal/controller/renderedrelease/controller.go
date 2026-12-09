@@ -5,8 +5,10 @@ package renderedrelease
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -16,7 +18,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -37,6 +42,8 @@ const (
 	deploymentKind  = "Deployment"
 	statefulSetKind = "StatefulSet"
 
+	namespaceKind = "Namespace"
+
 	batchAPIGroup = "batch"
 	cronJobKind   = "CronJob"
 
@@ -44,14 +51,14 @@ const (
 	// Kubernetes sets when a rollout exceeds progressDeadlineSeconds.
 	reasonProgressDeadlineExceeded = "ProgressDeadlineExceeded"
 
-	// ConditionResourcesApplied indicates whether resources were successfully applied to the target plane.
-	// When False, it contains the error message from the failed apply operation.
-	ConditionResourcesApplied = "ResourcesApplied"
-
-	// ReasonApplySucceeded indicates all resources were applied successfully
-	ReasonApplySucceeded = "ApplySucceeded"
-	// ReasonApplyFailed indicates one or more resources failed to apply
-	ReasonApplyFailed = "ApplyFailed"
+	// DefaultStableInterval is the stable requeue interval when neither the release nor
+	// the controller sets one. Every stable release costs one reconcile per interval, so
+	// with many releases on a remote plane it can need more workers than the controller
+	// has; raise --renderedrelease-stable-interval there.
+	DefaultStableInterval = 1 * time.Minute
+	// DefaultProgressingInterval is the progressing requeue interval when neither the
+	// release nor the controller sets one.
+	DefaultProgressingInterval = 10 * time.Second
 )
 
 // Reconciler reconciles a RenderedRelease object
@@ -59,6 +66,14 @@ type Reconciler struct {
 	client.Client
 	PlaneClientProvider kubernetesClient.PlaneClientProvider
 	Scheme              *runtime.Scheme
+
+	// StableInterval is how long a release whose resources are all stable waits before
+	// the next check, when its spec.interval is unset. Zero uses DefaultStableInterval.
+	StableInterval time.Duration
+	// ProgressingInterval is how long a release with transitioning resources waits before
+	// the next check, when its spec.progressingInterval is unset. Zero uses
+	// DefaultProgressingInterval.
+	ProgressingInterval time.Duration
 }
 
 // TODO: Optimize to apply resource only if spec has changed
@@ -131,108 +146,199 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 	}
 
-	// Get desired resources from spec
-	desiredResources, err := r.makeDesiredResources(release)
-	if err != nil {
-		logger.Error(err, "Failed to make desired resources")
-		return ctrl.Result{}, err
-	}
+	// Observed resources are read in both modes. They are read before the apply so that
+	// a failed apply still publishes them.
+	observedEntries := resolveObservedResources(release.Spec.ObservedResources)
+	observed := r.readObservedResources(ctx, planeClient, old, observedEntries)
+	setObservedConditions(release, observedEntries, observed.failures)
 
-	// Ensure namespaces exist before applying resources on the observability plane only.
-	// The data plane's cell namespace is owned by the ProjectReleaseBinding, so the DP
-	// apply path must not regain implicit namespace creation. On the observability plane
-	// nothing else creates the target namespace, so we create it here.
-	if targetPlane == targetPlaneObservabilityPlane {
-		desiredNamespaces := r.makeDesiredNamespaces(release, desiredResources)
-		if err := r.ensureNamespaces(ctx, planeClient, desiredNamespaces); err != nil {
-			logger.Error(err, "Failed to ensure namespaces on observability plane")
+	// The mode only decides what happens to spec.resources. In Observe mode nothing
+	// is desired, so the cleanup below removes whatever this release applied
+	// earlier, and gives back what is or was claimed: that is the rollback when a
+	// binding moves back to observing.
+	var desiredResources []*unstructured.Unstructured
+	if effectiveMode(release) == openchoreov1alpha1.RenderedReleaseModeManage {
+		desiredResources, err = r.makeDesiredResources(release)
+		if err != nil {
+			logger.Error(err, "Failed to make desired resources")
 			return ctrl.Result{}, err
 		}
-	}
 
-	// PHASE 1: Apply desired resources to the target plane
-	// This ensures all resources in the spec are created/updated with proper tracking labels
-	if err := r.applyResources(ctx, planeClient, desiredResources); err != nil {
-		logger.Error(err, "Failed to apply resources to target plane", "targetPlane", targetPlane)
-		// Persist the apply error in Release status so upstream controllers (e.g., ReleaseBinding) can surface it
-		changed := controller.MarkFalseCondition(release, controller.ConditionType(ConditionResourcesApplied),
-			controller.ConditionReason(ReasonApplyFailed),
-			fmt.Sprintf("Failed to apply resources to target plane: %v", err))
-		if changed {
-			if statusErr := r.Status().Update(ctx, release); statusErr != nil {
-				logger.Error(statusErr, "Failed to update Release status with apply error")
+		// Nothing is written, not even a namespace, unless everything may be.
+		resources, err := checkOwnership(ctx, planeClient, release, desiredResources)
+		if err != nil {
+			var refused *refusedError
+			if errors.As(err, &refused) {
+				return r.markApplyRefused(ctx, old, release, observed.statuses, refused)
 			}
+			logger.Error(err, "Failed to check who owns the resources to apply")
+			return r.markApplyFailed(ctx, old, release, observed.statuses, err)
 		}
-		return ctrl.Result{}, err
-	}
 
-	// Mark resources as successfully applied, but leave persisting it to the status
-	// update at the end of this reconcile.
-	// Writing it here would publish a state that contradicts itself: the condition
-	// would report this generation as applied while Status.Resources still holds
-	// the health of the generation being replaced. A consumer that reads the
-	// condition to decide whether the health beside it is current -- which is the
-	// only signal available for that -- would act on the previous revision's
-	// health. The delivery events built on it reported a rollout as succeeded
-	// before its pods existed.
-	//
-	// The apply-failure branch above still persists immediately, because there the
-	// point is to surface the error before returning.
-	controller.MarkTrueCondition(release, controller.ConditionType(ConditionResourcesApplied),
-		controller.ConditionReason(ReasonApplySucceeded), "All resources applied successfully")
+		// Record the kinds before anything is written, so that cleanup finds what this
+		// pass applies even when it fails partway or the release is deleted before its end.
+		if err := r.recordAppliedKinds(ctx, old, release, desiredResources); err != nil {
+			logger.Error(err, "Failed to record the kinds to apply")
+			return ctrl.Result{}, err
+		}
+
+		// Ensure namespaces exist before applying resources on the observability plane only.
+		// The data plane's cell namespace is owned by the ProjectReleaseBinding, so the DP
+		// apply path must not regain implicit namespace creation. On the observability plane
+		// nothing else creates the target namespace, so we create it here.
+		if targetPlane == targetPlaneObservabilityPlane {
+			desiredNamespaces := r.makeDesiredNamespaces(release, desiredResources)
+			created, err := r.ensureNamespaces(ctx, planeClient, desiredNamespaces)
+			if err != nil {
+				logger.Error(err, "Failed to ensure namespaces on observability plane")
+				return ctrl.Result{}, err
+			}
+			markCreatedNamespaces(resources, created)
+		}
+
+		// PHASE 1: Apply desired resources to the target plane
+		// This ensures all resources in the spec are created/updated with proper tracking labels
+		if err := r.applyResources(ctx, planeClient, resources); err != nil {
+			logger.Error(err, "Failed to apply resources to target plane", "targetPlane", targetPlane)
+			return r.markApplyFailed(ctx, old, release, observed.statuses, err)
+		}
+
+		// Mark resources as successfully applied, but leave persisting it to the status
+		// update at the end of this reconcile.
+		// Writing it here would publish a state that contradicts itself: the condition
+		// would report this generation as applied while Status.Resources still holds
+		// the health of the generation being replaced. A consumer that reads the
+		// condition to decide whether the health beside it is current -- which is the
+		// only signal available for that -- would act on the previous revision's
+		// health. The delivery events built on it reported a rollout as succeeded
+		// before its pods existed.
+		//
+		// The apply-failure branch above still persists immediately, because there the
+		// point is to surface the error before returning.
+		controller.MarkTrueCondition(release, controller.ConditionType(ConditionResourcesApplied),
+			controller.ConditionReason(ReasonApplySucceeded), "All resources applied successfully")
+	} else {
+		// Nothing in spec.resources is applied in Observe mode, so the condition is
+		// False, with a reason of its own to tell it from an apply failure. How the
+		// observed resources were read is ObservedResourcesRead's to report. Like the
+		// apply success above, this is persisted with the status at the end, not at
+		// once like an apply failure.
+		controller.MarkFalseCondition(release, controller.ConditionType(ConditionResourcesApplied),
+			controller.ConditionReason(ReasonObserveMode),
+			"Observe mode: spec.resources are not applied, and anything applied earlier is removed, "+
+				"except objects protected by observedResources, which are given back")
+	}
 
 	// PHASE 2: Discover live resources that we manage in the target plane
-	// This queries both current resource types (from spec) and previous resource types (from status)
-	// to ensure we find all resources that might need cleanup, preventing resource leaks
-	gvks := findAllKnownGVKs(desiredResources, release.Status.Resources, targetPlane)
+	// This queries current resource types (from spec), previous ones (from status.resources)
+	// and every kind recorded in status.appliedKinds, to ensure we find all resources that
+	// might need cleanup, preventing resource leaks
+	gvks := cleanupGVKs(release, desiredResources, targetPlane)
 	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		logger.Error(err, "Failed to list live resources from target plane", "targetPlane", targetPlane)
 		return ctrl.Result{}, err
 	}
 
-	// PHASE 3: Find and delete stale resources (cleanup orphaned resources)
+	// PHASE 3: Clean up what is no longer rendered
 	// Stale = live resources that are no longer in the desired spec (e.g., user removed a ConfigMap)
 	// This implements Flux-style inventory cleanup to prevent resource accumulation over time
-	staleResources := r.findStaleResources(liveResources, desiredResources)
-	if err := r.deleteResources(ctx, planeClient, staleResources); err != nil {
-		logger.Error(err, "Failed to delete stale resources")
+	// Stale resources are deleted, except the ones that are or were claimed, which are given
+	// back. The claims' own reads find those of a kind that isn't listed.
+	rendered := renderedSetOf(desiredResources)
+	plan := planCleanup(release, rendered, slices.Concat(liveResources, observed.live))
+	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
+		logger.Error(err, "Failed to clean up stale resources")
 		return ctrl.Result{}, err
 	}
 
 	// Build the resource statuses first so delivery events and the status update
 	// share one health evaluation
 	resourceStatuses := r.buildResourceStatus(ctx, old, desiredResources, liveResources)
+	release.Status.AppliedKinds = keptAppliedKinds(release.Status.AppliedKinds, desiredResources, liveResources)
 
 	// PHASE 4: Update status with applied resources inventory (done last after all operations)
-	// This maintains an inventory of what we applied for future cleanup operations
-	if statusUpdated, err := r.updateStatus(ctx, old, release, resourceStatuses); err != nil || statusUpdated {
-		// Return after updating the status to ensure it is persisted before continuing
+	// This maintains an inventory of what we applied for future cleanup operations.
+	//
+	// A successful write does not end the reconcile. The watch drops the
+	// controller's own status writes (ignoreStatusOnlyUpdates), so the requeue
+	// below is what brings this release back. Re-queuing on the write instead
+	// loops forever when a live object's status changes on its own, such as an
+	// ExternalSecret's refreshTime.
+	if _, err := r.updateStatus(ctx, old, release, resourceStatuses, observed.statuses); err != nil {
 		return ctrl.Result{}, err
 	}
 
-	// Check if resources are transitioning to determine the appropriate requeue interval:
-	// - Transitioning resources: more frequent requeue to reflect changes quickly
-	// - Stable resources: longer requeue interval to avoid excessive load
-	if r.hasTransitioningResources(release.Status.Resources) {
-		requeueAfter := getProgressingRequeueInterval(release)
+	// Pick the next check from the state just observed. Both the delay and the
+	// queue priority are set on every path, so they follow the release's state
+	// rather than whatever priority the request happened to be dequeued with.
+	// Polls run at low priority so that real changes (spec, restart annotation,
+	// deletion), which arrive through the watch at priority 0, never wait behind them.
+	// Observed resources count too; transitioningRequeuePriority weighs them. So does
+	// a failed read, whose entry may still show its last health. One that does not exist
+	// counts only in Observe mode, or when the release renders it: otherwise it may never
+	// exist, such as the old name of an object the release renders under a new one.
+	awaited := observed
+	if effectiveMode(release) == openchoreov1alpha1.RenderedReleaseModeManage {
+		awaited = observed.withoutMissing(rendered)
+	}
+	if r.hasTransitioningResources(release.Status.Resources) || r.hasTransitioningResources(awaited.statuses) ||
+		len(awaited.failures) > 0 {
+		requeueAfter := getProgressingRequeueInterval(release, r.ProgressingInterval)
+		priority := transitioningRequeuePriority(release.Status.Resources, release.Status.ObservedResources)
 		logger.Info("Resources are transitioning, requeuing with configured interval",
-			"requeueAfter", requeueAfter)
-		return ctrl.Result{RequeueAfter: requeueAfter}, nil
+			"requeueAfter", requeueAfter, "priority", priority)
+		// A zero progressingInterval disables the requeue: RequeueAfter 0 means
+		// none, and with the controller's own status writes filtered nothing else
+		// brings the release back until its spec or metadata changes.
+		return ctrl.Result{RequeueAfter: requeueAfter, Priority: ptr.To(priority)}, nil
 	}
 
 	// Poll workloads scaled to zero faster so an autoscaler-driven scale-up is noticed promptly.
-	if hasResurrectableWorkload(desiredResources, liveResources) {
+	if hasResurrectableWorkload(desiredResources, liveResources) || hasResurrectableLiveWorkload(observed.live) {
 		requeueAfter := getResurrectableRequeueInterval()
 		logger.Info("Workload is scaled to zero, requeuing to detect autoscaler-driven scale-up",
 			"requeueAfter", requeueAfter)
-		return ctrl.Result{RequeueAfter: requeueAfter}, nil
+		return ctrl.Result{RequeueAfter: requeueAfter, Priority: ptr.To(requeuePriorityPoll)}, nil
 	}
 
-	requeueAfter := getStableRequeueInterval(release)
+	requeueAfter := getStableRequeueInterval(release, r.StableInterval)
 	logger.Info("Successfully applied the Release resources to the target plane",
 		"targetPlane", targetPlane, "requeueAfter", requeueAfter)
-	return ctrl.Result{RequeueAfter: requeueAfter}, nil
+	return ctrl.Result{RequeueAfter: requeueAfter, Priority: ptr.To(requeuePriorityPoll)}, nil
+}
+
+// markApplyFailed persists ResourcesApplied=False with err and returns err. It is
+// written at once, so upstream controllers (e.g., ReleaseBinding) can surface the
+// error before the reconcile returns. The observed resources read in this pass are
+// written with it; the applied inventory is kept as it was, since nothing new was
+// applied.
+func (r *Reconciler) markApplyFailed(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease,
+	observedStatuses []openchoreov1alpha1.RenderedManifestStatus, err error) (ctrl.Result, error) {
+	controller.MarkFalseCondition(release, controller.ConditionType(ConditionResourcesApplied),
+		controller.ConditionReason(ReasonApplyFailed),
+		fmt.Sprintf("Failed to apply resources to target plane: %v", err))
+	if _, statusErr := r.updateStatus(ctx, old, release, release.Status.Resources, observedStatuses); statusErr != nil {
+		log.FromContext(ctx).Error(statusErr, "Failed to update Release status with apply error")
+	}
+	return ctrl.Result{}, err
+}
+
+// markApplyRefused persists ResourcesApplied=False with what was refused, the way
+// markApplyFailed does. A refusal is not an error: it lasts until someone changes the
+// objects or the release, so the release is checked again at the progressing interval
+// instead of backing off, and at low priority.
+func (r *Reconciler) markApplyRefused(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease,
+	observedStatuses []openchoreov1alpha1.RenderedManifestStatus, refused *refusedError) (ctrl.Result, error) {
+	log.FromContext(ctx).Info("Refused to apply resources", "refused", refused.Error())
+	controller.MarkFalseCondition(release, controller.ConditionType(ConditionResourcesApplied),
+		controller.ConditionReason(ReasonApplyRefused),
+		fmt.Sprintf("Refused to apply, and nothing was changed: %v", refused))
+	if _, err := r.updateStatus(ctx, old, release, release.Status.Resources, observedStatuses); err != nil {
+		return ctrl.Result{}, err
+	}
+	requeueAfter := getProgressingRequeueInterval(release, r.ProgressingInterval)
+	return ctrl.Result{RequeueAfter: requeueAfter, Priority: ptr.To(requeuePriorityPoll)}, nil
 }
 
 // getDPClient gets the dataplane client for the specified environment
@@ -281,18 +387,86 @@ func (r *Reconciler) getOPClient(ctx context.Context, namespaceName string, envi
 	return opClient, nil
 }
 
-// applyResources applies the given resources to the target plane
-func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Client, resources []*unstructured.Unstructured) error {
-	for _, obj := range resources {
-		resourceID := obj.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
-
-		// Apply the resource using server-side apply
-		if err := planeClient.Patch(ctx, obj, client.Apply, client.ForceOwnership, client.FieldOwner(ControllerName)); err != nil {
-			return fmt.Errorf("failed to apply resource %s: %w", resourceID, err)
+// applyResources applies the given resources to the target plane. Takeovers come last, so
+// that a new object that is rejected leaves the existing ones alone.
+func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Client, resources []checkedResource) error {
+	for _, takeOver := range []bool{false, true} {
+		for _, resource := range resources {
+			if resource.takeOver != takeOver {
+				continue
+			}
+			resourceID := resource.desired.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
+			if err := applyResource(ctx, planeClient, resource); err != nil {
+				return fmt.Errorf("failed to apply resource %s: %w", resourceID, err)
+			}
+			if takeOver {
+				log.FromContext(ctx).Info("Took over an existing object", "object", describeObject(resource.live))
+			}
 		}
 	}
 
 	return nil
+}
+
+// applyResource applies a resource using server-side apply. The plane may have changed since
+// the check.
+//
+// An object the check found is named by its UID, so the apply is rejected when it has been
+// recreated or deleted, instead of writing over the new one or creating it again.
+//
+// Where the check found none, one may have appeared. So the object is created without force:
+// a value of the one that appeared that differs from the manifest fails the apply, and nothing
+// is written. When none differs, the apply merges into it and succeeds, but then its answer
+// shows another field manager, while a new object has only ours. Such an object is given back,
+// and the apply fails.
+func applyResource(ctx context.Context, planeClient client.Client, resource checkedResource) error {
+	obj := resource.desired
+	if resource.live != nil {
+		// The label comes first, so a claimed object is protected before the release owns it,
+		// and a crash in between leaves an object that nobody took over. One that is created now
+		// is labeled right after it.
+		if resource.claimed && !hasClaimedLabel(resource.live) {
+			if _, err := addClaimedLabel(ctx, planeClient, resource.live); err != nil {
+				return err
+			}
+		}
+		obj.SetUID(resource.live.GetUID())
+	}
+	opts := []client.PatchOption{client.FieldOwner(ControllerName)}
+	if !resource.missing {
+		opts = append(opts, client.ForceOwnership)
+	}
+	if err := planeClient.Patch(ctx, obj, client.Apply, opts...); err != nil {
+		if resource.missing && apierrors.IsConflict(err) {
+			return fmt.Errorf("%s appeared while it was being created: %w", describeObject(obj), err)
+		}
+		return err
+	}
+	if resource.missing && hasOtherManager(obj) {
+		if err := giveBack(ctx, planeClient, obj); err != nil {
+			return fmt.Errorf("%s appeared while it was being created: %w", describeObject(obj), err)
+		}
+		return fmt.Errorf("%s appeared while it was being created, and was given back", describeObject(obj))
+	}
+	// A claimed object this pass created is protected from the start. If the label fails,
+	// the next pass adds it before it applies the object again.
+	if resource.missing && resource.claimed {
+		if _, err := addClaimedLabel(ctx, planeClient, obj); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hasOtherManager reports whether anything but an apply of this controller has an entry in an
+// object's managedFields.
+func hasOtherManager(obj *unstructured.Unstructured) bool {
+	for _, entry := range obj.GetManagedFields() {
+		if entry.Manager != ControllerName || entry.Operation != metav1.ManagedFieldsOperationApply {
+			return true
+		}
+	}
+	return false
 }
 
 // makeDesiredResources creates the desired resources from the Release spec
@@ -395,8 +569,21 @@ func (r *Reconciler) makeDesiredNamespaces(release *openchoreov1alpha1.RenderedR
 	return namespaces
 }
 
-// ensureNamespaces ensures all required namespaces exist in the target plane
-func (r *Reconciler) ensureNamespaces(ctx context.Context, planeClient client.Client, namespaces []*corev1.Namespace) error {
+// markCreatedNamespaces marks the rendered Namespaces that this pass has just created as no
+// longer missing: they did not appear from elsewhere.
+func markCreatedNamespaces(resources []checkedResource, created sets.Set[string]) {
+	for i := range resources {
+		gvk := resources[i].desired.GroupVersionKind()
+		if resources[i].missing && gvk.Group == "" && gvk.Kind == namespaceKind && created.Has(resources[i].desired.GetName()) {
+			resources[i].missing = false
+		}
+	}
+}
+
+// ensureNamespaces ensures all required namespaces exist in the target plane, and returns the
+// names of the ones it created.
+func (r *Reconciler) ensureNamespaces(ctx context.Context, planeClient client.Client, namespaces []*corev1.Namespace) (sets.Set[string], error) {
+	created := sets.New[string]()
 	for _, namespace := range namespaces {
 		existingNs := &corev1.Namespace{}
 		err := planeClient.Get(ctx, client.ObjectKey{Name: namespace.Name}, existingNs)
@@ -408,7 +595,7 @@ func (r *Reconciler) ensureNamespaces(ctx context.Context, planeClient client.Cl
 
 		// Error other than NotFound
 		if !apierrors.IsNotFound(err) {
-			return fmt.Errorf("failed to check namespace %s: %w", namespace.Name, err)
+			return nil, fmt.Errorf("failed to check namespace %s: %w", namespace.Name, err)
 		}
 
 		// Namespace doesn't exist, create it
@@ -417,57 +604,12 @@ func (r *Reconciler) ensureNamespaces(ctx context.Context, planeClient client.Cl
 				// Another controller/release created it concurrently - that's fine
 				continue
 			}
-			return fmt.Errorf("failed to create namespace %s: %w", namespace.Name, err)
+			return nil, fmt.Errorf("failed to create namespace %s: %w", namespace.Name, err)
 		}
+		created.Insert(namespace.Name)
 	}
 
-	return nil
-}
-
-// findStaleResources finds resources that were previously managed but are no longer in the desired spec
-func (r *Reconciler) findStaleResources(liveResources, desiredResources []*unstructured.Unstructured) []*unstructured.Unstructured {
-	// Build a set of desired resource IDs for fast lookup
-	desiredResourceIDs := make(map[string]bool)
-	for _, obj := range desiredResources {
-		resourceID := obj.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
-		if resourceID != "" {
-			desiredResourceIDs[resourceID] = true
-		}
-	}
-
-	// Find live resources that are not in the desired set
-	var staleResources []*unstructured.Unstructured
-	for _, liveObj := range liveResources {
-		liveResourceID := liveObj.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
-		if liveResourceID != "" {
-			// If this live resource ID is not in the desired set, it's stale
-			if !desiredResourceIDs[liveResourceID] {
-				staleResources = append(staleResources, liveObj)
-			}
-		}
-	}
-
-	return staleResources
-}
-
-// deleteResources deletes the given stale resources from the target plane
-func (r *Reconciler) deleteResources(ctx context.Context, planeClient client.Client, staleResources []*unstructured.Unstructured) error {
-	for _, obj := range staleResources {
-		resourceID := obj.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
-
-		// Skip resources already terminating on the target plane (re-deleting over
-		// the gateway tunnel is a wasted round-trip on the most expensive I/O path).
-		if obj.GetDeletionTimestamp() != nil {
-			continue
-		}
-
-		// Delete the resource from the target plane
-		if err := planeClient.Delete(ctx, obj); err != nil {
-			return fmt.Errorf("failed to delete stale resource %s: %w", resourceID, err)
-		}
-	}
-
-	return nil
+	return created, nil
 }
 
 // wellKnownDataPlaneGVKs is the safety-net list for data-plane rendered releases.
@@ -479,7 +621,7 @@ var wellKnownDataPlaneGVKs = []schema.GroupVersionKind{
 	{Group: "", Version: "v1", Kind: "ConfigMap"},
 	{Group: "", Version: "v1", Kind: "Secret"},
 	{Group: "", Version: "v1", Kind: "ServiceAccount"},
-	{Group: "", Version: "v1", Kind: "Namespace"},
+	{Group: "", Version: "v1", Kind: namespaceKind},
 	{Group: "", Version: "v1", Kind: "PersistentVolumeClaim"},
 
 	// Apps
@@ -616,23 +758,38 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 				// GVK is not registered in this cluster — silently skip
 				continue
 			}
+			// ProxyClient reports a kind the plane does not serve as NotFound, since the plane's
+			// API server answers its list with a 404. Neither the gateway nor the agent answers
+			// 404 on this path, so there are no objects of this kind, such as after the release
+			// deleted the CRD that served it.
+			if apierrors.IsNotFound(err) {
+				continue
+			}
 			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
 		}
 
-		// Add all items to result
+		// Stamp each item with the GVK it was listed under: live resources are paired
+		// with desired ones by group and kind as well as name. The unstructured decoder
+		// only fills an item's kind from the list when the response names the list's
+		// own, so this does not rely on the plane client to do it.
 		for i := range list.Items {
-			allLiveResources = append(allLiveResources, &list.Items[i])
+			item := &list.Items[i]
+			item.SetGroupVersionKind(gvk)
+			allLiveResources = append(allLiveResources, item)
 		}
 	}
 
 	return allLiveResources, nil
 }
 
-// getStableRequeueInterval returns the requeue interval for stable resources
-// Returns zero duration if interval is set to 0 (no requeue)
-func getStableRequeueInterval(release *openchoreov1alpha1.RenderedRelease) time.Duration {
-	// Use configured interval or default to 5m
-	baseInterval := 5 * time.Minute
+// getStableRequeueInterval returns the requeue interval for stable resources: the
+// release's spec.interval when set, else defaultInterval, else DefaultStableInterval.
+// Returns zero duration if spec.interval is set to 0 (no requeue)
+func getStableRequeueInterval(release *openchoreov1alpha1.RenderedRelease, defaultInterval time.Duration) time.Duration {
+	baseInterval := defaultInterval
+	if baseInterval <= 0 {
+		baseInterval = DefaultStableInterval
+	}
 	if release.Spec.Interval != nil {
 		baseInterval = release.Spec.Interval.Duration
 		// If set to 0, don't requeue
@@ -655,11 +812,15 @@ func getResurrectableRequeueInterval() time.Duration {
 	return addJitter(baseInterval, jitterMax)
 }
 
-// getProgressingRequeueInterval returns the requeue interval for transitioning resources
+// getProgressingRequeueInterval returns the requeue interval for transitioning resources:
+// the release's spec.progressingInterval when set, else defaultInterval, else
+// DefaultProgressingInterval.
 // Returns zero duration if progressingInterval is set to 0 (no requeue)
-func getProgressingRequeueInterval(release *openchoreov1alpha1.RenderedRelease) time.Duration {
-	// Use configured progressingInterval or default to 10s
-	baseInterval := 10 * time.Second
+func getProgressingRequeueInterval(release *openchoreov1alpha1.RenderedRelease, defaultInterval time.Duration) time.Duration {
+	baseInterval := defaultInterval
+	if baseInterval <= 0 {
+		baseInterval = DefaultProgressingInterval
+	}
 	if release.Spec.ProgressingInterval != nil {
 		baseInterval = release.Spec.ProgressingInterval.Duration
 		// If set to 0, don't requeue
@@ -686,7 +847,7 @@ func addJitter(base time.Duration, maxJitter time.Duration) time.Duration {
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.RenderedRelease{}).
+		For(&openchoreov1alpha1.RenderedRelease{}, builder.WithPredicates(ignoreStatusOnlyUpdates())).
 		Named("renderedrelease").
 		Complete(r)
 }

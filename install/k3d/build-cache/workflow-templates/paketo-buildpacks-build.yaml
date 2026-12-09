@@ -22,7 +22,7 @@ spec:
             name: "{{workflow.parameters.workflowrun-name}}-registries-conf"
             optional: true
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.2
+        image: ghcr.io/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -53,6 +53,15 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            APP_PATH_ABS=$(readlink -f -- "$WORKDIR/$APP_PATH")
+            case "${APP_PATH_ABS}/" in
+              "$(readlink -f -- "$WORKDIR")"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<STEOF
@@ -146,9 +155,10 @@ spec:
               if [ "$CACHE_LAYERS_MODE" = "rebuild" ]; then CLEAR_CACHE_ARG="--clear-cache"; fi
 
               pack build "$PUBLISH_REF" \
+                --network host \
                 --builder "$BUILDER" \
                 --run-image "$RUN_IMG" \
-                --path "$WORKDIR/$APP_PATH" \
+                --path "$APP_PATH_ABS" \
                 --pull-policy always \
                 --publish \
                 $PACK_REGISTRY_ARGS \
@@ -163,10 +173,11 @@ spec:
             fi
 
             pack build "$IMAGE" \
+              --network host \
               --builder "$BUILDER" \
               --run-image "$RUN_IMG" \
               --docker-host inherit \
-              --path "$WORKDIR/$APP_PATH" \
+              --path "$APP_PATH_ABS" \
               --pull-policy always \
               $PACK_REGISTRY_ARGS \
               "$@"

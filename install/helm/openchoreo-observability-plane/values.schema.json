@@ -927,6 +927,16 @@
           "title": "image",
           "type": "object"
         },
+        "llmAuth": {
+          "default": "api_key",
+          "description": "How the FinOps agent authenticates to the LLM endpoint. api_key sends LLM_API_KEY from secretName. azure sends a Microsoft Entra ID token from DefaultAzureCredential instead, for an Azure OpenAI or Azure AI Foundry endpoint set in llmBaseUrl (e.g., https://\u003cresource\u003e.openai.azure.com/openai/v1/), and LLM_API_KEY is not needed. On AKS, use workload identity - serviceAccount.create, the azure.workload.identity/client-id service account annotation and the azure.workload.identity/use pod label. Set llmName to the deployment name, prefixed as openai:\u003cdeployment\u003e when the deployment is not named after its model.",
+          "enum": [
+            "api_key",
+            "azure"
+          ],
+          "required": [],
+          "title": "llmAuth"
+        },
         "llmBaseUrl": {
           "default": "",
           "description": "Optional OpenAI-compatible base URL for LLM calls. Set this to route through the ai-gateway-agentgateway module (e.g., http://agentgateway-proxy.openchoreo-data-plane) instead of calling the provider directly. When set, the provider API key is managed at the gateway and LLM_API_KEY may be a placeholder.",
@@ -937,6 +947,12 @@
           "default": "",
           "description": "LLM model name (e.g., gpt-5.2)",
           "title": "llmName",
+          "type": "string"
+        },
+        "llmTokenScope": {
+          "default": "",
+          "description": "Microsoft Entra ID scope of the LLM token when llmAuth is azure. Empty uses https://cognitiveservices.azure.com/.default, the scope of Azure OpenAI and Azure AI Foundry.",
+          "title": "llmTokenScope",
           "type": "string"
         },
         "logLevel": {
@@ -966,6 +982,12 @@
           "additionalProperties": false,
           "description": "OAuth2 client credentials configuration for FinOps agent authentication",
           "properties": {
+            "clientAssertionFile": {
+              "default": "",
+              "description": "Path to a file holding a JWT client assertion (RFC 7523), presented to the token endpoint instead of a client secret. Set this to the identity token projected by a workload identity platform. Environment variable references are expanded, so ${AZURE_FEDERATED_TOKEN_FILE} follows the per-pod path the Azure Workload Identity webhook injects. When set, OAUTH_CLIENT_SECRET is not required.",
+              "title": "clientAssertionFile",
+              "type": "string"
+            },
             "clientId": {
               "default": "openchoreo-finops-agent",
               "description": "OAuth2 client ID registered with the IDP",
@@ -1000,6 +1022,16 @@
           "description": "OpenCost MCP Server URL",
           "title": "opencostMcpServerUrl",
           "type": "string"
+        },
+        "podLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Labels to add to FinOps agent pods, for example azure.workload.identity/use to opt the pod into Azure Workload Identity token projection",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
         },
         "remediationEnabled": {
           "default": false,
@@ -1077,7 +1109,7 @@
         },
         "secretName": {
           "default": "finops-agent",
-          "description": "Name of an existing Secret injected via envFrom into the FinOps agent container. Required keys - LLM_API_KEY, OAUTH_CLIENT_SECRET. Optional keys - SQL_BACKEND_URI (when reportBackend is postgresql).",
+          "description": "Name of an existing Secret injected via envFrom into the FinOps agent container. Required keys - LLM_API_KEY unless llmAuth is azure, and OAUTH_CLIENT_SECRET unless oauth.clientAssertionFile is set. Optional keys - SQL_BACKEND_URI (when reportBackend is postgresql). Set to an empty string to mount no Secret when none of these keys is needed (llmAuth is azure, oauth.clientAssertionFile is set and reportBackend is sqlite).",
           "title": "secretName",
           "type": "string"
         },
@@ -1107,6 +1139,37 @@
           },
           "required": [],
           "title": "service",
+          "type": "object"
+        },
+        "serviceAccount": {
+          "additionalProperties": false,
+          "description": "Service account configuration for the FinOps agent",
+          "properties": {
+            "annotations": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "default": {},
+              "description": "Annotations to add to the FinOps agent service account, for example azure.workload.identity/client-id or eks.amazonaws.com/role-arn",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "create": {
+              "default": false,
+              "description": "Create a dedicated service account for the FinOps agent and run the pod as it. Required for workload identity, which binds the projected identity token to a specific service account. When false, the pod uses the namespace default service account.",
+              "title": "create",
+              "type": "boolean"
+            },
+            "name": {
+              "default": "",
+              "description": "Name of the service account. Defaults to finops-agent when create is true. Set together with create=false to run the pod as an externally managed service account.",
+              "title": "name",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "serviceAccount",
           "type": "object"
         },
         "sqliteStorageSize": {
@@ -1165,6 +1228,31 @@
           "description": "Enable Gateway CR creation",
           "title": "enabled",
           "type": "boolean"
+        },
+        "extraListeners": {
+          "default": [],
+          "description": "Additional Gateway API listeners appended as-is after the built-in ones. Use this to serve a\nsecond set of hostnames with its own certificate, for example an internal telemetry ingest\nhostname signed by a private CA, selected by SNI. The names http, https and tls are reserved.\nExample:\n  extraListeners:\n    - name: https-internal\n      protocol: HTTPS\n      port: 443\n      hostname: \"*.observability.internal\"\n      allowedRoutes:\n        namespaces:\n          from: All\n      tls:\n        mode: Terminate\n        certificateRefs:\n          - kind: Secret\n            name: internal-gateway-tls\n",
+          "items": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer"
+              },
+              "protocol": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "protocol",
+              "port"
+            ],
+            "type": "object"
+          },
+          "title": "extraListeners",
+          "type": "array"
         },
         "gatewayClassName": {
           "default": "kgateway",
@@ -1237,6 +1325,16 @@
               "description": "Hostname pattern for the HTTPS listener (SNI matching)",
               "title": "hostname",
               "type": "string"
+            },
+            "options": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "default": {},
+              "description": "TLS options for the HTTPS listener, rendered into its Gateway API tls.options. When gatewayClassName is kgateway,\nthe chart adds kgateway.dev/ecdh-curves: \"X25519MLKEM768,X25519,P-256\" unless it is set here, which enables\nhybrid post-quantum key exchange and falls back to X25519 for clients that don't offer it.\nSet a key to an empty string to remove it. kgateway.dev/min-tls-version: \"1.3\" is an opt-in that rejects TLS 1.2 clients.\n",
+              "required": [],
+              "title": "options",
+              "type": "object"
             }
           },
           "required": [],
@@ -1376,6 +1474,43 @@
           "title": "affinity",
           "type": "object"
         },
+        "alertNotification": {
+          "additionalProperties": false,
+          "description": "Retry, timeout and destination settings for sending alert notifications. Each channel is sent to on its own, so a slow channel does not hold up the others.",
+          "properties": {
+            "attemptTimeout": {
+              "default": "10s",
+              "description": "Timeout of one attempt to send a notification to a channel. Maps to ALERT_NOTIFICATION_ATTEMPT_TIMEOUT in the Observer container.",
+              "title": "attemptTimeout",
+              "type": "string"
+            },
+            "maxAttempts": {
+              "default": 3,
+              "description": "How many times a notification is sent to a channel before it is recorded as failed. Only temporary failures, such as timeouts, connection errors, HTTP 5xx and 429 responses and temporary SMTP errors, are retried. Maps to ALERT_NOTIFICATION_MAX_ATTEMPTS in the Observer container.",
+              "minimum": 1,
+              "title": "maxAttempts",
+              "type": "integer"
+            },
+            "privateDestinations": {
+              "default": [],
+              "description": "Private addresses that alert notifications may be sent to, as host names, IP addresses or CIDRs, such as smtp-relay.corp.internal or 10.0.12.5 for an in-cluster webhook receiver or an internal SMTP relay. Private addresses are 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and fc00::/7. By default notifications reach only public addresses, so that a notification channel cannot reach services inside the cluster or the private network. A host name must match the host in the channel's webhook URL or SMTP host exactly. Every channel can reach what is listed, so prefer host names and single addresses to wide ranges, which can include services that accept requests without authentication. Loopback, link-local (including cloud metadata) and other special-purpose addresses, and the adapters, agents and services the Observer itself uses, are never reached, and redirects are never followed. Webhooks sent through an HTTP proxy (HTTP_PROXY or HTTPS_PROXY) are not checked, since the Observer connects only to the proxy, so the proxy must refuse cluster and other internal addresses. Hosts that NO_PROXY matches are connected to directly and are checked. A proxy at a private address must be listed too. Maps to ALERT_NOTIFICATION_PRIVATE_DESTINATIONS in the Observer container.",
+              "items": {
+                "type": "string"
+              },
+              "title": "privateDestinations",
+              "type": "array"
+            },
+            "retryBackoff": {
+              "default": "1s",
+              "description": "Delay before the first retry. It doubles for each later retry. Maps to ALERT_NOTIFICATION_RETRY_BACKOFF in the Observer container.",
+              "title": "retryBackoff",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "alertNotification",
+          "type": "object"
+        },
         "alertStoreBackend": {
           "default": "sqlite",
           "description": "Alert entry storage backend for fired alerts",
@@ -1443,7 +1578,10 @@
                 {
                   "match": {
                     "operations": [
-                      "QueryAuditLogs"
+                      "QueryLogs",
+                      "GetPlatformLogs",
+                      "QuerySpansForTrace",
+                      "GetSpanDetailsForTrace"
                     ]
                   },
                   "set": {
@@ -1515,15 +1653,15 @@
         },
         "featurePreview": {
           "additionalProperties": false,
-          "description": "Features available for evaluation and not recommended for production use. They are off by default, may change or be removed, and are not covered by upgrade guarantees.",
+          "description": "Features available for evaluation and not recommended for production use. Each one states its own default; they may change or be removed, and are not covered by upgrade guarantees.",
           "properties": {
             "deliveryInsights": {
               "additionalProperties": false,
               "description": "Delivery Insights (DORA metrics) collection in the Observer.",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "description": "Feature preview, not recommended for production. Collect DORA delivery metrics in the Observer. Requires a logs adapter that can filter events by reason across all namespaces; without one only Mean Time to Recovery is derived. Safe with multiple replicas, but more than one replica needs alertStoreBackend postgresql. Maps to FEATURE_PREVIEW_DELIVERY_INSIGHTS_ENABLED in the Observer container.",
+                  "default": true,
+                  "description": "Feature preview, on by default. Collect DORA delivery metrics in the Observer. Set to false to turn collection off. Requires a logs adapter that can filter events by reason across all namespaces; without one only Mean Time to Recovery is derived. Safe with multiple replicas, but more than one replica needs alertStoreBackend postgresql. Maps to FEATURE_PREVIEW_DELIVERY_INSIGHTS_ENABLED in the Observer container.",
                   "title": "enabled",
                   "type": "boolean"
                 }
@@ -1673,6 +1811,12 @@
           "title": "nodeSelector",
           "type": "object"
         },
+        "oauthClientAssertionFile": {
+          "default": "",
+          "description": "Path to a file holding a JWT client assertion (RFC 7523), presented to the token endpoint instead of a client secret. Set this to the identity token projected by a workload identity platform. Environment variable references are expanded, so ${AZURE_FEDERATED_TOKEN_FILE} follows the per-pod path the Azure Workload Identity webhook injects. When set, UID_RESOLVER_OAUTH_CLIENT_SECRET is not required.",
+          "title": "oauthClientAssertionFile",
+          "type": "string"
+        },
         "oauthClientId": {
           "default": "openchoreo-observer-resource-reader-client",
           "description": "OAuth2 client ID used by the Observer when calling the control plane API",
@@ -1684,6 +1828,16 @@
           "description": "Optional OAuth2 scope to request in the client credentials token request",
           "title": "oauthScope",
           "type": "string"
+        },
+        "podLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Labels to add to Observer pods, for example azure.workload.identity/use to opt the pod into Azure Workload Identity token projection",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
         },
         "replicas": {
           "default": 1,
@@ -1745,7 +1899,7 @@
         },
         "secretName": {
           "default": "",
-          "description": "Name of an existing Secret injected via envFrom into the Observer container. Required keys - UID_RESOLVER_OAUTH_CLIENT_SECRET; ALERT_STORE_DSN is also required when alertStoreBackend=postgresql (Observer fails to start otherwise) and ignored for sqlite (a default DSN is used).",
+          "description": "Name of an existing Secret injected via envFrom into the Observer container. Required keys - UID_RESOLVER_OAUTH_CLIENT_SECRET, unless oauthClientAssertionFile is set; ALERT_STORE_DSN is also required when alertStoreBackend=postgresql (Observer fails to start otherwise) and ignored for sqlite (a default DSN is used).",
           "title": "secretName",
           "type": "string"
         },
@@ -1840,6 +1994,32 @@
           "title": "service",
           "type": "object"
         },
+        "serviceAccount": {
+          "additionalProperties": false,
+          "description": "Service account configuration for the Observer",
+          "properties": {
+            "annotations": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "default": {},
+              "description": "Annotations to add to the Observer service account, for example azure.workload.identity/client-id or eks.amazonaws.com/role-arn",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "serviceAccount",
+          "type": "object"
+        },
+        "terminationGracePeriodSeconds": {
+          "default": 90,
+          "description": "Seconds Kubernetes waits for the Observer to stop. On shutdown the Observer stops its servers for up to 10s, then lets in-flight alert notifications finish for up to (maxAttempts + 1) × attemptTimeout plus the retry backoff with up to 50% jitter and 5s of slack, and then waits up to 10s to record the rest as interrupted. The default covers the default alertNotification settings, about 70s in all. Raise it with those settings.",
+          "minimum": 1,
+          "title": "terminationGracePeriodSeconds",
+          "type": "integer"
+        },
         "tolerations": {
           "default": [],
           "description": "Tolerations for pod scheduling",
@@ -1864,6 +2044,56 @@
           "additionalProperties": false,
           "description": "Configurations for tracing adapter connectivity",
           "properties": {
+            "rawQuery": {
+              "additionalProperties": false,
+              "description": "Limits for raw trace queries (POST /api/v1alpha1/traces/raw-query). A raw query is the tracing backend's native request and is not scoped, so these bound how it runs and how many run. Set the tracing module's own raw query timeout and size limits to match.",
+              "properties": {
+                "burst": {
+                  "default": 5,
+                  "description": "Raw trace queries a caller may start at once before requestsPerMinute applies. Ignored when requestsPerMinute is 0; at least 1 otherwise",
+                  "minimum": 0,
+                  "title": "burst",
+                  "type": "integer"
+                },
+                "maxConcurrent": {
+                  "default": 4,
+                  "description": "Most raw trace queries that may run at once, per Observer replica. A query over it gets 429. 0 turns the limit off",
+                  "minimum": 0,
+                  "title": "maxConcurrent",
+                  "type": "integer"
+                },
+                "maxRequestBytes": {
+                  "default": 1048576,
+                  "description": "Largest raw query request body accepted, in bytes. A larger request gets 413",
+                  "minimum": 1,
+                  "title": "maxRequestBytes",
+                  "type": "integer"
+                },
+                "maxResponseBytes": {
+                  "default": 10485760,
+                  "description": "Largest raw query result accepted, in bytes. A larger result is rejected rather than returned partially",
+                  "minimum": 1,
+                  "title": "maxResponseBytes",
+                  "type": "integer"
+                },
+                "requestsPerMinute": {
+                  "default": 10,
+                  "description": "Raw trace queries each caller may start per minute, per Observer replica. A query over it gets 429 with Retry-After. 0 turns the limit off",
+                  "minimum": 0,
+                  "title": "requestsPerMinute",
+                  "type": "integer"
+                },
+                "timeout": {
+                  "default": "30s",
+                  "description": "Query timeout. The observer waits a few seconds longer than this for the tracing adapter, which stops the query at its own timeout",
+                  "title": "timeout",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "rawQuery",
+              "type": "object"
+            },
             "timeout": {
               "default": "30s",
               "description": "Timeout for tracing adapter requests",
@@ -2014,6 +2244,16 @@
           "additionalProperties": false,
           "description": "LLM configuration for AI-powered analysis",
           "properties": {
+            "auth": {
+              "default": "api_key",
+              "description": "How the RCA agent authenticates to the LLM endpoint. api_key sends RCA_LLM_API_KEY from secretName. azure sends a Microsoft Entra ID token from DefaultAzureCredential instead, for an Azure OpenAI or Azure AI Foundry endpoint set in baseUrl (e.g., https://\u003cresource\u003e.openai.azure.com/openai/v1/), and RCA_LLM_API_KEY is not needed. On AKS, use workload identity - serviceAccount.create, the azure.workload.identity/client-id service account annotation and the azure.workload.identity/use pod label. Set modelName to the deployment name, and name the deployment after its model (e.g., gpt-5-mini). The RCA agent needs a model name LangChain recognizes, so other deployment names fail, even when prefixed as openai:\u003cdeployment\u003e.",
+              "enum": [
+                "api_key",
+                "azure"
+              ],
+              "required": [],
+              "title": "auth"
+            },
             "baseUrl": {
               "default": "",
               "description": "Optional OpenAI-compatible base URL for LLM calls. Set this to route through the ai-gateway-agentgateway module (e.g., http://agentgateway-proxy.openchoreo-data-plane) instead of calling the provider directly. When set, the provider API key is managed at the gateway and RCA_LLM_API_KEY may be a placeholder.",
@@ -2024,6 +2264,12 @@
               "default": "",
               "description": "LLM model name (e.g., gpt-5.2)",
               "title": "modelName",
+              "type": "string"
+            },
+            "tokenScope": {
+              "default": "",
+              "description": "Microsoft Entra ID scope of the LLM token when auth is azure. Empty uses https://cognitiveservices.azure.com/.default, the scope of Azure OpenAI and Azure AI Foundry.",
+              "title": "tokenScope",
               "type": "string"
             }
           },
@@ -2057,6 +2303,12 @@
           "additionalProperties": false,
           "description": "OAuth2 client credentials configuration for RCA agent authentication",
           "properties": {
+            "clientAssertionFile": {
+              "default": "",
+              "description": "Path to a file holding a JWT client assertion (RFC 7523), presented to the token endpoint instead of a client secret. Set this to the identity token projected by a workload identity platform. Environment variable references are expanded, so ${AZURE_FEDERATED_TOKEN_FILE} follows the per-pod path the Azure Workload Identity webhook injects. When set, OAUTH_CLIENT_SECRET is not required.",
+              "title": "clientAssertionFile",
+              "type": "string"
+            },
             "clientId": {
               "default": "openchoreo-rca-agent",
               "description": "OAuth2 client ID registered with the IDP",
@@ -2085,6 +2337,16 @@
           "description": "OpenChoreo API base URL used by rca-agent",
           "title": "openchoreoApiUrl",
           "type": "string"
+        },
+        "podLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Labels to add to RCA agent pods, for example azure.workload.identity/use to opt the pod into Azure Workload Identity token projection",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
         },
         "remedAgent": {
           "default": true,
@@ -2162,7 +2424,7 @@
         },
         "secretName": {
           "default": "rca-agent-secret",
-          "description": "Name of an existing Secret injected via envFrom into the RCA agent container. Required keys - RCA_LLM_API_KEY, OAUTH_CLIENT_SECRET. Optional keys - SQL_BACKEND_URI (when reportBackend is postgresql).",
+          "description": "Name of an existing Secret injected via envFrom into the RCA agent container. Required keys - RCA_LLM_API_KEY unless llm.auth is azure, and OAUTH_CLIENT_SECRET unless oauth.clientAssertionFile is set. Optional keys - SQL_BACKEND_URI (when reportBackend is postgresql). Set to an empty string to mount no Secret when none of these keys is needed (llm.auth is azure, oauth.clientAssertionFile is set and reportBackend is sqlite).",
           "title": "secretName",
           "type": "string"
         },
@@ -2192,6 +2454,37 @@
           },
           "required": [],
           "title": "service",
+          "type": "object"
+        },
+        "serviceAccount": {
+          "additionalProperties": false,
+          "description": "Service account configuration for the RCA agent",
+          "properties": {
+            "annotations": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "default": {},
+              "description": "Annotations to add to the RCA agent service account, for example azure.workload.identity/client-id or eks.amazonaws.com/role-arn",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "create": {
+              "default": false,
+              "description": "Create a dedicated service account for the RCA agent and run the pod as it. Required for workload identity, which binds the projected identity token to a specific service account. When false, the pod uses the namespace default service account.",
+              "title": "create",
+              "type": "boolean"
+            },
+            "name": {
+              "default": "",
+              "description": "Name of the service account. Defaults to rca-agent when create is true. Set together with create=false to run the pod as an externally managed service account.",
+              "title": "name",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "serviceAccount",
           "type": "object"
         },
         "sqliteStorageSize": {

@@ -61,6 +61,7 @@ const (
 	ResourceName        AuditLogFilterValuesRequestFilter = "resource.name"
 	ResourceNamespace   AuditLogFilterValuesRequestFilter = "resource.namespace"
 	ResourceProject     AuditLogFilterValuesRequestFilter = "resource.project"
+	ResourceReleaseLine AuditLogFilterValuesRequestFilter = "resource.release_line"
 	ResourceResource    AuditLogFilterValuesRequestFilter = "resource.resource"
 	ResourceType        AuditLogFilterValuesRequestFilter = "resource.type"
 	Result              AuditLogFilterValuesRequestFilter = "result"
@@ -141,13 +142,17 @@ const (
 
 // Defines values for ErrorResponseTitle.
 const (
-	BadRequest          ErrorResponseTitle = "badRequest"
-	Conflict            ErrorResponseTitle = "conflict"
-	Forbidden           ErrorResponseTitle = "forbidden"
-	InternalServerError ErrorResponseTitle = "internalServerError"
-	NotFound            ErrorResponseTitle = "notFound"
-	NotImplemented      ErrorResponseTitle = "notImplemented"
-	Unauthorized        ErrorResponseTitle = "unauthorized"
+	BadRequest           ErrorResponseTitle = "badRequest"
+	Conflict             ErrorResponseTitle = "conflict"
+	Forbidden            ErrorResponseTitle = "forbidden"
+	GatewayTimeout       ErrorResponseTitle = "gatewayTimeout"
+	InternalServerError  ErrorResponseTitle = "internalServerError"
+	NotFound             ErrorResponseTitle = "notFound"
+	NotImplemented       ErrorResponseTitle = "notImplemented"
+	PayloadTooLarge      ErrorResponseTitle = "payloadTooLarge"
+	TooManyRequests      ErrorResponseTitle = "tooManyRequests"
+	Unauthorized         ErrorResponseTitle = "unauthorized"
+	UnsupportedMediaType ErrorResponseTitle = "unsupportedMediaType"
 )
 
 // Defines values for EventsQueryRequestSortOrder.
@@ -187,6 +192,13 @@ const (
 const (
 	MetricsQueryRequestMetricHttp     MetricsQueryRequestMetric = "http"
 	MetricsQueryRequestMetricResource MetricsQueryRequestMetric = "resource"
+)
+
+// Defines values for NotificationDeliveryStatus.
+const (
+	Failed  NotificationDeliveryStatus = "failed"
+	Pending NotificationDeliveryStatus = "pending"
+	Sent    NotificationDeliveryStatus = "sent"
 )
 
 // Defines values for RuntimeTopologyEdgeProtocol.
@@ -277,8 +289,11 @@ type Alert struct {
 	IncidentEnabled *bool          `json:"incidentEnabled,omitempty"`
 	Metadata        *AlertMetadata `json:"metadata,omitempty"`
 
-	// NotificationChannels The notification channels of the alert. Empty if failed to notify.
+	// NotificationChannels The notification channels configured for the alert. See notificationDeliveries for whether each one was notified.
 	NotificationChannels *[]string `json:"notificationChannels,omitempty"`
+
+	// NotificationDeliveries The delivery result of the alert's notification to each channel. Absent for alerts fired before delivery results were recorded.
+	NotificationDeliveries *[]NotificationDelivery `json:"notificationDeliveries,omitempty"`
 
 	// Timestamp The timestamp of the alert
 	Timestamp *time.Time `json:"timestamp,omitempty"`
@@ -605,6 +620,13 @@ type AuditLogRecord struct {
 	// Producer Emitting service.
 	Producer *string `json:"producer,omitempty"`
 
+	// Request What the operation was asked for, on reads audited under `access` that take
+	// parameters. It is recorded once the request reaches the service, so a denied
+	// read still shows what was attempted. A request rejected before that, for
+	// example as malformed, has none. The secret reads take no parameters and
+	// never carry it.
+	Request *AuditLogRequest `json:"request,omitempty"`
+
 	// RequestId Correlates this record with the access log line for the same request.
 	RequestId *string `json:"request_id,omitempty"`
 
@@ -616,8 +638,15 @@ type AuditLogRecord struct {
 	// policy) at schema 1.0.
 	Result string `json:"result"`
 
+	// Returned What the operation handed back, never the content itself. Present only when
+	// `result` is `success`.
+	Returned *AuditLogReturned `json:"returned,omitempty"`
+
 	// SchemaVersion Schema of this record. `major.minor`; major on a field removal or a changed
 	// value representation, minor on an addition.
+	//
+	// It describes the record as it was produced. A storage module older than 1.1
+	// serves a 1.1 record without its `request` and `returned` groups.
 	SchemaVersion string `json:"schema_version"`
 
 	// SourceIp Client address the request arrived from.
@@ -633,6 +662,24 @@ type AuditLogRecord struct {
 	UserAgent *string `json:"user_agent,omitempty"`
 }
 
+// AuditLogRequest What the operation was asked for, on reads audited under `access` that take
+// parameters. It is recorded once the request reaches the service, so a denied
+// read still shows what was attempted. A request rejected before that, for
+// example as malformed, has none. The secret reads take no parameters and
+// never carry it.
+type AuditLogRequest struct {
+	// Parameters The operation's own query and body parameters, under the API's names. Each
+	// operation records a reviewed allowlist, never the whole request. Path
+	// parameters are left out, since `http.path` and `resource` carry them, with
+	// one exception: a span read records `spanId`, because `resource.name` holds
+	// the trace and an MCP call has no `http.path`. Every string is cut to 256
+	// characters.
+	//
+	// A free-text search phrase is recorded as sent. It can hold personal data,
+	// or a value the caller was searching logs for, such as a leaked token.
+	Parameters *map[string]interface{} `json:"parameters,omitempty"`
+}
+
 // AuditLogResource The target resource, and the point in OpenChoreo's tree the decision was
 // authorized at. Absent on a rejection that resolved no operation.
 type AuditLogResource struct {
@@ -645,12 +692,36 @@ type AuditLogResource struct {
 	Namespace   *string                 `json:"namespace,omitempty"`
 	Project     *string                 `json:"project,omitempty"`
 
+	// ReleaseLine The component's release line. Absent for its main line.
+	ReleaseLine *string `json:"release_line,omitempty"`
+
 	// Resource The Resource level of the hierarchy, a sibling of `component`.
 	Resource *string `json:"resource,omitempty"`
 	Type     *string `json:"type,omitempty"`
 
 	// Uid Server-generated identifier that is never reused. Absent when the operation
 	// returned no object — a delete, or a non-CRUD mutation.
+	Uid *string `json:"uid,omitempty"`
+}
+
+// AuditLogReturned What the operation handed back, never the content itself. Present only when
+// `result` is `success`.
+type AuditLogReturned struct {
+	// Count Entries returned: secrets, log lines, spans or audit records, depending on
+	// the operation. Greater than the number of `items` when the list was cut.
+	Count int `json:"count"`
+
+	// Items Identity of each object returned, one entry for a single-object read.
+	Items *[]AuditLogReturnedItem `json:"items,omitempty"`
+}
+
+// AuditLogReturnedItem defines model for AuditLogReturnedItem.
+type AuditLogReturnedItem struct {
+	Name      string  `json:"name"`
+	Namespace *string `json:"namespace,omitempty"`
+	Type      string  `json:"type"`
+
+	// Uid Tells apart two objects created under the same name.
 	Uid *string `json:"uid,omitempty"`
 }
 
@@ -827,6 +898,10 @@ type AuditLogsQueryRequest struct {
 	// Result Outcomes. Closed, for the same reason as `category`.
 	Result *[]AuditLogsQueryRequestResult `json:"result,omitempty"`
 
+	// Returned Filters on the record's `returned` group, what a read handed back. Named and
+	// nested as the record is.
+	Returned *AuditLogsReturnedFilter `json:"returned,omitempty"`
+
 	// SearchPhrase Free text to match within the record.
 	SearchPhrase *string `json:"searchPhrase,omitempty"`
 
@@ -904,6 +979,9 @@ type AuditLogsResourceFilter struct {
 	// Project Projects.
 	Project *[]string `json:"project,omitempty"`
 
+	// ReleaseLine Release lines.
+	ReleaseLine *[]string `json:"release_line,omitempty"`
+
 	// Resource Resources, the hierarchy level that is a sibling of `component`.
 	Resource *[]string `json:"resource,omitempty"`
 
@@ -934,6 +1012,23 @@ type AuditLogsResponse struct {
 	// configured to count fully. An audit consumer reading an understated total
 	// draws the wrong conclusion about how much happened.
 	Total int64 `json:"total"`
+}
+
+// AuditLogsReturnedFilter Filters on the record's `returned` group, what a read handed back. Named and
+// nested as the record is.
+type AuditLogsReturnedFilter struct {
+	Items *AuditLogsReturnedItemsFilter `json:"items,omitempty"`
+}
+
+// AuditLogsReturnedItemsFilter defines model for AuditLogsReturnedItemsFilter.
+type AuditLogsReturnedItemsFilter struct {
+	// Name Names of objects a read returned, matched exactly. A record matches when
+	// any of its `returned.items` carries one of them, so "who read `db-creds`"
+	// is one filter whether the secret came back from a get or a list.
+	//
+	// A storage module older than schema 1.1 ignores this filter rather than
+	// rejecting it, and then returns records regardless of what they returned.
+	Name *[]string `json:"name,omitempty"`
 }
 
 // ComponentCost defines model for ComponentCost.
@@ -1000,10 +1095,15 @@ type ComponentRecommendation struct {
 
 // ComponentSearchScope defines model for ComponentSearchScope.
 type ComponentSearchScope struct {
-	Component   *string `json:"component,omitempty"`
-	Environment *string `json:"environment,omitempty"`
-	Namespace   string  `json:"namespace"`
-	Project     *string `json:"project,omitempty"`
+	// AllReleaseLines Covers every line of the component, its main line and its release lines. Can't be combined with releaseLine. Has no effect without component, since a project or environment scope already covers every line.
+	AllReleaseLines *bool   `json:"allReleaseLines,omitempty"`
+	Component       *string `json:"component,omitempty"`
+	Environment     *string `json:"environment,omitempty"`
+	Namespace       string  `json:"namespace"`
+	Project         *string `json:"project,omitempty"`
+
+	// ReleaseLine Restricts the result to one release line of the component, and main to its main line. Omitted covers the component's main line, unless allReleaseLines is set. Requires component. Logs, events, metrics and traces also require environment.
+	ReleaseLine *string `json:"releaseLine,omitempty"`
 }
 
 // CostResponse defines model for CostResponse.
@@ -1248,6 +1348,12 @@ type EventEntry struct {
 
 		// ProjectUid The OpenChoreo project UID the event is associated with
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenChoreo Resource name the event is associated with. Present for resource-scoped queries.
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenChoreo Resource UID the event is associated with. Present for resource-scoped queries.
+		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
 	// Reason The short, machine-readable reason for the event (e.g. SawCompletedJob)
@@ -1266,7 +1372,9 @@ type EventsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Limit The maximum number of items to return
-	Limit       *int                           `json:"limit,omitempty"`
+	Limit *int `json:"limit,omitempty"`
+
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 	SearchScope EventsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
@@ -1276,7 +1384,7 @@ type EventsQueryRequest struct {
 	StartTime time.Time `json:"startTime"`
 }
 
-// EventsQueryRequest_SearchScope defines model for EventsQueryRequest.SearchScope.
+// EventsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type EventsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -1424,7 +1532,7 @@ type IncidentsQueryResponse struct {
 	Total *int `json:"total,omitempty"`
 }
 
-// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component queries populate both; workflow queries currently populate neither.
+// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component and resource queries populate both; workflow queries currently populate neither.
 type LogEntry struct {
 	// Level The log level
 	Level *string `json:"level,omitempty"`
@@ -1470,6 +1578,18 @@ type LogEntryMetadata struct {
 
 	// ProjectUid The OpenChoreo project UID that generated the log
 	ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+	// ReleaseLineName The component's release line that generated the log. Absent for its main line.
+	ReleaseLineName *string `json:"releaseLineName,omitempty"`
+
+	// ReleaseLineUid The UID of the component's release line that generated the log. Absent for its main line.
+	ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
+
+	// ResourceName The OpenChoreo Resource name that generated the log. Present for resource-scoped queries.
+	ResourceName *string `json:"resourceName,omitempty"`
+
+	// ResourceUid The OpenChoreo Resource UID that generated the log. Present for resource-scoped queries.
+	ResourceUid *string `json:"resourceUid,omitempty"`
 }
 
 // LogsQueryRequest defines model for LogsQueryRequest.
@@ -1481,7 +1601,9 @@ type LogsQueryRequest struct {
 	Limit        *int                         `json:"limit,omitempty"`
 	LogLevels    *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
 	SearchPhrase *string                      `json:"searchPhrase,omitempty"`
-	SearchScope  LogsQueryRequest_SearchScope `json:"searchScope"`
+
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+	SearchScope LogsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
 	SortOrder *LogsQueryRequestSortOrder `json:"sortOrder,omitempty"`
@@ -1493,7 +1615,7 @@ type LogsQueryRequest struct {
 // LogsQueryRequestLogLevels defines model for LogsQueryRequest.LogLevels.
 type LogsQueryRequestLogLevels string
 
-// LogsQueryRequest_SearchScope defines model for LogsQueryRequest.SearchScope.
+// LogsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type LogsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -1519,8 +1641,10 @@ type MetricsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Metric The type of query to execute
-	Metric      MetricsQueryRequestMetric `json:"metric"`
-	SearchScope ComponentSearchScope      `json:"searchScope"`
+	Metric MetricsQueryRequestMetric `json:"metric"`
+
+	// SearchScope A resource scope accepts only metric resource.
+	SearchScope MetricsQueryRequest_SearchScope `json:"searchScope"`
 
 	// StartTime The start time of the query
 	StartTime time.Time `json:"startTime"`
@@ -1531,6 +1655,11 @@ type MetricsQueryRequest struct {
 
 // MetricsQueryRequestMetric The type of query to execute
 type MetricsQueryRequestMetric string
+
+// MetricsQueryRequest_SearchScope A resource scope accepts only metric resource.
+type MetricsQueryRequest_SearchScope struct {
+	union json.RawMessage
+}
 
 // MetricsQueryResponse defines model for MetricsQueryResponse.
 type MetricsQueryResponse struct {
@@ -1545,6 +1674,27 @@ type MetricsTimeSeriesItem struct {
 	// Value The value of the time series item
 	Value *float64 `json:"value,omitempty"`
 }
+
+// NotificationDelivery The delivery result of an alert's notification to one channel.
+type NotificationDelivery struct {
+	// Attempts How many times the notification was sent
+	Attempts int `json:"attempts"`
+
+	// Channel The name of the notification channel
+	Channel string `json:"channel"`
+
+	// LastAttemptAt When the last attempt finished
+	LastAttemptAt *time.Time `json:"lastAttemptAt,omitempty"`
+
+	// Reason Why the notification failed, for status failed: timeout, connection, http_5xx, http_429, http_4xx, smtp_temporary, smtp_permanent, channel_config, template, interrupted or unknown
+	Reason *string `json:"reason,omitempty"`
+
+	// Status pending while the notification is being sent, sent once it was delivered, failed when it could not be delivered
+	Status NotificationDeliveryStatus `json:"status"`
+}
+
+// NotificationDeliveryStatus pending while the notification is being sent, sent once it was delivered, failed when it could not be delivered
+type NotificationDeliveryStatus string
 
 // OAuthProtectedResourceMetadata OAuth 2.0 protected resource metadata as defined in RFC 9728.
 // `openchoreo_security_enabled` is an OpenChoreo extension, permitted by
@@ -1651,6 +1801,18 @@ type PlatformLogsResponse struct {
 	Total int64 `json:"total"`
 }
 
+// RawTracesQueryRequest The tracing backend's native request, as JSON: for example an OpenSearch
+// search body (`query`, `size`, `aggs`, `sort`, ...) or an OpenObserve search
+// body (`query.sql`, `query.start_time`, `query.end_time`, ...).
+type RawTracesQueryRequest = json.RawMessage
+
+// RawTracesQueryResponse The tracing backend's response, unchanged.
+type RawTracesQueryResponse = json.RawMessage
+
+// RawTracesQueryText The tracing backend's native request, as text, for backends where the
+// query text is the whole request (for example KQL).
+type RawTracesQueryText = string
+
 // RecommendationResponse defines model for RecommendationResponse.
 type RecommendationResponse struct {
 	// Items One recommendation per component in scope. A single element when
@@ -1680,6 +1842,12 @@ type ResourceLabels struct {
 
 	// ProjectUid The UID of the project
 	ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+	// ReleaseLineName The name of the component's release line. Absent for its main line.
+	ReleaseLineName *string `json:"releaseLineName,omitempty"`
+
+	// ReleaseLineUid The UID of the component's release line. Absent for its main line.
+	ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
 }
 
 // ResourceMetricsTimeSeries defines model for ResourceMetricsTimeSeries.
@@ -1709,6 +1877,14 @@ type ResourceProfile struct {
 	MemoryCost    float32 `json:"memoryCost"`
 	MemoryLimit   string  `json:"memoryLimit"`
 	MemoryRequest string  `json:"memoryRequest"`
+}
+
+// ResourceSearchScope defines model for ResourceSearchScope.
+type ResourceSearchScope struct {
+	Environment string `json:"environment"`
+	Namespace   string `json:"namespace"`
+	Project     string `json:"project"`
+	Resource    string `json:"resource"`
 }
 
 // RuntimeTopologyEdge An observed traffic flow from a source node to a target node.
@@ -2001,6 +2177,9 @@ type WorkflowSearchScope struct {
 	WorkflowRunName *string `json:"workflowRunName,omitempty"`
 }
 
+// FinOpsAllReleaseLines defines model for FinOpsAllReleaseLines.
+type FinOpsAllReleaseLines = bool
+
 // FinOpsComponent defines model for FinOpsComponent.
 type FinOpsComponent = string
 
@@ -2018,6 +2197,9 @@ type FinOpsNamespace = string
 
 // FinOpsProject defines model for FinOpsProject.
 type FinOpsProject = string
+
+// FinOpsReleaseLine defines model for FinOpsReleaseLine.
+type FinOpsReleaseLine = string
 
 // FinOpsStartTime defines model for FinOpsStartTime.
 type FinOpsStartTime = time.Time
@@ -2072,6 +2254,12 @@ type GetComponentCostsParams struct {
 	// Component Component name. When set, narrows the response to this single component. Requires `project`.
 	Component *FinOpsComponent `form:"component,omitempty" json:"component,omitempty"`
 
+	// ReleaseLine Release line of the component. When set, narrows the response to that line, and `main` narrows it to the main line. Omitted covers the component's main line, unless `allReleaseLines` is set. Requires `component`.
+	ReleaseLine *FinOpsReleaseLine `form:"releaseLine,omitempty" json:"releaseLine,omitempty"`
+
+	// AllReleaseLines Covers every line of the component, its main line and its release lines. Can't be combined with `releaseLine`. Has no effect without `component`, since an environment scope already covers every line.
+	AllReleaseLines *FinOpsAllReleaseLines `form:"allReleaseLines,omitempty" json:"allReleaseLines,omitempty"`
+
 	// StartTime Inclusive lower bound of the cost window (RFC 3339, second precision).
 	StartTime FinOpsStartTime `form:"startTime" json:"startTime"`
 
@@ -2091,6 +2279,12 @@ type GetRecommendationsParams struct {
 
 	// Component Component name. When set, narrows the response to this single component. Requires `project`.
 	Component *FinOpsComponent `form:"component,omitempty" json:"component,omitempty"`
+
+	// ReleaseLine Release line of the component. When set, narrows the response to that line, and `main` narrows it to the main line. Omitted covers the component's main line, unless `allReleaseLines` is set. Requires `component`.
+	ReleaseLine *FinOpsReleaseLine `form:"releaseLine,omitempty" json:"releaseLine,omitempty"`
+
+	// AllReleaseLines Covers every line of the component, its main line and its release lines. Can't be combined with `releaseLine`. Has no effect without `component`, since an environment scope already covers every line.
+	AllReleaseLines *FinOpsAllReleaseLines `form:"allReleaseLines,omitempty" json:"allReleaseLines,omitempty"`
 
 	// StartTime Inclusive lower bound of the cost window (RFC 3339, second precision).
 	StartTime FinOpsStartTime `form:"startTime" json:"startTime"`
@@ -2249,6 +2443,12 @@ type QueryRuntimeTopologyJSONRequestBody = RuntimeTopologyRequest
 // QueryTracesJSONRequestBody defines body for QueryTraces for application/json ContentType.
 type QueryTracesJSONRequestBody = TracesQueryRequest
 
+// QueryRawTracesJSONRequestBody defines body for QueryRawTraces for application/json ContentType.
+type QueryRawTracesJSONRequestBody = RawTracesQueryRequest
+
+// QueryRawTracesTextRequestBody defines body for QueryRawTraces for text/plain ContentType.
+type QueryRawTracesTextRequestBody = RawTracesQueryText
+
 // QuerySpansForTraceJSONRequestBody defines body for QuerySpansForTrace for application/json ContentType.
 type QuerySpansForTraceJSONRequestBody = TracesQueryRequest
 
@@ -2294,6 +2494,32 @@ func (t *EventsQueryRequest_SearchScope) FromWorkflowSearchScope(v WorkflowSearc
 
 // MergeWorkflowSearchScope performs a merge with any union data inside the EventsQueryRequest_SearchScope, using the provided WorkflowSearchScope
 func (t *EventsQueryRequest_SearchScope) MergeWorkflowSearchScope(v WorkflowSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsResourceSearchScope returns the union data inside the EventsQueryRequest_SearchScope as a ResourceSearchScope
+func (t EventsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the EventsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *EventsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the EventsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *EventsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -2366,12 +2592,100 @@ func (t *LogsQueryRequest_SearchScope) MergeWorkflowSearchScope(v WorkflowSearch
 	return err
 }
 
+// AsResourceSearchScope returns the union data inside the LogsQueryRequest_SearchScope as a ResourceSearchScope
+func (t LogsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the LogsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *LogsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the LogsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *LogsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t LogsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
 func (t *LogsQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsComponentSearchScope returns the union data inside the MetricsQueryRequest_SearchScope as a ComponentSearchScope
+func (t MetricsQueryRequest_SearchScope) AsComponentSearchScope() (ComponentSearchScope, error) {
+	var body ComponentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComponentSearchScope overwrites any union data inside the MetricsQueryRequest_SearchScope as the provided ComponentSearchScope
+func (t *MetricsQueryRequest_SearchScope) FromComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComponentSearchScope performs a merge with any union data inside the MetricsQueryRequest_SearchScope, using the provided ComponentSearchScope
+func (t *MetricsQueryRequest_SearchScope) MergeComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsResourceSearchScope returns the union data inside the MetricsQueryRequest_SearchScope as a ResourceSearchScope
+func (t MetricsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the MetricsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *MetricsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the MetricsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *MetricsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t MetricsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *MetricsQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

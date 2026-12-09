@@ -73,6 +73,9 @@ paths:
       responses:
         "200":
           description: Logs queried successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -487,6 +490,9 @@ paths:
       responses:
         "200":
           description: Events queried successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -560,6 +566,98 @@ paths:
                     errorCode: ""
                     message: "Unscoped event queries are not supported by this adapter; set searchScope"
 
+  /api/v1alpha1/resources/logs/query:
+    post:
+      tags:
+        - Logs
+      summary: Query the logs of a Resource
+      description: >
+        Query the logs of one Resource in one environment. Adapters filter on the
+        openchoreo.dev/resource-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid labels.
+      operationId: queryResourceLogs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceLogsQueryRequest"
+      responses:
+        "200":
+          description: Logs queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceLogsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.resourceUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1alpha1/resources/events/query:
+    post:
+      tags:
+        - Events
+      summary: Query the Kubernetes events of a Resource
+      description: >
+        Query the Kubernetes events of one Resource in one environment. Adapters filter on
+        the openchoreo.dev/resource-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid labels of the event's involved object.
+      operationId: queryResourceEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceEventsQueryRequest"
+      responses:
+        "200":
+          description: Events queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.resourceUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/v1alpha1/alerts/rules:
     post:
       tags:
@@ -576,6 +674,9 @@ paths:
       responses:
         "201":
           description: Alert rule created successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -641,6 +742,27 @@ paths:
         description: The name of the alert rule
         schema:
           type: string
+      # TODO(#5421): make this required in v1.5, since every observer from v1.4 sends it, and drop
+      # the name-only fallback in the adapters.
+      - name: namespace
+        in: query
+        required: false
+        description: >
+          The namespace of the alert rule CR. Rules from different namespaces can have the
+          same name, so a rule is identified by its namespace and name. When this parameter
+          is set, the adapter must only return, update or delete the backend rule of that
+          namespace's rule.
+
+
+          This parameter is optional only so that adapters keep working with observers
+          released before it was added. Those observers omit it, and the adapter then falls
+          back to looking the rule up by name alone, which is ambiguous when several
+          namespaces use the same rule name. The observer always sends it. A future release
+          of this API will make it required and drop the name-only fallback, so adapters
+          must not depend on that fallback.
+        schema:
+          type: string
+          minLength: 1
     get:
       tags:
         - Alerts
@@ -687,6 +809,9 @@ paths:
       responses:
         "200":
           description: Alert rule updated successfully
+          headers:
+            OpenChoreo-Release-Line-Applied:
+              $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
               schema:
@@ -742,6 +867,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
 components:
+  headers:
+    ReleaseLineApplied:
+      description: >
+        "true" when the adapter applied the release line part of a component scope,
+        releaseLineUid or allReleaseLines. Adapters with release line support set it for every
+        component scope. An adapter without it ignores both fields and matches
+        openchoreo.dev/component-uid, which only the main line's pods carry, so any other
+        value or no header means the result covers the component's main line only.
+      schema:
+        type: string
   schemas:
     # Request schemas for logs
     ComponentSearchScope:
@@ -753,8 +888,26 @@ components:
           type: string
         componentUid:
           type: string
+          description: >
+            The UID of the component. On its own it covers the component's main line:
+            openchoreo.dev/component-uid without an openchoreo.dev/release-line-uid label.
         environmentUid:
           type: string
+        releaseLineUid:
+          type: string
+          description: >
+            The UID of one of the component's release lines to restrict the result to. Adapters
+            that support it filter on the openchoreo.dev/release-line-uid label alone, since
+            release line pods don't carry the openchoreo.dev/component-uid label, and set
+            the OpenChoreo-Release-Line-Applied response header to "true".
+        allReleaseLines:
+          type: boolean
+          description: >
+            Covers every line of the component, its main line and its release lines:
+            openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid, which
+            release line pods carry instead. Has no effect without componentUid, and
+            releaseLineUid takes precedence. Adapters that support it set the
+            OpenChoreo-Release-Line-Applied response header to "true".
       required: [namespace]
 
     WorkflowSearchScope:
@@ -768,6 +921,127 @@ components:
           type: string
           description: Filter events to a specific workflow task
       required: [namespace]
+
+    ResourceSearchScope:
+      type: object
+      description: >
+        One Resource in one environment, by UID. Every field is required, and an adapter
+        MUST reject a scope that omits one with 400 rather than run a broader query.
+      properties:
+        namespace:
+          type: string
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+        resourceUid:
+          type: string
+          description: The UID of the Resource, matched on openchoreo.dev/resource-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched on openchoreo.dev/environment-uid
+      required: [namespace, projectUid, resourceUid, environmentUid]
+
+    ResourceLogsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
+        logLevels:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: ["DEBUG", "INFO", "WARN", "ERROR"]
+        searchPhrase:
+          type: string
+      required: [startTime, endTime, searchScope]
+
+    ResourceLogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          description: The timestamp of the log entry
+          format: date-time
+        log:
+          type: string
+          description: The log message
+        level:
+          type: string
+          description: The log level
+        metadata:
+          type: object
+          description: The metadata of the log entry
+          properties:
+            resourceName:
+              type: string
+              description: The OpenChoreo Resource name that generated the log, from the openchoreo.dev/resource label
+            resourceUid:
+              type: string
+              description: The OpenChoreo Resource UID that generated the log, from the openchoreo.dev/resource-uid label
+            projectName:
+              type: string
+              description: The OpenChoreo project name that generated the log
+            projectUid:
+              type: string
+              description: The OpenChoreo project UID that generated the log
+              format: uuid
+            environmentName:
+              type: string
+              description: The OpenChoreo environment name that generated the log
+            environmentUid:
+              type: string
+              description: The OpenChoreo environment UID that generated the log
+              format: uuid
+            namespaceName:
+              type: string
+              description: The OpenChoreo namespace name that generated the log
+            containerName:
+              type: string
+              description: The container name that generated the log
+            podName:
+              type: string
+              description: The Kubernetes pod name that generated the log
+            podNamespace:
+              type: string
+              description: The namespace of the Kubernetes pod that generated the log
+      required: [timestamp, log]
+
+    ResourceLogsQueryResponse:
+      type: object
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceLogEntry"
+          description: The logs queried successfully
+        total:
+          type: integer
+          description: The total number of matching log entries, capped at 1000
+        tookMs:
+          type: integer
+          description: The time taken to query the logs in milliseconds
 
     LogsQueryRequest:
       type: object
@@ -848,6 +1122,17 @@ components:
             environmentUid:
               type: string
               description: The OpenChoreo environment UID that generated the log
+              format: uuid
+            releaseLineName:
+              type: string
+              description: >-
+                The component's release line that generated the log, from the pod's
+                openchoreo.dev/release-line label. Absent for its main line.
+            releaseLineUid:
+              type: string
+              description: >-
+                The UID of the component's release line that generated the log, from the
+                pod's openchoreo.dev/release-line-uid label. Absent for its main line.
               format: uuid
             containerName:
               type: string
@@ -1175,6 +1460,8 @@ components:
           $ref: "#/components/schemas/AuditLogsActorFilter"
         resource:
           $ref: "#/components/schemas/AuditLogsResourceFilter"
+        returned:
+          $ref: "#/components/schemas/AuditLogsReturnedFilter"
         action:
           type: array
           uniqueItems: true
@@ -1296,6 +1583,7 @@ components:
             - resource.environment
             - resource.project
             - resource.component
+            - resource.release_line
             - resource.resource
             - resource.name
             - action
@@ -1456,6 +1744,12 @@ components:
           maxItems: 20
           items:
             type: string
+        release_line:
+          type: array
+          uniqueItems: true
+          maxItems: 20
+          items:
+            type: string
         resource:
           type: array
           uniqueItems: true
@@ -1467,6 +1761,28 @@ components:
           uniqueItems: true
           maxItems: 20
           description: Resource names, as the handler recorded them
+          items:
+            type: string
+
+    AuditLogsReturnedFilter:
+      type: object
+      description: Filters on the record's `returned` group, named and nested as the record is.
+      properties:
+        items:
+          $ref: "#/components/schemas/AuditLogsReturnedItemsFilter"
+
+    AuditLogsReturnedItemsFilter:
+      type: object
+      properties:
+        name:
+          type: array
+          uniqueItems: true
+          maxItems: 20
+          description: |
+            Names of objects a read returned, matched exactly. A record matches when
+            any entry of its `returned.items` carries one of them. An adapter stores
+            `returned.items` however its backend can search an array of objects, and
+            must match on the name of one entry, never across two.
           items:
             type: string
 
@@ -1495,8 +1811,10 @@ components:
         schema_version:
           type: string
           description: Schema of this record. `major.minor`; major on a field removal or a
-            changed value representation, minor on an addition.
-          example: "1.0"
+            changed value representation, minor on an addition. Served as stored, so an
+            adapter that doesn't know a group added since still returns the producer's
+            version.
+          example: "1.1"
         event_id:
           type: string
           description: UUID v7, unique per record
@@ -1542,11 +1860,58 @@ components:
           $ref: "#/components/schemas/AuditLogHTTPInfo"
         resource:
           $ref: "#/components/schemas/AuditLogResource"
+        request:
+          $ref: "#/components/schemas/AuditLogRequest"
+        returned:
+          $ref: "#/components/schemas/AuditLogReturned"
         metadata:
           type: object
           additionalProperties: true
         collector:
           $ref: "#/components/schemas/AuditLogCollectorInfo"
+
+    AuditLogRequest:
+      type: object
+      description: |
+        What the operation was asked for, on reads audited under `access`. Stored but
+        not indexed; an adapter returns it and needs no filter on it.
+      properties:
+        parameters:
+          type: object
+          additionalProperties: true
+          description: |
+            The operation's own parameters under the API's names, nested where the API
+            nests them. Returned with the same keys and nesting it was published with.
+
+    AuditLogReturned:
+      type: object
+      description: What the operation handed back, never the content. Present only on success.
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          description: Entries returned. Greater than the number of `items` when the list was cut.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogReturnedItem"
+
+    AuditLogReturnedItem:
+      type: object
+      required:
+        - type
+        - name
+      properties:
+        type:
+          type: string
+        namespace:
+          type: string
+        name:
+          type: string
+        uid:
+          type: string
 
     AuditLogActor:
       type: object
@@ -1611,6 +1976,9 @@ components:
           type: string
         component:
           type: string
+        release_line:
+          type: string
+          description: The component's release line. Absent for its main line
         resource:
           type: string
         uid:
@@ -1787,6 +2155,34 @@ components:
       # queryEvents description and enforced by the adapter.
       required: [startTime, endTime]
 
+    ResourceEventsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
+      required: [startTime, endTime, searchScope]
+
     # Response schemas for events
     EventEntry:
       type: object
@@ -1832,6 +2228,12 @@ components:
               type: string
               description: The OpenChoreo environment UID the event is associated with
               format: uuid
+            resourceName:
+              type: string
+              description: The OpenChoreo Resource name the event is associated with. Set on resource-scoped queries.
+            resourceUid:
+              type: string
+              description: The OpenChoreo Resource UID the event is associated with. Set on resource-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -1902,6 +2304,14 @@ components:
             componentUid:
               type: string
               description: The OpenChoreo component UID to query
+              format: uuid
+            releaseLineUid:
+              type: string
+              description: >
+                The UID of the component's release line the rule evaluates, filtered on the
+                openchoreo.dev/release-line-uid label alone. Absent for the component's main line,
+                which componentUid covers. Adapters that scope the rule to it set the
+                OpenChoreo-Release-Line-Applied response header to "true".
               format: uuid
         source:
           type: object

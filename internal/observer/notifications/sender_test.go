@@ -4,9 +4,11 @@
 package notifications
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/smtp"
@@ -277,6 +279,18 @@ func TestPrepareEmailContent(t *testing.T) {
 				assert.Equal(t, "production", body)
 			},
 		},
+		{
+			name: "html body with CEL expressions and CSS is rendered without escaping",
+			emailConfig: EmailConfig{
+				ContentType:     "text/html",
+				SubjectTemplate: "[HTML test] ${alertName} in ${environment}",
+				BodyTemplate:    `<html><body><h1 style="color:#ff6700">Alert: ${alertName}</h1><p>${component}</p></body></html>`,
+			},
+			check: func(t *testing.T, subject, body string) {
+				assert.Equal(t, "[HTML test] HighCPU in production", subject)
+				assert.Equal(t, `<html><body><h1 style="color:#ff6700">Alert: HighCPU</h1><p>checkout</p></body></html>`, body)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -374,13 +388,55 @@ func TestSendAlertNotification_WebhookRoute(t *testing.T) {
 	})
 }
 
+func TestSendAlertNotification_WebhookLogsLeaveOutTheURL(t *testing.T) {
+	const secretPath = "/services/T000/B000/s3cr3t-token"
+
+	tests := []struct {
+		name       string
+		statusCode int
+		wantErr    bool
+	}{
+		{name: "delivered", statusCode: http.StatusOK},
+		{name: "rejected by the receiver", statusCode: http.StatusForbidden, wantErr: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.statusCode)
+				_, _ = io.WriteString(w, "request to "+r.URL.Path)
+			}))
+			defer ts.Close()
+
+			origClient := httpClient
+			t.Cleanup(func() { httpClient = origClient })
+			httpClient = ts.Client()
+
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			config := &NotificationChannelConfig{
+				Type:    "webhook",
+				Webhook: WebhookConfig{URL: ts.URL + secretPath},
+			}
+
+			err := SendAlertNotification(context.Background(), config, newTestAlertDetails(), logger)
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.NotContains(t, err.Error(), "s3cr3t")
+			} else {
+				require.NoError(t, err)
+			}
+			assert.NotContains(t, logs.String(), "s3cr3t")
+		})
+	}
+}
+
 func TestSendAlertNotification_EmailRoute(t *testing.T) {
 	t.Run("sends email with default subject and body", func(t *testing.T) {
 		var capturedSubject, capturedBody string
 
 		orig := smtpSendMail
 		t.Cleanup(func() { smtpSendMail = orig })
-		smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+		smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 			msgStr := string(msg)
 			for _, line := range strings.Split(msgStr, "\r\n") {
 				if strings.HasPrefix(line, "Subject: ") {
@@ -414,7 +470,7 @@ func TestSendAlertNotification_EmailRoute(t *testing.T) {
 
 		orig := smtpSendMail
 		t.Cleanup(func() { smtpSendMail = orig })
-		smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+		smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 			msgStr := string(msg)
 			for _, line := range strings.Split(msgStr, "\r\n") {
 				if strings.HasPrefix(line, "Subject: ") {
@@ -444,10 +500,39 @@ func TestSendAlertNotification_EmailRoute(t *testing.T) {
 		assert.Equal(t, "Severity: critical", capturedBody)
 	})
 
+	t.Run("sends html email with rendered body", func(t *testing.T) {
+		var capturedMsg string
+
+		orig := smtpSendMail
+		t.Cleanup(func() { smtpSendMail = orig })
+		smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+			capturedMsg = string(msg)
+			return nil
+		}
+
+		config := &NotificationChannelConfig{
+			Type: "email",
+			Email: EmailConfig{
+				To:              []string{"alice@example.com"},
+				SMTP:            SMTPConfig{Host: "mail.example.com", Port: 587},
+				SubjectTemplate: "[HTML test] ${alertName} in ${environment}",
+				BodyTemplate:    `<html><body><h1 style="color:#ff6700">Alert: ${alertName}</h1></body></html>`,
+				ContentType:     "text/html",
+			},
+		}
+		alert := newTestAlertDetails()
+		err := SendAlertNotification(context.Background(), config, alert, discardLogger())
+		require.NoError(t, err)
+
+		assert.Contains(t, capturedMsg, "Content-Type: text/html; charset=\"UTF-8\"\r\n")
+		assert.Contains(t, capturedMsg, "Subject: [HTML test] HighCPU in production\r\n")
+		assert.Contains(t, capturedMsg, `<h1 style="color:#ff6700">Alert: HighCPU</h1>`)
+	})
+
 	t.Run("propagates email error", func(t *testing.T) {
 		orig := smtpSendMail
 		t.Cleanup(func() { smtpSendMail = orig })
-		smtpSendMail = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
+		smtpSendMail = func(_ context.Context, addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 			return assert.AnError
 		}
 

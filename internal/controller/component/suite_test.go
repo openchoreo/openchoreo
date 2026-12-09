@@ -58,7 +58,7 @@ var _ = BeforeSuite(func() {
 		// Note that you must have the required binaries setup under the bin directory to perform
 		// the tests directly. When we run make test it will be setup and used automatically.
 		BinaryAssetsDirectory: filepath.Join("..", "..", "..", "bin", "tools", "k8s",
-			fmt.Sprintf("1.36.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
+			fmt.Sprintf("1.37.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
 	}
 
 	var err error
@@ -144,6 +144,10 @@ var _ = BeforeSuite(func() {
 				workload.Spec.Owner.ComponentName)
 			return []string{ownerKey}
 		})
+	Expect(err).NotTo(HaveOccurred())
+
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseLine{},
+		controller.IndexKeyReleaseLineOwner, controller.IndexReleaseLineOwner)
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register field index for Project by deploymentPipelineRef

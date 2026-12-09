@@ -91,6 +91,16 @@ tags:
     description: Resource release management
   - name: ResourceReleaseBindings
     description: Resource release binding management
+  - name: ClusterEndpointTypes
+    description: Cluster-scoped EndpointType routing templates defined by platform engineers
+  - name: EndpointTypes
+    description: EndpointType routing templates defined by platform engineers
+  - name: Endpoints
+    description: Endpoint management within projects (traffic routing across backends)
+  - name: EndpointReleases
+    description: Endpoint release management
+  - name: EndpointReleaseBindings
+    description: Endpoint release binding management
   - name: ProjectReleaseBindings
     description: Project release binding management
 
@@ -2964,6 +2974,192 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/namespaces/{namespaceName}/components/{componentName}/workflowruns:
+    post:
+      operationId: createComponentWorkflowRun
+      summary: Run a component workflow
+      description: >-
+        Starts a run of the component's configured workflow with the component's workflow parameters.
+        With releaseLine set to one of the component's release lines, that line's workflow parameter
+        overrides are applied. Omitted or main builds the main line.
+      tags: [Components]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ComponentNameParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateComponentWorkflowRunRequest'
+      responses:
+        '201':
+          description: Workflow run created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/components/{componentName}/releaselines:
+    get:
+      operationId: listComponentReleaseLines
+      summary: List component release lines
+      description: Returns a paginated list of the release lines of a component. The first page of an unfiltered list starts with main, the implicit line every component has, described from its bindings without a release line.
+      tags: [Components]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ComponentNameParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: Release lines of the component
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseLineList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createComponentReleaseLine
+      summary: Create component release line
+      description: Creates a release line for a component. The owner is taken from the path. The name main is the implicit line, and default is reserved.
+      tags: [Components]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ComponentNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseLine'
+      responses:
+        '201':
+          description: Release line created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/components/{componentName}/releaselines/{releaseLineName}:
+    get:
+      operationId: getComponentReleaseLine
+      summary: Get component release line
+      description: Returns a release line of a component, including its status per environment. The name main returns the implicit line.
+      tags: [Components]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ComponentNameParam'
+        - $ref: '#/components/parameters/ReleaseLineNameParam'
+      responses:
+        '200':
+          description: Release line details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseLine'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateComponentReleaseLine
+      summary: Update component release line
+      description: Replaces the spec of a release line (full update). The owner cannot change. The implicit main line cannot be updated.
+      tags: [Components]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ComponentNameParam'
+        - $ref: '#/components/parameters/ReleaseLineNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseLine'
+      responses:
+        '200':
+          description: Release line updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseLine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteComponentReleaseLine
+      summary: Delete component release line
+      description: Deletes a release line. The line's bindings in every environment, its releases and its Workload are then removed. The implicit main line cannot be deleted.
+      tags: [Components]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ComponentNameParam'
+        - $ref: '#/components/parameters/ReleaseLineNameParam'
+      responses:
+        '204':
+          description: Release line deletion accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # =============================================================================
   # Authorization Endpoints
   # =============================================================================
@@ -4674,6 +4870,166 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   # =============================================================================
+  # ClusterEndpointType API (Cluster-Scoped)
+  # =============================================================================
+
+  /api/v1/clusterendpointtypes:
+    get:
+      operationId: listClusterEndpointTypes
+      summary: List cluster endpoint types
+      description: Returns a list of cluster-scoped endpoint types.
+      tags: [ClusterEndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of cluster endpoint types
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterEndpointTypeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createClusterEndpointType
+      summary: Create cluster endpoint type
+      description: Creates a new cluster-scoped endpoint type.
+      tags: [ClusterEndpointTypes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterEndpointType'
+      responses:
+        '201':
+          description: Cluster endpoint type created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterEndpointType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/clusterendpointtypes/{cetName}:
+    get:
+      operationId: getClusterEndpointType
+      summary: Get a cluster endpoint type
+      description: Returns details of a specific cluster-scoped endpoint type.
+      tags: [ClusterEndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/ClusterEndpointTypeNameParam'
+      responses:
+        '200':
+          description: Cluster endpoint type details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterEndpointType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateClusterEndpointType
+      summary: Update cluster endpoint type
+      description: Replaces an existing cluster-scoped endpoint type (full update).
+      tags: [ClusterEndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/ClusterEndpointTypeNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterEndpointType'
+      responses:
+        '200':
+          description: Cluster endpoint type updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterEndpointType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteClusterEndpointType
+      summary: Delete cluster endpoint type
+      description: Deletes a cluster-scoped endpoint type by name.
+      tags: [ClusterEndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/ClusterEndpointTypeNameParam'
+      responses:
+        '204':
+          description: ClusterEndpointType deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/clusterendpointtypes/{cetName}/schema:
+    get:
+      operationId: getClusterEndpointTypeSchema
+      summary: Get cluster endpoint type schema
+      description: Returns the parameter schema for a specific cluster-scoped endpoint type.
+      tags: [ClusterEndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/ClusterEndpointTypeNameParam'
+      responses:
+        '200':
+          description: Cluster endpoint type schema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemaResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
+  # =============================================================================
   # ClusterProjectType Endpoints
   # =============================================================================
 
@@ -5799,8 +6155,611 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   # =============================================================================
+  # EndpointType API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/endpointtypes:
+    get:
+      operationId: listEndpointTypes
+      summary: List endpoint types
+      description: Returns a paginated list of endpoint types available in the namespace.
+      tags: [EndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of endpoint types
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointTypeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createEndpointType
+      summary: Create endpoint type
+      description: Creates a new endpoint type within a namespace.
+      tags: [EndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndpointType'
+      responses:
+        '201':
+          description: Endpoint type created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/endpointtypes/{etName}:
+    get:
+      operationId: getEndpointType
+      summary: Get endpoint type
+      description: Returns details of a specific endpoint type.
+      tags: [EndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointTypeNameParam'
+      responses:
+        '200':
+          description: Endpoint type details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateEndpointType
+      summary: Update endpoint type
+      description: Replaces an existing endpoint type (full update).
+      tags: [EndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointTypeNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndpointType'
+      responses:
+        '200':
+          description: Endpoint type updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteEndpointType
+      summary: Delete endpoint type
+      description: Deletes an endpoint type by name.
+      tags: [EndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointTypeNameParam'
+      responses:
+        '204':
+          description: Endpoint type deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/endpointtypes/{etName}/schema:
+    get:
+      operationId: getEndpointTypeSchema
+      summary: Get endpoint type schema
+      description: Returns the parameter schema for a specific endpoint type.
+      tags: [EndpointTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointTypeNameParam'
+      responses:
+        '200':
+          description: Endpoint type schema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemaResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # =============================================================================
+  # Endpoint API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/endpoints:
+    get:
+      operationId: listEndpoints
+      summary: List endpoints
+      description: Returns a paginated list of endpoints within a namespace, optionally filtered by project.
+      tags: [Endpoints]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ProjectQueryParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of endpoints
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createEndpoint
+      summary: Create endpoint
+      description: Creates a new endpoint within a namespace.
+      tags: [Endpoints]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Endpoint'
+      responses:
+        '201':
+          description: Endpoint created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endpoint'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/endpoints/{endpointName}:
+    get:
+      operationId: getEndpoint
+      summary: Get endpoint
+      description: Returns details of a specific endpoint.
+      tags: [Endpoints]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointNameParam'
+      responses:
+        '200':
+          description: Endpoint details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endpoint'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateEndpoint
+      summary: Update endpoint
+      description: Replaces an existing endpoint (full update). Changing the spec cuts a new EndpointRelease via the Endpoint controller.
+      tags: [Endpoints]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Endpoint'
+      responses:
+        '200':
+          description: Endpoint updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endpoint'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteEndpoint
+      summary: Delete endpoint
+      description: Deletes an endpoint by name. The Endpoint finalizer blocks deletion until all owned EndpointReleaseBindings and EndpointReleases are cleaned up.
+      tags: [Endpoints]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointNameParam'
+      responses:
+        '204':
+          description: Endpoint deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # =============================================================================
+  # EndpointRelease API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/endpointreleases:
+    get:
+      operationId: listEndpointReleases
+      summary: List endpoint releases
+      description: Returns a paginated list of endpoint releases within a namespace, optionally filtered by endpoint.
+      tags: [EndpointReleases]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointQueryParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of endpoint releases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointReleaseList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/endpointreleases/{endpointReleaseName}:
+    get:
+      operationId: getEndpointRelease
+      summary: Get endpoint release
+      description: Returns details of a specific endpoint release.
+      tags: [EndpointReleases]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseNameParam'
+      responses:
+        '200':
+          description: Endpoint release details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointRelease'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteEndpointRelease
+      summary: Delete endpoint release
+      description: Deletes an endpoint release by name.
+      tags: [EndpointReleases]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseNameParam'
+      responses:
+        '204':
+          description: Endpoint release deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # =============================================================================
+  # EndpointReleaseBinding API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/endpointreleasebindings:
+    get:
+      operationId: listEndpointReleaseBindings
+      summary: List endpoint release bindings
+      description: Returns a paginated list of endpoint release bindings within a namespace, optionally filtered by endpoint.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointQueryParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of endpoint release bindings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointReleaseBindingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createEndpointReleaseBinding
+      summary: Create endpoint release binding
+      description: Creates a new endpoint release binding within a namespace.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndpointReleaseBinding'
+      responses:
+        '201':
+          description: Endpoint release binding created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointReleaseBinding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/endpointreleasebindings/{endpointReleaseBindingName}:
+    get:
+      operationId: getEndpointReleaseBinding
+      summary: Get endpoint release binding
+      description: Returns details of a specific endpoint release binding.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseBindingNameParam'
+      responses:
+        '200':
+          description: Endpoint release binding details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointReleaseBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateEndpointReleaseBinding
+      summary: Update endpoint release binding
+      description: Replaces an existing endpoint release binding (full update). Used to advance `spec.endpointRelease` (the promote flow) or change `spec.endpointTypeEnvironmentConfigs`. `spec.owner` and `spec.environment` are immutable.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseBindingNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndpointReleaseBinding'
+      responses:
+        '200':
+          description: Endpoint release binding updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointReleaseBinding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteEndpointReleaseBinding
+      summary: Delete endpoint release binding
+      description: Deletes an endpoint release binding by name. The binding finalizer deletes the underlying RenderedRelease first, removing its routes from the data plane.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseBindingNameParam'
+      responses:
+        '204':
+          description: Endpoint release binding deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
+  # =============================================================================
   # Deployment Pipeline Endpoints
   # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/endpointreleasebindings/{endpointReleaseBindingName}/k8sresources/tree:
+    get:
+      operationId: getEndpointReleaseBindingK8sResourceTree
+      summary: Get K8s resource tree for an endpoint release binding
+      description: Returns a hierarchical view of all live Kubernetes resources deployed by the releases owned by this endpoint release binding, such as its routes and policies.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseBindingNameParam'
+      responses:
+        '200':
+          description: K8s resource tree
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/K8sResourceTreeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/endpointreleasebindings/{endpointReleaseBindingName}/k8sresources/events:
+    get:
+      operationId: getEndpointReleaseBindingK8sResourceEvents
+      summary: Get K8s resource events for an endpoint release binding
+      description: Returns Kubernetes events for a specific resource in the endpoint release binding's resource tree.
+      tags: [EndpointReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/EndpointReleaseBindingNameParam'
+        - name: group
+          in: query
+          required: false
+          description: API group of the resource (empty string or omitted for core resources)
+          schema:
+            type: string
+        - name: version
+          in: query
+          required: true
+          description: API version of the resource (e.g. v1)
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: true
+          description: Kind of the resource
+          schema:
+            type: string
+        - name: name
+          in: query
+          required: true
+          description: Name of the resource
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resource events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceEventsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /api/v1/namespaces/{namespaceName}/deploymentpipelines:
     get:
@@ -6562,6 +7521,15 @@ components:
         type: string
         example: api-service
 
+    ReleaseLineNameParam:
+      name: releaseLineName
+      in: path
+      required: true
+      description: Release line name
+      schema:
+        type: string
+        example: next
+
     WorkflowRunNameParam:
       name: runName
       in: path
@@ -6678,6 +7646,61 @@ components:
       schema:
         type: string
         example: analytics-shared-db-dev
+
+
+    ClusterEndpointTypeNameParam:
+      name: cetName
+      in: path
+      required: true
+      description: ClusterEndpointType name
+      schema:
+        type: string
+        example: http-gateway
+
+    EndpointTypeNameParam:
+      name: etName
+      in: path
+      required: true
+      description: EndpointType name
+      schema:
+        type: string
+        example: http-gateway
+
+    EndpointNameParam:
+      name: endpointName
+      in: path
+      required: true
+      description: Endpoint name
+      schema:
+        type: string
+        example: greeter-api
+
+    EndpointReleaseNameParam:
+      name: endpointReleaseName
+      in: path
+      required: true
+      description: Endpoint release name
+      schema:
+        type: string
+        example: greeter-api-abc123
+
+    EndpointQueryParam:
+      name: endpoint
+      in: query
+      required: false
+      description: Filter by endpoint name (matches spec.owner.endpointName)
+      schema:
+        type: string
+        example: greeter-api
+
+    EndpointReleaseBindingNameParam:
+      name: endpointReleaseBindingName
+      in: path
+      required: true
+      description: Endpoint release binding name
+      schema:
+        type: string
+        example: greeter-api-dev
 
     RoleNameParam:
       name: roleName
@@ -8096,6 +9119,8 @@ components:
           type: string
           description: Base URL of the FinOps Agent API in the observability plane cluster
           example: http://finops-agent.observability-plane.svc:8080
+        secretStoreRef:
+          $ref: '#/components/schemas/SecretStoreRef'
 
     ObservabilityPlaneStatus:
       type: object
@@ -8360,6 +9385,8 @@ components:
           type: string
           description: Base URL of the FinOps Agent API in the observability plane cluster
           example: http://finops-agent.observability-plane.svc:8080
+        secretStoreRef:
+          $ref: '#/components/schemas/SecretStoreRef'
 
     ClusterObservabilityPlaneStatus:
       type: object
@@ -8510,6 +9537,18 @@ components:
                 type: string
                 description: Name of the ClusterTrait resource
                 minLength: 1
+        allowedEndpoints:
+          type: array
+          description: >-
+            Declares which ClusterEndpointType may expose a workload endpoint of a Component of this
+            type, keyed on the endpoint's protocol. Only ClusterEndpointType references are allowed.
+            Clients creating a Component create one Endpoint per workload endpoint the developer
+            exposes, from the entry they choose or the default entry for its protocol. If empty or
+            omitted, no Endpoints are created for Components of this type. At most one default entry
+            may match a protocol.
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/AllowedEndpointType'
         validations:
           type: array
           description: "CEL-based validation rules evaluated before rendering. Deprecated: use preRenderValidations (mutually exclusive)."
@@ -8829,6 +9868,17 @@ components:
               name:
                 type: string
                 description: Name of the Trait or ClusterTrait resource
+        allowedEndpoints:
+          type: array
+          description: >-
+            Declares which EndpointType or ClusterEndpointType may expose a workload endpoint of a
+            Component of this type, keyed on the endpoint's protocol. Clients creating a Component
+            create one Endpoint per workload endpoint the developer exposes, from the entry they choose
+            or the default entry for its protocol. If empty or omitted, no Endpoints are created for
+            Components of this type. At most one default entry may match a protocol.
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/AllowedEndpointType'
         validations:
           type: array
           description: "CEL-based validation rules evaluated before rendering. Deprecated: use preRenderValidations (mutually exclusive)."
@@ -9789,6 +10839,141 @@ components:
           description: Trait parameters
           additionalProperties: true
 
+    ReleaseLineList:
+      type: object
+      description: Paginated list of the release lines of a component
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseLine'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    ReleaseLine:
+      type: object
+      description: |
+        ReleaseLine resource.
+        A named series of releases of one component that is built and deployed independently of the component's other lines.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: ReleaseLine
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/ReleaseLineSpec'
+        status:
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/ReleaseLineStatus'
+
+    ReleaseLineSpec:
+      type: object
+      description: Desired state of a ReleaseLine
+      required:
+        - owner
+      properties:
+        owner:
+          type: object
+          description: Component this release line belongs to
+          required:
+            - projectName
+            - componentName
+          properties:
+            projectName:
+              type: string
+              description: Name of the project
+              example: default
+            componentName:
+              type: string
+              description: Name of the component
+              example: hello
+        autoDeploy:
+          type: boolean
+          description: Overrides the component's autoDeploy for this line
+        parameters:
+          type: object
+          description: Deep-merged onto the component's parameters for this line
+          additionalProperties: true
+        traits:
+          type: array
+          description: Merged onto the component's traits for this line, keyed by kind, name and instance name
+          items:
+            $ref: '#/components/schemas/ComponentTrait'
+        workflow:
+          type: object
+          description: Build overrides for this line
+          properties:
+            parameters:
+              type: object
+              description: Deep-merged onto the component's workflow parameters for this line
+              additionalProperties: true
+
+    ReleaseLineStatus:
+      type: object
+      description: Observed state of a ReleaseLine
+      properties:
+        observedGeneration:
+          type: integer
+          format: int64
+          description: Most recent generation observed by the controller
+        conditions:
+          type: array
+          description: Current state conditions of the release line
+          items:
+            $ref: '#/components/schemas/Condition'
+        latestRelease:
+          type: object
+          description: Most recent ComponentRelease produced for this line
+          properties:
+            name:
+              type: string
+              description: Name of the ComponentRelease
+              example: hello-next-fc84488f9
+            releaseHash:
+              type: string
+              description: Hash of the ComponentRelease spec
+        environments:
+          type: array
+          description: The line's ReleaseBindings, one per environment it is deployed to
+          items:
+            $ref: '#/components/schemas/ReleaseLineEnvironment'
+
+    ReleaseLineEnvironment:
+      type: object
+      description: A release line's deployment in one environment
+      required:
+        - environment
+        - releaseBinding
+      properties:
+        environment:
+          type: string
+          description: Name of the environment
+          example: development
+        releaseBinding:
+          type: string
+          description: Name of the line's ReleaseBinding in the environment
+          example: hello-next-4833a175-development
+        release:
+          type: string
+          description: Name of the ComponentRelease bound in the environment
+          example: hello-next-fc84488f9
+        ready:
+          type: boolean
+          description: Whether the ReleaseBinding reports Ready
     # -------------------------------------------------------------------------
     # Component Releases
     # -------------------------------------------------------------------------
@@ -9856,6 +11041,10 @@ components:
               type: string
               description: Parent component name
               example: api-service
+            releaseLine:
+              type: string
+              description: Release line this release belongs to. Omitted for the main line.
+              example: next
         componentType:
           type: object
           description: Frozen ComponentType spec at release time
@@ -9950,6 +11139,10 @@ components:
               type: string
               description: Name of the component
               example: api-service
+            releaseLine:
+              type: string
+              description: Release line this binding belongs to. Omitted for the main line.
+              example: next
         environment:
           type: string
           description: Target environment name
@@ -11075,6 +12268,808 @@ components:
           items:
             $ref: '#/components/schemas/ResolvedResourceOutput'
 
+
+    # -------------------------------------------------------------------------
+    # EndpointTypes / ClusterEndpointTypes
+    # -------------------------------------------------------------------------
+    EndpointTypeSpec:
+      type: object
+      description: Desired state of a (Cluster)EndpointType.
+      required:
+        - resources
+      properties:
+        parameters:
+          $ref: '#/components/schemas/SchemaSection'
+        environmentConfigs:
+          $ref: '#/components/schemas/SchemaSection'
+        validations:
+          type: array
+          description: CEL-based validation rules evaluated before rendering.
+          items:
+            $ref: '#/components/schemas/ValidationRule'
+        urls:
+          $ref: '#/components/schemas/EndpointTypeURLs'
+        resources:
+          type: array
+          description: |
+            Routing manifests (e.g. HTTPRoute, Ingress) emitted on the data plane for each
+            EndpointReleaseBinding. Templates see metadata.*, parameters.*,
+            environmentConfigs.*, visibility, backends[], dataplane.*, environment.*,
+            and gateway.*.
+          minItems: 1
+          items:
+            type: object
+            required:
+              - id
+              - template
+            properties:
+              id:
+                type: string
+                description: Unique identifier for this resource within the endpoint type.
+              targetPlane:
+                type: string
+                description: Target plane for deployment. Endpoint types may only target the data plane.
+                enum: [dataplane]
+                default: dataplane
+              includeWhen:
+                type: string
+                description: "CEL expression determining if this resource should be created."
+                pattern: '^\$\{[\s\S]+\}\s*$'
+              forEach:
+                type: string
+                description: "CEL expression for generating multiple resources from a list."
+                pattern: '^\$\{[\s\S]+\}\s*$'
+              var:
+                type: string
+                description: Loop variable name when using forEach.
+              template:
+                type: object
+                description: Kubernetes resource template with CEL expressions.
+                additionalProperties: true
+
+    ClusterEndpointTypeList:
+      type: object
+      description: Paginated list of cluster endpoint types
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterEndpointType'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    ClusterEndpointType:
+      type: object
+      description: |
+        ClusterEndpointType resource.
+        Cluster-scoped sibling of EndpointType. Endpoints in any namespace can reference it.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: ClusterEndpointType
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/EndpointTypeSpec'
+        status:
+          readOnly: true
+          type: object
+          description: ClusterEndpointType status (currently empty)
+
+    EndpointTypeList:
+      type: object
+      description: Paginated list of endpoint types
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointType'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    EndpointType:
+      type: object
+      description: |
+        EndpointType resource.
+        PE-published routing template scoped to a namespace. Endpoints reference it from Endpoint.spec.type.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: EndpointType
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/EndpointTypeSpec'
+        status:
+          readOnly: true
+          type: object
+          description: EndpointType status (currently empty)
+
+    EndpointTypeRef:
+      type: object
+      description: Reference to an EndpointType or ClusterEndpointType template.
+      required:
+        - name
+      properties:
+        kind:
+          type: string
+          description: Endpoint type kind. Defaults to EndpointType (namespaced).
+          enum: [EndpointType, ClusterEndpointType]
+          default: EndpointType
+        name:
+          type: string
+          description: Template name.
+          minLength: 1
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          example: http-gateway
+
+    AllowedEndpointType:
+      type: object
+      description: Maps workload endpoints of a given protocol to the EndpointType that may expose them. The developer chooses the visibility on the Endpoint.
+      required:
+        - protocols
+        - ref
+      properties:
+        name:
+          type: string
+          description: Optional alias a workload endpoint can name to pick this entry when several match its protocol.
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+        protocols:
+          type: array
+          description: Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP).
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+          items:
+            type: string
+        ref:
+          $ref: '#/components/schemas/EndpointTypeRef'
+        default:
+          type: boolean
+          description: Marks this entry as the automatic choice for its protocols. At most one default entry may match a protocol.
+
+    # -------------------------------------------------------------------------
+    # Endpoints
+    # -------------------------------------------------------------------------
+    EndpointList:
+      type: object
+      description: Paginated list of endpoints
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Endpoint'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    Endpoint:
+      type: object
+      description: |
+        Endpoint resource.
+        Routes traffic across one or more backends using weights, rendered through an
+        EndpointType or ClusterEndpointType.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: Endpoint
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/EndpointSpec'
+        status:
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/EndpointStatus'
+
+    EndpointSpec:
+      type: object
+      description: >-
+        Desired state of an Endpoint. spec.owner.projectName and spec.type are immutable after
+        creation.
+      required:
+        - owner
+        - type
+        - visibility
+        - backendRefs
+      properties:
+        owner:
+          type: object
+          description: >-
+            Identifies what owns this Endpoint, and so what deleting removes it: the release
+            line when releaseLineName is set, the component when componentName is set,
+            otherwise the project.
+          required:
+            - projectName
+          properties:
+            projectName:
+              type: string
+              description: Parent project name. Immutable.
+              minLength: 1
+              example: shop
+            componentName:
+              type: string
+              description: >-
+                Component that owns this Endpoint. Every backend must route to it. When an
+                update makes a backend route to another component, the API drops this field so
+                the project owns the Endpoint.
+              minLength: 1
+              maxLength: 63
+              example: orders
+            releaseLineName:
+              type: string
+              description: >-
+                Release line of the owning component that owns this Endpoint. Requires
+                componentName, and every backend must route to this line. When an update makes a
+                backend route to another line or the main line, the API drops this field so the
+                component owns the Endpoint. "main" and "default" are reserved and rejected.
+              minLength: 1
+              maxLength: 63
+              pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+              not:
+                pattern: '^(main|default)$'
+              example: next
+        type:
+          $ref: '#/components/schemas/EndpointTypeRef'
+        visibility:
+          type: array
+          description: Scopes this Endpoint exposes its backends to. Project asks the EndpointType to serve callers in the Endpoint's project, typically with a Kubernetes Service. Reachability comes from what the types render; without project listed, callers in the project reach a backend only through the Service its ComponentType renders, when it renders one.
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [project, namespace, internal, external]
+        backendRefs:
+          type: array
+          description: Backends this Endpoint routes traffic to, with relative weights. Names must be unique.
+          minItems: 1
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/EndpointBackendRef'
+        schema:
+          type: object
+          description: API definition this Endpoint exposes. When unset it resolves from the backend's workload endpoint schema.
+          properties:
+            type:
+              type: string
+            content:
+              type: string
+        autoDeploy:
+          type: boolean
+          description: >-
+            Deploys the Endpoint to the first environment of its project's deployment pipeline. The controller
+            creates that environment's EndpointReleaseBinding and advances it to each new EndpointRelease; later
+            environments are promoted explicitly. Defaults to false.
+        parameters:
+          type: object
+          description: Values for the parameter schema declared on the referenced (Cluster)EndpointType. Validated by the controller.
+          additionalProperties: true
+
+    EndpointBackendRef:
+      type: object
+      description: One traffic backend of an Endpoint. A discriminated union on kind; exactly the payload matching kind must be set.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: Identifies this backend within the Endpoint.
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          example: stable
+        kind:
+          type: string
+          description: Kind of backend. Defaults to Component.
+          enum: [Component]
+          default: Component
+        component:
+          $ref: '#/components/schemas/EndpointComponentBackend'
+        weight:
+          type: integer
+          format: int32
+          description: Relative share of traffic. Gateway API semantics; 0 sends no traffic.
+          minimum: 0
+          maximum: 1000000
+          default: 1
+          example: 90
+
+    EndpointComponentBackend:
+      type: object
+      description: References a named workload endpoint of a Component in the Endpoint's project.
+      required:
+        - name
+        - endpoint
+      properties:
+        name:
+          type: string
+          description: Component name.
+          minLength: 1
+          example: greeter
+        endpoint:
+          type: string
+          description: Name of the endpoint in the component's Workload.spec.endpoints.
+          minLength: 1
+          example: http
+        releaseLine:
+          type: string
+          description: >-
+            Release line of the component to route to. Omitted for the main line; "main" and
+            "default" are reserved and rejected.
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          not:
+            pattern: '^(main|default)$'
+          example: next
+
+    EndpointStatus:
+      type: object
+      description: Observed state of an Endpoint.
+      properties:
+        observedGeneration:
+          type: integer
+          format: int64
+          description: Most recent generation observed by the controller
+        conditions:
+          type: array
+          description: Latest available observations of the Endpoint's state. Includes Ready and Finalizing.
+          items:
+            $ref: '#/components/schemas/Condition'
+        latestRelease:
+          type: object
+          description: Most recent EndpointRelease for this Endpoint. Used as the promote source for EndpointReleaseBinding pin advance.
+          required:
+            - name
+            - hash
+          properties:
+            name:
+              type: string
+              description: Name of the EndpointRelease resource
+              example: greeter-api-abc123
+            hash:
+              type: string
+              description: Content hash of Endpoint.spec + (Cluster)EndpointType.spec captured at release time
+              example: abc123
+
+    # -------------------------------------------------------------------------
+    # EndpointReleases
+    # -------------------------------------------------------------------------
+    EndpointReleaseList:
+      type: object
+      description: Paginated list of endpoint releases
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointRelease'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    EndpointRelease:
+      type: object
+      description: |
+        EndpointRelease resource.
+        Immutable snapshot of Endpoint.spec and the referenced (Cluster)EndpointType.spec
+        at the time it was cut. Created by the Endpoint controller; spec is immutable.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: EndpointRelease
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/EndpointReleaseSpec'
+        status:
+          readOnly: true
+          type: object
+          description: EndpointRelease status (currently empty, immutable after creation)
+
+    EndpointReleaseSpec:
+      type: object
+      description: Desired state of an EndpointRelease. Immutable after creation.
+      required:
+        - owner
+        - endpointType
+        - visibility
+        - backendRefs
+      properties:
+        owner:
+          type: object
+          description: Identifies the endpoint and project this EndpointRelease belongs to.
+          required:
+            - projectName
+            - endpointName
+          properties:
+            projectName:
+              type: string
+              description: Parent project name
+              minLength: 1
+              example: shop
+            endpointName:
+              type: string
+              description: Parent endpoint name
+              minLength: 1
+              example: greeter-api
+        endpointType:
+          type: object
+          description: Frozen snapshot of the referenced (Cluster)EndpointType.
+          required:
+            - kind
+            - name
+            - spec
+          properties:
+            kind:
+              type: string
+              description: Source kind (EndpointType or ClusterEndpointType)
+              enum: [EndpointType, ClusterEndpointType]
+            name:
+              type: string
+              description: Source endpoint type name
+              minLength: 1
+              example: http-gateway
+            spec:
+              $ref: '#/components/schemas/EndpointTypeSpec'
+        visibility:
+          type: array
+          description: Snapshot of the visibilities requested by the Endpoint.
+          items:
+            type: string
+            enum: [project, namespace, internal, external]
+        backendRefs:
+          type: array
+          description: Snapshot of the backend references and weights from the Endpoint.
+          items:
+            $ref: '#/components/schemas/EndpointBackendRef'
+        schema:
+          type: object
+          description: Snapshot of the explicit schema override, if any.
+          properties:
+            type:
+              type: string
+            content:
+              type: string
+        parameters:
+          type: object
+          description: Snapshot of parameter values from Endpoint.spec at release time.
+          additionalProperties: true
+
+    # -------------------------------------------------------------------------
+    # EndpointReleaseBindings
+    # -------------------------------------------------------------------------
+    EndpointReleaseBindingList:
+      type: object
+      description: Paginated list of endpoint release bindings
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointReleaseBinding'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    EndpointReleaseBinding:
+      type: object
+      description: |
+        EndpointReleaseBinding resource.
+        Pins an EndpointRelease to an Environment, resolves its backends there, and
+        renders its routes. Authored externally, except the first-environment binding of an
+        Endpoint with spec.autoDeploy, which the Endpoint controller creates and advances to
+        each new EndpointRelease.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: EndpointReleaseBinding
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/EndpointReleaseBindingSpec'
+        status:
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/EndpointReleaseBindingStatus'
+
+    EndpointReleaseBindingSpec:
+      type: object
+      description: |
+        Desired state of an EndpointReleaseBinding. spec.owner and spec.environment
+        are immutable after creation. spec.endpointRelease is the promote pin.
+      required:
+        - owner
+        - environment
+      properties:
+        owner:
+          type: object
+          description: Identifies the endpoint and project this binding belongs to.
+          required:
+            - projectName
+            - endpointName
+          properties:
+            projectName:
+              type: string
+              description: Parent project name
+              minLength: 1
+              example: shop
+            endpointName:
+              type: string
+              description: Parent endpoint name
+              minLength: 1
+              example: greeter-api
+        environment:
+          type: string
+          description: Target environment name. Immutable after creation.
+          minLength: 1
+          example: dev
+        endpointRelease:
+          type: string
+          description: Pinned EndpointRelease name.
+          example: greeter-api-abc123
+        endpointTypeEnvironmentConfigs:
+          type: object
+          description: Per-environment values for EndpointType.spec.environmentConfigs.
+          additionalProperties: true
+
+    EndpointTypeURLs:
+      type: object
+      description: |
+        Per-visibility URL templates. Each entry is optional; a type declares only the visibilities it
+        serves. Fields are literals or ${...} CEL templates evaluated at render time against the same
+        context as resources; nothing is read back from the data plane.
+      properties:
+        project:
+          $ref: '#/components/schemas/EndpointURLTemplate'
+        namespace:
+          $ref: '#/components/schemas/EndpointURLTemplate'
+        internal:
+          $ref: '#/components/schemas/EndpointURLTemplate'
+        external:
+          $ref: '#/components/schemas/EndpointURLTemplate'
+
+    EndpointURLTemplate:
+      type: object
+      description: |
+        Template for one URL and the security clients must satisfy to call it. Resolved only when the
+        Endpoint requests the visibility and includeWhen passes. The project URL is evaluated whether or not the
+        Endpoint lists project, so includeWhen is its only condition; a type that serves project itself gates it
+        with includeWhen: ${"project" in visibility}.
+      required:
+        - scheme
+        - host
+      properties:
+        includeWhen:
+          type: string
+          description: Optional CEL expression, ANDed with the visibility gate, deciding whether the URL is resolved.
+          pattern: '^\$\{[\s\S]+\}\s*$'
+          example: '${gateway.?ingress.?external.?https.hasValue()}'
+        scheme:
+          type: string
+          description: URL scheme, as a literal or a ${...} expression resolving to one of http, https, ws, wss, grpc, grpcs, tcp, tls.
+          minLength: 1
+          example: https
+        host:
+          type: string
+          description: Hostname or IP address clients connect to.
+          minLength: 1
+          example: '${metadata.endpointName}.${gateway.ingress.external.https.host}'
+        port:
+          type: string
+          description: Literal or CEL template resolving to an integer between 1 and 65535. Omit for the scheme default.
+          example: '${gateway.ingress.external.https.port}'
+        path:
+          type: string
+          description: URL path the endpoint is served under.
+          example: '${parameters.pathPrefix}'
+        security:
+          $ref: '#/components/schemas/EndpointSecurityTemplate'
+
+    EndpointSecurityTemplate:
+      type: object
+      description: Template for the security enforced at a URL, as declared by the EndpointType.
+      required:
+        - scheme
+      properties:
+        scheme:
+          type: string
+          description: Authentication scheme, as a literal or a ${...} expression resolving to one of none, apiKey, oauth2, basicAuth.
+          minLength: 1
+          example: apiKey
+        apiKey:
+          type: object
+          description: Where to send the key. Required when scheme resolves to apiKey; ignored when a templated scheme resolves to anything else.
+          required:
+            - in
+            - name
+          properties:
+            in:
+              type: string
+              description: Must resolve to header or query.
+              minLength: 1
+              example: header
+            name:
+              type: string
+              description: Header or query parameter name carrying the key.
+              minLength: 1
+              example: api-key
+
+    EndpointReleaseBindingURLs:
+      type: object
+      description: The URL resolved for each visibility in the binding's environment.
+      properties:
+        project:
+          $ref: '#/components/schemas/ResolvedEndpointURL'
+        namespace:
+          $ref: '#/components/schemas/ResolvedEndpointURL'
+        internal:
+          $ref: '#/components/schemas/ResolvedEndpointURL'
+        external:
+          $ref: '#/components/schemas/ResolvedEndpointURL'
+
+    ResolvedEndpointURL:
+      type: object
+      description: One resolved URL with the security clients must satisfy to call it.
+      required:
+        - host
+      properties:
+        scheme:
+          type: string
+          example: https
+        host:
+          type: string
+          example: greeter-api-dev-shop-org-1a2b3c4d.example.com
+        port:
+          type: integer
+          format: int32
+          example: 443
+        path:
+          type: string
+          example: /greeter
+        security:
+          $ref: '#/components/schemas/EndpointSecurity'
+
+    EndpointSecurity:
+      type: object
+      description: Security enforced at a URL, as declared by the EndpointType.
+      required:
+        - scheme
+      properties:
+        scheme:
+          type: string
+          enum: [none, apiKey, oauth2, basicAuth]
+          x-enum-varnames:
+            - EndpointSecuritySchemeNone
+            - EndpointSecuritySchemeApiKey
+            - EndpointSecuritySchemeOauth2
+            - EndpointSecuritySchemeBasicAuth
+        apiKey:
+          type: object
+          required:
+            - in
+            - name
+          properties:
+            in:
+              type: string
+              enum: [header, query]
+              x-enum-varnames:
+                - EndpointApiKeyInHeader
+                - EndpointApiKeyInQuery
+            name:
+              type: string
+              example: api-key
+
+    ResolvedEndpointBackend:
+      type: object
+      description: Resolution of one backendRef in the binding's environment, populated by the binding controller.
+      required:
+        - name
+        - kind
+        - resolved
+      properties:
+        name:
+          type: string
+          description: Name of the backendRef this entry resolves.
+          example: stable
+        kind:
+          type: string
+          description: Kind of the resolved backend.
+          enum: [Component]
+        weight:
+          type: integer
+          format: int32
+          description: Effective weight applied to this backend.
+          example: 90
+        resolved:
+          type: boolean
+          description: Whether the backend was found and can receive traffic in this environment.
+        serviceURL:
+          $ref: '#/components/schemas/EndpointURL'
+        reason:
+          type: string
+          description: Why the backend could not be resolved (e.g. NotDeployed, EndpointNotAvailable, ObservedComponent, UnsupportedProtocol, NamespaceMismatch).
+          example: NotDeployed
+        message:
+          type: string
+          description: Human-readable explanation accompanying reason.
+
+    EndpointReleaseBindingStatus:
+      type: object
+      description: Observed state of an EndpointReleaseBinding.
+      properties:
+        lastSpecUpdateTime:
+          type: string
+          format: date-time
+          description: When the controller first observed the binding's current spec, such as a new endpointRelease being deployed.
+        conditions:
+          type: array
+          description: Latest available observations of the binding's state. Includes BackendsResolved, Synced, ResourcesReady, URLsResolved, Ready (aggregate), and Finalizing.
+          items:
+            $ref: '#/components/schemas/Condition'
+        backends:
+          type: array
+          description: Resolution of each backendRef in this binding's environment.
+          items:
+            $ref: '#/components/schemas/ResolvedEndpointBackend'
+        urls:
+          $ref: '#/components/schemas/EndpointReleaseBindingURLs'
+
     # -------------------------------------------------------------------------
     # RenderedRelease
     # -------------------------------------------------------------------------
@@ -11114,10 +13109,9 @@ components:
       properties:
         owner:
           type: object
-          description: Owner identifies the component and project this RenderedRelease belongs to
+          description: Owner identifies the project and the component, resource or endpoint this RenderedRelease belongs to
           required:
             - projectName
-            - componentName
           properties:
             projectName:
               type: string
@@ -11125,8 +13119,16 @@ components:
               example: my-project
             componentName:
               type: string
-              description: Name of the component
+              description: Name of the component, set when a ReleaseBinding owns the RenderedRelease
               example: api-service
+            resourceName:
+              type: string
+              description: Name of the resource, set when a ResourceReleaseBinding owns the RenderedRelease
+              example: orders-db
+            endpointName:
+              type: string
+              description: Name of the endpoint, set when an EndpointReleaseBinding owns the RenderedRelease
+              example: orders-api
         environmentName:
           type: string
           description: Target environment for this rendered release
@@ -11525,6 +13527,23 @@ components:
           type: string
           description: Optional release name (auto-generated if not provided)
           example: v1.0.0
+        releaseLine:
+          type: string
+          description: Release line to release from, built from the line's Workload and overrides. Omitted or main releases the main line.
+          example: next
+
+    CreateComponentWorkflowRunRequest:
+      type: object
+      description: Request to run a component's workflow
+      properties:
+        releaseLine:
+          type: string
+          description: Release line to build. Omitted or main builds the main line.
+          example: api-service-v2
+        commit:
+          type: string
+          description: Optional commit SHA to build instead of the latest commit of the configured revision
+          example: a1b2c3d
 
     # -------------------------------------------------------------------------
     # Authorization Schemas
@@ -12425,6 +14444,10 @@ components:
               type: string
               description: Name of the owning component
               example: api-service
+            releaseLine:
+              type: string
+              description: Release line of the owning component. Omitted for the main line.
+              example: api-service-v2
         container:
           $ref: '#/components/schemas/WorkloadContainer'
         endpoints:
@@ -12518,21 +14541,43 @@ components:
 
     WorkloadEndpoint:
       type: object
-      description: Network endpoint specification
+      description: Network endpoint specification. One of protocol or the deprecated type must be set; the API keeps the two equal.
       required:
-        - type
         - port
       properties:
         visibility:
           type: array
-          description: Additional endpoint visibilities beyond implicit project visibility
+          deprecated: true
+          description: >-
+            Deprecated: expose the endpoint through an Endpoint, whose visibility carries the requested
+            scopes. Additional endpoint visibilities beyond implicit project visibility; still honored by
+            component types that read it.
           items:
             type: string
             enum: [project, namespace, internal, external]
+        protocol:
+          type: string
+          description: Protocol the endpoint serves. Replaces type.
+          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP]
+          x-enum-varnames:
+            - WorkloadEndpointProtocolHTTP
+            - WorkloadEndpointProtocolGRPC
+            - WorkloadEndpointProtocolGraphQL
+            - WorkloadEndpointProtocolWebsocket
+            - WorkloadEndpointProtocolTCP
+            - WorkloadEndpointProtocolUDP
         type:
           type: string
-          description: Protocol/technology of the endpoint
+          deprecated: true
+          description: 'Deprecated: use protocol. Protocol/technology of the endpoint.'
           enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP]
+          x-enum-varnames:
+            - WorkloadEndpointTypeHTTP
+            - WorkloadEndpointTypeGRPC
+            - WorkloadEndpointTypeGraphQL
+            - WorkloadEndpointTypeWebsocket
+            - WorkloadEndpointTypeTCP
+            - WorkloadEndpointTypeUDP
         port:
           type: integer
           description: Port exposed by the endpoint
@@ -12574,6 +14619,9 @@ components:
           type: string
           description: Target component name
           minLength: 1
+        releaseLine:
+          type: string
+          description: Target component's release line. Omitted targets its main line.
         name:
           type: string
           description: Target endpoint name on the target component
@@ -12805,7 +14853,9 @@ components:
           example: dev
         isEnvDefault:
           type: boolean
-          description: Whether this is the default notification channel for the environment
+          description: >-
+            Marks this channel as the default notification channel for the environment. If several channels
+            of an environment are marked, the most recently created one is used.
           default: false
         type:
           type: string
@@ -12837,6 +14887,20 @@ components:
     ObservabilityAlertsNotificationChannelStatus:
       type: object
       description: Observed state of an ObservabilityAlertsNotificationChannel
+      properties:
+        observedGeneration:
+          type: integer
+          format: int64
+          description: Generation of the most recently observed ObservabilityAlertsNotificationChannel
+        conditions:
+          type: array
+          description: |
+            Current state conditions of the ObservabilityAlertsNotificationChannel.
+            Ready reports whether the channel is applied to the observability plane, and SecretsReady
+            whether its secret values are available there. A SecretsReady reason of
+            DeprecatedKubernetesSecret means the channel still references Kubernetes Secrets.
+          items:
+            $ref: '#/components/schemas/Condition'
 
     NotificationEmailConfig:
       type: object
@@ -12849,8 +14913,14 @@ components:
       properties:
         from:
           type: string
-          description: Sender email address
+          description: Sender email address. Must be a bare address; it is also used as the SMTP envelope sender.
           example: alerts@example.com
+        fromName:
+          type: string
+          description: Optional sender display name. When set, the From header is rendered as "fromName <from>".
+          maxLength: 128
+          pattern: '^[^\r\n]*$'
+          example: Example Alerts
         to:
           type: array
           description: List of recipient email addresses
@@ -12924,18 +14994,29 @@ components:
           type: string
           description: Email body template using CEL expressions
           example: "Alert: ${alert.name} triggered at ${alert.startsAt}."
+        contentType:
+          type: string
+          description: Content type of the email body
+          enum:
+            - text/plain
+            - text/html
+          default: text/plain
 
     NotificationWebhookConfig:
       type: object
-      description: Configuration for webhook notification channels
-      required:
-        - url
+      description: |
+        Configuration for webhook notification channels. Exactly one of url or urlFrom must be set.
       properties:
         url:
           type: string
           format: uri
-          description: Webhook endpoint URL where alerts will be sent
-          example: https://hooks.slack.com/services/example
+          minLength: 1
+          description: |
+            Inline webhook endpoint URL where alerts will be sent. It is stored in plain text, so use
+            urlFrom for a URL that carries a credential, such as a Slack incoming webhook.
+          example: https://webhook.example.com/alerts
+        urlFrom:
+          $ref: '#/components/schemas/NotificationWebhookURLFrom'
         headers:
           type: object
           description: Optional HTTP headers to include in the webhook request
@@ -12944,6 +15025,20 @@ components:
         payloadTemplate:
           type: string
           description: Optional JSON payload template using CEL expressions
+      oneOf:
+        - required:
+            - url
+        - required:
+            - urlFrom
+
+    NotificationWebhookURLFrom:
+      type: object
+      description: Secret reference to the webhook endpoint URL, as an alternative to url
+      required:
+        - secretKeyRef
+      properties:
+        secretKeyRef:
+          $ref: '#/components/schemas/NotificationSecretKeyRef'
 
     NotificationWebhookHeaderValue:
       type: object
@@ -12964,15 +15059,24 @@ components:
 
     NotificationSecretKeyRef:
       type: object
-      description: Reference to a specific key in a Kubernetes secret
+      description: |
+        Reference to a secret value. The name refers to a SecretReference in the channel's namespace,
+        such as one created with the secrets API targeting the channel's observability plane, and the key
+        to one of its data entries. If no SecretReference has that name, a Kubernetes Secret with that
+        name and key is used instead; referencing Kubernetes Secrets is deprecated.
+      required:
+        - name
+        - key
       properties:
         name:
           type: string
-          description: Name of the Kubernetes secret
+          minLength: 1
+          description: Name of the SecretReference (or, deprecated, of the Kubernetes Secret)
           example: smtp-credentials
         key:
           type: string
-          description: Key within the secret
+          minLength: 1
+          description: Secret key of a SecretReference data entry (or, deprecated, key within the Kubernetes Secret)
           example: password
 
     # -------------------------------------------------------------------------
@@ -13082,6 +15186,8 @@ components:
             - ClusterWorkflowPlane
             - DataPlane
             - ClusterDataPlane
+            - ObservabilityPlane
+            - ClusterObservabilityPlane
           example: DataPlane
         name:
           type: string

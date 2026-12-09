@@ -11,6 +11,7 @@ const (
 	ActionViewAuditLogs        Action = "auditlogs:view"
 	ActionViewEvents           Action = "events:view"
 	ActionViewTraces           Action = "traces:view"
+	ActionRawQueryTraces       Action = "traces:rawquery"
 	ActionViewMetrics          Action = "metrics:view"
 	ActionViewAlerts           Action = "alerts:view"
 	ActionViewIncidents        Action = "incidents:view"
@@ -24,6 +25,7 @@ type ResourceType string
 const (
 	ResourceTypeUnknown     ResourceType = "unknown"
 	ResourceTypeComponent   ResourceType = "component"
+	ResourceTypeResource    ResourceType = "resource"
 	ResourceTypeProject     ResourceType = "project"
 	ResourceTypeNamespace   ResourceType = "namespace"
 	ResourceTypeWorkflowRun ResourceType = "workflowRun"

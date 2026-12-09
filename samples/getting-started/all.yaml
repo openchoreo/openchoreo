@@ -256,8 +256,25 @@ spec:
             - Always
             - IfNotPresent
             - Never
+        imagePullSecrets:
+          type: array
+          items:
+            type: string
+          default: []
 
   resources:
+    - id: serviceaccount
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+        imagePullSecrets: |
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+
     - id: deployment
       template:
         apiVersion: apps/v1
@@ -274,6 +291,8 @@ spec:
             metadata:
               labels: ${metadata.podSelectors}
             spec:
+              serviceAccountName: ${metadata.name}
+              automountServiceAccountToken: false
               containers:
                 - name: main
                   image: ${workload.container.image}
@@ -372,6 +391,7 @@ kind: ClusterComponentType
 metadata:
   name: service
   annotations:
+    openchoreo.dev/legacy-endpoints: "true"
     openchoreo.dev/description: "A long-running request-serving component with one or more endpoints"
 spec:
   workloadType: deployment
@@ -448,8 +468,25 @@ spec:
             - Always
             - IfNotPresent
             - Never
+        imagePullSecrets:
+          type: array
+          items:
+            type: string
+          default: []
 
   resources:
+    - id: serviceaccount
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+        imagePullSecrets: |
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+
     - id: deployment
       template:
         apiVersion: apps/v1
@@ -466,6 +503,8 @@ spec:
             metadata:
               labels: ${metadata.podSelectors}
             spec:
+              serviceAccountName: ${metadata.name}
+              automountServiceAccountToken: false
               containers:
                 - name: main
                   image: ${workload.container.image}
@@ -492,7 +531,7 @@ spec:
         apiVersion: v1
         kind: Service
         metadata:
-          name: ${metadata.componentName}
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -506,7 +545,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
           labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
         spec:
@@ -521,7 +560,7 @@ spec:
           - matches:
             - path:
                 type: PathPrefix
-                value: /${metadata.componentName}-${endpoint.key}
+                value: '/${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}-${endpoint.key}'
             filters:
               - type: URLRewrite
                 urlRewrite:
@@ -541,7 +580,7 @@ spec:
                   exposeHeaders: ["*"]
                   allowCredentials: false
             backendRefs:
-            - name: ${metadata.componentName}
+            - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
               port: ${endpoint.value.port}
     - id: httproute-internal
       forEach: '${workload.endpoints.transformMap(name, ep, "internal" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"], ep)}'
@@ -550,7 +589,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.componentName, endpoint.key, "internal")}'
+          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
           namespace: ${metadata.namespace}
           labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "internal"})}'
         spec:
@@ -565,7 +604,7 @@ spec:
           - matches:
             - path:
                 type: PathPrefix
-                value: /${metadata.componentName}-${endpoint.key}
+                value: '/${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}-${endpoint.key}'
             filters:
               - type: URLRewrite
                 urlRewrite:
@@ -573,7 +612,7 @@ spec:
                     type: ReplacePrefixMatch
                     replacePrefixMatch: '${endpoint.value.?basePath.orValue("/")}'
             backendRefs:
-            - name: ${metadata.componentName}
+            - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
               port: ${endpoint.value.port}
     - id: env-config
       forEach: ${configurations.toConfigEnvsByContainer()}
@@ -653,6 +692,7 @@ kind: ClusterComponentType
 metadata:
   name: web-application
   annotations:
+    openchoreo.dev/legacy-endpoints: "true"
     openchoreo.dev/description: "A long-running component that serves web requests and exposes at least one HTTP endpoint"
 spec:
   workloadType: deployment
@@ -717,8 +757,25 @@ spec:
             - Always
             - IfNotPresent
             - Never
+        imagePullSecrets:
+          type: array
+          items:
+            type: string
+          default: []
 
   resources:
+    - id: serviceaccount
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+        imagePullSecrets: |
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+
     - id: deployment
       template:
         apiVersion: apps/v1
@@ -735,6 +792,8 @@ spec:
             metadata:
               labels: ${metadata.podSelectors}
             spec:
+              serviceAccountName: ${metadata.name}
+              automountServiceAccountToken: false
               containers:
                 - name: main
                   image: ${workload.container.image}
@@ -761,7 +820,7 @@ spec:
         apiVersion: v1
         kind: Service
         metadata:
-          name: ${metadata.componentName}
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -776,7 +835,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
           labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
         spec:
@@ -786,10 +845,10 @@ spec:
           hostnames: |
             ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(endpoint.key, metadata.componentName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, oc_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             - backendRefs:
-                - name: ${metadata.componentName}
+                - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
                   port: ${endpoint.value.port}
     - id: httproute-internal
       forEach: '${workload.endpoints.transformMap(name, ep, "internal" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"], ep)}'
@@ -798,7 +857,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.componentName, endpoint.key, "internal")}'
+          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
           namespace: ${metadata.namespace}
           labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "internal"})}'
         spec:
@@ -808,10 +867,10 @@ spec:
           hostnames: |
             ${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(endpoint.key, metadata.componentName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, oc_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             - backendRefs:
-                - name: ${metadata.componentName}
+                - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
                   port: ${endpoint.value.port}
     - id: env-config
       forEach: ${configurations.toConfigEnvsByContainer()}
@@ -967,8 +1026,25 @@ spec:
             - Always
             - IfNotPresent
             - Never
+        imagePullSecrets:
+          type: array
+          items:
+            type: string
+          default: []
 
   resources:
+    - id: serviceaccount
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+        imagePullSecrets: |
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+
     - id: cronjob
       template:
         apiVersion: batch/v1
@@ -995,6 +1071,8 @@ spec:
                   labels: ${metadata.podSelectors}
                 spec:
                   restartPolicy: ${parameters.restartPolicy}
+                  serviceAccountName: ${metadata.name}
+                  automountServiceAccountToken: false
                   containers:
                     - name: main
                       image: ${workload.container.image}
@@ -1386,8 +1464,8 @@ spec:
               : oc_omit()}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: postgres
@@ -1456,8 +1534,8 @@ spec:
               app: ${metadata.name}-admin
           template:
             metadata:
-              labels:
-                app: ${metadata.name}-admin
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 - name: adminer
@@ -1662,8 +1740,8 @@ spec:
               app: ${metadata.name}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: valkey
@@ -1700,8 +1778,8 @@ spec:
               app: ${metadata.name}-admin
           template:
             metadata:
-              labels:
-                app: ${metadata.name}-admin
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 # Redis Commander upstream does not publish semver tags; only
@@ -1905,8 +1983,8 @@ spec:
               app: ${metadata.name}
           template:
             metadata:
-              labels:
-                app: ${metadata.name}
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: nats
@@ -2039,6 +2117,8 @@ spec:
             value: ${metadata.labels['openchoreo.dev/project']}
           - name: workflowrun-name
             value: ${metadata.workflowRunName}
+          - name: release-line
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? metadata.labels['openchoreo.dev/release-line'] : ''}"
           - name: namespace-name
             value: ${metadata.namespaceName}
           - name: git-repo
@@ -2055,7 +2135,7 @@ spec:
           - name: image-name
             value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
           - name: image-tag
-            value: v1
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
           - name: git-secret
             value: ${metadata.workflowRunName}-git-secret
           - name: registry-push-secret
@@ -2099,6 +2179,8 @@ spec:
                       value: "{{steps.publish-image.outputs.parameters.image}}"
                     - name: run-name
                       value: "{{workflow.parameters.workflowrun-name}}"
+                    - name: release-line
+                      value: "{{workflow.parameters.release-line}}"
                     - name: source-commit
                       value: "{{steps.checkout-source.outputs.parameters.commit-sha}}"
                     - name: source-branch
@@ -2256,6 +2338,8 @@ spec:
             value: ${metadata.labels['openchoreo.dev/project']}
           - name: workflowrun-name
             value: ${metadata.workflowRunName}
+          - name: release-line
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? metadata.labels['openchoreo.dev/release-line'] : ''}"
           - name: namespace-name
             value: ${metadata.namespaceName}
           - name: git-repo
@@ -2271,7 +2355,7 @@ spec:
           - name: image-name
             value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
           - name: image-tag
-            value: v1
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
           - name: git-secret
             value: ${metadata.workflowRunName}-git-secret
           - name: registry-push-secret
@@ -2315,6 +2399,8 @@ spec:
                       value: "{{steps.publish-image.outputs.parameters.image}}"
                     - name: run-name
                       value: "{{workflow.parameters.workflowrun-name}}"
+                    - name: release-line
+                      value: "{{workflow.parameters.release-line}}"
                     - name: source-commit
                       value: "{{steps.checkout-source.outputs.parameters.commit-sha}}"
                     - name: source-branch
@@ -2472,6 +2558,8 @@ spec:
             value: ${metadata.labels['openchoreo.dev/project']}
           - name: workflowrun-name
             value: ${metadata.workflowRunName}
+          - name: release-line
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? metadata.labels['openchoreo.dev/release-line'] : ''}"
           - name: namespace-name
             value: ${metadata.namespaceName}
           - name: git-repo
@@ -2487,7 +2575,7 @@ spec:
           - name: image-name
             value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
           - name: image-tag
-            value: v1
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
           - name: git-secret
             value: ${metadata.workflowRunName}-git-secret
           - name: registry-push-secret
@@ -2533,6 +2621,8 @@ spec:
                       value: '{{steps.publish-image.outputs.parameters.image}}'
                     - name: run-name
                       value: '{{workflow.parameters.workflowrun-name}}'
+                    - name: release-line
+                      value: '{{workflow.parameters.release-line}}'
                     - name: source-commit
                       value: '{{steps.checkout-source.outputs.parameters.commit-sha}}'
                     - name: source-branch
@@ -2717,6 +2807,8 @@ spec:
             value: ${metadata.labels['openchoreo.dev/project']}
           - name: workflowrun-name
             value: ${metadata.workflowRunName}
+          - name: release-line
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? metadata.labels['openchoreo.dev/release-line'] : ''}"
           - name: namespace-name
             value: ${metadata.namespaceName}
           - name: git-repo
@@ -2738,7 +2830,7 @@ spec:
           - name: image-name
             value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
           - name: image-tag
-            value: v1
+            value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
           - name: git-secret
             value: ${metadata.workflowRunName}-git-secret
           - name: registry-push-secret
@@ -2786,6 +2878,8 @@ spec:
                       value: '{{steps.publish-image.outputs.parameters.image}}'
                     - name: run-name
                       value: '{{workflow.parameters.workflowrun-name}}'
+                    - name: release-line
+                      value: '{{workflow.parameters.release-line}}'
                     - name: source-commit
                       value: '{{steps.checkout-source.outputs.parameters.commit-sha}}'
                     - name: source-branch
@@ -2970,7 +3064,7 @@ spec:
 
   validations:
     - rule: "${(has(environmentConfigs.actions) && has(environmentConfigs.actions.notifications) && environmentConfigs.actions.notifications.channels.size() > 0) || (has(environment.defaultNotificationChannel) && environment.defaultNotificationChannel != '')}"
-      message: "A notification channel is mandatory for alert rules (incident-only rules are not supported). Provide environmentConfigs.actions.notifications.channels or set environment.defaultNotificationChannel."
+      message: "A notification channel is mandatory for alert rules (incident-only rules are not supported). Provide environmentConfigs.actions.notifications.channels or mark an ObservabilityAlertsNotificationChannel of this environment as the default (spec.isEnvDefault: true)."
     - rule: "${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiRca == false || environmentConfigs.actions.incident.enabled == true}"
       message: "incident.enabled must be true when triggerAiRca is true. AI-powered root cause analysis requires incident creation to be enabled."
     - rule: "${!has(environmentConfigs.actions) || !has(environmentConfigs.actions.incident) || environmentConfigs.actions.incident.triggerAiCostAnalysis == false || environmentConfigs.actions.incident.enabled == true}"

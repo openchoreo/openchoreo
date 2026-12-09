@@ -5,6 +5,7 @@ package observabilityalertsnotificationchannel
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -14,6 +15,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -22,6 +24,9 @@ import (
 	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
 	"github.com/openchoreo/openchoreo/internal/labels"
 )
+
+// inlineWebhookURL is the inline URL of the webhook channels in these tests.
+const inlineWebhookURL = "https://hooks.example.com/services/abc"
 
 var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 	var (
@@ -295,7 +300,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(configMap.Labels["app.kubernetes.io/managed-by"]).To(Equal("observabilityalertsnotificationchannel-controller"))
 			Expect(configMap.Labels[labels.LabelKeyNotificationChannelName]).To(Equal(channel.Name))
 			Expect(configMap.Data["type"]).To(Equal("email"))
-			Expect(configMap.Data["isEnvDefault"]).To(Equal("true"))
+			Expect(configMap.Data["isEnvDefault"]).To(Equal("false"))
 			Expect(configMap.Data["from"]).To(Equal("test@example.com"))
 			Expect(configMap.Data["to"]).To(ContainSubstring("recipient1@example.com"))
 			Expect(configMap.Data["smtp.host"]).To(Equal("smtp.example.com"))
@@ -313,7 +318,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(secret.Labels[labels.LabelKeyNotificationChannelName]).To(Equal(channel.Name))
 		})
 
-		It("should mark the first channel in an environment as default", func() {
+		It("should not mark the first channel in an environment as default", func() {
 			localMockProvider := &k8sMocks.MockObservabilityPlaneClientProvider{}
 			localMockProvider.EXPECT().ObservabilityPlaneClient(mock.Anything).Return(opClient, nil).Once()
 
@@ -333,14 +338,9 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(Equal(reconcile.Result{}))
 
-			Eventually(func() bool {
-				updatedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
-				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, updatedChannel)
-				if err != nil {
-					return false
-				}
-				return updatedChannel.Spec.IsEnvDefault
-			}, time.Second*5, time.Millisecond*200).Should(BeTrue())
+			updatedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			Expect(k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, updatedChannel)).To(Succeed())
+			Expect(updatedChannel.Spec.IsEnvDefault).To(BeFalse())
 		})
 	})
 
@@ -542,6 +542,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				Type: corev1.SecretTypeOpaque,
 				Data: map[string][]byte{
 					"token": []byte("Bearer test-token-123"),
+					"url":   []byte("https://hooks.example.com/services/T000/B000/secret-token\n"),
 				},
 			}
 			Expect(k8sClient.Create(testCtx, webhookAuthSecret)).To(Succeed())
@@ -602,7 +603,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 					Environment: environment.Name,
 					Type:        openchoreodevv1alpha1.NotificationChannelTypeWebhook,
 					WebhookConfig: &openchoreodevv1alpha1.WebhookConfig{
-						URL:             "https://hooks.example.com/services/abc",
+						URL:             inlineWebhookURL,
 						PayloadTemplate: `{"text": "${alertName}"}`,
 						Headers: map[string]openchoreodevv1alpha1.WebhookHeaderValue{
 							"X-Source": {Value: &inlineHeader},
@@ -679,7 +680,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			configMap := &corev1.ConfigMap{}
 			Expect(k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, configMap)).To(Succeed())
 			Expect(configMap.Data["type"]).To(Equal("webhook"))
-			Expect(configMap.Data["webhook.url"]).To(Equal("https://hooks.example.com/services/abc"))
+			Expect(configMap.Data["webhook.url"]).To(Equal(inlineWebhookURL))
 			Expect(configMap.Data["webhook.payloadTemplate"]).To(Equal(`{"text": "${alertName}"}`))
 			Expect(configMap.Data["webhook.header.X-Source"]).To(Equal("openchoreo"))
 			// Secret-referenced header values are NOT stored in the ConfigMap.
@@ -693,6 +694,62 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(string(secret.Data["webhook.header.Authorization"])).To(Equal("Bearer test-token-123"))
 			// Inline header values are not duplicated into the Secret.
 			Expect(secret.Data).NotTo(HaveKey("webhook.header.X-Source"))
+		})
+
+		It("should move the webhook URL between the ConfigMap and the Secret when its source changes", func() {
+			localMockProvider := &k8sMocks.MockObservabilityPlaneClientProvider{}
+			localMockProvider.EXPECT().ObservabilityPlaneClient(mock.Anything).Return(opClient, nil).Times(3)
+
+			reconciler := &Reconciler{
+				Client:              k8sClient,
+				Scheme:              k8sClient.Scheme(),
+				PlaneClientProvider: localMockProvider,
+			}
+			request := reconcile.Request{NamespacedName: types.NamespacedName{Name: channel.Name, Namespace: namespace}}
+
+			By("reconciling the channel with an inline URL")
+			_, err := reconciler.Reconcile(testCtx, request)
+			Expect(err).NotTo(HaveOccurred())
+			inlineConfigMap := &corev1.ConfigMap{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, inlineConfigMap)).To(Succeed())
+			Expect(inlineConfigMap.Data).To(HaveKey("webhook.url"))
+
+			By("switching the channel to a URL that comes from a secret")
+			latest := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, latest)).To(Succeed())
+			latest.Spec.WebhookConfig.URL = ""
+			latest.Spec.WebhookConfig.URLFrom = &openchoreodevv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{Name: "webhook-auth-secret", Key: "url"},
+			}
+			Expect(k8sClient.Update(testCtx, latest)).To(Succeed())
+			_, err = reconciler.Reconcile(testCtx, request)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("checking that the URL is only in the Secret")
+			configMap := &corev1.ConfigMap{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, configMap)).To(Succeed())
+			Expect(configMap.Data).NotTo(HaveKey("webhook.url"))
+			secret := &corev1.Secret{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, secret)).To(Succeed())
+			Expect(string(secret.Data["webhook.url"])).To(Equal("https://hooks.example.com/services/T000/B000/secret-token"))
+
+			By("switching the channel back to an inline URL")
+			latest = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, latest)).To(Succeed())
+			latest.Spec.WebhookConfig.URL = inlineWebhookURL
+			latest.Spec.WebhookConfig.URLFrom = nil
+			Expect(k8sClient.Update(testCtx, latest)).To(Succeed())
+			_, err = reconciler.Reconcile(testCtx, request)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("checking that the URL is only in the ConfigMap")
+			configMap = &corev1.ConfigMap{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, configMap)).To(Succeed())
+			Expect(configMap.Data["webhook.url"]).To(Equal(inlineWebhookURL))
+			secret = &corev1.Secret{}
+			Expect(k8sClient.Get(testCtx, request.NamespacedName, secret)).To(Succeed())
+			Expect(secret.Data).NotTo(HaveKey("webhook.url"))
+			Expect(secret.Data).To(HaveKey("webhook.header.Authorization"))
 		})
 	})
 
@@ -1186,6 +1243,175 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				return apierrors.IsNotFound(err)
 			}, time.Second*10, time.Millisecond*500).Should(BeTrue())
 		})
+
+		// The Environment is deleted before the channel, as when their namespace is deleted.
+		Context("When the Environment is deleted first", func() {
+			newChannel := func(name string) *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel {
+				return &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+					ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+					Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+						Environment:   environment.Name,
+						Type:          openchoreodevv1alpha1.NotificationChannelTypeWebhook,
+						WebhookConfig: &openchoreodevv1alpha1.WebhookConfig{URL: "https://hooks.example.com/alerts"},
+					},
+				}
+			}
+
+			reconcileChannel := func(reconciler *Reconciler) (reconcile.Result, error) {
+				return reconciler.Reconcile(testCtx, reconcile.Request{
+					NamespacedName: types.NamespacedName{Name: channel.Name, Namespace: namespace},
+				})
+			}
+
+			deleteChannel := func() {
+				current := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), current)).To(Succeed())
+				Expect(current.Finalizers).To(ContainElement(NotificationChannelCleanupFinalizer))
+				Expect(k8sClient.Delete(testCtx, current)).To(Succeed())
+				Eventually(func() bool {
+					err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), current)
+					return err == nil && !current.DeletionTimestamp.IsZero()
+				}, time.Second*10, time.Millisecond*500).Should(BeTrue())
+			}
+
+			channelGone := func() bool {
+				err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{})
+				return apierrors.IsNotFound(err)
+			}
+
+			It("should clean up the observability plane while the Environment is finalizing", func() {
+				const envFinalizer = "openchoreo.dev/environment-cleanup"
+				DeferCleanup(func() {
+					env := &openchoreodevv1alpha1.Environment{}
+					if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), env); err == nil {
+						controllerutil.RemoveFinalizer(env, envFinalizer)
+						Expect(k8sClient.Update(testCtx, env)).To(Succeed())
+					}
+					Eventually(func() bool {
+						return apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), &openchoreodevv1alpha1.Environment{}))
+					}, time.Second*10, time.Millisecond*500).Should(BeTrue())
+				})
+
+				channel = newChannel("test-channel-env-finalizing")
+				Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
+
+				reconciler := &Reconciler{
+					Client:              k8sClient,
+					Scheme:              k8sClient.Scheme(),
+					PlaneClientProvider: mockProvider,
+				}
+
+				By("reconciling to apply the ConfigMap and Secret to the observability plane")
+				_, err := reconcileChannel(reconciler)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &corev1.ConfigMap{})).To(Succeed())
+				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &corev1.Secret{})).To(Succeed())
+
+				By("deleting the Environment, which its finalizer holds while channels remain")
+				env := &openchoreodevv1alpha1.Environment{}
+				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), env)).To(Succeed())
+				controllerutil.AddFinalizer(env, envFinalizer)
+				Expect(k8sClient.Update(testCtx, env)).To(Succeed())
+				Expect(k8sClient.Delete(testCtx, env)).To(Succeed())
+
+				By("deleting and finalizing the channel")
+				deleteChannel()
+				result, err := reconcileChannel(reconciler)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(reconcile.Result{}))
+
+				By("verifying the plane resources and the channel are gone")
+				Expect(apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &corev1.ConfigMap{}))).To(BeTrue())
+				Expect(apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &corev1.Secret{}))).To(BeTrue())
+				Eventually(channelGone, time.Second*10, time.Millisecond*500).Should(BeTrue())
+			})
+
+			It("should remove the finalizer when the Environment is already gone", func() {
+				channel = newChannel("test-channel-env-gone")
+				Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
+
+				recorder := record.NewFakeRecorder(10)
+				reconciler := &Reconciler{
+					Client:              k8sClient,
+					Scheme:              k8sClient.Scheme(),
+					PlaneClientProvider: mockProvider,
+					Recorder:            recorder,
+				}
+
+				By("reconciling to apply the ConfigMap and Secret to the observability plane")
+				_, err := reconcileChannel(reconciler)
+				Expect(err).NotTo(HaveOccurred())
+
+				By("deleting the Environment completely")
+				Expect(k8sClient.Delete(testCtx, environment)).To(Succeed())
+				Eventually(func() bool {
+					return apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), &openchoreodevv1alpha1.Environment{}))
+				}, time.Second*10, time.Millisecond*500).Should(BeTrue())
+
+				By("deleting and finalizing the channel")
+				deleteChannel()
+				result, err := reconcileChannel(reconciler)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result).To(Equal(reconcile.Result{}))
+				Eventually(channelGone, time.Second*10, time.Millisecond*500).Should(BeTrue())
+
+				By("verifying a warning names the resources left on the unreachable plane")
+				Expect(recorder.Events).To(Receive(SatisfyAll(
+					ContainSubstring(corev1.EventTypeWarning),
+					ContainSubstring(string(ReasonObservabilityPlaneUnavailable)),
+					ContainSubstring("failed to get environment "+environment.Name),
+					ContainSubstring(namespace+"/"+channel.Name),
+				)))
+				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &corev1.ConfigMap{})).To(Succeed())
+			})
+		})
+	})
+
+	Context("When creating a webhook channel", func() {
+		newWebhookChannel := func(name string, config *openchoreodevv1alpha1.WebhookConfig) *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel {
+			return &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      name,
+					Namespace: namespace,
+				},
+				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+					Environment:   "development",
+					Type:          openchoreodevv1alpha1.NotificationChannelTypeWebhook,
+					WebhookConfig: config,
+				},
+			}
+		}
+		urlFromSecret := func() *openchoreodevv1alpha1.SecretValueFrom {
+			return &openchoreodevv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{Name: "slack-webhook", Key: "url"},
+			}
+		}
+
+		It("should accept a URL that comes from a secret", func() {
+			channel := newWebhookChannel("webhook-url-from-secret", &openchoreodevv1alpha1.WebhookConfig{URLFrom: urlFromSecret()})
+
+			Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
+			Expect(k8sClient.Delete(testCtx, channel)).To(Succeed())
+		})
+
+		DescribeTable("should reject a webhookConfig that does not set exactly one of url and urlFrom",
+			func(name string, config *openchoreodevv1alpha1.WebhookConfig, message string) {
+				err := k8sClient.Create(testCtx, newWebhookChannel(name, config))
+
+				Expect(err).To(HaveOccurred())
+				Expect(apierrors.IsInvalid(err)).To(BeTrue())
+				Expect(err.Error()).To(ContainSubstring(message))
+			},
+			Entry("both url and urlFrom", "webhook-url-both",
+				&openchoreodevv1alpha1.WebhookConfig{URL: inlineWebhookURL, URLFrom: urlFromSecret()},
+				"exactly one of url or urlFrom must be set"),
+			Entry("neither url nor urlFrom", "webhook-url-neither",
+				&openchoreodevv1alpha1.WebhookConfig{PayloadTemplate: "{}"},
+				"exactly one of url or urlFrom must be set"),
+			Entry("urlFrom without a secretKeyRef", "webhook-url-from-empty",
+				&openchoreodevv1alpha1.WebhookConfig{URLFrom: &openchoreodevv1alpha1.SecretValueFrom{}},
+				"urlFrom.secretKeyRef is required"),
+		)
 	})
 
 	Context("When creating a resource with an invalid email address", func() {
@@ -1267,6 +1493,40 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Entry("leading dot", "invalid-to-leading-dot", ".user@example.com"),
 			Entry("consecutive dots", "invalid-to-consecutive-dots", "user..name@example.com"),
 			Entry("trailing dot", "invalid-to-trailing-dot", "user.@example.com"),
+		)
+
+		It("should accept a sender display name alongside a bare From address", func() {
+			channel := newEmailChannel("valid-from-name", "alerts@example.com", []string{"valid@example.com"})
+			channel.Spec.EmailConfig.FromName = "Example Alerts"
+
+			Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
+			Expect(k8sClient.Delete(testCtx, channel)).To(Succeed())
+		})
+
+		It("should reject a display name embedded in the From address", func() {
+			channel := newEmailChannel("invalid-from-with-name", "Example Alerts <alerts@example.com>", []string{"valid@example.com"})
+
+			err := k8sClient.Create(testCtx, channel)
+
+			Expect(err).To(HaveOccurred())
+			Expect(apierrors.IsInvalid(err)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring("spec.emailConfig.from"))
+		})
+
+		DescribeTable("should reject an invalid sender display name",
+			func(name, fromName string) {
+				channel := newEmailChannel(name, "alerts@example.com", []string{"valid@example.com"})
+				channel.Spec.EmailConfig.FromName = fromName
+
+				err := k8sClient.Create(testCtx, channel)
+
+				Expect(err).To(HaveOccurred())
+				Expect(apierrors.IsInvalid(err)).To(BeTrue())
+				Expect(err.Error()).To(ContainSubstring("spec.emailConfig.fromName"))
+			},
+			Entry("contains a newline", "invalid-from-name-newline", "Alerts\nBcc: attacker@example.com"),
+			Entry("contains a carriage return", "invalid-from-name-cr", "Alerts\rX"),
+			Entry("too long", "invalid-from-name-too-long", strings.Repeat("a", 129)),
 		)
 	})
 })

@@ -94,4 +94,16 @@ func TestComposeAddress(t *testing.T) {
 			t.Errorf("ComposeAddress(%q,%q) = %q, want %q", c.scheme, c.basePath, got, c.want)
 		}
 	}
+	if got := ComposeAddress("http", "fd00::1", 8080, ""); got != "http://[fd00::1]:8080" {
+		t.Errorf("ComposeAddress with an IPv6 host = %q, want it bracketed", got)
+	}
+}
+
+func TestEndpointTargetKeyReleaseLine(t *testing.T) {
+	if got := EndpointTargetKey("doclet", "hello", "", "http"); got != "ep/doclet/hello/http" {
+		t.Errorf("without a line: %q", got)
+	}
+	if got := EndpointTargetKey("doclet", "hello", "next", "http"); got != "ep/doclet/hello@next/http" {
+		t.Errorf("with a line: %q", got)
+	}
 }

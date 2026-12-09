@@ -73,6 +73,14 @@ type fakeAgentConn struct {
 	sendErr  error
 	onInit   func(initData []byte)
 	initOnce atomic.Bool
+	// crRevoked makes the connection report the CR as no longer authorized.
+	crRevoked bool
+}
+
+func (f *fakeAgentConn) IsValidForCR(string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.crRevoked
 }
 
 func (f *fakeAgentConn) SendRawMessage(data []byte) error {
@@ -208,6 +216,60 @@ func TestHandleWirelogs_InitSendFailure(t *testing.T) {
 	assert.Empty(t, s.pendingStreamSessions, "session must be unregistered on failure")
 }
 
+// A session can be ended while the gateway still waits for the agent's first
+// chunk: its CR was revoked. The agent has the stream init and starts the
+// Hubble stream anyway, so the gateway must tell it to stop. Nothing else would.
+func TestHandleWirelogs_ClosedBeforeAgentStartsTellsAgentToStop(t *testing.T) {
+	s := newWirelogsTestServer()
+	fake := &fakeAgentConn{
+		onInit: func(_ []byte) {
+			// What revoking the CR does to its sessions.
+			s.closeStreamSessionsForCR("dataplane/p1", "ns1/cr1")
+		},
+	}
+	stubGetAgentConnectionForWirelogs(t, fake, nil)
+
+	req, cancel := newWirelogsRequest(t, "/api/wirelogs/dataplane/p1/ns1/cr1", "environment=dev&namespace=ns")
+	defer cancel()
+	rec := newFlushingRecorder()
+
+	s.handleWirelogs(rec, req)
+
+	assert.Equal(t, http.StatusBadGateway, rec.Code)
+	sent := fake.sentMessages()
+	require.Len(t, sent, 2, "init, then a close for the stream the agent would otherwise keep running")
+	var closeChunk messaging.HTTPTunnelStreamChunk
+	require.NoError(t, json.Unmarshal(sent[1], &closeChunk))
+	assert.True(t, closeChunk.IsClose)
+	assert.Equal(t, "test-wirelogs-req", closeChunk.RequestID)
+}
+
+// A revocation closes the sessions registered for its CR. One that lands after
+// the handler picked its agent connection but before it registered the session
+// has nothing to close, so the handler must notice by itself. Otherwise the
+// stream starts and runs on for a CR that no longer exists.
+func TestHandleWirelogs_CRRevokedBeforeSessionRegistered(t *testing.T) {
+	req, cancel := newWirelogsRequest(t, "/api/wirelogs/dataplane/p1/ns1/cr1", "environment=dev&namespace=ns")
+	defer cancel()
+
+	fake := &fakeAgentConn{
+		crRevoked: true,
+		onInit: func(_ []byte) {
+			cancel() // do not sit out the agent timeout if the stream is started
+		},
+	}
+	stubGetAgentConnectionForWirelogs(t, fake, nil)
+
+	s := newWirelogsTestServer()
+	rec := newFlushingRecorder()
+
+	s.handleWirelogs(rec, req)
+
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	assert.Empty(t, fake.sentMessages(), "no stream may be started for a revoked CR")
+	assert.Empty(t, s.pendingStreamSessions, "session must be unregistered")
+}
+
 func TestHandleWirelogs_AgentRejectsImmediately(t *testing.T) {
 	// Agent sends an IsClose as the very first frame — handler must return 502
 	// before committing to SSE headers.
@@ -302,4 +364,101 @@ func TestHandleWirelogs_HappyPath(t *testing.T) {
 	assert.Contains(t, init.Query, "component=checkout")
 
 	assert.Empty(t, s.pendingStreamSessions, "session must be deregistered after stream ends")
+}
+
+// runWirelogs serves one request against an agent that answers with chunks.
+func runWirelogs(t *testing.T, query string, chunks ...*messaging.HTTPTunnelStreamChunk) (*flushingRecorder, [][]byte) {
+	t.Helper()
+	s := newWirelogsTestServer()
+	fake := &fakeAgentConn{
+		onInit: func(_ []byte) {
+			go func() {
+				for _, c := range chunks {
+					c.RequestID = "test-wirelogs-req"
+					s.handleStreamChunk(c)
+				}
+			}()
+		},
+	}
+	stubGetAgentConnectionForWirelogs(t, fake, nil)
+
+	req, cancel := newWirelogsRequest(t, "/api/wirelogs/dataplane/p1/ns1/cr1", query)
+	defer cancel()
+	rec := newFlushingRecorder()
+
+	done := make(chan struct{})
+	go func() {
+		s.handleWirelogs(rec, req)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("handler did not exit")
+	}
+	return rec, fake.sentMessages()
+}
+
+func decodeInit(t *testing.T, sent [][]byte) messaging.HTTPTunnelStreamInit {
+	t.Helper()
+	require.NotEmpty(t, sent)
+	var init messaging.HTTPTunnelStreamInit
+	require.NoError(t, json.Unmarshal(sent[0], &init))
+	return init
+}
+
+func TestHandleWirelogs_ReleaseLineNotAppliedByAgent(t *testing.T) {
+	rec, sent := runWirelogs(t, "environment=dev&namespace=ns&project=shopfront&component=checkout&releaseLine=canary",
+		&messaging.HTTPTunnelStreamChunk{},
+		&messaging.HTTPTunnelStreamChunk{Data: []byte(`{"flow":"a"}`)},
+	)
+
+	assert.Equal(t, http.StatusNotImplemented, rec.Code)
+	assert.Contains(t, rec.Body.String(), "does not support filtering wirelogs by release line")
+	assert.NotContains(t, rec.Body.String(), `{"flow":"a"}`)
+
+	require.Len(t, sent, 2, "init, then a close for the stream the gateway gave up on")
+	var closeChunk messaging.HTTPTunnelStreamChunk
+	require.NoError(t, json.Unmarshal(sent[1], &closeChunk))
+	assert.True(t, closeChunk.IsClose)
+	assert.Equal(t, "test-wirelogs-req", closeChunk.RequestID)
+}
+
+func TestHandleWirelogs_ReleaseLineAppliedByAgent(t *testing.T) {
+	rec, sent := runWirelogs(t, "environment=dev&namespace=ns&project=shopfront&component=checkout&releaseLine=canary",
+		&messaging.HTTPTunnelStreamChunk{Applied: []string{messaging.AppliedReleaseLine}},
+		&messaging.HTTPTunnelStreamChunk{Data: []byte(`{"flow":"a"}`)},
+		&messaging.HTTPTunnelStreamChunk{IsClose: true},
+	)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "data: {\"flow\":\"a\"}\n\n", rec.Body.String())
+	assert.Contains(t, decodeInit(t, sent).Query, "releaseLine=canary")
+}
+
+func TestHandleWirelogs_LineScopesWithoutConfirmation(t *testing.T) {
+	tests := []struct {
+		name      string
+		query     string
+		wantQuery string
+		denyQuery string
+	}{
+		{"all lines", "environment=dev&namespace=ns&project=shopfront&component=checkout&allReleaseLines=true", "allReleaseLines=true", "releaseLine="},
+		{"main line", "environment=dev&namespace=ns&project=shopfront&component=checkout", "component=checkout", "releaseLine"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec, sent := runWirelogs(t, tt.query,
+				&messaging.HTTPTunnelStreamChunk{},
+				&messaging.HTTPTunnelStreamChunk{Data: []byte(`{"flow":"a"}`)},
+				&messaging.HTTPTunnelStreamChunk{IsClose: true},
+			)
+
+			assert.Equal(t, http.StatusOK, rec.Code)
+			assert.Equal(t, "data: {\"flow\":\"a\"}\n\n", rec.Body.String())
+			query := decodeInit(t, sent).Query
+			assert.Contains(t, query, tt.wantQuery)
+			assert.NotContains(t, query, tt.denyQuery)
+		})
+	}
 }

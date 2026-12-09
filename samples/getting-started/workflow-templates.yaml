@@ -31,7 +31,7 @@ spec:
           emptyDir:
             sizeLimit: 10Gi
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.2
+        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -64,6 +64,15 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            APP_PATH_ABS=$(readlink -f -- "$WORKDIR/$APP_PATH")
+            case "${APP_PATH_ABS}/" in
+              "$(readlink -f -- "$WORKDIR")"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<EOF
@@ -121,10 +130,11 @@ spec:
 
             echo ">> Building image with Paketo buildpacks"
             pack build "$IMAGE" \
+              --network host \
               --builder "$BUILDER" \
               --run-image "$RUN_IMG" \
               --docker-host inherit \
-              --path "$WORKDIR/$APP_PATH" \
+              --path "$APP_PATH_ABS" \
               --pull-policy always \
               "$@"
 
@@ -156,7 +166,7 @@ spec:
           emptyDir:
             sizeLimit: 10Gi
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.2
+        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -189,6 +199,15 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            APP_PATH_ABS=$(readlink -f -- "$WORKDIR/$APP_PATH")
+            case "${APP_PATH_ABS}/" in
+              "$(readlink -f -- "$WORKDIR")"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<EOF
@@ -244,10 +263,11 @@ spec:
 
             echo ">> Building image with GCP buildpacks"
             pack build "$IMAGE" \
+              --network host \
               --builder "$BUILDER" \
               --run-image "$RUN_IMG" \
               --docker-host inherit \
-              --path "$WORKDIR/$APP_PATH" \
+              --path "$APP_PATH_ABS" \
               --pull-policy always \
               "$@"
 
@@ -285,7 +305,7 @@ spec:
         - name: generated-artifacts
           emptyDir: {}
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.2
+        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -318,6 +338,15 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            APP_PATH_ABS=$(readlink -f -- "$WORKDIR/$APP_PATH")
+            case "${APP_PATH_ABS}/" in
+              "$(readlink -f -- "$WORKDIR")"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<EOF
@@ -375,10 +404,11 @@ spec:
 
             echo ">> Building image with Ballerina buildpack"
             pack build "$IMAGE" \
+              --network host \
               --builder "$BUILDER" \
               --run-image "$RUN_IMAGE" \
               --docker-host inherit \
-              --path "$WORKDIR/$APP_PATH" \
+              --path "$APP_PATH_ABS" \
               --volume "/generated-artifacts:/app/generated-artifacts:rw" \
               --pull-policy always \
               "$@"
@@ -417,7 +447,7 @@ spec:
           emptyDir:
             sizeLimit: 10Gi
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.2
+        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -462,6 +492,24 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            SOURCE_ROOT=$(readlink -f -- "$WORKDIR")
+            DOCKERFILE_ABS=$(readlink -f -- "$WORKDIR/$DOCKERFILE_PATH")
+            case "$DOCKERFILE_ABS" in
+              "$SOURCE_ROOT"/*) ;;
+              *)
+                echo ">> Error: Dockerfile path '$DOCKERFILE_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
+            CONTEXT_ABS=$(readlink -f -- "$WORKDIR/$DOCKER_CONTEXT")
+            case "${CONTEXT_ABS}/" in
+              "$SOURCE_ROOT"/*) ;;
+              *)
+                echo ">> Error: Docker build context '$DOCKER_CONTEXT' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<EOF
@@ -508,7 +556,7 @@ spec:
             fi
 
             echo ">> Building image"
-            podman build -t "$IMAGE" -f "$WORKDIR/$DOCKERFILE_PATH" "$@" -- "$WORKDIR/$DOCKER_CONTEXT"
+            podman build -t "$IMAGE" -f "$DOCKERFILE_ABS" "$@" -- "$CONTEXT_ABS"
             echo ">> Image built successfully"
             podman save -o /mnt/vol/app-image.tar "$IMAGE"
         securityContext:

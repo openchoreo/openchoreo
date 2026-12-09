@@ -1,0 +1,205 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: ollama-cpu
+  annotations:
+    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openchoreo.dev/description: >-
+      Self-hosted language model served by Ollama on CPU, backed by a
+      single-replica StatefulSet. Exposes an OpenAI-compatible API inside the
+      cluster. Suited to small language models (around 0.5B to 3B
+      parameters); larger models run but answer slowly without a GPU. For
+      demonstration purposes only: the API has no authentication.
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        model:
+          type: string
+          default: qwen2.5:0.5b
+          description: >-
+            Ollama model tag to pull and serve, from https://ollama.com/library
+            (for example qwen2.5:0.5b, llama3.2:1b, gemma3:1b). The model is
+            the same in every environment; size the memory per environment
+            to fit it.
+
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        cpu:
+          type: string
+          default: "1"
+          description: >-
+            CPU request. No CPU limit is set, because inference uses every
+            core it can get and a limit only throttles it.
+        memory:
+          type: string
+          default: 2Gi
+          description: >-
+            Memory request and limit. Must hold the model weights plus the
+            context cache. Roughly 1Gi for a 0.5B model, 2Gi for 1B, and
+            4Gi for 3B, at Ollama's default 4-bit quantization.
+        contextLength:
+          type: integer
+          default: 4096
+          minimum: 512
+          description: >-
+            Maximum context window in tokens (prompt plus answer). Larger
+            values use more memory.
+        persistenceEnabled:
+          type: boolean
+          default: false
+          description: >-
+            Store downloaded models on a PVC (via volumeClaimTemplates)
+            instead of emptyDir, so a restarted pod does not download the
+            model again. Set it before the first deploy: volumeClaimTemplates
+            is immutable, so changing it later fails to apply.
+        storageSize:
+          type: string
+          default: 5Gi
+          description: Only used when persistenceEnabled is true.
+        storageClassName:
+          type: string
+          default: ""
+          description: >-
+            Only used when persistenceEnabled is true. Empty string uses the
+            cluster's default StorageClass.
+
+  retainPolicy: Delete
+
+  outputs:
+    - name: host
+      value: "${metadata.name}.${metadata.namespace}.svc.cluster.local"
+    - name: port
+      value: "11434"
+    # Base URL of Ollama's OpenAI-compatible API. OpenAI SDKs read this as
+    # OPENAI_BASE_URL (or base_url / baseURL in code) and append paths such
+    # as /chat/completions.
+    - name: baseURL
+      value: "http://${metadata.name}.${metadata.namespace}.svc.cluster.local:11434/v1"
+    - name: model
+      value: "${parameters.model}"
+
+  resources:
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          selector:
+            app: ${metadata.name}
+          ports:
+            - name: http
+              port: 11434
+              targetPort: 11434
+
+    # No readyWhen: the built-in StatefulSet health check also waits for a
+    # rollout to finish (new revision rolled out and Ready), so a model change
+    # does not report Ready while the old pod is still serving.
+    - id: statefulset
+      template:
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          serviceName: ${metadata.name}
+          replicas: 1
+          selector:
+            matchLabels:
+              app: ${metadata.name}
+          # Only present when persistenceEnabled is true. volumeClaimTemplates
+          # is immutable after StatefulSet creation, so persistenceEnabled
+          # only takes effect at create time; toggling it afterward fails to
+          # apply.
+          volumeClaimTemplates: |
+            ${environmentConfigs.persistenceEnabled
+              ? [{"metadata": {"name": "models"},
+                  "spec": {"accessModes": ["ReadWriteOnce"],
+                           "resources": {"requests": {"storage": environmentConfigs.storageSize}},
+                           "storageClassName": environmentConfigs.storageClassName != ""
+                             ? environmentConfigs.storageClassName
+                             : oc_omit()}}]
+              : oc_omit()}
+          # Delete the PVC when the StatefulSet itself is torn down (Resource
+          # deleted), but keep it across ordinary pod restarts.
+          persistentVolumeClaimRetentionPolicy: |
+            ${environmentConfigs.persistenceEnabled
+              ? {"whenDeleted": "Delete", "whenScaled": "Retain"}
+              : oc_omit()}
+          template:
+            metadata:
+              # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
+              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
+            spec:
+              # Downloads the model before the server starts, so the pod only
+              # turns Ready once the model is on disk. Skips the download when
+              # the model is already on the volume (persistenceEnabled). Exits
+              # with an error if the temporary server stops before it is ready,
+              # so Kubernetes restarts the init container instead of waiting
+              # forever.
+              initContainers:
+                - name: pull-model
+                  image: ollama/ollama:0.40.19
+                  command: ["/bin/sh", "-c"]
+                  args:
+                    - |
+                      ollama serve &
+                      server=$!
+                      until ollama list >/dev/null 2>&1; do
+                        if ! kill -0 "$server" 2>/dev/null; then
+                          echo "ollama serve exited before it was ready" >&2
+                          exit 1
+                        fi
+                        sleep 1
+                      done
+                      ollama show "$MODEL" >/dev/null 2>&1 || ollama pull "$MODEL"
+                  env:
+                    - name: MODEL
+                      value: ${parameters.model}
+                  volumeMounts:
+                    - name: models
+                      mountPath: /root/.ollama
+              containers:
+                - name: ollama
+                  image: ollama/ollama:0.40.19
+                  env:
+                    # Keep the model loaded between requests. Without this
+                    # Ollama unloads it after 5 idle minutes and the next
+                    # request waits for it to load again.
+                    - name: OLLAMA_KEEP_ALIVE
+                      value: "-1"
+                    - name: OLLAMA_CONTEXT_LENGTH
+                      value: ${string(environmentConfigs.contextLength)}
+                  resources:
+                    requests:
+                      cpu: ${environmentConfigs.cpu}
+                      memory: ${environmentConfigs.memory}
+                    limits:
+                      memory: ${environmentConfigs.memory}
+                  ports:
+                    - containerPort: 11434
+                      name: http
+                  readinessProbe:
+                    httpGet:
+                      path: /api/version
+                      port: 11434
+                    periodSeconds: 10
+                  volumeMounts:
+                    - name: models
+                      mountPath: /root/.ollama
+              volumes:
+                # Omitted when persistenceEnabled is true. The "models" volume
+                # is supplied by volumeClaimTemplates above instead.
+                - |
+                  ${environmentConfigs.persistenceEnabled
+                    ? oc_omit()
+                    : {"name": "models", "emptyDir": {}}}

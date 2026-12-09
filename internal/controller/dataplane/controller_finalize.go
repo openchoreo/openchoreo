@@ -37,6 +37,10 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, dataPlane *openchoreov
 	return false, nil
 }
 
+// finalizingRequeueDelay is the wait between marking a DataPlane as finalizing
+// and finalizing it. It gives the cache time to see the condition.
+const finalizingRequeueDelay = time.Second
+
 func (r *Reconciler) finalize(ctx context.Context, old, dataPlane *openchoreov1alpha1.DataPlane) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("dataplane", dataPlane.Name)
 
@@ -60,13 +64,34 @@ func (r *Reconciler) finalize(ctx context.Context, old, dataPlane *openchoreov1a
 		return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
 	}
 
+	// Runs before the gateway notification, which disconnects the plane's agents.
+	if r.PlaneClientProvider != nil && r.APIReader != nil {
+		msg, err := controller.FinalizeNamespacedPlane(ctx, r.Client, r.APIReader, dataPlane,
+			string(openchoreov1alpha1.DataPlaneRefKindDataPlane),
+			func() (client.Client, error) { return r.PlaneClientProvider.DataPlaneClient(dataPlane) })
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if msg != "" {
+			logger.Info(msg)
+			if meta.SetStatusCondition(&dataPlane.Status.Conditions, NewDeletionBlockedCondition(dataPlane.Generation, msg)) {
+				if err := controller.UpdateStatusConditions(ctx, r.Client, old, dataPlane); err != nil {
+					return ctrl.Result{}, err
+				}
+			}
+			return ctrl.Result{RequeueAfter: controller.PlaneDeletionRetryInterval}, nil
+		}
+	}
+
 	// Mark the condition as finalizing and return so that the dataplane will indicate that it is being finalized.
-	// The actual finalization will be done in the next reconcile loop triggered by the status update.
+	// The actual finalization is done in the next reconcile. Status writes do not trigger one, so requeue.
+	// Not at once: the next reconcile would read the DataPlane from the cache before this write has
+	// reached it, set the condition a second time and fail on a conflict.
 	if meta.SetStatusCondition(&dataPlane.Status.Conditions, NewDataPlaneFinalizingCondition(dataPlane.Generation)) {
 		if err := controller.UpdateStatusConditions(ctx, r.Client, old, dataPlane); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{}, nil
+		return ctrl.Result{RequeueAfter: finalizingRequeueDelay}, nil
 	}
 
 	// Notify gateway of DataPlane deletion before removing finalizer

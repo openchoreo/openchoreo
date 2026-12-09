@@ -6,6 +6,7 @@ package apply
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -454,6 +455,249 @@ metadata:
 	assert.Contains(t, out, "name is required")
 }
 
+func TestApply_ExistingCreateOnlyResourceIsWarning(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet {
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "release.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentRelease
+metadata:
+  name: backend-54dfc8bb9f
+  namespace: default
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "Warning: componentrelease/backend-54dfc8bb9f: resource already exists and cannot be updated (create-only resource)")
+	assert.NotContains(t, out, "Error:")
+	assert.Contains(t, out, "Applied 0 resource(s) from 1 file(s) with 1 warning(s)")
+}
+
+func TestApply_WarningsAndErrorsTogether(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		isRelease := strings.Contains(r.URL.Path, "componentreleases")
+		switch {
+		case r.Method == http.MethodGet && isRelease:
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodGet:
+			return testutil.JSONResp(http.StatusNotFound, map[string]any{"error": "not found"}), nil
+		case r.Method == http.MethodPost && !isRelease:
+			return testutil.JSONResp(http.StatusBadRequest, map[string]any{"error": "name is invalid"}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "mixed.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentRelease
+metadata:
+  name: backend-54dfc8bb9f
+  namespace: default
+---
+kind: Namespace
+metadata:
+  name: bad-ns
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		err := Apply(cl, Params{FilePath: yamlFile})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "apply completed with 1 error(s)")
+	})
+	assert.Contains(t, out, "Warning: componentrelease/backend-54dfc8bb9f")
+	assert.Contains(t, out, "Error: namespace/bad-ns: create failed: name is invalid")
+	assert.Contains(t, out, "Applied 0 resource(s) from 1 file(s) with 1 error(s) and 1 warning(s)")
+}
+
+func TestApply_FileErrorWithWarningCountsAppliedResources(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		isRelease := strings.Contains(r.URL.Path, "componentreleases")
+		switch {
+		case r.Method == http.MethodGet && isRelease:
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodGet:
+			return testutil.JSONResp(http.StatusNotFound, map[string]any{"error": "not found"}), nil
+		case r.Method == http.MethodPost && !isRelease:
+			return testutil.JSONResp(http.StatusCreated, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "valid.yaml"), []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentRelease
+metadata:
+  name: backend-54dfc8bb9f
+  namespace: default
+---
+kind: Namespace
+metadata:
+  name: ns1
+`), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "broken.yaml"), []byte("kind: [unclosed\n"), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		err := Apply(cl, Params{FilePath: dir})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "apply completed with 1 error(s)")
+	})
+	assert.Contains(t, out, "Warning: componentrelease/backend-54dfc8bb9f")
+	assert.Contains(t, out, "Error: failed to parse")
+	assert.Contains(t, out, "Applied 1 resource(s) from 2 file(s) with 1 error(s) and 1 warning(s)")
+}
+
+func TestApply_CoreV1ControlPlaneNamespace(t *testing.T) {
+	var postedBody string
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet {
+			return &http.Response{
+				StatusCode: http.StatusNotFound,
+				Body:       io.NopCloser(bytes.NewReader([]byte(`{"error":"not found"}`))),
+				Header:     http.Header{},
+			}, nil
+		}
+		if r.Method == http.MethodPost {
+			b, _ := io.ReadAll(r.Body)
+			postedBody = string(b)
+			return testutil.JSONResp(http.StatusCreated, map[string]any{}), nil
+		}
+		return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody, Header: http.Header{}}, nil
+	}))
+
+	dir := t.TempDir()
+	yamlFile := filepath.Join(dir, "namespace.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		err := Apply(cl, Params{FilePath: yamlFile})
+		require.NoError(t, err)
+	})
+	assert.Contains(t, out, "namespace/default created")
+	assert.NotContains(t, postedBody, "apiVersion")
+	assert.NotContains(t, postedBody, "kind")
+	assert.Contains(t, postedBody, `"name":"default"`)
+}
+
+func TestApply_CoreV1ControlPlaneNamespaceUpdate(t *testing.T) {
+	var puts []string
+	var putBody map[string]any
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/namespaces/default":
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodPut:
+			puts = append(puts, r.URL.Path)
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&putBody))
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		}
+		t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	yamlFile := filepath.Join(t.TempDir(), "namespace.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+  annotations:
+    openchoreo.dev/display-name: Default
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "namespace/default configured")
+	assert.Equal(t, []string{"/api/v1/namespaces/default"}, puts)
+	assert.NotContains(t, putBody, "kind")
+	assert.NotContains(t, putBody, "apiVersion")
+	metadata, ok := putBody["metadata"].(map[string]any)
+	require.True(t, ok, "PUT body has no metadata: %v", putBody)
+	assert.Equal(t, map[string]any{"openchoreo.dev/control-plane": "true"}, metadata["labels"])
+	assert.Equal(t, map[string]any{"openchoreo.dev/display-name": "Default"}, metadata["annotations"])
+}
+
+func TestApply_CoreV1RejectedWithoutControlPlaneLabel(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+	}{
+		{
+			name: "unlabeled namespace",
+			yaml: `apiVersion: v1
+kind: Namespace
+metadata:
+  name: plain
+`,
+		},
+		{
+			name: "namespace with label set to false",
+			yaml: `apiVersion: v1
+kind: Namespace
+metadata:
+  name: plain
+  labels:
+    openchoreo.dev/control-plane: "false"
+`,
+		},
+		{
+			name: "other v1 kind with the label",
+			yaml: `apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cm
+  namespace: default
+  labels:
+    openchoreo.dev/control-plane: "true"
+`,
+		},
+		{
+			name: "namespace in a non-core group",
+			yaml: `apiVersion: apps/v1
+kind: Namespace
+metadata:
+  name: plain
+  labels:
+    openchoreo.dev/control-plane: "true"
+`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cl := setupApplyTest(t, testutil.RoundTripFunc(func(_ *http.Request) (*http.Response, error) {
+				t.Fatal("no HTTP call expected")
+				return nil, nil
+			}))
+
+			yamlFile := filepath.Join(t.TempDir(), "res.yaml")
+			require.NoError(t, os.WriteFile(yamlFile, []byte(tt.yaml), 0600))
+
+			out := testutil.CaptureStdout(t, func() {
+				err := Apply(cl, Params{FilePath: yamlFile})
+				require.Error(t, err)
+			})
+			assert.Contains(t, out, "unsupported apiVersion")
+		})
+	}
+}
+
 func TestApply_Directory(t *testing.T) {
 	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == http.MethodGet {
@@ -498,4 +742,78 @@ metadata:
 		require.Error(t, err)
 	})
 	assert.Contains(t, out, "namespace is required")
+}
+
+func TestApply_ReleaseLineRoutedToOwnerComponent(t *testing.T) {
+	const linePath = "/api/v1/namespaces/default/components/hello/releaselines"
+	var calls []string
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == linePath+"/main":
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		case r.Method == http.MethodGet:
+			return testutil.JSONResp(http.StatusNotFound, map[string]any{"error": "not found"}), nil
+		case r.Method == http.MethodPut:
+			return testutil.JSONResp(http.StatusOK, map[string]any{}), nil
+		default:
+			return testutil.JSONResp(http.StatusCreated, map[string]any{}), nil
+		}
+	}))
+
+	dir := t.TempDir()
+	yamlFile := filepath.Join(dir, "lines.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseLine
+metadata:
+  name: main
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    componentName: hello
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseLine
+metadata:
+  name: next
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    componentName: hello
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.NoError(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "releaseline/main configured")
+	assert.Contains(t, out, "releaseline/next created")
+	assert.Equal(t, []string{
+		"GET " + linePath + "/main",
+		"PUT " + linePath + "/main",
+		"GET " + linePath + "/next",
+		"POST " + linePath,
+	}, calls)
+}
+
+func TestApply_ReleaseLineWithoutOwnerComponent(t *testing.T) {
+	cl := setupApplyTest(t, testutil.RoundTripFunc(func(_ *http.Request) (*http.Response, error) {
+		t.Fatal("no request expected")
+		return nil, nil
+	}))
+
+	dir := t.TempDir()
+	yamlFile := filepath.Join(dir, "line.yaml")
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`kind: ReleaseLine
+metadata:
+  name: next
+  namespace: default
+spec: {}
+`), 0600))
+
+	out := testutil.CaptureStdout(t, func() {
+		require.Error(t, Apply(cl, Params{FilePath: yamlFile}))
+	})
+	assert.Contains(t, out, "releaseline/next: spec.owner.componentName is required")
 }

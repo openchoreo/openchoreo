@@ -116,24 +116,18 @@ var _ = Describe("Platform Health", Ordered, Label("tier1"), func() {
 		})
 
 		It("should have cluster-agent logs showing connection", func() {
-			// The "connected" log is only printed once at startup. If the pod
-			// has been running for a while the line may have rotated out of
-			// the tail window. Check the current logs first; if the substring
-			// is missing, rollout-restart the agent so a fresh pod prints it.
-			checkLogs := func(g Gomega) {
-				output, err := framework.KubectlLogs(kubeContext, dpNamespace, "app=cluster-agent", 50)
+			// The agent logs "connected to control plane" once per connection,
+			// then three lines for every tunnel request it serves, so the line
+			// leaves any short tail window within seconds. Read the whole log of
+			// the current pod instead of a tail.
+			const connectedMsg = "connected to control plane"
+			Eventually(func(g Gomega) {
+				output, err := framework.KubectlLogs(kubeContext, dpNamespace, "app=cluster-agent", -1)
 				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(output).To(ContainSubstring("connected"),
-					"cluster-agent logs should indicate connection to control plane")
-			}
-
-			output, err := framework.KubectlLogs(kubeContext, dpNamespace, "app=cluster-agent", 50)
-			if err != nil || !strings.Contains(output, "connected") {
-				By("'connected' log not found, restarting cluster-agent to get a fresh log")
-				Expect(framework.KubectlRolloutRestart(kubeContext, dpNamespace, "deployment/cluster-agent-dataplane")).To(Succeed())
-			}
-
-			Eventually(checkLogs, 2*time.Minute).Should(Succeed())
+				// Matched with strings.Contains so a failure doesn't dump the whole log.
+				g.Expect(strings.Contains(output, connectedMsg)).To(BeTrue(),
+					"cluster-agent logs should contain %q", connectedMsg)
+			}, 2*time.Minute).Should(Succeed())
 		})
 	})
 })

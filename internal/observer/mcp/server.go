@@ -14,6 +14,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/observer/api/handlers"
 	"github.com/openchoreo/openchoreo/internal/observer/config"
 	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
+	"github.com/openchoreo/openchoreo/pkg/mcp/mcpserver"
 )
 
 // NewHTTPServer creates a new MCP HTTP server for the observer API.
@@ -34,9 +35,7 @@ func NewHTTPServer(handler *MCPHandler, auditOpts mcpaudit.MiddlewareOptions) (h
 	}
 	server.AddReceivingMiddleware(auditMw)
 
-	return mcpsdk.NewStreamableHTTPHandler(func(r *http.Request) *mcpsdk.Server {
-		return server
-	}, &mcpsdk.StreamableHTTPOptions{Stateless: true}), nil
+	return mcpserver.NewStreamableHTTPHandler(server), nil
 }
 
 // NewServer creates the MCP server with every observer tool registered, and no
@@ -46,10 +45,7 @@ func NewHTTPServer(handler *MCPHandler, auditOpts mcpaudit.MiddlewareOptions) (h
 // the protocol rather than trusting a hand-maintained list — the SDK offers no
 // way to read tools back off a *Server directly.
 func NewServer(handler *MCPHandler) *mcpsdk.Server {
-	server := mcpsdk.NewServer(&mcpsdk.Implementation{
-		Name:    "openchoreo-observer",
-		Version: "1.0.0",
-	}, nil)
+	server := mcpserver.NewServer("openchoreo-observer")
 
 	registerTools(server, handler)
 
@@ -90,21 +86,68 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_component_logs",
 		Description: "Query runtime application logs for components (services, APIs, workers, scheduled tasks) deployed in OpenChoreo. Supports filtering by project, component, environment, time range, log levels, and search phrases.",
 		InputSchema: createSchema(map[string]any{
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to filter logs"),
+			"component":         stringProperty("Component name to filter logs"),
+			"environment":       stringProperty("Environment name to filter logs (e.g., 'development', 'production')"),
+			"release_line":      releaseLineProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"search_phrase":     stringProperty("Text to search within log messages"),
+			"log_levels":        arrayProperty("Log levels to filter (e.g., ['ERROR', 'WARN', 'INFO', 'DEBUG']). Default: all levels"),
+			"limit":             limitLogsProperty(),
+			"sort_order":        sortOrderProperty(),
+		}, []string{"namespace", "start_time", "end_time"}),
+	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
+		Namespace       string   `json:"namespace"`
+		Project         string   `json:"project"`
+		Component       string   `json:"component"`
+		Environment     string   `json:"environment"`
+		ReleaseLine     string   `json:"release_line"`
+		AllReleaseLines bool     `json:"all_release_lines"`
+		StartTime       string   `json:"start_time"`
+		EndTime         string   `json:"end_time"`
+		SearchPhrase    string   `json:"search_phrase"`
+		LogLevels       []string `json:"log_levels"`
+		Limit           int      `json:"limit"`
+		SortOrder       string   `json:"sort_order"`
+	}) (*mcpsdk.CallToolResult, any, error) {
+		if err := validateComponentLineScope(args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
+			return handler.handleToolResult(req, nil, err)
+		}
+		result, err := handler.QueryComponentLogs(ctx,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
+			args.StartTime, args.EndTime, args.SearchPhrase,
+			args.LogLevels, args.Limit, args.SortOrder,
+		)
+		return handler.handleToolResult(req, result, err)
+	})
+
+	// Tool: query_resource_logs
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name: "query_resource_logs",
+		Description: "Query runtime logs of one Resource in OpenChoreo, in one environment. A Resource is a " +
+			"dependency such as a database, cache or message broker that a project provisions from a " +
+			"ResourceType. Find its name with list_resources on the OpenChoreo control-plane MCP server. " +
+			"Resources that run outside the cluster, such as managed cloud services, have no logs here. " +
+			"Supports filtering by time range, log levels, and search phrases.",
+		InputSchema: createSchema(map[string]any{
 			"namespace":     stringProperty("Namespace (required)"),
-			"project":       stringProperty("Project name to filter logs"),
-			"component":     stringProperty("Component name to filter logs"),
-			"environment":   stringProperty("Environment name to filter logs (e.g., 'development', 'production')"),
+			"project":       stringProperty("Project that owns the Resource (required)"),
+			"resource":      stringProperty("Resource name (required)"),
+			"environment":   stringProperty("Environment name (required, e.g., 'development', 'production')"),
 			"start_time":    stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
 			"end_time":      stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
 			"search_phrase": stringProperty("Text to search within log messages"),
 			"log_levels":    arrayProperty("Log levels to filter (e.g., ['ERROR', 'WARN', 'INFO', 'DEBUG']). Default: all levels"),
 			"limit":         limitLogsProperty(),
 			"sort_order":    sortOrderProperty(),
-		}, []string{"namespace", "start_time", "end_time"}),
+		}, []string{"namespace", "project", "resource", "environment", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
 		Namespace    string   `json:"namespace"`
 		Project      string   `json:"project"`
-		Component    string   `json:"component"`
+		Resource     string   `json:"resource"`
 		Environment  string   `json:"environment"`
 		StartTime    string   `json:"start_time"`
 		EndTime      string   `json:"end_time"`
@@ -113,11 +156,8 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Limit        int      `json:"limit"`
 		SortOrder    string   `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
-			return handler.handleToolResult(req, nil, err)
-		}
-		result, err := handler.QueryComponentLogs(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+		result, err := handler.QueryResourceLogs(ctx,
+			args.Namespace, args.Project, args.Resource, args.Environment,
 			args.StartTime, args.EndTime, args.SearchPhrase,
 			args.LogLevels, args.Limit, args.SortOrder,
 		)
@@ -230,30 +270,68 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_component_events",
 		Description: "Query Kubernetes events for components (services, APIs, workers, scheduled tasks) deployed in OpenChoreo. Returns events such as scheduling, scaling, image pulls, and job completions. Supports filtering by project, component, environment, and time range.",
 		InputSchema: createSchema(map[string]any{
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to filter events"),
+			"component":         stringProperty("Component name to filter events"),
+			"environment":       stringProperty("Environment name to filter events (e.g., 'development', 'production')"),
+			"release_line":      releaseLineProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"limit":             limitProperty(),
+			"sort_order":        sortOrderProperty(),
+		}, []string{"namespace", "start_time", "end_time"}),
+	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Limit           int    `json:"limit"`
+		SortOrder       string `json:"sort_order"`
+	}) (*mcpsdk.CallToolResult, any, error) {
+		if err := validateComponentLineScope(args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
+			return handler.handleToolResult(req, nil, err)
+		}
+		result, err := handler.QueryComponentEvents(ctx,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
+			args.StartTime, args.EndTime, args.Limit, args.SortOrder,
+		)
+		return handler.handleToolResult(req, result, err)
+	})
+
+	// Tool: query_resource_events
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name: "query_resource_events",
+		Description: "Query Kubernetes events of one Resource in OpenChoreo, in one environment. A Resource is a " +
+			"dependency such as a database, cache or message broker that a project provisions from a " +
+			"ResourceType. Find its name with list_resources on the OpenChoreo control-plane MCP server. " +
+			"Returns events such as scheduling, scaling and image pulls. Supports filtering by time range.",
+		InputSchema: createSchema(map[string]any{
 			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to filter events"),
-			"component":   stringProperty("Component name to filter events"),
-			"environment": stringProperty("Environment name to filter events (e.g., 'development', 'production')"),
+			"project":     stringProperty("Project that owns the Resource (required)"),
+			"resource":    stringProperty("Resource name (required)"),
+			"environment": stringProperty("Environment name (required, e.g., 'development', 'production')"),
 			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
 			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
 			"limit":       limitProperty(),
 			"sort_order":  sortOrderProperty(),
-		}, []string{"namespace", "start_time", "end_time"}),
+		}, []string{"namespace", "project", "resource", "environment", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
 		Namespace   string `json:"namespace"`
 		Project     string `json:"project"`
-		Component   string `json:"component"`
+		Resource    string `json:"resource"`
 		Environment string `json:"environment"`
 		StartTime   string `json:"start_time"`
 		EndTime     string `json:"end_time"`
 		Limit       int    `json:"limit"`
 		SortOrder   string `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
-			return handler.handleToolResult(req, nil, err)
-		}
-		result, err := handler.QueryComponentEvents(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+		result, err := handler.QueryResourceEvents(ctx,
+			args.Namespace, args.Project, args.Resource, args.Environment,
 			args.StartTime, args.EndTime, args.Limit, args.SortOrder,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -288,35 +366,59 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 
 	// Tool 3: query_resource_metrics
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "query_resource_metrics",
-		Description: "Query CPU and memory resource usage metrics for components in OpenChoreo. Returns time-series data for CPU usage/requests/limits and memory usage/requests/limits. Useful for capacity planning, identifying resource constraints, and detecting memory leaks.",
+		Name: "query_resource_metrics",
+		Description: "Query CPU and memory usage metrics in OpenChoreo, for components or for one Resource. " +
+			"'resource' in the tool's name means CPU and memory; the 'resource' argument names an OpenChoreo " +
+			"Resource, a dependency such as a database or message broker that a project provisions from a " +
+			"ResourceType. Returns time-series data for CPU usage/requests/limits and memory " +
+			"usage/requests/limits. Useful for capacity planning, identifying resource constraints, and " +
+			"detecting memory leaks.",
 		InputSchema: createSchema(map[string]any{
 			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to filter metrics"),
+			"project":     stringProperty("Project name to filter metrics. Required with resource"),
 			"component":   stringProperty("Component name to filter metrics"),
-			"environment": stringProperty("Environment name to filter metrics"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"step":        stringProperty("Query resolution step (e.g., '1m', '5m', '15m', '30m', '1h'). Controls data point density"),
+			"environment": stringProperty("Environment name to filter metrics. Required with resource"),
+			"resource": stringProperty("Name of an OpenChoreo Resource. Returns the CPU and memory of that " +
+				"Resource instead of components. Find it with list_resources on the OpenChoreo control-plane " +
+				"MCP server. Requires project and environment, and can't be combined with component, " +
+				"release_line or all_release_lines"),
+			"release_line":      releaseLineProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"step":              stringProperty("Query resolution step (e.g., '1m', '5m', '15m', '30m', '1h'). Controls data point density"),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Step        string `json:"step"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		Resource        string `json:"resource"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Step            string `json:"step"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
-			return handler.handleToolResult(req, nil, err)
-		}
 		var step *string
 		if args.Step != "" {
 			step = &args.Step
 		}
+		if args.Resource != "" {
+			if err := validateResourceMetricsArgs(args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
+				return handler.handleToolResult(req, nil, err)
+			}
+			result, err := handler.QueryResourceScopeMetrics(ctx,
+				args.Namespace, args.Project, args.Resource, args.Environment,
+				args.StartTime, args.EndTime, step,
+			)
+			return handler.handleToolResult(req, result, err)
+		}
+		if err := validateComponentLineScope(args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
+			return handler.handleToolResult(req, nil, err)
+		}
 		result, err := handler.QueryResourceMetrics(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, step,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -327,24 +429,28 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_http_metrics",
 		Description: "Query HTTP request and latency metrics for components in OpenChoreo. Returns time-series data for request counts (total, successful, unsuccessful), mean latency, and percentile latencies (p50, p90, p99). Useful for monitoring API performance and debugging HTTP errors.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to filter metrics"),
-			"component":   stringProperty("Component name to filter metrics"),
-			"environment": stringProperty("Environment name to filter metrics"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"step":        stringProperty("Query resolution step (e.g., '1m', '5m', '15m', '30m', '1h'). Controls data point density"),
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to filter metrics"),
+			"component":         stringProperty("Component name to filter metrics"),
+			"environment":       stringProperty("Environment name to filter metrics"),
+			"release_line":      releaseLineProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"step":              stringProperty("Query resolution step (e.g., '1m', '5m', '15m', '30m', '1h'). Controls data point density"),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Step        string `json:"step"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Step            string `json:"step"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineScope(args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		var step *string
@@ -352,7 +458,7 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 			step = &args.Step
 		}
 		result, err := handler.QueryHTTPMetrics(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, step,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -363,30 +469,34 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_traces",
 		Description: "Query distributed traces for components in OpenChoreo. Returns a list of traces with summary information including trace ID, name, span count, root span details, and duration. Useful for understanding request flows across services and identifying performance bottlenecks.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to filter traces"),
-			"component":   stringProperty("Component name to filter traces"),
-			"environment": stringProperty("Environment name to filter traces"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"limit":       limitTraceSpansProperty(),
-			"sort_order":  sortOrderProperty(),
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to filter traces"),
+			"component":         stringProperty("Component name to filter traces"),
+			"environment":       stringProperty("Environment name to filter traces"),
+			"release_line":      releaseLineProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"limit":             limitTraceSpansProperty(),
+			"sort_order":        sortOrderProperty(),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Limit       int    `json:"limit"`
-		SortOrder   string `json:"sort_order"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Limit           int    `json:"limit"`
+		SortOrder       string `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineScope(args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		result, err := handler.QueryTraces(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, args.Limit, args.SortOrder,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -397,33 +507,37 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_trace_spans",
 		Description: "Query all spans within a specific distributed trace in OpenChoreo. Returns span details including span ID, name, parent span, start/end times, and duration. Use the trace ID from query_traces results to drill into individual traces.",
 		InputSchema: createSchema(map[string]any{
-			"trace_id":    stringProperty("Trace ID to retrieve spans for (required). Obtained from query_traces results"),
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name"),
-			"component":   stringProperty("Component name"),
-			"environment": stringProperty("Environment name"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"limit":       limitTraceSpansProperty(),
-			"sort_order":  sortOrderProperty(),
+			"trace_id":          stringProperty("Trace ID to retrieve spans for (required). Obtained from query_traces results"),
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name"),
+			"component":         stringProperty("Component name"),
+			"environment":       stringProperty("Environment name"),
+			"release_line":      releaseLineProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"limit":             limitTraceSpansProperty(),
+			"sort_order":        sortOrderProperty(),
 		}, []string{"trace_id", "namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		TraceID     string `json:"trace_id"`
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Limit       int    `json:"limit"`
-		SortOrder   string `json:"sort_order"`
+		TraceID         string `json:"trace_id"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Limit           int    `json:"limit"`
+		SortOrder       string `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineScope(args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		result, err := handler.QueryTraceSpans(ctx,
 			args.TraceID,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, args.Limit, args.SortOrder,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -450,30 +564,34 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_alerts",
 		Description: "Query fired alerts in OpenChoreo. Supports filtering by project, component, environment, and time range. Useful for investigating recent alerts and details about them.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to filter alerts"),
-			"component":   stringProperty("Component name to filter alerts"),
-			"environment": stringProperty("Environment name to filter alerts (e.g., 'development', 'production')"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"limit":       limitProperty(),
-			"sort_order":  sortOrderProperty(),
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to filter alerts"),
+			"component":         stringProperty("Component name to filter alerts"),
+			"environment":       stringProperty("Environment name to filter alerts (e.g., 'development', 'production')"),
+			"release_line":      releaseLineAnyEnvProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"limit":             limitProperty(),
+			"sort_order":        sortOrderProperty(),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Limit       int    `json:"limit"`
-		SortOrder   string `json:"sort_order"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Limit           int    `json:"limit"`
+		SortOrder       string `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineAnyEnvScope(args.Namespace, args.Project, args.Component, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		result, err := handler.QueryAlerts(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, args.Limit, args.SortOrder,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -484,30 +602,34 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_incidents",
 		Description: "Query incidents in OpenChoreo. Supports filtering by project, component, environment, and time range. Useful for tracking incident lifecycle and response status. All incidents have an accompanying alert but not the other way around.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to filter incidents"),
-			"component":   stringProperty("Component name to filter incidents"),
-			"environment": stringProperty("Environment name to filter incidents (e.g., 'development', 'production')"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"limit":       limitProperty(),
-			"sort_order":  sortOrderProperty(),
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to filter incidents"),
+			"component":         stringProperty("Component name to filter incidents"),
+			"environment":       stringProperty("Environment name to filter incidents (e.g., 'development', 'production')"),
+			"release_line":      releaseLineAnyEnvProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"limit":             limitProperty(),
+			"sort_order":        sortOrderProperty(),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Limit       int    `json:"limit"`
-		SortOrder   string `json:"sort_order"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Limit           int    `json:"limit"`
+		SortOrder       string `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineAnyEnvScope(args.Namespace, args.Project, args.Component, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		result, err := handler.QueryIncidents(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, args.Limit, args.SortOrder,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -518,25 +640,29 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_costs",
 		Description: "Query infrastructure costs in OpenChoreo. Returns a flat list of per-component cost records (CPU cost, memory cost, and resource efficiency) for a namespace within the given environment and time range. By default the query covers every component in the namespace+environment; set 'project' to scope it to one project, or 'project'+'component' to scope it to a single component. Useful for cost attribution and spotting inefficient workloads.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"environment": stringProperty("Environment name (required, e.g., 'development', 'production')"),
-			"project":     stringProperty("Project name. When set, narrows the query to components in this project"),
-			"component":   stringProperty("Component name. When set, narrows the query to this single component. Requires project"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"granularity": stringProperty("Optional time bucket size in <count><unit> notation where unit is h (hours), d (days), or w (weeks), e.g. '1h', '2d', '3w'. Splits each component into one record per bucket"),
+			"namespace":         stringProperty("Namespace (required)"),
+			"environment":       stringProperty("Environment name (required, e.g., 'development', 'production')"),
+			"project":           stringProperty("Project name. When set, narrows the query to components in this project"),
+			"component":         stringProperty("Component name. When set, narrows the query to this single component. Requires project"),
+			"release_line":      releaseLineAnyEnvProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"granularity":       stringProperty("Optional time bucket size in <count><unit> notation where unit is h (hours), d (days), or w (weeks), e.g. '1h', '2d', '3w'. Splits each component into one record per bucket"),
 		}, []string{"namespace", "environment", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Environment string `json:"environment"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Granularity string `json:"granularity"`
+		Namespace       string `json:"namespace"`
+		Environment     string `json:"environment"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Granularity     string `json:"granularity"`
 	}) (*mcpsdk.CallToolResult, any, error) {
 		result, err := handler.QueryCosts(ctx,
-			args.Namespace, args.Environment, args.Project, args.Component,
+			args.Namespace, args.Environment, args.Project, args.Component, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, args.Granularity,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -547,23 +673,27 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 		Name:        "query_recommendations",
 		Description: "Query right-sizing recommendations in OpenChoreo. Returns per-component recommendations comparing current CPU/memory requests and limits against recommended values derived from observed usage, with associated costs, for a namespace within the given environment and time range. By default the query covers every component in the namespace+environment; set 'project' to scope it to one project, or 'project'+'component' to scope it to a single component. Useful for reducing over-provisioning.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"environment": stringProperty("Environment name (required, e.g., 'development', 'production')"),
-			"project":     stringProperty("Project name. When set, narrows the query to components in this project"),
-			"component":   stringProperty("Component name. When set, narrows the query to this single component. Requires project"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"namespace":         stringProperty("Namespace (required)"),
+			"environment":       stringProperty("Environment name (required, e.g., 'development', 'production')"),
+			"project":           stringProperty("Project name. When set, narrows the query to components in this project"),
+			"component":         stringProperty("Component name. When set, narrows the query to this single component. Requires project"),
+			"release_line":      releaseLineAnyEnvProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
 		}, []string{"namespace", "environment", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Environment string `json:"environment"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
+		Namespace       string `json:"namespace"`
+		Environment     string `json:"environment"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
 	}) (*mcpsdk.CallToolResult, any, error) {
 		result, err := handler.QueryRecommendations(ctx,
-			args.Namespace, args.Environment, args.Project, args.Component,
+			args.Namespace, args.Environment, args.Project, args.Component, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime,
 		)
 		return handler.handleToolResult(req, result, err)
@@ -606,15 +736,19 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 			"resource_environment": arrayProperty(
 				"Environments in '{namespace}/{name}' form (e.g. ['default/development']). " +
 					"A bare environment name will not match"),
-			"resource_project":   arrayProperty("Projects"),
-			"resource_component": arrayProperty("Components"),
-			"resource_resource":  arrayProperty("Resources, the hierarchy level that is a sibling of component"),
-			"resource_name":      arrayProperty("Resource names"),
+			"resource_project":      arrayProperty("Projects"),
+			"resource_component":    arrayProperty("Components"),
+			"resource_release_line": arrayProperty("Release lines of the component"),
+			"resource_resource":     arrayProperty("Resources, the hierarchy level that is a sibling of component"),
+			"resource_name":         arrayProperty("Resource names"),
+			"returned_item_name": arrayProperty(
+				"Names of objects a read returned (e.g. ['db-creds']), whether they came from a get or a list. " +
+					"Answers who read a given secret"),
 
 			"action": arrayProperty("Semantic action names (e.g. ['create_project', 'delete_component'])"),
 			"category": enumArrayProperty(
-				"Event categories. 'access' is disclosure rather than change; reading the trail is "+
-					"recorded under it",
+				"Event categories. 'access' is disclosure rather than change: reading secrets, logs, "+
+					"span attributes or the trail itself is recorded under it",
 				handlers.AuditLogCategoryValues()),
 			"result": enumArrayProperty(
 				"Outcomes. 'denied' is a subject the policy refused, 'failure' an error or a call with no "+
@@ -662,34 +796,53 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 			"OpenChoreo components: Deployment Frequency, Lead Time for Changes, Change Failure Rate, and " +
 			"Mean Time to Recovery (MTTR). Returns a summary (value, Elite/High/Medium/Low classification, " +
 			"trend vs the previous window of equal length) plus a time-bucketed series for each requested " +
-			"metric. Use this to answer questions like 'how often do we deploy', 'what's our lead time for " +
-			"changes', 'what's our change failure rate', or 'how long does it take to recover from failures'.",
+			"metric. Lead time also reports 'coverage': deployments in the window with a recorded " +
+			"commit-to-ready time, divided by successful deployments in the window. Below 1, the lead " +
+			"time statistics describe only that share of deployments and should be reported together " +
+			"with the coverage rather than on their own. " +
+			"Use this to answer questions like 'how often do we deploy', 'what's our lead time for " +
+			"changes', 'what's our change failure rate', or 'how long does it take to recover from failures'. " +
+			"DORA metrics are about production: with no environment, this reports the namespace's environment " +
+			"marked as production, and says so in 'notes'. Set by_environment for one summary per environment, " +
+			"or all_environments to combine them (no classification then, since a promotion through several " +
+			"environments counts once per environment). Each observer covers only the environments of its own " +
+			"observability plane; 'notes' names environments it has no data for. Always pass 'notes' on to " +
+			"the user.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to scope the metrics to"),
-			"component":   stringProperty("Component name to scope the metrics to (requires project)"),
-			"environment": stringProperty("Environment name to scope the metrics to (e.g., 'development', 'production')"),
-			"granularity": granularityProperty(),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"metrics":     doraMetricsProperty(),
+			"namespace": stringProperty("Namespace (required)"),
+			"project":   stringProperty("Project name to scope the metrics to"),
+			"component": stringProperty("Component name to scope the metrics to (requires project)"),
+			"environment": stringProperty("Environment to report on (e.g., 'production'). Omit to report on " +
+				"the namespace's production environment"),
+			"all_environments":  allEnvironmentsProperty(),
+			"by_environment":    byEnvironmentProperty(),
+			"release_line":      releaseLineAnyEnvProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"granularity":       granularityProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"metrics":           doraMetricsProperty(),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string   `json:"namespace"`
-		Project     string   `json:"project"`
-		Component   string   `json:"component"`
-		Environment string   `json:"environment"`
-		Granularity string   `json:"granularity"`
-		StartTime   string   `json:"start_time"`
-		EndTime     string   `json:"end_time"`
-		Metrics     []string `json:"metrics"`
+		Namespace       string   `json:"namespace"`
+		Project         string   `json:"project"`
+		Component       string   `json:"component"`
+		Environment     string   `json:"environment"`
+		ReleaseLine     string   `json:"release_line"`
+		AllReleaseLines bool     `json:"all_release_lines"`
+		AllEnvironments bool     `json:"all_environments"`
+		ByEnvironment   bool     `json:"by_environment"`
+		Granularity     string   `json:"granularity"`
+		StartTime       string   `json:"start_time"`
+		EndTime         string   `json:"end_time"`
+		Metrics         []string `json:"metrics"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineAnyEnvScope(args.Namespace, args.Project, args.Component, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		result, err := handler.QueryDoraMetrics(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
-			args.Granularity, args.StartTime, args.EndTime, args.Metrics,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
+			args.AllEnvironments, args.ByEnvironment, args.Granularity, args.StartTime, args.EndTime, args.Metrics,
 		)
 		return handler.handleToolResult(req, result, err)
 	})
@@ -702,32 +855,38 @@ func registerTools(s *mcpsdk.Server, handler *MCPHandler) {
 			"(succeeded or failed) and its lead time. Use this after query_dora_metrics to show the work " +
 			"behind a number -- which deployments failed, what shipped in a window, or which rollout took " +
 			"longest -- and to answer questions like 'what did we deploy to production last week' or " +
-			"'which deployments failed'.",
+			"'which deployments failed'. Without environment it lists every environment's rollouts, each " +
+			"row naming its environment; to show the work behind a query_dora_metrics answer, pass the " +
+			"environment that answer reported in its scope.",
 		InputSchema: createSchema(map[string]any{
-			"namespace":   stringProperty("Namespace (required)"),
-			"project":     stringProperty("Project name to scope the deployments to"),
-			"component":   stringProperty("Component name to scope the deployments to (requires project)"),
-			"environment": stringProperty("Environment name to scope the deployments to (e.g., 'development', 'production')"),
-			"start_time":  stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
-			"end_time":    stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
-			"limit":       limitProperty(),
-			"sort_order":  sortOrderProperty(),
+			"namespace":         stringProperty("Namespace (required)"),
+			"project":           stringProperty("Project name to scope the deployments to"),
+			"component":         stringProperty("Component name to scope the deployments to (requires project)"),
+			"environment":       stringProperty("Environment name to scope the deployments to (e.g., 'development', 'production')"),
+			"release_line":      releaseLineAnyEnvProperty(),
+			"all_release_lines": allReleaseLinesProperty(),
+			"start_time":        stringProperty("Start of time range in RFC3339 format (e.g., 2025-11-04T08:29:02.452Z)"),
+			"end_time":          stringProperty("End of time range in RFC3339 format (e.g., 2025-11-04T09:29:02.452Z)"),
+			"limit":             limitProperty(),
+			"sort_order":        sortOrderProperty(),
 		}, []string{"namespace", "start_time", "end_time"}),
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, args struct {
-		Namespace   string `json:"namespace"`
-		Project     string `json:"project"`
-		Component   string `json:"component"`
-		Environment string `json:"environment"`
-		StartTime   string `json:"start_time"`
-		EndTime     string `json:"end_time"`
-		Limit       int    `json:"limit"`
-		SortOrder   string `json:"sort_order"`
+		Namespace       string `json:"namespace"`
+		Project         string `json:"project"`
+		Component       string `json:"component"`
+		Environment     string `json:"environment"`
+		ReleaseLine     string `json:"release_line"`
+		AllReleaseLines bool   `json:"all_release_lines"`
+		StartTime       string `json:"start_time"`
+		EndTime         string `json:"end_time"`
+		Limit           int    `json:"limit"`
+		SortOrder       string `json:"sort_order"`
 	}) (*mcpsdk.CallToolResult, any, error) {
-		if err := validateComponentScope(args.Namespace, args.Project, args.Component); err != nil {
+		if err := validateComponentLineAnyEnvScope(args.Namespace, args.Project, args.Component, args.ReleaseLine, args.AllReleaseLines); err != nil {
 			return handler.handleToolResult(req, nil, err)
 		}
 		result, err := handler.QueryDoraDeployments(ctx,
-			args.Namespace, args.Project, args.Component, args.Environment,
+			args.Namespace, args.Project, args.Component, args.Environment, args.ReleaseLine, args.AllReleaseLines,
 			args.StartTime, args.EndTime, args.SortOrder, args.Limit,
 		)
 		return handler.handleToolResult(req, result, err)

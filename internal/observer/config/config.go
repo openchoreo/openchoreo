@@ -9,7 +9,9 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/auditconfig"
 	coreconfig "github.com/openchoreo/openchoreo/internal/config"
 	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
+	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
 	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
 )
 
@@ -62,6 +65,17 @@ type AdaptersConfig struct {
 
 	TracingAdapterURL     string        `koanf:"tracing.adapter.url"`
 	TracingAdapterTimeout time.Duration `koanf:"tracing.adapter.timeout"`
+
+	// Raw trace queries run in the tracing backend's own query language, so
+	// they are bounded by these limits rather than by a scope.
+	TracingRawQueryTimeout          time.Duration `koanf:"tracing.rawquery.timeout"`
+	TracingRawQueryMaxRequestBytes  int64         `koanf:"tracing.rawquery.max.request.bytes"`
+	TracingRawQueryMaxResponseBytes int64         `koanf:"tracing.rawquery.max.response.bytes"`
+	// Limits on how many raw trace queries run at once and how often each
+	// caller may run them, per Observer replica. Zero turns a limit off.
+	TracingRawQueryMaxConcurrent     int `koanf:"tracing.rawquery.max.concurrent"`
+	TracingRawQueryRequestsPerMinute int `koanf:"tracing.rawquery.requests.per.minute"`
+	TracingRawQueryBurst             int `koanf:"tracing.rawquery.burst"`
 
 	MetricsAdapterURL     string        `koanf:"metrics.adapter.url"`
 	MetricsAdapterTimeout time.Duration `koanf:"metrics.adapter.timeout"`
@@ -128,6 +142,21 @@ type AlertingConfig struct {
 	// AlertSuppressionWindow is the duration within which duplicate alerts
 	// for the same alert rule are suppressed. Set to 0 to disable suppression.
 	AlertSuppressionWindow time.Duration `koanf:"alert.suppression.window"`
+	// NotificationMaxAttempts is how many times a notification is sent to a channel before it is
+	// recorded as failed. Only temporary failures are retried.
+	NotificationMaxAttempts int `koanf:"notification.max.attempts"`
+	// NotificationAttemptTimeout bounds one attempt to send a notification to a channel.
+	NotificationAttemptTimeout time.Duration `koanf:"notification.attempt.timeout"`
+	// NotificationRetryBackoff is the delay before the first retry. It doubles for each later retry.
+	NotificationRetryBackoff time.Duration `koanf:"notification.retry.backoff"`
+	// NotificationPrivateDestinations are the private addresses that notifications may be sent to,
+	// besides public ones. Read from ALERT_NOTIFICATION_PRIVATE_DESTINATIONS, a comma-separated
+	// list of IP addresses, CIDRs and host names.
+	NotificationPrivateDestinations destination.Entries `koanf:"-"`
+	// NotificationProtectedHosts are hosts that notifications never reach, besides the adapters
+	// and agents the observer uses: the observer's own services. Read from
+	// ALERT_NOTIFICATION_PROTECTED_HOSTS, a comma-separated list.
+	NotificationProtectedHosts []string `koanf:"-"`
 	// FinOpsAgentURL is the base URL for the FinOps agent service.
 	// Used for triggering AI cost analysis for budget alerts.
 	FinOpsAgentURL string `koanf:"finops.agent.url"`
@@ -169,6 +198,10 @@ type DeliveryInsightsConfig struct {
 	// incident resolutions do not bump ingestion timestamps, so pure watermark
 	// increments would miss them).
 	IncidentLookback time.Duration `koanf:"aggregation.incident.lookback"`
+	// DisabledReason is why Delivery Insights was turned off although Enabled was
+	// set: its configuration did not validate. Nil otherwise. Not loaded from
+	// anything; validation sets it, and startup logs it.
+	DisabledReason error `koanf:"-"`
 }
 
 // UIDResolverConfig holds configuration for the resource UID resolver
@@ -180,8 +213,15 @@ type UIDResolverConfig struct {
 	OAuthTokenURL string `koanf:"oauth.token.url"`
 	// OAuthClientID is the OAuth2 client ID for authentication
 	OAuthClientID string `koanf:"oauth.client.id"`
-	// OAuthClientSecret is the OAuth2 client secret for authentication
+	// OAuthClientSecret is the OAuth2 client secret for authentication.
+	// Ignored when OAuthClientAssertionFile is set.
 	OAuthClientSecret string `koanf:"oauth.client.secret"`
+	// OAuthClientAssertionFile is the path to a file holding a JWT client assertion
+	// (RFC 7523) presented instead of a client secret. Set this to authenticate with a
+	// platform-projected identity token, such as Azure Workload Identity or EKS IRSA.
+	// Environment variable references are expanded, so ${AZURE_FEDERATED_TOKEN_FILE}
+	// follows the path the Azure Workload Identity webhook injects.
+	OAuthClientAssertionFile string `koanf:"oauth.client.assertion.file"`
 	// OAuthScope is the optional OAuth2 scope to request in the token request
 	OAuthScope string `koanf:"oauth.scope"`
 	// TLSInsecureSkipVerify skips TLS certificate verification (for development)
@@ -249,6 +289,9 @@ func Load() (*Config, error) {
 		"ALERT_STORE_BACKEND":                       "alerting.alert.store.backend",
 		"ALERT_STORE_DSN":                           "alerting.alert.store.dsn",
 		"ALERT_SUPPRESSION_WINDOW":                  "alerting.alert.suppression.window",
+		"ALERT_NOTIFICATION_MAX_ATTEMPTS":           "alerting.notification.max.attempts",
+		"ALERT_NOTIFICATION_ATTEMPT_TIMEOUT":        "alerting.notification.attempt.timeout",
+		"ALERT_NOTIFICATION_RETRY_BACKOFF":          "alerting.notification.retry.backoff",
 		"FINOPS_AGENT_URL":                          "alerting.finops.agent.url",
 		"FINOPS_AGENT_ENABLED":                      "alerting.finops.agent.enabled",
 		"DELIVERY_INSIGHTS_STORE_BACKEND":           "deliveryinsights.store.backend",
@@ -269,6 +312,12 @@ func Load() (*Config, error) {
 		"LOGS_ADAPTER_TIMEOUT":                      "adapters.logs.adapter.timeout",
 		"TRACING_ADAPTER_URL":                       "adapters.tracing.adapter.url",
 		"TRACING_ADAPTER_TIMEOUT":                   "adapters.tracing.adapter.timeout",
+		"TRACING_RAW_QUERY_TIMEOUT":                 "adapters.tracing.rawquery.timeout",
+		"TRACING_RAW_QUERY_MAX_REQUEST_BYTES":       "adapters.tracing.rawquery.max.request.bytes",
+		"TRACING_RAW_QUERY_MAX_RESPONSE_BYTES":      "adapters.tracing.rawquery.max.response.bytes",
+		"TRACING_RAW_QUERY_MAX_CONCURRENT":          "adapters.tracing.rawquery.max.concurrent",
+		"TRACING_RAW_QUERY_REQUESTS_PER_MINUTE":     "adapters.tracing.rawquery.requests.per.minute",
+		"TRACING_RAW_QUERY_BURST":                   "adapters.tracing.rawquery.burst",
 		"METRICS_ADAPTER_URL":                       "adapters.metrics.adapter.url",
 		"METRICS_ADAPTER_TIMEOUT":                   "adapters.metrics.adapter.timeout",
 		"FINOPS_ADAPTER_URL":                        "adapters.finops.adapter.url",
@@ -277,6 +326,7 @@ func Load() (*Config, error) {
 		"UID_RESOLVER_OAUTH_TOKEN_URL":              "uid_resolver.oauth.token.url",
 		"UID_RESOLVER_OAUTH_CLIENT_ID":              "uid_resolver.oauth.client.id",
 		"UID_RESOLVER_OAUTH_CLIENT_SECRET":          "uid_resolver.oauth.client.secret",
+		"UID_RESOLVER_OAUTH_CLIENT_ASSERTION_FILE":  "uid_resolver.oauth.client.assertion.file",
 		"UID_RESOLVER_OAUTH_SCOPE":                  "uid_resolver.oauth.scope",
 		"UID_RESOLVER_TLS_INSECURE_SKIP_VERIFY":     "uid_resolver.tls.insecure.skip.verify",
 		"UID_RESOLVER_TIMEOUT":                      "uid_resolver.timeout",
@@ -320,9 +370,16 @@ func Load() (*Config, error) {
 		}
 	}
 
+	// Before decoding, which fails the whole Load on one unparseable value.
+	enabledMalformed, malformedDeliveryInsights := dropMalformedDeliveryInsightsValues(k)
+
 	var cfg Config
 	if err := k.Unmarshal("", &cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+	if malformedDeliveryInsights != nil && (cfg.DeliveryInsights.Enabled || enabledMalformed) {
+		cfg.DeliveryInsights.Enabled = false
+		cfg.DeliveryInsights.DisabledReason = malformedDeliveryInsights
 	}
 
 	// Parse CORS allowed origins from comma-separated env var
@@ -333,6 +390,16 @@ func Load() (*Config, error) {
 				cfg.CORS.AllowedOrigins = append(cfg.CORS.AllowedOrigins, o)
 			}
 		}
+	}
+
+	private, err := destination.ParseEntries(splitList(os.Getenv("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS")))
+	if err != nil {
+		return nil, fmt.Errorf("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS: %w", err)
+	}
+	cfg.Alerting.NotificationPrivateDestinations = private
+	cfg.Alerting.NotificationProtectedHosts = defaultNotificationProtectedHosts
+	if hosts, ok := os.LookupEnv("ALERT_NOTIFICATION_PROTECTED_HOSTS"); ok {
+		cfg.Alerting.NotificationProtectedHosts = splitList(hosts)
 	}
 
 	// Assign subject types from separately loaded auth config
@@ -419,19 +486,22 @@ func getDefaults() map[string]interface{} {
 			"max.log.lines.per.file":  600000,
 		},
 		"alerting": map[string]interface{}{
-			"rca.service.url":          "http://sre-agent:8080",
-			"ai.rca.enabled":           false,
-			"observability.namespace":  "openchoreo-observability-plane",
-			"alert.store.backend":      "sqlite",
-			"alert.store.dsn":          "file:/data/alerts.db?_journal=WAL",
-			"alert.suppression.window": "1h",
-			"finops.agent.url":         "http://finops-agent:8080",
-			"finops.agent.enabled":     false,
+			"rca.service.url":              "http://sre-agent:8080",
+			"ai.rca.enabled":               false,
+			"observability.namespace":      "openchoreo-observability-plane",
+			"alert.store.backend":          "sqlite",
+			"alert.store.dsn":              "file:/data/alerts.db?_journal=WAL",
+			"alert.suppression.window":     "1h",
+			"notification.max.attempts":    3,
+			"notification.attempt.timeout": "10s",
+			"notification.retry.backoff":   "1s",
+			"finops.agent.url":             "http://finops-agent:8080",
+			"finops.agent.enabled":         false,
 		},
 		"deliveryinsights": map[string]interface{}{
 			"store.backend":                  "",
 			"store.dsn":                      "",
-			"enabled":                        false,
+			"enabled":                        true,
 			"aggregation.interval":           "5m",
 			"aggregation.overlap":            "10m",
 			"aggregation.attribution.window": "24h",
@@ -442,10 +512,19 @@ func getDefaults() map[string]interface{} {
 			"logs.adapter.timeout":    "30s",
 			"tracing.adapter.url":     "http://tracing-adapter:9100",
 			"tracing.adapter.timeout": "30s",
-			"metrics.adapter.url":     "http://metrics-adapter:9099",
-			"metrics.adapter.timeout": "30s",
-			"finops.adapter.url":      "http://finops-adapter:9101",
-			"finops.adapter.timeout":  "30s",
+
+			"tracing.rawquery.timeout":            "30s",
+			"tracing.rawquery.max.request.bytes":  1024 * 1024,
+			"tracing.rawquery.max.response.bytes": 10 * 1024 * 1024,
+			"metrics.adapter.url":                 "http://metrics-adapter:9099",
+			"metrics.adapter.timeout":             "30s",
+			"finops.adapter.url":                  "http://finops-adapter:9101",
+			"finops.adapter.timeout":              "30s",
+
+			// Raw trace query limits, per Observer replica; 0 turns a limit off.
+			"tracing.rawquery.max.concurrent":      4,
+			"tracing.rawquery.requests.per.minute": 10,
+			"tracing.rawquery.burst":               5,
 		},
 		"uid_resolver": map[string]interface{}{
 			"openchoreo.api.url":       "http://api.openchoreo.localhost:9099",
@@ -458,6 +537,64 @@ func getDefaults() map[string]interface{} {
 		},
 		"loglevel": "info",
 	}
+}
+
+// defaultNotificationProtectedHosts are the observer's own services, as the Helm chart names them.
+var defaultNotificationProtectedHosts = []string{"observer", "observer-internal"}
+
+// splitList splits a comma-separated list, dropping empty items.
+func splitList(value string) []string {
+	var items []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
+}
+
+// NotificationProtectedHostList returns the hosts that notifications never reach: the adapters
+// and agents the observer uses, and NotificationProtectedHosts.
+func (c *Config) NotificationProtectedHostList() []string {
+	var hosts []string
+	for _, raw := range []string{
+		c.Adapters.LogsAdapterURL,
+		c.Adapters.MetricsAdapterURL,
+		c.Adapters.TracingAdapterURL,
+		c.Adapters.FinOpsAdapterURL,
+		c.Alerting.RCAServiceURL,
+		c.Alerting.FinOpsAgentURL,
+	} {
+		if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+			hosts = append(hosts, destination.NormalizeHost(u.Hostname()))
+		}
+	}
+	for _, host := range c.Alerting.NotificationProtectedHosts {
+		hosts = append(hosts, destination.NormalizeHost(host))
+	}
+	return hosts
+}
+
+// validateAlertNotifications checks the retry, timeout and destination settings of alert
+// notifications.
+func (c *Config) validateAlertNotifications() error {
+	if c.Alerting.NotificationMaxAttempts < 1 {
+		return fmt.Errorf("alerting.notification.max.attempts must be at least 1")
+	}
+	if c.Alerting.NotificationAttemptTimeout <= 0 {
+		return fmt.Errorf("alerting.notification.attempt.timeout must be positive")
+	}
+	if c.Alerting.NotificationRetryBackoff < 0 {
+		return fmt.Errorf("alerting.notification.retry.backoff must not be negative")
+	}
+	protected := c.NotificationProtectedHostList()
+	for _, host := range c.Alerting.NotificationPrivateDestinations.Hosts {
+		if slices.Contains(protected, host) {
+			return fmt.Errorf("ALERT_NOTIFICATION_PRIVATE_DESTINATIONS: %q is a service the observer itself uses, "+
+				"which notifications never reach", host)
+		}
+	}
+	return nil
 }
 
 // validateDeliveryInsightsStore normalizes the delivery insights store backend and
@@ -528,6 +665,61 @@ func ensureSQLiteBusyTimeout(dsn string) string {
 	return fmt.Sprintf("%s%s_pragma=busy_timeout(%d)", dsn, separator, sqliteBusyTimeoutMs)
 }
 
+// deliveryInsightsDurationKeys are the delivery insights settings decoded as
+// durations, and deliveryInsightsEnabledKey the one decoded as a bool.
+var deliveryInsightsDurationKeys = []string{
+	"deliveryinsights.aggregation.interval",
+	"deliveryinsights.aggregation.overlap",
+	"deliveryinsights.aggregation.attribution.window",
+	"deliveryinsights.aggregation.incident.lookback",
+}
+
+const deliveryInsightsEnabledKey = "deliveryinsights.enabled"
+
+// dropMalformedDeliveryInsightsValues removes every delivery insights value that
+// would not decode, and returns what was wrong with them. Decoding fails Load on
+// a single unparseable value -- an interval of "5ss" stopped the Observer, even
+// with the feature off -- so they are taken out first and the feature turned off
+// in their place, the way an invalid but parseable value is. enabledMalformed
+// reports that the switch itself was unparseable, which turns the feature off
+// rather than leaving it as nobody set it.
+func dropMalformedDeliveryInsightsValues(k *koanf.Koanf) (enabledMalformed bool, err error) {
+	for _, key := range deliveryInsightsDurationKeys {
+		value, ok := k.Get(key).(string)
+		if !ok {
+			continue
+		}
+		if _, parseErr := time.ParseDuration(value); parseErr != nil {
+			k.Delete(key)
+			err = errors.Join(err, fmt.Errorf("%s: %q is not a duration", key, value))
+		}
+	}
+	if value, ok := k.Get(deliveryInsightsEnabledKey).(string); ok {
+		if _, parseErr := strconv.ParseBool(value); parseErr != nil {
+			k.Delete(deliveryInsightsEnabledKey)
+			err = errors.Join(err, fmt.Errorf("%s: %q is not true or false", deliveryInsightsEnabledKey, value))
+			enabledMalformed = true
+		}
+	}
+	return enabledMalformed, err
+}
+
+// disableInvalidDeliveryInsights validates the delivery insights section and, when
+// it does not validate, turns the feature off instead of failing the Observer.
+// Delivery Insights is one optional feature on by default; a typo in one of its
+// settings must not take logs, alerts, traces and MCP down with it. The error is
+// kept in DisabledReason for startup to log.
+func (c *Config) disableInvalidDeliveryInsights() {
+	err := c.validateDeliveryInsightsStore()
+	if err == nil {
+		err = c.validateDeliveryInsights()
+	}
+	if err != nil && c.DeliveryInsights.Enabled {
+		c.DeliveryInsights.Enabled = false
+		c.DeliveryInsights.DisabledReason = err
+	}
+}
+
 // validateDeliveryInsights normalizes and validates the delivery insights section.
 func (c *Config) validateDeliveryInsights() error {
 	if !c.DeliveryInsights.Enabled {
@@ -561,14 +753,39 @@ func (c *Config) validateUIDResolver() error {
 	if c.UIDResolver.OAuthClientID == "" {
 		return fmt.Errorf("uid resolver oauth client ID is required")
 	}
-	if c.UIDResolver.OAuthClientSecret == "" {
-		return fmt.Errorf("uid resolver oauth client secret is required")
+	if c.UIDResolver.OAuthClientSecret == "" && c.UIDResolver.OAuthClientAssertionFile == "" {
+		return fmt.Errorf("uid resolver oauth client secret or client assertion file is required")
 	}
 	if c.UIDResolver.Timeout <= 0 {
 		return fmt.Errorf("uid resolver timeout must be positive")
 	}
 	if c.UIDResolver.MaxAuthRetry < 0 {
 		return fmt.Errorf("uid resolver max.auth.retry must be non-negative")
+	}
+	return nil
+}
+
+func (c *Config) validateTracingRawQuery() error {
+	if c.Adapters.TracingRawQueryTimeout <= 0 {
+		return fmt.Errorf("tracing raw query timeout must be positive")
+	}
+	if c.Adapters.TracingRawQueryMaxRequestBytes <= 0 {
+		return fmt.Errorf("tracing raw query max request bytes must be positive")
+	}
+	if c.Adapters.TracingRawQueryMaxResponseBytes <= 0 {
+		return fmt.Errorf("tracing raw query max response bytes must be positive")
+	}
+	if c.Adapters.TracingRawQueryMaxConcurrent < 0 {
+		return fmt.Errorf("tracing raw query max concurrent must not be negative")
+	}
+	if c.Adapters.TracingRawQueryRequestsPerMinute < 0 {
+		return fmt.Errorf("tracing raw query requests per minute must not be negative")
+	}
+	if c.Adapters.TracingRawQueryBurst < 0 {
+		return fmt.Errorf("tracing raw query burst must not be negative")
+	}
+	if c.Adapters.TracingRawQueryRequestsPerMinute > 0 && c.Adapters.TracingRawQueryBurst < 1 {
+		return fmt.Errorf("tracing raw query burst must be at least 1 when requests per minute is set")
 	}
 	return nil
 }
@@ -604,10 +821,12 @@ func (c *Config) validate() error {
 	if err := c.validateAlertStore(); err != nil {
 		return err
 	}
-	if err := c.validateDeliveryInsightsStore(); err != nil {
+	if err := c.validateAlertNotifications(); err != nil {
 		return err
 	}
-	if err := c.validateDeliveryInsights(); err != nil {
+	c.disableInvalidDeliveryInsights()
+
+	if err := c.validateTracingRawQuery(); err != nil {
 		return err
 	}
 

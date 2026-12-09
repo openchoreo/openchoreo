@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	obsgen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
 )
 
 // ObserverClient provides HTTP client for Observer API
@@ -19,34 +21,11 @@ type ObserverClient struct {
 	httpClient *http.Client
 }
 
-// LogEntry represents a single log entry from observer
-type LogEntry struct {
-	Timestamp string       `json:"timestamp"`
-	Log       string       `json:"log"`
-	Level     string       `json:"level,omitempty"`
-	Stream    string       `json:"stream,omitempty"`
-	Metadata  *LogMetadata `json:"metadata,omitempty"`
-}
-
-// LogMetadata carries per-entry metadata returned by the observer.
-type LogMetadata struct {
-	ContainerName string `json:"containerName,omitempty"`
-	PodName       string `json:"podName,omitempty"`
-}
-
-// ContainerName returns the container that produced the log entry, or "" if unknown.
-func (e LogEntry) ContainerName() string {
-	if e.Metadata != nil {
-		return e.Metadata.ContainerName
-	}
-	return ""
-}
-
 // LogResponse represents the response from the observer logs API
 type LogResponse struct {
-	Logs       []LogEntry `json:"logs"`
-	TotalCount int        `json:"totalCount"`
-	TookMs     int        `json:"tookMs"`
+	Logs       []obsgen.LogEntry `json:"logs"`
+	TotalCount int               `json:"totalCount"`
+	TookMs     int               `json:"tookMs"`
 }
 
 // ComponentLogsRequest represents the request body for component logs API
@@ -58,6 +37,8 @@ type ComponentLogsRequest struct {
 	ProjectName     string   `json:"projectName"`
 	NamespaceName   string   `json:"namespaceName"`
 	EnvironmentName string   `json:"environmentName"`
+	ReleaseLine     string   `json:"releaseLine,omitempty"`
+	AllReleaseLines bool     `json:"allReleaseLines,omitempty"`
 	Limit           int64    `json:"limit"`
 	SortOrder       string   `json:"sortOrder"`
 	LogType         string   `json:"logType"`
@@ -77,17 +58,24 @@ func NewObserverClient(observerURL, token string) *ObserverClient {
 // FetchComponentLogs fetches logs for a component from the observer API
 func (c *ObserverClient) FetchComponentLogs(ctx context.Context, req ComponentLogsRequest) (*LogResponse, error) {
 	// Build LogsQueryRequest payload according to observer-api.yaml
+	searchScope := map[string]interface{}{
+		"namespace":   req.NamespaceName,
+		"project":     req.ProjectName,
+		"component":   req.ComponentName,
+		"environment": req.EnvironmentName,
+	}
+	if req.ReleaseLine != "" {
+		searchScope["releaseLine"] = req.ReleaseLine
+	}
+	if req.AllReleaseLines {
+		searchScope["allReleaseLines"] = true
+	}
 	payload := map[string]interface{}{
-		"startTime": req.StartTime,
-		"endTime":   req.EndTime,
-		"limit":     req.Limit,
-		"sortOrder": req.SortOrder,
-		"searchScope": map[string]interface{}{
-			"namespace":   req.NamespaceName,
-			"project":     req.ProjectName,
-			"component":   req.ComponentName,
-			"environment": req.EnvironmentName,
-		},
+		"startTime":   req.StartTime,
+		"endTime":     req.EndTime,
+		"limit":       req.Limit,
+		"sortOrder":   req.SortOrder,
+		"searchScope": searchScope,
 	}
 
 	path := "/api/v1/logs/query"

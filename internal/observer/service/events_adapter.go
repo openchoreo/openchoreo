@@ -25,23 +25,26 @@ func (p *LogsAdapter) GetComponentEvents(
 ) (*observability.ComponentEventsResult, error) {
 	var scope logsadapterclientgen.EventsQueryRequest_SearchScope
 	if err := scope.FromComponentSearchScope(logsadapterclientgen.ComponentSearchScope{
-		Namespace:      params.Namespace,
-		ProjectUid:     nonEmptyStrPtr(params.ProjectID),
-		ComponentUid:   nonEmptyStrPtr(params.ComponentID),
-		EnvironmentUid: nonEmptyStrPtr(params.EnvironmentID),
+		Namespace:       params.Namespace,
+		ProjectUid:      nonEmptyStrPtr(params.ProjectID),
+		ComponentUid:    nonEmptyStrPtr(params.ComponentID),
+		EnvironmentUid:  nonEmptyStrPtr(params.EnvironmentID),
+		ReleaseLineUid:  nonEmptyStrPtr(params.ReleaseLineID),
+		AllReleaseLines: truePtr(params.AllReleaseLines),
 	}); err != nil {
 		return nil, fmt.Errorf("failed to build component events search scope: %w", err)
 	}
 
-	adapterResp, err := p.queryEvents(ctx, scope, params.StartTime, params.EndTime, params.Limit, params.SortOrder)
+	adapterResp, releaseLineApplied, err := p.queryEvents(ctx, scope, params.StartTime, params.EndTime, params.Limit, params.SortOrder)
 	if err != nil {
 		return nil, err
 	}
 
 	return &observability.ComponentEventsResult{
-		Events:     toObservabilityEvents(adapterResp.Events),
-		TotalCount: adapterResp.Total,
-		Took:       intPtrVal(adapterResp.TookMs),
+		Events:             toObservabilityEvents(adapterResp.Events),
+		TotalCount:         adapterResp.Total,
+		Took:               intPtrVal(adapterResp.TookMs),
+		ReleaseLineApplied: releaseLineApplied,
 	}, nil
 }
 
@@ -60,7 +63,7 @@ func (p *LogsAdapter) GetWorkflowEvents(
 		return nil, fmt.Errorf("failed to build workflow events search scope: %w", err)
 	}
 
-	adapterResp, err := p.queryEvents(ctx, scope, params.StartTime, params.EndTime, params.Limit, params.SortOrder)
+	adapterResp, _, err := p.queryEvents(ctx, scope, params.StartTime, params.EndTime, params.Limit, params.SortOrder)
 	if err != nil {
 		return nil, err
 	}
@@ -72,14 +75,63 @@ func (p *LogsAdapter) GetWorkflowEvents(
 	}, nil
 }
 
+var _ observability.ResourceEventsAdapter = (*LogsAdapter)(nil)
+
+// GetResourceEvents implements observability.ResourceEventsAdapter by calling the adapter's
+// resource events endpoint.
+func (p *LogsAdapter) GetResourceEvents(
+	ctx context.Context,
+	params observability.ResourceEventsParams,
+) (*observability.ResourceEventsResult, error) {
+	adapterReq := logsadapterclientgen.ResourceEventsQueryRequest{
+		StartTime: params.StartTime,
+		EndTime:   params.EndTime,
+		SearchScope: logsadapterclientgen.ResourceSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			ResourceUid:    params.ResourceID,
+			EnvironmentUid: params.EnvironmentID,
+		},
+	}
+	if params.Limit > 0 {
+		adapterReq.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := logsadapterclientgen.ResourceEventsQueryRequestSortOrder(params.SortOrder)
+		adapterReq.SortOrder = &sortOrder
+	}
+
+	resp, err := p.adapterClient.QueryResourceEvents(ctx, adapterReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call logs adapter query resource events: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := resourceScopeHTTPError(resp, "logs adapter"); err != nil {
+		return nil, err
+	}
+
+	adapterResp, err := decodeEventsResponse(resp)
+	if err != nil {
+		return nil, err
+	}
+
+	return &observability.ResourceEventsResult{
+		Events:     toObservabilityEvents(adapterResp.Events),
+		TotalCount: adapterResp.Total,
+		Took:       intPtrVal(adapterResp.TookMs),
+	}, nil
+}
+
 // queryEvents builds and executes a QueryEvents call against the logs adapter and decodes the response.
+// It also reports whether the adapter restricted the events to the requested release line.
 func (p *LogsAdapter) queryEvents(
 	ctx context.Context,
 	scope logsadapterclientgen.EventsQueryRequest_SearchScope,
 	startTime, endTime time.Time,
 	limit int,
 	sortOrder string,
-) (*logsadapterclientgen.EventsQueryResponse, error) {
+) (*logsadapterclientgen.EventsQueryResponse, bool, error) {
 	adapterReq := logsadapterclientgen.EventsQueryRequest{
 		StartTime:   startTime,
 		EndTime:     endTime,
@@ -95,15 +147,16 @@ func (p *LogsAdapter) queryEvents(
 
 	resp, err := p.adapterClient.QueryEvents(ctx, adapterReq)
 	if err != nil {
-		return nil, fmt.Errorf("failed to call logs adapter query events: %w", err)
+		return nil, false, fmt.Errorf("failed to call logs adapter query events: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if err := mapAdapterHTTPError(resp, "logs adapter"); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
-	return decodeEventsResponse(resp)
+	result, err := decodeEventsResponse(resp)
+	return result, observability.ReleaseLineApplied(resp.Header), err
 }
 
 // decodeEventsResponse decodes the adapter's HTTP response body into an EventsQueryResponse.
@@ -143,6 +196,8 @@ func toObservabilityEvents(entries *[]logsadapterclientgen.EventEntry) []observa
 			entry.ComponentID = uuidPtrVal(m.ComponentUid)
 			entry.ProjectID = uuidPtrVal(m.ProjectUid)
 			entry.EnvironmentID = uuidPtrVal(m.EnvironmentUid)
+			entry.ResourceName = stringPtrVal(m.ResourceName)
+			entry.ResourceID = stringPtrVal(m.ResourceUid)
 			entry.ObjectKind = stringPtrVal(m.ObjectKind)
 			entry.ObjectName = stringPtrVal(m.ObjectName)
 			entry.ObjectNamespace = stringPtrVal(m.ObjectNamespace)
@@ -158,6 +213,13 @@ func nonEmptyStrPtr(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func truePtr(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
 }
 
 // intPtrVal safely dereferences an *int, returning 0 for nil.

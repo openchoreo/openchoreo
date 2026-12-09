@@ -23,6 +23,8 @@ spec:
         parameters:
           - name: image
           - name: run-name
+          - name: release-line
+            default: ""
           # --- IDP / OAuth Configuration ---
           - name: oauth-token-url
             default: "http://host.k3d.internal:28080/oauth2/token"
@@ -40,12 +42,14 @@ spec:
           - name: api-server-host-header
             default: "api.e2e-cp.local"
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.1
+        image: ghcr.io/openchoreo/podman-runner:v1.3
         env:
           - name: IMAGE
             value: '{{inputs.parameters.image}}'
           - name: RUN_NAME
             value: '{{inputs.parameters.run-name}}'
+          - name: RELEASE_LINE
+            value: '{{inputs.parameters.release-line}}'
           - name: PROJECT_NAME
             value: '{{workflow.parameters.project-name}}'
           - name: COMPONENT_NAME
@@ -79,6 +83,7 @@ spec:
             OUTPUT_PATH="/mnt/vol/workload-cr.yaml"
 
             echo ">> Image: ${IMAGE}"
+            echo ">> Release line: ${RELEASE_LINE:-main}"
             echo ">> Descriptor path: ${DESCRIPTOR_PATH}"
             echo ">> Namespace: ${NAMESPACE_NAME}, Project: ${PROJECT_NAME}, Component: ${COMPONENT_NAME}"
             if [ -f "${DESCRIPTOR_PATH}/workload.yaml" ]; then
@@ -95,6 +100,15 @@ spec:
               exit 1
             fi
 
+            DESCRIPTOR_PATH="$(readlink -f -- "$DESCRIPTOR_PATH")"
+            case "${DESCRIPTOR_PATH}/" in
+              "$(readlink -f -- /mnt/vol/source)"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
+
             mkdir -p /etc/containers
             cat <<EOF > /etc/containers/storage.conf
             [storage]
@@ -108,6 +122,13 @@ spec:
             # --- Step 1: Generate workload CR using occ ---
             WORKLOAD_FROM_SOURCE="false"
             if [ -f "${DESCRIPTOR_PATH}/workload.yaml" ]; then
+              case "$(readlink -f -- "${DESCRIPTOR_PATH}/workload.yaml")" in
+                "$(readlink -f -- /mnt/vol/source)"/*) ;;
+                *)
+                  echo ">> Error: The workload descriptor resolves outside the repository"
+                  exit 1
+                  ;;
+              esac
               WORKLOAD_FROM_SOURCE="true"
               echo ">> Generating workload CR from workload descriptor"
               podman run --rm --network=none \
@@ -118,6 +139,7 @@ spec:
                 --project "${PROJECT_NAME}" \
                 --component "${COMPONENT_NAME}" \
                 --image "${IMAGE}" \
+                ${RELEASE_LINE:+--release-line "${RELEASE_LINE}"} \
                 --descriptor "workload.yaml" \
                 -o "workload-cr.yaml"
             else
@@ -130,6 +152,7 @@ spec:
                 --project "${PROJECT_NAME}" \
                 --component "${COMPONENT_NAME}" \
                 --image "${IMAGE}" \
+                ${RELEASE_LINE:+--release-line "${RELEASE_LINE}"} \
                 -o "workload-cr.yaml"
             fi
 

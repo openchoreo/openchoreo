@@ -1,7 +1,7 @@
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 # Version arguments for reproducibility and easy updates
-ARG KUBECTL_VERSION=v1.36.1
+ARG KUBECTL_VERSION=v1.37.2
 ARG HELM_VERSION=v3.19.2
 ARG K3D_VERSION=v5.8.3
 
@@ -82,6 +82,7 @@ RUN cp /tmp/install/quick-start/.bash_profile ${USER_HOME}/.bash_profile && \
     cp /tmp/install/k3d/preload-images.sh ${USER_HOME}/.preload-images.sh && \
     mkdir -p ${USER_HOME}/install/k3d/common && \
     cp /tmp/install/k3d/common/values-thunder.yaml ${USER_HOME}/install/k3d/common/values-thunder.yaml && \
+    cp /tmp/install/k3d/common/values-thunder-portal.yaml ${USER_HOME}/install/k3d/common/values-thunder-portal.yaml && \
     cp /tmp/install/k3d/common/values-openbao.yaml ${USER_HOME}/install/k3d/common/values-openbao.yaml && \
     cp /tmp/install/k3d/common/coredns-custom.yaml ${USER_HOME}/install/k3d/common/coredns-custom.yaml && \
     cp /tmp/install/k3d/common/gateway-tmp-volume-patch.json ${USER_HOME}/install/k3d/common/gateway-tmp-volume-patch.json && \

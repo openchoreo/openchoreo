@@ -3,6 +3,11 @@
 
 package remote
 
+import (
+	"io"
+	"net"
+)
+
 // ConnectParams are the inputs to `occ remote`.
 type ConnectParams struct {
 	// WorkloadPaths are paths to one or more local files or directories. A file
@@ -19,7 +24,7 @@ type ConnectParams struct {
 	Environment string
 	// LocalOverrides overrides the local host:port for a cross-linked endpoint
 	// dependency, keyed by the provider's component name. Absent entries default to
-	// 127.0.0.1:<the provider's own declared endpoint port>.
+	// <the advertised host>:<the provider's own declared endpoint port>.
 	LocalOverrides map[string]LocalTarget
 	// PrintEnv, when set, prints the resolved env bindings and holds the tunnels open
 	// instead of spawning a subshell.
@@ -34,6 +39,47 @@ type ConnectParams struct {
 	// DryRun prints the workloads WorkloadPaths expand to and returns, without
 	// resolving dependencies or contacting the control plane.
 	DryRun bool
+	// Command, when set, runs in place of the subshell with the same environment, and
+	// the session ends when it exits.
+	Command []string
+	// EnvFile, when set, is written with the bindings once the tunnels are up and
+	// removed when the session ends. Without Command it holds the tunnels open like
+	// PrintEnv.
+	EnvFile string
+	// Format is how PrintEnv and EnvFile render the bindings: formatJSON, formatDotenv,
+	// or empty for the default (text for PrintEnv, dotenv for EnvFile).
+	Format string
+	// AdvertiseHost is the host written into the bindings in place of 127.0.0.1, for an
+	// app that reaches this machine under another name, such as a container using
+	// host.docker.internal. It does not change where the tunnels listen.
+	AdvertiseHost string
+	// Bind is the IP address every tunnel listens on, 127.0.0.1 when empty, such as the
+	// Docker bridge address for containers on Linux.
+	Bind string
+	// EnvOut is where PrintEnv writes the bindings. Connect's out when nil.
+	EnvOut io.Writer
+}
+
+// listenHost is the address every tunnel listens on. One address for all of them is
+// what lets one host binding serve several addresses of the same resource.
+func (p ConnectParams) listenHost() string {
+	if p.Bind != "" {
+		return p.Bind
+	}
+	return loopbackHost
+}
+
+// advertiseHost is the host the bindings point at: AdvertiseHost, else a specific Bind
+// address, since loopback does not reach a listener bound elsewhere. A wildcard bind
+// also accepts loopback connections, so it keeps 127.0.0.1.
+func (p ConnectParams) advertiseHost() string {
+	if p.AdvertiseHost != "" {
+		return p.AdvertiseHost
+	}
+	if ip := net.ParseIP(p.Bind); ip != nil && !ip.IsUnspecified() {
+		return p.Bind
+	}
+	return loopbackHost
 }
 
 // LocalTarget is a local host:port a cross-linked dependency should point at directly.

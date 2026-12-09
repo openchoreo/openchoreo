@@ -113,8 +113,12 @@ type ComponentProfileTrait struct {
 	Name string `json:"name"`
 
 	// InstanceName uniquely identifies this trait instance within the component.
+	// It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+	// because traits use it in resource and volume names.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	InstanceName string `json:"instanceName"`
 
 	// Parameters contains the trait parameter values supplied by the user.
@@ -163,6 +167,15 @@ type ComponentReleaseOwner struct {
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	ComponentName string `json:"componentName"`
+
+	// ReleaseLine names the ReleaseLine this resource belongs to.
+	// Empty for the component's main line, which is implicit and has no ReleaseLine.
+	// +optional
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:XValidation:rule="self != 'main'",message="main is the implicit line; omit releaseLine for it"
+	// +kubebuilder:validation:XValidation:rule="self != 'default'",message="default is a reserved name; omit releaseLine for the main line"
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	ReleaseLine string `json:"releaseLine,omitempty"`
 }
 
 func init() {

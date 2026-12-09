@@ -22,6 +22,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
 	"github.com/openchoreo/openchoreo/internal/remoteconnect"
 )
 
@@ -56,11 +57,17 @@ type fakeTunnel struct {
 	values   map[string][]byte
 	fetchErr error
 	fetched  []string
+	// openErr fails every stream, as an agent's refusal does.
+	openErr error
+	closed  atomic.Bool
 }
 
 func (f *fakeTunnel) OpenStreamWith(key, _ string) (net.Conn, error) {
 	if f.onOpen != nil {
 		f.onOpen(key)
+	}
+	if f.openErr != nil {
+		return nil, f.openErr
 	}
 	return net.Dial("tcp", f.addr)
 }
@@ -77,7 +84,12 @@ func (f *fakeTunnel) Fetch(key string) ([]byte, error) {
 	return v, nil
 }
 
-func (f *fakeTunnel) Close() error { return nil }
+func (f *fakeTunnel) IsClosed() bool { return f.closed.Load() }
+
+func (f *fakeTunnel) Close() error {
+	f.closed.Store(true)
+	return nil
+}
 
 // startEchoServer starts a plain TCP echo server, standing in for the far end of a
 // remote-connect stream (in production, this is the tunneled dependency).
@@ -213,6 +225,61 @@ func TestConnectEndToEnd(t *testing.T) {
 	}
 	if gotServerName != "dp-default-doclet-development.remote-connect" {
 		t.Errorf("tunnel dialed wrong agent: serverName=%q", gotServerName)
+	}
+}
+
+func TestConnectRunsCommandInPlaceOfShell(t *testing.T) {
+	echo := startEchoServer(t)
+	resp := &remoteconnect.ResolveResponse{
+		Capability: "test-capability",
+		Targets: []remoteconnect.ResolvedTarget{{
+			Key:   remoteconnect.ResourceTargetKey("doclet-postgres", "client"),
+			Proto: "tcp",
+			Resource: &remoteconnect.ResourceRender{
+				Ref: "doclet-postgres", Address: "client", HostEnv: "DB_HOST", PortEnv: "DB_PORT",
+			},
+			AgentID: "dp-default-doclet-development",
+		}},
+		Agents: map[string]remoteconnect.AgentEndpoint{
+			"dp-default-doclet-development": {Endpoint: "router:8443", ServerName: "dp-default-doclet-development.remote-connect"},
+		},
+	}
+
+	d := New(&fakeResolver{resp: resp})
+	d.dialTunnel = func(_ context.Context, _ remoteconnect.AgentEndpoint, _ func() string) (tunnel, error) {
+		return &fakeTunnel{addr: echo.Addr().String()}, nil
+	}
+	d.runShell = func(context.Context, []string) error {
+		t.Error("runShell called, want the command to run instead")
+		return nil
+	}
+	var gotArgv []string
+	var roundTripErr error
+	d.runCommand = func(_ context.Context, argv, env []string) error {
+		gotArgv = argv
+		e := envToMap(env)
+		roundTripErr = tunnelRoundTrip(net.JoinHostPort(e["DB_HOST"], e["DB_PORT"]), "hello-command")
+		return &cmdutil.ExitCodeError{Code: 3}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := d.Connect(ctx, ConnectParams{
+		WorkloadPaths: []string{writeWorkloadFile(t)},
+		Namespace:     "default",
+		Environment:   "development",
+		Command:       []string{"aspire", "run"},
+	}, io.Discard)
+
+	var exitErr *cmdutil.ExitCodeError
+	if !errors.As(err, &exitErr) || exitErr.Code != 3 {
+		t.Fatalf("Connect err = %v, want the command's exit code 3", err)
+	}
+	if strings.Join(gotArgv, " ") != "aspire run" {
+		t.Errorf("command argv = %q, want [aspire run]", gotArgv)
+	}
+	if roundTripErr != nil {
+		t.Errorf("round trip through tunnel from the command failed: %v", roundTripErr)
 	}
 }
 
@@ -523,7 +590,7 @@ func TestForwardReportsNonExpiryFailure(t *testing.T) {
 // A composed connection URL must be re-pointed at the tunnel, so an app that reads
 // only the URL works from the developer's machine.
 func TestRewriteAddrsComposedValues(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", "55445")}
+	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", loopbackHost, "55445")}
 	env := map[string]string{
 		"URLOUT_URL": "redis://:urlonlycase@cache.ns.svc.cluster.local:6379",
 		"CONNSTR":    "cache.ns.svc.cluster.local:6379,password=pw",
@@ -550,7 +617,7 @@ func TestRewriteAddrsComposedValues(t *testing.T) {
 // Only the full host:port pair is replaced. A value naming the host with a different
 // port stays as resolved and is reported, rather than being silently rewritten.
 func TestRewriteAddrsLeavesOtherPortsAlone(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", "60001")}
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", loopbackHost, "60001")}
 	env := map[string]string{"ADMIN": "http://pg.ns.svc.cluster.local:8080/admin"}
 	var out bytes.Buffer
 	got := rewriteAddrs(env, swaps, "tc-pg", &out)
@@ -566,7 +633,7 @@ func TestRewriteAddrsLeavesOtherPortsAlone(t *testing.T) {
 // A bare host must never be rewritten -- doing so would break TLS verification for a
 // value that is a server name rather than a dial target.
 func TestRewriteAddrsNeverRewritesBareHost(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", "60001")}
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", loopbackHost, "60001")}
 	env := map[string]string{"SSL_SERVERNAME": "pg.ns.svc.cluster.local"}
 	var out bytes.Buffer
 	got := rewriteAddrs(env, swaps, "tc-pg", &out)
@@ -580,7 +647,7 @@ func TestRewriteAddrsNeverRewritesBareHost(t *testing.T) {
 // substituted on its own. This is the shape a resource type takes when its only output
 // is a driver connection string: there are no discrete host and port outputs to name.
 func TestRewriteAddrsSplitHostAndPort(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", "64168")}
+	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", loopbackHost, "64168")}
 	env := map[string]string{
 		"CONNSTR": "host=cache.ns.svc.cluster.local,port=6379,password=mys3cret",
 	}
@@ -601,8 +668,8 @@ func TestRewriteAddrsSplitHostAndPort(t *testing.T) {
 // second and its port is left pointing into the cluster.
 func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 	swaps := []addrSwap{
-		newAddrSwap("nats.ns.svc.cluster.local:4222", "64168"),
-		newAddrSwap("nats.ns.svc.cluster.local:8222", "64169"),
+		newAddrSwap("nats.ns.svc.cluster.local:4222", loopbackHost, "64168"),
+		newAddrSwap("nats.ns.svc.cluster.local:8222", loopbackHost, "64169"),
 	}
 	env := map[string]string{
 		"CONNSTR": "host=nats.ns.svc.cluster.local,port=4222,monitor=8222",
@@ -615,10 +682,48 @@ func TestRewriteAddrsSplitAcrossTwoEndpoints(t *testing.T) {
 	}
 }
 
+// An IPv6 host substituted on its own is bracketed in a URI authority, which requires
+// it, and left bare in a keyword value or query parameter, which take no brackets.
+func TestRewriteAddrsSplitBracketsIPv6Host(t *testing.T) {
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc:5432", "::1", "64168")}
+	env := map[string]string{
+		"URI":          "postgresql://pg.ns.svc/doclet?port=5432",
+		"USERINFO":     "postgresql://app@pg.ns.svc/doclet?port=5432",
+		"URI_LIST":     "postgresql://other.ns.svc,pg.ns.svc/doclet?port=5432",
+		"QUERY_HOST":   "postgresql:///doclet?application_name=//&host=pg.ns.svc&port=5432",
+		"QUERY_URL":    "postgresql:///doclet?fallback=http://x&host=pg.ns.svc&port=5432",
+		"KEYWORD":      "host=pg.ns.svc port=5432 dbname=doclet",
+		"KEYWORD_LIST": "host=other.ns.svc,pg.ns.svc port=5432",
+	}
+	got := rewriteAddrs(env, swaps, "tc-pg", io.Discard)
+
+	want := map[string]string{
+		"URI":          "postgresql://[::1]/doclet?port=64168",
+		"USERINFO":     "postgresql://app@[::1]/doclet?port=64168",
+		"URI_LIST":     "postgresql://other.ns.svc,[::1]/doclet?port=64168",
+		"QUERY_HOST":   "postgresql:///doclet?application_name=//&host=::1&port=64168",
+		"QUERY_URL":    "postgresql:///doclet?fallback=http://x&host=::1&port=64168",
+		"KEYWORD":      "host=::1 port=64168 dbname=doclet",
+		"KEYWORD_LIST": "host=other.ns.svc,::1 port=64168",
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s = %q, want %q", k, got[k], w)
+		}
+	}
+
+	// An in-cluster IPv6 host already sits in brackets, which it keeps.
+	swaps = []addrSwap{newAddrSwap("[fd00::5]:5432", "::1", "64168")}
+	got = rewriteAddrs(map[string]string{"URI": "postgresql://[fd00::5]/doclet?port=5432"}, swaps, "tc-pg", io.Discard)
+	if want := "postgresql://[::1]/doclet?port=64168"; got["URI"] != want {
+		t.Errorf("URI = %q, want %q", got["URI"], want)
+	}
+}
+
 // The split path needs the port as a standalone token. A digit run that merely contains
 // it, or a hostname that ends in it, is not this endpoint's port.
 func TestRewriteAddrsSplitRequiresDelimitedPort(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", "64168")}
+	swaps := []addrSwap{newAddrSwap("cache.ns.svc.cluster.local:6379", loopbackHost, "64168")}
 	env := map[string]string{
 		"LONGER": "host=cache.ns.svc.cluster.local,port=63790",
 		"SUFFIX": "host=cache.ns.svc.cluster.local,peer=cache6379.ns",
@@ -639,7 +744,7 @@ func TestRewriteAddrsSplitRequiresDelimitedPort(t *testing.T) {
 // A value carrying the fused pair must not also take the split path: the host may
 // appear a second time as a server name, which a bare-host rewrite would corrupt.
 func TestRewriteAddrsFusedPairSuppressesSplit(t *testing.T) {
-	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", "60001")}
+	swaps := []addrSwap{newAddrSwap("pg.ns.svc.cluster.local:5432", loopbackHost, "60001")}
 	env := map[string]string{
 		"DSN": "postgres://pg.ns.svc.cluster.local:5432/db?sslmode=verify-full&host=pg.ns.svc.cluster.local",
 	}
@@ -689,7 +794,7 @@ func TestConnectEndToEndEndpointDependency(t *testing.T) {
 	resp := &remoteconnect.ResolveResponse{
 		Capability: "test-capability",
 		Targets: []remoteconnect.ResolvedTarget{{
-			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", httpEndpointName),
+			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
 			Proto: "tcp",
 			Endpoint: &remoteconnect.EndpointRender{
 				Scheme:   httpEndpointName,
@@ -734,11 +839,11 @@ func TestConnectEndToEndEndpointDependency(t *testing.T) {
 	if gotKey != "ep/finance/ledger-svc/http" {
 		t.Errorf("tunnel opened for %q, want ep/finance/ledger-svc/http", gotKey)
 	}
-	if gotEnv["LEDGER_HOST"] != localHost {
-		t.Errorf("LEDGER_HOST = %q, want %s", gotEnv["LEDGER_HOST"], localHost)
+	if gotEnv["LEDGER_HOST"] != loopbackHost {
+		t.Errorf("LEDGER_HOST = %q, want %s", gotEnv["LEDGER_HOST"], loopbackHost)
 	}
 	// The composed address must carry the local port and the provider's base path.
-	want := httpEndpointName + "://" + net.JoinHostPort(localHost, gotEnv["LEDGER_PORT"]) + "/api"
+	want := httpEndpointName + "://" + net.JoinHostPort(loopbackHost, gotEnv["LEDGER_PORT"]) + "/api"
 	if gotEnv["LEDGER_URL"] != want {
 		t.Errorf("LEDGER_URL = %q, want %q", gotEnv["LEDGER_URL"], want)
 	}
@@ -875,9 +980,9 @@ func TestFetchBindingsNeverPrintsTheValue(t *testing.T) {
 // in-cluster port; substituting into that would silently undo the first rewrite.
 func TestRewriteAddrsSkipsPortThatIsAnotherEndpointsLocalPort(t *testing.T) {
 	swaps := []addrSwap{
-		newAddrSwap("pg.ns.svc:5432", "40001"),
+		newAddrSwap("pg.ns.svc:5432", loopbackHost, "40001"),
 		// This endpoint's in-cluster port is the first endpoint's local port.
-		newAddrSwap("pg.ns.svc:40001", "50002"),
+		newAddrSwap("pg.ns.svc:40001", loopbackHost, "50002"),
 	}
 	env := map[string]string{"DSN": "host=pg.ns.svc,port=5432,fallbackPort=40001"}
 	var buf bytes.Buffer
@@ -887,7 +992,7 @@ func TestRewriteAddrsSkipsPortThatIsAnotherEndpointsLocalPort(t *testing.T) {
 	if !strings.Contains(got["DSN"], "port=40001") {
 		t.Errorf("first rewrite was clobbered: %q", got["DSN"])
 	}
-	if !strings.Contains(got["DSN"], localHost) {
+	if !strings.Contains(got["DSN"], loopbackHost) {
 		t.Errorf("host was not re-pointed: %q", got["DSN"])
 	}
 	if strings.Contains(got["DSN"], "port=50002") {
@@ -943,7 +1048,7 @@ func TestFetchBindingsRepointsTunneledAddressInFetchedValue(t *testing.T) {
 	t.Cleanup(store.cleanup)
 
 	localAddrs := map[string][]addrSwap{
-		"local-dev-postgres": {newAddrSwap(remote, "40001")},
+		"local-dev-postgres": {newAddrSwap(remote, loopbackHost, "40001")},
 	}
 	overrides := map[string]string{}
 	var buf bytes.Buffer
@@ -954,7 +1059,7 @@ func TestFetchBindingsRepointsTunneledAddressInFetchedValue(t *testing.T) {
 	if strings.Contains(got, remote) {
 		t.Errorf("fetched URL still points into the cluster: %q", got)
 	}
-	if !strings.Contains(got, localHost+":40001") {
+	if !strings.Contains(got, loopbackHost+":40001") {
 		t.Errorf("fetched URL was not re-pointed at the tunnel: %q", got)
 	}
 	// The credential inside the URL must survive the rewrite untouched.
@@ -971,7 +1076,7 @@ func TestConnectAnnouncesAttemptNotSuccessWhenDialFails(t *testing.T) {
 	resp := &remoteconnect.ResolveResponse{
 		Capability: "cap",
 		Targets: []remoteconnect.ResolvedTarget{{
-			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", httpEndpointName),
+			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
 			Proto: "tcp",
 			Endpoint: &remoteconnect.EndpointRender{
 				Scheme: httpEndpointName,
@@ -1019,6 +1124,77 @@ func TestConnectAnnouncesAttemptNotSuccessWhenDialFails(t *testing.T) {
 	}
 }
 
+// A workload that fails after opening a listener leaves nothing serving: the listener
+// closes and its unit's tunnels close, so none can be redialed behind the session.
+func TestConnectClosesAWorkloadThatFailsPartWay(t *testing.T) {
+	echo := startEchoServer(t)
+	const agent = "dp-default-finance-development"
+	resp := &remoteconnect.ResolveResponse{
+		Capability: "cap",
+		Targets: []remoteconnect.ResolvedTarget{
+			{
+				Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
+				Proto: "tcp",
+				Endpoint: &remoteconnect.EndpointRender{
+					Scheme:   httpEndpointName,
+					Bindings: remoteconnect.EndpointEnvBindings{Host: "LEDGER_HOST", Port: "LEDGER_PORT"},
+				},
+				AgentID: agent,
+			},
+			// Names an agent the resolve did not describe, so setup fails after the
+			// first listener is open.
+			{Key: "res/postgres/primary", Proto: "tcp", AgentID: "dp-missing"},
+		},
+		Agents: map[string]remoteconnect.AgentEndpoint{
+			agent: {Endpoint: "router:8443", ServerName: agent + ".remote-connect"},
+		},
+	}
+
+	d := New(&fakeResolver{resp: resp})
+	var dialed []*fakeTunnel
+	d.dialTunnel = func(context.Context, remoteconnect.AgentEndpoint, func() string) (tunnel, error) {
+		tn := &fakeTunnel{addr: echo.Addr().String()}
+		dialed = append(dialed, tn)
+		return tn, nil
+	}
+
+	disc, err := discoverWorkloads([]string{writeWorkloadFileContent(t, "workload.yaml", testEndpointWorkloadYAML)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := assignIdentities(disc.workloads, "default"); err != nil {
+		t.Fatal(err)
+	}
+	byIdentity, err := indexByIdentity(disc.workloads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &session{overrides: map[string]string{}, sensitive: map[string]bool{}, files: newFileStore()}
+	t.Cleanup(s.files.cleanup)
+	var out bytes.Buffer
+	err = d.connectWorkload(context.Background(), ConnectParams{Namespace: "default", Environment: "development"},
+		disc.workloads[0], byIdentity, s, &out)
+	if err == nil || !strings.Contains(err.Error(), `no remote-agent "dp-missing"`) {
+		t.Fatalf("want the missing agent reported, got %v", err)
+	}
+
+	if len(s.units) != 0 || len(s.listeners) != 0 {
+		t.Errorf("a failed workload was kept: %d units, %d listeners", len(s.units), len(s.listeners))
+	}
+	if len(dialed) != 1 || !dialed[0].IsClosed() {
+		t.Error("the failed workload's tunnel was left open")
+	}
+	_, rest, found := strings.Cut(out.String(), "-> ")
+	if !found {
+		t.Fatalf("the first listener was never opened: %q", out.String())
+	}
+	addr := strings.Fields(rest)[0]
+	if c, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
+		_ = c.Close()
+		t.Errorf("the failed workload's listener %s still accepts connections", addr)
+	}
+}
+
 // One announcement per workload, followed by its tunnel lines.
 func TestConnectAnnouncesEachWorkloadOnce(t *testing.T) {
 	echo := startEchoServer(t)
@@ -1026,7 +1202,7 @@ func TestConnectAnnouncesEachWorkloadOnce(t *testing.T) {
 	resp := &remoteconnect.ResolveResponse{
 		Capability: "cap",
 		Targets: []remoteconnect.ResolvedTarget{{
-			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", httpEndpointName),
+			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
 			Proto: "tcp",
 			Endpoint: &remoteconnect.EndpointRender{
 				Scheme: httpEndpointName,
@@ -1077,7 +1253,7 @@ func TestConnectFetchesRouteToNamedAgentAcrossMultipleAgents(t *testing.T) {
 		Capability: "cap",
 		// The only target belongs to the endpoint's agent, in another project.
 		Targets: []remoteconnect.ResolvedTarget{{
-			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", httpEndpointName),
+			Key:   remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
 			Proto: "tcp",
 			Endpoint: &remoteconnect.EndpointRender{
 				Scheme:   httpEndpointName,
@@ -1171,7 +1347,7 @@ func printEnvSecretCase(t *testing.T, showSecrets bool, confirm func(names []str
 	resp := &remoteconnect.ResolveResponse{
 		Capability: "test-capability",
 		Targets: []remoteconnect.ResolvedTarget{{
-			Key:      remoteconnect.EndpointTargetKey("finance", "ledger-svc", httpEndpointName),
+			Key:      remoteconnect.EndpointTargetKey("finance", "ledger-svc", "", httpEndpointName),
 			Proto:    "tcp",
 			Endpoint: &remoteconnect.EndpointRender{Scheme: httpEndpointName},
 			AgentID:  agentID,

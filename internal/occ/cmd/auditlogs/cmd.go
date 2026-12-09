@@ -8,6 +8,8 @@ import (
 
 	"github.com/openchoreo/openchoreo/internal/occ/auth"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
+	"github.com/openchoreo/openchoreo/internal/occ/flags"
+	"github.com/openchoreo/openchoreo/internal/occ/logformat"
 	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
 )
 
@@ -39,7 +41,10 @@ const example = `  # Everything in the last 24 hours
   occ auditlogs --env acme-corp/production --start 2026-08-01T00:00:00Z --end 2026-09-01T00:00:00Z
 
   # The audit record for a request seen in an access log
-  occ auditlogs --since 30d --request-id 4f8c2e1a-...`
+  occ auditlogs --since 30d --request-id 4f8c2e1a-...
+
+  # Who read a secret in the last 30 days
+  occ auditlogs --since 30d --category access --returned-item db-creds`
 
 // NewAuditLogsCmd builds the top-level `auditlogs` command.
 func NewAuditLogsCmd(f client.NewClientFunc) *cobra.Command {
@@ -55,6 +60,9 @@ func NewAuditLogsCmd(f client.NewClientFunc) *cobra.Command {
 		},
 		PreRunE: auth.RequireLogin(),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := logformat.Validate(flags.GetOutput(cmd)); err != nil {
+				return err
+			}
 			cl, err := f()
 			if err != nil {
 				return err
@@ -75,7 +83,7 @@ func addQueryFlags(cmd *cobra.Command) {
 	cmd.MarkFlagsMutuallyExclusive("since", "start")
 	fl.Int("limit", defaultLimit, "Maximum number of records to return (1-1000)")
 	fl.String("sort", sortDesc, "Order by event time: 'desc' or 'asc'")
-	fl.StringP("output", "o", outputText, "Output format: 'text' or 'json' (json emits one record per line)")
+	flags.AddOutput(cmd, "event_time,action,result")
 
 	fl.StringSlice("actor", nil, "Actor IDs; the claim recorded depends on the subject's type, so pair with --actor-type (comma-separated)")
 	fl.StringSlice("actor-type", nil, "Kinds of subject, e.g. user, service_account, anonymous (comma-separated)")
@@ -98,9 +106,12 @@ func addQueryFlags(cmd *cobra.Command) {
 	fl.StringSliceP("namespace", "n", nil, "OpenChoreo namespaces (comma-separated)")
 	fl.StringSliceP("project", "p", nil, "Projects (comma-separated)")
 	fl.StringSliceP("component", "c", nil, "Components (comma-separated)")
+	fl.StringSlice("release-line", nil, "Release lines of the components (comma-separated)")
 	fl.StringSlice("resource", nil, "Resources, the hierarchy level beside components (comma-separated)")
 	fl.StringSlice("env", nil,
 		"Environments as <namespace>/<name>; a bare name is qualified with --namespace when exactly one is given (comma-separated)")
+	fl.StringSlice("returned-item", nil,
+		"Names of objects a read returned, such as a secret, whether it came from a get or a list (comma-separated)")
 	fl.String("search", "", "Only return records containing this text")
 }
 
@@ -143,8 +154,10 @@ func queryParams(cmd *cobra.Command) QueryParams {
 		Namespaces:    slice("namespace"),
 		Projects:      slice("project"),
 		Components:    slice("component"),
+		ReleaseLines:  slice("release-line"),
 		Resources:     slice("resource"),
 		Environments:  slice("env"),
+		ReturnedItems: slice("returned-item"),
 		Search:        str("search"),
 	}
 }

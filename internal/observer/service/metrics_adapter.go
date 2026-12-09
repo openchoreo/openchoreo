@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
 var (
@@ -24,6 +25,8 @@ var (
 	ErrMetricsRetrieval = errors.New("metrics retrieval failed")
 	// ErrMetricsInvalidRequest indicates that the inbound metrics request is malformed.
 	ErrMetricsInvalidRequest = errors.New("invalid metrics request")
+	// ErrReleaseLineNotSupported indicates the adapter cannot restrict its result to a release line.
+	ErrReleaseLineNotSupported = errors.New("the adapter does not support filtering by release line")
 )
 
 // runtimeTopologyAdapterRequest matches the metrics-adapter runtime-topology spec.
@@ -109,6 +112,9 @@ type metricsAdapterSearchScope struct {
 	ComponentUID   *string `json:"componentUid,omitempty"`
 	ProjectUID     *string `json:"projectUid,omitempty"`
 	EnvironmentUID *string `json:"environmentUid,omitempty"`
+	ReleaseLineUID *string `json:"releaseLineUid,omitempty"`
+	// AllReleaseLines covers every line of the component instead of its main line.
+	AllReleaseLines bool `json:"allReleaseLines,omitempty"`
 }
 
 // MetricsAdapter forwards metrics queries to an external metrics adapter service.
@@ -161,6 +167,9 @@ func (a *MetricsAdapter) QueryMetrics(ctx context.Context, req *types.MetricsQue
 	if req == nil {
 		return nil, fmt.Errorf("%w: request must not be nil", ErrMetricsInvalidRequest)
 	}
+	if req.ResourceScope != nil {
+		return a.queryResourceMetrics(ctx, req)
+	}
 
 	scope := &req.SearchScope
 
@@ -185,6 +194,11 @@ func (a *MetricsAdapter) QueryMetrics(ctx context.Context, req *types.MetricsQue
 			return nil, fmt.Errorf("%w: failed to get environment UID: %w", ErrMetricsResolveSearchScope, err)
 		}
 	}
+	lines, err := a.resolver.ResolveReleaseLineScope(ctx, scope.Namespace, scope.Component, scope.ReleaseLine, scope.AllReleaseLines)
+	if err != nil {
+		return nil, fmt.Errorf("%w: failed to resolve release line: %w", ErrMetricsResolveSearchScope, err)
+	}
+	releaseLineUID := lines.UID
 
 	// Build adapter request with resolved UIDs
 	adapterReq := metricsAdapterRequest{
@@ -205,6 +219,10 @@ func (a *MetricsAdapter) QueryMetrics(ctx context.Context, req *types.MetricsQue
 	if environmentUID != "" {
 		adapterReq.SearchScope.EnvironmentUID = &environmentUID
 	}
+	if releaseLineUID != "" {
+		adapterReq.SearchScope.ReleaseLineUID = &releaseLineUID
+	}
+	adapterReq.SearchScope.AllReleaseLines = lines.All
 
 	a.logger.Debug("Forwarding metrics query to adapter",
 		"metric", req.Metric,
@@ -240,12 +258,97 @@ func (a *MetricsAdapter) QueryMetrics(ctx context.Context, req *types.MetricsQue
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("%w: metrics adapter returned HTTP %d: %s", ErrMetricsRetrieval, resp.StatusCode, string(respBody))
 	}
+	if err := a.resolver.CheckReleaseLineApplied(ctx, scope.Namespace, scope.Component, lines,
+		observability.ReleaseLineApplied(resp.Header), "metrics adapter"); err != nil {
+		return nil, err
+	}
 
 	var result json.RawMessage
 	if err := json.Unmarshal(respBody, &result); err != nil {
 		return nil, fmt.Errorf("%w: failed to decode metrics adapter response: %w", ErrMetricsRetrieval, err)
 	}
 
+	return result, nil
+}
+
+// resourceMetricsAdapterRequest is the request payload of the metrics adapter's resource
+// metrics endpoint.
+type resourceMetricsAdapterRequest struct {
+	Metric      string                            `json:"metric"`
+	StartTime   string                            `json:"startTime"`
+	EndTime     string                            `json:"endTime"`
+	Step        *string                           `json:"step,omitempty"`
+	SearchScope resourceMetricsAdapterSearchScope `json:"searchScope"`
+}
+
+// resourceMetricsAdapterSearchScope matches the adapter's ResourceSearchScope schema.
+type resourceMetricsAdapterSearchScope struct {
+	Namespace      string `json:"namespace"`
+	ProjectUID     string `json:"projectUid"`
+	ResourceUID    string `json:"resourceUid"`
+	EnvironmentUID string `json:"environmentUid"`
+}
+
+// queryResourceMetrics resolves a resource scope to UIDs and forwards the query to the adapter's
+// resource metrics endpoint, returning the raw JSON response.
+func (a *MetricsAdapter) queryResourceMetrics(ctx context.Context, req *types.MetricsQueryRequest) (any, error) {
+	if req.Metric != types.MetricTypeResource {
+		return nil, fmt.Errorf("%w: a resource searchScope supports only metric %s",
+			ErrMetricsInvalidRequest, types.MetricTypeResource)
+	}
+	scope, err := resolveResourceScope(ctx, a.resolver, req.ResourceScope)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMetricsResolveSearchScope, err)
+	}
+
+	body, err := json.Marshal(resourceMetricsAdapterRequest{
+		Metric:    req.Metric,
+		StartTime: req.StartTime,
+		EndTime:   req.EndTime,
+		Step:      req.Step,
+		SearchScope: resourceMetricsAdapterSearchScope{
+			Namespace:      scope.NamespaceName,
+			ProjectUID:     scope.ProjectUID,
+			ResourceUID:    scope.ResourceUID,
+			EnvironmentUID: scope.EnvironmentUID,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal resource metrics query request: %w", err)
+	}
+
+	a.logger.Debug("Forwarding resource metrics query to adapter",
+		"metric", req.Metric,
+		"namespace", scope.NamespaceName,
+		"projectUID", scope.ProjectUID,
+		"resourceUID", scope.ResourceUID,
+		"environmentUID", scope.EnvironmentUID,
+	)
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		a.baseURL+"/api/v1alpha1/resources/metrics/query", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create metrics adapter request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	resp, err := a.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMetricsRetrieval, err)
+	}
+	defer resp.Body.Close()
+
+	if err := resourceScopeHTTPError(resp, "metrics adapter"); err != nil {
+		if errors.Is(err, ErrResourceScopeNotSupported) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %w", ErrMetricsRetrieval, err)
+	}
+
+	var result json.RawMessage
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("%w: failed to decode metrics adapter response: %w", ErrMetricsRetrieval, err)
+	}
 	return result, nil
 }
 

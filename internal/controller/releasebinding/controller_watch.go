@@ -35,6 +35,11 @@ const (
 	// targets (namespace/project/resourceName/environment) for efficient reverse lookup
 	// when a provider ResourceReleaseBinding's outputs or Ready condition change.
 	resourceDependencyTargetsIndex = "status.resourceDependencyTargets"
+
+	// environmentIndex indexes ReleaseBindings by spec.environment so the Environment
+	// watch can find the bindings that target an Environment without listing every
+	// binding in the namespace.
+	environmentIndex = "spec.environment"
 )
 
 // makeConnectionTargetKey creates an index key for a connection target.
@@ -76,6 +81,50 @@ func (r *Reconciler) setupSecretReferencesIndex(ctx context.Context, mgr ctrl.Ma
 			releaseBinding := obj.(*openchoreov1alpha1.ReleaseBinding)
 			return releaseBinding.Status.SecretReferenceNames
 		})
+}
+
+// indexEnvironment is the field-indexer function for environmentIndex.
+func indexEnvironment(obj client.Object) []string {
+	rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+	if rb.Spec.Environment == "" {
+		return nil
+	}
+	return []string{rb.Spec.Environment}
+}
+
+// setupEnvironmentIndex registers the field index used by the Environment watch.
+func (r *Reconciler) setupEnvironmentIndex(ctx context.Context, mgr ctrl.Manager) error {
+	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+		environmentIndex, indexEnvironment)
+}
+
+// findReleaseBindingsForEnvironment enqueues the ReleaseBindings in the Environment's
+// namespace whose spec.environment names it. Create wakes bindings stuck on
+// EnvironmentNotFound. Spec updates re-render them too, since the Environment's
+// gateway settings feed the render context.
+func (r *Reconciler) findReleaseBindingsForEnvironment(ctx context.Context, obj client.Object) []reconcile.Request {
+	env, ok := obj.(*openchoreov1alpha1.Environment)
+	if !ok {
+		return nil
+	}
+
+	var bindings openchoreov1alpha1.ReleaseBindingList
+	if err := r.List(ctx, &bindings,
+		client.InNamespace(env.Namespace),
+		client.MatchingFields{environmentIndex: env.Name},
+	); err != nil {
+		log.FromContext(ctx).Error(err, "Failed to list ReleaseBindings for Environment",
+			"environment", env.Name, "namespace", env.Namespace)
+		return nil
+	}
+
+	requests := make([]reconcile.Request, len(bindings.Items))
+	for i := range bindings.Items {
+		requests[i] = reconcile.Request{
+			NamespacedName: types.NamespacedName{Name: bindings.Items[i].Name, Namespace: bindings.Items[i].Namespace},
+		}
+	}
+	return requests
 }
 
 // setupConnectionTargetsIndex registers a field index that extracts unique
@@ -347,6 +396,54 @@ func (r *Reconciler) findReleaseBindingsForComponent(ctx context.Context, obj cl
 	return requests
 }
 
+// findReleaseBindingsForComponentRelease maps a ComponentRelease to the ReleaseBindings
+// of its owning component that reference it by name.
+//
+// A binding can be reconciled before the informer cache has observed a ComponentRelease
+// created moments earlier (the Component controller creates both in the same reconcile).
+// That reconcile records ComponentReleaseNotFound and returns without requeueing, so
+// without this watch the binding stays stuck until an unrelated event or the periodic
+// resync fires.
+func (r *Reconciler) findReleaseBindingsForComponentRelease(ctx context.Context, obj client.Object) []ctrl.Request {
+	componentRelease := obj.(*openchoreov1alpha1.ComponentRelease)
+	if componentRelease.Spec.Owner.ComponentName == "" {
+		return nil
+	}
+
+	var bindings openchoreov1alpha1.ReleaseBindingList
+	if err := r.List(ctx, &bindings,
+		client.InNamespace(componentRelease.Namespace),
+		client.MatchingFields{
+			controller.IndexKeyReleaseBindingOwnerComponentName: componentRelease.Spec.Owner.ComponentName,
+		}); err != nil {
+		log.FromContext(ctx).Error(err, "Failed to list ReleaseBindings for ComponentRelease",
+			"componentRelease", componentRelease.Name)
+		return nil
+	}
+
+	var requests []ctrl.Request
+	for _, binding := range bindings.Items {
+		if binding.Spec.ReleaseName != componentRelease.Name {
+			continue
+		}
+		requests = append(requests, ctrl.Request{
+			NamespacedName: types.NamespacedName{Name: binding.Name, Namespace: binding.Namespace},
+		})
+	}
+	return requests
+}
+
+// componentReleaseCreatedPredicate passes only create events. A ComponentRelease's spec is
+// immutable, so the only transition a binding has to react to is the release appearing.
+func componentReleaseCreatedPredicate() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc:  func(_ event.CreateEvent) bool { return true },
+		UpdateFunc:  func(_ event.UpdateEvent) bool { return false },
+		DeleteFunc:  func(_ event.DeleteEvent) bool { return false },
+		GenericFunc: func(_ event.GenericEvent) bool { return false },
+	}
+}
+
 // dataPlaneRenderInputsChangedPredicate passes when a (Cluster)DataPlane's spec or its
 // openchoreo.dev/-prefixed annotations change. Render reads inputs from both: the spec
 // (gateway, secretStore) and the annotations (surfaced to CEL as dataplane.annotations).
@@ -418,9 +515,10 @@ func (r *Reconciler) findReleaseBindingsForClusterDataPlane(ctx context.Context,
 
 // releaseBindingsForDataPlaneRef returns reconcile requests for the ReleaseBindings whose target
 // Environment references the given data plane (kind+name). When namespace is empty the
-// Environment scan is cluster-wide (used for ClusterDataPlane). Environments that resolve to a
-// data plane only via the ClusterDataPlane "default" fallback are not matched here; the periodic
-// resync remains the backstop for that edge.
+// Environment scan is cluster-wide (used for ClusterDataPlane). Environments with no
+// dataPlaneRef resolve through the "default" DataPlane / ClusterDataPlane fallback, so they
+// match any data plane named "default". This can enqueue a binding whose Environment
+// actually resolves to the other kind; the extra reconcile is idempotent.
 func (r *Reconciler) releaseBindingsForDataPlaneRef(
 	ctx context.Context, namespace string, kind openchoreov1alpha1.DataPlaneRefKind, name string,
 ) []reconcile.Request {
@@ -441,7 +539,11 @@ func (r *Reconciler) releaseBindingsForDataPlaneRef(
 	for i := range envs.Items {
 		env := &envs.Items[i]
 		ref := env.Spec.DataPlaneRef
-		if ref == nil || ref.Kind != kind || ref.Name != name {
+		if ref == nil {
+			if name != controller.DefaultPlaneName {
+				continue
+			}
+		} else if ref.Kind != kind || ref.Name != name {
 			continue
 		}
 		if envsByNamespace[env.Namespace] == nil {
@@ -505,4 +607,86 @@ func collectSecretReferenceNames(workload *openchoreov1alpha1.Workload, releaseB
 		}
 	}
 	return names
+}
+
+// findReleaseBindingsForProjectReleaseBinding enqueues the ReleaseBindings of
+// the ProjectReleaseBinding's project and environment. Observe-mode bindings
+// take their namespace from it, and a binding switched to Manage may still have
+// an Observe-mode release that must stop when the namespace is revoked.
+func (r *Reconciler) findReleaseBindingsForProjectReleaseBinding(ctx context.Context, obj client.Object) []reconcile.Request {
+	prb, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding)
+	if !ok {
+		return nil
+	}
+	bindings := &openchoreov1alpha1.ReleaseBindingList{}
+	if err := r.List(ctx, bindings, client.InNamespace(prb.Namespace)); err != nil {
+		log.FromContext(ctx).Error(err, "Failed to list ReleaseBindings for ProjectReleaseBinding",
+			"projectReleaseBinding", prb.Name)
+		return nil
+	}
+	var requests []reconcile.Request
+	for i := range bindings.Items {
+		rb := &bindings.Items[i]
+		if rb.Spec.Owner.ProjectName == prb.Spec.Owner.ProjectName &&
+			rb.Spec.Environment == prb.Spec.Environment {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: types.NamespacedName{Name: rb.Name, Namespace: rb.Namespace},
+			})
+		}
+	}
+	return requests
+}
+
+// notificationChannelDefaultChangedPredicate passes the channel events that can change an
+// environment's default notification channel, which is part of the render input: a marked
+// channel appearing or going away, or a channel's mark changing.
+func notificationChannelDefaultChangedPredicate() predicate.Predicate {
+	isMarked := func(obj client.Object) bool {
+		ch, ok := obj.(*openchoreov1alpha1.ObservabilityAlertsNotificationChannel)
+		return ok && ch.Spec.IsEnvDefault
+	}
+	return predicate.Funcs{
+		CreateFunc:  func(e event.CreateEvent) bool { return isMarked(e.Object) },
+		DeleteFunc:  func(e event.DeleteEvent) bool { return isMarked(e.Object) },
+		GenericFunc: func(_ event.GenericEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			if e.ObjectOld == nil || e.ObjectNew == nil {
+				return false
+			}
+			if isMarked(e.ObjectOld) != isMarked(e.ObjectNew) {
+				return true
+			}
+			// A marked channel stops being the default once its deletion starts, before the
+			// delete event arrives (the channel controller holds it with a finalizer).
+			return isMarked(e.ObjectNew) &&
+				e.ObjectOld.GetDeletionTimestamp().IsZero() &&
+				!e.ObjectNew.GetDeletionTimestamp().IsZero()
+		},
+	}
+}
+
+// findReleaseBindingsForNotificationChannel enqueues the ReleaseBindings of the channel's
+// environment, so they re-render with the environment's current default channel.
+func (r *Reconciler) findReleaseBindingsForNotificationChannel(ctx context.Context, obj client.Object) []reconcile.Request {
+	ch, ok := obj.(*openchoreov1alpha1.ObservabilityAlertsNotificationChannel)
+	if !ok {
+		return nil
+	}
+	var bindings openchoreov1alpha1.ReleaseBindingList
+	if err := r.List(ctx, &bindings, client.InNamespace(ch.Namespace)); err != nil {
+		log.FromContext(ctx).Error(err, "Failed to list ReleaseBindings for notification channel change",
+			"namespace", ch.Namespace, "channel", ch.Name)
+		return nil
+	}
+	var requests []reconcile.Request
+	for i := range bindings.Items {
+		rb := &bindings.Items[i]
+		if rb.Spec.Environment != ch.Spec.Environment {
+			continue
+		}
+		requests = append(requests, reconcile.Request{
+			NamespacedName: types.NamespacedName{Name: rb.Name, Namespace: rb.Namespace},
+		})
+	}
+	return requests
 }

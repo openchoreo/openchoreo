@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.21.0
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: workloads.openchoreo.dev
 spec:
   group: openchoreo.dev
@@ -200,6 +200,20 @@ spec:
                             If empty, defaults to the same project as the consumer.
                             Required when namespace is specified.
                           type: string
+                        releaseLine:
+                          description: |-
+                            ReleaseLine is the target component's release line. Empty targets its main line.
+                            It never follows the consumer's own line.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                          x-kubernetes-validations:
+                          - message: main is the implicit line; omit releaseLine for
+                              it
+                            rule: self != 'main'
+                          - message: default is a reserved name; omit releaseLine
+                              for the main line
+                            rule: self != 'default'
                         visibility:
                           description: Visibility is the visibility level at which
                             this connection consumes the endpoint.
@@ -287,6 +301,18 @@ spec:
                       maximum: 65535
                       minimum: 1
                       type: integer
+                    protocol:
+                      description: |-
+                        Protocol is the protocol the endpoint serves. Replaces type; the admission
+                        webhook keeps the two equal, and one of them must be set.
+                      enum:
+                      - HTTP
+                      - gRPC
+                      - GraphQL
+                      - Websocket
+                      - TCP
+                      - UDP
+                      type: string
                     schema:
                       description: Schema for the endpoint API definition.
                       properties:
@@ -303,7 +329,11 @@ spec:
                       minimum: 1
                       type: integer
                     type:
-                      description: Type indicates the protocol/technology of the endpoint.
+                      description: |-
+                        Type indicates the protocol/technology of the endpoint.
+
+                        Deprecated: use protocol. The admission webhook copies one to the other, so
+                        readers of either keep working; read it through EffectiveProtocol.
                       enum:
                       - HTTP
                       - gRPC
@@ -316,6 +346,10 @@ spec:
                       description: |-
                         Visibility is an array of additional endpoint visibilities beyond the implicit project visibility.
                         Every endpoint always gets project visibility. This array adds extra scopes.
+
+                        Deprecated: expose the endpoint through an Endpoint, whose spec.visibility
+                        carries the requested visibilities. Still honored by ComponentType templates
+                        that read it; new clients do not set it.
                       items:
                         description: |-
                           EndpointVisibility defines the visibility scope for an endpoint.
@@ -330,7 +364,6 @@ spec:
                       x-kubernetes-list-type: set
                   required:
                   - port
-                  - type
                   type: object
                 description: |-
                   Endpoints define simple network endpoints for basic port exposure.
@@ -344,6 +377,19 @@ spec:
                   projectName:
                     minLength: 1
                     type: string
+                  releaseLine:
+                    description: |-
+                      ReleaseLine names the ReleaseLine this resource belongs to.
+                      Empty for the component's main line, which is implicit and has no ReleaseLine.
+                    maxLength: 63
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                    x-kubernetes-validations:
+                    - message: main is the implicit line; omit releaseLine for it
+                      rule: self != 'main'
+                    - message: default is a reserved name; omit releaseLine for the
+                        main line
+                      rule: self != 'default'
                 required:
                 - componentName
                 - projectName

@@ -56,10 +56,16 @@ type internalSearchScope struct {
 	ProjectUID     string
 	ComponentUID   string
 	EnvironmentUID string
+	ReleaseLines   ReleaseLineScope
+	// ComponentName is kept to tell whether the component has release lines
+	ComponentName string
 
 	// For workflow scope
 	WorkflowRunName string
 	TaskName        string
+
+	// Resource is set for a resource scope
+	Resource *resolvedResourceScope
 
 	// Scope type indicator
 	IsWorkflowScope bool
@@ -99,7 +105,69 @@ func (s *LogsService) QueryLogs(ctx context.Context, req *types.LogsQueryRequest
 	if scope.IsWorkflowScope {
 		return s.queryWorkflowLogs(ctx, scope, startTime, endTime, req)
 	}
+	if scope.Resource != nil {
+		return s.queryResourceLogs(ctx, scope.Resource, startTime, endTime, req)
+	}
 	return s.queryComponentLogs(ctx, scope, startTime, endTime, req)
+}
+
+// queryResourceLogs handles Resource log queries
+func (s *LogsService) queryResourceLogs(
+	ctx context.Context,
+	scope *resolvedResourceScope,
+	startTime, endTime time.Time,
+	req *types.LogsQueryRequest,
+) (*types.LogsQueryResponse, error) {
+	adapter, ok := s.logsAdapter.(observability.ResourceLogsAdapter)
+	if !ok {
+		return nil, fmt.Errorf("%w: logs adapter", ErrResourceScopeNotSupported)
+	}
+
+	result, err := adapter.GetResourceLogs(ctx, observability.ResourceLogsParams{
+		ResourceID:    scope.ResourceUID,
+		EnvironmentID: scope.EnvironmentUID,
+		ProjectID:     scope.ProjectUID,
+		Namespace:     scope.NamespaceName,
+		StartTime:     startTime,
+		EndTime:       endTime,
+		SearchPhrase:  req.SearchPhrase,
+		LogLevels:     req.LogLevels,
+		Limit:         req.Limit,
+		SortOrder:     req.SortOrder,
+	})
+	if err != nil {
+		s.logger.Error("Failed to get resource logs from adapter", "error", err)
+		return nil, fmt.Errorf("%w: %w", ErrLogsRetrieval, err)
+	}
+	if result == nil {
+		return nil, fmt.Errorf("%w: resource logs adapter returned nil result", ErrLogsRetrieval)
+	}
+
+	logs := make([]types.LogEntry, 0, len(result.Logs))
+	for _, log := range result.Logs {
+		logs = append(logs, types.LogEntry{
+			Timestamp: log.Timestamp.Format(observability.LogTimestampFormat),
+			Log:       log.Log,
+			Level:     log.LogLevel,
+			Metadata: &types.LogMetadata{
+				ResourceName:    log.ResourceName,
+				ResourceUID:     log.ResourceID,
+				ProjectName:     log.ProjectName,
+				EnvironmentName: log.EnvironmentName,
+				NamespaceName:   log.NamespaceName,
+				ProjectUID:      log.ProjectID,
+				EnvironmentUID:  log.EnvironmentID,
+				ContainerName:   log.ContainerName,
+				PodName:         log.PodName,
+				PodNamespace:    log.PodNamespace,
+			},
+		})
+	}
+	return &types.LogsQueryResponse{
+		Logs:   logs,
+		Total:  result.TotalCount,
+		TookMs: result.Took,
+	}, nil
 }
 
 // queryComponentLogs handles component log queries
@@ -116,16 +184,18 @@ func (s *LogsService) queryComponentLogs(
 		"environmentUid", scope.EnvironmentUID)
 
 	params := observability.ComponentApplicationLogsParams{
-		ComponentID:   scope.ComponentUID,
-		EnvironmentID: scope.EnvironmentUID,
-		ProjectID:     scope.ProjectUID,
-		Namespace:     scope.NamespaceName,
-		StartTime:     startTime,
-		EndTime:       endTime,
-		SearchPhrase:  req.SearchPhrase,
-		LogLevels:     req.LogLevels,
-		Limit:         req.Limit,
-		SortOrder:     req.SortOrder,
+		ComponentID:     scope.ComponentUID,
+		EnvironmentID:   scope.EnvironmentUID,
+		ProjectID:       scope.ProjectUID,
+		Namespace:       scope.NamespaceName,
+		StartTime:       startTime,
+		EndTime:         endTime,
+		SearchPhrase:    req.SearchPhrase,
+		LogLevels:       req.LogLevels,
+		Limit:           req.Limit,
+		SortOrder:       req.SortOrder,
+		ReleaseLineID:   scope.ReleaseLines.UID,
+		AllReleaseLines: scope.ReleaseLines.All,
 	}
 
 	result, err := s.logsAdapter.GetComponentApplicationLogs(ctx, params)
@@ -135,6 +205,11 @@ func (s *LogsService) queryComponentLogs(
 	}
 	if result == nil {
 		return nil, fmt.Errorf("%w: component logs adapter returned nil result", ErrLogsRetrieval)
+	}
+
+	if err := s.resolver.CheckReleaseLineApplied(ctx, scope.NamespaceName, scope.ComponentName,
+		scope.ReleaseLines, result.ReleaseLineApplied, "logs adapter"); err != nil {
+		return nil, err
 	}
 
 	s.logger.Debug("Component logs retrieved from adapter",
@@ -201,6 +276,8 @@ func (s *LogsService) convertComponentLogsToResponse(
 				ComponentUID:    log.ComponentID,
 				ProjectUID:      log.ProjectID,
 				EnvironmentUID:  log.EnvironmentID,
+				ReleaseLineName: log.ReleaseLineName,
+				ReleaseLineUID:  log.ReleaseLineID,
 				ContainerName:   log.ContainerName,
 				PodName:         log.PodName,
 				PodNamespace:    log.PodNamespace,
@@ -255,6 +332,17 @@ func resolveSearchScope(
 		}, nil
 	}
 
+	if searchScope.Resource != nil {
+		resource, err := resolveResourceScope(ctx, resolver, searchScope.Resource)
+		if err != nil {
+			return nil, err
+		}
+		return &internalSearchScope{
+			NamespaceName: resource.NamespaceName,
+			Resource:      resource,
+		}, nil
+	}
+
 	if searchScope.Component != nil {
 		if resolver == nil {
 			return nil, fmt.Errorf("resource UID resolver is not initialized")
@@ -272,11 +360,17 @@ func resolveSearchScope(
 		if err != nil {
 			return nil, err
 		}
+		lines, err := resolver.ResolveReleaseLineScope(ctx, scope.Namespace, scope.Component, scope.ReleaseLine, scope.AllReleaseLines)
+		if err != nil {
+			return nil, err
+		}
 		return &internalSearchScope{
 			NamespaceName:   scope.Namespace,
 			ProjectUID:      projectUID,
 			ComponentUID:    componentUID,
 			EnvironmentUID:  environmentUID,
+			ReleaseLines:    lines,
+			ComponentName:   scope.Component,
 			IsWorkflowScope: false,
 		}, nil
 	}

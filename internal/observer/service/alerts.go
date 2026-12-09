@@ -5,6 +5,7 @@ package service
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,9 +14,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	choreoapis "github.com/openchoreo/openchoreo/api/v1alpha1"
@@ -26,6 +29,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/observer/store/alertentry"
 	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
 	legacytypes "github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openchoreo/openchoreo/internal/releaseline"
 )
 
 const (
@@ -57,6 +61,19 @@ type AlertService struct {
 
 	finOpsAgentURL     string
 	finOpsAgentEnabled bool
+
+	// retryPolicy bounds how a notification is sent to one channel.
+	retryPolicy RetryPolicy
+	// sendNotification makes one attempt to send a notification. Tests replace it.
+	sendNotification NotificationSender
+	// dispatchCtx is cancelled to stop notification dispatches that outlive the drain.
+	dispatchCtx    context.Context
+	stopDispatches context.CancelFunc
+	dispatches     sync.WaitGroup
+	dispatchOnce   sync.Once
+	// dispatchMu guards draining, which stops new dispatches once the drain has started.
+	dispatchMu sync.Mutex
+	draining   bool
 }
 
 // NewAlertService creates a new AlertService.
@@ -75,7 +92,16 @@ func NewAlertService(
 	finOpsAgentURL string,
 	finOpsAgentEnabled bool,
 ) *AlertService {
+	retryPolicy := defaultRetryPolicy
+	if cfg != nil {
+		retryPolicy = RetryPolicy{
+			MaxAttempts:    cfg.Alerting.NotificationMaxAttempts,
+			AttemptTimeout: cfg.Alerting.NotificationAttemptTimeout,
+			Backoff:        cfg.Alerting.NotificationRetryBackoff,
+		}
+	}
 	return &AlertService{
+		retryPolicy:          retryPolicy,
 		alertEntryStore:      alertEntryStore,
 		incidentEntryStore:   incidentEntryStore,
 		k8sClient:            k8sClient,
@@ -127,26 +153,26 @@ func (s *AlertService) CreateAlertRule(ctx context.Context, req internalgen.Aler
 	}
 }
 
-// GetAlertRule fetches an alert rule via the configured adapter.
+// GetAlertRule fetches the alert rule with the given namespace and name via the configured adapter.
 // sourceType must be "log", "metric", or "budget".
 // Returns an error wrapping ErrAlertRuleNotFound if the rule does not exist.
-func (s *AlertService) GetAlertRule(ctx context.Context, ruleName, sourceType string) (*internalgen.AlertRuleResponse, error) {
+func (s *AlertService) GetAlertRule(ctx context.Context, namespace, ruleName, sourceType string) (*internalgen.AlertRuleResponse, error) {
 	switch sourceType {
 	case sourceTypeLog:
 		if s.logsAdapter == nil {
 			return nil, fmt.Errorf("logs adapter is required for log alert rules")
 		}
-		return s.getLogAlertRuleViaAdapter(ctx, ruleName)
+		return s.getLogAlertRuleViaAdapter(ctx, namespace, ruleName)
 	case sourceTypeMetric:
 		if s.metricsAdapterClient == nil {
 			return nil, fmt.Errorf("metrics adapter is required for metric alert rules")
 		}
-		return s.getMetricAlertRuleViaAdapter(ctx, ruleName)
+		return s.getMetricAlertRuleViaAdapter(ctx, namespace, ruleName)
 	case sourceTypeBudget:
 		if s.metricsAdapterClient == nil {
 			return nil, fmt.Errorf("metrics adapter is required for budget alert rules")
 		}
-		return s.getMetricAlertRuleViaAdapter(ctx, ruleName)
+		return s.getMetricAlertRuleViaAdapter(ctx, namespace, ruleName)
 	default:
 		return nil, fmt.Errorf("unsupported source type: %s", sourceType)
 	}
@@ -187,26 +213,26 @@ func (s *AlertService) UpdateAlertRule(ctx context.Context, ruleName string, req
 	}
 }
 
-// DeleteAlertRule deletes an alert rule via the configured adapter.
+// DeleteAlertRule deletes the alert rule with the given namespace and name via the configured adapter.
 // sourceType must be "log", "metric", or "budget".
 // Returns ErrAlertRuleNotFound if the rule does not exist.
-func (s *AlertService) DeleteAlertRule(ctx context.Context, ruleName, sourceType string) (*internalgen.AlertingRuleSyncResponse, error) {
+func (s *AlertService) DeleteAlertRule(ctx context.Context, namespace, ruleName, sourceType string) (*internalgen.AlertingRuleSyncResponse, error) {
 	switch sourceType {
 	case sourceTypeLog:
 		if s.logsAdapter == nil {
 			return nil, fmt.Errorf("logs adapter is required for log alert rules")
 		}
-		return s.deleteLogAlertRuleViaAdapter(ctx, ruleName)
+		return s.deleteLogAlertRuleViaAdapter(ctx, namespace, ruleName)
 	case sourceTypeMetric:
 		if s.metricsAdapterClient == nil {
 			return nil, fmt.Errorf("metrics adapter is required for metric alert rules")
 		}
-		return s.deleteMetricAlertRuleViaAdapter(ctx, ruleName)
+		return s.deleteMetricAlertRuleViaAdapter(ctx, namespace, ruleName)
 	case sourceTypeBudget:
 		if s.metricsAdapterClient == nil {
 			return nil, fmt.Errorf("metrics adapter is required for budget alert rules")
 		}
-		return s.deleteMetricAlertRuleViaAdapter(ctx, ruleName)
+		return s.deleteMetricAlertRuleViaAdapter(ctx, namespace, ruleName)
 	default:
 		return nil, fmt.Errorf("unsupported source type: %s", sourceType)
 	}
@@ -240,6 +266,7 @@ func (s *AlertService) HandleAlertWebhook(ctx context.Context, req internalgen.A
 	}
 
 	s.logger.Debug("Alert entry stored", "alertID", alertID, "ruleName", ruleName)
+	s.recordPendingDeliveries(ctx, alertID, alertDetails.NotificationChannels)
 
 	s.triggerBackgroundTasks(alertID, alertDetails, alertRule)
 
@@ -347,6 +374,8 @@ func (s *AlertService) buildAlertDetails(req internalgen.AlertWebhookRequest, al
 		Component:        alertRule.Labels[labels.LabelKeyComponentName],
 		Project:          alertRule.Labels[labels.LabelKeyProjectName],
 		Environment:      alertRule.Labels[labels.LabelKeyEnvironmentName],
+		ReleaseLine:      alertRule.Labels[labels.LabelKeyReleaseLine],
+		ReleaseLineID:    alertRule.Labels[labels.LabelKeyReleaseLineUID],
 	}
 
 	alertDetails.NotificationChannels = make([]string, 0, len(alertRule.Spec.Actions.Notifications.Channels))
@@ -405,6 +434,8 @@ func (s *AlertService) buildAlertEntry(alertDetails *legacytypes.AlertDetails, r
 		ComponentID:          alertDetails.ComponentID,
 		EnvironmentID:        alertDetails.EnvironmentID,
 		ProjectID:            alertDetails.ProjectID,
+		ReleaseLineName:      alertDetails.ReleaseLine,
+		ReleaseLineID:        alertDetails.ReleaseLineID,
 		IncidentEnabled:      alertDetails.IncidentEnabled,
 		Severity:             string(alertRule.Spec.Severity),
 		Description:          alertRule.Spec.Description,
@@ -425,7 +456,7 @@ func (s *AlertService) triggerBackgroundTasks(alertID string, alertDetails *lega
 		go s.storeIncidentEntry(alertID, alertDetails)
 	}
 
-	go s.sendNotificationAsync(alertID, alertDetails)
+	s.startNotificationDispatch(alertID, alertDetails)
 
 	if alertDetails.TriggerAiRca && s.aiRCAEnabled {
 		go s.triggerRCAAnalysis(alertID, alertDetails, alertRule)
@@ -461,60 +492,109 @@ func (s *AlertService) storeIncidentEntry(alertID string, alertDetails *legacyty
 		ComponentID:           alertDetails.ComponentID,
 		EnvironmentID:         alertDetails.EnvironmentID,
 		ProjectID:             alertDetails.ProjectID,
+		ReleaseLineName:       alertDetails.ReleaseLine,
+		ReleaseLineID:         alertDetails.ReleaseLineID,
 	}); err != nil {
 		s.logger.Warn("Failed to store incident entry", "error", err, "alertID", alertID)
 	}
 }
 
-// sendNotificationAsync sends an alert notification in the background.
-func (s *AlertService) sendNotificationAsync(alertID string, alertDetails *legacytypes.AlertDetails) {
-	notifCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := s.sendAlertNotification(notifCtx, alertDetails); err != nil {
-		s.logger.Warn("Failed to send alert notification", "error", err, "alertID", alertID)
+// startNotificationDispatch sends the alert's notifications in the background and records each
+// channel's result as it finishes. DrainNotifications waits for it. Once the drain has started, the
+// alert's channels are recorded as interrupted instead.
+func (s *AlertService) startNotificationDispatch(alertID string, alertDetails *legacytypes.AlertDetails) {
+	store := s.alertEntryStore
+	record := func(r ChannelDeliveryResult) {
+		s.recordDeliveryResult(store, alertID, alertDetails.AlertName, r)
 	}
+
+	s.dispatchMu.Lock()
+	if s.draining {
+		s.dispatchMu.Unlock()
+		for _, channel := range alertDetails.NotificationChannels {
+			record(ChannelDeliveryResult{Channel: channel, Reason: notifications.ReasonInterrupted})
+		}
+		return
+	}
+	s.dispatches.Add(1)
+	s.dispatchMu.Unlock()
+
+	dispatchCtx := s.dispatchContext()
+	go func() {
+		defer s.dispatches.Done()
+		ctx, cancel := context.WithTimeout(dispatchCtx, s.MaxDispatchDuration())
+		defer cancel()
+		s.sendAlertNotification(ctx, s.notificationDetails(ctx, alertDetails), record)
+	}()
+}
+
+// notificationDetails names the main line in a notification when the component has release lines.
+func (s *AlertService) notificationDetails(ctx context.Context, alertDetails *legacytypes.AlertDetails) *legacytypes.AlertDetails {
+	if alertDetails.ReleaseLine != "" || alertDetails.Component == "" || s.resolver == nil {
+		return alertDetails
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, s.effectiveRetryPolicy().AttemptTimeout)
+	defer cancel()
+	hasLines, err := s.resolver.HasReleaseLines(lookupCtx, alertDetails.Namespace, alertDetails.Component)
+	if err != nil {
+		s.logger.Warn("Failed to check the release lines of the alert's component", "error", err,
+			"namespace", alertDetails.Namespace, "component", alertDetails.Component)
+		return alertDetails
+	}
+	if !hasLines {
+		return alertDetails
+	}
+	details := *alertDetails
+	details.ReleaseLine = releaseline.MainLine
+	return &details
 }
 
 // sendAlertNotification fetches the notification channel config from K8s and dispatches the notification.
-func (s *AlertService) sendAlertNotification(ctx context.Context, alertDetails *legacytypes.AlertDetails) error {
+// onResult, when set, is called with each channel's result as soon as that channel finishes.
+func (s *AlertService) sendAlertNotification(ctx context.Context, alertDetails *legacytypes.AlertDetails,
+	onResult func(ChannelDeliveryResult)) []ChannelDeliveryResult {
 	if len(alertDetails.NotificationChannels) == 0 {
 		s.logger.Warn("No notification channels configured in alert details; this rule is invalid, skipping notification",
 			"ruleName", alertDetails.AlertName)
 		return nil
 	}
 
-	return DispatchAlertNotifications(ctx, alertDetails, alertDetails.NotificationChannels, s.getNotificationChannelConfig, s.logger)
+	send := s.sendNotification
+	if send == nil {
+		send = notifications.SendAlertNotification
+	}
+	return DispatchAlertNotifications(ctx, alertDetails, alertDetails.NotificationChannels,
+		s.getNotificationChannelConfig, send, s.effectiveRetryPolicy(), s.logger, onResult)
 }
 
-// getNotificationChannelConfig reads the K8s ConfigMap/Secret for the notification channel.
-func (s *AlertService) getNotificationChannelConfig(ctx context.Context, channelName string) (*notifications.NotificationChannelConfig, error) {
+// getNotificationChannelConfig reads the K8s ConfigMap/Secret of the notification channel. The controller
+// applies both to the observability plane in the channel's namespace, named after the channel. Channel names
+// are unique only within a namespace, so the channel is looked up in the namespace of the alert.
+func (s *AlertService) getNotificationChannelConfig(ctx context.Context, namespace, channelName string) (*notifications.NotificationChannelConfig, error) {
 	if s.k8sClient == nil {
 		return nil, fmt.Errorf("kubernetes client not configured")
 	}
-
-	labelSelector := client.MatchingLabels{
-		labels.LabelKeyNotificationChannelName: channelName,
+	if namespace == "" {
+		return nil, fmt.Errorf("the alert has no namespace to look up notification channel %q in", channelName)
 	}
 
-	configMapList := &corev1.ConfigMapList{}
-	if err := s.k8sClient.List(ctx, configMapList, labelSelector); err != nil {
-		return nil, fmt.Errorf("failed to list ConfigMaps: %w", err)
-	}
-	if len(configMapList.Items) == 0 {
-		return nil, fmt.Errorf("failed to find notification channel ConfigMap with label %s=%s",
-			labels.LabelKeyNotificationChannelName, channelName)
-	}
-	configMap := configMapList.Items[0].DeepCopy()
+	key := client.ObjectKey{Namespace: namespace, Name: channelName}
 
-	secretList := &corev1.SecretList{}
-	if err := s.k8sClient.List(ctx, secretList, labelSelector); err != nil {
-		return nil, fmt.Errorf("failed to list Secrets: %w", err)
+	configMap := &corev1.ConfigMap{}
+	if err := s.k8sClient.Get(ctx, key, configMap); err != nil {
+		return nil, channelLookupError(fmt.Errorf("failed to get notification channel ConfigMap %s: %w", key, err))
 	}
-	if len(secretList.Items) == 0 {
-		return nil, fmt.Errorf("failed to find notification channel Secret with label %s=%s",
-			labels.LabelKeyNotificationChannelName, channelName)
+	if configMap.Labels[labels.LabelKeyNotificationChannelName] != channelName {
+		return nil, fmt.Errorf("notification channel ConfigMap %s is not labeled %s=%s", key, labels.LabelKeyNotificationChannelName, channelName)
 	}
-	secret := secretList.Items[0].DeepCopy()
+
+	secret := &corev1.Secret{}
+	if err := s.k8sClient.Get(ctx, key, secret); err != nil {
+		return nil, channelLookupError(fmt.Errorf("failed to get notification channel Secret %s: %w", key, err))
+	}
+	if secret.Labels[labels.LabelKeyNotificationChannelName] != channelName {
+		return nil, fmt.Errorf("notification channel Secret %s is not labeled %s=%s", key, labels.LabelKeyNotificationChannelName, channelName)
+	}
 
 	channelType := configMap.Data["type"]
 	if channelType == "" {
@@ -579,6 +659,8 @@ func (s *AlertService) triggerRCAAnalysis(alertID string, alertDetails *legacyty
 			"rule":      ruleInfo,
 		},
 	}
+	// An alert without a release line comes from the component's main line.
+	rcaPayload["release_line"] = cmp.Or(alertDetails.ReleaseLine, releaseline.MainLine)
 
 	payloadBytes, err := json.Marshal(rcaPayload)
 	if err != nil {
@@ -611,14 +693,21 @@ func (s *AlertService) triggerFinOpsAnalysis(alertID string, alertDetails *legac
 		}
 	}
 
+	searchScope := map[string]interface{}{
+		"component":   alertDetails.Component,
+		"namespace":   alertDetails.Namespace,
+		"project":     alertDetails.Project,
+		"environment": alertDetails.Environment,
+	}
+	// An alert without a release line comes from the component's main line.
+	searchScope["releaseLine"] = cmp.Or(alertDetails.ReleaseLine, releaseline.MainLine)
+	// The agent names the ReleaseBinding to right-size, and can't derive a line's binding name itself.
+	searchScope["releaseBinding"] = releaseline.ScopedName(alertDetails.Component,
+		releaseline.Normalize(alertDetails.ReleaseLine), alertDetails.Environment)
+
 	// Build the FinOps analysis payload
 	finOpsPayload := map[string]interface{}{
-		"searchScope": map[string]interface{}{
-			"component":   alertDetails.Component,
-			"namespace":   alertDetails.Namespace,
-			"project":     alertDetails.Project,
-			"environment": alertDetails.Environment,
-		},
+		"searchScope": searchScope,
 		"budgetedCost": map[string]interface{}{
 			"amount":   float64(alertRule.Spec.Condition.Threshold),
 			"period":   alertRule.Spec.Condition.Window.Duration.String(),
@@ -772,4 +861,28 @@ func buildSyncResponse(action, logicalID, backendID string, lastSynced time.Time
 		RuleBackendId: &backendID,
 		LastSyncedAt:  &lastSyncedStr,
 	}
+}
+
+// channelLookupError classifies a failure to read a channel's ConfigMap or Secret. A missing,
+// forbidden or invalid object is a channel config error. A timeout, 429 or 5xx from the API server,
+// or a failure to reach it, is temporary and retried. The detail is the error text, which names the
+// object and never its contents.
+func channelLookupError(err error) error {
+	reason := notifications.ReasonChannelConfig
+	var status apierrors.APIStatus
+	switch {
+	case apierrors.IsTimeout(err) || apierrors.IsServerTimeout(err):
+		reason = notifications.ReasonTimeout
+	case apierrors.IsTooManyRequests(err):
+		reason = notifications.ReasonHTTP429
+	case errors.As(err, &status):
+		if status.Status().Code >= http.StatusInternalServerError {
+			reason = notifications.ReasonHTTP5xx
+		}
+	default:
+		if r := notifications.ReasonOf(err); r.Retryable() || r == notifications.ReasonInterrupted {
+			reason = r
+		}
+	}
+	return &notifications.DeliveryError{Reason: reason, Detail: err.Error(), Err: err}
 }

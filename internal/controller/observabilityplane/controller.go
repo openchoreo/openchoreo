@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -37,6 +38,10 @@ type Reconciler struct {
 	ClientMgr     *kubernetesClient.KubeMultiClientManager
 	GatewayClient *gatewayClient.Client // Client for notifying cluster-gateway
 	CacheVersion  string                // Cache key version prefix (e.g., "v2")
+	// PlaneClientProvider reaches the plane cluster to delete plane namespaces on finalize.
+	PlaneClientProvider kubernetesClient.ObservabilityPlaneClientProvider
+	// APIReader reads the control plane namespace uncached when the plane is deleted.
+	APIReader client.Reader
 }
 
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityplanes,verbs=get;list;watch;create;update;patch;delete
@@ -120,7 +125,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 
 		// Requeue to refresh agent connection status
-		return ctrl.Result{RequeueAfter: controller.StatusUpdateInterval}, nil
+		return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 	}
 
 	// Set the observed generation
@@ -167,7 +172,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	r.Recorder.Event(observabilityPlane, corev1.EventTypeNormal, "ReconcileComplete", fmt.Sprintf("Successfully created %s", observabilityPlane.Name))
 
 	// Requeue to refresh agent connection status
-	return ctrl.Result{RequeueAfter: controller.StatusUpdateInterval}, nil
+	return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 }
 
 func (r *Reconciler) shouldIgnoreReconcile(observabilityPlane *openchoreov1alpha1.ObservabilityPlane) bool {
@@ -193,6 +198,27 @@ func (r *Reconciler) finalize(ctx context.Context, _, observabilityPlane *opench
 
 	if !controllerutil.ContainsFinalizer(observabilityPlane, ObservabilityPlaneCleanupFinalizer) {
 		return ctrl.Result{}, nil
+	}
+
+	// Runs before the gateway notification, which disconnects the plane's agents.
+	if r.PlaneClientProvider != nil && r.APIReader != nil {
+		msg, err := controller.FinalizeNamespacedPlane(ctx, r.Client, r.APIReader, observabilityPlane,
+			string(openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane),
+			func() (client.Client, error) {
+				return r.PlaneClientProvider.ObservabilityPlaneClient(observabilityPlane)
+			})
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if msg != "" {
+			logger.Info(msg)
+			if meta.SetStatusCondition(&observabilityPlane.Status.Conditions, controller.NewPlaneDeletionBlockedCondition(observabilityPlane.Generation, msg)) {
+				if err := r.Status().Update(ctx, observabilityPlane); err != nil {
+					return ctrl.Result{}, err
+				}
+			}
+			return ctrl.Result{RequeueAfter: controller.PlaneDeletionRetryInterval}, nil
+		}
 	}
 
 	// Notify gateway of ObservabilityPlane deletion before removing finalizer
@@ -295,6 +321,18 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, observab
 		return err
 	}
 
+	// Agents are connected to the plane but none is authorized for this CR: the
+	// gateway missed its grant. It grants only when notified, so notify it again.
+	if status.GrantMissing() {
+		logger.Info("plane has connected agents but none is authorized for this ObservabilityPlane, re-notifying gateway",
+			"planeID", effectivePlaneID,
+			"planeConnectedAgents", status.PlaneConnectedAgents,
+		)
+		if err := r.notifyGateway(ctx, observabilityPlane, "updated"); err != nil {
+			logger.Error(err, "failed to re-notify gateway", "planeID", effectivePlaneID)
+		}
+	}
+
 	// Populate ObservabilityPlane status fields (caller will persist to API server)
 	now := metav1.Now()
 	if observabilityPlane.Status.AgentConnection == nil {
@@ -308,7 +346,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, observab
 	observabilityPlane.Status.AgentConnection.ConnectedAgents = status.ConnectedAgents
 
 	if status.Connected {
-		observabilityPlane.Status.AgentConnection.LastHeartbeatTime = &metav1.Time{Time: status.LastSeen}
+		controller.RecordAgentHeartbeat(observabilityPlane.Status.AgentConnection, status.LastSeen)
 
 		// Only update LastConnectedTime on transition from disconnected to connected
 		if !previouslyConnected {
@@ -356,7 +394,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ObservabilityPlane{}).
+		For(&openchoreov1alpha1.ObservabilityPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
 		Named("observabilityplane").
 		Complete(r)
 }

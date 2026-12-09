@@ -18,6 +18,7 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -102,7 +103,10 @@ func (pc *ProxyClient) Get(ctx context.Context, key client.ObjectKey, obj client
 		return err
 	}
 
-	apiPath := pc.buildGetPath(gvk, key.Namespace, key.Name)
+	apiPath, err := pc.buildGetPath(gvk, key.Namespace, key.Name)
+	if err != nil {
+		return err
+	}
 
 	proxyURL := pc.buildProxyURL(apiPath)
 
@@ -146,7 +150,10 @@ func (pc *ProxyClient) List(ctx context.Context, list client.ObjectList, opts ..
 		return err
 	}
 
-	apiPath := pc.buildListPath(gvk, listOpts.Namespace)
+	apiPath, err := pc.buildListPath(gvk, listOpts.Namespace)
+	if err != nil {
+		return err
+	}
 
 	queryParams := pc.buildListQueryParams(listOpts)
 
@@ -190,7 +197,10 @@ func (pc *ProxyClient) Create(ctx context.Context, obj client.Object, opts ...cl
 		return err
 	}
 
-	apiPath := pc.buildCreatePath(gvk, obj.GetNamespace())
+	apiPath, err := pc.buildCreatePath(gvk, obj.GetNamespace())
+	if err != nil {
+		return err
+	}
 
 	proxyURL := pc.buildProxyURL(apiPath)
 
@@ -235,7 +245,10 @@ func (pc *ProxyClient) Update(ctx context.Context, obj client.Object, opts ...cl
 		return err
 	}
 
-	apiPath := pc.buildUpdatePath(gvk, obj.GetNamespace(), obj.GetName())
+	apiPath, err := pc.buildUpdatePath(gvk, obj.GetNamespace(), obj.GetName())
+	if err != nil {
+		return err
+	}
 
 	proxyURL := pc.buildProxyURL(apiPath)
 
@@ -285,7 +298,10 @@ func (pc *ProxyClient) Patch(ctx context.Context, obj client.Object, patch clien
 		opt.ApplyToPatch(patchOpts)
 	}
 
-	apiPath := pc.buildUpdatePath(gvk, obj.GetNamespace(), obj.GetName())
+	apiPath, err := pc.buildUpdatePath(gvk, obj.GetNamespace(), obj.GetName())
+	if err != nil {
+		return err
+	}
 
 	queryParams := pc.buildPatchQueryParams(patchOpts)
 
@@ -335,13 +351,29 @@ func (pc *ProxyClient) Delete(ctx context.Context, obj client.Object, opts ...cl
 		return err
 	}
 
-	apiPath := pc.buildDeletePath(gvk, obj.GetNamespace(), obj.GetName())
+	apiPath, err := pc.buildDeletePath(gvk, obj.GetNamespace(), obj.GetName())
+	if err != nil {
+		return err
+	}
 
 	proxyURL := pc.buildProxyURL(apiPath)
 
-	req, err := http.NewRequestWithContext(ctx, "DELETE", proxyURL, nil)
+	// The API server reads the options from the body. Without options there is none.
+	var body io.Reader
+	if len(opts) > 0 {
+		data, err := json.Marshal((&client.DeleteOptions{}).ApplyOptions(opts).AsDeleteOptions())
+		if err != nil {
+			return fmt.Errorf("failed to marshal delete options: %w", err)
+		}
+		body = bytes.NewReader(data)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "DELETE", proxyURL, body)
 	if err != nil {
 		return fmt.Errorf("failed to create request: %w", err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
 
@@ -351,7 +383,9 @@ func (pc *ProxyClient) Delete(ctx context.Context, obj client.Object, opts ...cl
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
+	// Any 2xx is a success, as with the controller-runtime client: the API server answers
+	// 202 when the object is not deleted at once.
+	if (resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices) && resp.StatusCode != http.StatusNotFound {
 		return pc.handleErrorResponse(resp, gvk, obj.GetName())
 	}
 
@@ -428,7 +462,10 @@ func (psw *proxyStatusWriter) Update(ctx context.Context, obj client.Object, opt
 		return err
 	}
 
-	apiPath := psw.client.buildStatusPath(gvk, obj.GetNamespace(), obj.GetName())
+	apiPath, err := psw.client.buildStatusPath(gvk, obj.GetNamespace(), obj.GetName())
+	if err != nil {
+		return err
+	}
 
 	proxyURL := psw.client.buildProxyURL(apiPath)
 
@@ -478,7 +515,10 @@ func (psw *proxyStatusWriter) Patch(ctx context.Context, obj client.Object, patc
 		opt.ApplyToSubResourcePatch(patchOpts)
 	}
 
-	apiPath := psw.client.buildStatusPath(gvk, obj.GetNamespace(), obj.GetName())
+	apiPath, err := psw.client.buildStatusPath(gvk, obj.GetNamespace(), obj.GetName())
+	if err != nil {
+		return err
+	}
 
 	queryParams := psw.client.buildSubResourcePatchQueryParams(patchOpts)
 
@@ -553,61 +593,99 @@ func (psr *proxySubResourceClient) Apply(ctx context.Context, obj runtime.ApplyC
 }
 
 // buildGetPath builds the Kubernetes API path for a GET request
-func (pc *ProxyClient) buildGetPath(gvk schema.GroupVersionKind, namespace, name string) string {
+func (pc *ProxyClient) buildGetPath(gvk schema.GroupVersionKind, namespace, name string) (string, error) {
 	resource := pluralizeKind(gvk.Kind)
+	if err := validatePathSegments(gvk, resource, namespace, name); err != nil {
+		return "", err
+	}
 
 	// Core API group (empty string)
 	if gvk.Group == "" {
 		if namespace != "" && isNamespaced(gvk) {
-			return fmt.Sprintf("/api/%s/namespaces/%s/%s/%s", gvk.Version, namespace, resource, name)
+			return fmt.Sprintf("/api/%s/namespaces/%s/%s/%s", gvk.Version, namespace, resource, name), nil
 		}
-		return fmt.Sprintf("/api/%s/%s/%s", gvk.Version, resource, name)
+		return fmt.Sprintf("/api/%s/%s/%s", gvk.Version, resource, name), nil
 	}
 
 	// Non-core API groups (e.g., apps, batch, networking.k8s.io)
 	if namespace != "" && isNamespaced(gvk) {
-		return fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", gvk.Group, gvk.Version, namespace, resource, name)
+		return fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", gvk.Group, gvk.Version, namespace, resource, name), nil
 	}
-	return fmt.Sprintf("/apis/%s/%s/%s/%s", gvk.Group, gvk.Version, resource, name)
+	return fmt.Sprintf("/apis/%s/%s/%s/%s", gvk.Group, gvk.Version, resource, name), nil
 }
 
 // buildListPath builds the Kubernetes API path for a LIST request
-func (pc *ProxyClient) buildListPath(gvk schema.GroupVersionKind, namespace string) string {
+func (pc *ProxyClient) buildListPath(gvk schema.GroupVersionKind, namespace string) (string, error) {
 	resource := pluralizeKind(gvk.Kind)
+	if err := validatePathSegments(gvk, resource, namespace, ""); err != nil {
+		return "", err
+	}
 
 	// Core API group (empty string)
 	if gvk.Group == "" {
 		if namespace != "" && isNamespaced(gvk) {
-			return fmt.Sprintf("/api/%s/namespaces/%s/%s", gvk.Version, namespace, resource)
+			return fmt.Sprintf("/api/%s/namespaces/%s/%s", gvk.Version, namespace, resource), nil
 		}
-		return fmt.Sprintf("/api/%s/%s", gvk.Version, resource)
+		return fmt.Sprintf("/api/%s/%s", gvk.Version, resource), nil
 	}
 
 	// Non-core API groups (e.g., apps, batch, networking.k8s.io)
 	if namespace != "" && isNamespaced(gvk) {
-		return fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", gvk.Group, gvk.Version, namespace, resource)
+		return fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", gvk.Group, gvk.Version, namespace, resource), nil
 	}
-	return fmt.Sprintf("/apis/%s/%s/%s", gvk.Group, gvk.Version, resource)
+	return fmt.Sprintf("/apis/%s/%s/%s", gvk.Group, gvk.Version, resource), nil
+}
+
+// validatePathSegments checks that each part of a request path is a single
+// path segment, as client-go does. Otherwise a name such as "../../other" would
+// address another object once the path is cleaned on its way to the API server.
+//
+// It also rejects '?' and '#', which client-go escapes instead. Escaping does
+// not survive here: the gateway forwards the decoded path, and the agent joins
+// it into a URL string, so "orders#x" would read "orders".
+func validatePathSegments(gvk schema.GroupVersionKind, resource, namespace, name string) error {
+	for _, part := range []struct{ field, value string }{
+		{"group", gvk.Group},
+		{"version", gvk.Version},
+		{"resource", resource},
+		{"namespace", namespace},
+		{"name", name},
+	} {
+		if part.value == "" {
+			continue
+		}
+		if msgs := content.IsPathSegmentName(part.value); len(msgs) > 0 {
+			return fmt.Errorf("invalid %s %q: %s", part.field, part.value, strings.Join(msgs, ", "))
+		}
+		if strings.ContainsAny(part.value, "?#") {
+			return fmt.Errorf("invalid %s %q: may not contain '?' or '#'", part.field, part.value)
+		}
+	}
+	return nil
 }
 
 // buildCreatePath builds the Kubernetes API path for a CREATE request
-func (pc *ProxyClient) buildCreatePath(gvk schema.GroupVersionKind, namespace string) string {
+func (pc *ProxyClient) buildCreatePath(gvk schema.GroupVersionKind, namespace string) (string, error) {
 	return pc.buildListPath(gvk, namespace)
 }
 
 // buildUpdatePath builds the Kubernetes API path for an UPDATE request
-func (pc *ProxyClient) buildUpdatePath(gvk schema.GroupVersionKind, namespace, name string) string {
+func (pc *ProxyClient) buildUpdatePath(gvk schema.GroupVersionKind, namespace, name string) (string, error) {
 	return pc.buildGetPath(gvk, namespace, name)
 }
 
 // buildDeletePath builds the Kubernetes API path for a DELETE request
-func (pc *ProxyClient) buildDeletePath(gvk schema.GroupVersionKind, namespace, name string) string {
+func (pc *ProxyClient) buildDeletePath(gvk schema.GroupVersionKind, namespace, name string) (string, error) {
 	return pc.buildGetPath(gvk, namespace, name)
 }
 
 // buildStatusPath builds the Kubernetes API path for status subresource
-func (pc *ProxyClient) buildStatusPath(gvk schema.GroupVersionKind, namespace, name string) string {
-	return pc.buildGetPath(gvk, namespace, name) + "/status"
+func (pc *ProxyClient) buildStatusPath(gvk schema.GroupVersionKind, namespace, name string) (string, error) {
+	apiPath, err := pc.buildGetPath(gvk, namespace, name)
+	if err != nil {
+		return "", err
+	}
+	return apiPath + "/status", nil
 }
 
 // buildListQueryParams builds query parameters for list requests
@@ -639,12 +717,17 @@ func (pc *ProxyClient) buildPatchQueryParams(opts *client.PatchOptions) string {
 
 	// fieldManager is required for Server-Side Apply
 	if opts.FieldManager != "" {
-		params = append(params, "fieldManager="+opts.FieldManager)
+		params = append(params, "fieldManager="+url.QueryEscape(opts.FieldManager))
 	}
 
 	// force is used to force ownership transfer for Server-Side Apply
 	if opts.Force != nil && *opts.Force {
 		params = append(params, "force=true")
+	}
+
+	// dryRun makes the server run the whole request without storing the result
+	for _, dryRun := range opts.DryRun {
+		params = append(params, "dryRun="+url.QueryEscape(dryRun))
 	}
 
 	return strings.Join(params, "&")
@@ -656,12 +739,17 @@ func (pc *ProxyClient) buildSubResourcePatchQueryParams(opts *client.SubResource
 
 	// fieldManager is required for Server-Side Apply
 	if opts.FieldManager != "" {
-		params = append(params, "fieldManager="+opts.FieldManager)
+		params = append(params, "fieldManager="+url.QueryEscape(opts.FieldManager))
 	}
 
 	// force is used to force ownership transfer for Server-Side Apply
 	if opts.Force != nil && *opts.Force {
 		params = append(params, "force=true")
+	}
+
+	// dryRun makes the server run the whole request without storing the result
+	for _, dryRun := range opts.DryRun {
+		params = append(params, "dryRun="+url.QueryEscape(dryRun))
 	}
 
 	return strings.Join(params, "&")

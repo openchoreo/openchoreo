@@ -38,6 +38,8 @@ E2E_SETTLE_STABLE_HITS   ?= 3
 E2E_HELM_RETRY_ATTEMPTS  ?= 3
 # Probes for the API-server gate after cluster create, see e2e_wait_nodes_ready.
 E2E_NODE_READY_ATTEMPTS  ?= 30
+# Seconds to wait for the CoreDNS rewrite to answer, see e2e_wait_coredns_rewrite.
+E2E_COREDNS_REWRITE_TIMEOUT ?= 240
 # Lines of pod log kept per container by the diagnostics targets. A UI leg runs
 # for ~an hour, so a small tail captures only the last few seconds of it.
 E2E_DIAGNOSTICS_LOG_TAIL ?= 20000
@@ -103,7 +105,7 @@ E2E_OP_NS              := openchoreo-observability-plane
 GATEWAY_API_VERSION    ?= v1.5.1
 CERT_MANAGER_VERSION   ?= v1.19.4
 ESO_VERSION            ?= 2.0.1
-KGATEWAY_VERSION       ?= v2.3.1
+KGATEWAY_VERSION       ?= v2.3.11
 OPENBAO_CHART_VERSION  ?= 0.25.6
 THUNDER_VERSION        ?= 1.0.1
 DEX_VERSION            ?= 0.24.1
@@ -117,8 +119,18 @@ OBSERVABILITY_METRICS_PROMETHEUS_VERSION  ?= 0.0.0-latest-dev
 # logs use the OpenObserve community module there instead of OpenSearch.
 OBSERVABILITY_LOGS_OPENOBSERVE_VERSION    ?= 0.0.0-latest-dev
 
-E2E_IMAGE_REGISTRY ?= ghcr.io
+OCI_REGISTRY_HOST ?= ghcr.io
+E2E_IMAGE_REGISTRY ?= $(OCI_REGISTRY_HOST)
 E2E_IMAGE_REGISTRY_VALUES := --set-string global.imageRegistry=$(E2E_IMAGE_REGISTRY)
+
+OCI_REGISTRY_USERNAME ?=
+OCI_REGISTRY_PASSWORD ?=
+export OCI_REGISTRY_USERNAME
+export OCI_REGISTRY_PASSWORD
+E2E_PULL_SECRET_VALUES :=
+ifneq ($(strip $(OCI_REGISTRY_USERNAME)),)
+E2E_PULL_SECRET_VALUES := --set-string global.imagePullSecrets[0].name=oci-registry-pull-secret
+endif
 
 # Helm chart references: local chart dirs or OCI registry
 ifeq ($(E2E_HELM_SOURCE),oci)
@@ -197,6 +209,23 @@ define e2e_patch_gateway
 	@$(E2E_KUBECTL) patch deployment gateway-default -n $(1) \
 		--type='json' \
 		-p='[{"op":"add","path":"/spec/template/spec/volumes/-","value":{"name":"tmp","emptyDir":{}}},{"op":"add","path":"/spec/template/spec/containers/0/volumeMounts/-","value":{"name":"tmp","mountPath":"/tmp"}}]'
+endef
+
+# ---------------------------------------------------------------------------
+# Helper: provision the oci-registry-pull-secret Secret used by
+# E2E_PULL_SECRET_VALUES. No-op when OCI_REGISTRY_USERNAME/PASSWORD are unset.
+# Usage: $(call e2e_pull_secret,<kubectl-cmd>,<namespace>)
+# ---------------------------------------------------------------------------
+define e2e_pull_secret
+	@if [ -n "$(E2E_PULL_SECRET_VALUES)" ]; then \
+		$(1) create namespace $(2) --dry-run=client -o yaml | $(1) apply -f - ; \
+		$(1) create secret docker-registry oci-registry-pull-secret \
+			--namespace $(2) \
+			--docker-server="$(E2E_IMAGE_REGISTRY)" \
+			--docker-username="$$OCI_REGISTRY_USERNAME" \
+			--docker-password="$$OCI_REGISTRY_PASSWORD" \
+			--dry-run=client -o yaml | $(1) apply -f - ; \
+	fi
 endef
 
 # ---------------------------------------------------------------------------
@@ -336,6 +365,33 @@ define e2e_wait_nodes_ready
 	kubectl $(1) wait --for=condition=Ready nodes --all --timeout=120s
 endef
 
+# Waits until CoreDNS resolves the rewritten name to host.k3d.internal's address
+# (the coredns-custom rewrite can take ~100s to load). Prints the CoreDNS state and
+# fails on timeout.
+# Usage: $(call e2e_wait_coredns_rewrite,<kubectl command>,<k3d server node>,<rewritten name>)
+define e2e_wait_coredns_rewrite
+	$(1) -n kube-system wait --for=create deployment/coredns service/kube-dns --timeout=120s
+	$(1) -n kube-system rollout restart deployment/coredns
+	$(1) -n kube-system rollout status deployment/coredns --timeout=120s
+	@dns=$$($(1) -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'); \
+	lookup() { docker exec $(2) nslookup -timeout=2 "$$1" "$$dns" 2>/dev/null \
+		| awk '/^Name:/ {found=1} found && /^Address/ {print $$NF; exit}' || true; }; \
+	deadline=$$((SECONDS + $(E2E_COREDNS_REWRITE_TIMEOUT))); \
+	while :; do \
+		host_ip=$$(lookup host.k3d.internal); got=$$(lookup $(3)); \
+		if [ -n "$$host_ip" ] && [ "$$got" = "$$host_ip" ]; then \
+			echo "CoreDNS resolves $(3) to host.k3d.internal ($$host_ip)"; exit 0; \
+		fi; \
+		[ $$SECONDS -lt $$deadline ] || break; \
+		sleep 3; \
+	done; \
+	echo "CoreDNS does not resolve $(3) to host.k3d.internal after $(E2E_COREDNS_REWRITE_TIMEOUT)s (host.k3d.internal='$$host_ip', $(3)='$$got')"; \
+	echo "--- coredns ConfigMap"; $(1) -n kube-system get configmap coredns -o yaml || true; \
+	echo "--- coredns-custom ConfigMap"; $(1) -n kube-system get configmap coredns-custom -o yaml || true; \
+	echo "--- coredns logs"; $(1) -n kube-system logs deployment/coredns --tail=50 || true; \
+	exit 1
+endef
+
 # Retries a full helm command up to E2E_HELM_RETRY_ATTEMPTS times, since a
 # just-created k3s API server can transiently drop connections.
 # Usage: $(call e2e_helm_retry,<full helm command>)
@@ -346,6 +402,16 @@ define e2e_helm_retry
 		$(call log_info, helm command failed (attempt $$i/$(E2E_HELM_RETRY_ATTEMPTS)) - retrying); \
 		sleep $(E2E_SETTLE_INTERVAL); \
 	done
+endef
+
+# Waits for the OpenBao pod to be Ready. helm --wait skips the chart's StatefulSet
+# (updateStrategy OnDelete) and returns before OpenBao is up, so a ClusterSecretStore
+# applied right after fails validation and ESO backs off for minutes. The pod turns
+# Ready only after its postStart hook has configured auth and seeded the secrets.
+# Usage: $(call e2e_wait_openbao,<kubectl command>)
+define e2e_wait_openbao
+	$(1) -n openbao wait --for=create pod/openbao-0 --timeout=$(E2E_SETUP_TIMEOUT)
+	$(1) -n openbao wait --for=condition=Ready pod/openbao-0 --timeout=$(E2E_SETUP_TIMEOUT)
 endef
 
 ##@ E2E Testing
@@ -438,6 +504,7 @@ e2e.setup-cluster: ## Create k3d cluster
 	$(call e2e_wait_nodes_ready,--context $(E2E_KUBECONTEXT),cluster)
 	@$(call log_info, Applying CoreDNS rewrite for e2e domains)
 	$(E2E_KUBECTL) apply -f $(E2E_K3D_DIR)/coredns-custom.yaml
+	$(call e2e_wait_coredns_rewrite,$(E2E_KUBECTL),k3d-$(E2E_CLUSTER_NAME)-server-0,thunder.e2e-cp.local)
 	@$(call log_success, k3d cluster '$(E2E_CLUSTER_NAME)' created)
 
 .PHONY: e2e.setup-prerequisites
@@ -501,10 +568,16 @@ _e2e.install-thunder:
 	docker exec k3d-$(E2E_CLUSTER_NAME)-server-0 sh -c \
 		"cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
 	@$(call log_info, Installing ThunderID $(THUNDER_VERSION))
+	@# values-thunder-portal.yaml is layered in unconditionally: e2e installs the
+	@# control plane with backstage.enabled=false, but e2e.setup-ui switches the
+	@# portal on later against an already-bootstrapped ThunderID, whose bootstrap
+	@# hook runs on first install only. The e2e values file follows it so this
+	@# cluster's own origins still win.
 	$(E2E_HELM) upgrade --install thunder oci://ghcr.io/thunder-id/helm-charts/thunderid \
 		--namespace thunder --create-namespace \
 		--version $(THUNDER_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-thunder.yaml \
+		--values $(PROJECT_DIR)/install/k3d/common/values-thunder-portal.yaml \
 		--values $(E2E_K3D_DIR)/values-thunder.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 
@@ -525,9 +598,11 @@ _e2e.install-dex:
 _e2e.install-cp:
 	@$(call log_info, Installing Control Plane)
 	@if [ "$(E2E_WITH_UI)" = "true" ] || [ "$(E2E_WITH_EXT_IDP)" = "true" ]; then $(MAKE) _e2e.prepare-backstage-secret; fi
+	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_CP_NS))
 	$(E2E_HELM) upgrade --install openchoreo-control-plane $(E2E_CP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_CP_NS) --create-namespace \
 		--values $(E2E_K3D_DIR)/values-cp.yaml \
 		$(E2E_CP_EXTRA_VALUES) \
@@ -550,10 +625,12 @@ _e2e.install-cp:
 .PHONY: _e2e.install-dp
 _e2e.install-dp:
 	$(call e2e_copy_gateway_certs,$(E2E_DP_NS))
+	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_DP_NS))
 	@$(call log_info, Installing Data Plane)
 	$(E2E_HELM) upgrade --install openchoreo-data-plane $(E2E_DP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_DP_NS) --create-namespace \
 		--values $(E2E_K3D_DIR)/values-dp.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
@@ -569,6 +646,7 @@ _e2e.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default)
 	$(E2E_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_KUBECTL) apply -f $(E2E_K3D_DIR)/openbao-secretstore.yaml
@@ -582,10 +660,12 @@ _e2e.install-wp:
 	$(E2E_HELM) upgrade --install registry twuni/docker-registry \
 		--namespace $(E2E_WP_NS) --create-namespace \
 		--values $(PROJECT_DIR)/install/k3d/single-cluster/values-registry.yaml
+	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_WP_NS))
 	@$(call log_info, Installing Workflow Plane)
 	$(E2E_HELM) upgrade --install openchoreo-workflow-plane $(E2E_WP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_WP_NS) --create-namespace \
 		--values $(E2E_K3D_DIR)/values-wp.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
@@ -620,10 +700,12 @@ _e2e.install-op:
 		--from-literal=OPENSEARCH_PASSWORD="ThisIsTheOpenSearchPassword1" \
 		--from-literal=UID_RESOLVER_OAUTH_CLIENT_SECRET="openchoreo-observer-resource-reader-client-secret" \
 		--dry-run=client -o yaml | $(E2E_KUBECTL) apply -f -
+	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_OP_NS))
 	@$(call log_info, Installing Observability Plane)
 	$(E2E_HELM) upgrade --install openchoreo-observability-plane $(E2E_OP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_OP_NS) --create-namespace \
 		--values $(E2E_K3D_DIR)/values-op.yaml \
 		--set observer.audit.enabled=true \
@@ -635,36 +717,29 @@ _e2e.install-op:
 		--from-literal=username="admin" \
 		--from-literal=password="ThisIsTheOpenSearchPassword1" \
 		--dry-run=client -o yaml | $(E2E_KUBECTL) apply -f -
-	@$(call log_info, Installing logs module without Fluent Bit so index templates are ready first)
+	@$(E2E_KUBECTL) create secret generic opensearch-traces-users \
+		-n $(E2E_OP_NS) \
+		--from-literal=rawQueryUsername="openchoreo-traces-reader" \
+		--from-literal=rawQueryPassword="ThisIsTheTracesReaderPassword1" \
+		--dry-run=client -o yaml | $(E2E_KUBECTL) apply -f -
 	$(E2E_HELM) upgrade --install observability-logs-opensearch \
-		oci://ghcr.io/openchoreo/helm-charts/observability-logs-opensearch \
+		$(HELM_OCI_REGISTRY)/observability-logs-opensearch \
 		--version $(OBSERVABILITY_LOGS_OPENSEARCH_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set openSearchSetup.openSearchSecretName="opensearch-admin-credentials" \
 		--set adapter.openSearchSecretName="opensearch-admin-credentials" \
-		--set fluent-bit.enabled=false \
-		--set auditLogs.enabled=true \
-		--wait --wait-for-jobs --timeout $(E2E_SETUP_TIMEOUT)
-	@$(call log_info, Enabling Fluent Bit after logs module setup)
-	$(E2E_HELM) upgrade --install observability-logs-opensearch \
-		oci://ghcr.io/openchoreo/helm-charts/observability-logs-opensearch \
-		--version $(OBSERVABILITY_LOGS_OPENSEARCH_VERSION) \
-		--namespace $(E2E_OP_NS) \
-		--set openSearchSetup.openSearchSecretName="opensearch-admin-credentials" \
-		--set adapter.openSearchSecretName="opensearch-admin-credentials" \
-		--set fluent-bit.enabled=true \
 		--set fluentBitCustomizations.clusterInstance=$(E2E_CLUSTER_NAME) \
 		--set auditLogs.enabled=true \
 		--wait --wait-for-jobs --timeout $(E2E_SETUP_TIMEOUT)
 	$(E2E_HELM) upgrade --install observability-traces-opensearch \
-		oci://ghcr.io/openchoreo/helm-charts/observability-tracing-opensearch \
+		$(HELM_OCI_REGISTRY)/observability-tracing-opensearch \
 		--version $(OBSERVABILITY_TRACES_OPENSEARCH_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set openSearch.enabled=false \
 		--set openSearchSetup.openSearchSecretName="opensearch-admin-credentials" \
 		--wait --wait-for-jobs --timeout $(E2E_SETUP_TIMEOUT)
 	$(E2E_HELM) upgrade --install observability-metrics-prometheus \
-		oci://ghcr.io/openchoreo/helm-charts/observability-metrics-prometheus \
+		$(HELM_OCI_REGISTRY)/observability-metrics-prometheus \
 		--version $(OBSERVABILITY_METRICS_PROMETHEUS_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
@@ -768,6 +843,10 @@ e2e.diagnostics: ## Collect logs, events, and resource dumps from all namespaces
 			$(E2E_KUBECTL) logs $$pod -n $$ns --all-containers --tail=$(E2E_DIAGNOSTICS_LOG_TAIL) > $(E2E_DIAGNOSTICS_DIR)/logs-$$ns-$$pod.txt 2>&1 || true; \
 		done; \
 	done
+	@$(E2E_KUBECTL) get pods -n kube-system -o wide > $(E2E_DIAGNOSTICS_DIR)/pods-kube-system.txt 2>&1 || true
+	@$(E2E_KUBECTL) get events -n kube-system --sort-by=.lastTimestamp > $(E2E_DIAGNOSTICS_DIR)/events-kube-system.txt 2>&1 || true
+	@$(E2E_KUBECTL) logs -n kube-system deployment/coredns --tail=$(E2E_DIAGNOSTICS_LOG_TAIL) > $(E2E_DIAGNOSTICS_DIR)/logs-kube-system-coredns.txt 2>&1 || true
+	@$(E2E_KUBECTL) get configmap coredns coredns-custom -n kube-system -o yaml > $(E2E_DIAGNOSTICS_DIR)/coredns-configmaps.yaml 2>&1 || true
 	@$(E2E_KUBECTL) get clusterdataplane,workflowplane,observabilityplane -n default -o yaml > $(E2E_DIAGNOSTICS_DIR)/plane-resources.yaml 2>&1 || true
 	@$(E2E_KUBECTL) get component,componentrelease,releasebinding,renderedrelease -A -o yaml > $(E2E_DIAGNOSTICS_DIR)/release-chain.yaml 2>&1 || true
 	@$(call log_success, Diagnostics collected to $(E2E_DIAGNOSTICS_DIR))
@@ -945,19 +1024,27 @@ _e2e.mc.install-thunder:
 	docker exec k3d-$(E2E_MC_CP_CLUSTER_NAME)-server-0 sh -c \
 		"cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
 	@$(call log_info, Installing ThunderID $(THUNDER_VERSION))
+	@# values-thunder-portal.yaml is layered in unconditionally: e2e installs the
+	@# control plane with backstage.enabled=false, but e2e.setup-ui switches the
+	@# portal on later against an already-bootstrapped ThunderID, whose bootstrap
+	@# hook runs on first install only. The e2e values file follows it so this
+	@# cluster's own origins still win.
 	$(E2E_MC_CP_HELM) upgrade --install thunder oci://ghcr.io/thunder-id/helm-charts/thunderid \
 		--namespace thunder --create-namespace \
 		--version $(THUNDER_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-thunder.yaml \
+		--values $(PROJECT_DIR)/install/k3d/common/values-thunder-portal.yaml \
 		--values $(E2E_MC_K3D_DIR)/values-thunder.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 
 .PHONY: _e2e.mc.install-cp
 _e2e.mc.install-cp:
+	$(call e2e_pull_secret,$(E2E_MC_CP_KUBECTL),$(E2E_CP_NS))
 	@$(call log_info, Installing Control Plane)
 	$(E2E_MC_CP_HELM) upgrade --install openchoreo-control-plane $(E2E_CP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_CP_NS) --create-namespace \
 		--values $(E2E_MC_K3D_DIR)/values-cp.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
@@ -981,10 +1068,12 @@ _e2e.mc.install-dp:
 	@# a hostPath volume — seed it on the node so the init container doesn't block.
 	docker exec k3d-$(E2E_MC_DP_CLUSTER_NAME)-server-0 sh -c \
 		"[ -f /etc/machine-id ] || cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
+	$(call e2e_pull_secret,$(E2E_MC_DP_KUBECTL),$(E2E_DP_NS))
 	@$(call log_info, Installing Data Plane)
 	$(E2E_MC_DP_HELM) upgrade --install openchoreo-data-plane $(E2E_DP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_DP_NS) --create-namespace \
 		--values $(E2E_MC_K3D_DIR)/values-dp.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
@@ -1004,6 +1093,7 @@ _e2e.mc.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_CP_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default in CP)
 	$(E2E_MC_CP_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_MC_CP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
@@ -1013,6 +1103,7 @@ _e2e.mc.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_DP_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default in DP)
 	$(E2E_MC_DP_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_MC_DP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
@@ -1022,6 +1113,7 @@ _e2e.mc.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_WP_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default in WP)
 	$(E2E_MC_WP_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_MC_WP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
@@ -1038,10 +1130,12 @@ _e2e.mc.install-wp:
 	$(E2E_MC_WP_HELM) upgrade --install registry twuni/docker-registry \
 		--namespace $(E2E_WP_NS) --create-namespace \
 		--values $(PROJECT_DIR)/install/k3d/single-cluster/values-registry.yaml
+	$(call e2e_pull_secret,$(E2E_MC_WP_KUBECTL),$(E2E_WP_NS))
 	@$(call log_info, Installing Workflow Plane)
 	$(E2E_MC_WP_HELM) upgrade --install openchoreo-workflow-plane $(E2E_WP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_WP_NS) --create-namespace \
 		--values $(E2E_MC_K3D_DIR)/values-wp.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
@@ -1068,19 +1162,26 @@ _e2e.mc.install-op:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_OP_KUBECTL))
 	@$(call log_info, Creating ClusterSecretStore and ExternalSecrets for opensearch/openobserve-admin-credentials)
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
+	$(E2E_MC_OP_KUBECTL) wait --for=condition=Ready clustersecretstore/default --timeout=$(E2E_SETUP_TIMEOUT)
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/opensearch-admin-externalsecret.yaml
+	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/opensearch-traces-users-externalsecret.yaml
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openobserve-admin-externalsecret.yaml
 	@$(call log_info, Waiting for opensearch/openobserve-admin-credentials secrets to be ready)
 	$(E2E_MC_OP_KUBECTL) wait -n $(E2E_OP_NS) \
 		--for=condition=Ready externalsecret/opensearch-admin-credentials --timeout=60s
 	$(E2E_MC_OP_KUBECTL) wait -n $(E2E_OP_NS) \
+		--for=condition=Ready externalsecret/opensearch-traces-users --timeout=60s
+	$(E2E_MC_OP_KUBECTL) wait -n $(E2E_OP_NS) \
 		--for=condition=Ready externalsecret/openobserve-admin-credentials --timeout=60s
+	$(call e2e_pull_secret,$(E2E_MC_OP_KUBECTL),$(E2E_OP_NS))
 	@$(call log_info, Installing Observability Plane)
 	$(E2E_MC_OP_HELM) upgrade --install openchoreo-observability-plane $(E2E_OP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
+		$(E2E_PULL_SECRET_VALUES) \
 		--namespace $(E2E_OP_NS) --create-namespace \
 		--values $(E2E_MC_K3D_DIR)/values-op.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
@@ -1093,7 +1194,7 @@ _e2e.mc.install-op:
 	@# TLS-passthrough port like the OpenSearch module needed.
 	@$(call log_info, Installing logs module \(OpenObserve\))
 	$(E2E_MC_OP_HELM) upgrade --install observability-logs-openobserve \
-		oci://ghcr.io/openchoreo/helm-charts/observability-logs-openobserve \
+		$(HELM_OCI_REGISTRY)/observability-logs-openobserve \
 		--version $(OBSERVABILITY_LOGS_OPENOBSERVE_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--values $(E2E_MC_K3D_DIR)/values-op-modules.yaml \
@@ -1118,7 +1219,7 @@ _e2e.mc.install-op:
 	@# attach to; this also drops the opensearch-operator install entirely.
 	@# Multi-cluster receiver mode — per observability-tracing-opensearch README
 	$(E2E_MC_OP_HELM) upgrade --install observability-traces-opensearch \
-		oci://ghcr.io/openchoreo/helm-charts/observability-tracing-opensearch \
+		$(HELM_OCI_REGISTRY)/observability-tracing-opensearch \
 		--version $(OBSERVABILITY_TRACES_OPENSEARCH_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--values $(E2E_MC_K3D_DIR)/values-op-modules.yaml \
@@ -1129,7 +1230,7 @@ _e2e.mc.install-op:
 	$(call e2e_mc_op_settle,metrics module install)
 	@# Multi-cluster receiver mode — per observability-metrics-prometheus README
 	$(E2E_MC_OP_HELM) upgrade --install observability-metrics-prometheus \
-		oci://ghcr.io/openchoreo/helm-charts/observability-metrics-prometheus \
+		$(HELM_OCI_REGISTRY)/observability-metrics-prometheus \
 		--version $(OBSERVABILITY_METRICS_PROMETHEUS_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--values $(E2E_MC_K3D_DIR)/values-op-modules.yaml \
@@ -1164,7 +1265,7 @@ _e2e.mc.install-fluent-bit:
 	@# passthrough is needed since OpenObserve talks plain HTTP.
 	@$(call log_info, Installing Fluent Bit in DP cluster)
 	$(E2E_MC_DP_HELM) upgrade --install observability-logs-openobserve \
-		oci://ghcr.io/openchoreo/helm-charts/observability-logs-openobserve \
+		$(HELM_OCI_REGISTRY)/observability-logs-openobserve \
 		--version $(OBSERVABILITY_LOGS_OPENOBSERVE_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set openobserve-standalone.enabled=false \
@@ -1179,7 +1280,7 @@ _e2e.mc.install-fluent-bit:
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 	@$(call log_info, Installing Fluent Bit in WP cluster)
 	$(E2E_MC_WP_HELM) upgrade --install observability-logs-openobserve \
-		oci://ghcr.io/openchoreo/helm-charts/observability-logs-openobserve \
+		$(HELM_OCI_REGISTRY)/observability-logs-openobserve \
 		--version $(OBSERVABILITY_LOGS_OPENOBSERVE_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set openobserve-standalone.enabled=false \
@@ -1197,24 +1298,26 @@ _e2e.mc.install-fluent-bit:
 	@# via remote write on host.k3d.internal:31080 (OP kgateway HTTP port).
 	@$(call log_info, Installing metrics exporter in DP cluster)
 	$(E2E_MC_DP_HELM) upgrade --install observability-metrics-prometheus \
-		oci://ghcr.io/openchoreo/helm-charts/observability-metrics-prometheus \
+		$(HELM_OCI_REGISTRY)/observability-metrics-prometheus \
 		--version $(OBSERVABILITY_METRICS_PROMETHEUS_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set global.installationMode="multiClusterExporter" \
 		--set prometheusCustomizations.http.observabilityPlaneUrl="http://host.k3d.internal:31080/api/v1/write" \
 		--set kube-prometheus-stack.prometheus.enabled=false \
 		--set kube-prometheus-stack.alertmanager.enabled=false \
+		--set-json 'kube-prometheus-stack.kubelet.serviceMonitor.authorization=null' \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 	$(call e2e_wait_metrics_prometheus,$(E2E_MC_DP_KUBECTL),$(E2E_OP_NS),prom-agent-openchoreo-prometheus-agent)
 	@$(call log_info, Installing metrics exporter in WP cluster)
 	$(E2E_MC_WP_HELM) upgrade --install observability-metrics-prometheus \
-		oci://ghcr.io/openchoreo/helm-charts/observability-metrics-prometheus \
+		$(HELM_OCI_REGISTRY)/observability-metrics-prometheus \
 		--version $(OBSERVABILITY_METRICS_PROMETHEUS_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set global.installationMode="multiClusterExporter" \
 		--set prometheusCustomizations.http.observabilityPlaneUrl="http://host.k3d.internal:31080/api/v1/write" \
 		--set kube-prometheus-stack.prometheus.enabled=false \
 		--set kube-prometheus-stack.alertmanager.enabled=false \
+		--set-json 'kube-prometheus-stack.kubelet.serviceMonitor.authorization=null' \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 	$(call e2e_wait_metrics_prometheus,$(E2E_MC_WP_KUBECTL),$(E2E_OP_NS),prom-agent-openchoreo-prometheus-agent)
 	@# Install tracing exporter in DP and WP clusters — per observability-tracing-opensearch README.
@@ -1222,7 +1325,7 @@ _e2e.mc.install-fluent-bit:
 	@# via host.k3d.internal:31080 (OP kgateway HTTP port in e2e).
 	@$(call log_info, Installing tracing exporter in DP cluster)
 	$(E2E_MC_DP_HELM) upgrade --install observability-traces-opensearch \
-		oci://ghcr.io/openchoreo/helm-charts/observability-tracing-opensearch \
+		$(HELM_OCI_REGISTRY)/observability-tracing-opensearch \
 		--version $(OBSERVABILITY_TRACES_OPENSEARCH_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set global.installationMode="multiClusterExporter" \
@@ -1236,7 +1339,7 @@ _e2e.mc.install-fluent-bit:
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 	@$(call log_info, Installing tracing exporter in WP cluster)
 	$(E2E_MC_WP_HELM) upgrade --install observability-traces-opensearch \
-		oci://ghcr.io/openchoreo/helm-charts/observability-tracing-opensearch \
+		$(HELM_OCI_REGISTRY)/observability-tracing-opensearch \
 		--version $(OBSERVABILITY_TRACES_OPENSEARCH_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--set global.installationMode="multiClusterExporter" \

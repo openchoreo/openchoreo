@@ -33,7 +33,7 @@ func TestAuditLogsCmd_Flags(t *testing.T) {
 		"actor", "actor-type", "issuer", "session-id", "entitlement",
 		"action", "category", "result", "surface", "producer", "operation-id",
 		"request-id", "event-id", "source-ip", "user-agent",
-		"resource-type", "resource-name", "namespace", "project", "component", "resource", "env",
+		"resource-type", "resource-name", "namespace", "project", "component", "release-line", "resource", "env",
 		"search",
 	} {
 		assert.NotNil(t, cmd.Flags().Lookup(name), "missing flag --%s", name)
@@ -68,6 +68,17 @@ func TestAuditLogsCmd_IgnoresContextDefaults(t *testing.T) {
 	assert.Empty(t, params.Projects)
 	assert.Empty(t, params.Components)
 	assert.Empty(t, params.Resources)
+}
+
+func TestAuditLogsCmd_Output(t *testing.T) {
+	for _, format := range []string{outputJSON, "custom-columns=event_time,actor.id,action"} {
+		for _, flag := range []string{"--output", "-o"} {
+			cmd := NewAuditLogsCmd(errFactory("unused"))
+			require.NoError(t, cmd.ParseFlags([]string{flag, format}))
+			assert.Equal(t, format, queryParams(cmd).Output)
+			require.NoError(t, cmd.ValidateFlagGroups())
+		}
+	}
 }
 
 func TestAuditLogsCmd_RejectsArgs(t *testing.T) {
@@ -115,8 +126,10 @@ func TestQueryParams(t *testing.T) {
 		"namespace":     "acme-corp",
 		"project":       "online-store",
 		"component":     "cart",
+		"release-line":  "next",
 		"resource":      "analytics-db",
 		"env":           "acme-corp/production",
+		"returned-item": "db-creds",
 		"search":        "store",
 	} {
 		require.NoError(t, cmd.Flags().Set(flag, value), flag)
@@ -149,8 +162,10 @@ func TestQueryParams(t *testing.T) {
 		Namespaces:    []string{"acme-corp"},
 		Projects:      []string{"online-store"},
 		Components:    []string{"cart"},
+		ReleaseLines:  []string{"next"},
 		Resources:     []string{"analytics-db"},
 		Environments:  []string{"acme-corp/production"},
+		ReturnedItems: []string{"db-creds"},
 		Search:        "store",
 	}, params)
 }

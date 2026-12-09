@@ -7,6 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openchoreo/openchoreo/internal/controller/projectreleasebinding"
 )
 
 // Constants for condition types
@@ -63,6 +64,41 @@ const (
 	ReasonProjectNotFound controller.ConditionReason = "ProjectNotFound"
 	// ReasonInvalidReleaseConfiguration indicates the ComponentRelease configuration is invalid
 	ReasonInvalidReleaseConfiguration controller.ConditionReason = "InvalidReleaseConfiguration"
+
+	// ReasonReleaseLineNotFound indicates the binding's named ReleaseLine does not exist
+	ReasonReleaseLineNotFound controller.ConditionReason = "ReleaseLineNotFound"
+
+	// ReasonReleaseLineNameCollision indicates a release line renders a data plane object that
+	// another line of the same component, including its main line, also renders
+	ReasonReleaseLineNameCollision controller.ConditionReason = "ReleaseLineNameCollision"
+
+	// ReasonReleaseLinePodLabelOverlap indicates a release line renders pods that carry the component
+	// UID label, which the main line's selectors would also match, or selects on that label, which
+	// the main line's pods carry
+	ReasonReleaseLinePodLabelOverlap controller.ConditionReason = "ReleaseLinePodLabelOverlap"
+
+	// Observe mode issues (Status=False)
+
+	// ReasonProjectReleaseBindingNotFound indicates there is no
+	// ProjectReleaseBinding for the binding's project and environment, which
+	// Observe mode needs
+	ReasonProjectReleaseBindingNotFound = projectreleasebinding.ReasonProjectReleaseBindingNotFound
+
+	// ReasonProjectReleaseBindingConflict indicates several ProjectReleaseBindings
+	// target the binding's project and environment
+	ReasonProjectReleaseBindingConflict = projectreleasebinding.ReasonProjectReleaseBindingConflict
+
+	// ReasonProjectNotObserved indicates the project's ProjectReleaseBinding is in
+	// Manage mode. Observe mode under it is not supported yet.
+	ReasonProjectNotObserved = projectreleasebinding.ReasonProjectNotObserved
+
+	// ReasonNamespaceNotObserved indicates the project's ProjectReleaseBinding is in
+	// Observe mode but not observing a namespace, for example because its
+	// Environment does not allow the namespace
+	ReasonNamespaceNotObserved = projectreleasebinding.ReasonNamespaceNotObserved
+
+	// ReasonNothingObserved indicates an Observe-mode binding lists no resources
+	ReasonNothingObserved controller.ConditionReason = "NothingObserved"
 
 	// Rendering issues (Status=False)
 

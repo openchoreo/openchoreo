@@ -69,11 +69,11 @@ Single install, watches Gateway resources across all namespaces.
 ```bash
 helm upgrade --install kgateway-crds oci://cr.kgateway.dev/kgateway-dev/charts/kgateway-crds \
   --create-namespace --namespace openchoreo-control-plane \
-  --version v2.3.1
+  --version v2.3.11
 
 helm upgrade --install kgateway oci://cr.kgateway.dev/kgateway-dev/charts/kgateway \
   --namespace openchoreo-control-plane --create-namespace \
-  --version v2.3.1
+  --version v2.3.11
 ```
 
 ## 3. Setup Control Plane
@@ -87,8 +87,14 @@ helm upgrade --install thunder oci://ghcr.io/thunder-id/helm-charts/thunderid \
   --namespace thunder \
   --create-namespace \
   --version 1.0.1 \
-  --values install/k3d/common/values-thunder.yaml
+  --values install/k3d/common/values-thunder.yaml \
+  --values install/k3d/common/values-thunder-portal.yaml
 ```
+
+The second values file registers the bundled portal's OAuth application. Drop it to
+install without the portal — the base file still seeds the users, groups and the
+CLI/MCP clients. To add the portal later, see
+[Adding the portal later](https://openchoreo.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later).
 
 ### CoreDNS Rewrite
 
@@ -97,6 +103,8 @@ kubectl apply -f install/k3d/common/coredns-custom.yaml
 ```
 
 ### Backstage Secrets
+
+Skip this section if you are installing without the portal.
 
 ```bash
 kubectl create namespace openchoreo-control-plane --dry-run=client -o yaml | kubectl apply -f -
@@ -130,6 +138,20 @@ helm upgrade --install openchoreo-control-plane install/helm/openchoreo-control-
   --namespace openchoreo-control-plane \
   --create-namespace \
   --values install/k3d/single-cluster/values-cp.yaml
+```
+
+Installing without the portal? `values-cp.yaml` enables it, so add the overrides below —
+otherwise you get a Backstage deployment that waits forever for the secret the earlier
+step told you to skip. The event forwarder goes too: its only default subscriber is the
+portal.
+
+```bash
+helm upgrade --install openchoreo-control-plane install/helm/openchoreo-control-plane \
+  --namespace openchoreo-control-plane \
+  --create-namespace \
+  --values install/k3d/single-cluster/values-cp.yaml \
+  --set backstage.enabled=false \
+  --set eventForwarder.enabled=false
 ```
 
 ```bash
@@ -187,7 +209,7 @@ Install [OpenBao](https://openbao.org/) as the secret backend and create a `Clus
 install/prerequisites/openbao/setup.sh --dev --seed-dev-secrets
 ```
 
-This installs OpenBao in dev mode into the `openbao` namespace, configures Kubernetes auth with reader/writer policies, seeds placeholder development secrets, and creates the `ClusterSecretStore`.
+This installs OpenBao in dev mode into the `openbao` namespace, configures Kubernetes auth for the `ClusterSecretStore`, seeds placeholder development secrets, and creates the `ClusterSecretStore`.
 
 To use a different secret backend (Vault, AWS Secrets Manager, etc.), skip this step and create your own `ClusterSecretStore` named `default` following the [ESO provider docs](https://external-secrets.io/latest/api/clustersecretstore/).
 
@@ -430,6 +452,8 @@ spec:
       value: |
 $(echo "$AGENT_CA" | sed 's/^/        /')
   observerURL: http://observer.openchoreo.localhost:11080
+  secretStoreRef:
+    name: default
 EOF
 ```
 
@@ -468,7 +492,7 @@ All ports are mapped 1:1 (host:container) unless noted.
 
 | Service              | URL                                           |
 |----------------------|-----------------------------------------------|
-| OpenChoreo Console   | http://openchoreo.localhost:8080               |
+| OpenChoreo Console   | http://openchoreo.localhost:8080 (portal only) |
 | OpenChoreo API       | http://api.openchoreo.localhost:8080           |
 | Thunder Admin        | http://thunder.openchoreo.localhost:8080       |
 | Argo Workflows UI    | http://localhost:10081                         |

@@ -44,6 +44,15 @@ func GenerateK8sNameWithLengthLimit(limit int, names ...string) string {
 	return generateK8sName(limit, "", names)
 }
 
+// DataPlaneNamespace returns the data-plane namespace OpenChoreo generates for
+// a project's environment: dp-{namespace}-{project}-{environment}-{hash},
+// within the namespace name limit. The ProjectReleaseBinding of a managed
+// project creates it, and bindings without one fall back to it.
+// NOTE: Changing it moves every managed project to a new namespace.
+func DataPlaneNamespace(namespace, project, environment string) string {
+	return GenerateK8sNameWithLengthLimit(MaxNamespaceNameLength, "dp", namespace, project, environment)
+}
+
 // GenerateK8sNameWithExtraHashInput generates a Kubernetes-compliant name like
 // GenerateK8sNameWithLengthLimit, but includes extraHashInput in the SHA-256
 // hash computation without adding it to the visible base name. Use this when
@@ -52,7 +61,29 @@ func GenerateK8sNameWithExtraHashInput(limit int, extraHashInput string, names .
 	return generateK8sName(limit, extraHashInput, names)
 }
 
+// MinK8sNameLength returns the smallest limit that leaves one character and one separator
+// per name part alongside the hash suffix. Smaller limits must not be passed to
+// GenerateK8sNameWithLengthLimit.
+func MinK8sNameLength(numberOfNames int) int {
+	return hashLength + numberOfNames*(1+len(separator))
+}
+
+// GenerateK8sNameWithHashInput generates a Kubernetes-compliant name like
+// GenerateK8sNameWithLengthLimit, but hashes hashInput instead of the names.
+func GenerateK8sNameWithHashInput(limit int, hashInput string, names ...string) string {
+	return buildK8sName(limit, hashInput, names)
+}
+
 func generateK8sName(limit int, extraHashInput string, names []string) string {
+	// Generate a hash from the full original concatenated names for uniqueness
+	hashInput := strings.Join(names, separator)
+	if extraHashInput != "" {
+		hashInput += separator + extraHashInput
+	}
+	return buildK8sName(limit, hashInput, names)
+}
+
+func buildK8sName(limit int, hashInput string, names []string) string {
 	// Clean and sanitize each name part
 	cleanedNames := make([]string, 0, len(names))
 	for _, name := range names {
@@ -60,11 +91,6 @@ func generateK8sName(limit int, extraHashInput string, names []string) string {
 		cleanedNames = append(cleanedNames, cleanedName)
 	}
 
-	// Generate a hash from the full original concatenated names for uniqueness
-	hashInput := strings.Join(names, separator)
-	if extraHashInput != "" {
-		hashInput += separator + extraHashInput
-	}
 	hashBytes := sha256.Sum256([]byte(hashInput))
 	hashString := hex.EncodeToString(hashBytes[:])[:hashLength]
 

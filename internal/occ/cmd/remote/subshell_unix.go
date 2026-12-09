@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
@@ -41,4 +42,35 @@ func restoreTerminalForeground() {
 	signal.Ignore(syscall.SIGTTOU)
 	defer signal.Reset(syscall.SIGTTOU)
 	_ = unix.IoctlSetPointerInt(fd, unix.TIOCSPGRP, syscall.Getpgrp())
+}
+
+// terminateProcessGroup sends SIGTERM to the command's process group, which
+// setSubshellProcessGroup made it the leader of, so whatever it spawned stops too.
+func terminateProcessGroup(cmd *exec.Cmd) error {
+	return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+}
+
+// processGroupPoll is how often awaitProcessGroup checks whether the group is empty.
+const processGroupPoll = 50 * time.Millisecond
+
+// awaitProcessGroup waits for the command's process group to empty and sends SIGKILL to
+// whatever is still in it at deadline.
+func awaitProcessGroup(cmd *exec.Cmd, deadline time.Time) {
+	group := -cmd.Process.Pid
+	for syscall.Kill(group, 0) == nil {
+		if !time.Now().Before(deadline) {
+			_ = syscall.Kill(group, syscall.SIGKILL)
+			return
+		}
+		time.Sleep(min(processGroupPoll, time.Until(deadline)))
+	}
+}
+
+// processExitCode is the shell-style exit code for a finished process: its exit status,
+// or 128+N when signal N killed it.
+func processExitCode(ps *os.ProcessState) int {
+	if ws, ok := ps.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		return 128 + int(ws.Signal())
+	}
+	return ps.ExitCode()
 }

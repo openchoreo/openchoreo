@@ -11,6 +11,10 @@ const (
 	ErrorCodeV1LogsServiceNotReady = "OBS-V1-L-03"
 	ErrorCodeV1LogsResolverFailed  = "OBS-V1-L-04"
 	ErrorCodeV1LogsRetrievalFailed = "OBS-V1-L-05"
+	// Not internal errors: the logs adapter cannot filter by release line.
+	ErrorCodeV1LogsReleaseLineNotSupported = "OBS-V1-L-06"
+	// Not internal errors: the logs adapter cannot query the logs of a Resource.
+	ErrorCodeV1LogsResourceScopeNotSupported = "OBS-V1-L-07"
 
 	// Events API (v1) internal server error codes.
 	ErrorCodeV1EventsInternalGeneric = "OBS-V1-E-01"
@@ -19,6 +23,10 @@ const (
 	ErrorCodeV1EventsResolverFailed  = "OBS-V1-E-04"
 	ErrorCodeV1EventsRetrievalFailed = "OBS-V1-E-05"
 	ErrorCodeV1EventsNotImplemented  = "OBS-V1-E-06"
+	// Not internal errors: the logs adapter cannot filter events by release line.
+	ErrorCodeV1EventsReleaseLineNotSupported = "OBS-V1-E-07"
+	// Not internal errors: the logs adapter cannot query the events of a Resource.
+	ErrorCodeV1EventsResourceScopeNotSupported = "OBS-V1-E-08"
 
 	// Metrics API (v1) internal server error codes.
 	ErrorCodeV1MetricsInternalGeneric = "OBS-V1-M-01"
@@ -26,6 +34,10 @@ const (
 	ErrorCodeV1MetricsServiceNotReady = "OBS-V1-M-03"
 	ErrorCodeV1MetricsResolverFailed  = "OBS-V1-M-04"
 	ErrorCodeV1MetricsRetrievalFailed = "OBS-V1-M-05"
+	// Not internal errors: the metrics adapter cannot filter by release line.
+	ErrorCodeV1MetricsReleaseLineNotSupported = "OBS-V1-M-06"
+	// Not internal errors: the metrics adapter cannot query the metrics of a Resource.
+	ErrorCodeV1MetricsResourceScopeNotSupported = "OBS-V1-M-07"
 
 	// Traces API (v1alpha1) internal server error codes.
 	ErrorCodeV1TracesInternalGeneric = "OBS-V1-T-01"
@@ -35,6 +47,19 @@ const (
 	ErrorCodeV1TracesRetrievalFailed = "OBS-V1-T-05"
 	ErrorCodeV1TracesInvalidRequest  = "OBS-V1-T-06"
 	ErrorCodeV1TracesSpanNotFound    = "OBS-V1-T-07"
+	// Not internal errors: the tracing adapter cannot filter by release line.
+	ErrorCodeV1TracesReleaseLineNotSupported = "OBS-V1-T-08"
+
+	// Raw trace query error codes.
+	ErrorCodeV1TracesRawQueryNotSupported    = "OBS-V1-T-09"
+	ErrorCodeV1TracesRawQueryTimeout         = "OBS-V1-T-10"
+	ErrorCodeV1TracesRawQueryResultTooLarge  = "OBS-V1-T-11"
+	ErrorCodeV1TracesRawQueryRejected        = "OBS-V1-T-12"
+	ErrorCodeV1TracesRawQueryRequestTooLarge = "OBS-V1-T-13"
+	ErrorCodeV1TracesRawQueryMediaType       = "OBS-V1-T-14"
+	// Over the raw query concurrency limit or the caller's rate limit.
+	ErrorCodeV1TracesRawQueryConcurrencyLimited = "OBS-V1-T-15"
+	ErrorCodeV1TracesRawQueryRateLimited        = "OBS-V1-T-16"
 
 	// Runtime topology API (v1alpha1) internal server error codes.
 	ErrorCodeV1RuntimeTopologyInternalGeneric = "OBS-V1-RG-01"

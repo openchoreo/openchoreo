@@ -109,6 +109,12 @@ func (s *k8sResourcesService) GetResourceTree(ctx context.Context, namespaceName
 		return nil, err
 	}
 
+	return s.buildReleaseTrees(ctx, releaseContexts), nil
+}
+
+// buildReleaseTrees walks the live tree of each release, under one deadline
+// shared by every release.
+func (s *k8sResourcesService) buildReleaseTrees(ctx context.Context, releaseContexts []releaseContext) *K8sResourceTreeResult {
 	walkCtx, cancel := s.withWalkDeadline(ctx)
 	defer cancel()
 
@@ -123,7 +129,7 @@ func (s *k8sResourcesService) GetResourceTree(ctx context.Context, namespaceName
 		})
 	}
 
-	return &K8sResourceTreeResult{RenderedReleases: renderedReleases}, nil
+	return &K8sResourceTreeResult{RenderedReleases: renderedReleases}
 }
 
 // GetResourceEvents returns Kubernetes events for a specific resource in the release binding's resource tree.
@@ -140,6 +146,13 @@ func (s *k8sResourcesService) GetResourceEvents(ctx context.Context, namespaceNa
 		return nil, err
 	}
 
+	return s.resourceEvents(ctx, releaseContexts, dropped, group, version, kind, name)
+}
+
+// resourceEvents returns the events of a resource in the live tree of the
+// given releases.
+func (s *k8sResourcesService) resourceEvents(ctx context.Context, releaseContexts []releaseContext,
+	dropped []*openchoreov1alpha1.RenderedRelease, group, version, kind, name string) (*models.ResourceEventsResponse, error) {
 	// Events can name a resource in any plane, so any dropped release leaves the
 	// search incomplete.
 	rc, resourceNS, err := s.resolveTreeResource(ctx, releaseContexts, group, version, kind, name, len(dropped) > 0)
@@ -307,6 +320,16 @@ func (s *k8sResourcesService) resolveReleaseContexts(ctx context.Context, namesp
 		return nil, nil, fmt.Errorf("failed to get release binding: %w", err)
 	}
 
+	return s.resolveOwnedReleaseContexts(ctx, namespaceName, &rb, rb.Spec.Environment)
+}
+
+// resolveOwnedReleaseContexts finds the RenderedReleases a binding controls and
+// resolves plane info for each from the binding's environment. Any binding kind
+// that renders RenderedReleases (ReleaseBinding, EndpointReleaseBinding) works.
+// The second return lists releases dropped because their plane could not be
+// resolved; see resolveReleaseContexts.
+func (s *k8sResourcesService) resolveOwnedReleaseContexts(ctx context.Context, namespaceName string,
+	binding client.Object, environmentName string) ([]releaseContext, []*openchoreov1alpha1.RenderedRelease, error) {
 	// 2. List Releases in the same namespace, filter by owner
 	var releaseList openchoreov1alpha1.RenderedReleaseList
 	if err := s.k8sClient.List(ctx, &releaseList, client.InNamespace(namespaceName)); err != nil {
@@ -316,20 +339,20 @@ func (s *k8sResourcesService) resolveReleaseContexts(ctx context.Context, namesp
 	var ownedReleases []*openchoreov1alpha1.RenderedRelease
 	for i := range releaseList.Items {
 		release := &releaseList.Items[i]
-		if metav1.IsControlledBy(release, &rb) {
+		if metav1.IsControlledBy(release, binding) {
 			ownedReleases = append(ownedReleases, release)
 		}
 	}
 
 	if len(ownedReleases) == 0 {
-		// ReleaseBinding exists but has no owned releases yet (e.g. not reconciled).
+		// The binding exists but has no owned releases yet (e.g. not reconciled).
 		// Return an empty list so the caller can return an empty tree.
 		return nil, nil, nil
 	}
 
 	// 3. Resolve environment and plane info
 	env := &openchoreov1alpha1.Environment{}
-	if err := s.k8sClient.Get(ctx, client.ObjectKey{Namespace: namespaceName, Name: rb.Spec.Environment}, env); err != nil {
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Namespace: namespaceName, Name: environmentName}, env); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			return nil, nil, ErrEnvironmentNotFound
 		}

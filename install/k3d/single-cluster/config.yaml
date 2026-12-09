@@ -2,7 +2,7 @@ apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
   name: openchoreo
-image: rancher/k3s:v1.36.1-k3s1
+image: rancher/k3s:v1.37.2-k3s1
 servers: 1
 agents: 0
 kubeAPI:
@@ -76,6 +76,11 @@ options:
           - server:*
       # Disable Traefik to avoid conflicts with OpenChoreo Gateway controller
       - arg: "--disable=traefik"
+        nodeFilters:
+          - server:*
+      # k3s 1.37+ installs the Gateway API CRDs itself (gateway-api-crd add-on).
+      # Disable it so the pinned upstream CRDs we apply are not in conflict.
+      - arg: "--disable=gateway-api-crd"
         nodeFilters:
           - server:*
 # Configure insecure registries for HTTP access
