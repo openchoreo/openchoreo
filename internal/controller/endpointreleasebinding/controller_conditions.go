@@ -108,6 +108,11 @@ const (
 	// malformed template).
 	ReasonRenderingFailed controller.ConditionReason = "RenderingFailed"
 
+	// ReasonRulesNotRendered indicates a resolved backend has a match or a
+	// mirror and the EndpointType never reads ${rules}, so rendering would
+	// drop it.
+	ReasonRulesNotRendered controller.ConditionReason = "RulesNotRendered"
+
 	// ReasonReleaseCreated indicates the RenderedRelease was created or updated
 	// by this reconcile.
 	ReasonReleaseCreated controller.ConditionReason = "ReleaseCreated"

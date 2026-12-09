@@ -354,6 +354,72 @@ var _ = Describe("Backend resolution and rendering", func() {
 			"an unchanged problem must not write status, or every write would start another pass")
 	})
 
+	// canaryAndShadow is a release whose canary is reached by a header match
+	// and whose shadow gets a 10% mirror, on the given type template.
+	canaryAndShadow := func(name, tmpl string) *openchoreov1alpha1.EndpointRelease {
+		canary := componentBackend("canary", "greeter-v2", 0)
+		canary.Match = &openchoreov1alpha1.EndpointMatch{
+			Headers: []openchoreov1alpha1.EndpointHeaderMatch{{Name: "x-canary", Value: "true"}},
+		}
+		shadow := componentBackend("shadow", "greeter-shadow", 0)
+		shadow.Mirror = &openchoreov1alpha1.EndpointMirror{Percent: 10}
+		release := newRelease(name, componentBackend("stable", "greeter", 100), canary, shadow)
+		release.Spec.EndpointType.Spec.Resources[0].Template.Raw = []byte(tmpl)
+		return release
+	}
+	deployed := func() []client.Object {
+		return []client.Object{
+			deployedComponent("greeter", dpNS), deployedComponent("greeter-v2", dpNS), deployedComponent("greeter-shadow", dpNS),
+		}
+	}
+
+	It("refuses a match or mirror its type never reads ${rules} for", func() {
+		release := canaryAndShadow(testRelease, weightedRouteTemplate)
+		b := newBinding("rules-unread", testRelease)
+		r, cli := build(append(deployed(), release, b)...)
+
+		updated := reconcileBinding(r, cli, b)
+
+		synced := condition(updated, ConditionSynced)
+		Expect(synced.Status).To(Equal(metav1.ConditionFalse))
+		Expect(synced.Reason).To(Equal(string(ReasonRulesNotRendered)))
+		Expect(synced.Message).To(ContainSubstring(`"weighted-route"`))
+		Expect(synced.Message).To(ContainSubstring("canary, shadow"))
+		_, err := renderedRelease(cli, updated)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "a route without the match and mirror must not be rendered")
+	})
+
+	It("renders a match and mirror for a type that reads ${rules}", func() {
+		rulesRoute := `{
+  "apiVersion": "gateway.networking.k8s.io/v1",
+  "kind": "HTTPRoute",
+  "metadata": {"name": "${metadata.name}", "namespace": "${metadata.namespace}", "labels": "${metadata.labels}"},
+  "spec": {"rules": "${rules.map(r, {\"name\": r.name})}"}
+}`
+		release := canaryAndShadow(testRelease, rulesRoute)
+		b := newBinding("rules-read", testRelease)
+		r, cli := build(append(deployed(), release, b)...)
+
+		updated := reconcileBinding(r, cli, b)
+
+		Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue))
+		_, err := renderedRelease(cli, updated)
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("renders a 0% mirror on a type that doesn't read ${rules}", func() {
+		shadow := componentBackend("shadow", "greeter-shadow", 0)
+		shadow.Mirror = &openchoreov1alpha1.EndpointMirror{Percent: 0}
+		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), shadow)
+		b := newBinding("mirror-off", testRelease)
+		r, cli := build(append(deployed(), release, b)...)
+
+		updated := reconcileBinding(r, cli, b)
+
+		Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue),
+			"a mirror copying nothing loses nothing")
+	})
+
 	It("leaves the existing RenderedRelease untouched when a backend disappears", func() {
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 90), componentBackend("canary", "greeter-v2", 10))
 		b := newBinding("disappears", testRelease)

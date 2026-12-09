@@ -35,4 +35,4 @@ Every sample routes to each backend component's own Service, so it refuses a bac
 kubectl apply -f samples/progressive-delivery/endpoint-types/
 ```
 
-A type for another gateway or mesh declares only what that implementation supports. For example, a mesh without request mirroring leaves out `Mirror`, so a mirror is refused instead of being silently dropped.
+Leaving a feature out of a type's template doesn't refuse it; only `validations` do. A type that doesn't read `${rules}`, such as one that maps `${backends}` straight to `backendRefs`, renders the weighted split alone, so when a backend has a match or a mirror in an environment, that environment's binding reports `Synced=False` with reason `RulesNotRendered` and keeps its previous route.

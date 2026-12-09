@@ -77,3 +77,18 @@ func checkBackends(binding *openchoreov1alpha1.EndpointReleaseBinding, resolved 
 	}
 	return false
 }
+
+// checkRulesRead reports whether the release's EndpointType can render the
+// resolved backends' matches and mirrors. A type that never reads ${rules}
+// would render the default split and drop them, so the binding gets
+// Synced=False and the current RenderedRelease is left as it is.
+func checkRulesRead(binding *openchoreov1alpha1.EndpointReleaseBinding, release *openchoreov1alpha1.EndpointRelease, resolved *resolvedBackends) bool {
+	et := release.Spec.EndpointType
+	if len(resolved.routed) == 0 || endpointpipeline.ReadsRules(&et.Spec) {
+		return true
+	}
+	markSyncedFalse(binding, ReasonRulesNotRendered, fmt.Sprintf(
+		"%s %q doesn't read ${rules}, so it can't route %s by match or mirror; use a type that renders ${rules}, or remove the match or mirror",
+		et.Kind, et.Name, strings.Join(resolved.routed, ", ")))
+	return false
+}

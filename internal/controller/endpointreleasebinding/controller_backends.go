@@ -41,6 +41,10 @@ type resolvedBackends struct {
 
 	// matches is each backend's match in this environment, by backend name.
 	matches map[string]*openchoreov1alpha1.EndpointMatch
+
+	// routed names each resolved backend reached by a match or a mirror, which
+	// only a type that reads ${rules} renders.
+	routed []string
 }
 
 // policyTarget is what a backend's network policy selects and opens: the pods
@@ -109,6 +113,9 @@ func (r *Reconciler) resolveBackends(
 		res.backend.Weight = weight
 		status.Resolved = true
 		status.ServiceURL = res.serviceURL
+		if out.matches[ref.Name] != nil || (status.Mirror != nil && status.Mirror.Percent > 0) {
+			out.routed = append(out.routed, ref.Name)
+		}
 		out.statuses = append(out.statuses, status)
 		out.backends = append(out.backends, *res.backend)
 		out.policyTargets = append(out.policyTargets, res.target)

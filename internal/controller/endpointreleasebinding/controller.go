@@ -131,7 +131,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	}
 	binding.Status.Backends = resolved.statuses
 
-	if !checkBackends(binding, resolved, overrideProblem) {
+	if !checkBackends(binding, resolved, overrideProblem) || !checkRulesRead(binding, in.release, resolved) {
 		return ctrl.Result{}, nil
 	}
 
