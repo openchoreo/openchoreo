@@ -1165,7 +1165,7 @@ _e2e.mc.install-op:
 	$(call e2e_wait_openbao,$(E2E_MC_OP_KUBECTL))
 	@$(call log_info, Creating ClusterSecretStore and ExternalSecrets for opensearch/openobserve-admin-credentials)
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
-	$(E2E_MC_OP_KUBECTL) wait --for=condition=Ready clustersecretstore/default --timeout=120s
+	$(E2E_MC_OP_KUBECTL) wait --for=condition=Ready clustersecretstore/default --timeout=$(E2E_SETUP_TIMEOUT)
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/opensearch-admin-externalsecret.yaml
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/opensearch-traces-users-externalsecret.yaml
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openobserve-admin-externalsecret.yaml
