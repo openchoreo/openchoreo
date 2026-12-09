@@ -15,6 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -253,6 +254,170 @@ var _ = Describe("Backend resolution and rendering", func() {
 		Expect(updated.Status.Backends).To(ContainElement(
 			And(HaveField("Name", "canary"), HaveField("Resolved", false), HaveField("Reason", BackendReasonNotDeployed)),
 		), "the staged backend is still reported, just not routed to")
+	})
+
+	It("renders the environment's weights from spec.backendOverrides without a new release", func() {
+		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), componentBackend("canary", "greeter-v2", 0))
+		b := newBinding("override", testRelease)
+		b.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{
+			{Name: "stable", Weight: ptr.To[int32](75)},
+			{Name: "canary", Weight: ptr.To[int32](25)},
+		}
+		r, cli := build(release, b, deployedComponent("greeter", dpNS), deployedComponent("greeter-v2", dpNS))
+
+		updated := reconcileBinding(r, cli, b)
+
+		Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition(updated, ConditionBackendOverridesApplied).Status).To(Equal(metav1.ConditionTrue))
+		Expect(updated.Status.Backends).To(ConsistOf(
+			And(HaveField("Name", "stable"), HaveField("Weight", int32(75))),
+			And(HaveField("Name", "canary"), HaveField("Weight", int32(25))),
+		), "status reports the effective weights")
+		rr, err := renderedRelease(cli, updated)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(routeBackendRefs(rr)).To(Equal([]any{
+			map[string]any{"name": "greeter-svc", "port": float64(8080), "weight": float64(75)},
+			map[string]any{"name": "greeter-v2-svc", "port": float64(8080), "weight": float64(25)},
+		}))
+	})
+
+	It("ignores and reports an override for a backend the release no longer has", func() {
+		// The release retired the canary; this environment's overrides still
+		// name it, as after promoting a release that removed a backend.
+		release := newRelease(testRelease, componentBackend("stable", "greeter", 100))
+		b := newBinding("retired", testRelease)
+		b.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{
+			{Name: "stable", Weight: ptr.To[int32](100)},
+			{Name: "canary", Weight: ptr.To[int32](0)},
+		}
+		r, cli := build(release, b, deployedComponent("greeter", dpNS))
+
+		updated := reconcileBinding(r, cli, b)
+
+		applied := condition(updated, ConditionBackendOverridesApplied)
+		Expect(applied.Status).To(Equal(metav1.ConditionFalse))
+		Expect(applied.Reason).To(Equal(string(ReasonBackendOverridesIgnored)))
+		Expect(applied.Message).To(ContainSubstring("canary"))
+		Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue),
+			"an ignored override must not hold the binding back")
+		rr, err := renderedRelease(cli, updated)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(routeBackendRefs(rr)).To(Equal([]any{
+			map[string]any{"name": "greeter-svc", "port": float64(8080), "weight": float64(100)},
+		}))
+	})
+
+	It("keeps the current route when the overrides leave every backend at weight 0", func() {
+		release := newRelease(testRelease, componentBackend("stable", "greeter", 100))
+		b := newBinding("zero", testRelease)
+		r, cli := build(release, b, deployedComponent("greeter", dpNS))
+		reconcileBinding(r, cli, b)
+		before, err := renderedRelease(cli, b)
+		Expect(err).NotTo(HaveOccurred())
+
+		live := &openchoreov1alpha1.EndpointReleaseBinding{}
+		Expect(cli.Get(fctx, client.ObjectKeyFromObject(b), live)).To(Succeed())
+		live.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{{Name: "stable", Weight: ptr.To[int32](0)}}
+		Expect(cli.Update(fctx, live)).To(Succeed())
+		updated := reconcileBinding(r, cli, b)
+
+		backends := condition(updated, ConditionBackendsResolved)
+		Expect(backends.Status).To(Equal(metav1.ConditionFalse))
+		Expect(backends.Reason).To(Equal(string(ReasonNoWeightedBackend)))
+		after, err := renderedRelease(cli, updated)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after.Spec).To(Equal(before.Spec), "the route keeps serving rather than sending traffic nowhere")
+	})
+
+	It("reports an override match it can't render once, without rewriting status on every pass", func() {
+		preview := componentBackend("preview", "greeter-v2", 0)
+		preview.Match = &openchoreov1alpha1.EndpointMatch{
+			Headers: []openchoreov1alpha1.EndpointHeaderMatch{{Name: "x-preview", Value: "true"}},
+		}
+		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), preview)
+		b := newBinding("invalid-match", testRelease)
+		b.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{{
+			Name: "preview",
+			Match: &openchoreov1alpha1.EndpointMatch{Headers: []openchoreov1alpha1.EndpointHeaderMatch{{
+				Name: "x-preview", Type: openchoreov1alpha1.EndpointHeaderMatchRegularExpression, Value: "(",
+			}}},
+		}}
+		r, cli := build(release, b, deployedComponent("greeter", dpNS), deployedComponent("greeter-v2", dpNS))
+
+		updated := reconcileBinding(r, cli, b)
+		applied := condition(updated, ConditionBackendOverridesApplied)
+		Expect(applied.Status).To(Equal(metav1.ConditionFalse))
+		Expect(applied.Reason).To(Equal(string(ReasonOverrideMatchInvalid)))
+
+		again := reconcileBinding(r, cli, b)
+		Expect(again.ResourceVersion).To(Equal(updated.ResourceVersion),
+			"an unchanged problem must not write status, or every write would start another pass")
+	})
+
+	// canaryAndShadow is a release whose canary is reached by a header match
+	// and whose shadow gets a 10% mirror, on the given type template.
+	canaryAndShadow := func(name, tmpl string) *openchoreov1alpha1.EndpointRelease {
+		canary := componentBackend("canary", "greeter-v2", 0)
+		canary.Match = &openchoreov1alpha1.EndpointMatch{
+			Headers: []openchoreov1alpha1.EndpointHeaderMatch{{Name: "x-canary", Value: "true"}},
+		}
+		shadow := componentBackend("shadow", "greeter-shadow", 0)
+		shadow.Mirror = &openchoreov1alpha1.EndpointMirror{Percent: 10}
+		release := newRelease(name, componentBackend("stable", "greeter", 100), canary, shadow)
+		release.Spec.EndpointType.Spec.Resources[0].Template.Raw = []byte(tmpl)
+		return release
+	}
+	deployed := func() []client.Object {
+		return []client.Object{
+			deployedComponent("greeter", dpNS), deployedComponent("greeter-v2", dpNS), deployedComponent("greeter-shadow", dpNS),
+		}
+	}
+
+	It("refuses a match or mirror its type never reads ${rules} for", func() {
+		release := canaryAndShadow(testRelease, weightedRouteTemplate)
+		b := newBinding("rules-unread", testRelease)
+		r, cli := build(append(deployed(), release, b)...)
+
+		updated := reconcileBinding(r, cli, b)
+
+		synced := condition(updated, ConditionSynced)
+		Expect(synced.Status).To(Equal(metav1.ConditionFalse))
+		Expect(synced.Reason).To(Equal(string(ReasonRulesNotRendered)))
+		Expect(synced.Message).To(ContainSubstring(`"weighted-route"`))
+		Expect(synced.Message).To(ContainSubstring("canary, shadow"))
+		_, err := renderedRelease(cli, updated)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "a route without the match and mirror must not be rendered")
+	})
+
+	It("renders a match and mirror for a type that reads ${rules}", func() {
+		rulesRoute := `{
+  "apiVersion": "gateway.networking.k8s.io/v1",
+  "kind": "HTTPRoute",
+  "metadata": {"name": "${metadata.name}", "namespace": "${metadata.namespace}", "labels": "${metadata.labels}"},
+  "spec": {"rules": "${rules.map(r, {\"name\": r.name})}"}
+}`
+		release := canaryAndShadow(testRelease, rulesRoute)
+		b := newBinding("rules-read", testRelease)
+		r, cli := build(append(deployed(), release, b)...)
+
+		updated := reconcileBinding(r, cli, b)
+
+		Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue))
+		_, err := renderedRelease(cli, updated)
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("renders a 0% mirror on a type that doesn't read ${rules}", func() {
+		shadow := componentBackend("shadow", "greeter-shadow", 0)
+		shadow.Mirror = &openchoreov1alpha1.EndpointMirror{Percent: 0}
+		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), shadow)
+		b := newBinding("mirror-off", testRelease)
+		r, cli := build(append(deployed(), release, b)...)
+
+		updated := reconcileBinding(r, cli, b)
+
+		Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue),
+			"a mirror copying nothing loses nothing")
 	})
 
 	It("leaves the existing RenderedRelease untouched when a backend disappears", func() {

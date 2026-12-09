@@ -6,7 +6,6 @@ package endpointreleasebinding
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
@@ -115,6 +114,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	}()
 
 	trackSpecUpdate(binding)
+	clearBackendOverridesApplied(binding)
 
 	in, err := r.loadInputs(ctx, binding)
 	if err != nil || in == nil {
@@ -122,6 +122,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		return ctrl.Result{}, err
 	}
 
+	overrideProblem := reportOverrides(binding, in.release)
 	md := buildMetadataContext(binding, in)
 
 	resolved, err := r.resolveBackends(ctx, binding, in.release, md)
@@ -130,26 +131,14 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	}
 	binding.Status.Backends = resolved.statuses
 
-	if len(resolved.blocking) > 0 || len(resolved.backends) == 0 {
-		// Leave the existing RenderedRelease alone: re-rendering without the
-		// missing backend would silently shift its share of traffic to the
-		// others, and rendering with it would send that share to an error. The
-		// ReleaseBinding watch re-runs this once the backend becomes available.
-		msg := fmt.Sprintf("Backend(s) not available in environment %q: %s",
-			binding.Spec.Environment, strings.Join(resolved.blocking, "; "))
-		if len(resolved.blocking) == 0 {
-			msg = fmt.Sprintf("No backend is available in environment %q", binding.Spec.Environment)
-		}
-		controller.MarkFalseCondition(binding, ConditionBackendsResolved, ReasonBackendsUnresolved, msg)
-		markSyncedFalse(binding, ReasonBackendsUnresolved, "RenderedRelease not updated until every backend resolves")
+	if !checkBackends(binding, resolved, overrideProblem) || !checkRulesRead(binding, in.release, resolved) {
 		return ctrl.Result{}, nil
 	}
-	controller.MarkTrueCondition(binding, ConditionBackendsResolved, ReasonBackendsResolved,
-		fmt.Sprintf("%d backend(s) resolved", len(resolved.backends)))
 
 	// One CEL cost budget per reconcile, shared by rendering and URLs.
 	ctx = template.WithReconcileBudget(ctx, r.CELCostLimit)
-	input := buildRenderInput(binding, in, md, resolved.backends)
+	rules := endpointpipeline.BuildRules(in.release.Spec.BackendRefs, resolved.backends, resolved.matches, resolved.statuses)
+	input := buildRenderInput(binding, in, md, resolved.backends, rules)
 	policies, err := networkPolicyManifests(binding, in, md, resolved.policyTargets)
 	if err != nil {
 		markSyncedFalse(binding, ReasonRenderingFailed, fmt.Sprintf("Failed to render network policies: %v", err))
