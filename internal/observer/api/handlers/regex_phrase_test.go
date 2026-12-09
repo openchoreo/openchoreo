@@ -139,16 +139,29 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 		svc := servicemocks.NewMockLogsQuerier(t)
 		svc.On("QueryLogs", mock.Anything, mock.MatchedBy(func(req *types.LogsQueryRequest) bool {
 			return req.RegexPhrase == "(?i)timeout"
-		})).Return(&types.LogsQueryResponse{}, nil)
+		})).Return(&types.LogsQueryResponse{RegexPhraseApplied: true}, nil)
 		h := &Handler{baseHandler: baseHandler{logger: noopLogger()}, logsService: svc}
 
 		rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1/logs/query", logsRequestBodyWithRegex(t, "(?i)timeout")))
 
 		assert.Equal(t, http.StatusOK, rr.Code)
 		assert.Equal(t, "true", rr.Header().Get(observability.RegexPhraseAppliedHeader))
+		assert.NotContains(t, rr.Body.String(), "regexPhraseApplied")
 	})
 
 	t.Run("confirms regexPhrase support on a query without a pattern", func(t *testing.T) {
+		t.Parallel()
+		svc := servicemocks.NewMockLogsQuerier(t)
+		svc.On("QueryLogs", mock.Anything, mock.Anything).Return(&types.LogsQueryResponse{RegexPhraseApplied: true}, nil)
+		h := &Handler{baseHandler: baseHandler{logger: noopLogger()}, logsService: svc}
+
+		rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1/logs/query", logsRequestBodyWithRegex(t, "")))
+
+		assert.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "true", rr.Header().Get(observability.RegexPhraseAppliedHeader))
+	})
+
+	t.Run("omits the header when the logs module doesn't support regexPhrase", func(t *testing.T) {
 		t.Parallel()
 		svc := servicemocks.NewMockLogsQuerier(t)
 		svc.On("QueryLogs", mock.Anything, mock.Anything).Return(&types.LogsQueryResponse{}, nil)
@@ -157,7 +170,7 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 		rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1/logs/query", logsRequestBodyWithRegex(t, "")))
 
 		assert.Equal(t, http.StatusOK, rr.Code)
-		assert.Equal(t, "true", rr.Header().Get(observability.RegexPhraseAppliedHeader))
+		assert.Empty(t, rr.Header().Get(observability.RegexPhraseAppliedHeader))
 	})
 
 	t.Run("rejects an unportable pattern without querying", func(t *testing.T) {

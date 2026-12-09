@@ -112,9 +112,10 @@ paths:
           headers:
             OpenChoreo-Regex-Phrase-Applied:
               description: >-
-                "true" on every response of an Observer that supports regexPhrase, which means
-                the result is filtered by any regexPhrase in the request. An older Observer
-                ignores regexPhrase and doesn't set the header.
+                "true" when the Observer's logs module supports regexPhrase, set on
+                responses with or without one, so clients can tell before sending a pattern.
+                Without the header, a request with regexPhrase fails with 501 (OBS-V1-L-08), or
+                an older Observer ignores the field.
               schema:
                 type: string
           content:

@@ -180,9 +180,10 @@ func (s *LogsService) queryResourceLogs(
 		})
 	}
 	return &types.LogsQueryResponse{
-		Logs:   logs,
-		Total:  result.TotalCount,
-		TookMs: result.Took,
+		Logs:               logs,
+		Total:              result.TotalCount,
+		TookMs:             result.Took,
+		RegexPhraseApplied: result.RegexPhraseApplied,
 	}, nil
 }
 
@@ -310,9 +311,10 @@ func (s *LogsService) convertComponentLogsToResponse(
 	}
 
 	return &types.LogsQueryResponse{
-		Logs:   logs,
-		Total:  result.TotalCount,
-		TookMs: result.Took,
+		Logs:               logs,
+		Total:              result.TotalCount,
+		TookMs:             result.Took,
+		RegexPhraseApplied: result.RegexPhraseApplied,
 	}
 }
 
@@ -330,9 +332,10 @@ func (s *LogsService) convertWorkflowLogsToResponse(
 	}
 
 	return &types.LogsQueryResponse{
-		Logs:   logs,
-		Total:  result.TotalCount,
-		TookMs: result.Took,
+		Logs:               logs,
+		Total:              result.TotalCount,
+		TookMs:             result.Took,
+		RegexPhraseApplied: result.RegexPhraseApplied,
 	}
 }
 

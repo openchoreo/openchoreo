@@ -173,9 +173,10 @@ func TestLogsService_RegexPhrase(t *testing.T) {
 	t.Run("an applied pattern returns the logs", func(t *testing.T) {
 		adapter := &fakeLogsAdapter{workflowResult: &observability.WorkflowLogsResult{RegexPhraseApplied: true}}
 
-		_, err := newLogsServiceForTest(t, adapter).QueryLogs(ctx, workflowRegexRequest("exit code [1-9]"))
+		resp, err := newLogsServiceForTest(t, adapter).QueryLogs(ctx, workflowRegexRequest("exit code [1-9]"))
 		require.NoError(t, err)
 		assert.Equal(t, "exit code [1-9]", adapter.lastWorkflow.RegexPhrase)
+		assert.True(t, resp.RegexPhraseApplied)
 	})
 
 	t.Run("an unconfirmed pattern fails the query", func(t *testing.T) {
@@ -188,8 +189,33 @@ func TestLogsService_RegexPhrase(t *testing.T) {
 	t.Run("no pattern needs no confirmation", func(t *testing.T) {
 		adapter := &fakeLogsAdapter{workflowResult: &observability.WorkflowLogsResult{}}
 
-		_, err := newLogsServiceForTest(t, adapter).QueryLogs(ctx, workflowRegexRequest(""))
+		resp, err := newLogsServiceForTest(t, adapter).QueryLogs(ctx, workflowRegexRequest(""))
 		require.NoError(t, err)
+		assert.False(t, resp.RegexPhraseApplied)
+	})
+
+	t.Run("a component query without a pattern reports the adapter's support", func(t *testing.T) {
+		adapter := &fakeLogsAdapter{componentResult: &observability.ComponentApplicationLogsResult{RegexPhraseApplied: true}}
+		svc, err := NewLogsService(adapter, newReleaseLineResolver(t), &config.Config{}, discardLogger())
+		require.NoError(t, err)
+		scope := lineScope()
+		scope.ReleaseLine = ""
+
+		resp, err := svc.QueryLogs(ctx, &types.LogsQueryRequest{
+			SearchScope: &types.SearchScope{Component: &scope},
+			StartTime:   "2026-12-07T10:00:00Z",
+			EndTime:     "2026-12-07T11:00:00Z",
+		})
+		require.NoError(t, err)
+		assert.True(t, resp.RegexPhraseApplied)
+	})
+
+	t.Run("a resource query without a pattern reports the adapter's support", func(t *testing.T) {
+		adapter := &fakeResourceLogsAdapter{resourceResult: &observability.ResourceLogsResult{RegexPhraseApplied: true}}
+
+		resp, err := newResourceLogsService(t, adapter).QueryLogs(ctx, resourceLogsRequest())
+		require.NoError(t, err)
+		assert.True(t, resp.RegexPhraseApplied)
 	})
 
 	t.Run("an unconfirmed pattern fails a component query", func(t *testing.T) {

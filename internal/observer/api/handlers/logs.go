@@ -102,10 +102,12 @@ func (h *Handler) QueryLogs(
 		), nil
 	}
 
-	// The service fails any query whose regexPhrase the adapter didn't apply, so every result
-	// honors it. The header lets clients tell this Observer from one that ignores regexPhrase.
+	// Adapters with regexPhrase support confirm it on every response, so clients can tell from
+	// any query whether this environment's logs module supports regexPhrase.
 	resp := jsonResponse(http.StatusOK, result)
-	resp.header = http.Header{}
-	resp.header.Set(observability.RegexPhraseAppliedHeader, "true")
+	if result.RegexPhraseApplied {
+		resp.header = http.Header{}
+		resp.header.Set(observability.RegexPhraseAppliedHeader, "true")
+	}
 	return resp, nil
 }

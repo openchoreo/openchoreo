@@ -210,4 +210,7 @@ type LogsQueryResponse struct {
 	Logs   []LogEntry `json:"logs"`
 	Total  int        `json:"total"`
 	TookMs int        `json:"tookMs"`
+	// RegexPhraseApplied is true when the logs adapter confirmed regexPhrase support.
+	// The handler returns it as a response header.
+	RegexPhraseApplied bool `json:"-"`
 }
