@@ -4615,6 +4615,40 @@ gateway:
     # @schema
     options: {}
 
+  # @schema
+  # type: array
+  # description: |
+  #   Additional Gateway API listeners appended as-is after the built-in ones. Use this to serve a
+  #   second set of hostnames with its own certificate on the same Gateway, selected by SNI.
+  #   The names http, https and tls-passthrough are reserved.
+  #   Example:
+  #     extraListeners:
+  #       - name: https-internal
+  #         protocol: HTTPS
+  #         port: 443
+  #         hostname: "*.internal.example.com"
+  #         allowedRoutes:
+  #           namespaces:
+  #             from: All
+  #         tls:
+  #           mode: Terminate
+  #           certificateRefs:
+  #             - kind: Secret
+  #               name: internal-gateway-tls
+  # items:
+  #   type: object
+  #   required: [name, protocol, port]
+  #   properties:
+  #     name:
+  #       type: string
+  #     protocol:
+  #       type: string
+  #     port:
+  #       type: integer
+  # default: []
+  # @schema
+  extraListeners: []
+
 # @schema
 # type: object
 # description: Event-forwarder configuration — watches OpenChoreo Kubernetes resources via informers and forwards change-notification webhooks to subscribers (typically Backstage's events plugin) for near-real-time catalog updates.
