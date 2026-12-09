@@ -822,6 +822,45 @@ func TestGetWorkflowRunStatusHandler(t *testing.T) {
 		assert.Equal(t, gen.WorkflowStepStatusPhaseSkipped, typed.Steps[1].Phase, "Omitted should map to Skipped")
 		assert.Equal(t, gen.WorkflowStepStatusPhaseError, typed.Steps[2].Phase, "Unknown phases should map to Error")
 		assert.Equal(t, gen.WorkflowStepStatusPhasePending, typed.Steps[3].Phase)
+		assert.Nil(t, typed.Conditions)
+	})
+
+	t.Run("success with conditions", func(t *testing.T) {
+		transitionTime := metav1.NewTime(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
+		svc := workflowrunmocks.NewMockService(t)
+		svc.EXPECT().GetWorkflowRunStatus(mock.Anything, ns, "run-cond").Return(&models.WorkflowRunStatusResponse{
+			Status: "Failed",
+			Conditions: []metav1.Condition{
+				{
+					Type:               "WorkflowCompleted",
+					Status:             metav1.ConditionFalse,
+					Reason:             "ParameterResolutionFailed",
+					Message:            "missing parameter foo",
+					ObservedGeneration: 2,
+					LastTransitionTime: transitionTime,
+				},
+			},
+		}, nil)
+		h := &Handler{
+			services: &handlerservices.Services{WorkflowRunService: svc},
+			logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+			Config:   &config.Config{ClusterGateway: config.ClusterGatewayConfig{URL: "https://gw"}},
+		}
+		resp, err := h.GetWorkflowRunStatus(ctx, gen.GetWorkflowRunStatusRequestObject{NamespaceName: ns, RunName: "run-cond"})
+		require.NoError(t, err)
+		typed, ok := resp.(gen.GetWorkflowRunStatus200JSONResponse)
+		require.True(t, ok, "expected 200 response, got %T", resp)
+		require.NotNil(t, typed.Conditions)
+		require.Len(t, *typed.Conditions, 1)
+		cond := (*typed.Conditions)[0]
+		assert.Equal(t, "WorkflowCompleted", cond.Type)
+		assert.Equal(t, gen.ConditionStatusFalse, cond.Status)
+		assert.Equal(t, "ParameterResolutionFailed", cond.Reason)
+		require.NotNil(t, cond.Message)
+		assert.Equal(t, "missing parameter foo", *cond.Message)
+		require.NotNil(t, cond.ObservedGeneration)
+		assert.Equal(t, int64(2), *cond.ObservedGeneration)
+		assert.Equal(t, transitionTime.Time, cond.LastTransitionTime)
 	})
 
 	tests := []struct {
