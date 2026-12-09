@@ -79,6 +79,40 @@ def test_log_evidence_requires_at_least_one_line():
         LogEvidence(log_lines=[])
 
 
+@pytest.mark.parametrize(
+    ("raw_level", "expected"),
+    [
+        ("ERROR", LogLevel.ERROR),
+        ("error", LogLevel.ERROR),
+        ("FATAL", LogLevel.ERROR),
+        ("CRITICAL", LogLevel.ERROR),
+        ("PANIC", LogLevel.ERROR),
+        ("WARNING", LogLevel.WARN),
+        ("warn", LogLevel.WARN),
+        ("INFO", LogLevel.INFO),
+        ("info", LogLevel.INFO),
+        ("TRACE", LogLevel.DEBUG),
+        ("trace", LogLevel.DEBUG),
+        ("DEBUG", LogLevel.DEBUG),
+        ("something-else", LogLevel.UNDEFINED),
+        ("", LogLevel.UNDEFINED),
+    ],
+)
+def test_log_line_normalizes_unknown_levels(raw_level, expected):
+    line = LogLine(timestamp="t", level=raw_level, log="x")
+    assert line.level is expected
+
+
+def test_log_line_keeps_log_level_member():
+    line = LogLine(timestamp="t", level=LogLevel.WARN, log="x")
+    assert line.level is LogLevel.WARN
+
+
+def test_log_evidence_accepts_fatal_level():
+    evidence = LogEvidence(log_lines=[LogLine(timestamp="t", level="FATAL", log="boom")])
+    assert evidence.log_lines[0].level is LogLevel.ERROR
+
+
 def test_root_cause_requires_supporting_findings():
     with pytest.raises(ValidationError):
         make_root_cause(supporting_findings=[])

@@ -4,7 +4,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Discriminator, Field
+from pydantic import BaseModel, Discriminator, Field, field_validator
 
 
 class ConfidenceLevel(StrEnum):
@@ -23,6 +23,23 @@ class LogLevel(StrEnum):
     INFO = "INFO"
     DEBUG = "DEBUG"
     UNDEFINED = "UNDEFINED"
+
+
+# Levels the logs adapter or the LLM may supply, mapped onto the five
+# accepted LogLevel values. Anything not listed here falls back to
+# UNDEFINED (see LogLine._normalize_level).
+_LOG_LEVEL_ALIASES: dict[str, LogLevel] = {
+    "ERROR": LogLevel.ERROR,
+    "FATAL": LogLevel.ERROR,
+    "CRITICAL": LogLevel.ERROR,
+    "PANIC": LogLevel.ERROR,
+    "WARN": LogLevel.WARN,
+    "WARNING": LogLevel.WARN,
+    "INFO": LogLevel.INFO,
+    "DEBUG": LogLevel.DEBUG,
+    "TRACE": LogLevel.DEBUG,
+    "UNDEFINED": LogLevel.UNDEFINED,
+}
 
 
 class NoRootCauseOutcome(StrEnum):
@@ -83,6 +100,24 @@ class LogLine(BaseModel):
     timestamp: str = Field(..., description="ISO 8601 timestamp when the log was emitted")
     level: LogLevel = Field(..., description="Log severity level")
     log: str = Field(..., description="The log message content")
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _normalize_level(cls, value: object) -> object:
+        """Normalize a log level before validation.
+
+        The logs adapter passes levels through unchanged, so values such
+        as FATAL, WARNING, TRACE or lowercase variants reach this model.
+        Map the common variants onto the accepted levels and fall back to
+        UNDEFINED for anything unknown, instead of failing the whole RCA
+        report because of one log line. Non-string values are left alone
+        so pydantic still rejects them.
+        """
+        if isinstance(value, LogLevel):
+            return value
+        if isinstance(value, str):
+            return _LOG_LEVEL_ALIASES.get(value.strip().upper(), LogLevel.UNDEFINED)
+        return value
 
 
 class LogEvidence(BaseModel):
