@@ -404,6 +404,16 @@ define e2e_helm_retry
 	done
 endef
 
+# Waits for the OpenBao pod to be Ready. helm --wait skips the chart's StatefulSet
+# (updateStrategy OnDelete) and returns before OpenBao is up, so a ClusterSecretStore
+# applied right after fails validation and ESO backs off for minutes. The pod turns
+# Ready only after its postStart hook has configured auth and seeded the secrets.
+# Usage: $(call e2e_wait_openbao,<kubectl command>)
+define e2e_wait_openbao
+	$(1) -n openbao wait --for=create pod/openbao-0 --timeout=$(E2E_SETUP_TIMEOUT)
+	$(1) -n openbao wait --for=condition=Ready pod/openbao-0 --timeout=$(E2E_SETUP_TIMEOUT)
+endef
+
 ##@ E2E Testing
 
 # ---------------------------------------------------------------------------
@@ -636,6 +646,7 @@ _e2e.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default)
 	$(E2E_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_KUBECTL) apply -f $(E2E_K3D_DIR)/openbao-secretstore.yaml
@@ -1082,6 +1093,7 @@ _e2e.mc.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_CP_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default in CP)
 	$(E2E_MC_CP_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_MC_CP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
@@ -1091,6 +1103,7 @@ _e2e.mc.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_DP_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default in DP)
 	$(E2E_MC_DP_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_MC_DP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
@@ -1100,6 +1113,7 @@ _e2e.mc.install-openbao:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_WP_KUBECTL))
 	@$(call log_info, Replacing fake ClusterSecretStore with openbao-backed default in WP)
 	$(E2E_MC_WP_KUBECTL) delete clustersecretstore default --ignore-not-found
 	$(E2E_MC_WP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
@@ -1148,8 +1162,10 @@ _e2e.mc.install-op:
 		--version $(OPENBAO_CHART_VERSION) \
 		--values $(PROJECT_DIR)/install/k3d/common/values-openbao.yaml \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
+	$(call e2e_wait_openbao,$(E2E_MC_OP_KUBECTL))
 	@$(call log_info, Creating ClusterSecretStore and ExternalSecrets for opensearch/openobserve-admin-credentials)
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openbao-secretstore.yaml
+	$(E2E_MC_OP_KUBECTL) wait --for=condition=Ready clustersecretstore/default --timeout=120s
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/opensearch-admin-externalsecret.yaml
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/opensearch-traces-users-externalsecret.yaml
 	$(E2E_MC_OP_KUBECTL) apply -f $(E2E_MC_K3D_DIR)/openobserve-admin-externalsecret.yaml
