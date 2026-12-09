@@ -156,7 +156,7 @@ We’re excited to have you onboard!
 
 ## Roadmap
 
-We maintain an public roadmap as a GitHub project board to share what we’re building and when we expect to deliver it.
+We maintain a public roadmap as a GitHub project board to share what we’re building and when we expect to deliver it.
 
 The [OpenRiti Roadmap](https://github.com/orgs/openchoreo/projects/4/views/2) lists completed milestones and upcoming plans.
 
