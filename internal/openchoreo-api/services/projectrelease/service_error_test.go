@@ -24,8 +24,22 @@ import (
 
 func newServiceWithInterceptor(t *testing.T, funcs interceptor.Funcs) Service {
 	t.Helper()
-	c := fake.NewClientBuilder().WithScheme(testutil.NewScheme()).WithInterceptorFuncs(funcs).Build()
+	// Seeded so creates pass snapshot validation and reach the intercepted calls.
+	c := fake.NewClientBuilder().WithScheme(testutil.NewScheme()).
+		WithObjects(liveProjectObjects()...).
+		WithInterceptorFuncs(funcs).Build()
 	return NewService(c, testutil.TestLogger())
+}
+
+// liveProjectObjects returns the Project and ClusterProjectType that make the
+// testutil.NewProjectRelease snapshot match live state.
+func liveProjectObjects() []client.Object {
+	project := testutil.NewProject(testNamespace, testProjectName)
+	project.Spec.Type = openchoreov1alpha1.ProjectTypeRef{
+		Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType,
+		Name: "default",
+	}
+	return []client.Object{project, testutil.NewClusterProjectType("default")}
 }
 
 var invalidErr = apierrors.NewInvalid(

@@ -48,6 +48,10 @@ var _ Service = (*componentService)(nil)
 // It internally creates an unwrapped project service for project validation,
 // avoiding double authz when used within the authz-wrapped component service.
 func NewService(k8sClient client.Client, logger *slog.Logger) Service {
+	return newComponentService(k8sClient, logger)
+}
+
+func newComponentService(k8sClient client.Client, logger *slog.Logger) *componentService {
 	return &componentService{
 		k8sClient:      k8sClient,
 		projectService: projectsvc.NewService(k8sClient, logger.With("component", "project-service-internal")),
@@ -250,13 +254,12 @@ func (s *componentService) DeleteComponent(ctx context.Context, namespaceName, c
 	return nil
 }
 
-func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, componentName string, req *GenerateReleaseRequest) (*openchoreov1alpha1.ComponentRelease, error) {
-	releaseName := strings.TrimSpace(req.ReleaseName)
-	lineName := releaseline.Normalize(req.ReleaseLine)
+// BuildReleaseSpec assembles the ComponentReleaseSpec for a component, or one of its release
+// lines, from the live Component, (Cluster)ComponentType and (Cluster)Traits, and from
+// workload or, when it is nil, the live Workload.
+func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string, workload *openchoreov1alpha1.WorkloadTemplateSpec) (*openchoreov1alpha1.ComponentReleaseSpec, error) {
+	lineName := releaseline.Normalize(releaseLine)
 
-	s.logger.Debug("Generating component release", "namespace", namespaceName, "component", componentName, "release", releaseName, "releaseLine", lineName)
-
-	// Get the component to derive the project and component type
 	component, err := s.GetComponent(ctx, namespaceName, componentName)
 	if err != nil {
 		return nil, err
@@ -268,28 +271,19 @@ func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, c
 		return nil, err
 	}
 
-	// Find the workload for this component
-	workload, err := s.findWorkload(ctx, namespaceName, projectName, componentName, lineName)
-	if err != nil {
-		return nil, err
-	}
-
-	// Generate release name if not provided
-	if releaseName == "" {
-		generated, err := s.generateReleaseName(ctx, namespaceName, projectName, componentName, lineName)
+	if workload == nil {
+		live, err := s.findWorkload(ctx, namespaceName, projectName, componentName, lineName)
 		if err != nil {
 			return nil, err
 		}
-		releaseName = generated
+		workload = &live.Spec.WorkloadTemplateSpec
 	}
 
-	// Fetch ComponentType spec
 	componentTypeSpec, err := s.fetchComponentTypeSpec(ctx, &component.Spec.ComponentType, namespaceName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch component type: %w", err)
 	}
 
-	// Fetch all trait specs (embedded from ComponentType + component-level)
 	traits, clusterTraits, err := s.fetchAllTraits(ctx, componentTypeSpec, component)
 	if err != nil {
 		return nil, err
@@ -304,12 +298,34 @@ func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, c
 		},
 		Traits:        traits,
 		ClusterTraits: clusterTraits,
-		Workload:      &workload.Spec.WorkloadTemplateSpec,
+		Workload:      workload,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to build ComponentReleaseSpec: %w", err)
 	}
 	crSpec.Owner.ReleaseLine = lineName
+	return crSpec, nil
+}
+
+func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, componentName string, req *GenerateReleaseRequest) (*openchoreov1alpha1.ComponentRelease, error) {
+	releaseName := strings.TrimSpace(req.ReleaseName)
+	lineName := releaseline.Normalize(req.ReleaseLine)
+
+	s.logger.Debug("Generating component release", "namespace", namespaceName, "component", componentName, "release", releaseName, "releaseLine", lineName)
+
+	crSpec, err := s.BuildReleaseSpec(ctx, namespaceName, componentName, req.ReleaseLine, nil)
+	if err != nil {
+		return nil, err
+	}
+	projectName := crSpec.Owner.ProjectName
+
+	if releaseName == "" {
+		generated, err := s.generateReleaseName(ctx, namespaceName, projectName, componentName, lineName)
+		if err != nil {
+			return nil, err
+		}
+		releaseName = generated
+	}
 
 	componentRelease := &openchoreov1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{
@@ -414,12 +430,12 @@ func (s *componentService) fetchComponentTypeSpec(ctx context.Context, ctRef *op
 				// not explicitly set. When resolveComponentTypeKind has set an explicit kind,
 				// we must respect it and not silently switch to a different resource kind.
 				if ctRef.Kind != "" {
-					return nil, fmt.Errorf("ComponentType %q not found in namespace %q", componentTypeName, namespaceName)
+					return nil, fmt.Errorf("ComponentType %q in namespace %q: %w", componentTypeName, namespaceName, ErrComponentTypeNotFound)
 				}
 				cct := &openchoreov1alpha1.ClusterComponentType{}
 				if cctErr := s.k8sClient.Get(ctx, client.ObjectKey{Name: componentTypeName}, cct); cctErr != nil {
 					if client.IgnoreNotFound(cctErr) == nil {
-						return nil, fmt.Errorf("component type %q not found: no ComponentType in namespace %q or ClusterComponentType with that name", componentTypeName, namespaceName)
+						return nil, fmt.Errorf("no ComponentType %q in namespace %q or ClusterComponentType with that name: %w", componentTypeName, namespaceName, ErrComponentTypeNotFound)
 					}
 					return nil, fmt.Errorf("failed to get ClusterComponentType: %w", cctErr)
 				}
