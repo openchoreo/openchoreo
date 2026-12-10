@@ -38,6 +38,7 @@ security:
     jwksUrl: "http://thunder.openchoreo.localhost:8080/oauth2/jwks"
     authorizationUrl: "http://thunder.openchoreo.localhost:8080/oauth2/authorize"
     tokenUrl: "http://thunder.openchoreo.localhost:8080/oauth2/token"
+    userinfoUrl: "http://thunder.openchoreo.localhost:8080/oauth2/userinfo"
 
 # Cluster Gateway TLS route for agent connections from remote planes
 clusterGateway:

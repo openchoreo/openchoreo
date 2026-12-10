@@ -8,8 +8,8 @@
 # The portal is an install-time choice. ThunderID applies bootstrap.scripts in a
 # first-install-only hook, so adding or dropping this file on a later upgrade
 # changes nothing: adding the portal to a cluster installed without it means
-# registering this client through the ThunderID management API, and removing
-# it from one that had it means deleting it there.
+# registering this client and the portal resource server through the ThunderID
+# management API, and removing it from one that had it means deleting them there.
 #
 # The split is additive on purpose: Helm cannot remove a key that a base values
 # file already set. (A null value does not delete it either; the chart renders
@@ -90,3 +90,14 @@ bootstrap:
                 - given_name
                 - family_name
                 - picture
+
+    # The portal's MCP actions endpoint, so MCP clients can log in to it with
+    # the same ThunderID token as the control plane and observer MCP servers.
+    63-openchoreo-portal-resource-server.yaml: |
+      resource_type: resource_server
+      id: 01900000-0000-7000-8001-000000000072
+      name: OpenChoreo Portal
+      description: OpenChoreo portal MCP server
+      identifier: "http://openchoreo.localhost:8080/api/mcp-actions/v1"
+      type: MCP
+      ouHandle: default
