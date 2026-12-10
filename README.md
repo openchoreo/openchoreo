@@ -51,8 +51,8 @@ OpenRiti is a CNCF Sandbox project
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fopenchoreo%2Fopenchoreo.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fopenchoreo%2Fopenchoreo?ref=badge_shield)
 [![CNCF Sandbox](https://img.shields.io/badge/CNCF-Sandbox-00ADD8?logo=cloud-native-computing-foundation&logoColor=white)](https://www.cncf.io/projects/openchoreo/)
-[![Twitter Follow](https://img.shields.io/twitter/follow/openchoreo?style=social)](https://x.com/openchoreo)
-[![Slack](https://img.shields.io/badge/slack-openchoreo-blue?logo=slack)](https://openriti.dev/slack/)
+[![Twitter Follow](https://img.shields.io/twitter/follow/openriti?style=social)](https://x.com/openriti)
+[![Slack](https://img.shields.io/badge/slack-openriti-blue?logo=slack)](https://openriti.dev/slack/)
 
 <!-- Security & Compliance -->
 
@@ -86,7 +86,7 @@ OpenRiti, now a CNCF Sandbox project, takes a different approach. Instead of giv
 
 Under the hood, OpenRiti brings together a Backstage-powered developer portal, built-in CI and GitOps, observability, RBAC, and analytics and all of them are organized across dedicated control, CI, data, and observability planes. Platform engineers get a production-ready foundation they can operate and extend, not scaffolding they'll eventually replace.
 
-OpenRiti was originally developed by [WSO2](https://wso2.com), based on its experience building the SaaS internal developer platform formerly known as WSO2 Choreo (now WSO2 Developer Platform), bringing its core ideas to the open-source community. It's not a fork or an open-source dump; it's a complete rewrite based on what we learned from Choreo’s users over the years.
+OpenRiti was originally developed by [Choreo Labs](https://choreolabs.com/) (formerly WSO2), based on its experience building the SaaS internal developer platform WSO2 Choreo, bringing its core ideas to the open-source community. It's not a fork or an open-source dump; it's a complete rewrite based on what we learned from Choreo’s users over the years.
 
 ## How does OpenRiti work?
 
