@@ -164,7 +164,7 @@ func (s *componentReleaseService) CreateComponentRelease(ctx context.Context, na
 // differs from what the live component produces, or whose profile traits break the type's trait rules.
 func (s *componentReleaseService) validateAgainstLiveState(ctx context.Context, namespaceName string, cr *openchoreov1alpha1.ComponentRelease) error {
 	owner := cr.Spec.Owner
-	expected, err := s.releaseBuilder.BuildReleaseSpec(ctx, namespaceName, owner.ComponentName, owner.ReleaseLine)
+	expected, err := s.releaseBuilder.BuildReleaseSpec(ctx, namespaceName, owner.ComponentName, owner.ReleaseLine, &cr.Spec.Workload)
 	if err != nil {
 		return buildReleaseValidationError(err)
 	}
@@ -268,7 +268,6 @@ func buildReleaseValidationError(err error) error {
 		return vErr
 	}
 	if errors.Is(err, componentsvc.ErrComponentNotFound) ||
-		errors.Is(err, componentsvc.ErrWorkloadNotFound) ||
 		errors.Is(err, componentsvc.ErrComponentTypeNotFound) ||
 		errors.Is(err, componentsvc.ErrTraitNotFound) ||
 		errors.Is(err, componentsvc.ErrReleaseLineNotFound) ||

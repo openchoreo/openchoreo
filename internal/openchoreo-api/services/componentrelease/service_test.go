@@ -387,7 +387,7 @@ func TestCreateComponentReleaseValidatesProfileTraits(t *testing.T) {
 func buildReleaseSpec(t *testing.T, objs []client.Object, line string) *openchoreov1alpha1.ComponentReleaseSpec {
 	t.Helper()
 	spec, err := componentsvc.NewReleaseSpecBuilder(testutil.NewFakeClient(objs...), testutil.TestLogger()).
-		BuildReleaseSpec(context.Background(), testNamespace, testComponentName, line)
+		BuildReleaseSpec(context.Background(), testNamespace, testComponentName, line, nil)
 	require.NoError(t, err)
 	return spec
 }
@@ -415,7 +415,7 @@ func validLiveState(t *testing.T, line string) ([]client.Object, *openchoreov1al
 		objs = append(objs, lineWl)
 	}
 	spec, err := componentsvc.NewReleaseSpecBuilder(testutil.NewFakeClient(objs...), testutil.TestLogger()).
-		BuildReleaseSpec(context.Background(), testNamespace, testComponentName, line)
+		BuildReleaseSpec(context.Background(), testNamespace, testComponentName, line, nil)
 	require.NoError(t, err)
 	return objs, spec
 }
@@ -554,7 +554,7 @@ func TestCreateComponentReleaseToleratesApiserverDefaults(t *testing.T) {
 		testutil.NewWorkload(testNamespace, testProjectName, testComponentName, "wl-main"),
 	}
 	spec, err := componentsvc.NewReleaseSpecBuilder(testutil.NewFakeClient(objs...), testutil.TestLogger()).
-		BuildReleaseSpec(ctx, testNamespace, testComponentName, "")
+		BuildReleaseSpec(ctx, testNamespace, testComponentName, "", nil)
 	require.NoError(t, err)
 	for i := range spec.ComponentType.Spec.Resources {
 		spec.ComponentType.Spec.Resources[i].TargetPlane = ""
@@ -564,6 +564,24 @@ func TestCreateComponentReleaseToleratesApiserverDefaults(t *testing.T) {
 	_, err = svc.CreateComponentRelease(ctx, testNamespace,
 		&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "gen"}, Spec: *spec})
 	require.NoError(t, err)
+}
+
+func TestCreateComponentReleaseWithoutLiveWorkload(t *testing.T) {
+	for _, line := range []string{"", "next"} {
+		t.Run(fmt.Sprintf("release line %q", line), func(t *testing.T) {
+			objs, spec := validLiveState(t, line)
+			var remaining []client.Object
+			for _, o := range objs {
+				if _, isWorkload := o.(*openchoreov1alpha1.Workload); !isWorkload {
+					remaining = append(remaining, o)
+				}
+			}
+			created, err := newService(t, remaining...).CreateComponentRelease(context.Background(), testNamespace,
+				&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "from-files"}, Spec: *spec})
+			require.NoError(t, err)
+			require.Equal(t, spec.Workload, created.Spec.Workload)
+		})
+	}
 }
 
 func TestDeleteComponentRelease(t *testing.T) {

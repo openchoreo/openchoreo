@@ -71,7 +71,7 @@ func componentReleaseLiveState(t *testing.T, name string) ([]client.Object, []by
 	}
 	fc := fake.NewClientBuilder().WithScheme(newTestScheme(t)).WithObjects(objs...).Build()
 	spec, err := componentsvc.NewReleaseSpecBuilder(fc, slog.Default()).
-		BuildReleaseSpec(context.Background(), testNS, "test-comp", "")
+		BuildReleaseSpec(context.Background(), testNS, "test-comp", "", nil)
 	require.NoError(t, err)
 	body, err := json.Marshal(openchoreov1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: name},

@@ -255,8 +255,9 @@ func (s *componentService) DeleteComponent(ctx context.Context, namespaceName, c
 }
 
 // BuildReleaseSpec assembles the ComponentReleaseSpec for a component, or one of its release
-// lines, from the live Component, Workload, (Cluster)ComponentType and (Cluster)Traits.
-func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string) (*openchoreov1alpha1.ComponentReleaseSpec, error) {
+// lines, from the live Component, (Cluster)ComponentType and (Cluster)Traits, and from
+// workload or, when it is nil, the live Workload.
+func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string, workload *openchoreov1alpha1.WorkloadTemplateSpec) (*openchoreov1alpha1.ComponentReleaseSpec, error) {
 	lineName := releaseline.Normalize(releaseLine)
 
 	component, err := s.GetComponent(ctx, namespaceName, componentName)
@@ -270,9 +271,12 @@ func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, 
 		return nil, err
 	}
 
-	workload, err := s.findWorkload(ctx, namespaceName, projectName, componentName, lineName)
-	if err != nil {
-		return nil, err
+	if workload == nil {
+		live, err := s.findWorkload(ctx, namespaceName, projectName, componentName, lineName)
+		if err != nil {
+			return nil, err
+		}
+		workload = &live.Spec.WorkloadTemplateSpec
 	}
 
 	componentTypeSpec, err := s.fetchComponentTypeSpec(ctx, &component.Spec.ComponentType, namespaceName)
@@ -294,7 +298,7 @@ func (s *componentService) BuildReleaseSpec(ctx context.Context, namespaceName, 
 		},
 		Traits:        traits,
 		ClusterTraits: clusterTraits,
-		Workload:      &workload.Spec.WorkloadTemplateSpec,
+		Workload:      workload,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to build ComponentReleaseSpec: %w", err)
@@ -309,7 +313,7 @@ func (s *componentService) GenerateRelease(ctx context.Context, namespaceName, c
 
 	s.logger.Debug("Generating component release", "namespace", namespaceName, "component", componentName, "release", releaseName, "releaseLine", lineName)
 
-	crSpec, err := s.BuildReleaseSpec(ctx, namespaceName, componentName, req.ReleaseLine)
+	crSpec, err := s.BuildReleaseSpec(ctx, namespaceName, componentName, req.ReleaseLine, nil)
 	if err != nil {
 		return nil, err
 	}

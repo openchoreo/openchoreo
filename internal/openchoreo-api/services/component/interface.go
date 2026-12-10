@@ -36,9 +36,9 @@ type Service interface {
 }
 
 // ReleaseSpecBuilder builds the ComponentReleaseSpec that GenerateRelease would cut from
-// live cluster state.
+// live cluster state. A non-nil workload is used in place of the live Workload.
 type ReleaseSpecBuilder interface {
-	BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string) (*openchoreov1alpha1.ComponentReleaseSpec, error)
+	BuildReleaseSpec(ctx context.Context, namespaceName, componentName, releaseLine string, workload *openchoreov1alpha1.WorkloadTemplateSpec) (*openchoreov1alpha1.ComponentReleaseSpec, error)
 }
 
 var _ ReleaseSpecBuilder = (*componentService)(nil)
