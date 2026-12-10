@@ -426,12 +426,12 @@ func (s *componentService) fetchComponentTypeSpec(ctx context.Context, ctRef *op
 				// not explicitly set. When resolveComponentTypeKind has set an explicit kind,
 				// we must respect it and not silently switch to a different resource kind.
 				if ctRef.Kind != "" {
-					return nil, fmt.Errorf("ComponentType %q not found in namespace %q", componentTypeName, namespaceName)
+					return nil, fmt.Errorf("ComponentType %q in namespace %q: %w", componentTypeName, namespaceName, ErrComponentTypeNotFound)
 				}
 				cct := &openchoreov1alpha1.ClusterComponentType{}
 				if cctErr := s.k8sClient.Get(ctx, client.ObjectKey{Name: componentTypeName}, cct); cctErr != nil {
 					if client.IgnoreNotFound(cctErr) == nil {
-						return nil, fmt.Errorf("component type %q not found: no ComponentType in namespace %q or ClusterComponentType with that name", componentTypeName, namespaceName)
+						return nil, fmt.Errorf("no ComponentType %q in namespace %q or ClusterComponentType with that name: %w", componentTypeName, namespaceName, ErrComponentTypeNotFound)
 					}
 					return nil, fmt.Errorf("failed to get ClusterComponentType: %w", cctErr)
 				}

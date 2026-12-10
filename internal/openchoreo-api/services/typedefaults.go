@@ -4,7 +4,6 @@
 package services
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"sync"
@@ -57,15 +56,14 @@ func DefaultedJSONEqual(a, b any, schemaName TypeSpecSchema) (bool, error) {
 }
 
 func defaultedCanonical(v any, structural *apiextschema.Structural) (map[string]any, error) {
-	data, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
 	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
+	if err := decodeJSONNumbers(v, &m); err != nil {
 		return nil, err
 	}
-	schema.ApplyDefaults(m, structural)
+	m = schema.ApplyDefaults(m, structural)
+	if _, err := canonicalizeNumbers(m); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 

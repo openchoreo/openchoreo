@@ -481,6 +481,28 @@ func TestCreateComponentReleaseRejectsMismatchedSnapshot(t *testing.T) {
 		requireRejected(t, err)
 	})
 
+	for _, refKind := range []openchoreov1alpha1.ComponentTypeRefKind{openchoreov1alpha1.ComponentTypeRefKindComponentType, ""} {
+		t.Run(fmt.Sprintf("live namespaced component type was deleted (ref kind %q)", refKind), func(t *testing.T) {
+			objs, spec := validLiveState(t, "")
+			var remaining []client.Object
+			for _, o := range objs {
+				switch obj := o.(type) {
+				case *openchoreov1alpha1.ComponentType:
+					continue
+				case *openchoreov1alpha1.Component:
+					obj.Spec.ComponentType.Kind = refKind
+				}
+				remaining = append(remaining, o)
+			}
+			svc := newService(t, remaining...)
+			_, err := svc.CreateComponentRelease(ctx, testNamespace,
+				&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Name: "mismatch"}, Spec: *spec})
+			var vErr *services.ValidationError
+			require.ErrorAs(t, err, &vErr)
+			require.Equal(t, http.StatusUnprocessableEntity, vErr.StatusCode)
+		})
+	}
+
 	t.Run("owner project does not match the component", func(t *testing.T) {
 		objs, spec := validLiveState(t, "")
 		spec.Owner.ProjectName = "other-project"
