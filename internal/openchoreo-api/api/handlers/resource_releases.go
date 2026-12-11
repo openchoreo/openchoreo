@@ -6,6 +6,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
@@ -106,6 +107,9 @@ func (h *Handler) CreateResourceRelease(
 		}
 		var validationErr *services.ValidationError
 		if errors.As(err, &validationErr) {
+			if validationErr.StatusCode == http.StatusUnprocessableEntity {
+				return gen.CreateResourceRelease422JSONResponse{UnprocessableContentJSONResponse: unprocessableContent(validationErr.Msg)}, nil
+			}
 			return gen.CreateResourceRelease400JSONResponse{BadRequestJSONResponse: badRequest(validationErr.Msg)}, nil
 		}
 		h.logger.Error("Failed to create resource release", "error", err)
