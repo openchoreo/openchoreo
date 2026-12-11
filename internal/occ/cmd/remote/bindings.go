@@ -168,23 +168,30 @@ func dotenvValue(v string) string {
 
 var dotenvEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`, "$", `\$`)
 
-// checkEnvFile fails unless path is free or holds a file occ wrote, so a session can
-// never overwrite, and then remove, a file the developer owns.
-func checkEnvFile(path string) error {
+// The options naming a file occ writes, for its error messages.
+const (
+	envFileFlag    = "--env-file"
+	statusFileFlag = "--status-file"
+)
+
+// checkOwnedFile fails unless path is free or holds a file occ wrote, so a session can
+// never overwrite, and then remove, a file the developer owns. flag is the option that
+// named path.
+func checkOwnedFile(flag, path string) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		// The file is written next to itself and renamed into place.
 		if _, derr := os.Stat(filepath.Dir(path)); derr != nil {
-			return fmt.Errorf("--env-file %s: %w", path, derr)
+			return fmt.Errorf("%s %s: %w", flag, path, derr)
 		}
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("--env-file %s: %w", path, err)
+		return fmt.Errorf("%s %s: %w", flag, path, err)
 	}
 	if !writtenByOcc(data) {
-		return fmt.Errorf("--env-file %s already exists and was not written by occ remote; "+
-			"remove it or name another file", path)
+		return fmt.Errorf("%s %s already exists and was not written by occ remote; "+
+			"remove it or name another file", flag, path)
 	}
 	return nil
 }
@@ -199,18 +206,18 @@ func writtenByOcc(data []byte) bool {
 	return json.Unmarshal(data, &probe) == nil && probe.Generator == envFileGenerator
 }
 
-// writeEnvFile replaces path with data through a rename, so a reader polling for the
+// writeOwnedFile replaces path with data through a rename, so a reader polling for the
 // file never sees it half-written. It returns the written file's identity for
-// removeEnvFile.
-func writeEnvFile(path string, data []byte) (os.FileInfo, error) {
-	if err := checkEnvFile(path); err != nil {
+// removeOwnedFile.
+func writeOwnedFile(flag, path string, data []byte) (os.FileInfo, error) {
+	if err := checkOwnedFile(flag, path); err != nil {
 		return nil, err
 	}
 	// CreateTemp makes the file owner-only, which is what a file holding credentials
 	// needs.
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
 	if err != nil {
-		return nil, fmt.Errorf("write --env-file: %w", err)
+		return nil, fmt.Errorf("write %s: %w", flag, err)
 	}
 	_, werr := tmp.Write(data)
 	var written os.FileInfo
@@ -225,14 +232,14 @@ func writeEnvFile(path string, data []byte) (os.FileInfo, error) {
 	}
 	if werr != nil {
 		_ = os.Remove(tmp.Name())
-		return nil, fmt.Errorf("write --env-file: %w", werr)
+		return nil, fmt.Errorf("write %s: %w", flag, werr)
 	}
 	return written, nil
 }
 
-// removeEnvFile deletes path if it is still the file written and occ's marker remains,
+// removeOwnedFile deletes path if it is still the file written and occ's marker remains,
 // so a session never removes the file another session replaced it with.
-func removeEnvFile(path string, written os.FileInfo) {
+func removeOwnedFile(path string, written os.FileInfo) {
 	fi, err := os.Stat(path)
 	if err != nil || !os.SameFile(fi, written) {
 		return

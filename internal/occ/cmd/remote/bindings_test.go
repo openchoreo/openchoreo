@@ -341,27 +341,27 @@ func TestEnvFileOwnership(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".env")
 
-	if err := checkEnvFile(filepath.Join(dir, "missing", ".env")); err == nil {
-		t.Error("checkEnvFile accepted a path in a missing directory")
+	if err := checkOwnedFile(envFileFlag, filepath.Join(dir, "missing", ".env")); err == nil {
+		t.Error("checkOwnedFile accepted a path in a missing directory")
 	}
 	first := []byte(envFileMarker + "\nA=1\n")
-	firstID, err := writeEnvFile(path, first)
+	firstID, err := writeOwnedFile(envFileFlag, path, first)
 	if err != nil {
 		t.Fatalf("write a new file: %v", err)
 	}
 	// A second session on the same path replaces the file.
-	secondID, err := writeEnvFile(path, []byte(envFileMarker+"\nA=2\n"))
+	secondID, err := writeOwnedFile(envFileFlag, path, []byte(envFileMarker+"\nA=2\n"))
 	if err != nil {
 		t.Fatalf("rewrite occ's own file: %v", err)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Errorf("directory holds %d entries, want only the env file (no temp files left)", len(entries))
 	}
-	removeEnvFile(path, firstID)
+	removeOwnedFile(path, firstID)
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("the first session removed the file the second session wrote: %v", err)
 	}
-	removeEnvFile(path, secondID)
+	removeOwnedFile(path, secondID)
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("occ's own file was not removed: %v", err)
 	}
@@ -370,10 +370,10 @@ func TestEnvFileOwnership(t *testing.T) {
 	if err := os.WriteFile(path, []byte(foreign), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writeEnvFile(path, first); err == nil {
+	if _, err := writeOwnedFile(envFileFlag, path, first); err == nil {
 		t.Error("overwrote a file occ did not write")
 	}
-	removeEnvFile(path, secondID)
+	removeOwnedFile(path, secondID)
 	if data, _ := os.ReadFile(path); string(data) != foreign {
 		t.Errorf("foreign file changed to %q", data)
 	}

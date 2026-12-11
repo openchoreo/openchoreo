@@ -33,6 +33,7 @@ func NewRemoteCmd() *cobra.Command {
 		dryRun        bool
 		localArgs     []string
 		envFile       string
+		statusFile    string
 		format        string
 		advertiseHost string
 		bind          string
@@ -65,7 +66,8 @@ func NewRemoteCmd() *cobra.Command {
 			"--advertise-host when the app reaches this machine under another name, such as " +
 			"host.docker.internal from a container, and --bind to listen on an address other " +
 			"than 127.0.0.1, such as the Docker bridge on Linux. A specific --bind address is " +
-			"also the host the bindings name.\n\n" +
+			"also the host the bindings name. --status-file keeps a JSON file with the " +
+			"session's state, for a tool that shows it or waits for the session to be ready.\n\n" +
 			"Values a dependency publishes through a Secret or ConfigMap are read in the data " +
 			"plane and returned over the tunnel, so they never pass through the control plane. " +
 			"They are placed in the subshell's environment and any --env-file (or, for file " +
@@ -82,6 +84,7 @@ func NewRemoteCmd() *cobra.Command {
 			"  occ remote comp1/workload.yaml --env development --env-file .env.local -- npm run dev\n" +
 			"  occ remote comp1/workload.yaml --env development --advertise-host host.docker.internal --env-file .env.containers\n" +
 			"  occ remote comp1/workload.yaml --env development --bind 172.17.0.1 --env-file .env.containers\n" +
+			"  occ remote comp1/workload.yaml --env development --env-file bindings.json --format json --status-file status.json\n" +
 			"  occ remote comp1/workload.yaml --env development --print-env --format json",
 		Args: func(cmd *cobra.Command, args []string) error {
 			_, _, err := sessionArgs(args, cmd.ArgsLenAtDash())
@@ -147,6 +150,7 @@ func NewRemoteCmd() *cobra.Command {
 				DryRun:         dryRun,
 				Command:        command,
 				EnvFile:        envFile,
+				StatusFile:     statusFile,
 				Format:         format,
 				AdvertiseHost:  advertiseHost,
 				Bind:           bind,
@@ -182,6 +186,10 @@ func NewRemoteCmd() *cobra.Command {
 		"tunnels are up, and remove it when the session ends. It holds fetched secret values "+
 		"unless --no-secrets is set, and stays behind if occ is killed or crashes, for you to "+
 		"delete. Without a command after --, the tunnels stay open until Ctrl-C")
+	cmd.Flags().StringVar(&statusFile, "status-file", "", "Keep this file up to date with the "+
+		"session's state as JSON: starting, ready or degraded, each workload's renewal and "+
+		"expiry, and each tunnel's state. It is removed when the session ends, and names occ's "+
+		"process ID so a reader can tell a file left behind by a crash")
 	cmd.Flags().StringVar(&format, "format", "", "Format of --print-env and --env-file: "+
 		"json or dotenv. With --print-env, the bindings go to stdout and progress to stderr. "+
 		"Defaults to text for --print-env and dotenv for --env-file")
@@ -196,6 +204,7 @@ func NewRemoteCmd() *cobra.Command {
 	cmd.MarkFlagsMutuallyExclusive("show-secrets", "no-secrets")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "print-env")
 	cmd.MarkFlagsMutuallyExclusive("dry-run", "env-file")
+	cmd.MarkFlagsMutuallyExclusive("dry-run", "status-file")
 	flags.AddNamespace(cmd)
 	flags.AddEnvironment(cmd)
 	return cmd

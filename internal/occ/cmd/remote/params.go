@@ -46,6 +46,9 @@ type ConnectParams struct {
 	// removed when the session ends. Without Command it holds the tunnels open like
 	// PrintEnv.
 	EnvFile string
+	// StatusFile, when set, is kept up to date with the session's state as JSON from the
+	// start of the session, and removed when it ends.
+	StatusFile string
 	// Format is how PrintEnv and EnvFile render the bindings: formatJSON, formatDotenv,
 	// or empty for the default (text for PrintEnv, dotenv for EnvFile).
 	Format string
