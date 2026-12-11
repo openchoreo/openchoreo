@@ -107,6 +107,31 @@ func TestExtract(t *testing.T) {
 	}
 }
 
+const sampleAsyncAPI = `
+asyncapi: "2.6.0"
+channels:
+  /device/telemetry:
+    publish: {}
+  /device/commands:
+    subscribe: {}
+`
+
+func TestExtractAsyncAPIChannels(t *testing.T) {
+	got, err := Extract(v1alpha1.EndpointProtocolWebsocket, &v1alpha1.Schema{Type: "asyncapi", Content: sampleAsyncAPI})
+	require.NoError(t, err)
+	assert.Equal(t, []EndpointResource{
+		{Kind: "AsyncAPI", Method: "subscribe", Path: "/device/commands"},
+		{Kind: "AsyncAPI", Method: "publish", Path: "/device/telemetry"},
+	}, got)
+}
+
+func TestExtractAsyncAPIInvalidYAMLErrors(t *testing.T) {
+	got, err := Extract(v1alpha1.EndpointProtocolWebsocket, &v1alpha1.Schema{Type: "asyncapi", Content: "channels: [oops"})
+	require.Error(t, err)
+	assert.NotNil(t, got)
+	assert.Equal(t, []EndpointResource{}, got)
+}
+
 func TestNormalizeSchemaType(t *testing.T) {
 	cases := map[string]struct {
 		want SchemaType
