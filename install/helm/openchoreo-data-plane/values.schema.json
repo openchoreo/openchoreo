@@ -731,6 +731,31 @@
           "title": "enabled",
           "type": "boolean"
         },
+        "extraListeners": {
+          "default": [],
+          "description": "Additional Gateway API listeners appended as-is after the built-in ones. Use this to serve a\nsecond set of hostnames with its own certificate on the same Gateway, selected by SNI.\nThe names http, https and tls-passthrough are reserved.\nExample:\n  extraListeners:\n    - name: https-internal\n      protocol: HTTPS\n      port: 443\n      hostname: \"*.internal.example.com\"\n      allowedRoutes:\n        namespaces:\n          from: All\n      tls:\n        mode: Terminate\n        certificateRefs:\n          - kind: Secret\n            name: internal-gateway-tls\n",
+          "items": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer"
+              },
+              "protocol": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "protocol",
+              "port"
+            ],
+            "type": "object"
+          },
+          "title": "extraListeners",
+          "type": "array"
+        },
         "gatewayClassName": {
           "default": "kgateway",
           "description": "GatewayClass name to reference in the Gateway CR",

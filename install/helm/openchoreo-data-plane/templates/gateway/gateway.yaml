@@ -82,4 +82,12 @@ spec:
       tls:
         mode: Passthrough
 {{- end }}
+{{- range .Values.gateway.extraListeners }}
+{{- if has .name (list "http" "https" "tls-passthrough") }}
+{{- fail (printf "gateway.extraListeners: listener name %q is reserved by the chart" .name) }}
+{{- end }}
+{{- end }}
+{{- with .Values.gateway.extraListeners }}
+    {{- toYaml . | nindent 4 }}
+{{- end }}
 {{- end }}
