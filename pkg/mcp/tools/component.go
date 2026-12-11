@@ -14,6 +14,9 @@ import (
 	"github.com/openchoreo/openchoreo/internal/releaseline"
 )
 
+// fieldKey is the "key" field name in env var and file entries.
+const fieldKey = "key"
+
 //nolint:dupl // paginated list handlers share similar structure
 func (t *Toolsets) RegisterListComponents(s *mcp.Server, perms map[string]ToolPermission) {
 	const name = "list_components"
@@ -279,7 +282,9 @@ func (t *Toolsets) RegisterCreateReleaseBinding(s *mcp.Server, perms map[string]
 			"workload_overrides": map[string]any{
 				"type": "object",
 				"description": "Optional: workload configuration overrides. " +
-					"Use get_workload_schema to see the full structure.",
+					"Use get_workload_schema to see the full structure. Env and file entries take either a literal " +
+					`value or valueFrom: {"secretKeyRef": {"name": "<SecretReference>", "key": "<key>"}} ` +
+					"(see list_secret_references).",
 			},
 		}, []string{"namespace_name", "project_name", "component_name", "environment", "release_name"}),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
@@ -363,7 +368,9 @@ func (t *Toolsets) RegisterUpdateReleaseBinding(s *mcp.Server, perms map[string]
 			"workload_overrides": map[string]any{
 				"type": "object",
 				"description": "Optional: workload configuration overrides. " +
-					"Use get_workload_schema to see the full structure.",
+					"Use get_workload_schema to see the full structure. Env and file entries take either a literal " +
+					`value or valueFrom: {"secretKeyRef": {"name": "<SecretReference>", "key": "<key>"}} ` +
+					"(see list_secret_references). The given overrides replace the binding's existing ones.",
 			},
 		}, []string{"namespace_name", "binding_name"}),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
@@ -467,17 +474,23 @@ func parseEnvVars(container map[string]interface{}) ([]gen.EnvVar, error) {
 		}
 		for k := range evMap {
 			switch k {
-			case "key", "value":
-			case "valueFrom":
-				return nil, fmt.Errorf("workload_overrides.container.env[%d]: valueFrom is not supported via MCP", i)
+			case fieldKey, "value", "valueFrom":
 			default:
 				return nil, fmt.Errorf(
-					"unknown field %q in workload_overrides.container.env[%d], allowed fields: [key, value]", k, i)
+					"unknown field %q in workload_overrides.container.env[%d], allowed fields: [key, value, valueFrom]", k, i)
 			}
 		}
-		key, _ := evMap["key"].(string)
+		key, _ := evMap[fieldKey].(string)
 		if key == "" {
 			return nil, fmt.Errorf("workload_overrides.container.env[%d]: \"key\" is required and must be non-empty", i)
+		}
+		valueFrom, err := parseValueFrom(evMap, fmt.Sprintf("workload_overrides.container.env[%d]", i))
+		if err != nil {
+			return nil, err
+		}
+		if valueFrom != nil {
+			envVars = append(envVars, gen.EnvVar{Key: key, ValueFrom: valueFrom})
+			continue
 		}
 		value, _ := evMap["value"].(string)
 		envVars = append(envVars, gen.EnvVar{Key: key, Value: &value})
@@ -502,16 +515,14 @@ func parseFileVars(container map[string]interface{}) ([]gen.FileVar, error) {
 		}
 		for k := range fMap {
 			switch k {
-			case "key", "mountPath", "value":
-			case "valueFrom":
-				return nil, fmt.Errorf("workload_overrides.container.files[%d]: valueFrom is not supported via MCP", i)
+			case fieldKey, "mountPath", "value", "valueFrom":
 			default:
 				return nil, fmt.Errorf(
-					"unknown field %q in workload_overrides.container.files[%d],"+
-						"allowed fields: [key, mountPath, value]", k, i)
+					"unknown field %q in workload_overrides.container.files[%d], "+
+						"allowed fields: [key, mountPath, value, valueFrom]", k, i)
 			}
 		}
-		key, _ := fMap["key"].(string)
+		key, _ := fMap[fieldKey].(string)
 		if key == "" {
 			return nil, fmt.Errorf("workload_overrides.container.files[%d]: \"key\" is required and must be non-empty", i)
 		}
@@ -519,10 +530,65 @@ func parseFileVars(container map[string]interface{}) ([]gen.FileVar, error) {
 		if mountPath == "" {
 			return nil, fmt.Errorf("workload_overrides.container.files[%d]: \"mountPath\" is required and must be non-empty", i)
 		}
+		valueFrom, err := parseValueFrom(fMap, fmt.Sprintf("workload_overrides.container.files[%d]", i))
+		if err != nil {
+			return nil, err
+		}
+		if valueFrom != nil {
+			fileVars = append(fileVars, gen.FileVar{Key: key, MountPath: mountPath, ValueFrom: valueFrom})
+			continue
+		}
 		value, _ := fMap["value"].(string)
 		fileVars = append(fileVars, gen.FileVar{Key: key, MountPath: mountPath, Value: &value})
 	}
 	return fileVars, nil
+}
+
+// parseValueFrom parses an optional valueFrom of an env or file override. Only a secretKeyRef with a non-empty
+// name and key is accepted, so secret material is never sent inline.
+func parseValueFrom(entry map[string]interface{}, path string) (*gen.EnvVarValueFrom, error) {
+	raw, exists := entry["valueFrom"]
+	if !exists {
+		return nil, nil
+	}
+	if _, hasValue := entry["value"]; hasValue {
+		return nil, fmt.Errorf("%s: only one of value or valueFrom can be set", path)
+	}
+	valueFrom, ok := raw.(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("%s.valueFrom must be an object", path)
+	}
+	for k := range valueFrom {
+		if k != "secretKeyRef" {
+			return nil, fmt.Errorf("unknown field %q in %s.valueFrom, allowed fields: [secretKeyRef]", k, path)
+		}
+	}
+	refRaw, exists := valueFrom["secretKeyRef"]
+	if !exists {
+		return nil, fmt.Errorf("%s.valueFrom.secretKeyRef is required", path)
+	}
+	ref, ok := refRaw.(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("%s.valueFrom.secretKeyRef must be an object", path)
+	}
+	for k := range ref {
+		if k != "name" && k != fieldKey {
+			return nil, fmt.Errorf("unknown field %q in %s.valueFrom.secretKeyRef, allowed fields: [name, key]", k, path)
+		}
+	}
+	name, _ := ref["name"].(string)
+	key, _ := ref[fieldKey].(string)
+	if name == "" || key == "" {
+		return nil, fmt.Errorf("%s.valueFrom.secretKeyRef: \"name\" and \"key\" are required and must be non-empty", path)
+	}
+
+	result := &gen.EnvVarValueFrom{}
+	result.SecretKeyRef = &struct {
+		Key  *string `json:"key,omitempty"`
+		Name *string `json:"name,omitempty"`
+	}{Key: &key, Name: &name}
+
+	return result, nil
 }
 
 func (t *Toolsets) RegisterCreateWorkload(s *mcp.Server, perms map[string]ToolPermission) {
