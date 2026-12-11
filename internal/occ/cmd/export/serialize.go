@@ -150,7 +150,7 @@ func serializeResource(resource Resource) (SerializedFile, error) {
 	if identity.Kind != resource.Kind || identity.APIVersion == "" {
 		return SerializedFile{}, fmt.Errorf("object must have matching kind and a nonempty apiVersion")
 	}
-	filePath, err := resourcePath(resource, identity.Spec.Owner)
+	filePath, err := getResourcePath(resource, identity.Spec.Owner)
 	if err != nil {
 		return SerializedFile{}, err
 	}
@@ -244,7 +244,7 @@ func (key yamlMapKey) MarshalYAML() (any, error) {
 	return string(key), nil
 }
 
-func resourcePath(resource Resource, owner resourceOwner) (string, error) {
+func getResourcePath(resource Resource, owner resourceOwner) (string, error) {
 	layout, ok := resourceLayouts[resource.Kind]
 	if !ok {
 		return "", fmt.Errorf("unsupported resource kind %q", resource.Kind)
@@ -252,7 +252,7 @@ func resourcePath(resource Resource, owner resourceOwner) (string, error) {
 	if err := validatePathPart(resource.Name, "metadata.name"); err != nil {
 		return "", err
 	}
-	base, err := layoutBase(resource, layout.scope, owner)
+	base, err := getLayoutBase(resource, layout.scope, owner)
 	if err != nil {
 		return "", err
 	}
@@ -262,13 +262,52 @@ func resourcePath(resource Resource, owner resourceOwner) (string, error) {
 	}
 	parts := strings.Split(path.Join(base, layout.directory, filename), "/")
 	for i, part := range parts {
-		parts[i] = portablePathPart(part)
+		parts[i] = getPortablePathPart(part)
 	}
 	return strings.Join(parts, "/"), nil
 }
 
-// portablePathPart escapes Windows device names with ~ and doubles literal ~ characters.
-func portablePathPart(value string) string {
+func getMultiRepoPath(monoPath string) (string, error) {
+	parts := strings.Split(monoPath, "/")
+	if parts[0] == "platform-shared" {
+		return path.Join("platform", monoPath), nil
+	}
+	if parts[0] != "namespaces" || len(parts) < 3 {
+		return "", fmt.Errorf("cannot map export path %q to multi-repository layout", monoPath)
+	}
+	if len(parts) == 3 && parts[2] == "namespace.yaml" ||
+		len(parts) >= 4 && parts[2] == "platform" {
+		return path.Join("platform", monoPath), nil
+	}
+	return path.Join("applications", monoPath), nil
+}
+
+func getMultiRepoFiles(files []SerializedFile) ([]SerializedFile, error) {
+	result := make([]SerializedFile, len(files))
+	for i, file := range files {
+		mapped, err := getMultiRepoPath(file.Path)
+		if err != nil {
+			return nil, err
+		}
+		result[i] = SerializedFile{Path: mapped, Data: file.Data}
+	}
+	return result, nil
+}
+
+func getMultiRepoPaths(paths map[string]struct{}) (map[string]struct{}, error) {
+	result := make(map[string]struct{}, len(paths))
+	for name := range paths {
+		mapped, err := getMultiRepoPath(name)
+		if err != nil {
+			return nil, err
+		}
+		result[mapped] = struct{}{}
+	}
+	return result, nil
+}
+
+// getPortablePathPart escapes Windows device names with ~ and doubles literal ~ characters.
+func getPortablePathPart(value string) string {
 	encoded := strings.ReplaceAll(value, "~", "~~")
 	base, _, _ := strings.Cut(value, ".")
 	base = strings.ToUpper(strings.TrimRight(base, " "))
@@ -285,7 +324,7 @@ func portablePathPart(value string) string {
 	return encoded
 }
 
-func layoutBase(resource Resource, scope resourceScope, owner resourceOwner) (string, error) {
+func getLayoutBase(resource Resource, scope resourceScope, owner resourceOwner) (string, error) {
 	if scope == clusterScope || scope == namespaceScope {
 		if resource.Namespace != "" {
 			return "", fmt.Errorf("cluster-scoped object must not have a namespace")
@@ -302,10 +341,10 @@ func layoutBase(resource Resource, scope resourceScope, owner resourceOwner) (st
 	if scope == platformScope {
 		return path.Join(base, "platform"), nil
 	}
-	return applicationBase(base, resource, scope, owner)
+	return getApplicationBase(base, resource, scope, owner)
 }
 
-func applicationBase(base string, resource Resource, scope resourceScope, owner resourceOwner) (string, error) {
+func getApplicationBase(base string, resource Resource, scope resourceScope, owner resourceOwner) (string, error) {
 	projectName := owner.ProjectName
 	if resource.Kind == projectKind {
 		projectName = resource.Name
@@ -531,7 +570,7 @@ func planFileChanges(ctx context.Context, root *os.Root, files []SerializedFile,
 
 func findManagedFiles(ctx context.Context, root *os.Root, preservedPaths map[string]struct{}) (map[string]*fileSnapshot, error) {
 	managed := make(map[string]*fileSnapshot)
-	for _, prefix := range []string{"platform-shared", "namespaces"} {
+	for _, prefix := range []string{"platform-shared", "namespaces", "platform", "applications"} {
 		err := fs.WalkDir(root.FS(), prefix, func(name string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				if name == prefix && errors.Is(walkErr, os.ErrNotExist) {
@@ -602,8 +641,15 @@ func isManagedManifest(name string, data []byte) bool {
 		return false
 	}
 	resource := Resource{Kind: identity.Kind, Name: identity.Metadata.Name, Namespace: identity.Metadata.Namespace}
-	expected, err := resourcePath(resource, identity.Spec.Owner)
-	return err == nil && expected == name
+	expected, err := getResourcePath(resource, identity.Spec.Owner)
+	if err != nil {
+		return false
+	}
+	if expected == name {
+		return true
+	}
+	multiPath, err := getMultiRepoPath(expected)
+	return err == nil && multiPath == name
 }
 
 func checkDestination(root *os.Root, name string, managed map[string]*fileSnapshot) error {
@@ -657,7 +703,7 @@ func (t *fileTransaction) stageFile(index int) error {
 	if change.before != nil {
 		mode = change.before.mode
 	}
-	file, err := t.root.OpenFile(t.stagedName("new", index), os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	file, err := t.root.OpenFile(t.getStagedName("new", index), os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return err
 	}
@@ -670,7 +716,7 @@ func (t *fileTransaction) stageFile(index int) error {
 	return errors.Join(writeErr, chmodErr, file.Sync(), file.Close())
 }
 
-func (t *fileTransaction) stagedName(prefix string, index int) string {
+func (t *fileTransaction) getStagedName(prefix string, index int) string {
 	return filepath.Join(t.scratch, fmt.Sprintf("%s-%d", prefix, index))
 }
 
@@ -694,17 +740,17 @@ func (t *fileTransaction) applyChange(index int) error {
 	if change.before != nil {
 		var err error
 		if change.remove {
-			err = t.root.Rename(filepath.FromSlash(change.path), t.stagedName("old", index))
+			err = t.root.Rename(filepath.FromSlash(change.path), t.getStagedName("old", index))
 		} else {
 			// Link the original into the backup directory.
 			link := t.link
 			if link == nil {
 				link = t.root.Link
 			}
-			err = link(filepath.FromSlash(change.path), t.stagedName("old", index))
+			err = link(filepath.FromSlash(change.path), t.getStagedName("old", index))
 			// Fall back to renaming when hard links are unavailable.
 			if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, syscall.EPERM) {
-				err = t.root.Rename(filepath.FromSlash(change.path), t.stagedName("old", index))
+				err = t.root.Rename(filepath.FromSlash(change.path), t.getStagedName("old", index))
 				change.backupMoved = err == nil
 			}
 		}
@@ -719,11 +765,11 @@ func (t *fileTransaction) applyChange(index int) error {
 	if err := t.makeParents(change.path); err != nil {
 		return err
 	}
-	installedInfo, err := t.root.Lstat(t.stagedName("new", index))
+	installedInfo, err := t.root.Lstat(t.getStagedName("new", index))
 	if err != nil {
 		return err
 	}
-	if err := t.root.Rename(t.stagedName("new", index), filepath.FromSlash(change.path)); err != nil {
+	if err := t.root.Rename(t.getStagedName("new", index), filepath.FromSlash(change.path)); err != nil {
 		return err
 	}
 	change.installed = true
@@ -854,7 +900,7 @@ func (t *fileTransaction) rollback() error {
 			rollbackErr = errors.Join(rollbackErr, t.root.Remove(filepath.FromSlash(change.path)))
 		}
 		if change.backedUp {
-			rollbackErr = errors.Join(rollbackErr, t.root.Rename(t.stagedName("old", i), filepath.FromSlash(change.path)))
+			rollbackErr = errors.Join(rollbackErr, t.root.Rename(t.getStagedName("old", i), filepath.FromSlash(change.path)))
 		}
 	}
 	if rollbackErr != nil {
@@ -891,7 +937,7 @@ func (t *fileTransaction) checkRollbackChange(index int) error {
 	default:
 		// Check the original left at the destination after a failed installation.
 		var err error
-		expectedInfo, err = t.root.Lstat(t.stagedName("old", index))
+		expectedInfo, err = t.root.Lstat(t.getStagedName("old", index))
 		if err != nil {
 			return err
 		}

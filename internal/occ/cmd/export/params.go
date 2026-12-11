@@ -15,17 +15,22 @@ type Params struct {
 	OutputDir string
 	// AllReleases includes the complete release history.
 	AllReleases bool
+	MultiRepo   bool
+	MonoRepo    bool
 }
 
 func (p Params) validate() error {
 	if strings.TrimSpace(p.OutputDir) == "" {
 		return fmt.Errorf("output directory is required (use -o or --output)")
 	}
+	if p.MultiRepo && p.MonoRepo {
+		return fmt.Errorf("--multi-repo and --mono-repo cannot be used together")
+	}
 	return nil
 }
 
-// pageParams supplies the page limit and optional cursor.
-func pageParams(limit int, cursor string) (*gen.LimitParam, *gen.CursorParam) {
+// getPageParams supplies the page limit and optional cursor.
+func getPageParams(limit int, cursor string) (*gen.LimitParam, *gen.CursorParam) {
 	if cursor == "" {
 		return &limit, nil
 	}

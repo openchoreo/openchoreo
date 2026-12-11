@@ -74,6 +74,55 @@ func TestRun_ExportsFilteredObjects(t *testing.T) {
 	assert.Equal(t, namespaceKind, namespace.Kind)
 }
 
+func TestRun_ExportsMultiRepoLayoutAndPrunesPreviousLayout(t *testing.T) {
+	f := newFetchFixture(t, false)
+	directory := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(directory, "README.md"), []byte("keep\n"), 0o600))
+
+	mono, err := Run(context.Background(), f.client, Params{OutputDir: directory})
+	require.NoError(t, err)
+	require.Len(t, mono.Files, 69)
+	switchNeeded, err := needsLayoutSwitchConfirmation(context.Background(), directory, true)
+	require.NoError(t, err)
+	assert.True(t, switchNeeded)
+	switchNeeded, err = needsLayoutSwitchConfirmation(context.Background(), directory, false)
+	require.NoError(t, err)
+	assert.False(t, switchNeeded)
+
+	multi, err := Run(context.Background(), f.client, Params{OutputDir: directory, MultiRepo: true})
+	require.NoError(t, err)
+	require.Len(t, multi.Files, 69)
+	assert.Equal(t, FileCounts{Created: 69, Deleted: 69}, multi.Counts)
+	switchNeeded, err = needsLayoutSwitchConfirmation(context.Background(), directory, false)
+	require.NoError(t, err)
+	assert.True(t, switchNeeded)
+	switchNeeded, err = needsLayoutSwitchConfirmation(context.Background(), directory, true)
+	require.NoError(t, err)
+	assert.False(t, switchNeeded)
+	for _, file := range multi.Files {
+		assert.True(t, strings.HasPrefix(file.Path, "platform/") || strings.HasPrefix(file.Path, "applications/"), file.Path)
+	}
+	for _, name := range []string{
+		"platform/platform-shared/project-types/clusterprojecttypes-0.yaml",
+		"platform/namespaces/acme/namespace.yaml",
+		"platform/namespaces/acme/platform/infra/deployment-pipelines/deploymentpipelines-0.yaml",
+		"applications/namespaces/acme/projects/store/components/checkout/workloads/workloads-0.yaml",
+	} {
+		assert.FileExists(t, filepath.Join(directory, filepath.FromSlash(name)))
+	}
+	assert.NoFileExists(t, filepath.Join(directory, "platform-shared", "project-types", "clusterprojecttypes-0.yaml"))
+	assert.NoFileExists(t, filepath.Join(directory, "namespaces", "acme", "namespace.yaml"))
+
+	mono, err = Run(context.Background(), f.client, Params{OutputDir: directory, MonoRepo: true})
+	require.NoError(t, err)
+	assert.Equal(t, FileCounts{Created: 69, Deleted: 69}, mono.Counts)
+	assert.FileExists(t, filepath.Join(directory, "namespaces", "acme", "namespace.yaml"))
+	assert.NoFileExists(t, filepath.Join(directory, "platform", "namespaces", "acme", "namespace.yaml"))
+	data, err := os.ReadFile(filepath.Join(directory, "README.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "keep\n", string(data))
+}
+
 func TestRun_PreservesComponentNumbersFromHTTP(t *testing.T) {
 	f := newFetchFixture(t, false)
 	f.override = func(req *http.Request) (*http.Response, error) {

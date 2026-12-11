@@ -120,7 +120,7 @@ func TestSerialize_RequiredLayout(t *testing.T) {
 	}
 }
 
-func TestPortablePathPart(t *testing.T) {
+func TestGetPortablePathPart(t *testing.T) {
 	reserved := make([]string, 0, 30)
 	reserved = append(reserved, "con", "PRN", "aux", "NuL", "CONIN$", "conout$")
 	for _, prefix := range []string{"com", "LPT"} {
@@ -130,15 +130,15 @@ func TestPortablePathPart(t *testing.T) {
 	}
 	for _, name := range reserved {
 		for _, suffix := range []string{"", ".txt"} {
-			assert.Equal(t, "~"+name+suffix, portablePathPart(name+suffix))
+			assert.Equal(t, "~"+name+suffix, getPortablePathPart(name+suffix))
 		}
 	}
 	for _, name := range []string{"normal", "null", "console", "com", "com0", "com10", "lpt", "lpt0", "lpt10"} {
-		assert.Equal(t, name, portablePathPart(name))
+		assert.Equal(t, name, getPortablePathPart(name))
 	}
-	assert.Equal(t, "~~nul", portablePathPart("~nul"))
-	assert.Equal(t, "~~~~nul", portablePathPart("~~nul"))
-	assert.Equal(t, "name~~suffix", portablePathPart("name~suffix"))
+	assert.Equal(t, "~~nul", getPortablePathPart("~nul"))
+	assert.Equal(t, "~~~~nul", getPortablePathPart("~~nul"))
+	assert.Equal(t, "name~~suffix", getPortablePathPart("name~suffix"))
 }
 
 func TestSerialize_PortableNames(t *testing.T) {
@@ -675,7 +675,7 @@ func TestFileTransaction_RollsBackMidApplyFailure(t *testing.T) {
 	require.Len(t, changes, 2)
 	tx := &fileTransaction{root: root, changes: changes}
 	require.NoError(t, tx.stage(context.Background()))
-	require.NoError(t, root.Remove(tx.stagedName("new", 1)))
+	require.NoError(t, root.Remove(tx.getStagedName("new", 1)))
 	err = tx.apply(context.Background())
 	require.Error(t, err)
 	assert.True(t, tx.changes[0].installed)
@@ -710,11 +710,11 @@ func TestFileTransaction_UpdatesWithoutHardLinks(t *testing.T) {
 					if failure == "later" {
 						index = 1
 					}
-					require.NoError(t, root.Remove(tx.stagedName("new", index)))
+					require.NoError(t, root.Remove(tx.getStagedName("new", index)))
 				}
 				err = tx.apply(context.Background())
 				require.True(t, tx.changes[0].backupMoved)
-				backupInfo, statErr := root.Lstat(tx.stagedName("old", 0))
+				backupInfo, statErr := root.Lstat(tx.getStagedName("old", 0))
 				require.NoError(t, statErr)
 				assert.True(t, os.SameFile(originalInfo, backupInfo))
 				if failure == "" {
@@ -740,7 +740,7 @@ func TestFileTransaction_UpdatesWithoutHardLinks(t *testing.T) {
 					data, err := root.ReadFile("manifest.yaml")
 					require.NoError(t, err)
 					assert.Equal(t, current, data)
-					data, err = root.ReadFile(tx.stagedName("old", 0))
+					data, err = root.ReadFile(tx.getStagedName("old", 0))
 					require.NoError(t, err)
 					assert.Equal(t, previous, data)
 					return
@@ -854,7 +854,7 @@ func TestFileTransaction_RollbackPreservesConcurrentChanges(t *testing.T) {
 				require.NoError(t, err)
 				currentData, err := os.ReadFile(name)
 				require.NoError(t, err)
-				require.NoError(t, root.Remove(tx.stagedName("new", 2)))
+				require.NoError(t, root.Remove(tx.getStagedName("new", 2)))
 				cause := tx.applyChange(2)
 				require.Error(t, cause)
 				err = tx.abort(cause, directory)
@@ -875,7 +875,7 @@ func TestFileTransaction_RollbackPreservesConcurrentChanges(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, before, string(data), "unconflicted changes must still be restored")
 				if operation != createOperation {
-					data, err = root.ReadFile(tx.stagedName("old", 0))
+					data, err = root.ReadFile(tx.getStagedName("old", 0))
 					require.NoError(t, err)
 					assert.Equal(t, before, string(data), "backup must remain available for recovery")
 				}

@@ -39,7 +39,7 @@ type resourceFetcher func(context.Context, string) ([]Resource, error)
 // Fetch collects configuration and selected releases across the cluster.
 // Requests are sequential and do not form an atomic snapshot.
 func Fetch(ctx context.Context, c client.Interface, allReleases bool) (*FetchResult, error) {
-	return fetchResources(ctx, c, allReleases, releaseCutoff(time.Now()))
+	return fetchResources(ctx, c, allReleases, getReleaseCutoff(time.Now()))
 }
 
 func fetchResources(ctx context.Context, c client.Interface, allReleases bool, cutoff time.Time) (*FetchResult, error) {
@@ -56,7 +56,7 @@ func fetchResources(ctx context.Context, c client.Interface, allReleases bool, c
 		return nil, fmt.Errorf("generated API client is missing")
 	}
 
-	resources, err := fetchCollections(ctx, "", clusterFetchers(api))
+	resources, err := fetchCollections(ctx, "", getClusterFetchers(api))
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func fetchResources(ctx context.Context, c client.Interface, allReleases bool, c
 		return nil, err
 	}
 
-	fetchers := namespacedFetchers(api)
+	fetchers := getNamespacedFetchers(api)
 	preservedPaths := make(map[string]struct{})
 	var warnings []string
 	for _, namespace := range namespaces {
@@ -88,13 +88,13 @@ func fetchResources(ctx context.Context, c client.Interface, allReleases bool, c
 		resources = append(resources, lines...)
 		// Release selection requires bindings to identify referenced releases.
 		selection := releaseSelection{
-			all: allReleases, cutoff: cutoff, references: bindingReleaseReferences(items), preservedPaths: preservedPaths,
+			all: allReleases, cutoff: cutoff, references: getBindingReleaseReferences(items), preservedPaths: preservedPaths,
 		}
-		releases, err := fetchCollections(ctx, name, releaseFetchers(api, &selection))
+		releases, err := fetchCollections(ctx, name, getReleaseFetchers(api, &selection))
 		if err != nil {
 			return nil, err
 		}
-		warnings = append(warnings, selection.referenceWarnings()...)
+		warnings = append(warnings, selection.getReferenceWarnings()...)
 		resources = append(resources, releases...)
 	}
 	result := &FetchResult{Resources: resources, PreservedPaths: preservedPaths, Warnings: warnings}
@@ -116,7 +116,7 @@ func fetchReleaseLines(ctx context.Context, c *gen.ClientWithResponses, namespac
 		}
 		fetch := newFetcher(releaseLineKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ReleaseLine], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				response, err := decodePage[gen.ReleaseLine](c.ListComponentReleaseLines(ctx, namespace, component.Name,
 					&gen.ListComponentReleaseLinesParams{Limit: pageLimit, Cursor: pageCursor}))
 				if err != nil || response == nil {
@@ -145,8 +145,8 @@ func fetchReleaseLines(ctx context.Context, c *gen.ClientWithResponses, namespac
 	return lines, nil
 }
 
-// releaseCutoff returns the UTC three-month cutoff, clamped to the target month's last day.
-func releaseCutoff(now time.Time) time.Time {
+// getReleaseCutoff returns the UTC three-month cutoff, clamped to the target month's last day.
+func getReleaseCutoff(now time.Time) time.Time {
 	now = now.UTC()
 	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -3, 0)
 	day := min(now.Day(), month.AddDate(0, 1, -1).Day())
@@ -164,7 +164,7 @@ type releaseSelection struct {
 	preservedPaths map[string]struct{}
 }
 
-func bindingReleaseReferences(resources []Resource) map[releaseIdentity]bool {
+func getBindingReleaseReferences(resources []Resource) map[releaseIdentity]bool {
 	references := make(map[releaseIdentity]bool)
 	for _, resource := range resources {
 		var kind string
@@ -210,7 +210,7 @@ func (s *releaseSelection) include(kind, namespace string, metadata gen.ObjectMe
 	if s.all || referenced || metadata.CreationTimestamp == nil || !metadata.CreationTimestamp.Before(s.cutoff) {
 		return true, nil
 	}
-	name, err := resourcePath(Resource{Kind: kind, Namespace: namespace, Name: metadata.Name}, owner)
+	name, err := getResourcePath(Resource{Kind: kind, Namespace: namespace, Name: metadata.Name}, owner)
 	if err != nil {
 		return false, fmt.Errorf("locate excluded release %q: %w", metadata.Name, err)
 	}
@@ -218,7 +218,7 @@ func (s *releaseSelection) include(kind, namespace string, metadata gen.ObjectMe
 	return false, nil
 }
 
-func (s *releaseSelection) referenceWarnings() []string {
+func (s *releaseSelection) getReferenceWarnings() []string {
 	var warnings []string
 	for identity, found := range s.references {
 		if !found {
@@ -278,7 +278,7 @@ func fetchCollections(ctx context.Context, namespace string, fetchers []resource
 // fetchNamespaces collects every page of namespace objects.
 func fetchNamespaces(ctx context.Context, c *gen.ClientWithResponses) ([]gen.Namespace, error) {
 	return fetchAll(ctx, namespaceKind, "", func(limit int, cursor string) (*resourcePage[gen.Namespace], error) {
-		pageLimit, pageCursor := pageParams(limit, cursor)
+		pageLimit, pageCursor := getPageParams(limit, cursor)
 		return decodePage[gen.Namespace](c.ListNamespaces(ctx, &gen.ListNamespacesParams{Limit: pageLimit, Cursor: pageCursor}))
 	})
 }
@@ -378,82 +378,82 @@ func newFetcher[T any](
 	}
 }
 
-// clusterFetchers declares the requested cluster-scoped inventory.
-func clusterFetchers(c *gen.ClientWithResponses) []resourceFetcher {
+// getClusterFetchers declares the requested cluster-scoped inventory.
+func getClusterFetchers(c *gen.ClientWithResponses) []resourceFetcher {
 	return []resourceFetcher{
 		newFetcher(clusterProjectTypeKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterProjectType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterProjectType](c.ListClusterProjectTypes(ctx, &gen.ListClusterProjectTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterProjectType) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterComponentTypeKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterComponentType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterComponentType](c.ListClusterComponentTypes(ctx, &gen.ListClusterComponentTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterComponentType) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterResourceTypeKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterResourceType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterResourceType](c.ListClusterResourceTypes(ctx, &gen.ListClusterResourceTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterResourceType) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterEndpointTypeKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterEndpointType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterEndpointType](c.ListClusterEndpointTypes(ctx, &gen.ListClusterEndpointTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterEndpointType) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterTraitKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterTrait], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterTrait](c.ListClusterTraits(ctx, &gen.ListClusterTraitsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterTrait) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterWorkflowKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterWorkflow], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterWorkflow](c.ListClusterWorkflows(ctx, &gen.ListClusterWorkflowsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterWorkflow) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterDataPlaneKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterDataPlane], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterDataPlane](c.ListClusterDataPlanes(ctx, &gen.ListClusterDataPlanesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterDataPlane) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterWorkflowPlaneKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterWorkflowPlane], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterWorkflowPlane](c.ListClusterWorkflowPlanes(ctx, &gen.ListClusterWorkflowPlanesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterWorkflowPlane) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterObservabilityPlaneKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterObservabilityPlane], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterObservabilityPlane](c.ListClusterObservabilityPlanes(ctx, &gen.ListClusterObservabilityPlanesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterObservabilityPlane) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterAuthzRoleKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterAuthzRole], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterAuthzRole](c.ListClusterRoles(ctx, &gen.ListClusterRolesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterAuthzRole) string { return item.Metadata.Name },
 		),
 		newFetcher(clusterAuthzRoleBindingKind,
 			func(ctx context.Context, _ string, limit int, cursor string) (*resourcePage[gen.ClusterAuthzRoleBinding], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ClusterAuthzRoleBinding](c.ListClusterRoleBindings(ctx, &gen.ListClusterRoleBindingsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ClusterAuthzRoleBinding) string { return item.Metadata.Name },
@@ -461,173 +461,173 @@ func clusterFetchers(c *gen.ClientWithResponses) []resourceFetcher {
 	}
 }
 
-// namespacedFetchers declares the requested namespaced inventory.
-func namespacedFetchers(c *gen.ClientWithResponses) []resourceFetcher {
+// getNamespacedFetchers declares the requested namespaced inventory.
+func getNamespacedFetchers(c *gen.ClientWithResponses) []resourceFetcher {
 	return []resourceFetcher{
 		newFetcher(deploymentPipelineKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.DeploymentPipeline], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.DeploymentPipeline](c.ListDeploymentPipelines(ctx, namespace, &gen.ListDeploymentPipelinesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.DeploymentPipeline) string { return item.Metadata.Name },
 		),
 		newFetcher(environmentKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Environment], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Environment](c.ListEnvironments(ctx, namespace, &gen.ListEnvironmentsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Environment) string { return item.Metadata.Name },
 		),
 		newFetcher(dataPlaneKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.DataPlane], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.DataPlane](c.ListDataPlanes(ctx, namespace, &gen.ListDataPlanesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.DataPlane) string { return item.Metadata.Name },
 		),
 		newFetcher(workflowPlaneKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.WorkflowPlane], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.WorkflowPlane](c.ListWorkflowPlanes(ctx, namespace, &gen.ListWorkflowPlanesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.WorkflowPlane) string { return item.Metadata.Name },
 		),
 		newFetcher(observabilityPlaneKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ObservabilityPlane], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ObservabilityPlane](c.ListObservabilityPlanes(ctx, namespace, &gen.ListObservabilityPlanesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ObservabilityPlane) string { return item.Metadata.Name },
 		),
 		newFetcher(projectTypeKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ProjectType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ProjectType](c.ListProjectTypes(ctx, namespace, &gen.ListProjectTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ProjectType) string { return item.Metadata.Name },
 		),
 		newFetcher(componentTypeKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ComponentType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ComponentType](c.ListComponentTypes(ctx, namespace, &gen.ListComponentTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ComponentType) string { return item.Metadata.Name },
 		),
 		newFetcher(resourceTypeKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ResourceType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ResourceType](c.ListResourceTypes(ctx, namespace, &gen.ListResourceTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ResourceType) string { return item.Metadata.Name },
 		),
 		newFetcher(endpointTypeKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.EndpointType], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.EndpointType](c.ListEndpointTypes(ctx, namespace, &gen.ListEndpointTypesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.EndpointType) string { return item.Metadata.Name },
 		),
 		newFetcher(traitKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Trait], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Trait](c.ListTraits(ctx, namespace, &gen.ListTraitsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Trait) string { return item.Metadata.Name },
 		),
 		newFetcher(workflowKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Workflow], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Workflow](c.ListWorkflows(ctx, namespace, &gen.ListWorkflowsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Workflow) string { return item.Metadata.Name },
 		),
 		newFetcher(authzRoleKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.AuthzRole], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.AuthzRole](c.ListNamespaceRoles(ctx, namespace, &gen.ListNamespaceRolesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.AuthzRole) string { return item.Metadata.Name },
 		),
 		newFetcher(authzRoleBindingKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.AuthzRoleBinding], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.AuthzRoleBinding](c.ListNamespaceRoleBindings(ctx, namespace, &gen.ListNamespaceRoleBindingsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.AuthzRoleBinding) string { return item.Metadata.Name },
 		),
 		newFetcher(observabilityAlertsNotificationChannelKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ObservabilityAlertsNotificationChannel], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ObservabilityAlertsNotificationChannel](c.ListObservabilityAlertsNotificationChannels(ctx, namespace, &gen.ListObservabilityAlertsNotificationChannelsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ObservabilityAlertsNotificationChannel) string { return item.Metadata.Name },
 		),
 		newFetcher(secretReferenceKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.SecretReference], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.SecretReference](c.ListSecretReferences(ctx, namespace, &gen.ListSecretReferencesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.SecretReference) string { return item.Metadata.Name },
 		),
 		newFetcher(projectKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Project], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Project](c.ListProjects(ctx, namespace, &gen.ListProjectsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Project) string { return item.Metadata.Name },
 		),
 		newFetcher(projectReleaseBindingKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ProjectReleaseBinding], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ProjectReleaseBinding](c.ListProjectReleaseBindings(ctx, namespace, &gen.ListProjectReleaseBindingsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ProjectReleaseBinding) string { return item.Metadata.Name },
 		),
 		newFetcher(componentKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Component], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Component](c.ListComponents(ctx, namespace, &gen.ListComponentsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Component) string { return item.Metadata.Name },
 		),
 		newFetcher(workloadKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Workload], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Workload](c.ListWorkloads(ctx, namespace, &gen.ListWorkloadsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Workload) string { return item.Metadata.Name },
 		),
 		newFetcher(releaseBindingKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ReleaseBinding], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ReleaseBinding](c.ListReleaseBindings(ctx, namespace, &gen.ListReleaseBindingsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ReleaseBinding) string { return item.Metadata.Name },
 		),
 		newFetcher(endpointKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.Endpoint], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.Endpoint](c.ListEndpoints(ctx, namespace, &gen.ListEndpointsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.Endpoint) string { return item.Metadata.Name },
 		),
 		newFetcher(endpointReleaseBindingKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.EndpointReleaseBinding], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.EndpointReleaseBinding](c.ListEndpointReleaseBindings(ctx, namespace, &gen.ListEndpointReleaseBindingsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.EndpointReleaseBinding) string { return item.Metadata.Name },
 		),
 		newFetcher(resourceKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ResourceInstance], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ResourceInstance](c.ListResources(ctx, namespace, &gen.ListResourcesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ResourceInstance) string { return item.Metadata.Name },
 		),
 		newFetcher(resourceReleaseBindingKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ResourceReleaseBinding], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ResourceReleaseBinding](c.ListResourceReleaseBindings(ctx, namespace, &gen.ListResourceReleaseBindingsParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ResourceReleaseBinding) string { return item.Metadata.Name },
@@ -635,12 +635,12 @@ func namespacedFetchers(c *gen.ClientWithResponses) []resourceFetcher {
 	}
 }
 
-// releaseFetchers run after namespace configuration and bindings have been read.
-func releaseFetchers(c *gen.ClientWithResponses, selection *releaseSelection) []resourceFetcher {
+// getReleaseFetchers run after namespace configuration and bindings have been read.
+func getReleaseFetchers(c *gen.ClientWithResponses, selection *releaseSelection) []resourceFetcher {
 	return []resourceFetcher{
 		newReleaseFetcher(projectReleaseKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ProjectRelease], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ProjectRelease](c.ListProjectReleases(ctx, namespace, &gen.ListProjectReleasesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ProjectRelease) (gen.ObjectMeta, resourceOwner) {
@@ -653,7 +653,7 @@ func releaseFetchers(c *gen.ClientWithResponses, selection *releaseSelection) []
 		),
 		newReleaseFetcher(componentReleaseKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ComponentRelease], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ComponentRelease](c.ListComponentReleases(ctx, namespace, &gen.ListComponentReleasesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ComponentRelease) (gen.ObjectMeta, resourceOwner) {
@@ -666,7 +666,7 @@ func releaseFetchers(c *gen.ClientWithResponses, selection *releaseSelection) []
 		),
 		newReleaseFetcher(endpointReleaseKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.EndpointRelease], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.EndpointRelease](c.ListEndpointReleases(ctx, namespace, &gen.ListEndpointReleasesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.EndpointRelease) (gen.ObjectMeta, resourceOwner) {
@@ -679,7 +679,7 @@ func releaseFetchers(c *gen.ClientWithResponses, selection *releaseSelection) []
 		),
 		newReleaseFetcher(resourceReleaseKind,
 			func(ctx context.Context, namespace string, limit int, cursor string) (*resourcePage[gen.ResourceRelease], error) {
-				pageLimit, pageCursor := pageParams(limit, cursor)
+				pageLimit, pageCursor := getPageParams(limit, cursor)
 				return decodePage[gen.ResourceRelease](c.ListResourceReleases(ctx, namespace, &gen.ListResourceReleasesParams{Limit: pageLimit, Cursor: pageCursor}))
 			},
 			func(item gen.ResourceRelease) (gen.ObjectMeta, resourceOwner) {
