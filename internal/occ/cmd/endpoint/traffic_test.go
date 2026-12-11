@@ -227,6 +227,12 @@ func TestParseSplit(t *testing.T) {
 	}
 }
 
+func TestParseSplit_RefusesADuplicateBackend(t *testing.T) {
+	_, err := parseSplit([]string{"trips-go=50", "trips-python=50", "trips-go=0"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "trips-go")
+}
+
 func TestTrafficSet_EnvironmentKeepsMatchesTheReleaseIgnores(t *testing.T) {
 	// trips-python has no match in trips-7; its override applies again once a
 	// release gives it one.
