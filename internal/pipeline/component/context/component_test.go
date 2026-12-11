@@ -569,10 +569,10 @@ func TestToGatewayEndpointData_PartialListeners(t *testing.T) {
 	assert.Nil(t, data.TLS)
 }
 
-// --- extractEnvironmentData / mergeGatewayData tests ---
+// --- extractEnvironmentData tests ---
 
-func TestExtractEnvironmentData_GatewayMerge(t *testing.T) {
-	// Environment overrides dp ingress external; dp provides ingress internal as fallback
+func TestExtractEnvironmentData_EnvGatewayReplacesDataPlane(t *testing.T) {
+	// Environment sets only ingress external; the dp's internal must not leak in
 	dp := &v1alpha1.DataPlane{
 		Spec: v1alpha1.DataPlaneSpec{
 			Gateway: v1alpha1.GatewaySpec{
@@ -613,7 +613,7 @@ func TestExtractEnvironmentData_GatewayMerge(t *testing.T) {
 							Host:         "env.example.com",
 						},
 					},
-					// Internal not set in env -> should fall back to dp
+					// Internal not set in env -> stays unset, no dp fallback
 				},
 			},
 		},
@@ -623,72 +623,62 @@ func TestExtractEnvironmentData_GatewayMerge(t *testing.T) {
 	require.NotNil(t, data.Gateway)
 	require.NotNil(t, data.Gateway.Ingress)
 
-	// External should come from env (env wins)
+	// External comes from env
 	require.NotNil(t, data.Gateway.Ingress.External)
 	assert.Equal(t, "env-ext-gw", data.Gateway.Ingress.External.Name)
 	assert.Equal(t, "env.example.com", data.Gateway.Ingress.External.HTTPS.Host)
 
-	// Internal should fall back to dp
-	require.NotNil(t, data.Gateway.Ingress.Internal)
-	assert.Equal(t, "dp-int-gw", data.Gateway.Ingress.Internal.Name)
+	// Internal is not taken from dp
+	assert.Nil(t, data.Gateway.Ingress.Internal)
 
 	assert.Equal(t, "slack-channel", data.DefaultNotificationChannel)
 }
 
-func TestMergeGatewayData_BothNil(t *testing.T) {
-	data := mergeGatewayData(nil, nil)
-	assert.Nil(t, data)
+func TestExtractEnvironmentData_EgressOnlyEnvGateway(t *testing.T) {
+	dp := &v1alpha1.DataPlane{
+		Spec: v1alpha1.DataPlaneSpec{
+			Gateway: v1alpha1.GatewaySpec{
+				Ingress: &v1alpha1.GatewayNetworkSpec{
+					External: &v1alpha1.GatewayEndpointSpec{Name: "dp-ext-gw", Namespace: "dp-ns"},
+				},
+			},
+		},
+	}
+	env := &v1alpha1.Environment{
+		Spec: v1alpha1.EnvironmentSpec{
+			Gateway: v1alpha1.GatewaySpec{
+				Egress: &v1alpha1.GatewayNetworkSpec{
+					External: &v1alpha1.GatewayEndpointSpec{Name: "env-egress-gw", Namespace: "env-ns"},
+				},
+			},
+		},
+	}
+
+	data := extractEnvironmentData(env, dp, "")
+	require.NotNil(t, data.Gateway)
+	assert.Nil(t, data.Gateway.Ingress, "dp ingress must not be used once the env sets a gateway")
+	require.NotNil(t, data.Gateway.Egress)
+	assert.Equal(t, "env-egress-gw", data.Gateway.Egress.External.Name)
 }
 
-// --- mergeGatewayNetworkData tests ---
-
-func TestMergeGatewayNetworkData_Fallback(t *testing.T) {
-	envNetwork := &v1alpha1.GatewayNetworkSpec{
-		External: &v1alpha1.GatewayEndpointSpec{
-			Name:      "env-ext",
-			Namespace: "env-ns",
+func TestExtractEnvironmentData_NoEnvGatewayUsesDataPlane(t *testing.T) {
+	dp := &v1alpha1.DataPlane{
+		Spec: v1alpha1.DataPlaneSpec{
+			Gateway: v1alpha1.GatewaySpec{
+				Ingress: &v1alpha1.GatewayNetworkSpec{
+					External: &v1alpha1.GatewayEndpointSpec{Name: "dp-ext-gw", Namespace: "dp-ns"},
+					Internal: &v1alpha1.GatewayEndpointSpec{Name: "dp-int-gw", Namespace: "dp-ns"},
+				},
+			},
 		},
 	}
-	dpNetwork := &v1alpha1.GatewayNetworkSpec{
-		Internal: &v1alpha1.GatewayEndpointSpec{
-			Name:      "dp-int",
-			Namespace: "dp-ns",
-		},
-	}
+	env := &v1alpha1.Environment{}
 
-	data := mergeGatewayNetworkData(envNetwork, dpNetwork)
-	require.NotNil(t, data)
-	require.NotNil(t, data.External)
-	assert.Equal(t, "env-ext", data.External.Name)
-	require.NotNil(t, data.Internal)
-	assert.Equal(t, "dp-int", data.Internal.Name)
-}
-
-func TestMergeGatewayNetworkData_BothNil(t *testing.T) {
-	data := mergeGatewayNetworkData(nil, nil)
-	assert.Nil(t, data)
-}
-
-func TestMergeGatewayNetworkData_EnvWins(t *testing.T) {
-	envNetwork := &v1alpha1.GatewayNetworkSpec{
-		External: &v1alpha1.GatewayEndpointSpec{
-			Name:      "env-ext",
-			Namespace: "env-ns",
-		},
-	}
-	dpNetwork := &v1alpha1.GatewayNetworkSpec{
-		External: &v1alpha1.GatewayEndpointSpec{
-			Name:      "dp-ext",
-			Namespace: "dp-ns",
-		},
-	}
-
-	data := mergeGatewayNetworkData(envNetwork, dpNetwork)
-	require.NotNil(t, data)
-	require.NotNil(t, data.External)
-	// env external should take precedence over dp external
-	assert.Equal(t, "env-ext", data.External.Name)
-	assert.Equal(t, "env-ns", data.External.Namespace)
+	data := extractEnvironmentData(env, dp, "")
+	require.NotNil(t, data.Gateway)
+	require.NotNil(t, data.Gateway.Ingress)
+	assert.Equal(t, "dp-ext-gw", data.Gateway.Ingress.External.Name)
+	assert.Equal(t, "dp-int-gw", data.Gateway.Ingress.Internal.Name)
 }
 
 // --- ExtractWorkloadData tests ---

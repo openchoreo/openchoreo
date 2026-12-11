@@ -200,7 +200,7 @@ func TestRender_MissingNamespaceRejected(t *testing.T) {
 // fixtureDataPlane returns a DataPlane with a secret store, observability
 // plane ref, and both egress and ingress gateways configured. The egress
 // external HTTPS host differs from fixtureEnvironment so tests can tell the
-// raw dataplane surface apart from the merged effective gateway.
+// raw dataplane surface apart from the effective gateway.
 func fixtureDataPlane() *v1alpha1.DataPlane {
 	dp := &v1alpha1.DataPlane{}
 	dp.Name = "primary"
@@ -228,8 +228,9 @@ func fixtureDataPlane() *v1alpha1.DataPlane {
 	return dp
 }
 
-// fixtureEnvironment returns an Environment that overrides only the egress
-// external gateway; ingress is left unset so it falls back to the dataplane.
+// fixtureEnvironment returns an Environment that sets only the egress external
+// gateway. Since it sets a gateway, it replaces the dataplane's as a whole and
+// the effective gateway has no ingress.
 func fixtureEnvironment() *v1alpha1.Environment {
 	env := &v1alpha1.Environment{}
 	env.Name = "dev"
@@ -269,12 +270,12 @@ func TestRender_ExposesDataPlaneAndGatewayContext(t *testing.T) {
 								"name": "${dataplane.secretStore}",
 								"kind": "ClusterSecretStore",
 							},
-							// Effective (merged) egress gateway — env wins.
+							// Effective egress gateway: the env's.
 							"effectiveEgressHost": "${gateway.egress.external.https.host}",
 							// Raw dataplane egress gateway — dataplane value.
 							"dpEgressHost": "${dataplane.gateway.egress.external.https.host}",
-							// Ingress not overridden by env → dataplane fallback.
-							"effectiveIngressHost": "${gateway.ingress.external.https.host}",
+							// The env sets a gateway, so the dataplane's ingress is not used.
+							"effectiveIngressHost": "${has(gateway.ingress) ? gateway.ingress.external.https.host : 'none'}",
 						},
 					}),
 				},
@@ -291,9 +292,9 @@ func TestRender_ExposesDataPlaneAndGatewayContext(t *testing.T) {
 
 	spec := out.Entries[1].Object["spec"].(map[string]any)
 	assert.Equal(t, "vault-store", spec["secretStoreRef"].(map[string]any)["name"])
-	assert.Equal(t, "egress.dev.example.com", spec["effectiveEgressHost"], "top-level gateway alias should be the env-merged value")
+	assert.Equal(t, "egress.dev.example.com", spec["effectiveEgressHost"], "top-level gateway alias should be the env value")
 	assert.Equal(t, "egress.dp.example.com", spec["dpEgressHost"], "dataplane.gateway should be the raw dataplane value")
-	assert.Equal(t, "ingress.dp.example.com", spec["effectiveIngressHost"], "ingress should fall back to the dataplane when env omits it")
+	assert.Equal(t, "none", spec["effectiveIngressHost"], "dataplane ingress must not be mixed into an env gateway")
 }
 
 func TestRender_GatewayNilGuardFallsBack(t *testing.T) {
@@ -330,19 +331,29 @@ func TestRender_GatewayNilGuardFallsBack(t *testing.T) {
 	assert.Equal(t, "no-store", data["secretStore"])
 }
 
-func TestBuildEnvironmentContext_EnvOverridesDataPlaneByLeaf(t *testing.T) {
+func TestBuildEnvironmentContext_EnvGatewayReplacesDataPlane(t *testing.T) {
 	envCtx := BuildEnvironmentContext(fixtureEnvironment(), fixtureDataPlane())
 
 	require.NotNil(t, envCtx.Gateway)
 	require.NotNil(t, envCtx.Gateway.Egress)
 	require.NotNil(t, envCtx.Gateway.Egress.External)
-	// Environment-level egress external wins over the dataplane.
+	// The environment's gateway is used as is.
 	assert.Equal(t, "egress.dev.example.com", envCtx.Gateway.Egress.External.HTTPS.Host)
 
+	// Ingress is unset on the environment and is not taken from the dataplane.
+	assert.Nil(t, envCtx.Gateway.Ingress)
+}
+
+func TestBuildEnvironmentContext_NoEnvGatewayUsesDataPlane(t *testing.T) {
+	env := &v1alpha1.Environment{}
+	env.Name = "dev"
+	envCtx := BuildEnvironmentContext(env, fixtureDataPlane())
+
+	require.NotNil(t, envCtx.Gateway)
 	require.NotNil(t, envCtx.Gateway.Ingress)
-	require.NotNil(t, envCtx.Gateway.Ingress.External)
-	// Ingress is unset on the environment, so it falls back to the dataplane.
 	assert.Equal(t, "ingress.dp.example.com", envCtx.Gateway.Ingress.External.HTTPS.Host)
+	require.NotNil(t, envCtx.Gateway.Egress)
+	assert.Equal(t, "egress.dp.example.com", envCtx.Gateway.Egress.External.HTTPS.Host)
 }
 
 func TestBuildDataPlaneContext_ExtractsSecretStoreAndObservability(t *testing.T) {

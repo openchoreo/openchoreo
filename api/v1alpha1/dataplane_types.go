@@ -86,6 +86,18 @@ type GatewaySpec struct {
 	Egress *GatewayNetworkSpec `json:"egress,omitempty"`
 }
 
+// EffectiveGateway returns the gateway that applies to an Environment. If the
+// Environment sets anything under spec.gateway (ingress or egress), its gateway
+// is used as a whole; otherwise the DataPlane's gateway is used. The two are
+// never mixed, so an Environment with its own gateway has to configure every
+// part it needs. Either argument may be nil.
+func EffectiveGateway(envGW, dpGW *GatewaySpec) *GatewaySpec {
+	if envGW != nil && (envGW.Ingress != nil || envGW.Egress != nil) {
+		return envGW
+	}
+	return dpGW
+}
+
 // SecretStoreRef defines a reference to an External Secrets Operator ClusterSecretStore
 type SecretStoreRef struct {
 	// Name of the ClusterSecretStore resource in the plane's cluster
