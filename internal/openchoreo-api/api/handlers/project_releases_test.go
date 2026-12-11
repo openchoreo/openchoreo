@@ -4,9 +4,11 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,6 +26,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/handlerservices"
 	projectreleasesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/projectrelease"
 	projectreleasemocks "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/projectrelease/mocks"
+	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
 )
 
 func newProjectReleaseService(t *testing.T, objects []client.Object, pdp authzcore.PDP) projectreleasesvc.Service {
@@ -159,12 +162,25 @@ func TestCreateProjectReleaseHandler(t *testing.T) {
 	const ns = "test-ns"
 
 	t.Run("success", func(t *testing.T) {
-		svc := newProjectReleaseService(t, nil, &allowAllPDP{})
+		// The body's ProjectType snapshot must match the seeded live type.
+		project := testutil.NewProject(ns, "my-app")
+		project.Spec.Type = openchoreov1alpha1.ProjectTypeRef{
+			Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType,
+			Name: "default",
+		}
+		objs := []client.Object{project, testutil.NewClusterProjectType("default")}
+		prObj := testutil.NewProjectRelease(ns, "my-app", "new-pr")
+		var body gen.ProjectRelease
+		raw, err := json.Marshal(prObj)
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(raw, &body))
+
+		svc := newProjectReleaseService(t, objs, &allowAllPDP{})
 		h := newHandlerWithProjectReleaseService(svc)
 
 		resp, err := h.CreateProjectRelease(ctx, gen.CreateProjectReleaseRequestObject{
 			NamespaceName: ns,
-			Body:          &gen.ProjectRelease{Metadata: gen.ObjectMeta{Name: "new-pr"}},
+			Body:          &body,
 		})
 		require.NoError(t, err)
 		typed, ok := resp.(gen.CreateProjectRelease201JSONResponse)
@@ -303,6 +319,7 @@ func TestCreateProjectReleaseHandler_MapsErrors(t *testing.T) {
 		{"forbidden -> 403", svcpkg.ErrForbidden, gen.CreateProjectRelease403JSONResponse{}},
 		{"already exists -> 409", projectreleasesvc.ErrProjectReleaseAlreadyExists, gen.CreateProjectRelease409JSONResponse{}},
 		{"validation -> 400", &svcpkg.ValidationError{Msg: "bad request"}, gen.CreateProjectRelease400JSONResponse{}},
+		{"unprocessable -> 422", &svcpkg.ValidationError{Msg: "snapshot mismatch", StatusCode: http.StatusUnprocessableEntity}, gen.CreateProjectRelease422JSONResponse{}},
 		{"internal -> 500", errors.New("boom"), gen.CreateProjectRelease500JSONResponse{}},
 	}
 	for _, tt := range tests {

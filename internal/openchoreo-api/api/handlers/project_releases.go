@@ -6,6 +6,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
@@ -107,6 +108,9 @@ func (h *Handler) CreateProjectRelease(
 		}
 		var validationErr *services.ValidationError
 		if errors.As(err, &validationErr) {
+			if validationErr.StatusCode == http.StatusUnprocessableEntity {
+				return gen.CreateProjectRelease422JSONResponse{UnprocessableContentJSONResponse: unprocessableContent(validationErr.Msg)}, nil
+			}
 			return gen.CreateProjectRelease400JSONResponse{BadRequestJSONResponse: badRequest(validationErr.Msg)}, nil
 		}
 		h.logger.Error("Failed to create project release", "error", err)
