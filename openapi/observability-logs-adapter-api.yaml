@@ -76,6 +76,8 @@ paths:
           headers:
             OpenChoreo-Release-Line-Applied:
               $ref: "#/components/headers/ReleaseLineApplied"
+            OpenChoreo-Regex-Phrase-Applied:
+              $ref: "#/components/headers/RegexPhraseApplied"
           content:
             application/json:
               schema:
@@ -585,6 +587,9 @@ paths:
       responses:
         "200":
           description: Logs queried successfully
+          headers:
+            OpenChoreo-Regex-Phrase-Applied:
+              $ref: "#/components/headers/RegexPhraseApplied"
           content:
             application/json:
               schema:
@@ -877,6 +882,13 @@ components:
         value or no header means the result covers the component's main line only.
       schema:
         type: string
+    RegexPhraseApplied:
+      description: >
+        "true" when the adapter applied regexPhrase. Adapters with regexPhrase support set it
+        on every log query response. An adapter without it ignores the field, so any other
+        value or no header means the result isn't filtered by the pattern.
+      schema:
+        type: string
   schemas:
     # Request schemas for logs
     ComponentSearchScope:
@@ -975,6 +987,17 @@ components:
             enum: ["DEBUG", "INFO", "WARN", "ERROR"]
         searchPhrase:
           type: string
+        regexPhrase:
+          type: string
+          maxLength: 256
+          description: >-
+            A regular expression in RE2 syntax that a log line must contain a match for,
+            combined with searchPhrase and logLevels by AND. The Observer sends only patterns
+            that every backend can run: an optional leading (?i) for case-insensitive
+            matching, ^ and $ only at the start and end of the pattern, and no other flags,
+            \b or \B, named groups, or more than 16 capture groups. Adapters that support it
+            set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return
+            400 with errorCode OBS-V1-L-09 when the backend rejects the pattern.
       required: [startTime, endTime, searchScope]
 
     ResourceLogEntry:
@@ -1079,6 +1102,17 @@ components:
             enum: ["DEBUG", "INFO", "WARN", "ERROR"]
         searchPhrase:
           type: string
+        regexPhrase:
+          type: string
+          maxLength: 256
+          description: >-
+            A regular expression in RE2 syntax that a log line must contain a match for,
+            combined with searchPhrase and logLevels by AND. The Observer sends only patterns
+            that every backend can run: an optional leading (?i) for case-insensitive
+            matching, ^ and $ only at the start and end of the pattern, and no other flags,
+            \b or \B, named groups, or more than 16 capture groups. Adapters that support it
+            set the OpenChoreo-Regex-Phrase-Applied response header to "true", and return
+            400 with errorCode OBS-V1-L-09 when the backend rejects the pattern.
       required: [startTime, endTime, searchScope]
 
     # Response schemas for logs

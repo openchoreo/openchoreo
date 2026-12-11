@@ -12,6 +12,7 @@ import (
 	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
 	"github.com/openchoreo/openchoreo/internal/observer/service"
 	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
 // QueryLogs handles POST /api/v1/logs/query
@@ -32,7 +33,12 @@ func (h *Handler) QueryLogs(
 	// Validate request
 	if err := ValidateLogsQueryRequest(req); err != nil {
 		h.logger.Debug("Validation failed", "error", err)
-		return errorResponse(http.StatusBadRequest, gen.BadRequest, "", err.Error()), nil
+		errorCode := ""
+		var invalid *invalidRegexPhraseError
+		if errors.As(err, &invalid) {
+			errorCode = types.ErrorCodeV1LogsInvalidRegexPhrase
+		}
+		return errorResponse(http.StatusBadRequest, gen.BadRequest, errorCode, err.Error()), nil
 	}
 
 	if h.logsService == nil {
@@ -64,6 +70,15 @@ func (h *Handler) QueryLogs(
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1LogsResourceScopeNotSupported, err.Error()), nil
 		}
+		if errors.Is(err, service.ErrRegexPhraseNotSupported) {
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1LogsRegexPhraseNotSupported, err.Error()), nil
+		}
+		var rejected *service.RegexPhraseRejectedError
+		if errors.As(err, &rejected) {
+			return errorResponse(http.StatusBadRequest, gen.BadRequest,
+				types.ErrorCodeV1LogsInvalidRegexPhrase, rejected.Error()), nil
+		}
 		h.logger.Error("Failed to query logs", "error", err)
 		errorCode := types.ErrorCodeV1LogsInternalGeneric
 		switch {
@@ -87,5 +102,12 @@ func (h *Handler) QueryLogs(
 		), nil
 	}
 
-	return jsonResponse(http.StatusOK, result), nil
+	// Adapters with regexPhrase support confirm it on every response, so clients can tell from
+	// any query whether this environment's logs module supports regexPhrase.
+	resp := jsonResponse(http.StatusOK, result)
+	if result.RegexPhraseApplied {
+		resp.header = http.Header{}
+		resp.header.Set(observability.RegexPhraseAppliedHeader, "true")
+	}
+	return resp, nil
 }

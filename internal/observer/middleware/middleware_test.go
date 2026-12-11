@@ -52,7 +52,7 @@ func TestCORS(t *testing.T) {
 				"Access-Control-Allow-Headers":     "Content-Type, Authorization",
 				"Access-Control-Max-Age":           "3600",
 				"Access-Control-Allow-Credentials": "true",
-				"Access-Control-Expose-Headers":    "Retry-After",
+				"Access-Control-Expose-Headers":    "Retry-After, OpenChoreo-Regex-Phrase-Applied",
 				"Vary":                             "Origin",
 			},
 		},

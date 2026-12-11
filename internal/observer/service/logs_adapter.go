@@ -10,11 +10,50 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/openchoreo/openchoreo/internal/observer/api/logsadapterclientgen"
+	"github.com/openchoreo/openchoreo/internal/observer/types"
 	"github.com/openchoreo/openchoreo/pkg/observability"
 )
+
+// maxRejectionBodyBytes caps how much of an adapter's 400 response is read for its message.
+const maxRejectionBodyBytes = 64 << 10
+
+// RegexPhraseRejectedError reports that the logs adapter rejected a query's regexPhrase,
+// for example because its backend can't run the pattern.
+type RegexPhraseRejectedError struct {
+	Message string
+}
+
+func (e *RegexPhraseRejectedError) Error() string {
+	return e.Message
+}
+
+// regexPhraseRejection returns a RegexPhraseRejectedError for an adapter's 400 response with
+// errorCode OBS-V1-L-09, which adapters return when their backend rejects the pattern, and nil
+// for any other response. It leaves resp.Body readable from the start.
+func regexPhraseRejection(resp *http.Response, regexPhrase string) error {
+	if regexPhrase == "" || resp.StatusCode != http.StatusBadRequest {
+		return nil
+	}
+	head, _ := io.ReadAll(io.LimitReader(resp.Body, maxRejectionBodyBytes))
+	resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(head), resp.Body))
+
+	var body struct {
+		ErrorCode string `json:"errorCode"`
+		Message   string `json:"message"`
+	}
+	if json.Unmarshal(head, &body) != nil || body.ErrorCode != types.ErrorCodeV1LogsInvalidRegexPhrase {
+		return nil
+	}
+	message := strings.TrimSpace(body.Message)
+	if message == "" {
+		message = "the logs backend can't run regexPhrase"
+	}
+	return &RegexPhraseRejectedError{Message: message}
+}
 
 type LogsAdapter struct {
 	baseURL       string
@@ -53,6 +92,7 @@ type backendLogsRequest struct {
 	Limit        int       `json:"limit,omitempty"`
 	SortOrder    string    `json:"sortOrder,omitempty"`
 	SearchPhrase string    `json:"searchPhrase,omitempty"`
+	RegexPhrase  string    `json:"regexPhrase,omitempty"`
 	LogLevels    []string  `json:"logLevels,omitempty"`
 }
 
@@ -138,6 +178,7 @@ func (p *LogsAdapter) GetComponentApplicationLogs(ctx context.Context, params ob
 		Limit:        params.Limit,
 		SortOrder:    params.SortOrder,
 		SearchPhrase: params.SearchPhrase,
+		RegexPhrase:  params.RegexPhrase,
 		LogLevels:    params.LogLevels,
 	}
 
@@ -159,6 +200,9 @@ func (p *LogsAdapter) GetComponentApplicationLogs(ctx context.Context, params ob
 	}
 	defer resp.Body.Close()
 
+	if err := regexPhraseRejection(resp, params.RegexPhrase); err != nil {
+		return nil, err
+	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
@@ -196,6 +240,7 @@ func (p *LogsAdapter) GetComponentApplicationLogs(ctx context.Context, params ob
 		TotalCount:         adapterResp.Total,
 		Took:               adapterResp.TookMs,
 		ReleaseLineApplied: observability.ReleaseLineApplied(resp.Header),
+		RegexPhraseApplied: observability.RegexPhraseApplied(resp.Header),
 	}, nil
 }
 
@@ -214,6 +259,7 @@ func (p *LogsAdapter) GetWorkflowLogs(ctx context.Context, params observability.
 		Limit:        params.Limit,
 		SortOrder:    params.SortOrder,
 		SearchPhrase: params.SearchPhrase,
+		RegexPhrase:  params.RegexPhrase,
 		LogLevels:    params.LogLevels,
 	}
 
@@ -235,6 +281,9 @@ func (p *LogsAdapter) GetWorkflowLogs(ctx context.Context, params observability.
 	}
 	defer resp.Body.Close()
 
+	if err := regexPhraseRejection(resp, params.RegexPhrase); err != nil {
+		return nil, err
+	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
@@ -264,9 +313,10 @@ func (p *LogsAdapter) GetWorkflowLogs(ctx context.Context, params observability.
 	}
 
 	return &observability.WorkflowLogsResult{
-		Logs:       logs,
-		TotalCount: adapterResp.Total,
-		Took:       adapterResp.TookMs,
+		Logs:               logs,
+		TotalCount:         adapterResp.Total,
+		Took:               adapterResp.TookMs,
+		RegexPhraseApplied: observability.RegexPhraseApplied(resp.Header),
 	}, nil
 }
 
@@ -317,6 +367,7 @@ func (p *LogsAdapter) GetResourceLogs(
 			EnvironmentUid: params.EnvironmentID,
 		},
 		SearchPhrase: nonEmptyStrPtr(params.SearchPhrase),
+		RegexPhrase:  nonEmptyStrPtr(params.RegexPhrase),
 	}
 	if params.Limit > 0 {
 		adapterReq.Limit = &params.Limit
@@ -339,6 +390,9 @@ func (p *LogsAdapter) GetResourceLogs(
 	}
 	defer resp.Body.Close()
 
+	if err := regexPhraseRejection(resp, params.RegexPhrase); err != nil {
+		return nil, err
+	}
 	if err := resourceScopeHTTPError(resp, "logs adapter"); err != nil {
 		return nil, err
 	}
@@ -369,8 +423,9 @@ func (p *LogsAdapter) GetResourceLogs(
 	}
 
 	return &observability.ResourceLogsResult{
-		Logs:       logs,
-		TotalCount: adapterResp.Total,
-		Took:       adapterResp.TookMs,
+		Logs:               logs,
+		TotalCount:         adapterResp.Total,
+		Took:               adapterResp.TookMs,
+		RegexPhraseApplied: observability.RegexPhraseApplied(resp.Header),
 	}, nil
 }

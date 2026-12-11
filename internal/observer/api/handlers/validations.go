@@ -64,6 +64,12 @@ func ValidateLogsQueryRequest(req *types.LogsQueryRequest) error {
 		return err
 	}
 
+	if req.RegexPhrase != "" {
+		if err := validateRegexPhrase(req.RegexPhrase); err != nil {
+			return &invalidRegexPhraseError{err: err}
+		}
+	}
+
 	return nil
 }
 
