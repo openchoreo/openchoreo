@@ -4093,7 +4093,11 @@ paths:
     post:
       operationId: createComponentRelease
       summary: Create component release
-      description: Creates a new component release within a namespace.
+      description: >-
+        Creates a new component release within a namespace. The submitted componentType and
+        traits snapshots must match the ComponentType and Traits the owning component currently
+        references; a release whose snapshot does not match the live types is rejected (422).
+        Generate the release from the component to obtain a matching snapshot.
       tags: [ComponentReleases]
       parameters:
         - $ref: '#/components/parameters/NamespaceNameParam'
@@ -4933,7 +4937,11 @@ paths:
     post:
       operationId: createResourceRelease
       summary: Create resource release
-      description: Creates a new resource release within a namespace. Normally cut by the Resource controller; exposed here for offline emit (e.g. `occ resource generate` in v1.2).
+      description: >-
+        Creates a new resource release within a namespace. Normally cut by the Resource controller.
+        A release submitted directly must carry the (Cluster)ResourceType spec the owning resource
+        currently references, including the defaults the API server applies, so take it from the live
+        type rather than hand-authoring it; a snapshot that does not match the live type is rejected (422).
       tags: [ResourceReleases]
       parameters:
         - $ref: '#/components/parameters/NamespaceNameParam'
@@ -4952,6 +4960,8 @@ paths:
                 $ref: '#/components/schemas/ResourceRelease'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
