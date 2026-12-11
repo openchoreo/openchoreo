@@ -124,6 +124,9 @@ func parseSplit(pairs []string) (map[string]int32, error) {
 		if !ok || name == "" || err != nil || v < 0 || v > 100 {
 			return nil, fmt.Errorf("expected BACKEND=PERCENT with a whole percentage from 0 to 100, got %q", pair)
 		}
+		if _, dup := split[name]; dup {
+			return nil, fmt.Errorf("backend %q is given more than once", name)
+		}
 		split[name] = int32(v)
 	}
 	return split, nil
