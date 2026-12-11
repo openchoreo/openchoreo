@@ -354,18 +354,12 @@ func TestBuildpackBuild_MissingAppPathFailsBeforePack(t *testing.T) {
 		"buildpack build must not run pack build when app-path validation fails")
 }
 
-// testRegistryEndpoint is the registry-endpoint value the publish tests pass in.
-// It differs from the sample value (ttl.sh/openchoreo-builds), so a push to it
-// shows the script reads the parameter. example.com is reserved for examples
-// (RFC 2606), so the value never points at a real registry.
-const testRegistryEndpoint = "registry.example.com/builds"
-
 func publishReplacements(root string) []string {
 	return []string{
 		"{{inputs.parameters.git-revision}}", "abcdef12",
 		"{{workflow.parameters.image-name}}", "example/app",
 		"{{workflow.parameters.image-tag}}", "dev",
-		"{{workflow.parameters.registry-endpoint}}", testRegistryEndpoint,
+		"{{workflow.parameters.registry-endpoint}}", "registry.example.com/builds",
 		"{{inputs.parameters.image}}", "ignored-by-publish",
 		"/mnt/vol", filepath.Join(root, "mnt-vol"),
 		"/storage/run", filepath.Join(root, "storage", "run"),
@@ -384,8 +378,8 @@ func TestPublishImage_BehaviorWithAndWithoutAuth(t *testing.T) {
 		wantRegistry string
 		wantTLS      string
 	}{
-		{"cloud-auth", "publish-image.yaml", true, testRegistryEndpoint, "--tls-verify=true"},
-		{"cloud-anonymous", "publish-image.yaml", false, testRegistryEndpoint, "--tls-verify=true"},
+		{"cloud-auth", "publish-image.yaml", true, "registry.example.com/builds", "--tls-verify=true"},
+		{"cloud-anonymous", "publish-image.yaml", false, "registry.example.com/builds", "--tls-verify=true"},
 		{"k3d-auth", "publish-image-k3d.yaml", true, "host.k3d.internal:10082", "--tls-verify=false"},
 		{"k3d-anonymous", "publish-image-k3d.yaml", false, "host.k3d.internal:10082", "--tls-verify=false"},
 	} {
@@ -446,7 +440,7 @@ func TestPublishImage_LoadsAndTagsBuildOutput(t *testing.T) {
 		file         string
 		wantRegistry string
 	}{
-		{"cloud", "publish-image.yaml", testRegistryEndpoint},
+		{"cloud", "publish-image.yaml", "registry.example.com/builds"},
 		{"k3d", "publish-image-k3d.yaml", "host.k3d.internal:10082"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -487,21 +481,12 @@ func TestPublishImage_MissingTarFailsBeforePush(t *testing.T) {
 func TestPublishImage_EmptyRegistryEndpointFailsBeforePush(t *testing.T) {
 	script := scriptForTemplate(t, "publish-image.yaml", "publish-image")
 	env := envForTemplate(t, "publish-image.yaml", "publish-image")
-	emptyEndpoint := func(root string) []string {
-		pairs := publishReplacements(root)
-		for i := 0; i+1 < len(pairs); i += 2 {
-			if pairs[i] == "{{workflow.parameters.registry-endpoint}}" {
-				pairs[i+1] = ""
-			}
-		}
-		return pairs
-	}
 	res := runScriptWithEnv(t, script, env, map[string]string{"podman": publishPodmanStub}, func(root string) {
 		require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol"), 0o755))
 		require.NoError(t, os.MkdirAll(filepath.Join(root, "storage"), 0o755))
 		require.NoError(t, os.MkdirAll(filepath.Join(root, "containers"), 0o755))
 		require.NoError(t, os.WriteFile(filepath.Join(root, "mnt-vol", "app-image.tar"), []byte("tar"), 0o644))
-	}, emptyEndpoint)
+	}, withReplacements(publishReplacements, "{{workflow.parameters.registry-endpoint}}", ""))
 
 	requireScriptExitCode(t, res, 1, "empty registry-endpoint should fail before push")
 	requireOutputContains(t, res, "registry-endpoint is empty",
