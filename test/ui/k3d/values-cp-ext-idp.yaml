@@ -15,6 +15,7 @@ security:
     jwksUrl: "http://dex.dex.svc.cluster.local:5556/dex/keys"
     authorizationUrl: "http://dex.e2e-cp.local:28080/dex/auth"
     tokenUrl: "http://dex.dex.svc.cluster.local:5556/dex/token"
+    userinfoUrl: "http://dex.dex.svc.cluster.local:5556/dex/userinfo"
     wellKnownEndpoint: "http://dex.e2e-cp.local:28080/dex/.well-known/openid-configuration"
 
 backstage:
