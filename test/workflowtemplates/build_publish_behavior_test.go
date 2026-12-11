@@ -354,12 +354,18 @@ func TestBuildpackBuild_MissingAppPathFailsBeforePack(t *testing.T) {
 		"buildpack build must not run pack build when app-path validation fails")
 }
 
+// testRegistryEndpoint is the registry-endpoint value the publish tests pass in.
+// It differs from the sample value (ttl.sh/openchoreo-builds), so a push to it
+// shows the script reads the parameter. example.com is reserved for examples
+// (RFC 2606), so the value never points at a real registry.
+const testRegistryEndpoint = "registry.example.com/builds"
+
 func publishReplacements(root string) []string {
 	return []string{
 		"{{inputs.parameters.git-revision}}", "abcdef12",
 		"{{workflow.parameters.image-name}}", "example/app",
 		"{{workflow.parameters.image-tag}}", "dev",
-		"{{workflow.parameters.registry-endpoint}}", "registry.example.com/builds",
+		"{{workflow.parameters.registry-endpoint}}", testRegistryEndpoint,
 		"{{inputs.parameters.image}}", "ignored-by-publish",
 		"/mnt/vol", filepath.Join(root, "mnt-vol"),
 		"/storage/run", filepath.Join(root, "storage", "run"),
@@ -378,8 +384,8 @@ func TestPublishImage_BehaviorWithAndWithoutAuth(t *testing.T) {
 		wantRegistry string
 		wantTLS      string
 	}{
-		{"cloud-auth", "publish-image.yaml", true, "registry.example.com/builds", "--tls-verify=true"},
-		{"cloud-anonymous", "publish-image.yaml", false, "registry.example.com/builds", "--tls-verify=true"},
+		{"cloud-auth", "publish-image.yaml", true, testRegistryEndpoint, "--tls-verify=true"},
+		{"cloud-anonymous", "publish-image.yaml", false, testRegistryEndpoint, "--tls-verify=true"},
 		{"k3d-auth", "publish-image-k3d.yaml", true, "host.k3d.internal:10082", "--tls-verify=false"},
 		{"k3d-anonymous", "publish-image-k3d.yaml", false, "host.k3d.internal:10082", "--tls-verify=false"},
 	} {
@@ -440,7 +446,7 @@ func TestPublishImage_LoadsAndTagsBuildOutput(t *testing.T) {
 		file         string
 		wantRegistry string
 	}{
-		{"cloud", "publish-image.yaml", "registry.example.com/builds"},
+		{"cloud", "publish-image.yaml", testRegistryEndpoint},
 		{"k3d", "publish-image-k3d.yaml", "host.k3d.internal:10082"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
