@@ -335,7 +335,8 @@ func TestBuildpackTemplates_Specifics(t *testing.T) {
 func TestPublishImage_Cloud(t *testing.T) {
 	s := scriptForTemplate(t, "publish-image.yaml", "publish-image")
 	requireContains(t, s,
-		"ttl.sh/openchoreo-builds",
+		`"$REGISTRY_ENDPOINT/$SRC_IMAGE"`,
+		"registry-endpoint is empty", // empty-endpoint guard
 		"--tls-verify=true",
 		"podman load -i /mnt/vol/app-image.tar",
 		"podman tag",
@@ -343,6 +344,21 @@ func TestPublishImage_Cloud(t *testing.T) {
 		"Built image tar not found", // missing-tar guard
 		"--authfile",                // auth branch
 	)
+	requireNotContains(t, s, "ttl.sh",
+		"publish-image must read the registry from the registry-endpoint parameter, not hardcode it")
+
+	env := envForTemplate(t, "publish-image.yaml", "publish-image")
+	found := false
+	for _, e := range env {
+		if e.Name == "REGISTRY_ENDPOINT" {
+			found = true
+			requireEqualContract(t, e.Value, "{{workflow.parameters.registry-endpoint}}",
+				"publish-image must read REGISTRY_ENDPOINT from the registry-endpoint workflow parameter")
+		}
+	}
+	if !found {
+		t.Fatal("publish-image must set REGISTRY_ENDPOINT from the registry-endpoint workflow parameter")
+	}
 }
 
 func TestPublishImage_K3d(t *testing.T) {
