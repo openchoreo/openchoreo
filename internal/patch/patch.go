@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -96,9 +97,9 @@ func applyRFC6902(target map[string]any, op, rawPath string, value any) error {
 		return nil
 	}
 
-	// Removing an array element shifts the ones after it, so remove matches from the highest index down.
+	// Removing or inserting an array element shifts the ones after it, so process matches from the highest index down.
 	// expandPaths returns pointers in ascending order, so reversing them is enough, nested arrays included.
-	if op == opRemove {
+	if op == opRemove || (op == opAdd && endsWithArrayIndex(resolved[0])) {
 		slices.Reverse(resolved)
 	}
 
@@ -121,6 +122,19 @@ func applyRFC6902(target map[string]any, op, rawPath string, value any) error {
 // or a wildcard [*]. Both indicate the user expects array elements to exist.
 func containsFilterOrWildcard(path string) bool {
 	return filterOrWildcardPattern.MatchString(path)
+}
+
+func endsWithArrayIndex(pointer string) bool {
+	idx := strings.LastIndexByte(pointer, '/')
+	if idx < 0 {
+		return false
+	}
+	seg := pointer[idx+1:]
+	if seg == "" || seg == "-" {
+		return false
+	}
+	n, err := strconv.Atoi(seg)
+	return err == nil && n >= 0
 }
 
 // applyMergeShallow applies a shallow merge operation, overlaying top-level keys
