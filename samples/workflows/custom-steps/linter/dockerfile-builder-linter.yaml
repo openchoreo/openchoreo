@@ -156,6 +156,11 @@ spec:
             value: ${parameters.spectral.apiSpecPath}
           - name: ruleset-path
             value: ${parameters.spectral.rulesetPath}
+          # Platform-controlled: never source these values from developer parameters.
+          - name: oauth-token-url
+            value: "https://host.k3d.internal:8080/oauth2/token"
+          - name: oauth-host-header
+            value: ""
       serviceAccountName: workflow-sa
       entrypoint: build-workflow
       templates:
@@ -212,6 +217,10 @@ spec:
                       value: '{{steps.publish-image.outputs.parameters.image}}'
                     - name: run-name
                       value: '{{workflow.parameters.workflowrun-name}}'
+                    - name: oauth-token-url
+                      value: '{{workflow.parameters.oauth-token-url}}'
+                    - name: oauth-host-header
+                      value: '{{workflow.parameters.oauth-host-header}}'
                     - name: release-line
                       value: '{{workflow.parameters.release-line}}'
                     - name: source-commit

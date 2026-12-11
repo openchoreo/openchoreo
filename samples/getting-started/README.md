@@ -140,3 +140,38 @@ These are default configurations. You can:
 3. Create your own resources using these as templates
 
 See the [Platform Configuration](../platform-config/) samples for more customization examples.
+
+### Workload publisher identity provider
+
+Platform engineers configure `oauth-token-url` and `oauth-host-header` in each
+build ClusterWorkflow's `spec.runTemplate.spec.arguments.parameters`. The four
+sources are in `ci-workflows/`; regenerate `all.yaml` with `make samples-gen`
+after editing them. Custom builders, including the linter sample, need the same
+arguments and `generate-workload-cr` step handoff.
+
+The workflow arguments are passed to the generate-workload template inputs and
+then to the container's `OAUTH_URL` and `OAUTH_HOST` environment variables.
+Keep these values out of the developer-facing `spec.parameters` schema and do
+not reference developer parameters when setting them: redirecting this privileged
+client's token request could disclose its client secret.
+
+| Installation | Token URL | OAuth Host header |
+| --- | --- | --- |
+| Standard ThunderID | `https://thunder.<control-plane-base-domain>/oauth2/token` | `""` |
+| Local k3d | `http://host.k3d.internal:8080/oauth2/token` | `thunder.openchoreo.localhost` |
+| External IdP | Provider's HTTPS token endpoint | `""`, unless gateway routing needs an override |
+
+The standard sample retains `https://host.k3d.internal:8080/oauth2/token` as its
+placeholder; set the reachable HTTPS address for your installation. The k3d
+installer sets the local values above. The manual k3d installation guides include
+the equivalent configuration. An empty Host header sends no override, so curl
+uses the token URL's host. Token requests verify TLS certificates.
+
+Apply updated ClusterWorkflows before updating the generate-workload template:
+the token URL no longer has a template default. Existing custom workflows must
+pass it explicitly. Preserve your platform settings when reapplying samples.
+Endpoint configuration does not change client-secret handling; secret-store
+integration is tracked separately in [#5782](https://github.com/openchoreo/openchoreo/pull/5782).
+The existing development secret is not a production credential. See
+[Workload Publishing Credentials](https://openchoreo.dev/docs/platform-engineer-guide/workflows/workflow-workload-configuration/)
+for client provisioning and authorization.
