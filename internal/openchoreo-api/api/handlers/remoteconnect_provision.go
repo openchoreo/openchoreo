@@ -139,8 +139,8 @@ func (p *remoteAgentProvisioner) agentSNI(dpNamespace string) string {
 	return dpNamespace + "." + suffix
 }
 
-// ensureAgent applies the remote-agent resources (Deployment + ClusterIP Service + cert
-// Secret, plus the read RBAC when reads is non-empty) into dpNamespace via dpClient (a
+// ensureAgent applies the remote-agent resources (ClusterIP Service + cert Secret +
+// Deployment, plus the read RBAC when reads is non-empty) into dpNamespace via dpClient (a
 // proxy client to the data plane) and returns the endpoint occ should dial: the shared
 // SNI router's address, plus this agent's SNI + cert. It is idempotent: repeated calls
 // refresh the last-used annotation and reuse the existing cert Secret.
@@ -153,6 +153,12 @@ func (p *remoteAgentProvisioner) ensureAgent(ctx context.Context, dpClient clien
 	}
 	sni := p.agentSNI(dpNamespace)
 
+	// The Service goes first: the reaper finds partial provisions through it, so it must
+	// exist before anything else can be left behind. It needs only the SNI, and occ is
+	// not handed the endpoint until everything is applied.
+	if err := p.applyService(ctx, dpClient, dpNamespace, sni); err != nil {
+		return nil, fmt.Errorf("apply remote-agent service: %w", err)
+	}
 	certPEM, err := p.ensureCertSecret(ctx, dpClient, dpNamespace, sni)
 	if err != nil {
 		return nil, fmt.Errorf("ensure remote-agent cert: %w", err)
@@ -164,9 +170,6 @@ func (p *remoteAgentProvisioner) ensureAgent(ctx context.Context, dpClient clien
 	}
 	if err := p.applyDeployment(ctx, dpClient, dpNamespace, certPEM); err != nil {
 		return nil, fmt.Errorf("apply remote-agent deployment: %w", err)
-	}
-	if err := p.applyService(ctx, dpClient, dpNamespace, sni); err != nil {
-		return nil, fmt.Errorf("apply remote-agent service: %w", err)
 	}
 
 	// occ dials the shared router endpoint with this agent's SNI; the router does

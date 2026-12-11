@@ -25,6 +25,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
@@ -128,6 +129,43 @@ func TestEnsureAgentProvisionsClusterIPWithSNI(t *testing.T) {
 	cert, _ := x509.ParseCertificate(block.Bytes)
 	if len(cert.DNSNames) != 1 || cert.DNSNames[0] != wantSNI {
 		t.Errorf("cert SAN = %v, want [%s]", cert.DNSNames, wantSNI)
+	}
+}
+
+// The reaper finds partial provisions by the Service, so it is written before anything
+// else. The Deployment is written last, once its cert and read permissions exist.
+func TestEnsureAgentWritesServiceFirstAndDeploymentLast(t *testing.T) {
+	const ns = "dp-default-proj-development"
+	var writes []string
+	record := func(c client.WithWatch, obj client.Object) {
+		gvk, err := apiutil.GVKForObject(obj, c.Scheme())
+		if err != nil {
+			t.Fatalf("kind of %T: %v", obj, err)
+		}
+		writes = append(writes, gvk.Kind)
+	}
+	cl := fake.NewClientBuilder().WithScheme(provScheme(t)).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				record(c, obj)
+				return c.Create(ctx, obj, opts...)
+			},
+			Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+				record(c, obj)
+				return c.Update(ctx, obj, opts...)
+			},
+			Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				record(c, obj)
+				return c.Patch(ctx, obj, patch, opts...)
+			},
+		}).Build()
+
+	p := certTestProvisioner(time.Date(2026, 8, 17, 12, 0, 0, 0, time.UTC))
+	if _, err := p.ensureAgent(context.Background(), cl, ns, &agentReadSet{secrets: []string{"db-creds"}}); err != nil {
+		t.Fatalf("ensureAgent: %v", err)
+	}
+	if len(writes) == 0 || writes[0] != "Service" || writes[len(writes)-1] != "Deployment" {
+		t.Fatalf("writes = %v; want the Service first and the Deployment last", writes)
 	}
 }
 
