@@ -449,29 +449,25 @@ func TestGenerateWorkload_SourceProvenance(t *testing.T) {
 	}
 }
 
-func TestGenerateWorkload_Cloud(t *testing.T) {
-	// The oauth URL lives in the parameter defaults, not the script body.
-	requireEqualContract(t, inputParamDefault(t, "generate-workload.yaml", "oauth-token-url"),
-		"https://host.k3d.internal:8080/oauth2/token",
-		"cloud variant talks to oauth over https")
-
-	s := scriptForTemplate(t, "generate-workload.yaml", "generate-workload-cr")
-	requireContains(t, s, "curl -sk")
-	requireNotContains(t, s, `-H "Host: ${OAUTH_HOST}"`,
-		"cloud variant does not use host-header routing")
+func TestGenerateWorkload_OAuthInputs(t *testing.T) {
+	for _, file := range []string{"generate-workload.yaml", "generate-workload-k3d.yaml"} {
+		t.Run(file, func(t *testing.T) {
+			requireEqualContract(t, inputParamDefault(t, file, "oauth-token-url"), "",
+				"the platform must supply the token URL through the ClusterWorkflow runTemplate")
+			requireEqualContract(t, inputParamDefault(t, file, "oauth-host-header"), "",
+				"an omitted Host header must use the token URL's host")
+			env := envForTemplate(t, file, "generate-workload-cr")
+			requireEnvContains(t, env, "OAUTH_URL", "{{inputs.parameters.oauth-token-url}}",
+				"OAuth must use the platform-supplied template input")
+			requireEnvContains(t, env, "OAUTH_HOST", "{{inputs.parameters.oauth-host-header}}",
+				"OAuth routing must use the platform-supplied template input")
+		})
+	}
 }
 
 func TestGenerateWorkload_K3d(t *testing.T) {
-	requireEqualContract(t, inputParamDefault(t, "generate-workload-k3d.yaml", "oauth-token-url"),
-		"http://host.k3d.internal:8080/oauth2/token",
-		"k3d variant talks to oauth over http (TLS terminates at ingress)")
-
 	s := scriptForTemplate(t, "generate-workload-k3d.yaml", "generate-workload-cr")
-	requireContains(t, s,
-		`-H "Host: ${OAUTH_HOST}"`,
-		`-H "Host: ${API_HOST}"`,
-		"curl -s ", // TLS-valid ingress, no -k
-	)
+	requireContains(t, s, `-H "Host: ${API_HOST}"`, "curl -s ")
 	requireNotContains(t, s, "curl -sk", "k3d variant must not use -k")
 }
 

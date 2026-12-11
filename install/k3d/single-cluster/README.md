@@ -181,6 +181,13 @@ kubectl get secret cluster-gateway-ca -n openchoreo-control-plane \
 
 ```bash
 kubectl apply -f samples/getting-started/all.yaml
+# Requires jq. Set the platform-owned OAuth routing for local k3d.
+for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+  kubectl get clusterworkflow "$builder" -o json | jq '
+    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token" |
+    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.openchoreo.localhost"
+  ' | kubectl apply -f -
+done
 kubectl label namespace default openchoreo.dev/control-plane=true --overwrite
 ```
 

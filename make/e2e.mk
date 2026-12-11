@@ -551,7 +551,9 @@ e2e.setup-install: ## Install all planes via Helm
 e2e.setup-configure: ## Apply default resources, register planes, and link observability
 	@$(call log_info, Applying default resources)
 	$(E2E_KUBECTL) label namespace default openchoreo.dev/control-plane=true --overwrite
-	$(E2E_KUBECTL) apply -f $(PROJECT_DIR)/samples/getting-started/all.yaml
+	yq '(select(.kind == "ClusterWorkflow").spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:28080/oauth2/token" | \
+	    (select(.kind == "ClusterWorkflow").spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.e2e-cp.local"' \
+	    $(PROJECT_DIR)/samples/getting-started/all.yaml | $(E2E_KUBECTL) apply -f -
 	@$(MAKE) _e2e.configure-dp
 	@if [ "$(E2E_WITH_BUILD)" = "true" ]; then $(MAKE) _e2e.configure-wp; fi
 	@if [ "$(E2E_WITH_OBSERVABILITY)" = "true" ]; then $(MAKE) _e2e.configure-op; fi
@@ -1003,7 +1005,9 @@ e2e.multi.setup-install: ## Install all planes into their respective clusters vi
 e2e.multi.setup-configure: ## Apply default resources, register planes, link observability
 	@$(call log_info, Applying default resources)
 	$(E2E_MC_CP_KUBECTL) label namespace default openchoreo.dev/control-plane=true --overwrite
-	$(E2E_MC_CP_KUBECTL) apply -f $(PROJECT_DIR)/samples/getting-started/all.yaml
+	yq '(select(.kind == "ClusterWorkflow").spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:38080/oauth2/token" | \
+	    (select(.kind == "ClusterWorkflow").spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.e2e-mc-cp.local"' \
+	    $(PROJECT_DIR)/samples/getting-started/all.yaml | $(E2E_MC_CP_KUBECTL) apply -f -
 	@$(MAKE) _e2e.mc.configure-dp
 	@$(MAKE) _e2e.mc.configure-wp
 	@$(MAKE) _e2e.mc.configure-op
