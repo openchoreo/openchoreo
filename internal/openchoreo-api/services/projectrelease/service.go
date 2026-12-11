@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -121,6 +122,10 @@ func (s *projectReleaseService) CreateProjectRelease(ctx context.Context, namesp
 		return nil, fmt.Errorf("failed to check project release existence: %w", err)
 	}
 
+	if err := s.validateAgainstLiveState(ctx, namespaceName, pr); err != nil {
+		return nil, err
+	}
+
 	pr.Namespace = namespaceName
 	pr.Status = openchoreov1alpha1.ProjectReleaseStatus{}
 
@@ -139,6 +144,80 @@ func (s *projectReleaseService) CreateProjectRelease(ctx context.Context, namesp
 	pr.TypeMeta = projectReleaseTypeMeta
 	s.logger.Debug("Project release created successfully", "namespace", namespaceName, "projectRelease", pr.Name)
 	return pr, nil
+}
+
+// validateAgainstLiveState rejects a ProjectRelease whose ProjectType snapshot differs from the
+// type the owning Project references. Parameters are left to render time, as in the Project controller.
+func (s *projectReleaseService) validateAgainstLiveState(ctx context.Context, namespaceName string, pr *openchoreov1alpha1.ProjectRelease) error {
+	projectName := pr.Spec.Owner.ProjectName
+	project := &openchoreov1alpha1.Project{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: projectName, Namespace: namespaceName}, project); err != nil {
+		if apierrors.IsNotFound(err) {
+			return &services.ValidationError{
+				Msg:        fmt.Sprintf("project %q not found in namespace %q", projectName, namespaceName),
+				StatusCode: http.StatusUnprocessableEntity,
+			}
+		}
+		return fmt.Errorf("failed to get project %q: %w", projectName, err)
+	}
+
+	expected, err := s.resolveProjectType(ctx, namespaceName, &project.Spec.Type)
+	if err != nil {
+		return err
+	}
+
+	if pr.Spec.ProjectType.Kind != expected.Kind || pr.Spec.ProjectType.Name != expected.Name {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.projectType %s %q does not match the type referenced by project %q (%s %q)",
+				pr.Spec.ProjectType.Kind, pr.Spec.ProjectType.Name, projectName, expected.Kind, expected.Name),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	if eq, err := services.JSONEqual(pr.Spec.ProjectType.Spec, expected.Spec); err != nil {
+		return fmt.Errorf("failed to compare project types: %w", err)
+	} else if !eq {
+		return &services.ValidationError{
+			Msg: fmt.Sprintf("spec.projectType.spec does not match %s %q referenced by project %q; "+
+				"the release snapshot must match the current type", expected.Kind, expected.Name, projectName),
+			StatusCode: http.StatusUnprocessableEntity,
+		}
+	}
+	return nil
+}
+
+// resolveProjectType returns the snapshot the Project controller would cut for ref (empty kind
+// means a namespace-scoped ProjectType).
+func (s *projectReleaseService) resolveProjectType(ctx context.Context, namespaceName string, ref *openchoreov1alpha1.ProjectTypeRef) (openchoreov1alpha1.ProjectReleaseProjectType, error) {
+	kind := ref.Kind
+	if kind == "" {
+		kind = openchoreov1alpha1.ProjectTypeRefKindProjectType
+	}
+	switch kind {
+	case openchoreov1alpha1.ProjectTypeRefKindClusterProjectType:
+		cpt := &openchoreov1alpha1.ClusterProjectType{}
+		if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: ref.Name}, cpt); err != nil {
+			if apierrors.IsNotFound(err) {
+				return openchoreov1alpha1.ProjectReleaseProjectType{}, &services.ValidationError{
+					Msg:        fmt.Sprintf("ClusterProjectType %q not found", ref.Name),
+					StatusCode: http.StatusUnprocessableEntity,
+				}
+			}
+			return openchoreov1alpha1.ProjectReleaseProjectType{}, fmt.Errorf("failed to get ClusterProjectType %q: %w", ref.Name, err)
+		}
+		return openchoreov1alpha1.ProjectReleaseProjectType{Kind: kind, Name: ref.Name, Spec: openchoreov1alpha1.ProjectTypeSpec(cpt.Spec)}, nil
+	default:
+		pt := &openchoreov1alpha1.ProjectType{}
+		if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: ref.Name, Namespace: namespaceName}, pt); err != nil {
+			if apierrors.IsNotFound(err) {
+				return openchoreov1alpha1.ProjectReleaseProjectType{}, &services.ValidationError{
+					Msg:        fmt.Sprintf("ProjectType %q not found in namespace %q", ref.Name, namespaceName),
+					StatusCode: http.StatusUnprocessableEntity,
+				}
+			}
+			return openchoreov1alpha1.ProjectReleaseProjectType{}, fmt.Errorf("failed to get ProjectType %q: %w", ref.Name, err)
+		}
+		return openchoreov1alpha1.ProjectReleaseProjectType{Kind: kind, Name: ref.Name, Spec: pt.Spec}, nil
+	}
 }
 
 func (s *projectReleaseService) DeleteProjectRelease(ctx context.Context, namespaceName, projectReleaseName string) error {
