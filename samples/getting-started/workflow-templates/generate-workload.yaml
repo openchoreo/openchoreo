@@ -27,9 +27,6 @@ spec:
             default: "https://host.k3d.internal:8080/oauth2/token"
           - name: oauth-client-id
             default: "openchoreo-workload-publisher-client"
-          # TODO: Mount the client secret from a Kubernetes secret instead of using a default value.
-          - name: oauth-client-secret
-            default: "openchoreo-workload-publisher-secret"
           - name: oauth-scope
             default: ""
           # --- OpenChoreo API Server Configuration ---
@@ -80,7 +77,10 @@ spec:
           - name: CLIENT_ID
             value: '{{inputs.parameters.oauth-client-id}}'
           - name: CLIENT_SECRET
-            value: '{{inputs.parameters.oauth-client-secret}}'
+            valueFrom:
+              secretKeyRef:
+                name: '{{workflow.parameters.workload-publisher-secret}}'
+                key: client-secret
           - name: OAUTH_SCOPE
             value: '{{inputs.parameters.oauth-scope}}'
           - name: API_URL
