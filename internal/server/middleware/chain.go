@@ -39,7 +39,7 @@ func NewRouteBuilder(mux *http.ServeMux) *RouteBuilder {
 func (rb *RouteBuilder) With(middlewares ...Middleware) *RouteBuilder {
 	return &RouteBuilder{
 		mux:         rb.mux,
-		middlewares: append(rb.middlewares, middlewares...),
+		middlewares: append(append([]Middleware{}, rb.middlewares...), middlewares...),
 	}
 }
 
