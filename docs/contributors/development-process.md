@@ -11,8 +11,10 @@ Each Monday maintainers and contributors are expected to do the retrospective an
 We use two GitHub boards to track issues.
 - [OpenChoreo Release Management](https://github.com/orgs/openchoreo/projects/5) - Tracks higher level 
 feature requirements, improvements and bugs. Features will be represented with type/epic issues. 
-- [OpenChoreo Development](https://github.com/orgs/openchoreo/projects/7) - Development teams track 
+- OpenChoreo Development board (private to the openchoreo organization) - Development teams track 
 tasks that will deliver new product features, bug fixes, improvements to the product. Only type/task issues will be added to this board.
+
+> Note: the OpenChoreo Development board is private to the openchoreo organization; external contributors cannot view it. If you need to follow sprint planning, ask a maintainer for access or track progress via the public issues and pull requests.
 
 # Issue Triaging
 
@@ -100,7 +102,7 @@ Each team gets together and retrospects the last sprint
 >
 > *Time and Date*: First Monday of the sprint
 
-Each team/contributor gets together and plans for the current sprint by picking tasks from the [OpenChoreo Development](https://github.com/orgs/openchoreo/projects/7) board backlog and moving them to the current iteration.
+Each team/contributor gets together and plans for the current sprint by picking tasks from the OpenChoreo Development board (private to the openchoreo organization) board backlog and moving them to the current iteration.
 
 #### Key Tasks
 - Pick tasks from backlog for the current sprint
