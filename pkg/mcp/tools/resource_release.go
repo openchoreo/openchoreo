@@ -47,7 +47,8 @@ func (t *Toolsets) RegisterPECreateResourceRelease(s *mcp.Server, perms map[stri
 		Description: "Create a ResourceRelease (immutable snapshot of Resource.spec + the referenced " +
 			"(Cluster)ResourceType.spec). Normally created by the Resource controller; expose this for " +
 			"GitOps-style manual snapshots. The type_spec argument must contain the full ResourceType " +
-			"snapshot to embed in the release.",
+			"snapshot to embed in the release, and it must match the (Cluster)ResourceType the Resource " +
+			"currently references — the server rejects a snapshot that does not.",
 		InputSchema: createSchema(map[string]any{
 			"namespace_name": defaultStringProperty(),
 			"name":           stringProperty("Release name. Convention: {resource}-{hash}."),

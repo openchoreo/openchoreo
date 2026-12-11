@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
@@ -122,8 +123,17 @@ func TestGetResourceRelease(t *testing.T) {
 func TestCreateResourceRelease(t *testing.T) {
 	ctx := context.Background()
 
+	// liveResource seeds the Resource and its ResourceType; the default fixtures make the
+	// NewResourceRelease snapshot match what the Resource controller would cut.
+	liveResource := func() []client.Object {
+		return []client.Object{
+			testutil.NewResource(testNamespace, testProjectName, testResourceName),
+			testutil.NewResourceType(testNamespace, "mysql"),
+		}
+	}
+
 	t.Run("success", func(t *testing.T) {
-		svc := newService(t)
+		svc := newService(t, liveResource()...)
 		// Use the same fixture the controller-cut release would produce — fully populated
 		// ResourceType.Spec — to keep the asserted shape consistent with runtime behavior.
 		rr := testutil.NewResourceRelease(testNamespace, testProjectName, testResourceName, testReleaseName)
@@ -135,6 +145,54 @@ func TestCreateResourceRelease(t *testing.T) {
 		assert.Equal(t, resourceReleaseTypeMeta, result.TypeMeta)
 		assert.Equal(t, testNamespace, result.Namespace)
 		assert.Equal(t, openchoreov1alpha1.ResourceReleaseStatus{}, result.Status)
+	})
+
+	t.Run("mismatched resource type spec is rejected", func(t *testing.T) {
+		svc := newService(t, liveResource()...)
+		rr := testutil.NewResourceRelease(testNamespace, testProjectName, testResourceName, testReleaseName)
+		rr.Spec.ResourceType.Spec = openchoreov1alpha1.ResourceTypeSpec{
+			Resources: []openchoreov1alpha1.ResourceTypeManifest{{
+				ID:       "mismatch",
+				Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","data":{"key":"value"}}`)},
+			}},
+		}
+		_, err := svc.CreateResourceRelease(ctx, testNamespace, rr)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+	})
+
+	t.Run("mismatched resource type name is rejected", func(t *testing.T) {
+		svc := newService(t, liveResource()...)
+		rr := testutil.NewResourceRelease(testNamespace, testProjectName, testResourceName, testReleaseName)
+		rr.Spec.ResourceType.Name = "mismatch"
+		_, err := svc.CreateResourceRelease(ctx, testNamespace, rr)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+	})
+
+	t.Run("snapshot matching a cluster resource type is accepted", func(t *testing.T) {
+		crt := testutil.NewClusterResourceType("mysql-cluster")
+		res := testutil.NewResource(testNamespace, testProjectName, testResourceName)
+		res.Spec.Type = openchoreov1alpha1.ResourceTypeRef{
+			Kind: openchoreov1alpha1.ResourceTypeRefKindClusterResourceType,
+			Name: "mysql-cluster",
+		}
+		rr := testutil.NewResourceRelease(testNamespace, testProjectName, testResourceName, testReleaseName)
+		rr.Spec.ResourceType = openchoreov1alpha1.ResourceReleaseResourceType{
+			Kind: openchoreov1alpha1.ResourceTypeRefKindClusterResourceType,
+			Name: "mysql-cluster",
+			Spec: openchoreov1alpha1.ResourceTypeSpec(crt.Spec),
+		}
+		_, err := newService(t, res, crt).CreateResourceRelease(ctx, testNamespace, rr)
+		require.NoError(t, err)
+	})
+
+	t.Run("resource referenced by the release does not exist", func(t *testing.T) {
+		svc := newService(t, testutil.NewResourceType(testNamespace, "mysql"))
+		rr := testutil.NewResourceRelease(testNamespace, testProjectName, "ghost", testReleaseName)
+		_, err := svc.CreateResourceRelease(ctx, testNamespace, rr)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
 	})
 
 	t.Run("nil input", func(t *testing.T) {
