@@ -296,8 +296,21 @@ func (f *statusFile) remove() {
 	}
 }
 
-// samePath reports whether a and b name the same file.
+// samePath reports whether a and b name the same file, however they are spelled: through
+// a symlinked directory, or in another case on a case-insensitive file system.
 func samePath(a, b string) bool {
+	if fa, err := os.Stat(a); err == nil {
+		if fb, err := os.Stat(b); err == nil {
+			return os.SameFile(fa, fb)
+		}
+	}
+	// A file not written yet is named by its directory and a name the file system may
+	// match in any case.
+	da, errA := os.Stat(filepath.Dir(a))
+	db, errB := os.Stat(filepath.Dir(b))
+	if errA == nil && errB == nil {
+		return os.SameFile(da, db) && strings.EqualFold(filepath.Base(a), filepath.Base(b))
+	}
 	absA, errA := filepath.Abs(a)
 	absB, errB := filepath.Abs(b)
 	if errA != nil || errB != nil {

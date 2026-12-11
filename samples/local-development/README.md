@@ -227,7 +227,7 @@ occ remote samples/local-development/workloads/db-api-workload.yaml \
   --env-file bindings.json --format json --status-file status.json
 ```
 
-The session is `starting` until every workload has been tried. It is then `ready`, or `degraded` while a workload could not be connected, a renewal is retrying or has stopped, or a tunnel is not `up`. A tunnel is `disconnected` when its connection to the remote-agent closed, which the next connection or renewal repairs. It is `reconnecting` while a reconnect runs or waits to retry, and `expired` or `revoked` when the session can no longer authorize it. Each workload also has the time its session expires unless a renewal extends it (abridged here):
+The session is `starting` until every workload has been tried. It is then `ready`, or `degraded` while a workload could not be connected, a renewal is retrying or has stopped, or a tunnel is not `up`. A tunnel is `disconnected` when its connection to the remote-agent closed, which the next connection or renewal repairs. It is `reconnecting` while a reconnect runs or waits to retry, and `expired` or `revoked` when the session can no longer authorize it. Each workload whose `tunnels` list is not empty also has the time its session expires unless a renewal extends it (abridged here):
 
 ```json
 {

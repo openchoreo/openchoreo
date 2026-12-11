@@ -221,13 +221,51 @@ func TestStatusFileRefusesAForeignFile(t *testing.T) {
 }
 
 func TestPreflightRefusesOneFileForBoth(t *testing.T) {
+	cases := []struct {
+		name    string
+		status  string // joined uncleaned to the env file's directory, or to a symlink to it
+		alias   bool
+		written bool // the env file holds an earlier session's bindings
+	}{
+		{name: "same path", status: "occ.json"},
+		{name: "dot segment", status: "./occ.json"},
+		{name: "other case", status: "OCC.json"},
+		{name: "symlinked directory", status: "occ.json", alias: true},
+		{name: "symlinked directory, file written", status: "occ.json", alias: true, written: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			envFile := filepath.Join(dir, "occ.json")
+			if tc.written {
+				if err := os.WriteFile(envFile, []byte(envFileMarker+"\nA=1\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			base := dir
+			if tc.alias {
+				base = filepath.Join(t.TempDir(), "alias")
+				if err := os.Symlink(dir, base); err != nil {
+					t.Skipf("symlink: %v", err)
+				}
+			}
+			status := base + string(filepath.Separator) + tc.status
+			err := preflight(ConnectParams{EnvFile: envFile, StatusFile: status}, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), "different files") {
+				t.Errorf("preflight = %v, want a refusal of one file for both", err)
+			}
+		})
+	}
+}
+
+func TestPreflightAllowsTwoFiles(t *testing.T) {
 	dir := t.TempDir()
 	err := preflight(ConnectParams{
-		EnvFile:    filepath.Join(dir, "occ.json"),
-		StatusFile: filepath.Join(dir, ".", "occ.json"),
+		EnvFile:    filepath.Join(dir, "bindings.json"),
+		StatusFile: filepath.Join(dir, "status.json"),
 	}, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "different files") {
-		t.Errorf("preflight = %v, want a refusal of one file for both", err)
+	if err != nil {
+		t.Errorf("preflight = %v, want two files allowed", err)
 	}
 }
 
