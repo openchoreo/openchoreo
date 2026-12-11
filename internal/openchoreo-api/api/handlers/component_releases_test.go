@@ -4,6 +4,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"log/slog"
 	"testing"
 
@@ -135,15 +136,38 @@ func TestCreateComponentReleaseHandler(t *testing.T) {
 	const ns = "test-ns"
 
 	t.Run("success", func(t *testing.T) {
-		svc := newComponentReleaseService(t, nil, &allowAllPDP{})
+		objs, body := componentReleaseLiveState(t, "new-cr")
+		var genCR gen.ComponentRelease
+		require.NoError(t, json.Unmarshal(body, &genCR))
+		svc := newComponentReleaseService(t, objs, &allowAllPDP{})
 		h := newHandlerWithComponentReleaseService(svc)
 
 		resp, err := h.CreateComponentRelease(ctx, gen.CreateComponentReleaseRequestObject{
 			NamespaceName: ns,
-			Body:          &gen.ComponentRelease{Metadata: gen.ObjectMeta{Name: "new-cr"}},
+			Body:          &genCR,
 		})
 		require.NoError(t, err)
 		assert.IsType(t, gen.CreateComponentRelease201JSONResponse{}, resp)
+	})
+
+	t.Run("mismatched snapshot returns 422", func(t *testing.T) {
+		objs, body := componentReleaseLiveState(t, "new-cr")
+		var cr openchoreov1alpha1.ComponentRelease
+		require.NoError(t, json.Unmarshal(body, &cr))
+		cr.Spec.ComponentType.Name = "deployment/mismatch"
+		mismatched, err := json.Marshal(cr)
+		require.NoError(t, err)
+		var genCR gen.ComponentRelease
+		require.NoError(t, json.Unmarshal(mismatched, &genCR))
+		svc := newComponentReleaseService(t, objs, &allowAllPDP{})
+		h := newHandlerWithComponentReleaseService(svc)
+
+		resp, err := h.CreateComponentRelease(ctx, gen.CreateComponentReleaseRequestObject{
+			NamespaceName: ns,
+			Body:          &genCR,
+		})
+		require.NoError(t, err)
+		assert.IsType(t, gen.CreateComponentRelease422JSONResponse{}, resp)
 	})
 
 	t.Run("nil body returns 400", func(t *testing.T) {
