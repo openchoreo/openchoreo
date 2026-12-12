@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -191,5 +192,134 @@ esac
 		restored, err := json.Marshal(configured)
 		require.NoError(t, err)
 		require.JSONEq(t, string(original), string(restored))
+	}
+}
+
+func TestQuickStartInstaller_PlatformOAuthConfiguration(t *testing.T) {
+	for _, mode := range []string{"success", "get-failure", "apply-failure", "missing-argument", "bundle-apply-failure"} {
+		t.Run(mode, func(t *testing.T) {
+			if _, err := exec.LookPath("jq"); err != nil {
+				t.Skip("jq is required by the k3d installer")
+			}
+			data, err := os.ReadFile("../../install/quick-start/.helpers.sh")
+			require.NoError(t, err)
+			_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
+			require.True(t, ok)
+			body, _, ok = strings.Cut(body, "\n}")
+			require.True(t, ok)
+			res := runScript(t, "exec bash <<'BASH'\n"+`asset() { printf '%s' "$1"; }
+step() { :; }
+log_info() { :; }
+log_success() { :; }
+log_error() { :; }
+KUBECTL=kubectl
+SCRIPT_DIR="$FIXTURES/quick-start"
+install_default_resources() {
+`+body+"\n}\ninstall_default_resources\nBASH\n", map[string]string{
+				"sleep": "#!/bin/sh\nexit 0\n",
+				"kubectl": `#!/bin/sh
+case "$1" in
+  get) if [ "$2" = "crd" ]; then exit 0; fi; if [ "$FAIL_MODE" = "get-failure" ]; then exit 1; fi; cat "$FIXTURES/$3.json" ;;
+  apply)
+    if [ "$FAIL_MODE" = "bundle-apply-failure" ]; then exit 1; fi
+    if [ "$3" = "-" ] && [ "$FAIL_MODE" = "apply-failure" ]; then exit 1; fi
+    if [ "$3" = "-" ]; then cat >> "$FIXTURES/applied.json"; printf '\n' >> "$FIXTURES/applied.json"; fi
+    ;;
+  label) ;;
+  *) exit 1 ;;
+esac
+`,
+			}, func(root string) {
+				require.NoError(t, os.MkdirAll(filepath.Join(root, "quick-start"), 0o755))
+				require.NoError(t, os.MkdirAll(filepath.Join(root, "samples", "getting-started"), 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(root, "samples", "getting-started", "all.yaml"), []byte("fixture"), 0o600))
+				for _, tc := range ciWorkflowContracts {
+					data, err := os.ReadFile(filepath.Join(ciWorkflowsDir, tc.file))
+					require.NoError(t, err)
+					jsonData, err := sigsyaml.YAMLToJSON(data)
+					require.NoError(t, err)
+					if mode == "missing-argument" {
+						cmd := exec.Command("jq", `del(.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header"))`)
+						cmd.Stdin = strings.NewReader(string(jsonData))
+						jsonData, err = cmd.Output()
+						require.NoError(t, err)
+					}
+					require.NoError(t, os.WriteFile(filepath.Join(root, tc.metadataName+".json"), jsonData, 0o600))
+				}
+			}, func(root string) []string {
+				return []string{"KUBECTL=kubectl", "export FIXTURES=" + root + "\nexport FAIL_MODE=" + mode + "\nKUBECTL=kubectl"}
+			})
+			if mode != "success" {
+				requireScriptExitCode(t, res, 1, "configuration errors must fail installation")
+				return
+			}
+			requireScriptSuccess(t, res, "the installer must configure every builder for local k3d")
+			f, err := os.Open(filepath.Join(res.root, "applied.json"))
+			require.NoError(t, err)
+			defer f.Close()
+			decoder := json.NewDecoder(f)
+			for range ciWorkflowContracts {
+				var configured map[string]any
+				require.NoError(t, decoder.Decode(&configured))
+				name := configured["metadata"].(map[string]any)["name"].(string)
+				original, err := os.ReadFile(filepath.Join(res.root, name+".json"))
+				require.NoError(t, err)
+				// Assert the routing values, then restore them for a full structural
+				// comparison to prove no unrelated settings or secret wiring changed.
+				args := configured["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)["parameters"].([]any)
+				for _, arg := range args {
+					p := arg.(map[string]any)
+					switch p["name"] {
+					case "oauth-token-url":
+						require.Equal(t, "http://host.k3d.internal:8080/oauth2/token", p["value"])
+						p["value"] = "https://host.k3d.internal:8080/oauth2/token"
+					case "oauth-host-header":
+						require.Equal(t, "thunder.openchoreo.localhost", p["value"])
+						p["value"] = ""
+					}
+				}
+				restored, err := json.Marshal(configured)
+				require.NoError(t, err)
+				require.JSONEq(t, string(original), string(restored))
+			}
+
+		})
+	}
+}
+
+func TestDocumentedLocalOAuthRouting(t *testing.T) {
+	jq, err := exec.LookPath("jq")
+	require.NoError(t, err)
+	for _, path := range []string{"../../install/k3d/build-cache/README.md", "../../samples/workflows/custom-steps/linter/README.md"} {
+		t.Run(path, func(t *testing.T) {
+			text, err := os.ReadFile(path)
+			require.NoError(t, err)
+			matches := regexp.MustCompile(`(?s)jq '\n(.*?)\n\s*'\s*\|`).FindAllSubmatch(text, -1)
+			require.Len(t, matches, 1)
+			files, err := filepath.Glob(filepath.Join(ciWorkflowsDir, "*.yaml"))
+			require.NoError(t, err)
+			if strings.Contains(path, "linter") {
+				files = []string{"../../samples/workflows/custom-steps/linter/dockerfile-builder-linter.yaml"}
+			}
+			for _, file := range files {
+				data, err := os.ReadFile(file)
+				require.NoError(t, err)
+				original, err := sigsyaml.YAMLToJSON(data)
+				require.NoError(t, err)
+				cmd := exec.Command(jq, string(matches[0][1]))
+				cmd.Stdin = strings.NewReader(string(original))
+				configured, err := cmd.Output()
+				require.NoError(t, err)
+				var wf clusterWorkflow
+				require.NoError(t, yaml.Unmarshal(configured, &wf))
+				requireParameterValue(t, wf.Spec.RunTemplate.Spec.Arguments, "oauth-token-url", "http://host.k3d.internal:8080/oauth2/token", "documented local URL")
+				requireParameterValue(t, wf.Spec.RunTemplate.Spec.Arguments, "oauth-host-header", "thunder.openchoreo.localhost", "documented local Host")
+				reverse := exec.Command(jq, `(.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "https://host.k3d.internal:8080/oauth2/token" | (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = ""`)
+				reverse.Stdin = strings.NewReader(string(configured))
+				restored, err := reverse.Output()
+				require.NoError(t, err)
+				require.JSONEq(t, string(original), string(restored), "all unrelated fields, including lint and secret configuration, must be preserved")
+			}
+		})
 	}
 }
