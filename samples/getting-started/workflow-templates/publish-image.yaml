@@ -31,6 +31,8 @@ spec:
             value: '{{workflow.parameters.image-name}}'
           - name: IMAGE_TAG
             value: '{{workflow.parameters.image-tag}}'
+          - name: REGISTRY_ENDPOINT
+            value: '{{workflow.parameters.registry-endpoint}}'
         command:
           - sh
           - -c
@@ -40,7 +42,12 @@ spec:
 
             SRC_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}-${GIT_REVISION}"
 
-            REGISTRY_ENDPOINT="ttl.sh/openchoreo-builds"
+            if [ -z "$REGISTRY_ENDPOINT" ]; then
+              echo ">> Error: registry-endpoint is empty"
+              echo ">> Hint: Set the registry-endpoint parameter in the build ClusterWorkflow's runTemplate."
+              exit 1
+            fi
+
             AUTH_FILE="/etc/secrets/registry-push-secret/.dockerconfigjson"
 
             echo ">> Source image: $SRC_IMAGE"
