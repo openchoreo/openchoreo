@@ -204,9 +204,7 @@ spec:
               --data-urlencode "client_id=${CLIENT_ID}" \
               --data-urlencode "client_secret=${CLIENT_SECRET}")
 
-            ACCESS_TOKEN=$(echo "${TOKEN_RESPONSE}" | grep -o '"access_token":"[^"]*"' | cut -d'"' -f4)
-
-            if [ -z "${ACCESS_TOKEN}" ]; then
+            if ! ACCESS_TOKEN=$(printf '%s' "${TOKEN_RESPONSE}" | jq -er '.access_token | strings | select(length > 0)' 2>/dev/null); then
               echo ">> Failed to get access token"
               exit 1
             fi

@@ -11,7 +11,7 @@ These tests load the YAML and assert on the contracts each file must preserve,
 so an edit that breaks a supported feature fails a test that names the broken
 feature.
 
-Run them (part of the unit tier, no cluster needed):
+Run them (part of the unit tier, no cluster needed). Install `jq` first: OAuth-response tests execute the real parser rather than emulating JSON parsing.
 
 ```bash
 go test ./test/workflowtemplates/

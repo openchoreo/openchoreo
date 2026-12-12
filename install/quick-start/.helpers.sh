@@ -1337,6 +1337,26 @@ install_default_resources() {
         apply_attempt=$((apply_attempt + 1))
         local apply_output
         if apply_output=$(kubectl apply -f "$resources_file" 2>&1); then
+            local builder routing
+            for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+                if ! routing=$(kubectl get clusterworkflow "$builder" -o json | jq -e '
+                  .spec.runTemplate.spec.arguments.parameters as $args |
+                  if ([$args[] | select(.name == "oauth-token-url")] | length) != 1 or
+                     ([$args[] | select(.name == "oauth-host-header")] | length) != 1 then
+                    error("expected exactly one OAuth URL and Host argument")
+                  else
+                    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token" |
+                    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.openchoreo.localhost"
+                  end
+                '); then
+                    log_error "Failed to configure workload-publisher OAuth routing for $builder"
+                    return 1
+                fi
+                if ! printf '%s' "$routing" | kubectl apply -f -; then
+                    log_error "Failed to apply workload-publisher OAuth routing for $builder"
+                    return 1
+                fi
+            done
             log_success "Default resources installed"
             return 0
         fi
@@ -1349,6 +1369,7 @@ install_default_resources() {
     log_warning "Failed to install default resources after $apply_attempts attempts:"
     echo "$apply_output"
     log_info "You can apply them manually: kubectl apply -f samples/getting-started/all.yaml"
+    return 1
 }
 
 # Label the default namespace as a control plane namespace
