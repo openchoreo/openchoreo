@@ -51,6 +51,18 @@ kubectl get clusterworkflowtemplate spectral-lint
 kubectl apply -f dockerfile-builder-linter.yaml
 ```
 
+On local k3d, configure the installed workflow's platform-owned OAuth arguments
+before triggering builds (requires `jq`). Run against the control-plane context;
+for multi-cluster k3d use `--context k3d-openchoreo-cp` on both invocations.
+Standard and external installations should keep their HTTPS IdP settings.
+
+```bash
+kubectl get clusterworkflow dockerfile-builder-linter -o json | jq '
+  (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token" |
+  (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.openchoreo.localhost"
+' | kubectl apply -f -
+```
+
 Verify it was created:
 
 ```bash

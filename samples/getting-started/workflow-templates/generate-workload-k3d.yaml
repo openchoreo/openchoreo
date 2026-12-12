@@ -22,11 +22,10 @@ spec:
           - name: openchoreo-cli-image
             default: "cr.openchoreo.dev/openchoreo/openchoreo-cli:latest-dev"
           # --- IDP / OAuth Configuration ---
-          # Update these when changing your identity provider or its public URL.
+          # Set the token URL and optional Host header in the ClusterWorkflow runTemplate.
           - name: oauth-token-url
-            default: "http://host.k3d.internal:8080/oauth2/token"
           - name: oauth-host-header
-            default: "thunder.openchoreo.localhost"
+            default: ""
           - name: oauth-client-id
             default: "openchoreo-workload-publisher-client"
           # TODO: Mount the client secret from a Kubernetes secret instead of using a default value.
@@ -190,28 +189,27 @@ spec:
             cat "${WORKLOAD_JSON}"
 
             # --- Step 3: Get OAuth token ---
-            echo ">> Requesting OAuth token from ${OAUTH_URL}"
-            if [ -n "${OAUTH_SCOPE}" ]; then
-              TOKEN_RESPONSE=$(curl -s --fail-with-body \
-                -X POST "${OAUTH_URL}" \
-                -H "Host: ${OAUTH_HOST}" \
-                --data-urlencode "grant_type=client_credentials" \
-                --data-urlencode "client_id=${CLIENT_ID}" \
-                --data-urlencode "client_secret=${CLIENT_SECRET}" \
-                --data-urlencode "scope=${OAUTH_SCOPE}")
-            else
-              TOKEN_RESPONSE=$(curl -s --fail-with-body \
-                -X POST "${OAUTH_URL}" \
-                -H "Host: ${OAUTH_HOST}" \
-                --data-urlencode "grant_type=client_credentials" \
-                --data-urlencode "client_id=${CLIENT_ID}" \
-                --data-urlencode "client_secret=${CLIENT_SECRET}")
+            if [ -z "${OAUTH_URL}" ]; then
+              echo ">> Error: Set oauth-token-url in the build ClusterWorkflow runTemplate"
+              exit 1
             fi
+            # Build optional arguments without word splitting or an empty Host override.
+            set --
+            if [ -n "${OAUTH_HOST}" ]; then
+              set -- "$@" -H "Host: ${OAUTH_HOST}"
+            fi
+            if [ -n "${OAUTH_SCOPE}" ]; then
+              set -- "$@" --data-urlencode "scope=${OAUTH_SCOPE}"
+            fi
+            TOKEN_RESPONSE=$(curl -s --fail-with-body \
+              -X POST "${OAUTH_URL}" \
+              "$@" \
+              --data-urlencode "grant_type=client_credentials" \
+              --data-urlencode "client_id=${CLIENT_ID}" \
+              --data-urlencode "client_secret=${CLIENT_SECRET}")
 
-            ACCESS_TOKEN=$(echo "${TOKEN_RESPONSE}" | grep -o '"access_token":"[^"]*"' | cut -d'"' -f4)
-
-            if [ -z "${ACCESS_TOKEN}" ]; then
-              echo ">> Failed to get access token: ${TOKEN_RESPONSE}"
+            if ! ACCESS_TOKEN=$(printf '%s' "${TOKEN_RESPONSE}" | jq -er '.access_token | strings | select(length > 0)' 2>/dev/null); then
+              echo ">> Failed to get access token"
               exit 1
             fi
 

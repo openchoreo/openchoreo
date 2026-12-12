@@ -8,6 +8,7 @@ Local development setups for OpenChoreo using k3d (k3s in Docker).
 - k3d 5.8+
 - kubectl 1.37+
 - Helm 3.12+
+- jq (for platform-owned workload-publisher OAuth configuration)
 
 ## Setup Options
 

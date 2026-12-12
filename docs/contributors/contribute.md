@@ -36,6 +36,7 @@ Before starting, ensure you have:
 - k3d 5.8+
 - kubectl 1.37+
 - Helm 3.12+
+- jq
 
 #### Quick Start Development Workflow
 

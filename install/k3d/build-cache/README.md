@@ -382,7 +382,11 @@ kubectl annotate clusterworkflow \
   kubectl.kubernetes.io/last-applied-configuration-
 ```
 
-Then apply the original manifests:
+Then apply the original manifests. These commands assume single-cluster k3d.
+For multi-cluster k3d, apply the four `workflow-templates/` manifests with
+`kubectl --context k3d-openchoreo-wp`, and the four `ci-workflows/` manifests
+with `kubectl --context k3d-openchoreo-cp`. The OAuth routing loop below also
+targets the control plane.
 
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/workflow-templates/containerfile-build.yaml
@@ -394,6 +398,20 @@ kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/he
 kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml
 kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml
 kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml
+```
+
+For local k3d, restore the platform-owned OAuth routing after applying the builders
+(requires `jq`). Use the control-plane context for both commands below; in a
+multi-cluster setup add `--context k3d-openchoreo-cp` to each `kubectl` invocation.
+Standard installations should retain their configured HTTPS IdP endpoint instead.
+
+```bash
+for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+  kubectl get clusterworkflow "$builder" -o json | jq '
+    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token" |
+    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.openchoreo.localhost"
+  ' | kubectl apply -f -
+done
 ```
 
 ## How It Works

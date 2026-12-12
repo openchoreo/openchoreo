@@ -6,6 +6,7 @@ package workflowtemplates
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -58,6 +59,9 @@ exit 0
 const workloadJQStub = `#!/bin/sh
 echo "jq $*" >> "$CALLS"
 case "$1" in
+  -er)
+    exec __REAL_JQ__ "$@"
+    ;;
   -c)
     cat "$3"
     ;;
@@ -86,6 +90,79 @@ JSON
 esac
 exit 0
 `
+
+func workloadJQStubScript(t *testing.T) string {
+	t.Helper()
+	path, err := exec.LookPath("jq")
+	require.NoError(t, err, "real jq is required for OAuth response parsing")
+	return strings.ReplaceAll(workloadJQStub, "__REAL_JQ__", "'"+strings.ReplaceAll(path, "'", "'\\''")+"'")
+}
+
+func TestGenerateWorkload_ConfigurableOAuthRequest(t *testing.T) {
+	for _, file := range []string{"generate-workload.yaml", "generate-workload-k3d.yaml"} {
+		for _, tc := range []struct{ name, url, host, scope string }{
+			{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost", ""},
+			{"external-idp", "https://idp.example.test/realms/openchoreo/protocol/openid-connect/token", "", "publish workloads"},
+			{"custom-host", "https://gateway.example.test/oauth2/token", "idp.example.test", "publish workloads"},
+		} {
+			t.Run(file+"/"+tc.name, func(t *testing.T) {
+				// Record token-request arguments separately from API requests. The
+				// token endpoint is arbitrary; it need not contain Thunder's path.
+				curlStub := `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "$TOKEN_URL" ]; then
+    for value in "$@"; do printf 'oauth-arg %s\n' "$value" >> "$CALLS"; done
+    printf '%s\n' '{"access_token":"synthetic-token"}'
+    exit 0
+  fi
+done
+` + strings.TrimPrefix(workloadCurlStub(201, false), "#!/bin/sh\n")
+				env := envForTemplate(t, file, "generate-workload-cr")
+				env = append(env, envVar{Name: "TOKEN_URL", Value: tc.url})
+				res := runScriptWithEnv(t, scriptForTemplate(t, file, "generate-workload-cr"), env,
+					map[string]string{"occ": occStub, "yq": workloadYQStub, "jq": workloadJQStubScript(t), "curl": curlStub},
+					func(root string) {
+						require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source", "service"), 0o755))
+					}, withReplacements(func(root string) []string {
+						return workloadReplacements(root, "service", tc.scope)
+					}, "{{inputs.parameters.oauth-token-url}}", tc.url, "{{inputs.parameters.oauth-host-header}}", tc.host))
+				requireScriptSuccess(t, res, "configured IdP must allow workload publishing and annotation")
+				require.Contains(t, res.calls, "oauth-arg "+tc.url)
+				require.Contains(t, res.calls, "oauth-arg client_secret=client-secret")
+				if tc.host == "" {
+					requireNoCall(t, res, "oauth-arg Host:", "empty Host must not override curl's URL-derived Host")
+				} else {
+					require.Contains(t, res.calls, "oauth-arg Host: "+tc.host)
+				}
+				if tc.scope != "" {
+					require.Contains(t, res.calls, "oauth-arg scope="+tc.scope)
+				}
+				for _, flag := range []string{"-k", "-sk", "-ks", "--insecure"} {
+					require.NotContains(t, res.calls, "oauth-arg "+flag, "token requests must verify TLS")
+				}
+				require.NotContains(t, res.output, "client-secret")
+				require.NotContains(t, res.output, "synthetic-token")
+			})
+		}
+	}
+}
+
+func TestGenerateWorkload_EmptyOAuthURLFailsBeforeRequest(t *testing.T) {
+	for _, file := range []string{"generate-workload.yaml", "generate-workload-k3d.yaml"} {
+		t.Run(file, func(t *testing.T) {
+			res := runScriptWithEnv(t, scriptForTemplate(t, file, "generate-workload-cr"),
+				envForTemplate(t, file, "generate-workload-cr"),
+				map[string]string{"occ": occStub, "yq": workloadYQStub, "jq": workloadJQStubScript(t), "curl": workloadCurlStub(201, false)},
+				func(root string) {
+					require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source", "service"), 0o755))
+				}, withReplacements(func(root string) []string {
+					return workloadReplacements(root, "service", "")
+				}, "{{inputs.parameters.oauth-token-url}}", ""))
+			requireScriptExitCode(t, res, 1, "an empty platform token URL must fail closed")
+			requireNoCall(t, res, "curl ", "an empty endpoint must not send credentials or call the API")
+		})
+	}
+}
 
 func workloadCurlStub(createCode int, emptyToken bool) string {
 	token := `{"access_token":"token"}`
@@ -168,6 +245,8 @@ func workloadReplacements(root string, appPath string, scope string) []string {
 		"{{workflow.parameters.namespace-name}}", "default",
 		"{{workflow.parameters.app-path}}", appPath,
 		"{{inputs.parameters.oauth-token-url}}", "https://auth.example.test/oauth2/token",
+		"{{inputs.parameters.oauth-host-header}}", "",
+		"{{inputs.parameters.api-server-host-header}}", "api.example.test",
 		"{{inputs.parameters.oauth-client-id}}", "client-id",
 		"{{inputs.parameters.oauth-client-secret}}", "client-secret",
 		"{{inputs.parameters.oauth-scope}}", scope,
@@ -185,7 +264,7 @@ func TestGenerateWorkload_CreateFromSourceBehavior(t *testing.T) {
 	res := runScriptWithEnv(t, script, env, map[string]string{
 		"occ":  occStub,
 		"yq":   workloadYQStub,
-		"jq":   workloadJQStub,
+		"jq":   workloadJQStubScript(t),
 		"curl": workloadCurlStub(201, false),
 	}, func(root string) {
 		appDir := filepath.Join(root, "mnt-vol", "source", "service")
@@ -223,7 +302,7 @@ func TestGenerateWorkload_AutoGeneratedConflictMergesImageAndSource(t *testing.T
 	res := runScriptWithEnv(t, script, env, map[string]string{
 		"occ":  occStub,
 		"yq":   workloadYQStub,
-		"jq":   workloadJQStub,
+		"jq":   workloadJQStubScript(t),
 		"curl": workloadCurlStub(409, false),
 	}, func(root string) {
 		require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source", "service"), 0o755))
@@ -272,25 +351,28 @@ func TestGenerateWorkload_AutoGeneratedConflictMergesImageAndSource(t *testing.T
 }
 
 func TestGenerateWorkload_EmptyOAuthTokenFailsBeforeCreate(t *testing.T) {
-	script := scriptForTemplate(t, "generate-workload.yaml", "generate-workload-cr")
-	env := envForTemplate(t, "generate-workload.yaml", "generate-workload-cr")
-	res := runScriptWithEnv(t, script, env, map[string]string{
-		"occ":  occStub,
-		"yq":   workloadYQStub,
-		"jq":   workloadJQStub,
-		"curl": workloadCurlStub(201, true),
-	}, func(root string) {
-		require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source", "service"), 0o755))
-		require.NoError(t, os.MkdirAll(filepath.Join(root, "tools", "bin"), 0o755))
-	}, func(root string) []string {
-		return workloadReplacements(root, "service", "")
-	})
-
-	requireScriptExitCode(t, res, 1, "empty OAuth access_token should fail before calling the workload API")
-	requireOutputContains(t, res, "Failed to get access token",
-		"empty OAuth access_token failure should explain that token acquisition failed")
-	requireNoCallContains(t, res, "curl POST", "/api/v1/namespaces/default/workloads",
-		"workload API must not be called when OAuth token acquisition fails")
+	for _, file := range []string{"generate-workload.yaml", "generate-workload-k3d.yaml"} {
+		t.Run(file, func(t *testing.T) {
+			script := scriptForTemplate(t, file, "generate-workload-cr")
+			env := envForTemplate(t, file, "generate-workload-cr")
+			// An IdP error may contain sensitive details. Never print its body.
+			curlStub := strings.ReplaceAll(workloadCurlStub(201, true),
+				"'{}'", `'{"error":"sensitive-provider-response"}'`)
+			res := runScriptWithEnv(t, script, env, map[string]string{
+				"occ": occStub, "yq": workloadYQStub, "jq": workloadJQStubScript(t), "curl": curlStub,
+			}, func(root string) {
+				require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source", "service"), 0o755))
+			}, func(root string) []string {
+				return workloadReplacements(root, "service", "")
+			})
+			requireScriptExitCode(t, res, 1, "empty OAuth access_token should fail before calling the workload API")
+			requireOutputContains(t, res, "Failed to get access token",
+				"empty OAuth access_token failure should explain that token acquisition failed")
+			require.NotContains(t, res.output, "sensitive-provider-response")
+			requireNoCallContains(t, res, "curl POST", "/api/v1/namespaces/default/workloads",
+				"workload API must not be called when OAuth token acquisition fails")
+		})
+	}
 }
 
 func requireOutputContains(t *testing.T, res scriptRunResult, needle string, contract string) {
@@ -325,7 +407,7 @@ func TestGenerateWorkload_AppPathOutsideRepositoryFailsBeforeCreate(t *testing.T
 			res := runScriptWithEnv(t, script, env, map[string]string{
 				"occ":  occStub,
 				"yq":   workloadYQStub,
-				"jq":   workloadJQStub,
+				"jq":   workloadJQStubScript(t),
 				"curl": workloadCurlStub(201, false),
 			}, func(root string) {
 				require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source"), 0o755))
@@ -354,7 +436,7 @@ func TestGenerateWorkload_DescriptorSymlinkOutsideRepositoryFailsBeforeCreate(t 
 			res := runScriptWithEnv(t, script, env, map[string]string{
 				"occ":  occStub,
 				"yq":   workloadYQStub,
-				"jq":   workloadJQStub,
+				"jq":   workloadJQStubScript(t),
 				"curl": workloadCurlStub(201, false),
 			}, func(root string) {
 				source := filepath.Join(root, "mnt-vol", "source")
@@ -392,7 +474,7 @@ func TestGenerateWorkload_SymlinkDotDotDoesNotEscapeViaCd(t *testing.T) {
 			res := runScriptWithEnv(t, script, env, map[string]string{
 				"occ":  occStub,
 				"yq":   workloadYQStub,
-				"jq":   workloadJQStub,
+				"jq":   workloadJQStubScript(t),
 				"curl": workloadCurlStub(201, false),
 			}, func(root string) {
 				source := filepath.Join(root, "mnt-vol", "source")
@@ -414,5 +496,42 @@ func TestGenerateWorkload_SymlinkDotDotDoesNotEscapeViaCd(t *testing.T) {
 			requireCallContains(t, res, "occ-cwd", sourceDir,
 				"occ must run from the repository source directory, not an escaped directory reached by a raw cd")
 		})
+	}
+}
+
+func TestGenerateWorkload_JSONTokenResponses(t *testing.T) {
+	for _, file := range []string{"generate-workload.yaml", "generate-workload-k3d.yaml"} {
+		for _, tc := range []struct {
+			name, response string
+			valid          bool
+		}{
+			{"compact", `{"access_token":"synthetic-token"}`, true},
+			{"spaces", `{"access_token": "synthetic-token"}`, true},
+			{"multiline", "{\n  \"access_token\": \"synthetic-token\"\n}", true},
+			{"escaped", `{"access_token":"synthetic\u002dtoken"}`, true},
+			{"missing", `{}`, false}, {"empty", `{"access_token":""}`, false},
+			{"null", `{"access_token":null}`, false}, {"number", `{"access_token":42}`, false},
+			{"boolean", `{"access_token":true}`, false}, {"object", `{"access_token":{}}`, false},
+			{"array", `{"access_token":[]}`, false}, {"malformed", `{broken`, false},
+			{"sensitive-error", `{"error":"sensitive-provider-response"}`, false},
+		} {
+			t.Run(file+"/"+tc.name, func(t *testing.T) {
+				curl := strings.Replace(workloadCurlStub(201, false), `'{"access_token":"token"}'`, "'"+tc.response+"'", 1)
+				jq := workloadJQStubScript(t)
+				res := runScriptWithEnv(t, scriptForTemplate(t, file, "generate-workload-cr"), envForTemplate(t, file, "generate-workload-cr"), map[string]string{"curl": curl, "jq": jq, "occ": occStub, "yq": workloadYQStub}, func(root string) {
+					require.NoError(t, os.MkdirAll(filepath.Join(root, "mnt-vol", "source", "service"), 0o755))
+				}, func(root string) []string { return workloadReplacements(root, "service", "") })
+				if tc.valid {
+					requireScriptSuccess(t, res, "valid JSON token must publish workload")
+					requireCallContains(t, res, "curl-header", "Authorization: Bearer synthetic-token", "JSON escaping must be decoded before authentication")
+				} else {
+					requireScriptExitCode(t, res, 1, "invalid token response must fail closed")
+					requireNoCallContains(t, res, "curl POST", "/api/v1/", "invalid token must not call workload API")
+					requireOutputContains(t, res, "Failed to get access token", "safe error required")
+				}
+				require.NotContains(t, res.output, "synthetic-token")
+				require.NotContains(t, res.output, "sensitive-provider-response")
+			})
+		}
 	}
 }
