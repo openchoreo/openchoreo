@@ -351,7 +351,9 @@ install_default_resources() {
             else
               [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
               [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
-              if ($u | length) != 1 or ($h | length) != 1 then
+              if ($u | length) == 0 and ($h | length) == 0 then
+                [] # Older release workflows do not support the OAuth overlay.
+              elif ($u | length) != 1 or ($h | length) != 1 then
                 error("expected exactly one oauth-token-url and oauth-host-header parameter")
               else
                 [
@@ -364,6 +366,10 @@ install_default_resources() {
             end
           end
         ')
+        if [[ "$patch" == "[]" ]]; then
+            echo "Skipping OAuth overlay for $builder: selected release workflow has no OAuth arguments"
+            continue
+        fi
         $KUBECTL patch clusterworkflow "$builder" --type=json -p "$patch"
     done
 }

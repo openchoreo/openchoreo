@@ -358,7 +358,7 @@ func verifyOAuthPatchResult(t *testing.T, liveDocJSON, patchJSON []byte, expecte
 	return patchedJSON
 }
 
-func runInstallerPatchCases(t *testing.T, scriptLoader func(t *testing.T, mode string) (string, string, func(root string))) {
+func runInstallerPatchCases(t *testing.T, legacyCompatible bool, scriptLoader func(t *testing.T, mode string) (string, string, func(root string))) {
 	t.Helper()
 	modes := []string{
 		"success",
@@ -372,6 +372,9 @@ func runInstallerPatchCases(t *testing.T, scriptLoader func(t *testing.T, mode s
 		"invalid-parameters-type",
 		"non-object-parameter",
 		"empty-json",
+	}
+	if legacyCompatible {
+		modes = append(modes, "legacy-release")
 	}
 	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
@@ -425,10 +428,10 @@ esac
 									delete(p, "value")
 								}
 							}
-						case "missing-argument":
+						case "missing-argument", "legacy-release":
 							filtered := params[:0]
 							for _, item := range params {
-								if item.(map[string]any)["name"] != "oauth-host-header" {
+								if item.(map[string]any)["name"] != "oauth-host-header" && (mode != "legacy-release" || item.(map[string]any)["name"] != "oauth-token-url") {
 									filtered = append(filtered, item)
 								}
 							}
@@ -448,6 +451,12 @@ esac
 			})
 
 			switch mode {
+			case "legacy-release":
+				requireScriptSuccess(t, res, "older release workflows must remain installable")
+				require.Equal(t, 4, strings.Count(res.output, "Skipping OAuth overlay"))
+				_, err := os.Stat(filepath.Join(res.root, "patches.tsv"))
+				require.ErrorIs(t, err, os.ErrNotExist, "legacy workflows must not be patched")
+				return
 			case "get-failure", "patch-failure", "missing-argument", "duplicate-argument", "invalid-parameters-type", "non-object-parameter", "empty-json":
 				require.NotEqual(t, 0, res.exitCode, "installer must fail closed on invalid state or patch error")
 				if mode != "patch-failure" {
@@ -494,7 +503,7 @@ esac
 }
 
 func TestK3dInstaller_PlatformOAuthConfiguration(t *testing.T) {
-	runInstallerPatchCases(t, func(t *testing.T, mode string) (string, string, func(string)) {
+	runInstallerPatchCases(t, true, func(t *testing.T, mode string) (string, string, func(string)) {
 		data, err := os.ReadFile("../../install/k3d/k3d-install.sh")
 		require.NoError(t, err)
 		_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
@@ -505,12 +514,12 @@ func TestK3dInstaller_PlatformOAuthConfiguration(t *testing.T) {
 		if mode == "repeated-patch" {
 			invoke = "install_default_resources\ninstall_default_resources\n"
 		}
-		return "set -euo pipefail\nasset() { printf '%s' \"$1\"; }\nstep() { :; }\nKUBECTL=kubectl\ninstall_default_resources() {\n" + body + "\n}\n" + invoke, "", nil
+		return "exec bash <<'BASH'\nset -euo pipefail\nasset() { printf '%s' \"$1\"; }\nstep() { :; }\nKUBECTL=kubectl\ninstall_default_resources() {\n" + body + "\n}\n" + invoke + "BASH\n", "", nil
 	})
 }
 
 func TestQuickStartInstaller_PlatformOAuthConfiguration(t *testing.T) {
-	runInstallerPatchCases(t, func(t *testing.T, mode string) (string, string, func(string)) {
+	runInstallerPatchCases(t, false, func(t *testing.T, mode string) (string, string, func(string)) {
 		data, err := os.ReadFile("../../install/quick-start/.helpers.sh")
 		require.NoError(t, err)
 		_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
