@@ -5,10 +5,14 @@ package workflowtemplates
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -128,102 +132,272 @@ func requireNoOAuthSchema(t *testing.T, node schemaNode) {
 	}
 }
 
-func TestK3dInstaller_PlatformOAuthConfiguration(t *testing.T) {
-	if _, err := exec.LookPath("jq"); err != nil {
-		t.Skip("jq is required by the k3d installer")
+type jsonPatchOp struct {
+	Op    string `json:"op"`
+	Path  string `json:"path"`
+	Value any    `json:"value"`
+}
+
+// applyJSONPatch evaluates an RFC 6902 patch containing test, replace, and add
+// operations against a deep copy of doc so failed test assertions never mutate it.
+func applyJSONPatch(doc any, patchJSON []byte) (any, error) {
+	var ops []jsonPatchOp
+	if err := json.Unmarshal(patchJSON, &ops); err != nil {
+		return nil, fmt.Errorf("invalid JSON patch: %w", err)
 	}
-	data, err := os.ReadFile("../../install/k3d/k3d-install.sh")
-	require.NoError(t, err)
-	_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
-	require.True(t, ok)
-	body, _, ok = strings.Cut(body, "\n}")
-	require.True(t, ok)
-	res := runScript(t, `asset() { printf '%s' "$1"; }
-step() { :; }
-KUBECTL=kubectl
-install_default_resources() {
-`+body+"\n}\ninstall_default_resources\n", map[string]string{
-		"kubectl": `#!/bin/sh
-case "$1" in
-  get) cat "$FIXTURES/$3.json" ;;
-  apply)
-    if [ "$3" = "-" ]; then cat >> "$FIXTURES/applied.json"; printf '\n' >> "$FIXTURES/applied.json"; fi
-    ;;
-  label) ;;
-  *) exit 1 ;;
-esac
-`,
-	}, func(root string) {
-		for _, tc := range ciWorkflowContracts {
-			data, err := os.ReadFile(filepath.Join(ciWorkflowsDir, tc.file))
-			require.NoError(t, err)
-			jsonData, err := sigsyaml.YAMLToJSON(data)
-			require.NoError(t, err)
-			require.NoError(t, os.WriteFile(filepath.Join(root, tc.metadataName+".json"), jsonData, 0o600))
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	var root any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return nil, err
+	}
+	for i, op := range ops {
+		parts, err := parseJSONPointer(op.Path)
+		if err != nil {
+			return nil, fmt.Errorf("op %d invalid path %q: %w", i, op.Path, err)
 		}
-	}, func(root string) []string {
-		return []string{"KUBECTL=kubectl", "export FIXTURES=" + root + "\nKUBECTL=kubectl"}
-	})
-	requireScriptSuccess(t, res, "the installer must configure every builder for local k3d")
-	f, err := os.Open(filepath.Join(res.root, "applied.json"))
-	require.NoError(t, err)
-	defer f.Close()
-	decoder := json.NewDecoder(f)
-	for range ciWorkflowContracts {
-		var configured map[string]any
-		require.NoError(t, decoder.Decode(&configured))
-		name := configured["metadata"].(map[string]any)["name"].(string)
-		original, err := os.ReadFile(filepath.Join(res.root, name+".json"))
-		require.NoError(t, err)
-		// Assert the routing values, then restore them for a full structural
-		// comparison to prove no unrelated settings or secret wiring changed.
-		args := configured["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)["parameters"].([]any)
-		for _, arg := range args {
-			p := arg.(map[string]any)
-			switch p["name"] {
-			case "oauth-token-url":
-				require.Equal(t, "http://host.k3d.internal:8080/oauth2/token", p["value"])
-				p["value"] = "https://host.k3d.internal:8080/oauth2/token"
-			case "oauth-host-header":
-				require.Equal(t, "thunder.openchoreo.localhost", p["value"])
-				p["value"] = ""
+		parent, leaf, err := resolveJSONPointerParent(root, parts)
+		if err != nil {
+			return nil, fmt.Errorf("op %d path %q: %w", i, op.Path, err)
+		}
+		switch op.Op {
+		case "test":
+			current, exists, err := getJSONChild(parent, leaf)
+			if err != nil || !exists {
+				return nil, fmt.Errorf("op %d test path %q missing", i, op.Path)
 			}
+			if !reflect.DeepEqual(current, op.Value) {
+				return nil, fmt.Errorf("op %d test mismatch at %q: got %#v want %#v", i, op.Path, current, op.Value)
+			}
+		case "replace":
+			_, exists, err := getJSONChild(parent, leaf)
+			if err != nil || !exists {
+				return nil, fmt.Errorf("op %d replace target %q does not exist", i, op.Path)
+			}
+			if err := setJSONChild(parent, leaf, op.Value); err != nil {
+				return nil, fmt.Errorf("op %d replace %q: %w", i, op.Path, err)
+			}
+		case "add":
+			if err := setJSONChild(parent, leaf, op.Value); err != nil {
+				return nil, fmt.Errorf("op %d add %q: %w", i, op.Path, err)
+			}
+		default:
+			return nil, fmt.Errorf("op %d unsupported op %q", i, op.Op)
 		}
-		restored, err := json.Marshal(configured)
-		require.NoError(t, err)
-		require.JSONEq(t, string(original), string(restored))
+	}
+	return root, nil
+}
+
+func parseJSONPointer(path string) ([]string, error) {
+	if !strings.HasPrefix(path, "/") {
+		return nil, fmt.Errorf("pointer must start with /")
+	}
+	segments := strings.Split(path[1:], "/")
+	for i, seg := range segments {
+		seg = strings.ReplaceAll(seg, "~1", "/")
+		segments[i] = strings.ReplaceAll(seg, "~0", "~")
+	}
+	return segments, nil
+}
+
+func resolveJSONPointerParent(root any, parts []string) (any, string, error) {
+	if len(parts) == 0 {
+		return nil, "", fmt.Errorf("empty pointer")
+	}
+	cur := root
+	for _, seg := range parts[:len(parts)-1] {
+		next, exists, err := getJSONChild(cur, seg)
+		if err != nil || !exists {
+			return nil, "", fmt.Errorf("missing segment %q", seg)
+		}
+		cur = next
+	}
+	return cur, parts[len(parts)-1], nil
+}
+
+func getJSONChild(container any, key string) (any, bool, error) {
+	switch c := container.(type) {
+	case map[string]any:
+		v, ok := c[key]
+		return v, ok, nil
+	case []any:
+		idx, err := strconv.Atoi(key)
+		if err != nil || idx < 0 || idx >= len(c) {
+			return nil, false, fmt.Errorf("array index %q out of range", key)
+		}
+		return c[idx], true, nil
+	default:
+		return nil, false, fmt.Errorf("cannot traverse %T", container)
 	}
 }
 
-func TestQuickStartInstaller_PlatformOAuthConfiguration(t *testing.T) {
-	for _, mode := range []string{"success", "get-failure", "apply-failure", "missing-argument", "bundle-apply-failure"} {
+func setJSONChild(container any, key string, val any) error {
+	switch c := container.(type) {
+	case map[string]any:
+		c[key] = val
+		return nil
+	case []any:
+		idx, err := strconv.Atoi(key)
+		if err != nil || idx < 0 || idx >= len(c) {
+			return fmt.Errorf("array index %q out of range", key)
+		}
+		c[idx] = val
+		return nil
+	default:
+		return fmt.Errorf("cannot write to %T", container)
+	}
+}
+
+// withServerMetadata clones a clean manifest JSON object and injects realistic
+// Kubernetes server-managed metadata and a clean last-applied-configuration annotation.
+func withServerMetadata(t *testing.T, manifestJSON []byte, mutate func(map[string]any)) []byte {
+	t.Helper()
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(manifestJSON, &doc))
+	meta := doc["metadata"].(map[string]any)
+	annotations, _ := meta["annotations"].(map[string]any)
+	if annotations == nil {
+		annotations = map[string]any{}
+	}
+	annotations["kubectl.kubernetes.io/last-applied-configuration"] = string(manifestJSON)
+	meta["annotations"] = annotations
+	meta["resourceVersion"] = "12345"
+	meta["uid"] = "11111111-2222-3333-4444-555555555555"
+	meta["creationTimestamp"] = "2026-12-12T00:00:00Z"
+	meta["generation"] = float64(2)
+	meta["managedFields"] = []any{map[string]any{"manager": "kubectl-client-side-apply"}}
+	doc["status"] = map[string]any{"observedGeneration": float64(2)}
+	if mutate != nil {
+		mutate(doc)
+	}
+	out, err := json.Marshal(doc)
+	require.NoError(t, err)
+	return out
+}
+
+func reverseArguments(doc map[string]any) {
+	args := doc["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)
+	params := slices.Clone(args["parameters"].([]any))
+	slices.Reverse(params)
+	args["parameters"] = params
+}
+
+// verifyOAuthPatchResult verifies that patchJSON safely updates only the OAuth values,
+// includes RFC 6902 test assertions, preserves every unrelated field and annotation,
+// and fails closed if parameter indices become stale due to concurrent edits.
+func verifyOAuthPatchResult(t *testing.T, liveDocJSON, patchJSON []byte, expectedURL, expectedHost, initialURL, initialHost string, missingValue bool) []byte {
+	t.Helper()
+	var ops []jsonPatchOp
+	require.NoError(t, json.Unmarshal(patchJSON, &ops))
+	require.Len(t, ops, 4, "patch must pair each write with a name test operation")
+	require.Equal(t, "test", ops[0].Op)
+	require.True(t, strings.HasSuffix(ops[0].Path, "/name"))
+	require.Equal(t, "oauth-token-url", ops[0].Value)
+	require.Equal(t, "replace", ops[1].Op)
+	require.Equal(t, strings.TrimSuffix(ops[0].Path, "/name")+"/value", ops[1].Path)
+	require.Equal(t, expectedURL, ops[1].Value)
+	require.Equal(t, "test", ops[2].Op)
+	require.True(t, strings.HasSuffix(ops[2].Path, "/name"))
+	require.Equal(t, "oauth-host-header", ops[2].Value)
+	if missingValue {
+		require.Equal(t, "add", ops[3].Op)
+	} else {
+		require.Equal(t, "replace", ops[3].Op)
+	}
+	require.Equal(t, strings.TrimSuffix(ops[2].Path, "/name")+"/value", ops[3].Path)
+	require.Equal(t, expectedHost, ops[3].Value)
+
+	var liveDoc map[string]any
+	require.NoError(t, json.Unmarshal(liveDocJSON, &liveDoc))
+	patchedAny, err := applyJSONPatch(liveDoc, patchJSON)
+	require.NoError(t, err, "JSON Patch must apply cleanly to the live object")
+	patched := patchedAny.(map[string]any)
+	patchedJSON, err := json.Marshal(patched)
+	require.NoError(t, err)
+
+	// Verify OAuth values, then restore them in a copy for a full structural check
+	// covering unrelated parameters, secret/registry config, metadata, and annotations.
+	var checkDoc map[string]any
+	require.NoError(t, json.Unmarshal(patchedJSON, &checkDoc))
+	args := checkDoc["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)["parameters"].([]any)
+	for _, arg := range args {
+		p := arg.(map[string]any)
+		switch p["name"] {
+		case "oauth-token-url":
+			require.Equal(t, expectedURL, p["value"])
+			p["value"] = initialURL
+		case "oauth-host-header":
+			require.Equal(t, expectedHost, p["value"])
+			if missingValue {
+				delete(p, "value")
+			} else {
+				p["value"] = initialHost
+			}
+		}
+	}
+	restored, err := json.Marshal(checkDoc)
+	require.NoError(t, err)
+	require.JSONEq(t, string(liveDocJSON), string(restored), "unrelated fields, metadata, and last-applied-configuration must stay intact")
+
+	// Prove last-applied-configuration was never contaminated with resourceVersion.
+	lastApplied := patched["metadata"].(map[string]any)["annotations"].(map[string]any)["kubectl.kubernetes.io/last-applied-configuration"].(string)
+	var lastAppliedObj map[string]any
+	require.NoError(t, json.Unmarshal([]byte(lastApplied), &lastAppliedObj))
+	_, hasRV := lastAppliedObj["metadata"].(map[string]any)["resourceVersion"]
+	require.False(t, hasRV, "last-applied-configuration must not contain server-managed resourceVersion")
+
+	// Prove stale-index safety: reversing arguments concurrently causes test ops to reject.
+	var staleDoc map[string]any
+	require.NoError(t, json.Unmarshal(liveDocJSON, &staleDoc))
+	reverseArguments(staleDoc)
+	_, err = applyJSONPatch(staleDoc, patchJSON)
+	require.Error(t, err, "concurrently reordered arguments must be rejected by RFC 6902 test ops")
+
+	return patchedJSON
+}
+
+func runInstallerPatchCases(t *testing.T, scriptLoader func(t *testing.T, mode string) (string, string, func(root string))) {
+	t.Helper()
+	modes := []string{
+		"success",
+		"reordered-arguments",
+		"missing-value-field",
+		"repeated-patch",
+		"get-failure",
+		"patch-failure",
+		"missing-argument",
+		"duplicate-argument",
+		"invalid-parameters-type",
+		"non-object-parameter",
+		"empty-json",
+	}
+	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			if _, err := exec.LookPath("jq"); err != nil {
-				t.Skip("jq is required by the k3d installer")
+				t.Skip("jq is required by the installer")
 			}
-			data, err := os.ReadFile("../../install/quick-start/.helpers.sh")
-			require.NoError(t, err)
-			_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
-			require.True(t, ok)
-			body, _, ok = strings.Cut(body, "\n}")
-			require.True(t, ok)
-			res := runScript(t, "exec bash <<'BASH'\n"+`asset() { printf '%s' "$1"; }
-step() { :; }
-log_info() { :; }
-log_success() { :; }
-log_error() { :; }
-KUBECTL=kubectl
-SCRIPT_DIR="$FIXTURES/quick-start"
-install_default_resources() {
-`+body+"\n}\ninstall_default_resources\nBASH\n", map[string]string{
+			wrapper, extraSetup, verifyExtra := scriptLoader(t, mode)
+			_ = extraSetup
+			res := runScript(t, wrapper, map[string]string{
 				"sleep": "#!/bin/sh\nexit 0\n",
 				"kubectl": `#!/bin/sh
 case "$1" in
-  get) if [ "$2" = "crd" ]; then exit 0; fi; if [ "$FAIL_MODE" = "get-failure" ]; then exit 1; fi; cat "$FIXTURES/$3.json" ;;
+  get)
+    if [ "$2" = "crd" ]; then exit 0; fi
+    if [ "$FAIL_MODE" = "get-failure" ]; then exit 1; fi
+    if [ "$FAIL_MODE" = "empty-json" ]; then exit 0; fi
+    cat "$FIXTURES/$3.json"
+    ;;
+  patch)
+    if [ "$FAIL_MODE" = "patch-failure" ]; then exit 1; fi
+    if [ "$2" != "clusterworkflow" ] || [ "$4" != "--type=json" ] || [ "$5" != "-p" ]; then exit 2; fi
+    printf '%s\t%s\n' "$3" "$6" >> "$FIXTURES/patches.tsv"
+    ;;
   apply)
     if [ "$FAIL_MODE" = "bundle-apply-failure" ]; then exit 1; fi
-    if [ "$3" = "-" ] && [ "$FAIL_MODE" = "apply-failure" ]; then exit 1; fi
-    if [ "$3" = "-" ]; then cat >> "$FIXTURES/applied.json"; printf '\n' >> "$FIXTURES/applied.json"; fi
+    if [ "$3" = "-" ]; then echo "unexpected full-object kubectl apply -f -" >&2; exit 99; fi
     ;;
   label) ;;
   *) exit 1 ;;
@@ -236,89 +410,368 @@ esac
 				for _, tc := range ciWorkflowContracts {
 					data, err := os.ReadFile(filepath.Join(ciWorkflowsDir, tc.file))
 					require.NoError(t, err)
-					jsonData, err := sigsyaml.YAMLToJSON(data)
+					cleanJSON, err := sigsyaml.YAMLToJSON(data)
 					require.NoError(t, err)
-					if mode == "missing-argument" {
-						cmd := exec.Command("jq", `del(.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header"))`)
-						cmd.Stdin = strings.NewReader(string(jsonData))
-						jsonData, err = cmd.Output()
-						require.NoError(t, err)
-					}
-					require.NoError(t, os.WriteFile(filepath.Join(root, tc.metadataName+".json"), jsonData, 0o600))
+					liveJSON := withServerMetadata(t, cleanJSON, func(doc map[string]any) {
+						args := doc["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)
+						params := args["parameters"].([]any)
+						switch mode {
+						case "reordered-arguments":
+							reverseArguments(doc)
+						case "missing-value-field":
+							for _, item := range params {
+								p := item.(map[string]any)
+								if p["name"] == "oauth-host-header" {
+									delete(p, "value")
+								}
+							}
+						case "missing-argument":
+							filtered := params[:0]
+							for _, item := range params {
+								if item.(map[string]any)["name"] != "oauth-host-header" {
+									filtered = append(filtered, item)
+								}
+							}
+							args["parameters"] = filtered
+						case "duplicate-argument":
+							args["parameters"] = append(params, map[string]any{"name": "oauth-token-url", "value": "https://dup.example.test/token"})
+						case "invalid-parameters-type":
+							args["parameters"] = map[string]any{"oauth-token-url": "bad"}
+						case "non-object-parameter":
+							args["parameters"] = append(params, "not-an-object")
+						}
+					})
+					require.NoError(t, os.WriteFile(filepath.Join(root, tc.metadataName+".json"), liveJSON, 0o600))
 				}
 			}, func(root string) []string {
 				return []string{"KUBECTL=kubectl", "export FIXTURES=" + root + "\nexport FAIL_MODE=" + mode + "\nKUBECTL=kubectl"}
 			})
-			if mode != "success" {
-				requireScriptExitCode(t, res, 1, "configuration errors must fail installation")
+
+			switch mode {
+			case "get-failure", "patch-failure", "missing-argument", "duplicate-argument", "invalid-parameters-type", "non-object-parameter", "empty-json":
+				require.NotEqual(t, 0, res.exitCode, "installer must fail closed on invalid state or patch error")
+				if mode != "patch-failure" {
+					_, err := os.Stat(filepath.Join(res.root, "patches.tsv"))
+					require.ErrorIs(t, err, os.ErrNotExist, "invalid JSON/argument state must fail before calling kubectl patch")
+				}
 				return
 			}
-			requireScriptSuccess(t, res, "the installer must configure every builder for local k3d")
-			f, err := os.Open(filepath.Join(res.root, "applied.json"))
-			require.NoError(t, err)
-			defer f.Close()
-			decoder := json.NewDecoder(f)
-			for range ciWorkflowContracts {
-				var configured map[string]any
-				require.NoError(t, decoder.Decode(&configured))
-				name := configured["metadata"].(map[string]any)["name"].(string)
-				original, err := os.ReadFile(filepath.Join(res.root, name+".json"))
-				require.NoError(t, err)
-				// Assert the routing values, then restore them for a full structural
-				// comparison to prove no unrelated settings or secret wiring changed.
-				args := configured["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)["parameters"].([]any)
-				for _, arg := range args {
-					p := arg.(map[string]any)
-					switch p["name"] {
-					case "oauth-token-url":
-						require.Equal(t, "http://host.k3d.internal:8080/oauth2/token", p["value"])
-						p["value"] = "https://host.k3d.internal:8080/oauth2/token"
-					case "oauth-host-header":
-						require.Equal(t, "thunder.openchoreo.localhost", p["value"])
-						p["value"] = ""
-					}
-				}
-				restored, err := json.Marshal(configured)
-				require.NoError(t, err)
-				require.JSONEq(t, string(original), string(restored))
-			}
 
+			requireScriptSuccess(t, res, "installer must patch every builder safely")
+			patchBytes, err := os.ReadFile(filepath.Join(res.root, "patches.tsv"))
+			require.NoError(t, err)
+			lines := strings.Split(strings.TrimSpace(string(patchBytes)), "\n")
+			expectedRuns := 1
+			if mode == "repeated-patch" {
+				expectedRuns = 2
+			}
+			require.Len(t, lines, len(ciWorkflowContracts)*expectedRuns)
+			for i, line := range lines {
+				parts := strings.SplitN(line, "\t", 2)
+				require.Len(t, parts, 2)
+				name, patchJSON := parts[0], parts[1]
+				liveJSON, err := os.ReadFile(filepath.Join(res.root, name+".json"))
+				require.NoError(t, err)
+				// On repeated-patch, simulate re-patching an already-configured live object
+				// on the second pass (after the first pass updated it to local k3d routing).
+				initialURL, initialHost := "https://host.k3d.internal:8080/oauth2/token", ""
+				if mode == "repeated-patch" && i >= len(ciWorkflowContracts) {
+					initialURL, initialHost = "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"
+				}
+				patched := verifyOAuthPatchResult(t, liveJSON, []byte(patchJSON),
+					"http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost",
+					initialURL, initialHost,
+					mode == "missing-value-field" && i < len(ciWorkflowContracts))
+				if mode == "repeated-patch" && i < len(ciWorkflowContracts) {
+					require.NoError(t, os.WriteFile(filepath.Join(res.root, name+".json"), patched, 0o600))
+				}
+			}
+			if verifyExtra != nil {
+				verifyExtra(res.root)
+			}
 		})
 	}
 }
 
-func TestDocumentedLocalOAuthRouting(t *testing.T) {
+func TestK3dInstaller_PlatformOAuthConfiguration(t *testing.T) {
+	runInstallerPatchCases(t, func(t *testing.T, mode string) (string, string, func(string)) {
+		data, err := os.ReadFile("../../install/k3d/k3d-install.sh")
+		require.NoError(t, err)
+		_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
+		require.True(t, ok)
+		body, _, ok = strings.Cut(body, "\n}")
+		require.True(t, ok)
+		invoke := "install_default_resources\n"
+		if mode == "repeated-patch" {
+			invoke = "install_default_resources\ninstall_default_resources\n"
+		}
+		return "set -euo pipefail\nasset() { printf '%s' \"$1\"; }\nstep() { :; }\nKUBECTL=kubectl\ninstall_default_resources() {\n" + body + "\n}\n" + invoke, "", nil
+	})
+}
+
+func TestQuickStartInstaller_PlatformOAuthConfiguration(t *testing.T) {
+	runInstallerPatchCases(t, func(t *testing.T, mode string) (string, string, func(string)) {
+		data, err := os.ReadFile("../../install/quick-start/.helpers.sh")
+		require.NoError(t, err)
+		_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
+		require.True(t, ok)
+		body, _, ok = strings.Cut(body, "\n}")
+		require.True(t, ok)
+		invoke := "install_default_resources\n"
+		if mode == "repeated-patch" {
+			invoke = "install_default_resources\ninstall_default_resources\n"
+		}
+		wrapper := "exec bash <<'BASH'\n" + `asset() { printf '%s' "$1"; }
+step() { :; }
+log_info() { :; }
+log_success() { :; }
+log_error() { :; }
+log_warning() { :; }
+KUBECTL=kubectl
+SCRIPT_DIR="$FIXTURES/quick-start"
+install_default_resources() {
+` + body + "\n}\n" + invoke + "BASH\n"
+		return wrapper, "", nil
+	})
+
+	t.Run("bundle-apply-failure", func(t *testing.T) {
+		data, err := os.ReadFile("../../install/quick-start/.helpers.sh")
+		require.NoError(t, err)
+		_, body, ok := strings.Cut(string(data), "install_default_resources() {\n")
+		require.True(t, ok)
+		body, _, ok = strings.Cut(body, "\n}")
+		require.True(t, ok)
+		res := runScript(t, "exec bash <<'BASH'\n"+`log_info() { echo "$*"; }
+log_success() { echo "$*"; }
+log_error() { echo "$*"; }
+log_warning() { echo "$*"; }
+KUBECTL=kubectl
+SCRIPT_DIR="$FIXTURES/quick-start"
+install_default_resources() {
+`+body+"\n}\ninstall_default_resources\nBASH\n", map[string]string{
+			"sleep": "#!/bin/sh\nexit 0\n",
+			"kubectl": `#!/bin/sh
+echo "kubectl $*" >> "$CALLS"
+case "$1" in
+  get) if [ "$2" = "crd" ]; then exit 0; fi; exit 1 ;;
+  apply) exit 1 ;;
+  *) exit 1 ;;
+esac
+`,
+		}, func(root string) {
+			require.NoError(t, os.MkdirAll(filepath.Join(root, "quick-start"), 0o755))
+			require.NoError(t, os.MkdirAll(filepath.Join(root, "samples", "getting-started"), 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(root, "samples", "getting-started", "all.yaml"), []byte("fixture"), 0o600))
+		}, func(root string) []string {
+			return []string{"KUBECTL=kubectl", "export FIXTURES=" + root + "\nKUBECTL=kubectl"}
+		})
+		requireScriptExitCode(t, res, 1, "bundle apply failures must return non-zero")
+		requireCallContains(t, res, "kubectl apply", "all.yaml", "must have attempted bundle apply")
+	})
+}
+
+func TestOAuthConfiguration_ServerMetadataContaminationPrevention(t *testing.T) {
 	jq, err := exec.LookPath("jq")
 	require.NoError(t, err)
-	for _, path := range []string{"../../install/k3d/build-cache/README.md", "../../samples/workflows/custom-steps/linter/README.md"} {
+	data, err := os.ReadFile(filepath.Join(ciWorkflowsDir, "dockerfile-builder.yaml"))
+	require.NoError(t, err)
+	cleanJSON, err := sigsyaml.YAMLToJSON(data)
+	require.NoError(t, err)
+	liveJSON := withServerMetadata(t, cleanJSON, nil)
+
+	// Demonstrate the original bug: piping a retrieved live ClusterWorkflow object
+	// directly through jq and storing it as last-applied-configuration embeds
+	// server-managed resourceVersion, uid, creationTimestamp, and status.
+	legacyCmd := exec.Command(jq, `(.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token"`)
+	legacyCmd.Stdin = strings.NewReader(string(liveJSON))
+	legacyOut, err := legacyCmd.Output()
+	require.NoError(t, err)
+	var contaminated map[string]any
+	require.NoError(t, json.Unmarshal(legacyOut, &contaminated))
+	_, hasRV := contaminated["metadata"].(map[string]any)["resourceVersion"]
+	require.True(t, hasRV, "legacy full-object reapplication carries server-managed resourceVersion into client-side apply")
+
+	// Contrast with the corrected JSON Patch: extract the jq filter from k3d-install.sh
+	// and verify it modifies only the two OAuth value fields while leaving metadata
+	// and kubectl.kubernetes.io/last-applied-configuration free of resourceVersion.
+	installerText, err := os.ReadFile("../../install/k3d/k3d-install.sh")
+	require.NoError(t, err)
+	matches := regexp.MustCompile(`(?s)jq -ces[^\n]*\n(?:[^\n]*\n)*?.*?'(.*?)'\)\s*\n`).FindAllSubmatch(installerText, -1)
+	require.Len(t, matches, 1)
+	patchCmd := exec.Command(jq, "-ces", "--arg", "url", "http://host.k3d.internal:8080/oauth2/token", "--arg", "host", "thunder.openchoreo.localhost", string(matches[0][1]))
+	patchCmd.Stdin = strings.NewReader(string(liveJSON))
+	patchOut, err := patchCmd.Output()
+	require.NoError(t, err)
+	verifyOAuthPatchResult(t, liveJSON, patchOut,
+		"http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost",
+		"https://host.k3d.internal:8080/oauth2/token", "", false)
+}
+
+func TestDocumentedOAuthPatchCommands(t *testing.T) {
+	jq, err := exec.LookPath("jq")
+	require.NoError(t, err)
+	cases := []struct {
+		doc      string
+		targets  []string
+		configs  []struct{ name, url, host string }
+		mustText []string
+	}{
+		{
+			doc:     "../../install/k3d/single-cluster/README.md",
+			targets: []string{"dockerfile-builder.yaml", "ballerina-buildpack-builder.yaml", "gcp-buildpacks-builder.yaml", "paketo-buildpacks-builder.yaml"},
+			configs: []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"}},
+		},
+		{
+			doc:      "../../install/k3d/multi-cluster/README.md",
+			targets:  []string{"dockerfile-builder.yaml", "ballerina-buildpack-builder.yaml", "gcp-buildpacks-builder.yaml", "paketo-buildpacks-builder.yaml"},
+			configs:  []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"}},
+			mustText: []string{"kubectl --context k3d-openchoreo-cp get clusterworkflow", "kubectl --context k3d-openchoreo-cp patch clusterworkflow"},
+		},
+		{
+			doc:      "../../install/k3d/build-cache/README.md",
+			targets:  []string{"dockerfile-builder.yaml", "ballerina-buildpack-builder.yaml", "gcp-buildpacks-builder.yaml", "paketo-buildpacks-builder.yaml"},
+			configs:  []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"}},
+			mustText: []string{"kubectl patch clusterworkflow"},
+		},
+		{
+			doc:     "../../samples/workflows/custom-steps/linter/README.md",
+			targets: []string{"../../samples/workflows/custom-steps/linter/dockerfile-builder-linter.yaml"},
+			configs: []struct{ name, url, host string }{
+				{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"},
+				{"standard-thunder", "https://thunder.cp.example.test/oauth2/token", ""},
+				{"external-idp", "https://idp.example.test/realms/openchoreo/protocol/openid-connect/token", ""},
+			},
+			mustText: []string{
+				"does **not** inherit",
+				"https://thunder.<control-plane-base-domain>/oauth2/token",
+				"http://host.k3d.internal:8080/oauth2/token",
+				"https://idp.example.com/realms/openchoreo/protocol/openid-connect/token",
+				"kubectl patch clusterworkflow dockerfile-builder-linter --type=json",
+			},
+		},
+	}
+
+	filterRe := regexp.MustCompile(`(?s)jq -ces[^\n]*\n(?:[^\n]*\n)*?.*?'(.*?)'\)\s*\|\|`)
+	for _, tc := range cases {
+		t.Run(tc.doc, func(t *testing.T) {
+			text, err := os.ReadFile(tc.doc)
+			require.NoError(t, err)
+			content := string(text)
+			require.NotContains(t, content, "get clusterworkflow \"$builder\" -o json | jq", "docs must not pipe full ClusterWorkflow objects into kubectl apply")
+			require.NotContains(t, content, "get clusterworkflow dockerfile-builder-linter -o json | jq", "linter docs must not pipe full ClusterWorkflow objects into kubectl apply")
+			for _, s := range tc.mustText {
+				require.Contains(t, content, s)
+			}
+			matches := filterRe.FindAllStringSubmatch(content, -1)
+			require.Len(t, matches, 1, "expected exactly one documented jq -ces patch filter")
+			jqFilter := matches[0][1]
+
+			for _, target := range tc.targets {
+				path := target
+				if !strings.HasPrefix(target, "../../") {
+					path = filepath.Join(ciWorkflowsDir, target)
+				}
+				data, err := os.ReadFile(path)
+				require.NoError(t, err)
+				cleanJSON, err := sigsyaml.YAMLToJSON(data)
+				require.NoError(t, err)
+				for _, cfg := range tc.configs {
+					t.Run(filepath.Base(path)+"/"+cfg.name, func(t *testing.T) {
+						for _, reorder := range []bool{false, true} {
+							liveJSON := withServerMetadata(t, cleanJSON, func(doc map[string]any) {
+								if reorder {
+									reverseArguments(doc)
+								}
+							})
+							cmd := exec.Command(jq, "-ces", "--arg", "url", cfg.url, "--arg", "host", cfg.host, jqFilter)
+							cmd.Stdin = strings.NewReader(string(liveJSON))
+							patchOut, err := cmd.Output()
+							require.NoError(t, err, "documented jq filter must build a valid JSON Patch")
+							verifyOAuthPatchResult(t, liveJSON, patchOut, cfg.url, cfg.host,
+								"https://host.k3d.internal:8080/oauth2/token", "", false)
+						}
+						// Missing argument must fail closed.
+						missingJSON := withServerMetadata(t, cleanJSON, func(doc map[string]any) {
+							args := doc["spec"].(map[string]any)["runTemplate"].(map[string]any)["spec"].(map[string]any)["arguments"].(map[string]any)
+							params := args["parameters"].([]any)
+							filtered := params[:0]
+							for _, item := range params {
+								if item.(map[string]any)["name"] != "oauth-host-header" {
+									filtered = append(filtered, item)
+								}
+							}
+							args["parameters"] = filtered
+						})
+						cmd := exec.Command(jq, "-ces", "--arg", "url", cfg.url, "--arg", "host", cfg.host, jqFilter)
+						cmd.Stdin = strings.NewReader(string(missingJSON))
+						require.Error(t, cmd.Run(), "documented jq filter must reject missing OAuth arguments")
+					})
+				}
+			}
+		})
+	}
+}
+
+// Execute complete documented procedures, including their shell error handling.
+// The parent shell must survive while the configuration subshell returns failure.
+func TestDocumentedOAuthFailurePropagation(t *testing.T) {
+	paths := []string{"../../install/k3d/single-cluster/README.md", "../../install/k3d/multi-cluster/README.md", "../../install/k3d/build-cache/README.md", "../../samples/workflows/custom-steps/linter/README.md"}
+	if doc := os.Getenv("OPENCHOREO_OAUTH_DOC"); doc != "" {
+		paths = append(paths, filepath.SplitList(doc)...)
+	}
+	data, err := os.ReadFile(filepath.Join(ciWorkflowsDir, "dockerfile-builder.yaml"))
+	require.NoError(t, err)
+	fixture, err := sigsyaml.YAMLToJSON(data)
+	require.NoError(t, err)
+	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			text, err := os.ReadFile(path)
 			require.NoError(t, err)
-			matches := regexp.MustCompile(`(?s)jq '\n(.*?)\n\s*'\s*\|`).FindAllSubmatch(text, -1)
-			require.Len(t, matches, 1)
-			files, err := filepath.Glob(filepath.Join(ciWorkflowsDir, "*.yaml"))
-			require.NoError(t, err)
-			if strings.Contains(path, "linter") {
-				files = []string{"../../samples/workflows/custom-steps/linter/dockerfile-builder-linter.yaml"}
+			var block string
+			for _, match := range regexp.MustCompile("(?s)```bash\\n(.*?)```").FindAllStringSubmatch(string(text), -1) {
+				if strings.Contains(match[1], "wf_json=") {
+					require.Empty(t, block)
+					block = match[1]
+				}
 			}
-			for _, file := range files {
-				data, err := os.ReadFile(file)
-				require.NoError(t, err)
-				original, err := sigsyaml.YAMLToJSON(data)
-				require.NoError(t, err)
-				cmd := exec.Command(jq, string(matches[0][1]))
-				cmd.Stdin = strings.NewReader(string(original))
-				configured, err := cmd.Output()
-				require.NoError(t, err)
-				var wf clusterWorkflow
-				require.NoError(t, yaml.Unmarshal(configured, &wf))
-				requireParameterValue(t, wf.Spec.RunTemplate.Spec.Arguments, "oauth-token-url", "http://host.k3d.internal:8080/oauth2/token", "documented local URL")
-				requireParameterValue(t, wf.Spec.RunTemplate.Spec.Arguments, "oauth-host-header", "thunder.openchoreo.localhost", "documented local Host")
-				reverse := exec.Command(jq, `(.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "https://host.k3d.internal:8080/oauth2/token" | (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = ""`)
-				reverse.Stdin = strings.NewReader(string(configured))
-				restored, err := reverse.Output()
-				require.NoError(t, err)
-				require.JSONEq(t, string(original), string(restored), "all unrelated fields, including lint and secret configuration, must be preserved")
+			require.NotEmpty(t, block)
+			for _, mode := range []string{"success", "get", "jq", "patch"} {
+				t.Run(mode, func(t *testing.T) {
+					root := t.TempDir()
+					require.NoError(t, os.WriteFile(filepath.Join(root, "fixture.json"), fixture, 0o600))
+					script := `kubectl() {
+ if [ "$1" = --context ]; then shift 2; fi
+ echo "$1" >> "$TRACE"
+ case "$1" in
+ get) [ "$MODE" != get ] || return 21; cat "$FIXTURE" ;;
+ patch) [ "$MODE" != patch ] || return 23 ;;
+ esac
+}
+jq() { [ "$MODE" != jq ] || return 22; command jq "$@"; }
+` + block + `
+result=$?
+echo "PARENT_ALIVE:$result"
+exit "$result"
+`
+					cmd := exec.Command("bash", "-c", script)
+					cmd.Env = append(os.Environ(), "MODE="+mode, "TRACE="+filepath.Join(root, "trace"), "FIXTURE="+filepath.Join(root, "fixture.json"))
+					out, err := cmd.CombinedOutput()
+					require.Contains(t, string(out), "PARENT_ALIVE:", "the procedure must not terminate its calling shell")
+					trace, readErr := os.ReadFile(filepath.Join(root, "trace"))
+					require.NoError(t, readErr)
+					if mode == "success" {
+						require.NoError(t, err, string(out))
+						return
+					}
+					require.Error(t, err, string(out))
+					require.Contains(t, string(out), "ERROR:")
+					require.Contains(t, string(out), "PARENT_ALIVE:1")
+					require.Equal(t, 1, strings.Count(string(trace), "get\n"), "failure must stop before later builders")
+					require.NotContains(t, string(trace), "label\n", "subsequent installation commands must not run")
+					if mode != "patch" {
+						require.NotContains(t, string(trace), "patch\n")
+					}
+				})
 			}
 		})
 	}

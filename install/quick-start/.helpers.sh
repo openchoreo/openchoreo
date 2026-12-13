@@ -1337,23 +1337,42 @@ install_default_resources() {
         apply_attempt=$((apply_attempt + 1))
         local apply_output
         if apply_output=$(kubectl apply -f "$resources_file" 2>&1); then
-            local builder routing
+            local builder wf_json patch
             for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
-                if ! routing=$(kubectl get clusterworkflow "$builder" -o json | jq -e '
-                  .spec.runTemplate.spec.arguments.parameters as $args |
-                  if ([$args[] | select(.name == "oauth-token-url")] | length) != 1 or
-                     ([$args[] | select(.name == "oauth-host-header")] | length) != 1 then
-                    error("expected exactly one OAuth URL and Host argument")
-                  else
-                    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token" |
-                    (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.openchoreo.localhost"
-                  end
-                '); then
-                    log_error "Failed to configure workload-publisher OAuth routing for $builder"
+                if ! wf_json=$(kubectl get clusterworkflow "$builder" -o json); then
+                    log_error "Failed to fetch ClusterWorkflow $builder for OAuth configuration"
                     return 1
                 fi
-                if ! printf '%s' "$routing" | kubectl apply -f -; then
-                    log_error "Failed to apply workload-publisher OAuth routing for $builder"
+                if ! patch=$(printf '%s' "$wf_json" | jq -ces \
+                    --arg url "http://host.k3d.internal:8080/oauth2/token" \
+                    --arg host "thunder.openchoreo.localhost" '
+                  if length != 1 or (.[0] | type) != "object" then
+                    error("expected a single ClusterWorkflow JSON object")
+                  else
+                    .[0].spec.runTemplate.spec.arguments.parameters as $args |
+                    if ($args | type) != "array" or any($args[]; type != "object") then
+                      error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+                    else
+                      [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+                      [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+                      if ($u | length) != 1 or ($h | length) != 1 then
+                        error("expected exactly one oauth-token-url and oauth-host-header parameter")
+                      else
+                        [
+                          {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+                          {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+                          {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+                          {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+                        ]
+                      end
+                    end
+                  end
+                '); then
+                    log_error "Failed to build workload-publisher OAuth JSON Patch for $builder"
+                    return 1
+                fi
+                if ! kubectl patch clusterworkflow "$builder" --type=json -p "$patch"; then
+                    log_error "Failed to patch workload-publisher OAuth routing for $builder"
                     return 1
                 fi
             done

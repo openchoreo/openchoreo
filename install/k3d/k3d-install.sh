@@ -334,12 +334,37 @@ install_default_resources() {
     $KUBECTL label namespace default openriti.dev/control-plane=true --overwrite
     $KUBECTL apply -f "$(asset samples/getting-started/all.yaml)"
     # The authentication destination belongs to the platform-controlled runTemplate.
-    local builder
+    # Use a targeted JSON Patch with name assertions so server-managed metadata never
+    # enters last-applied-configuration and subsequent manifest reapplies remain clean.
+    local builder wf_json patch
     for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
-        $KUBECTL get clusterworkflow "$builder" -o json | jq '
-          (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-token-url").value) = "http://host.k3d.internal:8080/oauth2/token" |
-          (.spec.runTemplate.spec.arguments.parameters[] | select(.name == "oauth-host-header").value) = "thunder.openchoreo.localhost"
-        ' | $KUBECTL apply -f -
+        wf_json=$($KUBECTL get clusterworkflow "$builder" -o json)
+        patch=$(printf '%s' "$wf_json" | jq -ces \
+            --arg url "http://host.k3d.internal:8080/oauth2/token" \
+            --arg host "thunder.openchoreo.localhost" '
+          if length != 1 or (.[0] | type) != "object" then
+            error("expected a single ClusterWorkflow JSON object")
+          else
+            .[0].spec.runTemplate.spec.arguments.parameters as $args |
+            if ($args | type) != "array" or any($args[]; type != "object") then
+              error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+            else
+              [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+              [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+              if ($u | length) != 1 or ($h | length) != 1 then
+                error("expected exactly one oauth-token-url and oauth-host-header parameter")
+              else
+                [
+                  {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+                  {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+                  {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+                  {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+                ]
+              end
+            end
+          end
+        ')
+        $KUBECTL patch clusterworkflow "$builder" --type=json -p "$patch"
     done
 }
 
