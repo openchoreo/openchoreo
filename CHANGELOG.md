@@ -2,6 +2,15 @@
 
 All notable changes to OpenChoreo are documented in this file.
 
+## v1.2.10
+
+Changes since [v1.2.9](https://github.com/openchoreo/openchoreo/releases/tag/v1.2.9).
+
+### Bug Fixes
+
+- **(API)** Creating a ComponentRelease, ProjectRelease, or ResourceRelease through the OpenChoreo API, including with `occ apply`, fails with a 422 error when its type or trait snapshot does not match what the owning component, project, or resource currently references, or when that owner does not exist. The API did not compare the snapshot with the live type, so a caller with only the create permission could store a release whose type or trait spec differed from the live one. After upgrading, a release manifest generated before its type or traits changed needs to be generated again, and the owner has to be applied before its release. A ProjectRelease or ResourceRelease snapshot also has to include the defaults the API server sets on the type, such as `retainPolicy: Delete` on a resource type, so copy it from the live type. Releases applied directly to the cluster, such as with `kubectl`, are not compared with the live type. ([#5841](https://github.com/openchoreo/openchoreo/pull/5841))
+- **(Controller)** Deleting a RenderedRelease also removes objects of the kinds in its `spec.resources` that were applied by a reconcile that failed partway or was still running when the release was deleted. Objects of kinds such as CustomResourceDefinitions, custom resources, ExternalSecrets, and DaemonSets could stay on the plane with no release that owned them. An object can still be left behind if its kind was dropped from the release after a failed reconcile and before one succeeded. Deletion also no longer gets stuck when the release contains a custom resource whose CustomResourceDefinition is already gone. Objects left behind by releases deleted before the upgrade need to be removed by hand. They have the label `openchoreo.dev/managed-by: renderedrelease-controller` and an `openchoreo.dev/rendered-release-uid` label that matches no existing RenderedRelease. ([#5748](https://github.com/openchoreo/openchoreo/pull/5748))
+
 ## v1.2.9
 
 Changes since [v1.2.8](https://github.com/openchoreo/openchoreo/releases/tag/v1.2.8).
