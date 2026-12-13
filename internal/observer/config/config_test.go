@@ -433,6 +433,45 @@ func TestDeliveryInsightsDefaultsTurnTheFeatureOn(t *testing.T) {
 		"FEATURE_PREVIEW_DELIVERY_INSIGHTS_ENABLED=false must still turn it off")
 }
 
+func TestLoad_AlertStoreDSN(t *testing.T) {
+	// Keep the shell's store settings out of Load(); it skips empty values.
+	for _, key := range []string{
+		"ALERT_STORE_BACKEND",
+		"ALERT_STORE_DSN",
+		"DELIVERY_INSIGHTS_STORE_BACKEND",
+		"DELIVERY_INSIGHTS_STORE_DSN",
+	} {
+		t.Setenv(key, "")
+	}
+
+	t.Run("postgresql without a DSN is rejected", func(t *testing.T) {
+		t.Setenv("ALERT_STORE_BACKEND", "postgresql")
+		_, err := Load()
+		require.Error(t, err, "a missing DSN must fail config validation, not the first connection attempt")
+		assert.Contains(t, err.Error(), "alert.store.dsn is required when alert.store.backend=postgresql")
+	})
+
+	t.Run("sqlite without a DSN gets the default file, shared with delivery insights", func(t *testing.T) {
+		cfg, err := Load()
+		require.NoError(t, err)
+		const want = "file:/data/alerts.db?_journal=WAL&_pragma=busy_timeout(5000)"
+		assert.Equal(t, "sqlite", cfg.Alerting.AlertStoreBackend)
+		assert.Equal(t, want, cfg.Alerting.AlertStoreDSN)
+		assert.Equal(t, "sqlite", cfg.DeliveryInsights.StoreBackend)
+		assert.Equal(t, want, cfg.DeliveryInsights.StoreDSN)
+	})
+
+	t.Run("a postgresql DSN is shared with delivery insights", func(t *testing.T) {
+		t.Setenv("ALERT_STORE_BACKEND", "postgresql")
+		t.Setenv("ALERT_STORE_DSN", "postgres://alerts")
+		cfg, err := Load()
+		require.NoError(t, err)
+		assert.Equal(t, "postgres://alerts", cfg.Alerting.AlertStoreDSN)
+		assert.Equal(t, "postgresql", cfg.DeliveryInsights.StoreBackend)
+		assert.Equal(t, "postgres://alerts", cfg.DeliveryInsights.StoreDSN)
+	})
+}
+
 func TestValidateDeliveryInsightsStore(t *testing.T) {
 	// newConfig returns a config whose only interesting fields are the store ones,
 	// with aggregation off so validation stops after the store checks.

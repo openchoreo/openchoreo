@@ -39,6 +39,9 @@ const (
 	storeBackendPostgreSQL = "postgresql"
 )
 
+// defaultAlertStoreDSN is the SQLite file the alert store uses by default.
+const defaultAlertStoreDSN = "file:/data/alerts.db?_journal=WAL"
+
 // Config holds all configuration for the logging service
 type Config struct {
 	Server           ServerConfig           `koanf:"server"`
@@ -490,7 +493,7 @@ func getDefaults() map[string]interface{} {
 			"ai.rca.enabled":               false,
 			"observability.namespace":      "openchoreo-observability-plane",
 			"alert.store.backend":          "sqlite",
-			"alert.store.dsn":              "file:/data/alerts.db?_journal=WAL",
+			"alert.store.dsn":              defaultAlertStoreDSN,
 			"alert.suppression.window":     "1h",
 			"notification.max.attempts":    3,
 			"notification.attempt.timeout": "10s",
@@ -608,13 +611,14 @@ func (c *Config) validateAlertStore() error {
 	case "", storeBackendSQLite:
 		c.Alerting.AlertStoreBackend = storeBackendSQLite
 		if strings.TrimSpace(c.Alerting.AlertStoreDSN) == "" {
-			c.Alerting.AlertStoreDSN = "file:/data/alerts.db?_journal=WAL"
+			c.Alerting.AlertStoreDSN = defaultAlertStoreDSN
 		}
 		// The delivery insights store shares this file by default, so both handles need
 		// wait on each other's write lock rather than failing with SQLITE_BUSY.
 		c.Alerting.AlertStoreDSN = ensureSQLiteBusyTimeout(c.Alerting.AlertStoreDSN)
 	case storeBackendPostgreSQL:
-		if strings.TrimSpace(c.Alerting.AlertStoreDSN) == "" {
+		// The SQLite default still being here means no DSN was configured for PostgreSQL.
+		if dsn := strings.TrimSpace(c.Alerting.AlertStoreDSN); dsn == "" || dsn == defaultAlertStoreDSN {
 			return fmt.Errorf("alert.store.dsn is required when alert.store.backend=postgresql")
 		}
 	default:
