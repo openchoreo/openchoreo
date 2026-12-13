@@ -89,6 +89,39 @@ type ClusterComponentTypeList struct {
 	Items           []ClusterComponentType `json:"items"`
 }
 
+// ToComponentTypeSpec converts a ClusterComponentTypeSpec into the equivalent ComponentTypeSpec,
+// mapping the cluster-scoped ref and trait element types to their namespace-scoped equivalents.
+func (s *ClusterComponentTypeSpec) ToComponentTypeSpec() ComponentTypeSpec {
+	allowedTraits := make([]TraitRef, len(s.AllowedTraits))
+	for i, ref := range s.AllowedTraits {
+		allowedTraits[i] = TraitRef{Kind: TraitRefKind(ref.Kind), Name: ref.Name}
+	}
+	traits := make([]ComponentTypeTrait, len(s.Traits))
+	for i, t := range s.Traits {
+		traits[i] = ComponentTypeTrait{
+			Kind:               TraitRefKind(t.Kind),
+			Name:               t.Name,
+			InstanceName:       t.InstanceName,
+			Parameters:         t.Parameters,
+			EnvironmentConfigs: t.EnvironmentConfigs,
+		}
+	}
+	allowedWorkflows := make([]WorkflowRef, len(s.AllowedWorkflows))
+	for i, ref := range s.AllowedWorkflows {
+		allowedWorkflows[i] = WorkflowRef{Kind: WorkflowRefKind(ref.Kind), Name: ref.Name}
+	}
+	return ComponentTypeSpec{
+		WorkloadType:       s.WorkloadType,
+		AllowedWorkflows:   allowedWorkflows,
+		Parameters:         s.Parameters,
+		EnvironmentConfigs: s.EnvironmentConfigs,
+		Traits:             traits,
+		AllowedTraits:      allowedTraits,
+		Validations:        s.Validations,
+		Resources:          s.Resources,
+	}
+}
+
 func init() {
 	SchemeBuilder.Register(&ClusterComponentType{}, &ClusterComponentTypeList{})
 }
