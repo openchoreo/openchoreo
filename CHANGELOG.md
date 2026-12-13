@@ -2,6 +2,15 @@
 
 All notable changes to OpenChoreo are documented in this file.
 
+## v1.1.12
+
+Changes since [v1.1.11](https://github.com/openchoreo/openchoreo/releases/tag/v1.1.11).
+
+### Bug Fixes
+
+- **(API)** Creating a ComponentRelease or ResourceRelease through the OpenChoreo API, including with `occ apply`, fails with a 422 error when its type or trait snapshot does not match what the owning component or resource currently references, or when that owner does not exist. The API did not compare the snapshot with the live type, so a caller with only the create permission could store a release whose type or trait spec differed from the live one. After upgrading, a release manifest generated before its type or traits changed needs to be generated again, and the owner has to be applied before its release. A ResourceRelease snapshot also has to include the defaults the API server sets on the type, such as `retainPolicy: Delete`, so copy it from the live type. Releases applied directly to the cluster, such as with `kubectl`, are not compared with the live type. ([#5843](https://github.com/openchoreo/openchoreo/pull/5843))
+- **(CLI)** `occ componentrelease generate` builds the ComponentRelease spec the same way the API server and controller do. It left out the component type's `allowedTraits`, `allowedWorkflows`, `validations`, and embedded traits, the `validations` of every trait, and the workload's `dependencies.resources`, and it wrote trait patch values that are not objects, such as a number or a string, as `null`. Upgrade `occ` together with the control plane, because the API now rejects a release whose type or trait snapshot is incomplete. For most components, `occ releasebinding generate` for the first environment in the pipeline fails on a release file written by an older `occ` until `occ componentrelease generate` is run again. Generating a release now fails when a trait embedded in the component type is not in the repository, when a component uses a trait that its component type does not list in `allowedTraits`, or when two of its traits, including embedded ones, share an `instanceName`. ([#5842](https://github.com/openchoreo/openchoreo/pull/5842))
+
 ## v1.1.11
 
 Changes since [v1.1.10](https://github.com/openchoreo/openchoreo/releases/tag/v1.1.10).
