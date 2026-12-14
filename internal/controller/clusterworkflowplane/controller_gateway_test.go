@@ -101,41 +101,38 @@ var _ = Describe("ClusterWorkflowPlane Controller — gateway create/delete path
 	})
 })
 
-var _ = Describe("ClusterWorkflowPlane Controller — gateway paths", func() {
+var _ = Describe("ClusterWorkflowPlane Controller — spec change after create (shouldIgnoreReconcile=true)", func() {
+	const cwpName = "cwp-gw-spec-change"
+	nn := types.NamespacedName{Name: cwpName}
 
-	// ClusterWorkflowPlane intentionally omits the specChanged re-notification that
-	// WorkflowPlane and ObservabilityPlane have. This test guards against accidentally
-	// introducing that logic (e.g. by copying from another controller).
-	Describe("shouldIgnoreReconcile=true path has no gateway re-notification", func() {
-		const cwpName = "cwp-gw-ignore"
-		nn := types.NamespacedName{Name: cwpName}
+	BeforeEach(func() {
+		cwp := newClusterWorkflowPlaneWithFinalizer(cwpName)
+		Expect(k8sClient.Create(ctx, cwp)).To(Succeed())
+		Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
+		cwp.Status.Conditions = []metav1.Condition{clusterworkflowplane.NewClusterWorkflowPlaneCreatedCondition(cwp.Generation)}
+		cwp.Status.ObservedGeneration = cwp.Generation
+		Expect(k8sClient.Status().Update(ctx, cwp)).To(Succeed())
 
-		BeforeEach(func() {
-			cwp := newClusterWorkflowPlaneWithFinalizer(cwpName)
-			Expect(k8sClient.Create(ctx, cwp)).To(Succeed())
-			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
-			cwp.Status.Conditions = []metav1.Condition{clusterworkflowplane.NewClusterWorkflowPlaneCreatedCondition(cwp.Generation)}
-			cwp.Status.ObservedGeneration = cwp.Generation
-			Expect(k8sClient.Status().Update(ctx, cwp)).To(Succeed())
-		})
-		AfterEach(func() { forceDeleteCWP(ctx, cwpName) })
+		Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
+		cwp.Spec.ClusterAgent.ClientCA.Value = "updated-ca-cert"
+		Expect(k8sClient.Update(ctx, cwp)).To(Succeed())
+		Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
+		Expect(cwp.Generation).To(BeNumerically(">", cwp.Status.ObservedGeneration))
+	})
+	AfterEach(func() { forceDeleteCWP(ctx, cwpName) })
 
-		It("does not notify gateway even when generation has advanced beyond ObservedGeneration", func() {
-			cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
-			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
-			cwp.Spec.ClusterAgent.ClientCA.Value = "updated-ca-cert"
-			Expect(k8sClient.Update(ctx, cwp)).To(Succeed())
-			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
-			Expect(cwp.Generation).To(BeNumerically(">", cwp.Status.ObservedGeneration))
+	It("re-notifies gateway and advances ObservedGeneration", func() {
+		gwClient, calls, shutdown := testgateway.StartFakeGateway(http.StatusOK, &gw.PlaneConnectionStatus{Connected: false})
+		defer shutdown()
 
-			gwClient, calls, shutdown := testgateway.StartFakeGateway(http.StatusOK, &gw.PlaneConnectionStatus{Connected: false})
-			defer shutdown()
+		result, err := cwpReconcilerWithGateway(gwClient).Reconcile(ctx, reconcile.Request{NamespacedName: nn})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
+		Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
+		Expect(*calls).To(Equal(1))
 
-			result, err := cwpReconcilerWithGateway(gwClient).Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
-			Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
-			Expect(*calls).To(Equal(0))
-		})
+		fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+		Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
+		Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 	})
 })

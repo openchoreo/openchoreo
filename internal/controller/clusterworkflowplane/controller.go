@@ -90,9 +90,34 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// Ignore reconcile if the ClusterWorkflowPlane is already available since this is a one-time create
 	// However, we still want to update agent connection status periodically
 	if r.shouldIgnoreReconcile(clusterWorkflowPlane) {
-		if err := r.populateAgentConnectionStatus(ctx, clusterWorkflowPlane); err != nil {
-			logger.Error(err, "failed to get agent connection status")
-			// Don't fail reconciliation for status query errors
+		// Check if spec has changed (generation > observedGeneration)
+		// If so, notify gateway to re-validate agent certificates with updated CA
+		specChanged := clusterWorkflowPlane.Status.ObservedGeneration < clusterWorkflowPlane.Generation
+		specChangeNotified := false
+		if specChanged && r.GatewayClient != nil {
+			logger.Info("detected spec change, notifying gateway for certificate re-validation",
+				"generation", clusterWorkflowPlane.Generation,
+				"observedGeneration", clusterWorkflowPlane.Status.ObservedGeneration,
+			)
+			if err := r.notifyGateway(ctx, clusterWorkflowPlane, "updated"); err != nil {
+				if shouldRetry, result, retryErr := gatewayClient.HandleGatewayError(logger, err, "ClusterWorkflowPlane spec update"); shouldRetry {
+					return result, retryErr
+				}
+			} else {
+				specChangeNotified = true
+			}
+			clusterWorkflowPlane.Status.ObservedGeneration = clusterWorkflowPlane.Generation
+		}
+
+		// Skip immediate status poll after gateway notification — agents may be reconnecting
+		// after a revalidation cycle. The next periodic requeue will capture the settled state.
+		if !specChangeNotified {
+			if err := r.populateAgentConnectionStatus(ctx, clusterWorkflowPlane); err != nil {
+				logger.Error(err, "failed to get agent connection status")
+				// Don't fail reconciliation for status query errors
+			}
+		} else {
+			logger.Info("skipping immediate status poll after spec-change notification, agents may be reconnecting")
 		}
 
 		r.sweepPlaneNamespaces(ctx, clusterWorkflowPlane)

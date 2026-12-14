@@ -91,9 +91,34 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// Ignore reconcile if the ClusterObservabilityPlane is already available since this is a one-time create
 	// However, we still want to update agent connection status periodically
 	if r.shouldIgnoreReconcile(clusterObservabilityPlane) {
-		if err := r.populateAgentConnectionStatus(ctx, clusterObservabilityPlane); err != nil {
-			logger.Error(err, "failed to get agent connection status")
-			// Don't fail reconciliation for status query errors
+		// Check if spec has changed (generation > observedGeneration)
+		// If so, notify gateway to re-validate agent certificates with updated CA
+		specChanged := clusterObservabilityPlane.Status.ObservedGeneration < clusterObservabilityPlane.Generation
+		specChangeNotified := false
+		if specChanged && r.GatewayClient != nil {
+			logger.Info("detected spec change, notifying gateway for certificate re-validation",
+				"generation", clusterObservabilityPlane.Generation,
+				"observedGeneration", clusterObservabilityPlane.Status.ObservedGeneration,
+			)
+			if err := r.notifyGateway(ctx, clusterObservabilityPlane, "updated"); err != nil {
+				if shouldRetry, result, retryErr := gatewayClient.HandleGatewayError(logger, err, "ClusterObservabilityPlane spec update"); shouldRetry {
+					return result, retryErr
+				}
+			} else {
+				specChangeNotified = true
+			}
+			clusterObservabilityPlane.Status.ObservedGeneration = clusterObservabilityPlane.Generation
+		}
+
+		// Skip immediate status poll after gateway notification — agents may be reconnecting
+		// after a revalidation cycle. The next periodic requeue will capture the settled state.
+		if !specChangeNotified {
+			if err := r.populateAgentConnectionStatus(ctx, clusterObservabilityPlane); err != nil {
+				logger.Error(err, "failed to get agent connection status")
+				// Don't fail reconciliation for status query errors
+			}
+		} else {
+			logger.Info("skipping immediate status poll after spec-change notification, agents may be reconnecting")
 		}
 
 		r.sweepPlaneNamespaces(ctx, clusterObservabilityPlane)

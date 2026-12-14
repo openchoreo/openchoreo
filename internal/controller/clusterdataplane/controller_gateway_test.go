@@ -80,3 +80,37 @@ var _ = Describe("ClusterDataPlane Controller — gateway paths", func() {
 		})
 	})
 })
+
+var _ = Describe("ClusterDataPlane Controller — spec change after create (shouldIgnoreReconcile=true)", func() {
+	const cdpName = "cdp-gw-spec-change"
+	nn := types.NamespacedName{Name: cdpName}
+
+	BeforeEach(func() {
+		cdp := newClusterDataPlaneWithFinalizer(cdpName)
+		Expect(k8sClient.Create(ctx, cdp)).To(Succeed())
+		Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
+		cdp.Status.Conditions = []metav1.Condition{NewClusterDataPlaneCreatedCondition(cdp.Generation)}
+		cdp.Status.ObservedGeneration = cdp.Generation
+		Expect(k8sClient.Status().Update(ctx, cdp)).To(Succeed())
+
+		Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
+		cdp.Spec.ClusterAgent.ClientCA.Value = "updated-ca-cert"
+		Expect(k8sClient.Update(ctx, cdp)).To(Succeed())
+		Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
+		Expect(cdp.Generation).To(BeNumerically(">", cdp.Status.ObservedGeneration))
+	})
+	AfterEach(func() { forceDeleteCDP(ctx, nn) })
+
+	It("re-notifies gateway and advances ObservedGeneration", func() {
+		gwClient, calls, shutdown := testgateway.StartFakeGateway(http.StatusOK, &gw.PlaneConnectionStatus{Connected: false})
+		defer shutdown()
+
+		_, err := cdpReconcilerWithGateway(gwClient).Reconcile(ctx, reconcile.Request{NamespacedName: nn})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(*calls).To(Equal(1))
+
+		fresh := &openchoreov1alpha1.ClusterDataPlane{}
+		Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
+		Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
+	})
+})
