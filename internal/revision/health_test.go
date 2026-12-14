@@ -6,6 +6,7 @@ package revision
 import (
 	"context"
 	"fmt"
+	"net"
 	"testing"
 	"time"
 
@@ -109,22 +110,44 @@ func TestObservationHealth(t *testing.T) {
 
 		// The spec could not be rendered or written.
 		{
-			name: "RenderingFailed is Failed",
-			obs: Observation{RenderedRelease: current, SyncedCondition: "ReleaseSynced", Conditions: []metav1.Condition{
-				cond("ReleaseSynced", metav1.ConditionFalse, "RenderingFailed", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthFailed,
-		},
-		{
-			name: "ReleaseOwnershipConflict is Failed, even before a RenderedRelease exists",
-			obs: Observation{SyncedCondition: "Synced", Conditions: []metav1.Condition{
-				cond("Synced", metav1.ConditionFalse, "ReleaseOwnershipConflict", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthFailed,
-		},
-		{
-			name: "a rendering failure from an earlier generation does not fail this spec",
-			obs: Observation{RenderedRelease: current, SyncedCondition: "ReleaseSynced", Conditions: []metav1.Condition{
-				cond("ReleaseSynced", metav1.ConditionFalse, "RenderingFailed", observedGen-1),
+			name: "a sync failure this reconcile ran into is Failed",
+			obs: Observation{RenderedRelease: current, SyncFailed: true, Conditions: []metav1.Condition{
 				cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
+			want: openchoreov1alpha1.RevisionHealthFailed,
+		},
+		{
+			name: "a sync failure is Failed, even before a RenderedRelease exists",
+			obs:  Observation{SyncFailed: true},
+			want: openchoreov1alpha1.RevisionHealthFailed,
+		},
+		{
+			// The Synced condition is only set by a reconcile that gets as far as
+			// setting it: a held reconcile leaves an earlier failure in place.
+			name: "a Synced failure left by an earlier reconcile of this generation does not fail it",
+			obs: Observation{RenderedRelease: current, Conditions: []metav1.Condition{
+				cond("ReleaseSynced", metav1.ConditionFalse, "ReleaseUpdateFailed", observedGen),
+				cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
+			want: openchoreov1alpha1.RevisionHealthHealthy,
+		},
+		{
+			name: "a stale Synced failure in a held rollout is Progressing, not Failed",
+			obs: Observation{RenderedRelease: current, HoldConditions: []string{"ConnectionsResolved"},
+				Conditions: []metav1.Condition{
+					cond("ReleaseSynced", metav1.ConditionFalse, "RenderingFailed", observedGen),
+					cond("ConnectionsResolved", metav1.ConditionFalse, "ConnectionsPending", observedGen),
+					cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
+			want: openchoreov1alpha1.RevisionHealthProgressing,
+		},
+		{
+			name: "a sync failure in a held rollout is Failed",
+			obs: Observation{RenderedRelease: current, SyncFailed: true, HoldConditions: []string{"ConnectionsResolved"},
+				Conditions: []metav1.Condition{
+					cond("ConnectionsResolved", metav1.ConditionFalse, "ConnectionsPending", observedGen)}},
+			want: openchoreov1alpha1.RevisionHealthFailed,
+		},
+		{
+			name: "an undeploy ignores a sync failure: its health is whether its releases are gone",
+			obs:  Observation{Undeploy: true, SyncFailed: true},
 			want: openchoreov1alpha1.RevisionHealthHealthy,
 		},
 
@@ -171,6 +194,37 @@ func TestObservationHealth(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.obs.Generation = observedGen
 			assert.Equal(t, tt.want, tt.obs.Health())
+		})
+	}
+}
+
+func TestRetryable(t *testing.T) {
+	gr := schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"}
+	gk := schema.GroupKind{Group: "openchoreo.dev", Kind: "RenderedRelease"}
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"conflict", apierrors.NewConflict(gr, "rr", fmt.Errorf("modified")), true},
+		{"wrapped conflict", fmt.Errorf("update: %w", apierrors.NewConflict(gr, "rr", fmt.Errorf("modified"))), true},
+		{"server timeout", apierrors.NewServerTimeout(gr, "update", 1), true},
+		{"timeout", apierrors.NewTimeoutError("slow", 1), true},
+		{"throttled", apierrors.NewTooManyRequests("slow down", 1), true},
+		{"unavailable", apierrors.NewServiceUnavailable("down"), true},
+		{"internal", apierrors.NewInternalError(fmt.Errorf("boom")), true},
+		{"context deadline", fmt.Errorf("get: %w", context.DeadlineExceeded), true},
+		{"context canceled", context.Canceled, true},
+		{"network", &net.OpError{Op: "dial", Err: fmt.Errorf("connection refused")}, true},
+		{"invalid", apierrors.NewInvalid(gk, "rr", nil), false},
+		{"forbidden", apierrors.NewForbidden(gr, "rr", fmt.Errorf("no")), false},
+		{"too large", apierrors.NewRequestEntityTooLargeError("too big"), false},
+		{"not found", apierrors.NewNotFound(gr, "secret"), false},
+		{"controller error", fmt.Errorf("key %q not found in SecretReference %q", "k", "s"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, Retryable(tt.err))
 		})
 	}
 }

@@ -295,21 +295,23 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	// Record the validated spec as a revision before rendering, so every spec the
-	// controller acts on -- including Undeploy -- has a revision. Recording fails
-	// open: a revision error never blocks the rollout; it is returned after
-	// reconcileRelease so the request is retried with backoff.
+	// controller acts on -- including Undeploy -- has a revision. A revision
+	// error does not block the rollout: reconcileRelease still runs, and the
+	// error is returned after it. Returning an error makes controller-runtime
+	// requeue the request with its rate-limited backoff and ignore the
+	// RequeueAfter of this reconcile.
 	snapshotter := r.revisionSnapshotter()
 	active, revErr := r.recordRevision(ctx, snapshotter, releaseBinding)
 
-	var rendered renderedReleaseRead
-	res, err := r.reconcileRelease(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project, releaseLineUID, &rendered)
+	var outcome renderOutcome
+	res, err := r.reconcileRelease(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project, releaseLineUID, &outcome)
 
 	// The active revision follows the binding's health as this reconcile left it,
 	// on every return path of reconcileRelease, including errors -- and even when
 	// recording failed after the binding had an active revision, so a write that
 	// keeps failing does not leave its health stale.
 	if active {
-		requeueAfter, healthErr := r.observeRevisionHealth(ctx, snapshotter, releaseBinding, componentRelease, rendered.release)
+		requeueAfter, healthErr := r.observeRevisionHealth(ctx, snapshotter, releaseBinding, componentRelease, outcome)
 		if healthErr != nil {
 			logger.Error(healthErr, "Failed to update ReleaseBinding revision health")
 			revErr = kerrors.NewAggregate([]error{revErr, healthErr})
@@ -365,43 +367,71 @@ func (r *Reconciler) revisionSnapshotter() *revision.Snapshotter[*openchoreov1al
 	})
 }
 
-// renderedReleaseRead holds the dataplane RenderedRelease a reconcile read or
-// wrote, once it has one.
-type renderedReleaseRead struct {
+// renderOutcome is what a reconcile did with the binding's spec, as far as the
+// revision health needs it.
+type renderOutcome struct {
+	// release is the dataplane RenderedRelease the reconcile wrote, once it
+	// wrote it.
 	release *openchoreov1alpha1.RenderedRelease
+	// syncFailed is true when the reconcile could not render the spec or write
+	// its RenderedReleases, for a reason a retry does not fix (see
+	// revision.Retryable).
+	syncFailed bool
 }
 
-// observeRevisionHealth maps the binding's conditions and its dataplane
-// RenderedRelease to a revision health and records it on the active revision.
-// It returns how long until that revision can become known-good, if it is
-// waiting for that.
+// failSync records on the outcome that the reconcile could not render the spec
+// or write its RenderedReleases because of err. A retryable error does not
+// count: it says nothing about the spec.
+func (o *renderOutcome) failSync(err error) {
+	if !revision.Retryable(err) {
+		o.syncFailed = true
+	}
+}
+
+// observeRevisionHealth maps what this reconcile did with the binding's spec
+// to a revision health and records it on the active revision. It returns how
+// long until that revision can become known-good, if it is waiting for that.
 //
-// rendered is the RenderedRelease this reconcile read or wrote, when it got
-// that far: the object ResourcesReady was evaluated from, or the one just
-// written. Health is judged from that same object. Reading it again could
-// return a newer status than ResourcesReady saw, or, through the cache, the
-// generation before the one just written; either could pass a revision as
-// Healthy before its spec is applied. Only when the reconcile stopped before
-// reaching the RenderedRelease is it read here.
+// Health is only judged from what this reconcile found out:
+//   - A render or release write that failed for a reason a retry does not fix
+//     fails the revision.
+//   - Once the reconcile wrote the dataplane RenderedRelease, health is judged
+//     from the object it wrote: the one ResourcesReady was evaluated from, or
+//     the one just written. Reading it again could return a newer status than
+//     ResourcesReady saw, or, through the cache, the generation before the one
+//     just written; either could pass a revision as Healthy before its spec is
+//     applied.
+//   - A reconcile that stopped before writing it -- on an error a retry can
+//     clear, or before it got to rendering -- records nothing: the
+//     RenderedRelease it could read still carries an earlier spec, whose
+//     failures are not this revision's, and the binding's conditions were not
+//     evaluated again. The revision keeps the health it last had.
+//
+// An undeploy is the exception: its health is whether its RenderedReleases are
+// gone, which is read here.
 func (r *Reconciler) observeRevisionHealth(
 	ctx context.Context,
 	snapshotter *revision.Snapshotter[*openchoreov1alpha1.ReleaseBinding, *openchoreov1alpha1.ReleaseBindingRevision],
 	releaseBinding *openchoreov1alpha1.ReleaseBinding,
 	componentRelease *openchoreov1alpha1.ComponentRelease,
-	rendered *openchoreov1alpha1.RenderedRelease,
+	outcome renderOutcome,
 ) (time.Duration, error) {
 	observation := revision.Observation{
-		Generation:      releaseBinding.Generation,
-		Conditions:      releaseBinding.Status.Conditions,
-		SyncedCondition: string(ConditionReleaseSynced),
-		HoldConditions:  []string{string(ConditionConnectionsResolved), string(ConditionResourceDependenciesReady)},
-		Undeploy:        releaseBinding.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy,
+		Generation:     releaseBinding.Generation,
+		Conditions:     releaseBinding.Status.Conditions,
+		SyncFailed:     outcome.syncFailed,
+		HoldConditions: []string{string(ConditionConnectionsResolved), string(ConditionResourceDependenciesReady)},
+		Undeploy:       releaseBinding.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy,
 	}
 
-	if rendered != nil {
-		observation.RenderedRelease = rendered
+	if !observation.Undeploy {
+		if outcome.release == nil && !outcome.syncFailed {
+			return 0, nil
+		}
+		observation.RenderedRelease = outcome.release
 		return snapshotter.ObserveHealth(ctx, releaseBinding, observation.Health())
 	}
+
 	renderedRelease := &openchoreov1alpha1.RenderedRelease{}
 	err := r.Get(ctx, types.NamespacedName{
 		Name:      makeDataPlaneReleaseName(componentRelease, releaseBinding),
@@ -412,7 +442,7 @@ func (r *Reconciler) observeRevisionHealth(
 		observation.RenderedRelease = renderedRelease
 	case !apierrors.IsNotFound(err):
 		return 0, fmt.Errorf("get dataplane RenderedRelease: %w", err)
-	case observation.Undeploy:
+	default:
 		// An undeploy is done once the observability RenderedRelease is gone
 		// too: until then it stands for the release still being removed.
 		observabilityRelease := &openchoreov1alpha1.RenderedRelease{}
@@ -427,17 +457,7 @@ func (r *Reconciler) observeRevisionHealth(
 			return 0, fmt.Errorf("get observability RenderedRelease: %w", err)
 		}
 	}
-
-	// This reconcile did not render, so it did not evaluate readiness:
-	// ResourcesReady can describe an earlier RenderedRelease than the one read
-	// here. It records a failure or a rollout in progress, but never Healthy,
-	// which only a reconcile that rendered can report -- an undeploy aside,
-	// whose health is whether its releases are gone.
-	health := observation.Health()
-	if health == openchoreov1alpha1.RevisionHealthHealthy && !observation.Undeploy {
-		return 0, nil
-	}
-	return snapshotter.ObserveHealth(ctx, releaseBinding, health)
+	return snapshotter.ObserveHealth(ctx, releaseBinding, observation.Health())
 }
 
 // withRequeueAfter returns result with RequeueAfter set to after when that is
@@ -657,15 +677,16 @@ func (r *Reconciler) collectSecretReferences(ctx context.Context, workload *open
 }
 
 // reconcileRelease creates or updates the Release resource and sets appropriate status conditions.
-// Once the dataplane RenderedRelease is written, it is kept in rendered for the
-// revision health (see observeRevisionHealth).
+// It records in outcome what the revision health needs (see observeRevisionHealth):
+// the dataplane RenderedRelease once it is written, and whether rendering or
+// writing failed.
 //
 // nolint:gocyclo // Long reconcile state machine; complexity is structural, not accidental.
 // Matches the same nolint directive on setResourcesReadyStatus and the workflowrun reconcile.
 func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openchoreov1alpha1.ReleaseBinding,
 	componentRelease *openchoreov1alpha1.ComponentRelease, environment *openchoreov1alpha1.Environment,
 	dataPlaneResult *controller.DataPlaneResult, component *openchoreov1alpha1.Component, project *openchoreov1alpha1.Project,
-	releaseLineUID string, rendered *renderedReleaseRead) (ctrl.Result, error) {
+	releaseLineUID string, outcome *renderOutcome) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	// Handle undeploy state - delete Release resources if they exist
@@ -703,6 +724,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		msg := fmt.Sprintf("Failed to collect SecretReferences: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.failSync(err)
 		logger.Error(err, "Failed to collect SecretReferences")
 		return ctrl.Result{}, fmt.Errorf("failed to collect SecretReferences: %w", err)
 	}
@@ -775,6 +797,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		msg := fmt.Sprintf("Failed to render resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.syncFailed = true
 		logger.Error(err, "Failed to render resources")
 		return ctrl.Result{}, fmt.Errorf("failed to render resources: %w", err)
 	}
@@ -819,6 +842,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		msg := fmt.Sprintf("Failed to convert dataplane resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.syncFailed = true
 		logger.Error(err, "Failed to convert dataplane resources to Release format")
 		return ctrl.Result{}, fmt.Errorf("failed to convert dataplane resources: %w", err)
 	}
@@ -829,6 +853,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		msg := fmt.Sprintf("Failed to convert observability plane resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.syncFailed = true
 		logger.Error(err, "Failed to convert observability plane resources to Release format")
 		return ctrl.Result{}, fmt.Errorf("failed to convert observability plane resources: %w", err)
 	}
@@ -922,6 +947,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 			msg := fmt.Sprintf("Release %q exists but is owned by another resource", dataPlaneRelease.Name)
 			controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 				ReasonReleaseOwnershipConflict, msg)
+			outcome.syncFailed = true
 			logger.Error(err, msg)
 			return ctrl.Result{}, nil
 		}
@@ -930,10 +956,11 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		msg := fmt.Sprintf("Failed to reconcile dataplane Release: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonReleaseUpdateFailed, msg)
+		outcome.failSync(err)
 		logger.Error(err, "Failed to reconcile dataplane Release", "release", dataPlaneRelease.Name)
 		return ctrl.Result{}, err
 	}
-	rendered.release = dataPlaneRelease
+	outcome.release = dataPlaneRelease
 
 	// Delivery events describe the rollout the RenderedRelease above just carried
 	// to the data plane, so they are reconciled here, before any of the guards
@@ -950,10 +977,12 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 	// Reconcile observability plane Release (create, update, or cleanup)
 	obsResult, err := r.reconcileObservabilityRelease(ctx, releaseBinding, componentRelease, dataPlaneResult, observabilityPlaneReleaseResources)
 	if err != nil {
+		outcome.failSync(err)
 		return ctrl.Result{}, err
 	}
 	// Check if we should return early due to ownership conflict
 	if obsResult.ownershipConflict {
+		outcome.syncFailed = true
 		return ctrl.Result{}, nil
 	}
 
