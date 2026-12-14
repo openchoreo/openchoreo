@@ -1708,3 +1708,27 @@ func TestReleaseBindingSnapshotter_DeactivatesBeforeActivating(t *testing.T) {
 		"r2 active=false", "r1 active=true",
 	}, writes)
 }
+
+// spec.observe configures Observe mode and is ignored in Manage mode, so on a
+// Manage binding it changes nothing that is deployed and records no revision.
+func TestReleaseBindingSnapshotter_ObserveChangesOnAManageBindingRecordNothing(t *testing.T) {
+	ctx := context.Background()
+	binding := newBinding("frontend-development")
+	binding.Spec.Mode = openchoreov1alpha1.BindingModeManage
+	c := newTestClient(t, binding.DeepCopy())
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(binding), binding))
+	s := NewReleaseBindingSnapshotter(c, newTestScheme(t), Options{HistoryLimit: testHistoryLimit})
+	_, err := s.Record(ctx, binding)
+	require.NoError(t, err)
+
+	bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+		spec.Observe = &openchoreov1alpha1.ReleaseBindingObserve{Resources: []openchoreov1alpha1.ObservedResourceClaim{
+			{APIVersion: "apps/v1", Kind: "Deployment", Name: "frontend"},
+		}}
+	})
+	res, err := s.Record(ctx, binding)
+	require.NoError(t, err)
+	assert.False(t, res.Created)
+	assert.Equal(t, int64(1), res.Number)
+	assert.Len(t, listRBRs(t, c), 1)
+}
