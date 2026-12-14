@@ -22,6 +22,7 @@ import (
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 )
@@ -115,9 +116,12 @@ type Options struct {
 	Recorder record.EventRecorder
 	// Now returns the current time. Defaults to time.Now.
 	Now func() time.Time
-	// APIReader reads revisions from the apiserver, bypassing the cache, when
-	// the cached list is behind the binding: its status names a current
-	// revision the list does not have yet. Defaults to the Client.
+	// APIReader reads revisions from the apiserver, bypassing the cache. Record
+	// uses it to list the revisions whenever it would change which revision is
+	// active, or when the cached list is behind the binding (see
+	// listForRecord); status writes use it to read a revision again after a
+	// conflict, and create to read a revision that already holds a name.
+	// Defaults to the Client.
 	APIReader client.Reader
 }
 
@@ -169,26 +173,26 @@ type Snapshotter[B client.Object, R client.Object] struct {
 //
 // Which revision is active only changes for a binding read newer than the
 // generation the current revision was activated at (AnnotationKeyBindingGeneration):
-// an older read is informer cache lag and changes nothing. The revisions are
-// read from the apiserver instead of the cache when the cache is behind the
-// binding (see listForRecord), so a revision the cache has not seen yet is
-// never recorded a second time.
+// an older read is informer cache lag and changes nothing. Every decision that
+// changes the active revision -- creating one, or making one active again -- is
+// made from revisions read from the apiserver (see listForRecord), so a
+// revision the cache has not seen yet is never recorded a second time, nor a
+// reactivation the cache has not seen yet made again.
 //
 // Removing the annotation patches the binding's metadata. Only the binding's
 // annotations and resourceVersion are refreshed from the response, so status
 // the caller has changed in memory is kept and its later status update does not
 // conflict.
 func (s *Snapshotter[B, R]) Record(ctx context.Context, binding B) (Result, error) {
-	revs, err := s.listForRecord(ctx, binding)
-	if err != nil {
-		return Result{}, err
-	}
-	current, hasCurrent := s.current(revs)
-
 	hash, err := CanonicalHash(s.Adapter.HashInput(binding))
 	if err != nil {
 		return Result{}, fmt.Errorf("hash binding spec: %w", err)
 	}
+	revs, err := s.listForRecord(ctx, binding, hash)
+	if err != nil {
+		return Result{}, err
+	}
+	current, hasCurrent := s.current(revs)
 
 	result := Result{Highest: s.highest(binding, revs)}
 	if hasCurrent {
@@ -373,28 +377,62 @@ func (s *Snapshotter[B, R]) Deactivate(ctx context.Context, binding B) error {
 	return s.projectStatus(ctx, revs, 0, false)
 }
 
-// listForRecord returns the binding's revisions for Record. They are listed
-// from the cache, unless the cache is behind the binding: the binding's status
-// names a current revision the cached list does not have. Revisions and
-// bindings are cached by separate informers, so a binding whose status already
-// counts a new revision can arrive before that revision does; recording from
-// that list would record the same spec again under the next number. The list
-// is then read from the apiserver, which also tells a revision not cached yet
-// from one that was deleted.
-func (s *Snapshotter[B, R]) listForRecord(ctx context.Context, binding B) ([]R, error) {
+// listForRecord returns the binding's revisions for Record, the binding's spec
+// hashing to hash. They are listed from the cache, and listed again from the
+// apiserver when Record would act on what the cache could be missing:
+//
+//   - The binding's status names a current revision the cached list does not
+//     have. Revisions and bindings are cached by separate informers, so a
+//     binding whose status already counts a new revision can arrive before
+//     that revision does.
+//   - No cached revision records the spec, so Record would create one. The
+//     revision may exist without being cached yet -- created by a reconcile
+//     whose status write then failed, so the binding's status does not name
+//     it -- and creating from the cached list would record the same spec
+//     again under the next number.
+//   - The revision recording the spec is not the cached current one, so Record
+//     would make it active again. The cache may not have seen a reactivation
+//     already made, and making it active a second time would restart its
+//     health window; the revision it replaces, and which revisions read
+//     active, are also taken from the list.
+//
+// In the steady state -- the spec is recorded by the cached current revision --
+// the cached list is used: Record only confirms the statuses, and a status
+// write from a stale copy conflicts and is retried from the apiserver (see
+// updateStatus). The apiserver list also tells a revision not cached yet from
+// one that was deleted.
+func (s *Snapshotter[B, R]) listForRecord(ctx context.Context, binding B, hash string) ([]R, error) {
 	revs, err := s.list(ctx, s.Client, binding)
 	if err != nil {
 		return nil, err
 	}
-	current := s.Adapter.CurrentRevision(binding)
-	if current == "" || slices.ContainsFunc(revs, func(rev R) bool { return rev.GetName() == current }) {
+	if !s.mayActOnStaleList(binding, revs, hash) || s.APIReader == nil {
 		return revs, nil
 	}
-	reader := s.APIReader
-	if reader == nil {
-		reader = s.Client
+	return s.list(ctx, s.APIReader, binding)
+}
+
+// mayActOnStaleList reports whether Record, working from revs, would act on
+// something a cache behind the apiserver could be missing (see listForRecord).
+func (s *Snapshotter[B, R]) mayActOnStaleList(binding B, revs []R, hash string) bool {
+	if name := s.Adapter.CurrentRevision(binding); name != "" &&
+		!slices.ContainsFunc(revs, func(rev R) bool { return rev.GetName() == name }) {
+		return true
 	}
-	return s.list(ctx, reader, binding)
+	match, ok := s.matching(revs, hash)
+	if !ok {
+		return true
+	}
+	current, _ := s.current(revs)
+	return s.Adapter.Number(match) != s.Adapter.Number(current)
+}
+
+// reader returns the reader that bypasses the cache: APIReader, or the Client.
+func (s *Snapshotter[B, R]) reader() client.Reader {
+	if s.APIReader != nil {
+		return s.APIReader
+	}
+	return s.Client
 }
 
 // list returns the binding's revisions, read through reader: those carrying
@@ -496,17 +534,16 @@ func (s *Snapshotter[B, R]) markActivated(ctx context.Context, rev R, generation
 // It returns the revision number and, when found is true, the stored revision:
 // the one created, or the one that already existed under that name. found is
 // false when the existing revision cannot be read yet.
+//
+// A name can be held by a revision no binding owns: one left behind when an
+// earlier binding of the same name was deleted with its dependents orphaned.
+// Garbage collection never removes it, so the revision is numbered above every
+// such revision instead (see highestOrphaned). The orphaned revisions are left
+// as they are: they are the deleted binding's history, not this one's.
 func (s *Snapshotter[B, R]) create(ctx context.Context, binding B, revs []R, current R, hasCurrent bool,
 	hash string) (number int64, rev R, found, created bool, err error) {
 	number = s.highest(binding, revs) + 1
-
-	built := s.Adapter.Build(binding, number, s.cause(binding, current, hasCurrent), hash)
-	built.SetName(Name(binding.GetName(), number))
-	built.SetNamespace(binding.GetNamespace())
-
-	revLabels := s.Adapter.Labels(binding)
-	revLabels[LabelKeyBindingUID] = string(binding.GetUID())
-	built.SetLabels(revLabels)
+	cause := s.cause(binding, current, hasCurrent)
 	previous := int64(0)
 	if hasCurrent {
 		previous = s.Adapter.Number(current)
@@ -517,36 +554,63 @@ func (s *Snapshotter[B, R]) create(ctx context.Context, binding B, revs []R, cur
 	if running, ok := s.statusActive(revs); ok {
 		previous = s.Adapter.Number(running)
 	}
-	built.SetAnnotations(map[string]string{
-		AnnotationKeyBindingGeneration: strconv.FormatInt(binding.GetGeneration(), 10),
-		AnnotationKeyPreviousRevision:  strconv.FormatInt(previous, 10),
-	})
-	if err := controllerutil.SetControllerReference(binding, built, s.Scheme); err != nil {
-		return number, rev, false, false, fmt.Errorf("set owner reference on revision %q: %w", built.GetName(), err)
-	}
 
-	if err := s.Client.Create(ctx, built); err != nil {
+	// Each pass that finds the name held by an orphaned revision renumbers
+	// above all of them; another pass is only needed if more were orphaned
+	// meanwhile.
+	const maxOrphanedRenumbers = 3
+	for renumbered := 0; ; renumbered++ {
+		built := s.Adapter.Build(binding, number, cause, hash)
+		built.SetName(Name(binding.GetName(), number))
+		built.SetNamespace(binding.GetNamespace())
+
+		revLabels := s.Adapter.Labels(binding)
+		revLabels[LabelKeyBindingUID] = string(binding.GetUID())
+		built.SetLabels(revLabels)
+		built.SetAnnotations(map[string]string{
+			AnnotationKeyBindingGeneration: strconv.FormatInt(binding.GetGeneration(), 10),
+			AnnotationKeyPreviousRevision:  strconv.FormatInt(previous, 10),
+		})
+		if err := controllerutil.SetControllerReference(binding, built, s.Scheme); err != nil {
+			return number, rev, false, false, fmt.Errorf("set owner reference on revision %q: %w", built.GetName(), err)
+		}
+
+		err := s.Client.Create(ctx, built)
+		if err == nil {
+			return number, built, true, true, nil
+		}
 		if !apierrors.IsAlreadyExists(err) {
 			return number, rev, false, false, fmt.Errorf("create revision %q: %w", built.GetName(), err)
 		}
 		// Another attempt recorded this revision number first: a retry after a lost
 		// response, or a reconcile working from a cache that had not yet seen it.
 		// When it records this spec, that is success; the stored revision is read
-		// back, never overwritten.
+		// back from the apiserver, never overwritten.
 		existing, ok := built.DeepCopyObject().(R)
 		if !ok {
 			return number, rev, false, false, fmt.Errorf("copy revision %q", built.GetName())
 		}
-		if err := s.Client.Get(ctx, client.ObjectKeyFromObject(built), existing); err != nil {
+		if err := s.reader().Get(ctx, client.ObjectKeyFromObject(built), existing); err != nil {
 			if apierrors.IsNotFound(err) {
 				return number, rev, false, false, nil
 			}
 			return number, rev, false, false, fmt.Errorf("get existing revision %q: %w", built.GetName(), err)
 		}
+		ref := metav1.GetControllerOf(existing)
+		if ref == nil && renumbered < maxOrphanedRenumbers {
+			orphaned, err := s.highestOrphaned(ctx, binding)
+			if err != nil {
+				return number, rev, false, false, err
+			}
+			log.FromContext(ctx).Info("Revision names are held by revisions no binding owns; numbering above them",
+				"name", built.GetName(), "highestOrphaned", orphaned)
+			number = max(number, orphaned) + 1
+			continue
+		}
 		// The name can also be held by a revision of an earlier binding with the
 		// same name, deleted and recreated before garbage collection removed its
 		// revisions. That revision is not ours: retry until it is gone.
-		if ref := metav1.GetControllerOf(existing); ref == nil || ref.UID != binding.GetUID() {
+		if ref == nil || ref.UID != binding.GetUID() {
 			return number, rev, false, false, fmt.Errorf(
 				"revision name %q is held by a revision of another binding; waiting for it to be garbage collected", built.GetName())
 		}
@@ -559,7 +623,32 @@ func (s *Snapshotter[B, R]) create(ctx context.Context, binding B, revs []R, cur
 		}
 		return number, existing, true, false, nil
 	}
-	return number, built, true, true, nil
+}
+
+// highestOrphaned returns the highest number among the revisions no binding
+// owns whose names this binding's revisions would take, read from the
+// apiserver: the revisions of an earlier binding with the same name, deleted
+// with its dependents orphaned. They carry the earlier binding's labels, so
+// they are found by the binding-name label and matched on their name.
+func (s *Snapshotter[B, R]) highestOrphaned(ctx context.Context, binding B) (int64, error) {
+	selector := client.MatchingLabels{}
+	for k, v := range s.Adapter.Labels(binding) {
+		if k == LabelKeyReleaseBinding || k == LabelKeyResourceReleaseBinding {
+			selector[k] = v
+		}
+	}
+	list := s.Adapter.NewRevisionList()
+	if err := s.reader().List(ctx, list, client.InNamespace(binding.GetNamespace()), selector); err != nil {
+		return 0, fmt.Errorf("list orphaned revisions: %w", err)
+	}
+	var highest int64
+	for _, rev := range s.Adapter.Items(list) {
+		n := s.Adapter.Number(rev)
+		if metav1.GetControllerOf(rev) == nil && rev.GetName() == Name(binding.GetName(), n) {
+			highest = max(highest, n)
+		}
+	}
+	return highest, nil
 }
 
 // cause classifies the change. A Promote cause annotation decides a binding's
@@ -672,14 +761,15 @@ func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active 
 
 // updateStatus applies mutate to the revision's status and writes it through
 // the status subresource when mutate reports a change. On a conflict it reads
-// the revision again and reapplies mutate to the fresh status, so concurrent
-// writers never overwrite each other's changes.
+// the revision again from the apiserver -- the cache returns the same stale
+// copy until its watch catches up -- and reapplies mutate to the fresh status,
+// so concurrent writers never overwrite each other's changes.
 func (s *Snapshotter[B, R]) updateStatus(ctx context.Context, rev R,
 	mutate func(status *openchoreov1alpha1.BindingRevisionStatus) bool) error {
 	first := true
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		if !first {
-			if err := s.Client.Get(ctx, client.ObjectKeyFromObject(rev), rev); err != nil {
+			if err := s.reader().Get(ctx, client.ObjectKeyFromObject(rev), rev); err != nil {
 				return err
 			}
 		}
