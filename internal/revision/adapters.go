@@ -90,8 +90,16 @@ func (releaseBindingAdapter) HashInput(binding *openchoreov1alpha1.ReleaseBindin
 	return releaseBindingHashInput(&binding.Spec)
 }
 
+// releaseBindingHashInput is the recorded spec without the fields the binding's
+// mode ignores: spec.observe configures Observe mode only, so in Manage mode,
+// the only mode revisions are recorded in, a change to it deploys nothing and
+// records no revision. The revision still stores the whole recorded spec.
 func releaseBindingHashInput(spec *openchoreov1alpha1.ReleaseBindingSpec) any {
-	return ReleaseBindingRecordedSpec(spec)
+	recorded := ReleaseBindingRecordedSpec(spec)
+	if !recorded.IsObserve() {
+		recorded.Observe = nil
+	}
+	return recorded
 }
 
 // ReleaseBindingRecordedSpec returns the part of spec a revision records: a copy
