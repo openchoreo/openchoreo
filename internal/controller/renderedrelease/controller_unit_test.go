@@ -7,12 +7,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-logr/logr/funcr"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -22,6 +26,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/labels"
@@ -2011,7 +2016,7 @@ func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	}).Build()
 
 	r := &Reconciler{}
-	live, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, []schema.GroupVersionKind{configMapGVK})
+	live, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, []schema.GroupVersionKind{configMapGVK}, nil)
 	if err != nil {
 		t.Fatalf("listLiveResourcesByGVKs: %v", err)
 	}
@@ -2020,6 +2025,197 @@ func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	}
 	if got := live[0].GroupVersionKind(); got != configMapGVK {
 		t.Errorf("live GVK = %v, want %v", got, configMapGVK)
+	}
+}
+
+// TestListLiveResourcesByGVKsForbidden pins which kinds a Forbidden list may be skipped for.
+// The plane's agent may not list a kind it could never apply either, such as a ResourceQuota
+// with the default role, and a release that renders one must still finalize. A kind the
+// release applied, or one the agent is meant to list, still fails: the gateway also answers
+// 403 when the agent itself is not authorized, and then nothing found can be trusted.
+func TestListLiveResourcesByGVKsForbidden(t *testing.T) {
+	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
+	quotaGVK := schema.GroupVersionKind{Version: "v1", Kind: "ResourceQuota"}
+	widgetV1 := schema.GroupVersionKind{Group: "example.com", Version: "v1", Kind: "Widget"}
+	widgetV2 := schema.GroupVersionKind{Group: "example.com", Version: "v2", Kind: "Widget"}
+	alertRuleGVK := wellKnownObservabilityPlaneGVKs[0]
+
+	forbidden := apierrors.NewForbidden(schema.GroupResource{Resource: "resourcequotas"}, "",
+		fmt.Errorf("User \"agent\" cannot list resource \"resourcequotas\""))
+	// As the plane's API server answers: a Status the proxy client passes on.
+	forbiddenStatus := &apierrors.StatusError{ErrStatus: metav1.Status{
+		Status: metav1.StatusFailure, Code: http.StatusForbidden, Reason: metav1.StatusReasonForbidden,
+		Message: "resourcequotas is forbidden",
+	}}
+
+	tests := []struct {
+		name        string
+		targetPlane string
+		// listed is the kind whose list fails, and is searched with the ConfigMap.
+		listed schema.GroupVersionKind
+		err    error
+		// recorded is what the release's status says.
+		appliedKinds []schema.GroupVersionKind
+		resources    []schema.GroupVersionKind
+		// desired are the kinds the pass applied.
+		desired []schema.GroupVersionKind
+		wantErr bool
+	}{
+		{name: "skips a kind that was only recorded before its apply failed", listed: quotaGVK, err: forbidden,
+			appliedKinds: []schema.GroupVersionKind{quotaGVK}},
+		{name: "skips a kind that only spec.resources names", listed: quotaGVK, err: forbidden},
+		{name: "skips a Forbidden that is wrapped", listed: quotaGVK, err: fmt.Errorf("listing: %w", forbidden)},
+		{name: "skips a Forbidden Status from the plane", listed: quotaGVK, err: forbiddenStatus},
+		{name: "skips on the observability plane too", targetPlane: targetPlaneObservabilityPlane, listed: quotaGVK, err: forbidden},
+
+		{name: "fails for a kind the release applied", listed: quotaGVK, err: forbidden, resources: []schema.GroupVersionKind{quotaGVK}, wantErr: true},
+		{name: "fails for a kind the release applied, wrapped", listed: quotaGVK, err: fmt.Errorf("listing: %w", forbidden),
+			resources: []schema.GroupVersionKind{quotaGVK}, wantErr: true},
+		{name: "fails for a kind the release applied in another version", listed: widgetV2, err: forbidden,
+			resources: []schema.GroupVersionKind{widgetV1}, wantErr: true},
+		{name: "fails for a kind this pass applied", listed: quotaGVK, err: forbidden, desired: []schema.GroupVersionKind{quotaGVK}, wantErr: true},
+		{name: "fails for a data plane kind the agent lists", listed: configMapGVK, err: forbidden, wantErr: true},
+		{name: "fails for an observability plane kind the agent lists", targetPlane: targetPlaneObservabilityPlane,
+			listed: alertRuleGVK, err: forbidden, wantErr: true},
+
+		{name: "fails for an error that is not Forbidden", listed: quotaGVK, err: apierrors.NewInternalError(fmt.Errorf("boom")), wantErr: true},
+		{name: "fails for an Unauthorized", listed: quotaGVK, err: apierrors.NewUnauthorized("no"), wantErr: true},
+		{name: "fails for an error that is not an API error", listed: quotaGVK, err: fmt.Errorf("proxy request failed with status 502"), wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			release := &openchoreov1alpha1.RenderedRelease{
+				ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-forbidden", Name: "rr"},
+				Spec:       openchoreov1alpha1.RenderedReleaseSpec{TargetPlane: tc.targetPlane},
+			}
+			for _, gvk := range tc.appliedKinds {
+				release.Status.AppliedKinds = append(release.Status.AppliedKinds,
+					openchoreov1alpha1.AppliedKind{Group: gvk.Group, Version: gvk.Version, Kind: gvk.Kind})
+			}
+			for _, gvk := range tc.resources {
+				release.Status.Resources = append(release.Status.Resources,
+					openchoreov1alpha1.RenderedManifestStatus{ID: gvk.Kind, Group: gvk.Group, Version: gvk.Version, Kind: gvk.Kind, Name: "x"})
+			}
+			var desired []*unstructured.Unstructured
+			for _, gvk := range tc.desired {
+				obj := &unstructured.Unstructured{}
+				obj.SetGroupVersionKind(gvk)
+				desired = append(desired, obj)
+			}
+
+			cm := &unstructured.Unstructured{}
+			cm.SetGroupVersionKind(configMapGVK)
+			cm.SetNamespace("dp-ns")
+			cm.SetName("app-config")
+			cm.SetLabels(map[string]string{
+				labels.LabelKeyManagedBy:          ControllerName,
+				labels.LabelKeyRenderedReleaseUID: string(release.UID),
+			})
+			planeClient := fake.NewClientBuilder().WithObjects(cm).WithInterceptorFuncs(interceptor.Funcs{
+				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+					if ul, ok := list.(*unstructured.UnstructuredList); ok && ul.GroupVersionKind().Kind == tc.listed.Kind+"List" {
+						return tc.err
+					}
+					return c.List(ctx, list, opts...)
+				},
+			}).Build()
+
+			var logged []string
+			logger := funcr.New(func(prefix, args string) { logged = append(logged, prefix+args) }, funcr.Options{})
+			ctx := log.IntoContext(context.Background(), logger)
+
+			targetPlane := tc.targetPlane
+			if targetPlane == "" {
+				targetPlane = targetPlaneDataPlane
+			}
+			gvks := []schema.GroupVersionKind{tc.listed}
+			if tc.listed != configMapGVK {
+				gvks = append(gvks, configMapGVK)
+			}
+			live, err := (&Reconciler{}).listLiveResourcesByGVKs(ctx, planeClient, release, gvks,
+				requiredListKinds(release, desired, targetPlane))
+
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected an error, got live=%v", live)
+				}
+				if !apierrors.IsForbidden(err) && apierrors.IsForbidden(tc.err) {
+					t.Errorf("error %v lost the Forbidden it wraps", err)
+				}
+				if len(logged) != 0 {
+					t.Errorf("logged %v, want nothing: nothing was skipped", logged)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("listLiveResourcesByGVKs: %v", err)
+			}
+			if len(live) != 1 || live[0].GroupVersionKind() != configMapGVK {
+				t.Errorf("live = %v, want only the ConfigMap, listed after the skipped kind", live)
+			}
+			if len(logged) != 1 || !strings.Contains(logged[0], tc.listed.String()) {
+				t.Errorf("logged %v, want one line naming %s", logged, tc.listed)
+			}
+		})
+	}
+}
+
+// TestListLiveResourcesByGVKsForbiddenWithoutRequiredSet pins that a caller that gives no
+// required set skips nothing, so that a Forbidden still fails the list.
+func TestListLiveResourcesByGVKsForbiddenWithoutRequiredSet(t *testing.T) {
+	quotaGVK := schema.GroupVersionKind{Version: "v1", Kind: "ResourceQuota"}
+	planeClient := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
+			return apierrors.NewForbidden(schema.GroupResource{Resource: "resourcequotas"}, "", fmt.Errorf("no"))
+		},
+	}).Build()
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-forbidden"}}
+
+	_, err := (&Reconciler{}).listLiveResourcesByGVKs(context.Background(), planeClient, release,
+		[]schema.GroupVersionKind{quotaGVK}, nil)
+	if !apierrors.IsForbidden(err) {
+		t.Errorf("err = %v, want the Forbidden", err)
+	}
+}
+
+// TestRequiredListKinds pins the kinds a Forbidden list always fails for.
+func TestRequiredListKinds(t *testing.T) {
+	quota := schema.GroupKind{Kind: "ResourceQuota"}
+	widget := schema.GroupKind{Group: "example.com", Kind: "Widget"}
+	deployment := schema.GroupKind{Group: appsAPIGroup, Kind: deploymentKind}
+	alertRule := wellKnownObservabilityPlaneGVKs[0].GroupKind()
+
+	desired := &unstructured.Unstructured{}
+	desired.SetGroupVersionKind(schema.GroupVersionKind{Group: "example.com", Version: "v1", Kind: "Widget"})
+	release := &openchoreov1alpha1.RenderedRelease{
+		Spec: openchoreov1alpha1.RenderedReleaseSpec{Resources: []openchoreov1alpha1.RenderedManifest{{ID: "q",
+			Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ResourceQuota","metadata":{"name":"q"}}`)}}}},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{
+			AppliedKinds: []openchoreov1alpha1.AppliedKind{{Version: "v1", Kind: "ResourceQuota"}},
+			Resources:    []openchoreov1alpha1.RenderedManifestStatus{{ID: "w", Group: "example.com", Version: "v1beta1", Kind: "Widget"}},
+		},
+	}
+
+	data := requiredListKinds(release, nil, targetPlaneDataPlane)
+	if data.Has(quota) {
+		t.Errorf("a kind spec.resources and status.appliedKinds name is required: %v", data.UnsortedList())
+	}
+	if !data.HasAll(deployment, widget) {
+		t.Errorf("want the well-known and the applied kinds required, got %v", data.UnsortedList())
+	}
+	if data.Has(alertRule) {
+		t.Errorf("the observability plane's kind is not a data plane's: %v", data.UnsortedList())
+	}
+
+	withDesired := requiredListKinds(release, []*unstructured.Unstructured{desired}, targetPlaneDataPlane)
+	if !withDesired.Has(widget) || withDesired.Has(quota) {
+		t.Errorf("want the desired kinds required, got %v", withDesired.UnsortedList())
+	}
+
+	obs := requiredListKinds(release, nil, targetPlaneObservabilityPlane)
+	if !obs.Has(alertRule) || obs.Has(deployment) {
+		t.Errorf("want only the observability plane's well-known kinds, got %v", obs.UnsortedList())
 	}
 }
 

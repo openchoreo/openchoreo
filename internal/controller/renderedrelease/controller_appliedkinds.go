@@ -111,3 +111,36 @@ func cleanupGVKs(release *openchoreov1alpha1.RenderedRelease, desired []*unstruc
 	}
 	return gvks.UnsortedList()
 }
+
+// requiredListKinds returns the kinds, by group and kind, for which a Forbidden list fails
+// the search for the release's objects: the plane's well-known kinds, which its agent is
+// meant to list, and the kinds the release applied, which are the ones in status.resources
+// and in the given desired resources of a pass that applied them.
+//
+// Any other kind is one only spec.resources or status.appliedKinds names. A pass records its
+// kinds before it applies any, so such a kind may never have been applied, because the agent
+// may not apply it either, such as a ResourceQuota with the default role. A Forbidden list
+// of it is skipped, so that it blocks neither the finalizer nor every pass until it is
+// forgotten. For the required kinds it still fails: the gateway also answers 403 when the
+// agent itself is not authorized, and then nothing found can be trusted.
+//
+// Kinds are compared without their version, since the agent is authorized by group and
+// resource. The kinds of the other plane are not required.
+func requiredListKinds(release *openchoreov1alpha1.RenderedRelease, desired []*unstructured.Unstructured,
+	targetPlane string) sets.Set[schema.GroupKind] {
+	wellKnownGVKs := wellKnownDataPlaneGVKs
+	if targetPlane == targetPlaneObservabilityPlane {
+		wellKnownGVKs = wellKnownObservabilityPlaneGVKs
+	}
+	required := sets.New[schema.GroupKind]()
+	for _, gvk := range wellKnownGVKs {
+		required.Insert(gvk.GroupKind())
+	}
+	for _, applied := range release.Status.Resources {
+		required.Insert(schema.GroupKind{Group: applied.Group, Kind: applied.Kind})
+	}
+	for _, obj := range desired {
+		required.Insert(obj.GroupVersionKind().GroupKind())
+	}
+	return required
+}

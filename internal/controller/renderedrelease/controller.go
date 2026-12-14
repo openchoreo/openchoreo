@@ -234,7 +234,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// and every kind recorded in status.appliedKinds, to ensure we find all resources that
 	// might need cleanup, preventing resource leaks
 	gvks := cleanupGVKs(release, desiredResources, targetPlane)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
+	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks,
+		requiredListKinds(release, desiredResources, targetPlane))
 	if err != nil {
 		logger.Error(err, "Failed to list live resources from target plane", "targetPlane", targetPlane)
 		return ctrl.Result{}, err
@@ -724,8 +725,12 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 	return gvks
 }
 
-// listLiveResourcesByGVKs queries specific resource types with label selector
-func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
+// listLiveResourcesByGVKs queries specific resource types with label selector.
+//
+// A Forbidden list fails the call for a kind in required, and is skipped for any other: see
+// requiredListKinds. Without a required set, nothing is skipped.
+func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease,
+	gvks []schema.GroupVersionKind, required sets.Set[schema.GroupKind]) ([]*unstructured.Unstructured, error) {
 	var allLiveResources []*unstructured.Unstructured
 
 	// Query each GVK with our label selector
@@ -763,6 +768,12 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 			// 404 on this path, so there are no objects of this kind, such as after the release
 			// deleted the CRD that served it.
 			if apierrors.IsNotFound(err) {
+				continue
+			}
+			if apierrors.IsForbidden(err) && required != nil && !required.Has(gvk.GroupKind()) {
+				// Objects of this kind, if any, are not searched for: the release never applied it.
+				log.FromContext(ctx).Info("Skipping a kind the plane agent may not list and the release never applied",
+					"release", release.Name, "gvk", gvk.String(), "reason", err.Error())
 				continue
 			}
 			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)

@@ -6,6 +6,7 @@ package renderedrelease
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -248,5 +249,117 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		f.mustPass()
 		err = k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "got %v", err)
+	})
+
+	// The default role of a plane's agent can't list or apply every kind a ComponentType may
+	// render, such as a ResourceQuota. Its apply fails, and so does every list of the kind,
+	// but that must not stop the release from finalizing, or a pass from succeeding once
+	// the type no longer renders the kind.
+	Context("when the plane agent may not list a kind the release renders", func() {
+		answers := []struct {
+			slug, name string
+			answer     planeAnswer
+		}{
+			{slug: "gateway", name: "the gateway's plain 403",
+				answer: planeAnswer{status: http.StatusForbidden, contentType: "text/plain", body: "Forbidden: no"}},
+			{slug: "status", name: "the plane's Forbidden Status",
+				answer: planeAnswer{status: http.StatusForbidden, contentType: "application/json", body: `{"kind":"Status",` +
+					`"apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403,` +
+					`"message":"resourcequotas is forbidden: User \"agent\" cannot list resource \"resourcequotas\""}`}},
+		}
+		quotas := func(method string) func(*planeRequest) bool {
+			return func(r *planeRequest) bool {
+				return r.method == method && strings.Contains(r.path, "/resourcequotas") && (method != http.MethodGet || isList(r))
+			}
+		}
+		quota := func(f *releaseFixture) *unstructured.Unstructured {
+			obj := &unstructured.Unstructured{Object: map[string]any{"spec": map[string]any{"hard": map[string]any{"pods": "10"}}}}
+			obj.SetAPIVersion("v1")
+			obj.SetKind("ResourceQuota")
+			obj.SetNamespace(f.own)
+			obj.SetName("quota")
+			return obj
+		}
+		recorded := func(f *releaseFixture) []string {
+			var kinds []string
+			for _, kind := range fetchRelease(f.name).Status.AppliedKinds {
+				kinds = append(kinds, kind.Kind)
+			}
+			return kinds
+		}
+		finalized := func(f *releaseFixture) bool {
+			return apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{}))
+		}
+
+		for _, tc := range answers {
+			name, answer := tc.name, tc.answer
+			It("finalizes a release whose apply of it failed, with "+name, func() {
+				f := newReleaseFixture("forbidden-finalize-"+tc.slug, "")
+				f.render(f.object("a"), quota(f))
+				f.proxy.hook(planeHook{match: quotas(http.MethodPatch), every: true, answer: &answer})
+				listed := f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
+				_, err := f.pass()
+				Expect(err).To(MatchError(ContainSubstring("failed to apply resource quota")))
+				Expect(recorded(f)).To(ContainElement("ResourceQuota"), "it was recorded before the apply")
+
+				f.deleteRelease()
+				f.mustPass()
+				f.mustPass()
+				Expect(listed.used).To(BeTrue(), "the finalizer searched the kind")
+				Expect(finalized(f)).To(BeTrue(), "the finalizer is done")
+				Expect(f.live(f.object("a"))).To(BeNil())
+			})
+
+			It("passes once the type stops rendering a kind whose apply failed, with "+name, func() {
+				f := newReleaseFixture("forbidden-pass-"+tc.slug, "")
+				f.render(f.object("a"), quota(f))
+				f.proxy.hook(planeHook{match: quotas(http.MethodPatch), every: true, answer: &answer})
+				listed := f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
+				_, err := f.pass()
+				Expect(err).To(HaveOccurred())
+				Expect(recorded(f)).To(ContainElement("ResourceQuota"))
+
+				f.render(f.object("a"))
+				f.mustPass()
+				Expect(listed.used).To(BeTrue(), "the pass searched the kind")
+				Expect(recorded(f)).NotTo(ContainElement("ResourceQuota"), "nothing of it was found, so it is forgotten")
+				Expect(f.live(f.object("a"))).NotTo(BeNil())
+			})
+
+			It("fails the pass that applied a kind it may not list, with "+name, func() {
+				f := newReleaseFixture("forbidden-just-applied-"+tc.slug, "")
+				f.render(f.object("a"), quota(f))
+				f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
+
+				_, err := f.pass()
+				Expect(err).To(MatchError(ContainSubstring("failed to list resources for /v1, Kind=ResourceQuota")),
+					"the apply succeeded, so the agent is expected to list the kind")
+				Expect(fetchRelease(f.name).Status.Resources).To(BeEmpty(), "the pass did not finish")
+			})
+
+			It("keeps failing for a kind the release applied, until it can be listed, with "+name, func() {
+				f := newReleaseFixture("forbidden-applied-"+tc.slug, "")
+				f.render(f.object("a"), quota(f))
+				f.mustPass()
+				Expect(fetchRelease(f.name).Status.Resources).To(HaveLen(2))
+
+				f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
+				_, err := f.pass()
+				Expect(err).To(MatchError(ContainSubstring("failed to list resources for /v1, Kind=ResourceQuota")))
+
+				f.deleteRelease()
+				_, err = f.pass()
+				Expect(err).To(MatchError(ContainSubstring("failed to list resources for /v1, Kind=ResourceQuota")))
+				finalizing := findCondition(fetchRelease(f.name), string(ConditionFinalizing))
+				Expect(finalizing.Reason).To(Equal(string(ReasonCleanupFailed)))
+				Expect(f.deletes()).To(BeEmpty(), "nothing is deleted on a search that failed")
+				Expect(fetchRelease(f.name).Finalizers).NotTo(BeEmpty())
+
+				f.proxy.reset()
+				f.mustPass()
+				f.mustPass()
+				Expect(finalized(f)).To(BeTrue(), "the finalizer is done")
+			})
+		}
 	})
 })
