@@ -873,15 +873,11 @@ func (s *Snapshotter[B, R]) bindingIsCurrent(ctx context.Context, binding B) (bo
 	if binding.GetResourceVersion() == "" {
 		return true, nil
 	}
-	reader := s.APIReader
-	if reader == nil {
-		reader = s.Client
-	}
 	live, ok := binding.DeepCopyObject().(B)
 	if !ok {
 		return false, fmt.Errorf("copy binding %q", binding.GetName())
 	}
-	if err := reader.Get(ctx, client.ObjectKeyFromObject(binding), live); err != nil {
+	if err := s.reader().Get(ctx, client.ObjectKeyFromObject(binding), live); err != nil {
 		if apierrors.IsNotFound(err) {
 			return false, nil
 		}
