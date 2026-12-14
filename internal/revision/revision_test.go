@@ -443,3 +443,39 @@ func TestParseNumber(t *testing.T) {
 		})
 	}
 }
+
+func TestReleaseBindingSpecHash_ObserveCountsOnlyInObserveMode(t *testing.T) {
+	observe := &openchoreov1alpha1.ReleaseBindingObserve{Resources: []openchoreov1alpha1.ObservedResourceClaim{
+		{APIVersion: "apps/v1", Kind: "Deployment", Name: "frontend"},
+	}}
+	spec := func(mode openchoreov1alpha1.BindingMode, obs *openchoreov1alpha1.ReleaseBindingObserve) string {
+		t.Helper()
+		s := openchoreov1alpha1.ReleaseBindingSpec{
+			Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "doclet", ComponentName: "frontend"},
+			Environment: "development",
+			ReleaseName: "frontend-abc123",
+			Mode:        mode,
+			Observe:     obs,
+		}
+		hash, err := ReleaseBindingSpecHash(&s)
+		require.NoError(t, err)
+		return hash
+	}
+	manage, observeMode := openchoreov1alpha1.BindingModeManage, openchoreov1alpha1.BindingModeObserve
+
+	assert.Equal(t, spec(manage, nil), spec(manage, observe), "Manage mode ignores spec.observe")
+	assert.Equal(t, spec(manage, nil), spec(manage, &openchoreov1alpha1.ReleaseBindingObserve{}))
+	assert.NotEqual(t, spec(observeMode, nil), spec(observeMode, observe), "Observe mode reads spec.observe")
+	assert.NotEqual(t, spec(manage, observe), spec(observeMode, observe), "the mode itself counts")
+
+	// A Manage spec without spec.observe hashes as it did before spec.observe
+	// was left out, so revisions recorded earlier keep matching.
+	recorded, err := CanonicalHash(ReleaseBindingRecordedSpec(&openchoreov1alpha1.ReleaseBindingSpec{
+		Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "doclet", ComponentName: "frontend"},
+		Environment: "development",
+		ReleaseName: "frontend-abc123",
+		Mode:        manage,
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, recorded, spec(manage, nil))
+}

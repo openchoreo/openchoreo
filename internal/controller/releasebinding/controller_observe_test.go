@@ -243,6 +243,11 @@ var _ = Describe("ReleaseBinding controller — Observe mode", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, rev) })
 		rev.Status = openchoreov1alpha1.BindingRevisionStatus{Active: true, Health: openchoreov1alpha1.RevisionHealthHealthy}
 		Expect(k8sClient.Status().Update(ctx, rev)).To(Succeed())
+		// The binding still points at it, as it did while it managed its resources.
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rb), rb)).To(Succeed())
+		rb.Status.CurrentRevision = rev.Name
+		rb.Status.HighestRevision = 1
+		Expect(k8sClient.Status().Update(ctx, rb)).To(Succeed())
 
 		mustReconcile(testReconciler(), reconcileRequest(rb.Name))
 
@@ -250,6 +255,10 @@ var _ = Describe("ReleaseBinding controller — Observe mode", func() {
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rev), storedRev)).To(Succeed())
 		Expect(storedRev.Status.Active).To(BeFalse(), "nothing runs the revision")
 		Expect(storedRev.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy), "its health is kept")
+		updated := &openchoreov1alpha1.ReleaseBinding{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rb), updated)).To(Succeed())
+		Expect(updated.Status.CurrentRevision).To(BeEmpty(), "no revision is current while none is applied")
+		Expect(updated.Status.HighestRevision).To(Equal(int64(1)), "revision numbers are never reused")
 	})
 
 	It("reports nothing observed without claims", func() {

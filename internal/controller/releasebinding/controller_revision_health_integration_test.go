@@ -4,13 +4,16 @@
 package releasebinding
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -97,13 +100,14 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 	}
 
 	// observeWith runs the controller's health observation against the stored
-	// binding, judging it from rendered (nil reads the stored RenderedRelease),
-	// and returns the requeue it asks for.
+	// binding, as a reconcile that wrote rendered (nil: one that stopped before
+	// writing it, without a sync failure), and returns the requeue it asks for.
 	observeWith := func(rendered *openchoreov1alpha1.RenderedRelease) time.Duration {
 		GinkgoHelper()
 		cr := &openchoreov1alpha1.ComponentRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: crName}, cr)).To(Succeed())
-		requeueAfter, err := r.observeRevisionHealth(ctx, r.revisionSnapshotter(nil), fetchRB(rbName), cr, rendered)
+		requeueAfter, err := r.observeRevisionHealth(ctx, r.revisionSnapshotter(nil), fetchRB(rbName), cr,
+			renderOutcome{release: rendered})
 		Expect(err).NotTo(HaveOccurred())
 		return requeueAfter
 	}
@@ -209,7 +213,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
 	})
 
-	It("does not report Healthy from a reconcile that did not render", func() {
+	It("records nothing from a reconcile that did not render", func() {
 		r.RevisionKnownGoodWindow = 0
 		reconcileRB()
 		markApplied()
@@ -222,10 +226,15 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
 		Expect(r1.Status.KnownGood).To(BeFalse())
 
-		By("a failure is still recorded without rendering")
+		By("a revision keeps the health it last had")
+		setResourcesReady(metav1.ConditionTrue, ReasonReady)
+		observe()
+		healthy := revisionNamed(1).Status
+		Expect(healthy.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
 		setResourcesReady(metav1.ConditionFalse, ReasonResourcesNotReady)
 		observeWith(nil)
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthFailed))
+		Expect(revisionNamed(1).Status).To(Equal(healthy),
+			"what ResourcesReady says was recorded by the reconcile that evaluated it, not by one that did not")
 	})
 
 	It("stays Progressing while a connection holds the rollout, whatever ResourcesReady still says", func() {
@@ -426,4 +435,175 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 			g.Expect(res.RequeueAfter).To(BeZero())
 		}, 2*window, 200*time.Millisecond).Should(Succeed())
 	})
+
+	// healthyR1 reconciles r1 end to end until it reads Healthy, inside a
+	// known-good window long enough that it does not become known-good during
+	// the spec, and returns its healthySince.
+	healthyR1 := func() *metav1.Time {
+		GinkgoHelper()
+		r.RevisionKnownGoodWindow = time.Hour
+		reconcileRB()
+		rr := &openchoreov1alpha1.RenderedRelease{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, rr)).To(Succeed())
+		rr.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{{
+			ID: "deployment", Group: "apps", Version: "v1", Kind: "Deployment", Name: "rev-deployment",
+			HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+		}}
+		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
+			Type: renderedrelease.ConditionResourcesApplied, Status: metav1.ConditionTrue,
+			Reason: "Applied", ObservedGeneration: rr.Generation,
+		})
+		Expect(k8sClient.Status().Update(ctx, rr)).To(Succeed())
+		mustReconcile(r, req)
+		r1 := revisionNamed(1)
+		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(r1.Status.HealthySince).NotTo(BeNil())
+		return r1.Status.HealthySince
+	}
+
+	// restart asks the controller to roll the pods, which changes the
+	// RenderedRelease without changing the binding's spec or generation.
+	restart := func() {
+		GinkgoHelper()
+		rb := fetchRB(rbName)
+		if rb.Annotations == nil {
+			rb.Annotations = map[string]string{}
+		}
+		rb.Annotations[controller.AnnotationKeyRestartedAt] = time.Now().Format(time.RFC3339Nano)
+		Expect(k8sClient.Update(ctx, rb)).To(Succeed())
+	}
+
+	It("does not fail a healthy revision for a RenderedRelease write a retry can clear", func() {
+		healthySince := healthyR1()
+
+		By("a reconcile whose RenderedRelease update hits a conflict")
+		restart()
+		r.Client = &faultInjectingClient{Client: k8sClient, update: func(obj client.Object) error {
+			if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+				return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"},
+					obj.GetName(), fmt.Errorf("the object has been modified"))
+			}
+			return nil
+		}}
+		_, err := r.Reconcile(ctx, req)
+		Expect(err).To(HaveOccurred(), "the conflict is returned so the request is retried")
+		synced := conditionFor(fetchRB(rbName), string(ConditionReleaseSynced))
+		Expect(synced.Status).To(Equal(metav1.ConditionFalse))
+		Expect(synced.Reason).To(Equal(string(ReasonReleaseUpdateFailed)))
+
+		r1 := revisionNamed(1)
+		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy),
+			"a conflict says nothing about the spec")
+		Expect(r1.Status.HealthySince).To(Equal(healthySince), "the known-good window keeps running")
+	})
+
+	It("still fails a revision whose RenderedRelease the apiserver rejects", func() {
+		healthyR1()
+
+		restart()
+		r.Client = &faultInjectingClient{Client: k8sClient, update: func(obj client.Object) error {
+			if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+				return apierrors.NewInvalid(schema.GroupKind{Group: "openchoreo.dev", Kind: "RenderedRelease"},
+					obj.GetName(), nil)
+			}
+			return nil
+		}}
+		_, err := r.Reconcile(ctx, req)
+		Expect(err).To(HaveOccurred())
+
+		r1 := revisionNamed(1)
+		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthFailed))
+		Expect(r1.Status.HealthySince).To(BeNil())
+	})
+
+	It("does not fail a revision for a write failure that a later, held reconcile got past", func() {
+		healthyR1()
+
+		By("a reconcile whose RenderedRelease update hits a conflict leaves ReleaseSynced=False/ReleaseUpdateFailed")
+		restart()
+		r.Client = &faultInjectingClient{Client: k8sClient, update: func(obj client.Object) error {
+			if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+				return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"},
+					obj.GetName(), fmt.Errorf("the object has been modified"))
+			}
+			return nil
+		}}
+		_, err := r.Reconcile(ctx, req)
+		Expect(err).To(HaveOccurred())
+		r.Client = k8sClient
+
+		By("the next reconcile writes the RenderedRelease, then a connection holds the rollout")
+		// The connections guard returns before ReleaseSynced is set again, so
+		// the failure above is still what the condition reports.
+		rb := fetchRB(rbName)
+		apimeta.SetStatusCondition(&rb.Status.Conditions, metav1.Condition{
+			Type:               string(ConditionConnectionsResolved),
+			Status:             metav1.ConditionFalse,
+			Reason:             "ConnectionsPending",
+			Message:            "set by test",
+			ObservedGeneration: rb.Generation,
+		})
+		Expect(k8sClient.Status().Update(ctx, rb)).To(Succeed())
+		Expect(conditionFor(fetchRB(rbName), string(ConditionReleaseSynced)).Reason).
+			To(Equal(string(ReasonReleaseUpdateFailed)))
+		observe()
+
+		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing),
+			"held, not failed: the write this reconcile made succeeded")
+	})
+
+	It("does not blame a new revision for the previous spec's apply failure when the reconcile stops before rendering", func() {
+		reconcileRB()
+
+		By("the RenderedRelease of r1 reports an apply failure for its current generation")
+		rr := &openchoreov1alpha1.RenderedRelease{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, rr)).To(Succeed())
+		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
+			Type: renderedrelease.ConditionResourcesApplied, Status: metav1.ConditionFalse,
+			Reason: "ApplyFailed", Message: "set by test", ObservedGeneration: rr.Generation,
+		})
+		Expect(k8sClient.Status().Update(ctx, rr)).To(Succeed())
+
+		By("a new spec, recorded as r2 by a reconcile that stops before it renders")
+		override(3)
+		r.Client = &faultInjectingClient{Client: k8sClient, list: func(list client.ObjectList) error {
+			if _, ok := list.(*openchoreov1alpha1.ObservabilityAlertsNotificationChannelList); ok {
+				return apierrors.NewServiceUnavailable("set by test")
+			}
+			return nil
+		}}
+		_, err := r.Reconcile(ctx, req)
+		Expect(err).To(HaveOccurred())
+
+		r2 := revisionNamed(2)
+		Expect(r2.Status.Active).To(BeTrue())
+		Expect(r2.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing),
+			"the apply failure belongs to the RenderedRelease of r1, which r2 has not replaced yet")
+	})
 })
+
+// faultInjectingClient wraps a client and fails the calls its hooks choose: a
+// hook returning an error fails the call with it, nil lets it through.
+type faultInjectingClient struct {
+	client.Client
+	update func(client.Object) error
+	list   func(client.ObjectList) error
+}
+
+func (c *faultInjectingClient) Update(ctx context.Context, obj client.Object, opts ...client.UpdateOption) error {
+	if c.update != nil {
+		if err := c.update(obj); err != nil {
+			return err
+		}
+	}
+	return c.Client.Update(ctx, obj, opts...)
+}
+
+func (c *faultInjectingClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if c.list != nil {
+		if err := c.list(list); err != nil {
+			return err
+		}
+	}
+	return c.Client.List(ctx, list, opts...)
+}

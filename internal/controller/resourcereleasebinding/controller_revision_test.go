@@ -4,12 +4,17 @@
 package resourcereleasebinding
 
 import (
+	"context"
+	"fmt"
 	"sort"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -412,4 +417,67 @@ var _ = Describe("ResourceReleaseBinding controller — revisions", func() {
 				reconcile.Request{NamespacedName: client.ObjectKey{Namespace: "default", Name: bindingName}}))
 		})
 	})
+
+	// healthyR1 records r1 and marks it Healthy, as an earlier reconcile that
+	// evaluated its resources would have, and returns its status.
+	healthyR1 := func() openchoreov1alpha1.BindingRevisionStatus {
+		GinkgoHelper()
+		reconcileBinding()
+		r1 := listRevisions(fetchBinding())[0]
+		since := metav1.NewTime(time.Now().Add(-time.Minute).Truncate(time.Second))
+		r1.Status.Health = openchoreov1alpha1.RevisionHealthHealthy
+		r1.Status.ObservedAt = &since
+		r1.Status.HealthySince = &since
+		Expect(k8sClient.Status().Update(ctx, &r1)).To(Succeed())
+		return listRevisions(fetchBinding())[0].Status
+	}
+
+	// driftRenderedRelease changes the stored RenderedRelease, so the next
+	// reconcile updates it.
+	driftRenderedRelease := func(mutate func(rr *openchoreov1alpha1.RenderedRelease)) {
+		GinkgoHelper()
+		rr := &openchoreov1alpha1.RenderedRelease{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: makeRenderedReleaseName(fetchBinding())}, rr)).To(Succeed())
+		mutate(rr)
+		Expect(k8sClient.Update(ctx, rr)).To(Succeed())
+	}
+
+	It("keeps a revision's health when the RenderedRelease write hits a conflict", func() {
+		before := healthyR1()
+		driftRenderedRelease(func(rr *openchoreov1alpha1.RenderedRelease) { rr.Spec.Resources = nil })
+
+		reconciler.Client = &conflictingClient{Client: k8sClient}
+		_, err := reconciler.Reconcile(ctx, reconcile.Request{
+			NamespacedName: client.ObjectKey{Namespace: "default", Name: bindingName},
+		})
+		Expect(apierrors.IsConflict(err)).To(BeTrue(), "the conflict is returned so the request is retried: %v", err)
+
+		Expect(listRevisions(fetchBinding())[0].Status).To(Equal(before),
+			"a conflict says nothing about the spec: r1 stays Healthy and its known-good window keeps running")
+	})
+
+	It("fails a revision whose RenderedRelease is owned by something else", func() {
+		healthyR1()
+		driftRenderedRelease(func(rr *openchoreov1alpha1.RenderedRelease) { rr.OwnerReferences = nil })
+
+		reconcileBinding()
+
+		r1 := listRevisions(fetchBinding())[0]
+		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthFailed))
+		Expect(r1.Status.HealthySince).To(BeNil())
+	})
 })
+
+// conflictingClient fails every update of a RenderedRelease with a conflict,
+// as a write racing another writer would.
+type conflictingClient struct {
+	client.Client
+}
+
+func (c *conflictingClient) Update(ctx context.Context, obj client.Object, opts ...client.UpdateOption) error {
+	if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+		return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"},
+			obj.GetName(), fmt.Errorf("the object has been modified"))
+	}
+	return c.Client.Update(ctx, obj, opts...)
+}

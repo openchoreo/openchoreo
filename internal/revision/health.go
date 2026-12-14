@@ -4,6 +4,11 @@
 package revision
 
 import (
+	"context"
+	"errors"
+	"net"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -23,10 +28,6 @@ const (
 	reasonResourceApplyFailed  = "ResourceApplyFailed"
 	reasonJobRunning           = "JobRunning"
 	reasonJobFailed            = "JobFailed"
-
-	reasonRenderingFailed          = "RenderingFailed"
-	reasonReleaseOwnershipConflict = "ReleaseOwnershipConflict"
-	reasonReleaseUpdateFailed      = "ReleaseUpdateFailed"
 )
 
 // Observation is what a binding controller knows, at the end of a reconcile,
@@ -37,10 +38,13 @@ type Observation struct {
 	Generation int64
 	// Conditions are the binding's status conditions as this reconcile left them.
 	Conditions []metav1.Condition
-	// SyncedCondition is the condition type reporting whether the
-	// RenderedRelease could be produced: "ReleaseSynced" for a ReleaseBinding,
-	// "Synced" for a ResourceReleaseBinding.
-	SyncedCondition string
+	// SyncFailed is true when this reconcile could not render the binding's
+	// spec or write its RenderedRelease, for a reason a retry does not fix (see
+	// Retryable). It is what this reconcile ran into, not the binding's Synced
+	// condition: that condition is only refreshed by a reconcile that gets as
+	// far as setting it, so a failure it still reports can be one a later
+	// reconcile already got past.
+	SyncFailed bool
 	// HoldConditions are the condition types a binding sets False, for its
 	// current generation, while it holds its rollout -- for a ReleaseBinding, a
 	// connection or resource dependency not yet resolved. A held binding does
@@ -49,9 +53,10 @@ type Observation struct {
 	HoldConditions []string
 	// Undeploy is true when the binding asks for its resources to be removed.
 	Undeploy bool
-	// RenderedRelease is the binding's data-plane RenderedRelease, or nil when
-	// it does not exist. For an undeploy it is any of the binding's
-	// RenderedReleases that still exists, nil once all are gone.
+	// RenderedRelease is the binding's data-plane RenderedRelease as this
+	// reconcile wrote it, or nil when the reconcile did not get that far. For an
+	// undeploy it is any of the binding's RenderedReleases that still exists,
+	// nil once all are gone.
 	RenderedRelease *openchoreov1alpha1.RenderedRelease
 }
 
@@ -60,10 +65,10 @@ type Observation struct {
 //
 //   - Undeploy: Progressing while a RenderedRelease still exists, Healthy once
 //     all are gone (removal is what the revision asked for).
-//   - Failed when the spec could not be rendered or written (Synced False with a
-//     rendering or release-write reason), when the RenderedRelease reports an
-//     apply failure for its current generation, or when ResourcesReady reports
-//     an apply failure, a failed Job, or not-ready resources.
+//   - Failed when this reconcile could not render or write the spec for a
+//     reason a retry does not fix (SyncFailed), when the RenderedRelease reports
+//     an apply failure for its current generation, or when ResourcesReady
+//     reports an apply failure, a failed Job, or not-ready resources.
 //   - Progressing while the RenderedRelease does not exist yet, while its
 //     resource health still describes an earlier generation (old pods can be
 //     serving and healthy), while the binding holds its rollout (a
@@ -82,11 +87,8 @@ func (o Observation) Health() openchoreov1alpha1.RevisionHealth {
 		return openchoreov1alpha1.RevisionHealthProgressing
 	}
 
-	if synced := o.current(o.SyncedCondition); synced != nil && synced.Status == metav1.ConditionFalse {
-		switch synced.Reason {
-		case reasonRenderingFailed, reasonReleaseOwnershipConflict, reasonReleaseUpdateFailed:
-			return openchoreov1alpha1.RevisionHealthFailed
-		}
+	if o.SyncFailed {
+		return openchoreov1alpha1.RevisionHealthFailed
 	}
 
 	if o.RenderedRelease == nil {
@@ -143,4 +145,24 @@ func (o Observation) current(conditionType string) *metav1.Condition {
 		return nil
 	}
 	return c
+}
+
+// Retryable reports whether err, which stopped a reconcile from rendering or
+// writing a binding's RenderedRelease, is one a retry is expected to clear: an
+// apiserver conflict, timeout, throttling or internal or unavailable server, a
+// network error, or a cancelled or expired context. Such an error says nothing
+// about the spec, so it does not fail the revision. Anything else -- the
+// apiserver rejecting the object, a missing or forbidden object, an error the
+// controller raised itself -- does.
+func Retryable(err error) bool {
+	if apierrors.IsConflict(err) || apierrors.IsServerTimeout(err) || apierrors.IsTimeout(err) ||
+		apierrors.IsTooManyRequests(err) || apierrors.IsServiceUnavailable(err) ||
+		apierrors.IsInternalError(err) || apierrors.IsUnexpectedServerError(err) {
+		return true
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr)
 }
