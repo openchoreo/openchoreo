@@ -2132,8 +2132,9 @@ func TestListLiveResourcesByGVKsListsOnlyReleaseNamespaces(t *testing.T) {
 }
 
 // TestReleaseScope pins where a release looks for its objects: in the namespaces its
-// spec and status name, and cluster-wide for Namespace and for kinds rendered without
-// one. A manifest with no object, or one that does not parse, was never applied.
+// spec and status name, and cluster-wide for Namespace, for kinds rendered without one,
+// and for kinds only status.appliedKinds records, except ServiceAccount and Secret. A
+// manifest with no object, or one that does not parse, was never applied.
 func TestReleaseScope(t *testing.T) {
 	manifest := func(raw string) openchoreov1alpha1.RenderedManifest {
 		return openchoreov1alpha1.RenderedManifest{ID: "m", Object: &runtime.RawExtension{Raw: []byte(raw)}}
@@ -2145,10 +2146,17 @@ func TestReleaseScope(t *testing.T) {
 			manifest(`not json`),
 			{ID: "no-object"},
 		}},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{Resources: []openchoreov1alpha1.RenderedManifestStatus{
-			{Version: "v1", Kind: "Secret", Namespace: "ns-a", Name: "s"},
-			{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole", Name: "r"},
-		}},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{
+			Resources: []openchoreov1alpha1.RenderedManifestStatus{
+				{Version: "v1", Kind: "Secret", Namespace: "ns-a", Name: "s"},
+				{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole", Name: "r"},
+			},
+			AppliedKinds: []openchoreov1alpha1.AppliedKind{
+				{Group: "example.com", Version: "v1", Kind: "Gadget"},
+				{Version: "v1", Kind: "ConfigMap"},
+				{Version: "v1", Kind: "ServiceAccount"},
+			},
+		},
 	}
 
 	namespaces, clusterScoped := releaseScope(release)
@@ -2159,58 +2167,156 @@ func TestReleaseScope(t *testing.T) {
 		schema.GroupKind{Kind: "Namespace"},
 		schema.GroupKind{Group: "example.com", Kind: "ClusterWidget"},
 		schema.GroupKind{Group: "rbac.authorization.k8s.io", Kind: "ClusterRole"},
+		schema.GroupKind{Group: "example.com", Kind: "Gadget"},
 	)
 	if !clusterScoped.Equal(want) {
 		t.Errorf("cluster-scoped kinds = %v, want %v", clusterScoped.UnsortedList(), want.UnsortedList())
 	}
 }
 
-// TestListLiveResourcesByGVKsFallsBackToClusterWideOnNotFound pins that a kind whose
-// namespaced list answers 404 is listed once cluster-wide. ProxyClient builds a namespaced
-// path for a cluster-scoped kind it does not know, such as one only status.appliedKinds
-// records, and the plane answers that path with a 404.
-func TestListLiveResourcesByGVKsFallsBackToClusterWideOnNotFound(t *testing.T) {
+// TestListLiveResourcesByGVKsListsAppliedOnlyKindsClusterWide pins that a kind only
+// status.appliedKinds records is listed once cluster-wide, since the release no longer
+// shows its scope, including when the release names no namespace at all. Secrets stay
+// namespaced: the cluster-gateway refuses that collection cluster-wide.
+func TestListLiveResourcesByGVKsListsAppliedOnlyKindsClusterWide(t *testing.T) {
 	clusterRoleGVK := schema.GroupVersionKind{Group: "rbac.authorization.k8s.io", Version: "v1", Kind: "ClusterRole"}
-	release := &openchoreov1alpha1.RenderedRelease{
-		ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-fallback"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{Version: "v1", Kind: "ConfigMap", Namespace: "ns-a", Name: "cfg"},
-				{Version: "v1", Kind: "ConfigMap", Namespace: "ns-b", Name: "cfg"},
+	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
+	serviceGVK := schema.GroupVersionKind{Version: "v1", Kind: "Service"}
+	secretGVK := schema.GroupVersionKind{Version: "v1", Kind: "Secret"}
+	appliedKind := func(gvk schema.GroupVersionKind) openchoreov1alpha1.AppliedKind {
+		return openchoreov1alpha1.AppliedKind{Group: gvk.Group, Version: gvk.Version, Kind: gvk.Kind}
+	}
+
+	tests := []struct {
+		name      string
+		status    openchoreov1alpha1.RenderedReleaseStatus
+		gvks      []schema.GroupVersionKind
+		wantLive  []string
+		wantLists []string
+	}{
+		{
+			name: "release names no namespace",
+			status: openchoreov1alpha1.RenderedReleaseStatus{
+				AppliedKinds: []openchoreov1alpha1.AppliedKind{appliedKind(clusterRoleGVK), appliedKind(secretGVK)},
 			},
-			AppliedKinds: []openchoreov1alpha1.AppliedKind{{Group: clusterRoleGVK.Group, Version: "v1", Kind: "ClusterRole"}},
+			gvks:      []schema.GroupVersionKind{clusterRoleGVK, secretGVK},
+			wantLive:  []string{"ClusterRole//reader"},
+			wantLists: []string{"ClusterRoleList@"},
+		},
+		{
+			name: "orphan outside the recorded namespaces",
+			status: openchoreov1alpha1.RenderedReleaseStatus{
+				Resources: []openchoreov1alpha1.RenderedManifestStatus{
+					{Version: "v1", Kind: "Service", Namespace: "ns-a", Name: "svc"},
+				},
+				AppliedKinds: []openchoreov1alpha1.AppliedKind{
+					appliedKind(configMapGVK), appliedKind(secretGVK), appliedKind(serviceGVK),
+				},
+			},
+			gvks:      []schema.GroupVersionKind{serviceGVK, configMapGVK, secretGVK},
+			wantLive:  []string{"ConfigMap/old-ns/stray", "Secret/ns-a/creds", "Service/ns-a/svc"},
+			wantLists: []string{"ServiceList@ns-a", "ConfigMapList@", "SecretList@ns-a"},
 		},
 	}
-	role := &unstructured.Unstructured{}
-	role.SetGroupVersionKind(clusterRoleGVK)
-	role.SetName("reader")
-	role.SetLabels(map[string]string{
-		labels.LabelKeyManagedBy:          ControllerName,
-		labels.LabelKeyRenderedReleaseUID: string(release.UID),
-	})
-
-	var listed []string
-	planeClient := fake.NewClientBuilder().WithObjects(role).WithInterceptorFuncs(interceptor.Funcs{
-		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-			listOpts := (&client.ListOptions{}).ApplyOptions(opts)
-			listed = append(listed, "ClusterRoleList@"+listOpts.Namespace)
-			if listOpts.Namespace != "" {
-				return apierrors.NewNotFound(schema.GroupResource{Group: clusterRoleGVK.Group, Resource: "clusterroles"}, "")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-applied"}, Status: tt.status}
+			tracked := func(gvk schema.GroupVersionKind, namespace, name string) client.Object {
+				obj := &unstructured.Unstructured{}
+				obj.SetGroupVersionKind(gvk)
+				obj.SetNamespace(namespace)
+				obj.SetName(name)
+				obj.SetLabels(map[string]string{
+					labels.LabelKeyManagedBy:          ControllerName,
+					labels.LabelKeyRenderedReleaseUID: string(release.UID),
+				})
+				return obj
 			}
+
+			var listed []string
+			planeClient := fake.NewClientBuilder().WithObjects(
+				tracked(clusterRoleGVK, "", "reader"),
+				tracked(configMapGVK, "old-ns", "stray"),
+				tracked(secretGVK, "ns-a", "creds"),
+				tracked(serviceGVK, "ns-a", "svc"),
+			).WithInterceptorFuncs(interceptor.Funcs{
+				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+					listOpts := (&client.ListOptions{}).ApplyOptions(opts)
+					kind := list.GetObjectKind().GroupVersionKind().Kind
+					listed = append(listed, kind+"@"+listOpts.Namespace)
+					if listOpts.Namespace == "" && (kind == "SecretList" || kind == "ServiceAccountList") {
+						return fmt.Errorf("the gateway refuses a cluster-wide %s", kind)
+					}
+					return c.List(ctx, list, opts...)
+				},
+			}).Build()
+
+			r := &Reconciler{}
+			live, err := r.listLiveResourcesByGVKs(context.Background(), planeClient, release, tt.gvks)
+			if err != nil {
+				t.Fatalf("listLiveResourcesByGVKs: %v", err)
+			}
+			got := make([]string, 0, len(live))
+			for _, obj := range live {
+				got = append(got, obj.GetKind()+"/"+obj.GetNamespace()+"/"+obj.GetName())
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, tt.wantLive) {
+				t.Errorf("live = %v, want %v", got, tt.wantLive)
+			}
+			if !slices.Equal(listed, tt.wantLists) {
+				t.Errorf("lists = %v, want %v", listed, tt.wantLists)
+			}
+		})
+	}
+}
+
+// TestListLiveResourcesByGVKsRefusesWithoutASelector pins that a release whose UID can't
+// form a label selector fails the pass instead of listing without one, which would return
+// every object of the kind.
+func TestListLiveResourcesByGVKsRefusesWithoutASelector(t *testing.T) {
+	listed := false
+	planeClient := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			listed = true
 			return c.List(ctx, list, opts...)
 		},
 	}).Build()
 
 	r := &Reconciler{}
-	live, err := r.listLiveResourcesByGVKs(context.Background(), planeClient, release, []schema.GroupVersionKind{clusterRoleGVK})
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "not a label value"}}
+	if _, err := r.listLiveResourcesByGVKs(context.Background(), planeClient, release,
+		[]schema.GroupVersionKind{{Version: "v1", Kind: "Namespace"}}); err == nil {
+		t.Fatal("expected an error for a UID that can't be a label value")
+	}
+	if listed {
+		t.Error("listed without the release's label selector")
+	}
+}
+
+// TestListLiveResourcesByGVKsSkipsUnservedKind pins that a kind the plane answers with
+// NotFound counts as no objects rather than failing the pass.
+func TestListLiveResourcesByGVKsSkipsUnservedKind(t *testing.T) {
+	release := &openchoreov1alpha1.RenderedRelease{
+		ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-unserved"},
+		Status: openchoreov1alpha1.RenderedReleaseStatus{Resources: []openchoreov1alpha1.RenderedManifestStatus{
+			{Group: "example.com", Version: "v1", Kind: "Widget", Namespace: "ns-a", Name: "w"},
+		}},
+	}
+	planeClient := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			return apierrors.NewNotFound(schema.GroupResource{Group: "example.com", Resource: "widgets"}, "")
+		},
+	}).Build()
+
+	r := &Reconciler{}
+	live, err := r.listLiveResourcesByGVKs(context.Background(), planeClient, release,
+		[]schema.GroupVersionKind{{Group: "example.com", Version: "v1", Kind: "Widget"}})
 	if err != nil {
 		t.Fatalf("listLiveResourcesByGVKs: %v", err)
 	}
-	if len(live) != 1 || live[0].GetName() != "reader" {
-		t.Errorf("live = %v, want the ClusterRole reader once", live)
-	}
-	if want := []string{"ClusterRoleList@ns-a", "ClusterRoleList@"}; !slices.Equal(listed, want) {
-		t.Errorf("lists = %v, want %v", listed, want)
+	if len(live) != 0 {
+		t.Errorf("live = %v, want none", live)
 	}
 }
 

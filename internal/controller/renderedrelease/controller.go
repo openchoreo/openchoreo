@@ -728,7 +728,8 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 // tracking labels. A namespaced kind is listed only in the namespaces the release renders
 // into now or did before: the label selector is not an access boundary, and listing every
 // namespace would need list rights on every kind cluster-wide, Secrets included. An orphan
-// in a namespace the release no longer records is therefore not found.
+// in a namespace the release no longer records is therefore not found, unless its kind is
+// one releaseScope lists cluster-wide.
 func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
 	selector, err := metav1.LabelSelectorAsSelector(&metav1.LabelSelector{
 		MatchLabels: map[string]string{
@@ -739,28 +740,21 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 	if err != nil {
 		return nil, fmt.Errorf("failed to create label selector: %w", err)
 	}
-	namespaces, clusterScoped := releaseScope(release)
+	namespaces, clusterWide := releaseScope(release)
 
 	var allLiveResources []*unstructured.Unstructured
 	for _, gvk := range gvks {
 		listIn := namespaces
-		if clusterScoped.Has(gvk.GroupKind()) {
+		if clusterWide.Has(gvk.GroupKind()) {
 			listIn = []string{metav1.NamespaceAll}
 		}
 		for _, namespace := range listIn {
 			list := &unstructured.UnstructuredList{}
 			list.SetGroupVersionKind(gvk.GroupVersion().WithKind(gvk.Kind + "List"))
-			err := planeClient.List(ctx, list, &client.ListOptions{LabelSelector: selector, Namespace: namespace})
-			clusterWide := namespace == metav1.NamespaceAll
-			if apierrors.IsNotFound(err) && !clusterWide {
-				// A 404 on a namespaced path means the kind is cluster-scoped or not served.
-				// ProxyClient asks that way for a cluster-scoped kind it does not know, such as
-				// one only status.appliedKinds records, so ask once cluster-wide. A Secret or
-				// ServiceAccount list never gets here: both kinds are namespaced.
-				clusterWide = true
-				err = planeClient.List(ctx, list, &client.ListOptions{LabelSelector: selector})
-			}
-			if err != nil {
+			if err := planeClient.List(ctx, list, &client.ListOptions{
+				LabelSelector: selector,
+				Namespace:     namespace,
+			}); err != nil {
 				if apimeta.IsNoMatchError(err) {
 					// GVK is not registered in this cluster — silently skip
 					break
@@ -784,9 +778,6 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 				item.SetGroupVersionKind(gvk)
 				allLiveResources = append(allLiveResources, item)
 			}
-			if clusterWide {
-				break
-			}
 		}
 	}
 
@@ -794,16 +785,23 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 }
 
 // releaseScope returns, sorted, the namespaces a release renders into now or did before,
-// and the kinds to list cluster-wide: Namespace, and every kind the release renders
-// without a namespace. The spec counts as well as the status, so objects applied by a
-// pass whose status write failed are still found. A manifest that does not parse was
-// never applied, so it is skipped.
+// and the kinds to list cluster-wide instead. Those are Namespace, every kind the release
+// renders without a namespace, and every kind only status.appliedKinds records: the
+// release no longer shows that kind's scope, and a pass that failed partway may have left
+// objects of it in a namespace it never recorded. Secrets and ServiceAccounts stay
+// namespaced, because the cluster-gateway refuses those collections cluster-wide.
+//
+// The spec counts as well as the status, so objects applied by a pass whose status write
+// failed are still found. A manifest that does not parse was never applied, so it is
+// skipped.
 func releaseScope(release *openchoreov1alpha1.RenderedRelease) ([]string, sets.Set[schema.GroupKind]) {
 	namespaces := sets.New[string]()
-	clusterScoped := sets.New(schema.GroupKind{Kind: namespaceKind})
+	clusterWide := sets.New(schema.GroupKind{Kind: namespaceKind})
+	recorded := sets.New[schema.GroupKind]()
 	add := func(gk schema.GroupKind, namespace string) {
+		recorded.Insert(gk)
 		if namespace == "" {
-			clusterScoped.Insert(gk)
+			clusterWide.Insert(gk)
 		} else {
 			namespaces.Insert(namespace)
 		}
@@ -821,8 +819,17 @@ func releaseScope(release *openchoreov1alpha1.RenderedRelease) ([]string, sets.S
 	for _, applied := range release.Status.Resources {
 		add(schema.GroupKind{Group: applied.Group, Kind: applied.Kind}, applied.Namespace)
 	}
-	return sets.List(namespaces), clusterScoped
+	for _, kind := range release.Status.AppliedKinds {
+		gk := schema.GroupKind{Group: kind.Group, Kind: kind.Kind}
+		if !recorded.Has(gk) && !namespacedOnlyKinds.Has(gk) {
+			clusterWide.Insert(gk)
+		}
+	}
+	return sets.List(namespaces), clusterWide
 }
+
+// namespacedOnlyKinds are the kinds the cluster-gateway refuses to list cluster-wide.
+var namespacedOnlyKinds = sets.New(schema.GroupKind{Kind: "Secret"}, schema.GroupKind{Kind: "ServiceAccount"})
 
 // getStableRequeueInterval returns the requeue interval for stable resources: the
 // release's spec.interval when set, else defaultInterval, else DefaultStableInterval.
