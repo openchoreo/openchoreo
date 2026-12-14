@@ -28,7 +28,6 @@ var (
 type RequestValidator struct {
 	maxRequestBodySize int64
 	allowedMethods     map[string]bool
-	blockedPaths       []string
 	allowedTargets     map[string]bool
 }
 
@@ -53,7 +52,6 @@ func NewRequestValidator() *RequestValidator {
 			http.MethodHead:    true,
 			http.MethodOptions: true,
 		},
-		blockedPaths: []string{},
 		allowedTargets: map[string]bool{
 			k8sTarget:    true,
 			"monitoring": true,
@@ -111,15 +109,6 @@ func (v *RequestValidator) ValidateRequest(r *http.Request, target, reqPath stri
 		}
 	}
 
-	for _, blockedPath := range v.blockedPaths {
-		if strings.Contains(reqPath, blockedPath) {
-			return &ValidationError{
-				Code:    http.StatusForbidden,
-				Message: fmt.Sprintf("Access to path is blocked: %s", reqPath),
-			}
-		}
-	}
-
 	if r.ContentLength > v.maxRequestBodySize {
 		return &ValidationError{
 			Code:    http.StatusRequestEntityTooLarge,
@@ -167,10 +156,6 @@ func isDeniedCoreResourcePath(reqPath string) bool {
 
 func (v *RequestValidator) AllowTarget(target string) {
 	v.allowedTargets[target] = true
-}
-
-func (v *RequestValidator) BlockPath(path string) {
-	v.blockedPaths = append(v.blockedPaths, path)
 }
 
 func (v *RequestValidator) SetMaxRequestBodySize(size int64) {

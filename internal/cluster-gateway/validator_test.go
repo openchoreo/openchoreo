@@ -29,8 +29,6 @@ func TestNewRequestValidator(t *testing.T) {
 	for _, tgt := range expectedTargets {
 		assert.True(t, v.allowedTargets[tgt], "target %s should be allowed", tgt)
 	}
-
-	assert.Empty(t, v.blockedPaths)
 }
 
 func TestValidateRequest_AllowedMethods(t *testing.T) {
@@ -294,23 +292,6 @@ func TestAllowTarget(t *testing.T) {
 
 	err = v.ValidateRequest(req, "custom-target", "/api/v1/pods")
 	assert.NoError(t, err)
-}
-
-func TestBlockPath(t *testing.T) {
-	v := NewRequestValidator()
-
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	path := "/api/v1/namespaces/default/configmaps"
-	err := v.ValidateRequest(req, "k8s", path)
-	assert.NoError(t, err)
-
-	v.BlockPath(path)
-
-	err = v.ValidateRequest(req, "k8s", path)
-	require.Error(t, err)
-	var valErr *ValidationError
-	require.ErrorAs(t, err, &valErr)
-	assert.Equal(t, http.StatusForbidden, valErr.Code)
 }
 
 func TestSetMaxRequestBodySize(t *testing.T) {
