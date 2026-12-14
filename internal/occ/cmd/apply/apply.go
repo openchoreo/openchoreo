@@ -31,6 +31,9 @@ type resourceInfo struct {
 	namespace  string
 }
 
+// stdinReader allows overriding standard input in tests.
+var stdinReader io.Reader = os.Stdin
+
 // Apply applies resources from the specified file or directory.
 func Apply(c *client.Client, params Params) error {
 	if params.FilePath == "" {
@@ -71,7 +74,7 @@ func Apply(c *client.Client, params Params) error {
 		}
 
 		for _, resource := range resources {
-			err := applyResource(ctx, genClient, registry, resource, defaultNamespace)
+			err := applyResource(ctx, genClient, registry, resource, defaultNamespace, params.DryRun)
 			var w *applyWarning
 			switch {
 			case err == nil:
@@ -98,13 +101,22 @@ func Apply(c *client.Client, params Params) error {
 	if len(warnings) > 0 {
 		issues = append(issues, fmt.Sprintf("%d warning(s)", len(warnings)))
 	}
-	summary := fmt.Sprintf("\nApplied %d resource(s) from %d file(s)", applied, len(resourceFiles))
+
+	var summary string
+	if params.DryRun {
+		summary = fmt.Sprintf("\nDry run: %d resource(s) would be applied from %d file(s)", applied, len(resourceFiles))
+	} else {
+		summary = fmt.Sprintf("\nApplied %d resource(s) from %d file(s)", applied, len(resourceFiles))
+	}
 	if len(issues) > 0 {
 		summary += " with " + strings.Join(issues, " and ")
 	}
 	fmt.Println(summary)
 
 	if len(errs) > 0 {
+		if params.DryRun {
+			return fmt.Errorf("dry run completed with %d error(s)", len(errs))
+		}
 		return fmt.Errorf("apply completed with %d error(s)", len(errs))
 	}
 	return nil
@@ -172,6 +184,7 @@ func applyResource(
 	registry map[string]resourceEntry,
 	resource map[string]interface{},
 	defaultNamespace string,
+	dryRun bool,
 ) error {
 	info, err := extractResourceInfo(resource)
 	if err != nil {
@@ -228,6 +241,10 @@ func applyResource(
 		if entry.capability == capCreateOnly {
 			return &applyWarning{msg: fmt.Sprintf("%s/%s: resource already exists and cannot be updated (create-only resource)", strings.ToLower(info.kind), info.name)}
 		}
+		if dryRun {
+			fmt.Printf("%s/%s configured (dry run)\n", strings.ToLower(info.kind), info.name)
+			return nil
+		}
 		code, body, err := entry.update(ctx, c, ns, info.name, bytes.NewReader(jsonBody))
 		if err != nil {
 			return fmt.Errorf("%s/%s: update failed: %w", strings.ToLower(info.kind), info.name, err)
@@ -239,6 +256,10 @@ func applyResource(
 
 	case http.StatusNotFound:
 		// Resource doesn't exist — create
+		if dryRun {
+			fmt.Printf("%s/%s created (dry run)\n", strings.ToLower(info.kind), info.name)
+			return nil
+		}
 		code, body, err := entry.create(ctx, c, ns, bytes.NewReader(jsonBody))
 		if err != nil {
 			return fmt.Errorf("%s/%s: create failed: %w", strings.ToLower(info.kind), info.name, err)
@@ -283,6 +304,10 @@ func resolveDefaultNamespace() string {
 
 // discoverResourceFiles discovers all YAML files to process.
 func discoverResourceFiles(path string) ([]string, error) {
+	if path == "-" {
+		return []string{"-"}, nil
+	}
+
 	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
 		return []string{path}, nil
 	}
@@ -319,8 +344,19 @@ func discoverResourceFiles(path string) ([]string, error) {
 	return yamlFiles, nil
 }
 
-// readResourceContent reads resource content from file or URL.
+// readResourceContent reads resource content from file, standard input, or URL.
 func readResourceContent(ctx context.Context, filePath string) ([]byte, error) {
+	if filePath == "-" {
+		content, err := io.ReadAll(stdinReader)
+		if err != nil {
+			return nil, fmt.Errorf("error reading from standard input: %w", err)
+		}
+		if len(bytes.TrimSpace(content)) == 0 {
+			return nil, fmt.Errorf("standard input is empty")
+		}
+		return content, nil
+	}
+
 	if strings.HasPrefix(filePath, "http://") || strings.HasPrefix(filePath, "https://") {
 		// #nosec G107 - URL is validated to be HTTP/HTTPS and is intentional functionality
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, filePath, nil)
