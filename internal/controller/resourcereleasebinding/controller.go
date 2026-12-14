@@ -226,9 +226,11 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	// needing a second context threaded to whatever renders.
 	ctx = template.WithReconcileBudget(ctx, r.CELCostLimit)
 
-	// Record the validated spec as a revision before rendering. Recording fails
-	// open: a revision error never blocks the rollout; it is returned once the
-	// rest of the reconcile has run so the request is retried with backoff.
+	// Record the validated spec as a revision before rendering. A revision error
+	// does not block the rollout: it is returned once the rest of the reconcile
+	// has run. Returning an error makes controller-runtime requeue the request
+	// with its rate-limited backoff and ignore the RequeueAfter of this
+	// reconcile.
 	snapshotter := revision.NewResourceReleaseBindingSnapshotter(r.Client, r.Scheme, revision.Options{
 		KnownGoodWindow: r.RevisionKnownGoodWindow,
 		// A binding that sets no spec.revisionHistoryLimit takes the
@@ -237,9 +239,13 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		Recorder:     r.Recorder,
 		APIReader:    r.APIReader,
 	})
-	// The RenderedRelease this reconcile writes, once it has one; the revision
-	// health is judged from it (see observeRevisionHealth).
-	var rendered *openchoreov1alpha1.RenderedRelease
+	// The RenderedRelease this reconcile writes, once it has one, and whether
+	// rendering or writing it failed for a reason a retry does not fix; the
+	// revision health is judged from them (see observeRevisionHealth).
+	var (
+		rendered   *openchoreov1alpha1.RenderedRelease
+		syncFailed bool
+	)
 	revResult, revErr := snapshotter.Record(ctx, binding)
 	// Point the binding at its active revision and record the highest revision
 	// number it has used; persisted with the rest of the status by the deferred
@@ -268,7 +274,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		// when recording failed after the binding had an active revision, so a
 		// write that keeps failing does not leave its health stale.
 		defer func() {
-			requeueAfter, healthErr := r.observeRevisionHealth(ctx, snapshotter, binding, rendered)
+			requeueAfter, healthErr := r.observeRevisionHealth(ctx, snapshotter, binding, rendered, syncFailed)
 			if healthErr != nil {
 				logger.Error(healthErr, "Failed to update ResourceReleaseBinding revision health")
 				rErr = kerrors.NewAggregate([]error{rErr, fmt.Errorf("record revision health: %w", healthErr)})
@@ -281,6 +287,10 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	}
 
 	rr, err := r.renderAndEmit(ctx, binding, release, environment, dataPlane, resource, project)
+	// renderAndEmit returns no RenderedRelease when rendering or writing it
+	// failed: with no error when retrying cannot help (a render error, an
+	// ownership conflict), and otherwise with the error.
+	syncFailed = rr == nil && (err == nil || !revision.Retryable(err))
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -403,48 +413,33 @@ func (r *Reconciler) renderAndEmit(
 	return rr, nil
 }
 
-// observeRevisionHealth maps the binding's conditions and its RenderedRelease to
-// a revision health and records it on the active revision. It returns how long
-// until that revision can become known-good, if it is waiting for that.
+// observeRevisionHealth maps what this reconcile did with the binding's spec
+// to a revision health and records it on the active revision. It returns how
+// long until that revision can become known-good, if it is waiting for that.
 //
-// rendered is the RenderedRelease this reconcile wrote, when it got that far:
-// the object readiness was evaluated from. Health is judged from that same
-// object, as for a ReleaseBinding; only when the reconcile stopped before
-// writing it is it read here.
+// As for a ReleaseBinding, health is only judged from what this reconcile found
+// out: syncFailed (rendering or writing the RenderedRelease failed for a reason
+// a retry does not fix) fails the revision, and rendered -- the RenderedRelease
+// this reconcile wrote, the object readiness was evaluated from -- decides
+// otherwise. A reconcile that did neither records nothing; the revision keeps
+// the health it last had.
 func (r *Reconciler) observeRevisionHealth(
 	ctx context.Context,
 	snapshotter *revision.Snapshotter[*openchoreov1alpha1.ResourceReleaseBinding, *openchoreov1alpha1.ResourceReleaseBindingRevision],
 	binding *openchoreov1alpha1.ResourceReleaseBinding,
 	rendered *openchoreov1alpha1.RenderedRelease,
+	syncFailed bool,
 ) (time.Duration, error) {
+	if rendered == nil && !syncFailed {
+		return 0, nil
+	}
 	observation := revision.Observation{
 		Generation:      binding.Generation,
 		Conditions:      binding.Status.Conditions,
-		SyncedCondition: string(ConditionSynced),
+		SyncFailed:      syncFailed,
+		RenderedRelease: rendered,
 	}
-	if rendered != nil {
-		observation.RenderedRelease = rendered
-		return snapshotter.ObserveHealth(ctx, binding, observation.Health())
-	}
-
-	renderedRelease := &openchoreov1alpha1.RenderedRelease{}
-	err := r.Get(ctx, types.NamespacedName{Name: makeRenderedReleaseName(binding), Namespace: binding.Namespace}, renderedRelease)
-	switch {
-	case err == nil:
-		observation.RenderedRelease = renderedRelease
-	case !apierrors.IsNotFound(err):
-		return 0, fmt.Errorf("get RenderedRelease: %w", err)
-	}
-
-	// This reconcile returned before rendering, so it did not evaluate
-	// readiness: ResourcesReady can describe an earlier RenderedRelease than the
-	// one read here. It records a failure or a rollout in progress, but never
-	// Healthy, which only a reconcile that rendered can report.
-	health := observation.Health()
-	if health == openchoreov1alpha1.RevisionHealthHealthy {
-		return 0, nil
-	}
-	return snapshotter.ObserveHealth(ctx, binding, health)
+	return snapshotter.ObserveHealth(ctx, binding, observation.Health())
 }
 
 // makeRenderedReleaseName returns the RenderedRelease name for a binding.
