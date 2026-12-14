@@ -238,7 +238,9 @@ func (r *Reconciler) stopObserving(ctx context.Context, releaseBinding *openchor
 	}
 	// The binding observes or runs nothing, so no revision may read active --
 	// including when deactivating failed on an earlier reconcile, after the
-	// switch to Observe.
+	// switch to Observe -- and none is its current revision. highestRevision is
+	// kept, so revision numbers are never reused.
+	releaseBinding.Status.CurrentRevision = ""
 	if err := r.revisionSnapshotter().Deactivate(ctx, releaseBinding); err != nil {
 		return fmt.Errorf("deactivate revisions: %w", err)
 	}
