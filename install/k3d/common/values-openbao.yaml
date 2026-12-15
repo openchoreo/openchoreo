@@ -42,6 +42,8 @@ server:
       bao kv put secret/backstage-jenkins-api-key value="placeholder-not-in-use"
       bao kv put secret/backstage-github-actions-token value="placeholder-not-in-use"
       bao kv put secret/backstage-github-oauth-client-secret value="placeholder-not-in-use"
+      # Workload publisher (generate-workload workflow)
+      bao kv put secret/workload-publisher-oauth-client-secret value="openchoreo-workload-publisher-secret"
       # Observer (observability)
       bao kv put secret/observer-oauth-client-secret value="openchoreo-observer-resource-reader-client-secret"
       # RCA Agent (observability)

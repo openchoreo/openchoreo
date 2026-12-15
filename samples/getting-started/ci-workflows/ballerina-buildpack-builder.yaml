@@ -102,6 +102,8 @@ spec:
             value: ${metadata.workflowRunName}-git-secret
           - name: registry-push-secret
             value: ${metadata.workflowRunName}-registry-push-secret
+          - name: workload-publisher-secret
+            value: ${metadata.workflowRunName}-workload-publisher
       serviceAccountName: workflow-sa
       entrypoint: build-workflow
       templates:
@@ -217,4 +219,24 @@ spec:
             - secretKey: registrysecret
               remoteRef:
                 key: registry-push-secret
+                property: value
+    - id: workload-publisher-secret
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${metadata.workflowRunName}-workload-publisher
+          namespace: ${metadata.namespace}
+        spec:
+          refreshInterval: 15s
+          secretStoreRef:
+            kind: ClusterSecretStore
+            name: ${workflowplane.secretStore}
+          target:
+            name: ${metadata.workflowRunName}-workload-publisher
+            creationPolicy: Owner
+          data:
+            - secretKey: client-secret
+              remoteRef:
+                key: workload-publisher-oauth-client-secret
                 property: value
