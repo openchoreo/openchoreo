@@ -177,6 +177,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 		// Record the kinds before anything is written, so that cleanup finds what this
 		// pass applies even when it fails partway or the release is deleted before its end.
+		recordedBefore := slices.Clone(release.Status.AppliedKinds)
 		if err := r.recordAppliedKinds(ctx, old, release, desiredResources); err != nil {
 			logger.Error(err, "Failed to record the kinds to apply")
 			return ctrl.Result{}, err
@@ -198,8 +199,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 		// PHASE 1: Apply desired resources to the target plane
 		// This ensures all resources in the spec are created/updated with proper tracking labels
-		if err := r.applyResources(ctx, planeClient, resources); err != nil {
+		applied, err := r.applyResources(ctx, planeClient, resources)
+		if err != nil {
 			logger.Error(err, "Failed to apply resources to target plane", "targetPlane", targetPlane)
+			forgetUnappliedKinds(release, recordedBefore, applied)
 			return r.markApplyFailed(ctx, old, release, observed.statuses, err)
 		}
 
@@ -389,8 +392,10 @@ func (r *Reconciler) getOPClient(ctx context.Context, namespaceName string, envi
 }
 
 // applyResources applies the given resources to the target plane. Takeovers come last, so
-// that a new object that is rejected leaves the existing ones alone.
-func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Client, resources []checkedResource) error {
+// that a new object that is rejected leaves the existing ones alone. It returns the kinds of
+// the resources it applied, which on an error are the ones applied before it.
+func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Client, resources []checkedResource) (sets.Set[schema.GroupVersionKind], error) {
+	applied := sets.New[schema.GroupVersionKind]()
 	for _, takeOver := range []bool{false, true} {
 		for _, resource := range resources {
 			if resource.takeOver != takeOver {
@@ -398,15 +403,16 @@ func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Clie
 			}
 			resourceID := resource.desired.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
 			if err := applyResource(ctx, planeClient, resource); err != nil {
-				return fmt.Errorf("failed to apply resource %s: %w", resourceID, err)
+				return applied, fmt.Errorf("failed to apply resource %s: %w", resourceID, err)
 			}
+			applied.Insert(resource.desired.GroupVersionKind())
 			if takeOver {
 				log.FromContext(ctx).Info("Took over an existing object", "object", describeObject(resource.live))
 			}
 		}
 	}
 
-	return nil
+	return applied, nil
 }
 
 // applyResource applies a resource using server-side apply. The plane may have changed since

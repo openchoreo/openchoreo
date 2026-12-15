@@ -64,6 +64,21 @@ func keptAppliedKinds(kinds []openchoreov1alpha1.AppliedKind, desired, live []*u
 	return withKindsOf(kept, desired)
 }
 
+// forgetUnappliedKinds drops from status.appliedKinds the kinds that a pass recorded before
+// its apply, and that the apply did not get to: the kinds the release did not list before the
+// pass, and of which no object was applied. The apply may not have got to them because the
+// agent may not apply them either, such as a ResourceQuota with the default role. Cleanup
+// does not have to find an object of such a kind, so a Forbidden list of it must not block
+// it. What was recorded before the pass, and what the pass did apply, is kept. The status is
+// written by the caller.
+func forgetUnappliedKinds(release *openchoreov1alpha1.RenderedRelease, before []openchoreov1alpha1.AppliedKind,
+	applied sets.Set[schema.GroupVersionKind]) {
+	release.Status.AppliedKinds = slices.DeleteFunc(slices.Clone(release.Status.AppliedKinds),
+		func(kind openchoreov1alpha1.AppliedKind) bool {
+			return !slices.Contains(before, kind) && !applied.Has(gvkOf(kind))
+		})
+}
+
 // withKindsOf returns kinds with the kinds of objs added, sorted. A kind is listed once per
 // API version, since objects applied with one version are listed with it.
 func withKindsOf(kinds []openchoreov1alpha1.AppliedKind, objs []*unstructured.Unstructured) []openchoreov1alpha1.AppliedKind {
@@ -114,15 +129,18 @@ func cleanupGVKs(release *openchoreov1alpha1.RenderedRelease, desired []*unstruc
 
 // requiredListKinds returns the kinds, by group and kind, for which a Forbidden list fails
 // the search for the release's objects: the plane's well-known kinds, which its agent is
-// meant to list, and the kinds the release applied, which are the ones in status.resources
-// and in the given desired resources of a pass that applied them.
+// meant to list, and the kinds the release applied, which are the ones in status.resources,
+// in status.appliedKinds and in the given desired resources of a pass that applied them.
 //
-// Any other kind is one only spec.resources or status.appliedKinds names. A pass records its
-// kinds before it applies any, so such a kind may never have been applied, because the agent
-// may not apply it either, such as a ResourceQuota with the default role. A Forbidden list
-// of it is skipped, so that it blocks neither the finalizer nor every pass until it is
-// forgotten. For the required kinds it still fails: the gateway also answers 403 when the
-// agent itself is not authorized, and then nothing found can be trusted.
+// Any other kind is one only spec.resources names. A pass records its kinds before it applies
+// any, but a pass whose apply fails forgets the ones it did not apply (forgetUnappliedKinds),
+// so what status.appliedKinds lists was applied, unless a pass was cut short, and a pass
+// that applied a kind the agent may not list must not lose it. A kind that only spec.resources
+// names may never have been applied, because the agent may not apply it either, such as a
+// ResourceQuota with the default role. A Forbidden list of it is skipped, so that it blocks
+// neither the finalizer nor every pass. For the required kinds it still fails: the gateway
+// also answers 403 when the agent itself is not authorized, and then nothing found can be
+// trusted.
 //
 // Kinds are compared without their version, since the agent is authorized by group and
 // resource. The kinds of the other plane are not required.
@@ -138,6 +156,9 @@ func requiredListKinds(release *openchoreov1alpha1.RenderedRelease, desired []*u
 	}
 	for _, applied := range release.Status.Resources {
 		required.Insert(schema.GroupKind{Group: applied.Group, Kind: applied.Kind})
+	}
+	for _, applied := range release.Status.AppliedKinds {
+		required.Insert(gvkOf(applied).GroupKind())
 	}
 	for _, obj := range desired {
 		required.Insert(obj.GroupVersionKind().GroupKind())

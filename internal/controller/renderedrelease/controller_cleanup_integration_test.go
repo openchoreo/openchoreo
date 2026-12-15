@@ -300,7 +300,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 				listed := f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
 				_, err := f.pass()
 				Expect(err).To(MatchError(ContainSubstring("failed to apply resource quota")))
-				Expect(recorded(f)).To(ContainElement("ResourceQuota"), "it was recorded before the apply")
+				Expect(recorded(f)).NotTo(ContainElement("ResourceQuota"), "it was recorded before the apply, and forgotten when it failed")
 
 				f.deleteRelease()
 				f.mustPass()
@@ -317,12 +317,11 @@ var _ = Describe("RenderedRelease cleanup", func() {
 				listed := f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
 				_, err := f.pass()
 				Expect(err).To(HaveOccurred())
-				Expect(recorded(f)).To(ContainElement("ResourceQuota"))
+				Expect(recorded(f)).NotTo(ContainElement("ResourceQuota"), "its apply failed, so it was never applied")
 
 				f.render(f.object("a"))
 				f.mustPass()
-				Expect(listed.used).To(BeTrue(), "the pass searched the kind")
-				Expect(recorded(f)).NotTo(ContainElement("ResourceQuota"), "nothing of it was found, so it is forgotten")
+				Expect(listed.used).To(BeFalse(), "nothing applied the kind, and nothing records it")
 				Expect(f.live(f.object("a"))).NotTo(BeNil())
 			})
 
@@ -335,6 +334,52 @@ var _ = Describe("RenderedRelease cleanup", func() {
 				Expect(err).To(MatchError(ContainSubstring("failed to list resources for /v1, Kind=ResourceQuota")),
 					"the apply succeeded, so the agent is expected to list the kind")
 				Expect(fetchRelease(f.name).Status.Resources).To(BeEmpty(), "the pass did not finish")
+			})
+
+			It("keeps the finalizer of a release that applied a kind it may not list, with "+name, func() {
+				f := newReleaseFixture("forbidden-orphan-"+tc.slug, "")
+				f.render(f.object("a"), quota(f))
+				f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
+				_, err := f.pass()
+				Expect(err).To(HaveOccurred(), "the pass applied the quota, then could not list it")
+				Expect(f.live(quota(f))).NotTo(BeNil(), "the quota was applied")
+				Expect(recorded(f)).To(ContainElement("ResourceQuota"))
+
+				f.deleteRelease()
+				_, err = f.pass()
+				if err == nil {
+					_, err = f.pass()
+				}
+				Expect(err).To(MatchError(ContainSubstring("failed to list resources for /v1, Kind=ResourceQuota")),
+					"the quota may not be left behind unseen")
+				Expect(fetchRelease(f.name).Finalizers).NotTo(BeEmpty())
+				Expect(finalized(f)).To(BeFalse())
+
+				f.proxy.reset()
+				f.mustPass()
+				f.mustPass()
+				Expect(finalized(f)).To(BeTrue(), "the finalizer is done once the kind can be listed")
+				Expect(f.live(quota(f))).To(BeNil(), "the quota is cleaned up")
+				Expect(f.live(f.object("a"))).To(BeNil())
+			})
+
+			It("keeps searching a kind it applied but may not list once the type stops rendering it, with "+name, func() {
+				f := newReleaseFixture("forbidden-dropped-"+tc.slug, "")
+				f.render(f.object("a"), quota(f))
+				f.proxy.hook(planeHook{match: quotas(http.MethodGet), every: true, answer: &answer})
+				_, err := f.pass()
+				Expect(err).To(HaveOccurred())
+
+				f.render(f.object("a"))
+				_, err = f.pass()
+				Expect(err).To(MatchError(ContainSubstring("failed to list resources for /v1, Kind=ResourceQuota")))
+				Expect(recorded(f)).To(ContainElement("ResourceQuota"), "the quota may still be there, so it is not forgotten")
+
+				f.proxy.reset()
+				f.mustPass()
+				Expect(f.live(quota(f))).To(BeNil(), "the quota is no longer rendered, so it is deleted")
+				f.mustPass()
+				Expect(recorded(f)).NotTo(ContainElement("ResourceQuota"))
 			})
 
 			It("keeps failing for a kind the release applied, until it can be listed, with "+name, func() {

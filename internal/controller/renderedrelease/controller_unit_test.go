@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -2061,8 +2062,6 @@ func TestListLiveResourcesByGVKsForbidden(t *testing.T) {
 		desired []schema.GroupVersionKind
 		wantErr bool
 	}{
-		{name: "skips a kind that was only recorded before its apply failed", listed: quotaGVK, err: forbidden,
-			appliedKinds: []schema.GroupVersionKind{quotaGVK}},
 		{name: "skips a kind that only spec.resources names", listed: quotaGVK, err: forbidden},
 		{name: "skips a Forbidden that is wrapped", listed: quotaGVK, err: fmt.Errorf("listing: %w", forbidden)},
 		{name: "skips a Forbidden Status from the plane", listed: quotaGVK, err: forbiddenStatus},
@@ -2073,6 +2072,8 @@ func TestListLiveResourcesByGVKsForbidden(t *testing.T) {
 			resources: []schema.GroupVersionKind{quotaGVK}, wantErr: true},
 		{name: "fails for a kind the release applied in another version", listed: widgetV2, err: forbidden,
 			resources: []schema.GroupVersionKind{widgetV1}, wantErr: true},
+		{name: "fails for a kind a pass recorded and applied", listed: quotaGVK, err: forbidden,
+			appliedKinds: []schema.GroupVersionKind{quotaGVK}, wantErr: true},
 		{name: "fails for a kind this pass applied", listed: quotaGVK, err: forbidden, desired: []schema.GroupVersionKind{quotaGVK}, wantErr: true},
 		{name: "fails for a data plane kind the agent lists", listed: configMapGVK, err: forbidden, wantErr: true},
 		{name: "fails for an observability plane kind the agent lists", targetPlane: targetPlaneObservabilityPlane,
@@ -2179,6 +2180,25 @@ func TestListLiveResourcesByGVKsForbiddenWithoutRequiredSet(t *testing.T) {
 	}
 }
 
+// TestForgetUnappliedKinds pins that a failed apply forgets the kinds it recorded and did not
+// apply, and keeps the ones recorded before and the ones it applied.
+func TestForgetUnappliedKinds(t *testing.T) {
+	kind := func(k string) openchoreov1alpha1.AppliedKind {
+		return openchoreov1alpha1.AppliedKind{Version: "v1", Kind: k}
+	}
+	release := &openchoreov1alpha1.RenderedRelease{Status: openchoreov1alpha1.RenderedReleaseStatus{
+		AppliedKinds: []openchoreov1alpha1.AppliedKind{kind("Before"), kind("Applied"), kind("Failed")},
+	}}
+	applied := sets.New(schema.GroupVersionKind{Version: "v1", Kind: "Applied"})
+
+	forgetUnappliedKinds(release, []openchoreov1alpha1.AppliedKind{kind("Before")}, applied)
+
+	want := []openchoreov1alpha1.AppliedKind{kind("Before"), kind("Applied")}
+	if !slices.Equal(release.Status.AppliedKinds, want) {
+		t.Errorf("appliedKinds = %v, want %v", release.Status.AppliedKinds, want)
+	}
+}
+
 // TestRequiredListKinds pins the kinds a Forbidden list always fails for.
 func TestRequiredListKinds(t *testing.T) {
 	quota := schema.GroupKind{Kind: "ResourceQuota"}
@@ -2197,9 +2217,14 @@ func TestRequiredListKinds(t *testing.T) {
 		},
 	}
 
+	specOnly := release.DeepCopy()
+	specOnly.Status.AppliedKinds = nil
+	if requiredListKinds(specOnly, nil, targetPlaneDataPlane).Has(quota) {
+		t.Errorf("a kind only spec.resources names is not required")
+	}
 	data := requiredListKinds(release, nil, targetPlaneDataPlane)
-	if data.Has(quota) {
-		t.Errorf("a kind spec.resources and status.appliedKinds name is required: %v", data.UnsortedList())
+	if !data.Has(quota) {
+		t.Errorf("a kind status.appliedKinds names is required: %v", data.UnsortedList())
 	}
 	if !data.HasAll(deployment, widget) {
 		t.Errorf("want the well-known and the applied kinds required, got %v", data.UnsortedList())
@@ -2209,7 +2234,7 @@ func TestRequiredListKinds(t *testing.T) {
 	}
 
 	withDesired := requiredListKinds(release, []*unstructured.Unstructured{desired}, targetPlaneDataPlane)
-	if !withDesired.Has(widget) || withDesired.Has(quota) {
+	if !withDesired.Has(widget) {
 		t.Errorf("want the desired kinds required, got %v", withDesired.UnsortedList())
 	}
 

@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -1913,7 +1914,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 	Context("with an empty resource list", func() {
 		It("applyResources should be a no-op", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
-			Expect(r.applyResources(ctx, k8sClient, nil)).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, nil))).To(Succeed())
 		})
 
 		It("deleteResources should be a no-op", func() {
@@ -1932,7 +1933,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 		It("should apply the resource with tracking labels", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj)))).To(Succeed())
 
 			existing := &unstructured.Unstructured{}
 			existing.SetGroupVersionKind(configMapGVK)
@@ -1943,9 +1944,9 @@ var _ = Describe("applyResources and deleteResources", func() {
 		It("should be idempotent when applied twice", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj)))).To(Succeed())
 			obj2 := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj2))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj2)))).To(Succeed())
 		})
 	})
 
@@ -1957,7 +1958,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 		BeforeEach(func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj)))).To(Succeed())
 		})
 
 		AfterEach(func() { deleteCM(cmName) })
@@ -2107,3 +2108,6 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		})
 	})
 })
+
+// appliedErr returns the error of an applyResources call, for the specs that only check it.
+func appliedErr(_ sets.Set[schema.GroupVersionKind], err error) error { return err }
