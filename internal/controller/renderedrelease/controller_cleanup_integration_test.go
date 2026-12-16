@@ -267,20 +267,33 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		recorded openchoreov1alpha1.AppliedKind
 	}
 
-	const widgetHold = "example.com/hold"
+	const (
+		widgetHold   = "example.com/hold"
+		phaseTimeout = 30 * time.Second
+		pollInterval = 200 * time.Millisecond
+	)
+
+	// Eventually polls synchronously, so each phase must also bound its API calls.
+	pollTransition := func(check func(context.Context) error) {
+		GinkgoHelper()
+		pollCtx, cancel := context.WithTimeout(ctx, phaseTimeout)
+		defer cancel()
+		Eventually(check).WithContext(pollCtx).WithTimeout(phaseTimeout).WithPolling(pollInterval).Should(Succeed())
+	}
+
 	removeWidgetHold := func(widget *unstructured.Unstructured) {
 		GinkgoHelper()
-		Eventually(func() error {
+		pollTransition(func(pollCtx context.Context) error {
 			current := &unstructured.Unstructured{}
 			current.SetGroupVersionKind(widget.GroupVersionKind())
-			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(widget), current); err != nil {
+			if err := k8sClient.Get(pollCtx, client.ObjectKeyFromObject(widget), current); err != nil {
 				return client.IgnoreNotFound(err)
 			}
 			if current.GetUID() != widget.GetUID() || !controllerutil.RemoveFinalizer(current, widgetHold) {
 				return nil
 			}
-			return client.IgnoreNotFound(k8sClient.Update(ctx, current))
-		}).WithTimeout(30 * time.Second).WithPolling(200 * time.Millisecond).Should(Succeed())
+			return client.IgnoreNotFound(k8sClient.Update(pollCtx, current))
+		})
 	}
 
 	prepareTransition := func(name, group string, hold bool) versionTransition {
@@ -327,13 +340,15 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		By("installing an independent CRD with v1 and v2")
 		Expect(k8sClient.Create(ctx, crd)).To(Succeed())
 		DeferCleanup(func() {
-			err := k8sClient.Delete(ctx, crd)
+			cleanupCtx, cancel := context.WithTimeout(ctx, phaseTimeout)
+			defer cancel()
+			err := k8sClient.Delete(cleanupCtx, crd)
 			Expect(client.IgnoreNotFound(err)).To(Succeed())
 		})
 
-		Eventually(func() error {
+		pollTransition(func(pollCtx context.Context) error {
 			current := &apiextensionsv1.CustomResourceDefinition{}
-			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(crd), current); err != nil {
+			if err := k8sClient.Get(pollCtx, client.ObjectKeyFromObject(crd), current); err != nil {
 				return err
 			}
 			for _, condition := range current.Status.Conditions {
@@ -342,13 +357,13 @@ var _ = Describe("RenderedRelease cleanup", func() {
 				}
 			}
 			return fmt.Errorf("CRD %s is not Established yet", crdName)
-		}).WithTimeout(30 * time.Second).WithPolling(200 * time.Millisecond).Should(Succeed())
+		})
 
 		By("confirming both API versions are served and initializing their storage")
 		apiClient, err := rest.HTTPClientFor(cfg)
 		Expect(err).NotTo(HaveOccurred())
-		apiGet := func(path string) (int, string, error) {
-			requestCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		apiGet := func(pollCtx context.Context, path string) (int, string, error) {
+			requestCtx, cancel := context.WithTimeout(pollCtx, 5*time.Second)
 			defer cancel()
 			request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, strings.TrimRight(cfg.Host, "/")+path, nil)
 			if err != nil {
@@ -364,8 +379,8 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		}
 		for _, version := range []string{"v1", "v2"} {
 			path := fmt.Sprintf("/apis/%s/%s", group, version)
-			Eventually(func() error {
-				status, body, err := apiGet(path)
+			pollTransition(func(pollCtx context.Context) error {
+				status, body, err := apiGet(pollCtx, path)
 				if err != nil {
 					return err
 				}
@@ -378,11 +393,11 @@ var _ = Describe("RenderedRelease cleanup", func() {
 
 				list := &unstructured.UnstructuredList{}
 				list.SetGroupVersionKind(schema.GroupVersionKind{Group: group, Version: version, Kind: kind + "List"})
-				if err := k8sClient.List(ctx, list); err != nil {
+				if err := k8sClient.List(pollCtx, list); err != nil {
 					return fmt.Errorf("initialize %s storage: %w", version, err)
 				}
 				return nil
-			}).WithTimeout(30 * time.Second).WithPolling(200 * time.Millisecond).Should(Succeed())
+			})
 		}
 
 		By("applying the v1 resource through the RenderedRelease fixture")
@@ -424,9 +439,9 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		Expect(k8sClient.Update(ctx, currentCRD)).To(Succeed())
 
 		By("confirming discovery no longer advertises v1 and still serves v2")
-		Eventually(func() error {
+		pollTransition(func(pollCtx context.Context) error {
 			groupPath := fmt.Sprintf("/apis/%s", group)
-			status, body, err := apiGet(groupPath)
+			status, body, err := apiGet(pollCtx, groupPath)
 			if err != nil {
 				return err
 			}
@@ -452,7 +467,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 			}
 
 			v1Path := fmt.Sprintf("/apis/%s/v1", group)
-			status, body, err = apiGet(v1Path)
+			status, body, err = apiGet(pollCtx, v1Path)
 			if err != nil {
 				return err
 			}
@@ -461,7 +476,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 			}
 
 			v2Path := fmt.Sprintf("/apis/%s/v2", group)
-			status, body, err = apiGet(v2Path)
+			status, body, err = apiGet(pollCtx, v2Path)
 			if err != nil {
 				return err
 			}
@@ -484,11 +499,11 @@ var _ = Describe("RenderedRelease cleanup", func() {
 				}
 			}
 			return fmt.Errorf("v2 discovery does not advertise namespaced %s resource %q", kind, plural)
-		}).WithTimeout(30 * time.Second).WithPolling(200 * time.Millisecond).Should(Succeed())
+		})
 
 		unservedPath := fmt.Sprintf("/apis/%s/v1/namespaces/%s/%s/%s", group, f.own, plural, resourceName)
-		Eventually(func() error {
-			status, body, err := apiGet(unservedPath)
+		pollTransition(func(pollCtx context.Context) error {
+			status, body, err := apiGet(pollCtx, unservedPath)
 			if err != nil {
 				return err
 			}
@@ -496,7 +511,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 				return nil
 			}
 			return fmt.Errorf("API server still responds HTTP %d for unserved v1 resource endpoint %s: %s", status, unservedPath, body)
-		}).WithTimeout(30 * time.Second).WithPolling(200 * time.Millisecond).Should(Succeed())
+		})
 
 		By("confirming v2 still serves the same resource UID")
 		widgetV2 := &unstructured.Unstructured{}
@@ -507,12 +522,14 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		return versionTransition{releaseFixture: f, crd: crd, widget: widgetV2, recorded: recorded}
 	}
 
-	finishTransition := func(f versionTransition) {
+	waitForFinalization := func(f versionTransition) {
 		GinkgoHelper()
+		pollCtx, cancel := context.WithTimeout(ctx, phaseTimeout)
+		defer cancel()
 		var finalizationErr error
 		releaseIsGone := func() bool {
 			release := &openchoreov1alpha1.RenderedRelease{}
-			err := k8sClient.Get(ctx, f.key(), release)
+			err := k8sClient.Get(pollCtx, f.key(), release)
 			if apierrors.IsNotFound(err) {
 				return true
 			}
@@ -525,12 +542,16 @@ var _ = Describe("RenderedRelease cleanup", func() {
 			if releaseIsGone() {
 				return true
 			}
-			_, finalizationErr = f.pass()
+			_, finalizationErr = f.passWithContexts(pollCtx, pollCtx)
 			return releaseIsGone()
-		}).WithTimeout(30*time.Second).WithPolling(200*time.Millisecond).Should(BeTrue(), func() string {
+		}).WithContext(pollCtx).WithTimeout(phaseTimeout).WithPolling(pollInterval).Should(BeTrue(), func() string {
 			return fmt.Sprintf("RenderedRelease was not finalized; last pass returned: %v", finalizationErr)
 		})
+	}
 
+	finishTransition := func(f versionTransition) {
+		GinkgoHelper()
+		waitForFinalization(f)
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(f.crd), &apiextensionsv1.CustomResourceDefinition{})).To(Succeed(),
 			"the independent CRD must remain installed through the cleanup assertion")
 		remainingV2 := &unstructured.Unstructured{}
@@ -545,6 +566,42 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		f := prepareTransition("cleanup-unserved-version", "renderedrelease-cleanup-regression.openchoreo.dev", false)
 		By("finalizing the release while leaving the independent CRD installed")
 		f.deleteRelease()
+
+		By("rejecting an ambiguous 404 on the first mapped Widget deletion")
+		path := fmt.Sprintf("/apis/%s/v2/namespaces/%s/%s/%s",
+			f.crd.Spec.Group, f.widget.GetNamespace(), f.crd.Spec.Names.Plural, f.widget.GetName())
+		const injectedBody = "injected gateway route not found"
+		f.proxy.hook(planeHook{
+			match:  func(r *planeRequest) bool { return r.method == http.MethodDelete && r.path == path },
+			answer: &planeAnswer{status: http.StatusNotFound, contentType: "text/plain", body: injectedBody},
+		})
+		defer f.proxy.reset()
+
+		func() {
+			attemptCtx, cancel := context.WithTimeout(ctx, phaseTimeout)
+			defer cancel()
+			_, err := f.passWithContexts(attemptCtx, attemptCtx)
+			deletes := f.deletes()
+			Expect(deletes).To(HaveLen(1))
+			Expect(deletes[0].path).To(Equal(path))
+			Expect(deletes[0].status).To(Equal(http.StatusNotFound))
+			Expect(string(deletes[0].answer)).To(Equal(injectedBody))
+			Expect(err).To(MatchError(ContainSubstring("ambiguous HTTP 404")))
+
+			pending := &openchoreov1alpha1.RenderedRelease{}
+			Expect(k8sClient.Get(attemptCtx, f.key(), pending)).To(Succeed())
+			Expect(pending.Finalizers).To(ContainElement(DataPlaneCleanupFinalizer))
+			finalizing := findCondition(pending, string(ConditionFinalizing))
+			Expect(finalizing).NotTo(BeNil())
+			Expect(finalizing.Reason).To(Equal(string(ReasonCleanupFailed)))
+			live := &unstructured.Unstructured{}
+			live.SetGroupVersionKind(f.widget.GroupVersionKind())
+			Expect(k8sClient.Get(attemptCtx, client.ObjectKeyFromObject(f.widget), live)).To(Succeed())
+			Expect(live.GetUID()).To(Equal(f.widget.GetUID()))
+			Expect(live.GetDeletionTimestamp()).To(BeNil())
+		}()
+
+		By("retrying the deletion against the API server")
 		finishTransition(f)
 	})
 
@@ -555,6 +612,9 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		f.render()
 		f.mustPass()
 		Expect(f.deletes()).To(HaveLen(1))
+		widgetPath := fmt.Sprintf("/apis/%s/v2/namespaces/%s/%s/%s",
+			f.crd.Spec.Group, f.widget.GetNamespace(), f.crd.Spec.Names.Plural, f.widget.GetName())
+		Expect(f.deletes()[0].path).To(Equal(widgetPath))
 		held := f.live(f.widget)
 		Expect(held).NotTo(BeNil())
 		Expect(held.GetUID()).To(Equal(f.widget.GetUID()))
@@ -586,6 +646,43 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		Expect(result.RequeueAfter).To(BeNumerically(">", 0))
 		Expect(afterCleanup.Status.Resources).To(BeEmpty())
 		Expect(afterCleanup.Status.AppliedKinds).To(ContainElement(f.recorded))
+		Expect(pending.Status.Resources).To(BeEmpty())
+		Expect(pending.Status.AppliedKinds).To(ContainElement(f.recorded))
+
+		By("retrying finalization while the Widget is still terminating")
+		countWidgetDeletes := func() int {
+			count := 0
+			for _, request := range f.proxy.requests() {
+				if request.method == http.MethodDelete && request.path == widgetPath {
+					count++
+				}
+			}
+			return count
+		}
+		deletesBefore := countWidgetDeletes()
+		Expect(deletesBefore).To(Equal(1), "only ordinary cleanup should have sent DELETE %s", widgetPath)
+		func() {
+			attemptCtx, cancel := context.WithTimeout(ctx, phaseTimeout)
+			defer cancel()
+			retry, err := f.passWithContexts(attemptCtx, attemptCtx)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(retry.RequeueAfter).To(Equal(finalizeRetryInterval))
+			Expect(countWidgetDeletes()).To(Equal(deletesBefore), "finalization repeated DELETE %s", widgetPath)
+
+			stillPending := &openchoreov1alpha1.RenderedRelease{}
+			Expect(k8sClient.Get(attemptCtx, f.key(), stillPending)).To(Succeed())
+			Expect(stillPending.DeletionTimestamp).NotTo(BeNil())
+			Expect(stillPending.Finalizers).To(ContainElement(DataPlaneCleanupFinalizer))
+			Expect(stillPending.Status.Resources).To(BeEmpty())
+			Expect(stillPending.Status.AppliedKinds).To(ContainElement(f.recorded))
+
+			stillHeld := &unstructured.Unstructured{}
+			stillHeld.SetGroupVersionKind(f.widget.GroupVersionKind())
+			Expect(k8sClient.Get(attemptCtx, client.ObjectKeyFromObject(f.widget), stillHeld)).To(Succeed())
+			Expect(stillHeld.GetUID()).To(Equal(f.widget.GetUID()))
+			Expect(stillHeld.GetDeletionTimestamp()).NotTo(BeNil())
+			Expect(stillHeld.GetFinalizers()).To(ContainElement(widgetHold))
+		}()
 
 		By("releasing the Widget hold and waiting for cleanup to finish")
 		removeWidgetHold(f.widget)

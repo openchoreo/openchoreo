@@ -6,6 +6,7 @@ package renderedrelease
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -2049,6 +2050,60 @@ func TestListLiveResourcesByGVKsDiscovery404DoesNotReturnEmptyCleanup(t *testing
 	}
 	if !strings.Contains(err.Error(), "ambiguous API group discovery 404") {
 		t.Fatalf("error = %v, want ambiguous discovery 404", err)
+	}
+}
+
+type mappedListFailureClient struct {
+	client.Client
+	mapping   kubernetesClient.APIResourceMapping
+	mappedErr error
+
+	originalList, requested, mappedList schema.GroupVersionKind
+	receivedMapping                     kubernetesClient.APIResourceMapping
+}
+
+func (c *mappedListFailureClient) List(_ context.Context, list client.ObjectList, _ ...client.ListOption) error {
+	c.originalList = list.GetObjectKind().GroupVersionKind()
+	return apierrors.NewNotFound(c.mapping.GVR.GroupResource(), "")
+}
+
+func (c *mappedListFailureClient) FindAlternativeResource(_ context.Context, gvk schema.GroupVersionKind) (kubernetesClient.APIResourceMapping, bool, error) {
+	c.requested = gvk
+	return c.mapping, true, nil
+}
+
+func (c *mappedListFailureClient) ListWithResourceMapping(_ context.Context, list client.ObjectList,
+	mapping kubernetesClient.APIResourceMapping, _ ...client.ListOption) error {
+	c.mappedList = list.GetObjectKind().GroupVersionKind()
+	c.receivedMapping = mapping
+	return c.mappedErr
+}
+
+func TestListLiveResourcesByGVKsMappedListFailureDoesNotReturnEmptyCleanup(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"}}
+	v1 := schema.GroupVersion{Group: "widgets.example.com", Version: "v1"}
+	v2 := schema.GroupVersion{Group: v1.Group, Version: "v2"}
+	mapping := kubernetesClient.APIResourceMapping{
+		GVK: v2.WithKind("Widget"), GVR: v2.WithResource("widgets"), Namespaced: true,
+	}
+	mappedErr := apierrors.NewNotFound(mapping.GVR.GroupResource(), "v2 collection")
+	plane := &mappedListFailureClient{Client: fake.NewClientBuilder().Build(), mapping: mapping, mappedErr: mappedErr}
+
+	r := &Reconciler{}
+	live, mappings, err := r.listLiveResourcesByGVKs(ctx, plane, release, []schema.GroupVersionKind{v1.WithKind("Widget")})
+	if plane.originalList != v1.WithKind("WidgetList") || plane.requested != v1.WithKind("Widget") {
+		t.Fatalf("initial list = %v, discovery = %v, want v1 WidgetList and Widget", plane.originalList, plane.requested)
+	}
+	if plane.mappedList != v2.WithKind("WidgetList") || plane.receivedMapping != mapping {
+		t.Fatalf("mapped list = %v with %+v, want v2 WidgetList with %+v", plane.mappedList, plane.receivedMapping, mapping)
+	}
+	if !errors.Is(err, mappedErr) || !apierrors.IsNotFound(err) {
+		t.Fatalf("error = %v, want the mapped LIST NotFound", err)
+	}
+	if live != nil || mappings != nil {
+		t.Fatalf("live resources = %v, mappings = %v, want both nil on mapped LIST failure", live, mappings)
 	}
 }
 

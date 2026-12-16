@@ -69,14 +69,22 @@ func (f *releaseFixture) pass() (reconcile.Result, error) {
 // passIn is a pass that ends early when its context is canceled.
 func (f *releaseFixture) passIn(passCtx context.Context) (reconcile.Result, error) {
 	GinkgoHelper()
-	claims := fetchRelease(f.name).Spec.ObservedResources
+	// Crash tests cancel reconciliation but still need to inspect the resulting writes.
+	return f.passWithContexts(passCtx, ctx)
+}
+
+func (f *releaseFixture) passWithContexts(passCtx, readCtx context.Context) (reconcile.Result, error) {
+	GinkgoHelper()
+	before := &openchoreov1alpha1.RenderedRelease{}
+	Expect(k8sClient.Get(readCtx, f.key(), before)).To(Succeed())
+	claims := before.Spec.ObservedResources
 	seen := len(f.proxy.requests())
 	result, err := f.r.Reconcile(passCtx, reconcile.Request{NamespacedName: f.key()})
 	f.sent = f.proxy.requests()[seen:]
 	Expect(deleteViolations(f.sent, claims...)).To(BeEmpty())
 	Expect(giveBackViolations(f.sent)).To(BeEmpty())
 	release := &openchoreov1alpha1.RenderedRelease{}
-	if getErr := k8sClient.Get(ctx, f.key(), release); getErr == nil {
+	if getErr := k8sClient.Get(readCtx, f.key(), release); getErr == nil {
 		Expect(applyViolations(release, refusedBy(release, err), f.sent)).To(BeEmpty())
 	} else {
 		Expect(client.IgnoreNotFound(getErr)).To(Succeed())

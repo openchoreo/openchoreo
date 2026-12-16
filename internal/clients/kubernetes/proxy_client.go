@@ -17,6 +17,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -272,37 +273,13 @@ func (pc *ProxyClient) findNamedResourceMapping(ctx context.Context, requested s
 		return APIResourceMapping{}, false, err
 	}
 
-	var preferred *APIResourceMapping
-	var recorded *APIResourceMapping
-	var firstMatch *APIResourceMapping
 	for _, version := range orderedVersions {
 		mapping, found, err := pc.discoverNamedResourceInVersion(ctx, requested, version)
-		if err != nil {
-			return APIResourceMapping{}, false, err
-		}
-		if !found {
-			continue
-		}
-		if version == requested.Version && recorded == nil {
-			recorded = &mapping
-		}
-		if apiGroup.PreferredVersion.GroupVersion == requested.Group+"/"+version && preferred == nil {
-			preferred = &mapping
-		}
-		if firstMatch == nil {
-			firstMatch = &mapping
+		if err != nil || found {
+			return mapping, found, err
 		}
 	}
-	if recorded != nil {
-		return *recorded, true, nil
-	}
-	if preferred != nil {
-		return *preferred, true, nil
-	}
-	if firstMatch == nil {
-		return APIResourceMapping{}, false, nil
-	}
-	return *firstMatch, true, nil
+	return APIResourceMapping{}, false, nil
 }
 
 func orderedNamedVersions(apiGroup metav1.APIGroup, requested schema.GroupVersionKind) ([]string, error) {
@@ -344,12 +321,15 @@ func orderedNamedVersions(apiGroup metav1.APIGroup, requested schema.GroupVersio
 		preferredVersion = preferredParsed.Version
 	}
 	ordered := make([]string, 0, len(versions))
-	if preferredVersion != "" && slices.Contains(versions, preferredVersion) {
+	if slices.Contains(versions, requested.Version) {
+		ordered = append(ordered, requested.Version)
+	}
+	if preferredVersion != "" && preferredVersion != requested.Version {
 		ordered = append(ordered, preferredVersion)
 	}
 	alternatives := make([]string, 0, len(versions))
 	for _, version := range versions {
-		if version != preferredVersion {
+		if version != requested.Version && version != preferredVersion {
 			alternatives = append(alternatives, version)
 		}
 	}
@@ -411,7 +391,12 @@ func (pc *ProxyClient) discoverNamedResourceInVersion(ctx context.Context, reque
 	return APIResourceMapping{}, false, nil
 }
 
+const discoveryRequestTimeout = 30 * time.Second
+
 func (pc *ProxyClient) getDiscoveryDocument(ctx context.Context, path string) (int, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, discoveryRequestTimeout)
+	defer cancel()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pc.buildProxyURL(path), nil)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed to create discovery request: %w", err)
