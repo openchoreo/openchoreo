@@ -273,11 +273,18 @@ func (pc *ProxyClient) findNamedResourceMapping(ctx context.Context, requested s
 		return APIResourceMapping{}, false, err
 	}
 
+	var staleVersions []string
 	for _, version := range orderedVersions {
-		mapping, found, err := pc.discoverNamedResourceInVersion(ctx, requested, version)
+		mapping, found, stale, err := pc.discoverNamedResourceInVersion(ctx, requested, version)
 		if err != nil || found {
 			return mapping, found, err
 		}
+		if stale {
+			staleVersions = append(staleVersions, version)
+		}
+	}
+	if len(staleVersions) > 0 {
+		return APIResourceMapping{}, false, fmt.Errorf("advertised API version %s/%s became unavailable during discovery; retry", requested.Group, strings.Join(staleVersions, ", "))
 	}
 	return APIResourceMapping{}, false, nil
 }
@@ -337,39 +344,39 @@ func orderedNamedVersions(apiGroup metav1.APIGroup, requested schema.GroupVersio
 	return append(ordered, alternatives...), nil
 }
 
-func (pc *ProxyClient) discoverNamedResourceInVersion(ctx context.Context, requested schema.GroupVersionKind, version string) (APIResourceMapping, bool, error) {
+func (pc *ProxyClient) discoverNamedResourceInVersion(ctx context.Context, requested schema.GroupVersionKind, version string) (APIResourceMapping, bool, bool, error) {
 	gvk := requested
 	gvk.Version = version
 	if err := validatePathSegments(gvk, "", "", ""); err != nil {
-		return APIResourceMapping{}, false, err
+		return APIResourceMapping{}, false, false, err
 	}
 	path := fmt.Sprintf("/apis/%s/%s", requested.Group, version)
 	statusCode, body, err := pc.getDiscoveryDocument(ctx, path)
 	if err != nil {
-		return APIResourceMapping{}, false, err
+		return APIResourceMapping{}, false, false, err
 	}
 	if statusCode == http.StatusNotFound {
 		if isKubernetesNotFoundStatus(body) {
-			return APIResourceMapping{}, false, nil
+			return APIResourceMapping{}, false, true, nil
 		}
 		definitelyAbsent, ambiguous := classifyDiscoveryNotFound(body)
 		if definitelyAbsent {
-			return APIResourceMapping{}, false, nil
+			return APIResourceMapping{}, false, true, nil
 		}
 		if ambiguous != "" {
-			return APIResourceMapping{}, false, fmt.Errorf("ambiguous API version discovery 404 for %q: %s", path, ambiguous)
+			return APIResourceMapping{}, false, false, fmt.Errorf("ambiguous API version discovery 404 for %q: %s", path, ambiguous)
 		}
 	}
 	if statusCode != http.StatusOK {
-		return APIResourceMapping{}, false, fmt.Errorf("API version discovery for %q returned HTTP %d: %s", path, statusCode, body)
+		return APIResourceMapping{}, false, false, fmt.Errorf("API version discovery for %q returned HTTP %d: %s", path, statusCode, body)
 	}
 
 	var resources metav1.APIResourceList
 	if err := json.Unmarshal(body, &resources); err != nil {
-		return APIResourceMapping{}, false, fmt.Errorf("failed to decode API resource discovery for %q: %w", path, err)
+		return APIResourceMapping{}, false, false, fmt.Errorf("failed to decode API resource discovery for %q: %w", path, err)
 	}
 	if resources.GroupVersion != requested.Group+"/"+version {
-		return APIResourceMapping{}, false, fmt.Errorf("API resource discovery for %q returned groupVersion %q", path, resources.GroupVersion)
+		return APIResourceMapping{}, false, false, fmt.Errorf("API resource discovery for %q returned groupVersion %q", path, resources.GroupVersion)
 	}
 	for _, resource := range resources.APIResources {
 		if resource.Kind != requested.Kind || strings.Contains(resource.Name, "/") {
@@ -381,14 +388,14 @@ func (pc *ProxyClient) discoverNamedResourceInVersion(ctx context.Context, reque
 			Namespaced: resource.Namespaced,
 		}
 		if err := mapping.validate(); err != nil {
-			return APIResourceMapping{}, false, err
+			return APIResourceMapping{}, false, false, err
 		}
 		if err := validatePathSegments(mapping.GVK, mapping.GVR.Resource, "", ""); err != nil {
-			return APIResourceMapping{}, false, err
+			return APIResourceMapping{}, false, false, err
 		}
-		return mapping, true, nil
+		return mapping, true, false, nil
 	}
-	return APIResourceMapping{}, false, nil
+	return APIResourceMapping{}, false, false, nil
 }
 
 const discoveryRequestTimeout = 30 * time.Second

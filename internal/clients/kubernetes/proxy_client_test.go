@@ -1324,29 +1324,81 @@ func TestProxyClientAlternativeResourceDiscoveryFallsBackAcrossVersions(t *testi
 		return probe{groupPath + "/" + version, http.StatusOK, fmt.Sprintf(`{"groupVersion":"people.example.com/%s",
 			"resources":[{"name":"teams","kind":"Team"},{"name":"people/status","kind":"Person"}]}`, version)}
 	}
-	people := probe{groupPath + "/v10", http.StatusOK, `{"groupVersion":"people.example.com/v10",
-		"resources":[{"name":"people","kind":"Person","namespaced":true}]}`}
+	people := func(version string) probe {
+		return probe{groupPath + "/" + version, http.StatusOK, fmt.Sprintf(`{"groupVersion":"people.example.com/%s",
+			"resources":[{"name":"people","kind":"Person","namespaced":true}]}`, version)}
+	}
 	notFound := probe{groupPath + "/v3", http.StatusNotFound,
 		`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`}
 	absent := probe{groupPath + "/v3", http.StatusNotFound, "404 page not found\n"}
+	absentV10 := probe{groupPath + "/v10", http.StatusNotFound, "404 page not found\n"}
 	ambiguous := probe{groupPath + "/v3", http.StatusNotFound, "gateway route missing"}
+	authoritativeAbsenceGroup := probe{groupPath, http.StatusOK, `{
+		"name":"people.example.com",
+		"preferredVersion":{"groupVersion":"people.example.com/v3","version":"v3"},
+		"versions":[{"groupVersion":"people.example.com/v3","version":"v3"}]
+	}`}
 
+	type attempt struct {
+		probes      []probe
+		wantVersion string
+		wantErr     string
+	}
+	const staleV3 = "advertised API version people.example.com/v3 became unavailable"
 	tests := []struct {
 		name      string
 		requested string
-		probes    []probe
-		wantFound bool
-		wantErr   bool
+		attempts  []attempt
 	}{
-		{"requested and preferred versions lack the kind", "v2", []probe{noPerson("v2"), noPerson("v3"), people}, true, false},
-		{"preferred version returns Kubernetes NotFound", "v1", []probe{notFound, people}, true, false},
-		{"preferred version is absent", "v1", []probe{absent, people}, true, false},
-		{"ambiguous version 404 stops discovery", "v1", []probe{ambiguous}, false, true},
-		{"no version serves the kind", "v1", []probe{noPerson("v3"), noPerson("v10"), noPerson("v2")}, false, false},
+		{
+			"requested and preferred versions lack the kind", "v2",
+			[]attempt{{probes: []probe{group, noPerson("v2"), noPerson("v3"), people("v10")}, wantVersion: "v10"}},
+		},
+		{
+			"preferred version returns Kubernetes NotFound", "v1",
+			[]attempt{{probes: []probe{group, notFound, people("v10")}, wantVersion: "v10"}},
+		},
+		{
+			"preferred version is absent", "v1",
+			[]attempt{{probes: []probe{group, absent, people("v10")}, wantVersion: "v10"}},
+		},
+		{
+			"ambiguous version 404 stops discovery", "v1",
+			[]attempt{{probes: []probe{group, ambiguous}, wantErr: "ambiguous API version discovery 404"}},
+		},
+		{
+			"no version serves the kind", "v1",
+			[]attempt{{probes: []probe{group, noPerson("v3"), noPerson("v10"), noPerson("v2")}}},
+		},
+		{
+			"preferred version NotFound with a usable fallback", "v1",
+			[]attempt{{probes: []probe{group, notFound, noPerson("v10"), people("v2")}, wantVersion: "v2"}},
+		},
+		{
+			"advertised version NotFound without a usable mapping needs a retry", "v1",
+			[]attempt{{probes: []probe{group, notFound, noPerson("v10"), noPerson("v2")}, wantErr: staleV3}},
+		},
+		{
+			"advertised version plain-text absence without a usable mapping needs a retry", "v1",
+			[]attempt{{
+				probes:  []probe{group, noPerson("v3"), absentV10, noPerson("v2")},
+				wantErr: "advertised API version people.example.com/v10 became unavailable",
+			}},
+		},
+		{
+			"authoritative discovery establishes genuine absence on a later pass", "v1",
+			[]attempt{
+				{probes: []probe{group, notFound, noPerson("v10"), noPerson("v2")}, wantErr: staleV3},
+				{probes: []probe{authoritativeAbsenceGroup, noPerson("v3")}},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			probes := append([]probe{group}, tt.probes...)
+			var probes []probe
+			for _, a := range tt.attempts {
+				probes = append(probes, a.probes...)
+			}
 			var calls atomic.Int32
 			pc := newTestProxyClient(t, nil)
 			pc.httpClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -1361,22 +1413,27 @@ func TestProxyClientAlternativeResourceDiscoveryFallsBackAcrossVersions(t *testi
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			requested := schema.GroupVersionKind{Group: "people.example.com", Version: tt.requested, Kind: "Person"}
-			mapping, found, err := pc.FindAlternativeResource(ctx, requested)
-			assert.Equal(t, len(probes), int(calls.Load()))
-			if tt.wantErr {
-				require.ErrorContains(t, err, "ambiguous API version discovery 404")
-			} else {
-				require.NoError(t, err)
-			}
-			assert.Equal(t, tt.wantFound, found)
-			if tt.wantFound {
-				assert.Equal(t, APIResourceMapping{
-					GVK:        schema.GroupVersionKind{Group: requested.Group, Version: "v10", Kind: requested.Kind},
-					GVR:        schema.GroupVersionResource{Group: requested.Group, Version: "v10", Resource: "people"},
-					Namespaced: true,
-				}, mapping)
-			} else {
-				assert.Zero(t, mapping)
+			wantCalls := 0
+			for _, a := range tt.attempts {
+				mapping, found, err := pc.FindAlternativeResource(ctx, requested)
+				wantCalls += len(a.probes)
+				assert.Equal(t, wantCalls, int(calls.Load()))
+				if a.wantErr != "" {
+					require.ErrorContains(t, err, a.wantErr)
+				} else {
+					require.NoError(t, err)
+				}
+				wantFound := a.wantVersion != ""
+				assert.Equal(t, wantFound, found)
+				if wantFound {
+					assert.Equal(t, APIResourceMapping{
+						GVK:        schema.GroupVersionKind{Group: requested.Group, Version: a.wantVersion, Kind: requested.Kind},
+						GVR:        schema.GroupVersionResource{Group: requested.Group, Version: a.wantVersion, Resource: "people"},
+						Namespaced: true,
+					}, mapping)
+				} else {
+					assert.Zero(t, mapping)
+				}
 			}
 		})
 	}
