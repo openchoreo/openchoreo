@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -22,8 +22,8 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // deleteViolations returns the deletes among the requests that break a rule every delete
@@ -31,7 +31,7 @@ import (
 // that is neither claimed nor labeled as claimed. Which release applied it is left to the
 // cleanup specs. testReconcilerWithDPClient checks it for every spec, without knowing the
 // claims.
-func deleteViolations(requests []*planeRequest, claims ...openchoreov1alpha1.ObservedResource) []string {
+func deleteViolations(requests []*planeRequest, claims ...openritiv1alpha1.ObservedResource) []string {
 	listed := sets.New[types.UID]()
 	var violations []string
 	for _, r := range requests {
@@ -73,7 +73,7 @@ func deleteViolations(requests []*planeRequest, claims ...openchoreov1alpha1.Obs
 // refusedBy reports whether a pass refused: it ended without an error, and the release says
 // ApplyRefused for its generation. A pass that fails after its writes and before the status
 // leaves the condition of an earlier refusal behind.
-func refusedBy(release *openchoreov1alpha1.RenderedRelease, passErr error) bool {
+func refusedBy(release *openritiv1alpha1.RenderedRelease, passErr error) bool {
 	cond := findCondition(release, ConditionResourcesApplied)
 	return passErr == nil && cond != nil && cond.Reason == ReasonApplyRefused && cond.ObservedGeneration == release.Generation
 }
@@ -84,7 +84,7 @@ func refusedBy(release *openchoreov1alpha1.RenderedRelease, passErr error) bool 
 // it, or if it is claimed and a dry run was accepted. Nothing new is created after the first
 // object was taken over. Only server-side applies are checked against what the pass read;
 // giveBackViolations checks the other writes to an object.
-func applyViolations(release *openchoreov1alpha1.RenderedRelease, refused bool, requests []*planeRequest) []string {
+func applyViolations(release *openritiv1alpha1.RenderedRelease, refused bool, requests []*planeRequest) []string {
 	read, dryRun := sets.New[string](), sets.New[string]()
 	tookOver, rejected := false, false
 	var violations []string
@@ -207,29 +207,29 @@ func withoutMarks(obj *unstructured.Unstructured) map[string]any {
 }
 
 var markLabels = sets.New(
-	"openchoreo.dev/managed-by",
-	"openchoreo.dev/rendered-release-resource-id",
-	"openchoreo.dev/rendered-release-uid",
-	"openchoreo.dev/rendered-release-name",
-	"openchoreo.dev/rendered-release-namespace",
-	"openchoreo.dev/claimed",
+	"openriti.dev/managed-by",
+	"openriti.dev/rendered-release-resource-id",
+	"openriti.dev/rendered-release-uid",
+	"openriti.dev/rendered-release-name",
+	"openriti.dev/rendered-release-namespace",
+	"openriti.dev/claimed",
 )
 
 // hasMarksOf reports whether a release applied the object, by its labels and its entry.
-func hasMarksOf(obj *unstructured.Unstructured, release *openchoreov1alpha1.RenderedRelease) bool {
+func hasMarksOf(obj *unstructured.Unstructured, release *openritiv1alpha1.RenderedRelease) bool {
 	return obj.GetLabels()[labels.LabelKeyRenderedReleaseName] == release.Name &&
 		obj.GetLabels()[labels.LabelKeyRenderedReleaseNamespace] == release.Namespace && hasApplyEntry(obj)
 }
 
 // isAnotherReleases reports whether another release applied the object: it has the apply
 // entry, and both name labels name a release that is not this one.
-func isAnotherReleases(obj *unstructured.Unstructured, release *openchoreov1alpha1.RenderedRelease) bool {
+func isAnotherReleases(obj *unstructured.Unstructured, release *openritiv1alpha1.RenderedRelease) bool {
 	name, namespace := obj.GetLabels()[labels.LabelKeyRenderedReleaseName], obj.GetLabels()[labels.LabelKeyRenderedReleaseNamespace]
 	return hasApplyEntry(obj) && name != "" && namespace != "" && (name != release.Name || namespace != release.Namespace)
 }
 
 // claimOf returns the claim on an object, whatever its API version, and nil without one.
-func claimOf(obj *unstructured.Unstructured, claims []openchoreov1alpha1.ObservedResource) *openchoreov1alpha1.ObservedResource {
+func claimOf(obj *unstructured.Unstructured, claims []openritiv1alpha1.ObservedResource) *openritiv1alpha1.ObservedResource {
 	gvk := obj.GroupVersionKind()
 	for i, claim := range claims {
 		gv, err := schema.ParseGroupVersion(claim.APIVersion)
@@ -320,8 +320,8 @@ var _ = Describe("the rules for deletes", func() {
 		Expect(plane.Patch(ctx, claimed, client.Apply, client.FieldOwner("kubectl"))).To(Succeed())
 		list()
 		Expect(plane.Delete(ctx, obj, client.Preconditions{UID: ptr.To(obj.GetUID())})).To(Succeed())
-		claim := openchoreov1alpha1.ObservedResource{ID: "mine", APIVersion: "v1", Kind: "CONFIGMAP", Namespace: testNs, Name: name}
-		another := openchoreov1alpha1.ObservedResource{ID: "another", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: "x"}
+		claim := openritiv1alpha1.ObservedResource{ID: "mine", APIVersion: "v1", Kind: "CONFIGMAP", Namespace: testNs, Name: name}
+		another := openritiv1alpha1.ObservedResource{ID: "another", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: "x"}
 		Expect(deleteViolations(proxy.requests(), claim, another)).To(ConsistOf(
 			ContainSubstring("is labeled as claimed"), ContainSubstring("is claimed as mine")))
 	})
@@ -352,7 +352,7 @@ var _ = Describe("the rules for applies", func() {
 	var (
 		proxy   *planeProxy
 		plane   client.Client
-		release *openchoreov1alpha1.RenderedRelease
+		release *openritiv1alpha1.RenderedRelease
 	)
 	newObj := func(releaseName string) *unstructured.Unstructured {
 		o := unstructuredObj("v1", "ConfigMap", testNs, name)
@@ -398,7 +398,7 @@ var _ = Describe("the rules for applies", func() {
 	})
 
 	It("pass an object that is claimed, after a dry run, and catch it without one", func() {
-		release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
+		release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
 		Expect(k8sClient.Create(ctx, newObj("mine"))).To(Succeed())
 		read()
 		dryRun := newObj("mine")
@@ -410,7 +410,7 @@ var _ = Describe("the rules for applies", func() {
 	})
 
 	It("catch a takeover of another release's object, even after a dry run", func() {
-		release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
+		release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
 		applyAs("another")
 		proxy.reset()
 		read()
@@ -420,7 +420,7 @@ var _ = Describe("the rules for applies", func() {
 	})
 
 	It("catch an object that is created after one was taken over", func() {
-		release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
+		release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
 		Expect(k8sClient.Create(ctx, newObj("mine"))).To(Succeed())
 		read()
 		Expect(plane.Patch(ctx, newObj("mine"), client.Apply, client.ForceOwnership, client.FieldOwner(ControllerName), client.DryRunAll)).To(Succeed())
@@ -440,7 +440,7 @@ var _ = Describe("the rules for applies", func() {
 	})
 
 	It("catch any write after a dry run was rejected", func() {
-		release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
+		release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{{ID: "mine", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: name}}
 		Expect(k8sClient.Create(ctx, newObj("mine"))).To(Succeed())
 		read()
 		rejected := newObj("mine")
@@ -485,7 +485,7 @@ var _ = Describe("the rules for marks", func() {
 	}
 
 	It("pass a patch that only removes a mark", func() {
-		patch(`[{"op": "remove", "path": "/metadata/labels/openchoreo.dev~1managed-by"}]`)
+		patch(`[{"op": "remove", "path": "/metadata/labels/openriti.dev~1managed-by"}]`)
 		Expect(giveBackViolations(proxy.requests())).To(BeEmpty())
 	})
 

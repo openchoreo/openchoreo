@@ -1,0 +1,106 @@
+// Copyright 2026 The OpenRiti Authors
+// SPDX-License-Identifier: Apache-2.0
+
+package dataplane
+
+import (
+	"context"
+	"log/slog"
+
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authz "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services"
+)
+
+const (
+	resourceTypeDataPlane = "dataPlane"
+)
+
+// dataPlaneServiceWithAuthz wraps a Service and adds authorization checks.
+// Handlers should use this. Other services should use the unwrapped Service directly.
+type dataPlaneServiceWithAuthz struct {
+	internal Service
+	authz    *services.AuthzChecker
+}
+
+var _ Service = (*dataPlaneServiceWithAuthz)(nil)
+
+// NewServiceWithAuthz creates a data plane service with authorization checks.
+func NewServiceWithAuthz(k8sClient client.Client, authzPDP authz.PDP, logger *slog.Logger) Service {
+	return &dataPlaneServiceWithAuthz{
+		internal: NewService(k8sClient, logger),
+		authz:    services.NewAuthzChecker(authzPDP, logger),
+	}
+}
+
+func (s *dataPlaneServiceWithAuthz) ListDataPlanes(ctx context.Context, namespaceName string, opts services.ListOptions) (*services.ListResult[openritiv1alpha1.DataPlane], error) {
+	return services.FilteredList(ctx, opts, s.authz,
+		func(ctx context.Context, pageOpts services.ListOptions) (*services.ListResult[openritiv1alpha1.DataPlane], error) {
+			return s.internal.ListDataPlanes(ctx, namespaceName, pageOpts)
+		},
+		func(dp openritiv1alpha1.DataPlane) services.CheckRequest {
+			return services.CheckRequest{
+				Action:       authz.ActionViewDataPlane,
+				ResourceType: resourceTypeDataPlane,
+				ResourceID:   dp.Name,
+				Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+			}
+		},
+	)
+}
+
+func (s *dataPlaneServiceWithAuthz) GetDataPlane(ctx context.Context, namespaceName, dpName string) (*openritiv1alpha1.DataPlane, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewDataPlane,
+		ResourceType: resourceTypeDataPlane,
+		ResourceID:   dpName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.GetDataPlane(ctx, namespaceName, dpName)
+}
+
+func (s *dataPlaneServiceWithAuthz) CreateDataPlane(ctx context.Context, namespaceName string, dp *openritiv1alpha1.DataPlane) (*openritiv1alpha1.DataPlane, error) {
+	if dp == nil {
+		return nil, ErrDataPlaneNil
+	}
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionCreateDataPlane,
+		ResourceType: resourceTypeDataPlane,
+		ResourceID:   dp.Name,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.CreateDataPlane(ctx, namespaceName, dp)
+}
+
+func (s *dataPlaneServiceWithAuthz) UpdateDataPlane(ctx context.Context, namespaceName string, dp *openritiv1alpha1.DataPlane) (*openritiv1alpha1.DataPlane, error) {
+	if dp == nil {
+		return nil, ErrDataPlaneNil
+	}
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionUpdateDataPlane,
+		ResourceType: resourceTypeDataPlane,
+		ResourceID:   dp.Name,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.UpdateDataPlane(ctx, namespaceName, dp)
+}
+
+func (s *dataPlaneServiceWithAuthz) DeleteDataPlane(ctx context.Context, namespaceName, dpName string) error {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionDeleteDataPlane,
+		ResourceType: resourceTypeDataPlane,
+		ResourceID:   dpName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return err
+	}
+	return s.internal.DeleteDataPlane(ctx, namespaceName, dpName)
+}

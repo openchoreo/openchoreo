@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componenttype
@@ -15,9 +15,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/validation/component"
-	"github.com/openchoreo/openchoreo/internal/validation/schemautil"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/validation/component"
+	"github.com/openriti-platform/openriti/internal/validation/schemautil"
 )
 
 // nolint:unused
@@ -26,12 +26,12 @@ var componenttypelog = logf.Log.WithName("componenttype-resource")
 
 // SetupComponentTypeWebhookWithManager registers the webhook for ComponentType in the manager.
 func SetupComponentTypeWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ComponentType{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ComponentType{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-componenttype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=componenttypes,verbs=create;update,versions=v1alpha1,name=vcomponenttype-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-componenttype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=componenttypes,verbs=create;update,versions=v1alpha1,name=vcomponenttype-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates ComponentType resources
 // +kubebuilder:object:generate=false
@@ -41,7 +41,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type ComponentType.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	componenttype, ok := obj.(*openchoreodevv1alpha1.ComponentType)
+	componenttype, ok := obj.(*openritidevv1alpha1.ComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentType object but got %T", obj)
 	}
@@ -58,12 +58,12 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 
 // ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type ComponentType.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	_, ok := oldObj.(*openchoreodevv1alpha1.ComponentType)
+	_, ok := oldObj.(*openritidevv1alpha1.ComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentType object for the oldObj but got %T", oldObj)
 	}
 
-	newComponentType, ok := newObj.(*openchoreodevv1alpha1.ComponentType)
+	newComponentType, ok := newObj.(*openritidevv1alpha1.ComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentType object for the newObj but got %T", newObj)
 	}
@@ -82,7 +82,7 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 
 // ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type ComponentType.
 func (v *Validator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	componenttype, ok := obj.(*openchoreodevv1alpha1.ComponentType)
+	componenttype, ok := obj.(*openritidevv1alpha1.ComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentType object but got %T", obj)
 	}
@@ -93,7 +93,7 @@ func (v *Validator) ValidateDelete(ctx context.Context, obj runtime.Object) (adm
 }
 
 // validateComponentType performs all validation for a ComponentType.
-func validateComponentType(ct *openchoreodevv1alpha1.ComponentType) field.ErrorList {
+func validateComponentType(ct *openritidevv1alpha1.ComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 
 	// Extract and validate schemas, getting structural schemas for CEL validation
@@ -132,7 +132,7 @@ func validateComponentType(ct *openchoreodevv1alpha1.ComponentType) field.ErrorL
 }
 
 // validateResourceStructure validates resource templates and ensures workloadType matches a resource kind
-func validateResourceStructure(ct *openchoreodevv1alpha1.ComponentType) field.ErrorList {
+func validateResourceStructure(ct *openritidevv1alpha1.ComponentType) field.ErrorList {
 	return component.ValidateWorkloadResources(
 		ct.Spec.WorkloadType,
 		ct.Spec.Resources,
@@ -140,7 +140,7 @@ func validateResourceStructure(ct *openchoreodevv1alpha1.ComponentType) field.Er
 }
 
 // validateEmbeddedTraits validates the embedded traits in a ComponentType.
-func validateEmbeddedTraits(ct *openchoreodevv1alpha1.ComponentType) field.ErrorList {
+func validateEmbeddedTraits(ct *openritidevv1alpha1.ComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 	traitsPath := field.NewPath("spec", "traits")
 
@@ -173,7 +173,7 @@ func validateEmbeddedTraits(ct *openchoreodevv1alpha1.ComponentType) field.Error
 
 // validateAllowedTraits validates the allowedTraits list in a ComponentType.
 // AllowedTraits uses []TraitRef with kind+name.
-func validateAllowedTraits(ct *openchoreodevv1alpha1.ComponentType) field.ErrorList {
+func validateAllowedTraits(ct *openritidevv1alpha1.ComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 	allowedPath := field.NewPath("spec", "allowedTraits")
 
@@ -216,7 +216,7 @@ func validateAllowedTraits(ct *openchoreodevv1alpha1.ComponentType) field.ErrorL
 
 // validateAllowedWorkflows validates the allowedWorkflows list in a ComponentType.
 // ComponentType can reference both Workflow and ClusterWorkflow.
-func validateAllowedWorkflows(ct *openchoreodevv1alpha1.ComponentType) field.ErrorList {
+func validateAllowedWorkflows(ct *openritidevv1alpha1.ComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 	allowedPath := field.NewPath("spec", "allowedWorkflows")
 
@@ -233,7 +233,7 @@ func validateAllowedWorkflows(ct *openchoreodevv1alpha1.ComponentType) field.Err
 		// Check for duplicates by kind:name composite key
 		refKind := ref.Kind
 		if refKind == "" {
-			refKind = openchoreodevv1alpha1.WorkflowRefKindWorkflow
+			refKind = openritidevv1alpha1.WorkflowRefKindWorkflow
 		}
 		compositeKey := string(refKind) + ":" + ref.Name
 		if seen[compositeKey] {

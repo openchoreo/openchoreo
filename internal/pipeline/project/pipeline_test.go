@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectpipeline
@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // rawExt marshals v and wraps it in a RawExtension.
@@ -34,7 +34,7 @@ func fixtureMetadata() MetadataContext {
 		EnvironmentUID:   "00000000-0000-0000-0000-000000000002",
 		DataPlaneName:    "primary",
 		DataPlaneUID:     "00000000-0000-0000-0000-000000000003",
-		Labels:           map[string]string{"openchoreo.dev/project": "myapp"},
+		Labels:           map[string]string{"openriti.dev/project": "myapp"},
 	}
 }
 

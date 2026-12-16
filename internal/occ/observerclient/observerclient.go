@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package observerclient builds authenticated observer API clients for occ.
@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"time"
 
-	obsgen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
+	obsgen "github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
 )
 
 // New builds an observer client that sends token and refreshes it once expired.

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -13,11 +13,11 @@ import (
 
 	yamlv3 "gopkg.in/yaml.v3"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
+	"github.com/openriti-platform/openriti/internal/openriti-api/config"
 )
 
 // chartFilePath is the checked-in artifact this command generates.
-const chartFilePath = "../../install/helm/openchoreo-control-plane/files/resource-tree-builtin-rules.yaml"
+const chartFilePath = "../../install/helm/openriti-control-plane/files/resource-tree-builtin-rules.yaml"
 
 func mustRender(t *testing.T) []byte {
 	t.Helper()
@@ -42,7 +42,7 @@ func TestGeneratedFileIsUpToDate(t *testing.T) {
 	}
 
 	if got := mustRender(t); !bytes.Equal(got, want) {
-		t.Errorf("%s is out of date; regenerate it with `make helm-generate.openchoreo-control-plane`\ngot:\n%s\nwant:\n%s",
+		t.Errorf("%s is out of date; regenerate it with `make helm-generate.openriti-control-plane`\ngot:\n%s\nwant:\n%s",
 			chartFilePath, got, want)
 	}
 }

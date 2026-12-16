@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -14,44 +14,44 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-func observePRB(mode openchoreov1alpha1.BindingMode, namespace string) *openchoreov1alpha1.ProjectReleaseBinding {
-	return &openchoreov1alpha1.ProjectReleaseBinding{
+func observePRB(mode openritiv1alpha1.BindingMode, namespace string) *openritiv1alpha1.ProjectReleaseBinding {
+	return &openritiv1alpha1.ProjectReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "payments-prod", Namespace: "acme"},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "payments"},
+		Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: "payments"},
 			Environment: "prod",
 			Mode:        mode,
 		},
-		Status: openchoreov1alpha1.ProjectReleaseBindingStatus{Namespace: namespace},
+		Status: openritiv1alpha1.ProjectReleaseBindingStatus{Namespace: namespace},
 	}
 }
 
 func TestFindReleaseBindingsForProjectReleaseBinding(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 
-	binding := func(name, project, env string, mode openchoreov1alpha1.BindingMode) client.Object {
-		return &openchoreov1alpha1.ReleaseBinding{
+	binding := func(name, project, env string, mode openritiv1alpha1.BindingMode) client.Object {
+		return &openritiv1alpha1.ReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "acme"},
-			Spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: project, ComponentName: name},
+			Spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: project, ComponentName: name},
 				Environment: env,
 				Mode:        mode,
 			},
 		}
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
-		binding("api-prod", "payments", "prod", openchoreov1alpha1.BindingModeObserve),
-		binding("worker-prod", "payments", "prod", openchoreov1alpha1.BindingModeManage),
-		binding("api-dev", "payments", "dev", openchoreov1alpha1.BindingModeObserve),
-		binding("orders-prod", "orders", "prod", openchoreov1alpha1.BindingModeObserve),
+		binding("api-prod", "payments", "prod", openritiv1alpha1.BindingModeObserve),
+		binding("worker-prod", "payments", "prod", openritiv1alpha1.BindingModeManage),
+		binding("api-dev", "payments", "dev", openritiv1alpha1.BindingModeObserve),
+		binding("orders-prod", "orders", "prod", openritiv1alpha1.BindingModeObserve),
 	).Build()
 	r := &Reconciler{Client: c}
 
-	got := r.findReleaseBindingsForProjectReleaseBinding(context.Background(), observePRB(openchoreov1alpha1.BindingModeObserve, "payments"))
+	got := r.findReleaseBindingsForProjectReleaseBinding(context.Background(), observePRB(openritiv1alpha1.BindingModeObserve, "payments"))
 
 	names := make([]string, 0, len(got))
 	for _, req := range got {

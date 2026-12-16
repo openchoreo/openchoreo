@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Compiles the LangChain agent for one chat turn.
@@ -88,7 +88,7 @@ _RECURSION_LIMIT_FOR_CASE: dict[str, int] = {
 
 
 # Per-case tool allowlists. The MCP catalog ships ~100 tools across the
-# openchoreo + observability + rca servers; passing all of them in every
+# openriti + observability + rca servers; passing all of them in every
 # turn's context bloats the LLM input by 10k+ tokens AND tempts smaller
 # models to loop on unrelated read tools. Per-case filtering keeps the
 # agent narrowly focused: the build-failure flow doesn't see component
@@ -182,7 +182,7 @@ _TOOLS_FOR_CASE: dict[str, set[str]] = {
     },
     # check_authoring uses only the read-only check tools served by
     # Backstage's mcp-actions backend (the "backstage" MCP server), by their
-    # exact namespaced names; no OpenChoreo tool is needed. The write tools
+    # exact namespaced names; no OpenRiti tool is needed. The write tools
     # (create / update / publish / unpublish-check) are dropped by the
     # read-only layer of _filter_tools_for_case regardless of this list.
     "check_authoring": set(backstage_tools.READ_TOOLS),
@@ -350,7 +350,7 @@ async def _build_agent(
     backstage_token: str | None = None,
     edit_phase: str | None = None,
 ) -> tuple[Runnable, list[Any], dict[str, Any]]:
-    """Construct a LangChain agent bound to all openchoreo MCP tools the user is
+    """Construct a LangChain agent bound to all openriti MCP tools the user is
     authorized for. Returns (runnable, tools, tools_by_name) — both
     ``tools`` and the ``tools_by_name`` index are returned so the caller
     can look up is_mutating by name without rebuilding the dict.

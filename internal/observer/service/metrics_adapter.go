@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -14,8 +14,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 var (
@@ -138,7 +138,7 @@ var (
 	// project). Maps to HTTP 400.
 	ErrRuntimeTopologyInvalidRequest = errors.New("invalid runtime topology request")
 	// ErrRuntimeTopologyResolveSearchScope indicates a failure while resolving
-	// a name in searchScope to a UID. Typically a 5xx from the OpenChoreo API.
+	// a name in searchScope to a UID. Typically a 5xx from the OpenRiti API.
 	ErrRuntimeTopologyResolveSearchScope = errors.New("runtime topology search scope resolution failed")
 	// ErrRuntimeTopologyRetrieval indicates the underlying metrics backend
 	// failed to return data.

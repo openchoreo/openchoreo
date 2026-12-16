@@ -13,7 +13,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: push-buildpack-cache-images
-  namespace: openchoreo-workflow-plane
+  namespace: openriti-workflow-plane
 spec:
   backoffLimit: 3
   template:

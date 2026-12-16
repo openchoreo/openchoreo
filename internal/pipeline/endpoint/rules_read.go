@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -10,8 +10,8 @@ import (
 	"github.com/google/cel-go/cel"
 	celast "github.com/google/cel-go/common/ast"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/template"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // rulesVariable is the render variable that carries the matches and mirrors.
@@ -27,7 +27,7 @@ var parseEnv = sync.OnceValues(func() (*cel.Env, error) {
 // through ${rules}, so a type that reads only ${backends} renders the default
 // split and drops them. An expression that doesn't parse counts as reading
 // it: rendering reports the expression instead.
-func ReadsRules(spec *openchoreov1alpha1.EndpointTypeSpec) bool {
+func ReadsRules(spec *openritiv1alpha1.EndpointTypeSpec) bool {
 	for _, res := range spec.Resources {
 		if readsRules(res.IncludeWhen) || readsRules(res.ForEach) {
 			return true

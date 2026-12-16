@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
@@ -6,10 +6,10 @@ package observabilityalertsnotificationchannel
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func NewObservabilityAlertsNotificationChannelCmd(f client.NewClientFunc) *cobra.Command {
@@ -17,7 +17,7 @@ func NewObservabilityAlertsNotificationChannelCmd(f client.NewClientFunc) *cobra
 		Use:     "observabilityalertsnotificationchannel",
 		Aliases: []string{"oanc", "obsnotificationchannel", "observabilityalertsnotificationchannels"},
 		Short:   "Manage observability alerts notification channels",
-		Long: `Manage observability alerts notification channels for OpenChoreo.
+		Long: `Manage observability alerts notification channels for OpenRiti.
 
 A channel references its secret values, such as SMTP credentials, a webhook URL and
 webhook header values, by the name of a SecretReference and one of its keys. Create

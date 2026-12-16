@@ -1,6 +1,6 @@
-# test/e2e — OpenChoreo end-to-end tests
+# test/e2e — OpenRiti end-to-end tests
 
-Go (Ginkgo) suites that exercise OpenChoreo features against a real Kubernetes cluster running all OpenChoreo planes — the same install path a user gets, on a local k3d cluster.
+Go (Ginkgo) suites that exercise OpenRiti features against a real Kubernetes cluster running all OpenRiti planes — the same install path a user gets, on a local k3d cluster.
 
 ## Structure
 
@@ -21,7 +21,7 @@ e2e/
 
 ```sh
 make e2e                                  # full lifecycle: setup → test → teardown (diagnostics on failure)
-make e2e.setup                            # create the openchoreo-e2e k3d cluster and install all planes
+make e2e.setup                            # create the openriti-e2e k3d cluster and install all planes
 make e2e.test                             # run suites against the existing cluster
 make e2e.test E2E_LABEL_FILTER='tier1'    # scope to a tier (Ginkgo label expression, e.g. 'tier1 || tier2')
 make e2e.down                             # delete the cluster
@@ -43,12 +43,12 @@ Suites are labeled by tier on their top-level `Describe`, so CI can shard them a
 | 1 | Release Lines | Two lines of one component deploy, override, promote and delete independently, and line rules are enforced |
 | 2 | Authorization | Roles, bindings, namespace scoping, deny overrides, CEL conditions, propagation |
 | 2 | Gateway Routing | HTTP routing of deployed endpoints through the gateway |
-| 2 | OpenChoreo API | The control-plane REST API |
+| 2 | OpenRiti API | The control-plane REST API |
 | 2 | OCC CLI | `occ` commands against the control plane |
 | 2 | MCP Server | MCP tools served by the control plane |
 | 2 | Secrets and External Secrets | Secret references resolved via ESO/OpenBao into workloads |
 | 3 | Build From Source Matrix | Source-to-image builds via the workflow plane (sources seeded by `cmd/tier3-fixtures`) |
-| 3 | GitOps with Flux | Deploying OpenChoreo resources through a Flux-managed Git repo |
+| 3 | GitOps with Flux | Deploying OpenRiti resources through a Flux-managed Git repo |
 | 3 | Observability Signals | Logs, metrics, and traces flow into the observability plane |
 | 3 | Observability Alerts | Alert rules fire and reach notification channels |
 
@@ -74,7 +74,7 @@ The exact steps each suite performs, mirroring the `By(...)` steps in the code. 
 Source: [`e2e_test.go:16`](e2e_test.go#L16)
 
 1. Assert all pods in the control-plane and data-plane namespaces reach Running
-2. Assert the OpenChoreo CRDs are registered (Project, Component, ComponentType, Trait, Environment, DeploymentPipeline, ComponentRelease, ReleaseBinding, Workload, Workflow, …)
+2. Assert the OpenRiti CRDs are registered (Project, Component, ComponentType, Trait, Environment, DeploymentPipeline, ComponentRelease, ReleaseBinding, Workload, Workflow, …)
 3. Assert the default namespace carries the out-of-box resources: Project `default`, DeploymentPipeline, the development/staging/production Environments, the built-in ClusterComponentTypes and builder ClusterWorkflows
 4. Assert the ClusterDataPlane `default` reports its agent as connected, and the cluster-agent pod logs confirm the connection
 
@@ -112,7 +112,7 @@ Source: [`suites/connections/connections_test.go:23`](suites/connections/connect
 
 Source: [`suites/networkpolicy/networkpolicy_test.go:37`](suites/networkpolicy/networkpolicy_test.go#L37)
 
-1. Create two OpenChoreo namespaces with multiple Projects, and deploy Components with project / namespace / internal / external endpoint visibilities plus client pods in each project
+1. Create two OpenRiti namespaces with multiple Projects, and deploy Components with project / namespace / internal / external endpoint visibilities plus client pods in each project
 2. Promote one component to staging so a second environment's data-plane namespace exists
 3. Assert per-component NetworkPolicies are rendered in every data-plane namespace and enforcement is active
 4. Probe 11 connectivity scenarios from in-cluster client pods: intra-project allowed, cross-project to project-only blocked, cross-namespace blocked, cross-environment blocked, gateway → external-visible allowed, gateway → project-only blocked, and so on
@@ -179,9 +179,9 @@ Source: [`suites/gateway/gateway_test.go:17`](suites/gateway/gateway_test.go#L17
 </details>
 
 <details>
-<summary><b>OpenChoreo API</b> (tier 2) — get OAuth2 token → CRUD namespaces/projects/components over REST → CRs appear on the cluster → delete cleans up</summary>
+<summary><b>OpenRiti API</b> (tier 2) — get OAuth2 token → CRUD namespaces/projects/components over REST → CRs appear on the cluster → delete cleans up</summary>
 
-Source: [`suites/openchoreoapi/openchoreoapi_test.go:20`](suites/openchoreoapi/openchoreoapi_test.go#L20)
+Source: [`suites/openritiapi/openritiapi_test.go:20`](suites/openritiapi/openritiapi_test.go#L20)
 
 1. Reach the API through kgateway, obtain an OAuth2 token from the Thunder IdP; assert unauthenticated requests get 401 and `/health`, `/ready`, `/version` return 200
 2. Create a namespace via the API → the Kubernetes namespace exists with the control-plane label; list mixes API-created and kubectl-created namespaces

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -13,9 +13,9 @@ import (
 	apiextschema "k8s.io/apiextensions-apiserver/pkg/apiserver/schema"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // ValidateEndpointTypeResourcesWithSchema type-checks the CEL in an

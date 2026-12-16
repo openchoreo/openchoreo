@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -14,7 +14,7 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // Backend types supported by the router.

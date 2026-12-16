@@ -49,7 +49,7 @@ type ComponentCost struct {
 	// MemoryCost Memory cost for this record's window.
 	MemoryCost float32 `json:"memoryCost"`
 
-	// Namespace Namespace name. OpenChoreo namespaces do not have UIDs, so the
+	// Namespace Namespace name. OpenRiti namespaces do not have UIDs, so the
 	// name is used here.
 	Namespace string `json:"namespace"`
 
@@ -172,22 +172,22 @@ type GetComponentCostsParams struct {
 	ProjectUid *ProjectUid `form:"projectUid,omitempty" json:"projectUid,omitempty"`
 
 	// ComponentUid Component UID. When set, narrows the response to this single component's
-	// main line: openchoreo.dev/component-uid without an
-	// openchoreo.dev/release-line-uid label. Requires `projectUid` to also be set.
+	// main line: openriti.dev/component-uid without an
+	// openriti.dev/release-line-uid label. Requires `projectUid` to also be set.
 	ComponentUid *ComponentUid `form:"componentUid,omitempty" json:"componentUid,omitempty"`
 
 	// ReleaseLineUid Release line UID. When set, narrows the response to that release line of
-	// the component instead, filtered on the openchoreo.dev/release-line-uid label alone,
-	// since release line pods don't carry the openchoreo.dev/component-uid label.
+	// the component instead, filtered on the openriti.dev/release-line-uid label alone,
+	// since release line pods don't carry the openriti.dev/component-uid label.
 	// Requires `componentUid`. Adapters that support it set the
-	// OpenChoreo-Release-Line-Applied response header to "true".
+	// OpenRiti-Release-Line-Applied response header to "true".
 	ReleaseLineUid *ReleaseLineUid `form:"releaseLineUid,omitempty" json:"releaseLineUid,omitempty"`
 
 	// AllReleaseLines Covers every line of the component, its main line and its release lines:
-	// openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid,
+	// openriti.dev/component-uid, or openriti.dev/release-line-component-uid,
 	// which release line pods carry instead. Requires `componentUid`, and
 	// `releaseLineUid` takes precedence. Adapters that support it set the
-	// OpenChoreo-Release-Line-Applied response header to "true".
+	// OpenRiti-Release-Line-Applied response header to "true".
 	AllReleaseLines *AllReleaseLines `form:"allReleaseLines,omitempty" json:"allReleaseLines,omitempty"`
 
 	// StartTime Inclusive lower bound of the cost window. RFC 3339 timestamp with
@@ -243,17 +243,17 @@ type GetRecommendationsParams struct {
 	Component *string `form:"component,omitempty" json:"component,omitempty"`
 
 	// ReleaseLineUid Release line UID. When set, narrows the response to that release line of
-	// the component instead, filtered on the openchoreo.dev/release-line-uid label alone,
-	// since release line pods don't carry the openchoreo.dev/component-uid label.
+	// the component instead, filtered on the openriti.dev/release-line-uid label alone,
+	// since release line pods don't carry the openriti.dev/component-uid label.
 	// Requires `componentUid`. Adapters that support it set the
-	// OpenChoreo-Release-Line-Applied response header to "true".
+	// OpenRiti-Release-Line-Applied response header to "true".
 	ReleaseLineUid *ReleaseLineUid `form:"releaseLineUid,omitempty" json:"releaseLineUid,omitempty"`
 
 	// AllReleaseLines Covers every line of the component, its main line and its release lines:
-	// openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid,
+	// openriti.dev/component-uid, or openriti.dev/release-line-component-uid,
 	// which release line pods carry instead. Requires `componentUid`, and
 	// `releaseLineUid` takes precedence. Adapters that support it set the
-	// OpenChoreo-Release-Line-Applied response header to "true".
+	// OpenRiti-Release-Line-Applied response header to "true".
 	AllReleaseLines *AllReleaseLines `form:"allReleaseLines,omitempty" json:"allReleaseLines,omitempty"`
 
 	// ReleaseLine Release line name. Required only when `releaseLineUid` is supplied,

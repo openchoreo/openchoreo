@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # ClusterObservabilityPlane CR for e2e testing.
@@ -6,7 +6,7 @@
 # plane namespace — required so the linker step (`_e2e.link-observability`)
 # can patch `clusterdataplane.spec.observabilityPlaneRef` to point at it.
 # The clusterAgent.clientCA.value is replaced at apply time by the Makefile.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterObservabilityPlane
 metadata:
   name: default

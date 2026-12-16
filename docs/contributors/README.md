@@ -1,6 +1,6 @@
-# Contributing to OpenChoreo
+# Contributing to OpenRiti
 
-Welcome! We're excited that you're interested in contributing to OpenChoreo. Whether you're fixing a bug, improving documentation, or proposing new features, every contribution makes a difference.
+Welcome! We're excited that you're interested in contributing to OpenRiti. Whether you're fixing a bug, improving documentation, or proposing new features, every contribution makes a difference.
 
 ## Getting Started
 
@@ -9,11 +9,11 @@ Before you start contributing, check out our guidelines:
 - **[Contribution Guide](./contribute.md)** – Learn how to set up the development environment, make changes, and submit pull requests.
 - **[GitHub Workflow](./github_workflow.md)** – Understand our GitHub workflow for submitting pull requests.
 - **[AI Policy](./AI-POLICY.md)** – Expectations for using AI tools (Copilot, Claude, ChatGPT, and similar) when contributing.
-- **[Release Guide](./release.md)** – Guide to releasing a new version of OpenChoreo.
-- **[Resource Kind Reference Guide](./../resource-kind-reference-guide.md)** – Get details about resource kinds in OpenChoreo.
+- **[Release Guide](./release.md)** – Guide to releasing a new version of OpenRiti.
+- **[Resource Kind Reference Guide](./../resource-kind-reference-guide.md)** – Get details about resource kinds in OpenRiti.
 
 ## Need Help?
 
-If you have any questions, join our **[Slack Community](https://openchoreo.dev/slack/)** or open a **[GitHub Discussion](https://github.com/openchoreo/openchoreo/discussions)**.
+If you have any questions, join our **[Slack Community](https://openriti.dev/slack/)** or open a **[GitHub Discussion](https://github.com/openriti-platform/openriti/discussions)**.
 
-We appreciate your contributions—thank you for making OpenChoreo better! 
+We appreciate your contributions—thank you for making OpenRiti better! 

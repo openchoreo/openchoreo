@@ -222,11 +222,11 @@ formatters:
       sections:
         - standard
         - default
-        - prefix(github.com/openchoreo/openchoreo)
+        - prefix(github.com/openriti-platform/openriti)
     goimports:
       # put imports beginning with prefix after 3rd-party packages
       local-prefixes:
-        - github.com/openchoreo/openchoreo
+        - github.com/openriti-platform/openriti
   exclusions:
     generated: lax
     paths:

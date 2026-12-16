@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Pins the community-module chart versions used by the install scripts, e2e

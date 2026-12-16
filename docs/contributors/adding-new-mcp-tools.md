@@ -1,6 +1,6 @@
 # Adding New MCP Tools
 
-This guide explains how to add new tools to the OpenChoreo MCP server implementation in `pkg/mcp/tools/`.
+This guide explains how to add new tools to the OpenRiti MCP server implementation in `pkg/mcp/tools/`.
 
 ## How the MCP server is structured
 
@@ -9,10 +9,10 @@ This guide explains how to add new tools to the OpenChoreo MCP server implementa
   - Tool registration lists and `Toolsets.Register(...)`: `pkg/mcp/tools/register.go`
   - Schema/result helpers: `pkg/mcp/tools/helpers.go`
   - Tool implementations are grouped by domain in files like `namespace.go`, `project.go`, `component.go`, `resource.go`, `resource_release.go`, `pe.go`
-- **Tool implementations (handlers)**: `internal/openchoreo-api/mcphandlers/`
+- **Tool implementations (handlers)**: `internal/openriti-api/mcphandlers/`
   - A single handler type implements one or more toolset handler interfaces (e.g. `NamespaceToolsetHandler`, `ComponentToolsetHandler`, `PEToolsetHandler`).
-- **Wiring enabled toolsets**: `cmd/openchoreo-api/main.go` (`buildMCPToolsets`)
-- **Toolset configuration/validation**: `internal/openchoreo-api/config/mcp.go`
+- **Wiring enabled toolsets**: `cmd/openriti-api/main.go` (`buildMCPToolsets`)
+- **Toolset configuration/validation**: `internal/openriti-api/config/mcp.go`
 
 ## Adding a new tool to an existing toolset
 
@@ -34,7 +34,7 @@ type ComponentToolsetHandler interface {
 
 ### 2. Implement the handler method in `mcphandlers`
 
-Add the method to the MCP handler implementation in `internal/openchoreo-api/mcphandlers/` (pick the file that matches the domain, or create a new one).
+Add the method to the MCP handler implementation in `internal/openriti-api/mcphandlers/` (pick the file that matches the domain, or create a new one).
 
 - **Return value**: return a Go value/struct/map/slice; the tool layer will JSON-encode it.
 - **List results**: when returning arrays, wrap them as an object (record) using `wrapList(...)` so structured MCP responses are valid, and include `next_cursor` when paginating.
@@ -137,8 +137,8 @@ if t.YourNewToolset != nil {
 
 ### 4. Wire the toolset into the API server
 
-- **Enable in toolset switch**: update `cmd/openchoreo-api/main.go` (`buildMCPToolsets`) to set `toolsets.YourNewToolset = handler` when enabled.
-- **Allow in config validation**: update `internal/openchoreo-api/config/mcp.go` (`validToolsets`) to include the new toolset string.
+- **Enable in toolset switch**: update `cmd/openriti-api/main.go` (`buildMCPToolsets`) to set `toolsets.YourNewToolset = handler` when enabled.
+- **Allow in config validation**: update `internal/openriti-api/config/mcp.go` (`validToolsets`) to include the new toolset string.
 
 ## Conventions and gotchas
 
@@ -150,4 +150,4 @@ if t.YourNewToolset != nil {
 - **Outputs**:
   - Tool handlers return `(any, error)`.
   - The registration layer uses `handleToolResult(...)` to JSON-marshal and return `mcp.CallToolResult`.
-  - When returning arrays from list operations, ensure the handler wraps them as an object (record) and includes `next_cursor` when present (see `internal/openchoreo-api/mcphandlers/helpers.go`).
+  - When returning arrays from list operations, ensure the handler wraps them as an object (record) and includes `next_cursor` when present (see `internal/openriti-api/mcphandlers/helpers.go`).

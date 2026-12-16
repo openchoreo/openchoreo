@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -191,6 +191,6 @@ async def _update_action_statuses(
             report=stored["report"],
             namespace=stored.get("namespace"),
             project=stored.get("project"),
-            environment_uid=stored.get("resource", {}).get("openchoreo.dev/environment-uid"),
-            project_uid=stored.get("resource", {}).get("openchoreo.dev/project-uid"),
+            environment_uid=stored.get("resource", {}).get("openriti.dev/environment-uid"),
+            project_uid=stored.get("resource", {}).get("openriti.dev/project-uid"),
         )

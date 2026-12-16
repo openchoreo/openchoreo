@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -9,10 +9,10 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/renderer"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/trait"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/renderer"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/trait"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // pendingPostRender carries a source's post-render validations together with the

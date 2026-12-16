@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package resourcepipeline renders ResourceType templates and resolves
@@ -34,9 +34,9 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/schema"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/schema"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // Option is a function that configures a Pipeline.

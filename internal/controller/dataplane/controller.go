@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -19,10 +19,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Reconciler reconciles a DataPlane object
@@ -52,7 +52,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the DataPlane instance
-	dataPlane := &openchoreov1alpha1.DataPlane{}
+	dataPlane := &openritiv1alpha1.DataPlane{}
 	if err := r.Get(ctx, req.NamespacedName, dataPlane); err != nil {
 		if apierrors.IsNotFound(err) {
 			// The DataPlane resource may have been deleted since it triggered the reconcile
@@ -175,12 +175,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 }
 
-func (r *Reconciler) shouldIgnoreReconcile(dataPlane *openchoreov1alpha1.DataPlane) bool {
+func (r *Reconciler) shouldIgnoreReconcile(dataPlane *openritiv1alpha1.DataPlane) bool {
 	return meta.FindStatusCondition(dataPlane.Status.Conditions, string(controller.TypeCreated)) != nil
 }
 
 // invalidateCache invalidates the cached Kubernetes client for this DataPlane
-func (r *Reconciler) invalidateCache(ctx context.Context, dataPlane *openchoreov1alpha1.DataPlane) {
+func (r *Reconciler) invalidateCache(ctx context.Context, dataPlane *openritiv1alpha1.DataPlane) {
 	logger := log.FromContext(ctx).WithValues("dataplane", dataPlane.Name)
 
 	effectivePlaneID := dataPlane.Spec.PlaneID
@@ -205,7 +205,7 @@ func (r *Reconciler) invalidateCache(ctx context.Context, dataPlane *openchoreov
 }
 
 // notifyGateway sends a lifecycle notification to the cluster-gateway
-func (r *Reconciler) notifyGateway(ctx context.Context, dataPlane *openchoreov1alpha1.DataPlane, event string) error {
+func (r *Reconciler) notifyGateway(ctx context.Context, dataPlane *openritiv1alpha1.DataPlane, event string) error {
 	logger := log.FromContext(ctx).WithValues("dataplane", dataPlane.Name)
 
 	effectivePlaneID := dataPlane.Spec.PlaneID
@@ -242,7 +242,7 @@ func (r *Reconciler) notifyGateway(ctx context.Context, dataPlane *openchoreov1a
 
 // populateAgentConnectionStatus queries the cluster-gateway for agent connection status
 // and populates the DataPlane status fields (without persisting to API server)
-func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, dataPlane *openchoreov1alpha1.DataPlane) error {
+func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, dataPlane *openritiv1alpha1.DataPlane) error {
 	logger := log.FromContext(ctx).WithValues("dataplane", dataPlane.Name)
 
 	// Skip if gateway client not configured
@@ -280,7 +280,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, dataPlan
 	// Populate DataPlane status fields (caller will persist to API server)
 	now := metav1.Now()
 	if dataPlane.Status.AgentConnection == nil {
-		dataPlane.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{}
+		dataPlane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{}
 	}
 
 	// Track previous connection state to detect transitions
@@ -331,11 +331,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.DataPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
+		For(&openritiv1alpha1.DataPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
 		Named("dataplane").
 		// Watch for Environment changes to reconcile the dataplane
 		Watches(
-			&openchoreov1alpha1.Environment{},
+			&openritiv1alpha1.Environment{},
 			handler.EnqueueRequestsFromMapFunc(r.GetDataPlaneForEnvironment),
 		).
 		Complete(r)

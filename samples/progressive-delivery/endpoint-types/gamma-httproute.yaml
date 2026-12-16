@@ -7,7 +7,7 @@
 # A/B cookie group (a regular expression on the Cookie header), instead of
 # rendering a route the mesh may ignore. Callers call a backend's Service
 # directly, so a path match is joined to its base path.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: gamma-httproute

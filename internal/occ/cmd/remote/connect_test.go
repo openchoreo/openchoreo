@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -22,8 +22,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 // fakeRenewable stands in for the remoteUnit a reporter consults.
@@ -112,12 +112,12 @@ func startEchoServer(t *testing.T) net.Listener {
 	return ln
 }
 
-const testWorkloadYAML = `apiVersion: openchoreo.dev/v1alpha1
+const testWorkloadYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: doclet-document
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: doclet-document
@@ -156,7 +156,7 @@ func envToMap(env []string) map[string]string {
 // TestConnectEndToEnd exercises Remote.Connect with a fake tunnel dialer that connects
 // straight to a local echo server, standing in for the real occ -> remote-connect router
 // -> remote-agent -> dependency chain. Those hops are covered independently in their own
-// packages (remoteconnect, remote-agent, remote-agent-router, openchoreo-api/handlers); this
+// packages (remoteconnect, remote-agent, remote-agent-router, openriti-api/handlers); this
 // test's job is Remote.Connect's local plumbing: listeners, env rendering, and
 // per-connection dialing.
 func TestConnectEndToEnd(t *testing.T) {
@@ -302,12 +302,12 @@ func tunnelRoundTrip(addr, msg string) error {
 	return nil
 }
 
-const consumerWorkloadYAML = `apiVersion: openchoreo.dev/v1alpha1
+const consumerWorkloadYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp1
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: comp1
@@ -324,12 +324,12 @@ spec:
           address: COMP2_URL
 `
 
-const providerWorkloadYAML = `apiVersion: openchoreo.dev/v1alpha1
+const providerWorkloadYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp2
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: comp2
@@ -763,7 +763,7 @@ const httpEndpointName = "http"
 
 // testEndpointWorkloadYAML declares an endpoint dependency on a component in another
 // project, which must be resolved remotely and tunneled.
-const testEndpointWorkloadYAML = `apiVersion: openchoreo.dev/v1alpha1
+const testEndpointWorkloadYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: doclet-document

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestDeriveUsePipeline(t *testing.T) {
@@ -139,7 +139,7 @@ func addProject(t *testing.T, idx *index.Index, namespace, name, pipelineRef str
 func addProjectRaw(t *testing.T, idx *index.Index, namespace, name string, spec map[string]any) {
 	t.Helper()
 	obj := map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "Project",
 		"metadata": map[string]any{
 			"name":      name,

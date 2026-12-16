@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -21,15 +21,15 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	choreoapis "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/notifications"
-	"github.com/openchoreo/openchoreo/internal/observer/store/alertentry"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
-	legacytypes "github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	choreoapis "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/notifications"
+	"github.com/openriti-platform/openriti/internal/observer/store/alertentry"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
+	legacytypes "github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 const (

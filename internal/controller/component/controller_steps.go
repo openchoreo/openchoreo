@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // Steps exposes the component reconcile steps that the ReleaseLine controller runs for each line,
@@ -31,12 +31,12 @@ func NewSteps(c client.Client, scheme *runtime.Scheme, recorder record.EventReco
 }
 
 // ComponentType returns the component's ComponentType, or nil when it is invalid or missing.
-func (s *Steps) ComponentType(ctx context.Context, comp *openchoreov1alpha1.Component) (*openchoreov1alpha1.ComponentType, error) {
+func (s *Steps) ComponentType(ctx context.Context, comp *openritiv1alpha1.Component) (*openritiv1alpha1.ComponentType, error) {
 	return s.r.validateAndFetchComponentType(ctx, comp)
 }
 
 // ValidWorkflow reports whether the component's workflow, if any, is valid for the ComponentType.
-func (s *Steps) ValidWorkflow(ctx context.Context, comp *openchoreov1alpha1.Component, ct *openchoreov1alpha1.ComponentType) (bool, error) {
+func (s *Steps) ValidWorkflow(ctx context.Context, comp *openritiv1alpha1.Component, ct *openritiv1alpha1.ComponentType) (bool, error) {
 	wf, err := s.r.validateWorkflow(ctx, comp, ct)
 	if err != nil {
 		return false, err
@@ -45,23 +45,23 @@ func (s *Steps) ValidWorkflow(ctx context.Context, comp *openchoreov1alpha1.Comp
 }
 
 // FirstEnvironment returns the root environment of the component's deployment pipeline, or "" when it cannot be resolved.
-func (s *Steps) FirstEnvironment(ctx context.Context, comp *openchoreov1alpha1.Component) (string, error) {
+func (s *Steps) FirstEnvironment(ctx context.Context, comp *openritiv1alpha1.Component) (string, error) {
 	return s.r.validateAndFetchDeploymentPipeline(ctx, comp)
 }
 
 // ValidTraits reports whether the component's traits are allowed and valid for the ComponentType.
-func (s *Steps) ValidTraits(ctx context.Context, comp *openchoreov1alpha1.Component, ct *openchoreov1alpha1.ComponentType) bool {
+func (s *Steps) ValidTraits(ctx context.Context, comp *openritiv1alpha1.Component, ct *openritiv1alpha1.ComponentType) bool {
 	return s.r.areValidTraits(ctx, comp, ct)
 }
 
 // Traits fetches the Trait and ClusterTrait specs the component and its ComponentType use.
-func (s *Steps) Traits(ctx context.Context, ct *openchoreov1alpha1.ComponentType, comp *openchoreov1alpha1.Component) (map[string]openchoreov1alpha1.TraitSpec, map[string]openchoreov1alpha1.ClusterTraitSpec, error) {
+func (s *Steps) Traits(ctx context.Context, ct *openritiv1alpha1.ComponentType, comp *openritiv1alpha1.Component) (map[string]openritiv1alpha1.TraitSpec, map[string]openritiv1alpha1.ClusterTraitSpec, error) {
 	return s.r.fetchAllTraits(ctx, ct, comp)
 }
 
 // Workloads returns every Workload of the component, on any release line.
-func (s *Steps) Workloads(ctx context.Context, comp *openchoreov1alpha1.Component) ([]openchoreov1alpha1.Workload, error) {
-	var workloads openchoreov1alpha1.WorkloadList
+func (s *Steps) Workloads(ctx context.Context, comp *openritiv1alpha1.Component) ([]openritiv1alpha1.Workload, error) {
+	var workloads openritiv1alpha1.WorkloadList
 	if err := s.r.List(ctx, &workloads, client.InNamespace(comp.Namespace),
 		client.MatchingFields{workloadOwnerIndex: fmt.Sprintf("%s/%s", comp.Spec.Owner.ProjectName, comp.Name)}); err != nil {
 		return nil, fmt.Errorf("failed to list Workloads: %w", err)
@@ -73,14 +73,14 @@ func (s *Steps) Workloads(ctx context.Context, comp *openchoreov1alpha1.Componen
 // firstEnv. line scopes the release and binding names and owners. It returns the latest release.
 func (s *Steps) AutoDeploy(
 	ctx context.Context,
-	comp *openchoreov1alpha1.Component,
-	ct *openchoreov1alpha1.ComponentType,
-	workload *openchoreov1alpha1.Workload,
-	traits map[string]openchoreov1alpha1.TraitSpec,
-	clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec,
+	comp *openritiv1alpha1.Component,
+	ct *openritiv1alpha1.ComponentType,
+	workload *openritiv1alpha1.Workload,
+	traits map[string]openritiv1alpha1.TraitSpec,
+	clusterTraits map[string]openritiv1alpha1.ClusterTraitSpec,
 	firstEnv, line string,
-	latest *openchoreov1alpha1.LatestRelease,
-) (*openchoreov1alpha1.LatestRelease, error) {
+	latest *openritiv1alpha1.LatestRelease,
+) (*openritiv1alpha1.LatestRelease, error) {
 	return s.r.handleAutoDeploy(ctx, comp, ct, workload, traits, clusterTraits, firstEnv, line, latest)
 }
 
@@ -103,14 +103,14 @@ type Watch struct {
 // The mappers rely on the indexes the component controller registers.
 func (s *Steps) ComponentWatches() []Watch {
 	return []Watch{
-		{&openchoreov1alpha1.ComponentType{}, s.r.listComponentsForComponentType},
-		{&openchoreov1alpha1.ClusterComponentType{}, s.r.listComponentsForClusterComponentType},
-		{&openchoreov1alpha1.Trait{}, s.r.listComponentsUsingTrait},
-		{&openchoreov1alpha1.ClusterTrait{}, s.r.listComponentsUsingClusterTrait},
-		{&openchoreov1alpha1.Workflow{}, s.r.listComponentsForWorkflow},
-		{&openchoreov1alpha1.ClusterWorkflow{}, s.r.listComponentsForClusterWorkflow},
-		{&openchoreov1alpha1.Project{}, s.r.listComponentsForProject},
-		{&openchoreov1alpha1.DeploymentPipeline{}, s.r.listComponentsForDeploymentPipeline},
+		{&openritiv1alpha1.ComponentType{}, s.r.listComponentsForComponentType},
+		{&openritiv1alpha1.ClusterComponentType{}, s.r.listComponentsForClusterComponentType},
+		{&openritiv1alpha1.Trait{}, s.r.listComponentsUsingTrait},
+		{&openritiv1alpha1.ClusterTrait{}, s.r.listComponentsUsingClusterTrait},
+		{&openritiv1alpha1.Workflow{}, s.r.listComponentsForWorkflow},
+		{&openritiv1alpha1.ClusterWorkflow{}, s.r.listComponentsForClusterWorkflow},
+		{&openritiv1alpha1.Project{}, s.r.listComponentsForProject},
+		{&openritiv1alpha1.DeploymentPipeline{}, s.r.listComponentsForDeploymentPipeline},
 	}
 }
 

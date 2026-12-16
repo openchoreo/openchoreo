@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """A2UI surfaces the drawer renders under a reply.
@@ -47,7 +47,7 @@ A2UI_VERSION = "1.0"
 # when it doesn't, drawn with the portal's components.
 # A2UI's processor needs a catalog on the surface even though the spec
 # marks ``catalogId`` optional.
-CATALOG_ID = "openchoreo.dev:portal-assistant/v1"
+CATALOG_ID = "openriti.dev:portal-assistant/v1"
 
 
 def _button(

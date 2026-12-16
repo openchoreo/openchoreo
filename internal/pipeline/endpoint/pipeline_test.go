@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -14,8 +14,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	projectpipeline "github.com/openchoreo/openchoreo/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
 )
 
 // rawExt marshals v and wraps it in a RawExtension.
@@ -39,7 +39,7 @@ func fixtureMetadata() MetadataContext {
 		EnvironmentUID:    "00000000-0000-0000-0000-000000000002",
 		DataPlaneName:     "primary",
 		DataPlaneUID:      "00000000-0000-0000-0000-000000000003",
-		Labels:            map[string]string{"openchoreo.dev/endpoint": "greeter-api"},
+		Labels:            map[string]string{"openriti.dev/endpoint": "greeter-api"},
 	}
 }
 
@@ -49,7 +49,7 @@ func fixtureBackends() []Backend {
 			Name: "stable", Kind: "Component", ComponentName: "greeter", Endpoint: "http", Protocol: "HTTP",
 			ServiceName: "greeter-dev-1a2b", Namespace: "dp-org-shop-dev-a1b2c3d", Port: 8080, Weight: 90,
 			ServiceURL: "http://greeter-dev-1a2b.dp-org-shop-dev-a1b2c3d.svc.cluster.local:8080", BasePath: "/",
-			TargetPort: 9090, PodSelectors: map[string]string{"openchoreo.dev/component-uid": "greeter-uid"},
+			TargetPort: 9090, PodSelectors: map[string]string{"openriti.dev/component-uid": "greeter-uid"},
 		},
 		{
 			Name: "canary", Kind: "Component", ComponentName: "greeter-v2", Endpoint: "http", Protocol: "HTTP",
@@ -63,8 +63,8 @@ func fixtureEnvironment() EnvironmentContext {
 	return EnvironmentContext{Gateway: &GatewayData{Ingress: &projectpipeline.GatewayNetworkData{
 		External: &projectpipeline.GatewayEndpointData{
 			Name:      "gateway-default",
-			Namespace: "openchoreo-data-plane",
-			HTTP:      &projectpipeline.GatewayListenerData{ListenerName: "http", Port: 80, Host: "openchoreoapis.localhost"},
+			Namespace: "openriti-data-plane",
+			HTTP:      &projectpipeline.GatewayListenerData{ListenerName: "http", Port: 80, Host: "openritiapis.localhost"},
 		},
 	}}}
 }
@@ -73,7 +73,7 @@ func fixtureEnvironment() EnvironmentContext {
 // and the CEL surface it relies on cannot drift apart unnoticed.
 func sampleTypeSpec(t *testing.T) *v1alpha1.EndpointTypeSpec {
 	t.Helper()
-	raw, err := os.ReadFile("../../../config/samples/openchoreo_v1alpha1_clusterendpointtype.yaml")
+	raw, err := os.ReadFile("../../../config/samples/openriti_v1alpha1_clusterendpointtype.yaml")
 	require.NoError(t, err)
 	var cet v1alpha1.ClusterEndpointType
 	require.NoError(t, yaml.Unmarshal(raw, &cet))
@@ -138,12 +138,12 @@ func TestRender_SampleRendersWeightedHTTPRoute(t *testing.T) {
 
 	md := route.Object["metadata"].(map[string]any)
 	assert.Equal(t, "dp-org-shop-dev-a1b2c3d", md["namespace"])
-	assert.Equal(t, map[string]any{"openchoreo.dev/endpoint": "greeter-api"}, md["labels"])
+	assert.Equal(t, map[string]any{"openriti.dev/endpoint": "greeter-api"}, md["labels"])
 
 	spec := route.Object["spec"].(map[string]any)
-	assert.Equal(t, []any{map[string]any{"name": "gateway-default", "namespace": "openchoreo-data-plane"}},
+	assert.Equal(t, []any{map[string]any{"name": "gateway-default", "namespace": "openriti-data-plane"}},
 		spec["parentRefs"])
-	assert.Equal(t, []any{"dev-greeter-api.openchoreoapis.localhost"}, spec["hostnames"])
+	assert.Equal(t, []any{"dev-greeter-api.openritiapis.localhost"}, spec["hostnames"])
 
 	rules := spec["rules"].([]any)
 	require.Len(t, rules, 1)
@@ -196,7 +196,7 @@ func TestRender_ExposesBackendFields(t *testing.T) {
 		"name": "stable", "kind": "Component", "componentName": "greeter", "endpoint": "http",
 		"protocol": "HTTP", "serviceName": "greeter-dev-1a2b", "namespace": "dp-org-shop-dev-a1b2c3d",
 		"port": float64(8080), "targetPort": float64(9090), "weight": float64(90), "percent": float64(0),
-		"podSelectors": map[string]any{"openchoreo.dev/component-uid": "greeter-uid"},
+		"podSelectors": map[string]any{"openriti.dev/component-uid": "greeter-uid"},
 		"serviceURL":   "http://greeter-dev-1a2b.dp-org-shop-dev-a1b2c3d.svc.cluster.local:8080",
 		"basePath":     "/",
 	}, out.Entries[0].Object["data"].(map[string]any)["backend"])

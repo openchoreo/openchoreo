@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: lab-frontend
@@ -34,7 +34,7 @@ spec:
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/project-latency-lab/frontend"
@@ -43,21 +43,21 @@ spec:
         filePath: "/project-latency-lab/frontend/Dockerfile"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: lab-frontend-build-01
   namespace: default
   labels:
-    openchoreo.dev/project: "latency-lab"
-    openchoreo.dev/component: "lab-frontend"
+    openriti.dev/project: "latency-lab"
+    openriti.dev/component: "lab-frontend"
 spec:
   workflow:
     kind: ClusterWorkflow
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/project-latency-lab/frontend"

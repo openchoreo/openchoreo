@@ -39,8 +39,8 @@ echo "=== Creating short URLs ==="
 
 CODE1=$(curl -s -X POST "$BFF/api/shorten" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://openchoreo.dev","username":"demo"}' | jq -r '.short_code')
-echo "openchoreo.dev  -> $CODE1"
+  -d '{"url":"https://openriti.dev","username":"demo"}' | jq -r '.short_code')
+echo "openriti.dev  -> $CODE1"
 
 CODE2=$(curl -s -X POST "$BFF/api/shorten" \
   -H "Content-Type: application/json" \

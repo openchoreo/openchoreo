@@ -1,6 +1,6 @@
 # Security Policy
 
-OpenChoreo takes the security of our users and the ecosystem seriously. We follow coordinated disclosure practices and appreciate the community's help in keeping the project secure.
+OpenRiti takes the security of our users and the ecosystem seriously. We follow coordinated disclosure practices and appreciate the community's help in keeping the project secure.
 
 ## Reporting a Vulnerability
 
@@ -8,9 +8,9 @@ Please **do not** report security vulnerabilities through public GitHub issues, 
 
 Instead, report them privately using GitHub's private vulnerability reporting:
 
-**[Report a vulnerability](https://github.com/openchoreo/openchoreo/security/advisories/new)** (Security → Advisories → Report a vulnerability)
+**[Report a vulnerability](https://github.com/openriti-platform/openriti/security/advisories/new)** (Security → Advisories → Report a vulnerability)
 
-You can also report by email to [security@openchoreo.dev](mailto:security@openchoreo.dev).
+You can also report by email to [security@openriti.dev](mailto:security@openriti.dev).
 
 Please include as much detail as you can:
 
@@ -36,8 +36,8 @@ Public disclosure defaults to 30 days after the report is validated, and may be 
 
 ## Embargo Policy
 
-OpenChoreo maintains a private pre-notification list so that organisations distributing OpenChoreo, or a product derived from it, can prepare fixes ahead of public disclosure. Maintainers, the Security Team and pre-notification list members who receive embargoed information are bound by the [OpenChoreo Security Embargo Policy](EMBARGO.md), which covers confidentiality, leak reporting, breaches and how to apply for list membership.
+OpenRiti maintains a private pre-notification list so that organisations distributing OpenRiti, or a product derived from it, can prepare fixes ahead of public disclosure. Maintainers, the Security Team and pre-notification list members who receive embargoed information are bound by the [OpenRiti Security Embargo Policy](EMBARGO.md), which covers confidentiality, leak reporting, breaches and how to apply for list membership.
 
 ## Supported Versions
 
-For the versions that receive security fixes, see our [release and support process](https://openchoreo.dev/docs/releases/release-and-support-process).
+For the versions that receive security fixes, see our [release and support process](https://openriti.dev/docs/releases/release-and-support-process).

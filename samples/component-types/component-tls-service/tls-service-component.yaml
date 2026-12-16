@@ -6,13 +6,13 @@
 # - Mounting a self-signed cert + nginx config into the pod via container.files
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: tls-service
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
-    openchoreo.dev/description: "A long-running service exposed via Gateway API TLSRoute (SNI passthrough; the workload terminates TLS)"
+    openriti.dev/legacy-endpoints: "true"
+    openriti.dev/description: "A long-running service exposed via Gateway API TLSRoute (SNI passthrough; the workload terminates TLS)"
 spec:
   workloadType: deployment
 
@@ -96,7 +96,7 @@ spec:
         metadata:
           name: ${oc_generate_name(metadata.componentName, endpoint.key)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external", "openchoreo.dev/tls-mode": "passthrough"})}'
+          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external", "openriti.dev/tls-mode": "passthrough"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -125,7 +125,7 @@ spec:
             ${config.value}
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-tls-service
@@ -139,7 +139,7 @@ spec:
     name: deployment/tls-service
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-tls-service-workload
@@ -230,7 +230,7 @@ spec:
           -----END PRIVATE KEY-----
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-tls-service-development

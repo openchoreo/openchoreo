@@ -1,10 +1,10 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterResourceType
 metadata:
   name: ollama-cpu
   annotations:
-    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
-    openchoreo.dev/description: >-
+    openriti.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openriti.dev/description: >-
       Self-hosted language model served by Ollama on CPU, backed by a
       single-replica StatefulSet. Exposes an OpenAI-compatible API inside the
       cluster. Suited to small language models (around 0.5B to 3B

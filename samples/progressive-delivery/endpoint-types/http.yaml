@@ -7,7 +7,7 @@
 #   - mirrors render as RequestMirror filters on the default rule;
 #   - a path match is joined to the Endpoint's path prefix;
 #   - each rule rewrites the path prefix to its backend's base path.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: http-progressive

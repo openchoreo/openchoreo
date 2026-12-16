@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor, ROLES } from '../../fixtures/auth';
@@ -47,7 +47,7 @@ const PRE_BUILT_IMAGE =
 // developer role's view actions keep working across the scaffolder pickers;
 // the environment conditions are the thing under test.
 const seedYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: ${PROJECT_NAME}
@@ -59,46 +59,46 @@ spec:
     kind: ClusterProjectType
     name: default
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-development
   namespace: default
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: development
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: development
 spec:
   owner:
     projectName: ${PROJECT_NAME}
   environment: development
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-staging
   namespace: default
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: staging
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: staging
 spec:
   owner:
     projectName: ${PROJECT_NAME}
   environment: staging
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-production
   namespace: default
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: production
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: production
 spec:
   owner:
     projectName: ${PROJECT_NAME}
   environment: production
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   name: ${BINDING_NAME}-rb-role
@@ -108,7 +108,7 @@ spec:
     - releasebinding:create
     - releasebinding:update
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${BINDING_NAME}
@@ -129,7 +129,7 @@ spec:
             - releasebinding:update
           expression: resource.environment in ["default/development", "default/staging"]
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${BINDING_NAME}-deny
@@ -150,7 +150,7 @@ spec:
             - releasebinding:update
           expression: resource.environment == "default/production"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   name: ${BINDING_NAME}-cct-role
@@ -159,7 +159,7 @@ spec:
   actions:
     - clustercomponenttype:view
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${BINDING_NAME}-cct
@@ -246,7 +246,7 @@ test.describe('abac-ui: env-restricted bindings, promote deny, cache eviction on
               '-n',
               'default',
               '-l',
-              `openchoreo.dev/component=${COMPONENT_NAME}`,
+              `openriti.dev/component=${COMPONENT_NAME}`,
               '-o',
               'jsonpath={range .items[*]}{.spec.environment}{"\\n"}{end}',
             ],
@@ -276,7 +276,7 @@ test.describe('abac-ui: env-restricted bindings, promote deny, cache eviction on
               '-n',
               'default',
               '-l',
-              `openchoreo.dev/component=${COMPONENT_NAME}`,
+              `openriti.dev/component=${COMPONENT_NAME}`,
               '-o',
               'jsonpath={range .items[*]}{.spec.environment}{"\\n"}{end}',
             ],

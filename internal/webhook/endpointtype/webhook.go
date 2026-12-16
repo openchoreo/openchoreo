@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointtype
@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	endpointvalidation "github.com/openchoreo/openchoreo/internal/validation/endpoint"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	endpointvalidation "github.com/openriti-platform/openriti/internal/validation/endpoint"
 )
 
 var endpointtypelog = logf.Log.WithName("endpointtype-resource")
@@ -24,12 +24,12 @@ var endpointtypelog = logf.Log.WithName("endpointtype-resource")
 // SetupEndpointTypeWebhookWithManager registers the validating webhook for
 // EndpointType in the manager.
 func SetupEndpointTypeWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.EndpointType{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.EndpointType{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-endpointtype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=endpointtypes,verbs=create;update,versions=v1alpha1,name=vendpointtype-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-endpointtype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=endpointtypes,verbs=create;update,versions=v1alpha1,name=vendpointtype-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates EndpointType resources.
 // +kubebuilder:object:generate=false
@@ -39,7 +39,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate runs the endpoint-type spec validator on creation.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	et, ok := obj.(*openchoreodevv1alpha1.EndpointType)
+	et, ok := obj.(*openritidevv1alpha1.EndpointType)
 	if !ok {
 		return nil, fmt.Errorf("expected an EndpointType object but got %T", obj)
 	}
@@ -51,10 +51,10 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 // snapshot of the type in their EndpointRelease, so an update affects only
 // releases cut after it; validating it here keeps those releases renderable.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	if _, ok := oldObj.(*openchoreodevv1alpha1.EndpointType); !ok {
+	if _, ok := oldObj.(*openritidevv1alpha1.EndpointType); !ok {
 		return nil, fmt.Errorf("expected an EndpointType object for the oldObj but got %T", oldObj)
 	}
-	et, ok := newObj.(*openchoreodevv1alpha1.EndpointType)
+	et, ok := newObj.(*openritidevv1alpha1.EndpointType)
 	if !ok {
 		return nil, fmt.Errorf("expected an EndpointType object for the newObj but got %T", newObj)
 	}
@@ -65,13 +65,13 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 // ValidateDelete is a no-op. Existing Endpoints keep rendering from the
 // snapshot pinned in their EndpointRelease.
 func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	if _, ok := obj.(*openchoreodevv1alpha1.EndpointType); !ok {
+	if _, ok := obj.(*openritidevv1alpha1.EndpointType); !ok {
 		return nil, fmt.Errorf("expected an EndpointType object but got %T", obj)
 	}
 	return nil, nil
 }
 
-func validate(et *openchoreodevv1alpha1.EndpointType) error {
+func validate(et *openritidevv1alpha1.EndpointType) error {
 	if errs := endpointvalidation.ValidateEndpointTypeSpec(&et.Spec, field.NewPath("spec")); len(errs) > 0 {
 		return apierrors.NewInvalid(et.GroupVersionKind().GroupKind(), et.GetName(), errs)
 	}

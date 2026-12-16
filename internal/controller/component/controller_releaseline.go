@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -11,11 +11,11 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
-func filterWorkloadsByLine(items []openchoreov1alpha1.Workload, line string) []openchoreov1alpha1.Workload {
+func filterWorkloadsByLine(items []openritiv1alpha1.Workload, line string) []openritiv1alpha1.Workload {
 	out := items[:0:0]
 	for i := range items {
 		if items[i].Spec.Owner.ReleaseLine == line {
@@ -26,8 +26,8 @@ func filterWorkloadsByLine(items []openchoreov1alpha1.Workload, line string) []o
 }
 
 // listReleaseLines returns the ReleaseLines owned by the component.
-func (r *Reconciler) listReleaseLines(ctx context.Context, comp *openchoreov1alpha1.Component) ([]openchoreov1alpha1.ReleaseLine, error) {
-	var lines openchoreov1alpha1.ReleaseLineList
+func (r *Reconciler) listReleaseLines(ctx context.Context, comp *openritiv1alpha1.Component) ([]openritiv1alpha1.ReleaseLine, error) {
+	var lines openritiv1alpha1.ReleaseLineList
 	if err := r.List(ctx, &lines,
 		client.InNamespace(comp.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseLineOwner: controller.MakeReleaseLineOwnerKey(comp.Spec.Owner.ProjectName, comp.Name)}); err != nil {
@@ -38,6 +38,6 @@ func (r *Reconciler) listReleaseLines(ctx context.Context, comp *openchoreov1alp
 
 // findComponentForReleaseLine maps a ReleaseLine to its owner Component.
 func (r *Reconciler) findComponentForReleaseLine(_ context.Context, obj client.Object) []ctrl.Request {
-	line := obj.(*openchoreov1alpha1.ReleaseLine)
+	line := obj.(*openritiv1alpha1.ReleaseLine)
 	return []ctrl.Request{{NamespacedName: types.NamespacedName{Namespace: line.Namespace, Name: line.Spec.Owner.ComponentName}}}
 }

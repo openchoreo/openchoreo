@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -20,9 +20,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/observer/notifications"
-	"github.com/openchoreo/openchoreo/internal/observer/store/alertentry"
-	observertypes "github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/notifications"
+	"github.com/openriti-platform/openriti/internal/observer/store/alertentry"
+	observertypes "github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 var testPolicy = RetryPolicy{MaxAttempts: 3, AttemptTimeout: 200 * time.Millisecond, Backoff: 10 * time.Millisecond}

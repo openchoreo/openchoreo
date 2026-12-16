@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -25,10 +25,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
@@ -79,11 +79,11 @@ type Reconciler struct {
 // TODO: Optimize to apply resource only if spec has changed
 // TODO: Add events and conditions
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=renderedreleases/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=renderedreleases/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterdataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterobservabilityplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterdataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterobservabilityplanes,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch;create
 // +kubebuilder:rbac:groups="",resources=events,verbs=create
 // +kubebuilder:rbac:groups="networking.k8s.io",resources=networkpolicies,verbs=get;list;watch;create;update;patch;delete
@@ -97,7 +97,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the RenderedRelease instance
-	release := &openchoreov1alpha1.RenderedRelease{}
+	release := &openritiv1alpha1.RenderedRelease{}
 	if err := r.Get(ctx, req.NamespacedName, release); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("RenderedRelease resource not found. Ignoring since it must be deleted.")
@@ -157,7 +157,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// earlier, and gives back what is or was claimed: that is the rollback when a
 	// binding moves back to observing.
 	var desiredResources []*unstructured.Unstructured
-	if effectiveMode(release) == openchoreov1alpha1.RenderedReleaseModeManage {
+	if effectiveMode(release) == openritiv1alpha1.RenderedReleaseModeManage {
 		desiredResources, err = r.makeDesiredResources(release)
 		if err != nil {
 			logger.Error(err, "Failed to make desired resources")
@@ -279,7 +279,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// counts only in Observe mode, or when the release renders it: otherwise it may never
 	// exist, such as the old name of an object the release renders under a new one.
 	awaited := observed
-	if effectiveMode(release) == openchoreov1alpha1.RenderedReleaseModeManage {
+	if effectiveMode(release) == openritiv1alpha1.RenderedReleaseModeManage {
 		awaited = observed.withoutMissing(rendered)
 	}
 	if r.hasTransitioningResources(release.Status.Resources) || r.hasTransitioningResources(awaited.statuses) ||
@@ -313,8 +313,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 // error before the reconcile returns. The observed resources read in this pass are
 // written with it; the applied inventory is kept as it was, since nothing new was
 // applied.
-func (r *Reconciler) markApplyFailed(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease,
-	observedStatuses []openchoreov1alpha1.RenderedManifestStatus, err error) (ctrl.Result, error) {
+func (r *Reconciler) markApplyFailed(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease,
+	observedStatuses []openritiv1alpha1.RenderedManifestStatus, err error) (ctrl.Result, error) {
 	controller.MarkFalseCondition(release, controller.ConditionType(ConditionResourcesApplied),
 		controller.ConditionReason(ReasonApplyFailed),
 		fmt.Sprintf("Failed to apply resources to target plane: %v", err))
@@ -328,8 +328,8 @@ func (r *Reconciler) markApplyFailed(ctx context.Context, old, release *openchor
 // markApplyFailed does. A refusal is not an error: it lasts until someone changes the
 // objects or the release, so the release is checked again at the progressing interval
 // instead of backing off, and at low priority.
-func (r *Reconciler) markApplyRefused(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease,
-	observedStatuses []openchoreov1alpha1.RenderedManifestStatus, refused *refusedError) (ctrl.Result, error) {
+func (r *Reconciler) markApplyRefused(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease,
+	observedStatuses []openritiv1alpha1.RenderedManifestStatus, refused *refusedError) (ctrl.Result, error) {
 	log.FromContext(ctx).Info("Refused to apply resources", "refused", refused.Error())
 	controller.MarkFalseCondition(release, controller.ConditionType(ConditionResourcesApplied),
 		controller.ConditionReason(ReasonApplyRefused),
@@ -343,7 +343,7 @@ func (r *Reconciler) markApplyRefused(ctx context.Context, old, release *opencho
 
 // getDPClient gets the dataplane client for the specified environment
 func (r *Reconciler) getDPClient(ctx context.Context, namespaceName string, environmentName string) (client.Client, error) {
-	env := &openchoreov1alpha1.Environment{}
+	env := &openritiv1alpha1.Environment{}
 	if err := r.Get(ctx, client.ObjectKey{Name: environmentName, Namespace: namespaceName}, env); err != nil {
 		return nil, fmt.Errorf("failed to get environment %s: %w", environmentName, err)
 	}
@@ -364,7 +364,7 @@ func (r *Reconciler) getDPClient(ctx context.Context, namespaceName string, envi
 // getOPClient gets the observability plane client for the specified environment
 // It follows the chain: Environment -> DataPlane -> ObservabilityPlane
 func (r *Reconciler) getOPClient(ctx context.Context, namespaceName string, environmentName string) (client.Client, error) {
-	env := &openchoreov1alpha1.Environment{}
+	env := &openritiv1alpha1.Environment{}
 	if err := r.Get(ctx, client.ObjectKey{Name: environmentName, Namespace: namespaceName}, env); err != nil {
 		return nil, fmt.Errorf("failed to get environment %s: %w", environmentName, err)
 	}
@@ -470,7 +470,7 @@ func hasOtherManager(obj *unstructured.Unstructured) bool {
 }
 
 // makeDesiredResources creates the desired resources from the Release spec
-func (r *Reconciler) makeDesiredResources(release *openchoreov1alpha1.RenderedRelease) ([]*unstructured.Unstructured, error) {
+func (r *Reconciler) makeDesiredResources(release *openritiv1alpha1.RenderedRelease) ([]*unstructured.Unstructured, error) {
 	desiredObjects := make([]*unstructured.Unstructured, 0, len(release.Spec.Resources))
 
 	restartedAt := release.Annotations[controller.AnnotationKeyRestartedAt]
@@ -507,7 +507,7 @@ func (r *Reconciler) makeDesiredResources(release *openchoreov1alpha1.RenderedRe
 	return desiredObjects, nil
 }
 
-// injectRestartedAt sets openchoreo.dev/restartedAt on the pod template of an
+// injectRestartedAt sets openriti.dev/restartedAt on the pod template of an
 // apps/v1 Deployment so a change to the value causes the data plane to perform
 // a rolling restart. It is a no-op for any other kind. Returns an error if the
 // manifest is malformed (e.g. annotations is not a string map), so the caller
@@ -532,7 +532,7 @@ func injectRestartedAt(obj *unstructured.Unstructured, value string) error {
 }
 
 // makeDesiredNamespaces creates namespace objects from the desired resources with proper labels
-func (r *Reconciler) makeDesiredNamespaces(release *openchoreov1alpha1.RenderedRelease, resources []*unstructured.Unstructured) []*corev1.Namespace {
+func (r *Reconciler) makeDesiredNamespaces(release *openritiv1alpha1.RenderedRelease, resources []*unstructured.Unstructured) []*corev1.Namespace {
 	namespaceMap := make(map[string]*corev1.Namespace)
 
 	for _, obj := range resources {
@@ -657,7 +657,7 @@ var wellKnownDataPlaneGVKs = []schema.GroupVersionKind{
 // etc.) and control-plane-only CRDs (e.g. ObservabilityAlertsNotificationChannel) are
 // excluded because the observability-plane agent's RBAC does not cover them.
 var wellKnownObservabilityPlaneGVKs = []schema.GroupVersionKind{
-	{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
+	{Group: "openriti.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
 }
 
 // findAllKnownGVKs finds all GroupVersionKinds that we should query for cleanup.
@@ -683,7 +683,7 @@ var wellKnownObservabilityPlaneGVKs = []schema.GroupVersionKind{
 //   - Current reconciliation: User removed ConfigMap, kept Secret
 //   - Without status: Would only query Secret, miss orphaned ConfigMap
 //   - With status: Queries both Secret + ConfigMap, finds and deletes orphaned ConfigMap
-func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedResources []openchoreov1alpha1.RenderedManifestStatus, targetPlane string) []schema.GroupVersionKind {
+func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedResources []openritiv1alpha1.RenderedManifestStatus, targetPlane string) []schema.GroupVersionKind {
 	gvkSet := make(map[schema.GroupVersionKind]bool)
 
 	// Add GVKs from desired resources (current spec)
@@ -725,7 +725,7 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 }
 
 // listLiveResourcesByGVKs queries specific resource types with label selector
-func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
+func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openritiv1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
 	var allLiveResources []*unstructured.Unstructured
 
 	// Query each GVK with our label selector
@@ -785,7 +785,7 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 // getStableRequeueInterval returns the requeue interval for stable resources: the
 // release's spec.interval when set, else defaultInterval, else DefaultStableInterval.
 // Returns zero duration if spec.interval is set to 0 (no requeue)
-func getStableRequeueInterval(release *openchoreov1alpha1.RenderedRelease, defaultInterval time.Duration) time.Duration {
+func getStableRequeueInterval(release *openritiv1alpha1.RenderedRelease, defaultInterval time.Duration) time.Duration {
 	baseInterval := defaultInterval
 	if baseInterval <= 0 {
 		baseInterval = DefaultStableInterval
@@ -816,7 +816,7 @@ func getResurrectableRequeueInterval() time.Duration {
 // the release's spec.progressingInterval when set, else defaultInterval, else
 // DefaultProgressingInterval.
 // Returns zero duration if progressingInterval is set to 0 (no requeue)
-func getProgressingRequeueInterval(release *openchoreov1alpha1.RenderedRelease, defaultInterval time.Duration) time.Duration {
+func getProgressingRequeueInterval(release *openritiv1alpha1.RenderedRelease, defaultInterval time.Duration) time.Duration {
 	baseInterval := defaultInterval
 	if baseInterval <= 0 {
 		baseInterval = DefaultProgressingInterval
@@ -847,7 +847,7 @@ func addJitter(base time.Duration, maxJitter time.Duration) time.Duration {
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.RenderedRelease{}, builder.WithPredicates(ignoreStatusOnlyUpdates())).
+		For(&openritiv1alpha1.RenderedRelease{}, builder.WithPredicates(ignoreStatusOnlyUpdates())).
 		Named("renderedrelease").
 		Complete(r)
 }

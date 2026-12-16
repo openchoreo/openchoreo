@@ -1,8 +1,8 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package config loads the remote-connect SNI router configuration through the shared
-// OpenChoreo config framework, so the router honors the same override chain as every
+// OpenRiti config framework, so the router honors the same override chain as every
 // other component: struct defaults, then a YAML file, then environment variables, then
 // explicitly-set CLI flags.
 package config
@@ -13,9 +13,9 @@ import (
 
 	"github.com/spf13/pflag"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/logging"
-	remoteagentrouter "github.com/openchoreo/openchoreo/internal/remote-agent-router"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/logging"
+	remoteagentrouter "github.com/openriti-platform/openriti/internal/remote-agent-router"
 )
 
 // EnvPrefix is the environment-variable prefix. Nesting uses a double underscore:

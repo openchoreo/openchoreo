@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -14,9 +14,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/jwt"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/jwt"
 )
 
 // authz evaluate endpoint

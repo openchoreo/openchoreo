@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -6,8 +6,8 @@ package componentrelease
 import (
 	"path/filepath"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/output"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
 )
 
 // buildOutputDirResolver creates an OutputDirResolverFunc that resolves output directories

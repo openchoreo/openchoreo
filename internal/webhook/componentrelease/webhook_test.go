@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -10,7 +10,7 @@ import (
 	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const workloadTypeDeployment = "deployment"
@@ -18,16 +18,16 @@ const workloadTypeDeployment = "deployment"
 var _ = Describe("ComponentRelease Webhook", func() {
 	var (
 		ctx       context.Context
-		obj       *openchoreodevv1alpha1.ComponentRelease
-		oldObj    *openchoreodevv1alpha1.ComponentRelease
+		obj       *openritidevv1alpha1.ComponentRelease
+		oldObj    *openritidevv1alpha1.ComponentRelease
 		validator Validator
 		defaulter Defaulter
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		obj = &openchoreodevv1alpha1.ComponentRelease{}
-		oldObj = &openchoreodevv1alpha1.ComponentRelease{}
+		obj = &openritidevv1alpha1.ComponentRelease{}
+		oldObj = &openritidevv1alpha1.ComponentRelease{}
 		validator = Validator{}
 		defaulter = Defaulter{}
 		Expect(validator).NotTo(BeNil(), "Expected validator to be initialized")
@@ -51,19 +51,19 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	}
 
 	// Helper to create a valid base ComponentRelease
-	validComponentRelease := func() *openchoreodevv1alpha1.ComponentRelease {
-		return &openchoreodevv1alpha1.ComponentRelease{
-			Spec: openchoreodevv1alpha1.ComponentReleaseSpec{
-				Owner: openchoreodevv1alpha1.ComponentReleaseOwner{
+	validComponentRelease := func() *openritidevv1alpha1.ComponentRelease {
+		return &openritidevv1alpha1.ComponentRelease{
+			Spec: openritidevv1alpha1.ComponentReleaseSpec{
+				Owner: openritidevv1alpha1.ComponentReleaseOwner{
 					ProjectName:   "test-project",
 					ComponentName: "test-component",
 				},
-				ComponentType: openchoreodevv1alpha1.ComponentReleaseComponentType{
-					Kind: openchoreodevv1alpha1.ComponentTypeRefKindComponentType,
+				ComponentType: openritidevv1alpha1.ComponentReleaseComponentType{
+					Kind: openritidevv1alpha1.ComponentTypeRefKindComponentType,
 					Name: "deployment/test-type",
-					Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+					Spec: openritidevv1alpha1.ComponentTypeSpec{
 						WorkloadType: workloadTypeDeployment,
-						Resources: []openchoreodevv1alpha1.ResourceTemplate{
+						Resources: []openritidevv1alpha1.ResourceTemplate{
 							{
 								ID:       "deployment",
 								Template: validDeploymentTemplate(),
@@ -71,9 +71,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 						},
 					},
 				},
-				ComponentProfile: &openchoreodevv1alpha1.ComponentProfile{},
-				Workload: openchoreodevv1alpha1.WorkloadTemplateSpec{
-					Container: openchoreodevv1alpha1.Container{
+				ComponentProfile: &openritidevv1alpha1.ComponentProfile{},
+				Workload: openritidevv1alpha1.WorkloadTemplateSpec{
+					Container: openritidevv1alpha1.Container{
 						Image: "nginx:latest",
 					},
 				},
@@ -91,9 +91,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit workload endpoints that set only protocol or only the deprecated type", func() {
 			obj = validComponentRelease()
-			obj.Spec.Workload.Endpoints = map[string]openchoreodevv1alpha1.WorkloadEndpoint{
-				"api":    {Protocol: openchoreodevv1alpha1.EndpointProtocolHTTP, Port: 8080},
-				"legacy": {Type: openchoreodevv1alpha1.EndpointProtocolGRPC, Port: 9090}, //nolint:staticcheck // the deprecated field is still accepted
+			obj.Spec.Workload.Endpoints = map[string]openritidevv1alpha1.WorkloadEndpoint{
+				"api":    {Protocol: openritidevv1alpha1.EndpointProtocolHTTP, Port: 8080},
+				"legacy": {Type: openritidevv1alpha1.EndpointProtocolGRPC, Port: 9090}, //nolint:staticcheck // the deprecated field is still accepted
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -102,7 +102,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject a workload endpoint without a protocol", func() {
 			obj = validComponentRelease()
-			obj.Spec.Workload.Endpoints = map[string]openchoreodevv1alpha1.WorkloadEndpoint{
+			obj.Spec.Workload.Endpoints = map[string]openritidevv1alpha1.WorkloadEndpoint{
 				"api": {Port: 8080},
 			}
 
@@ -113,10 +113,10 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject a workload endpoint whose protocol and type disagree", func() {
 			obj = validComponentRelease()
-			obj.Spec.Workload.Endpoints = map[string]openchoreodevv1alpha1.WorkloadEndpoint{
+			obj.Spec.Workload.Endpoints = map[string]openritidevv1alpha1.WorkloadEndpoint{
 				"api": {
-					Protocol: openchoreodevv1alpha1.EndpointProtocolHTTP,
-					Type:     openchoreodevv1alpha1.EndpointProtocolGRPC, //nolint:staticcheck // conflicts with protocol on purpose
+					Protocol: openritidevv1alpha1.EndpointProtocolHTTP,
+					Type:     openritidevv1alpha1.EndpointProtocolGRPC, //nolint:staticcheck // conflicts with protocol on purpose
 					Port:     8080,
 				},
 			}
@@ -128,12 +128,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit valid ComponentRelease with parameters schema and values", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
@@ -152,12 +152,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 			// This means omitting them during validation is valid. The actual defaults are applied later
 			// during rendering in the ReleaseBinding controller, not during webhook validation.
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"image":{"type":"string","default":"nginx"}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
@@ -173,12 +173,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 		It("should admit ComponentRelease with partial parameters when others have defaults", func() {
 			// "name" has no default so it's required; "replicas" has a default so it's optional
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"name":{"type":"string"}},"required":["name"]}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -195,17 +195,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit ComponentRelease with valid trait instance parameters", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"mountPath":{"type":"string"},"size":{"type":"string","default":"10Gi"}},"required":["mountPath"]}`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -215,9 +215,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 					},
 				},
 			}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "data-storage",
 					Parameters: &runtime.RawExtension{
@@ -234,12 +234,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("Parameter Schema Validation", func() {
 		It("should reject when required parameter is missing", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer"},"name":{"type":"string"}},"required":["replicas","name"]}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -257,12 +257,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject when parameter has wrong type", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer"}},"required":["replicas"]}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -280,17 +280,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject when trait instance parameter is missing required field", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"mountPath":{"type":"string"},"size":{"type":"string"}},"required":["mountPath","size"]}`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -300,9 +300,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 					},
 				},
 			}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "data-storage",
 					Parameters: &runtime.RawExtension{
@@ -318,10 +318,10 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject when trait referenced in componentProfile doesn't exist in traits", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{}
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "nonexistent-trait",
 					InstanceName: "instance1",
 				},
@@ -334,12 +334,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject duplicate trait instance names", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -349,14 +349,14 @@ var _ = Describe("ComponentRelease Webhook", func() {
 					},
 				},
 			}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "duplicate-name",
 				},
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "duplicate-name", // duplicate
 				},
@@ -371,12 +371,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("OpenAPIV3Schema Support", func() {
 		It("should admit ComponentRelease with openAPIV3Schema parameters schema and values", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
@@ -392,12 +392,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit ComponentRelease when openAPIV3Schema parameter with default is omitted", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"image":{"type":"string","default":"nginx"}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
@@ -411,12 +411,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject when required openAPIV3Schema parameter is missing", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer"},"name":{"type":"string"}},"required":["replicas","name"]}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -433,12 +433,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject when openAPIV3Schema parameter has wrong type", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer"}},"required":["replicas"]}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -455,12 +455,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit openAPIV3Schema with $defs/$ref resolved parameters", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","$defs":{"ResourceQuantity":{"type":"object","properties":{"cpu":{"type":"string","default":"100m"},"memory":{"type":"string","default":"256Mi"}}}},"properties":{"resources":{"$ref":"#/$defs/ResourceQuantity","default":{}}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -476,7 +476,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject invalid JSON in openAPIV3Schema ComponentType parameters", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{malformed json`),
 				},
@@ -489,17 +489,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit trait instance parameters validated against openAPIV3Schema", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"mountPath":{"type":"string"},"size":{"type":"string","default":"10Gi"}},"required":["mountPath"]}`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -509,9 +509,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 					},
 				},
 			}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "data-storage",
 					Parameters: &runtime.RawExtension{
@@ -526,17 +526,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject missing required trait parameter with openAPIV3Schema", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"mountPath":{"type":"string"},"size":{"type":"string"}},"required":["mountPath","size"]}`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -546,9 +546,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 					},
 				},
 			}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "data-storage",
 					Parameters: &runtime.RawExtension{
@@ -564,12 +564,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit CEL expressions in ComponentType with openAPIV3Schema", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"enabled":{"type":"boolean","default":true}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:          "deployment",
 					IncludeWhen: "${parameters.enabled}",
@@ -583,31 +583,31 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should validate validation rules with openAPIV3Schema in ComponentType and Traits", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.ComponentType.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.replicas > 0}", Message: "replicas must be positive"},
 			}
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"size":{"type":"integer","default":10}}}`),
 							},
 						},
-						Validations: []openchoreodevv1alpha1.ValidationRule{
+						Validations: []openritidevv1alpha1.ValidationRule{
 							{Rule: "${parameters.size > 0}", Message: "size must be positive"},
 						},
 					},
@@ -620,17 +620,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject invalid JSON in openAPIV3Schema Trait parameters", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{malformed`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -650,7 +650,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("CEL Validation in Embedded ComponentType", func() {
 		It("should reject malformed CEL expression in ComponentType resource template", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -666,7 +666,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject forEach not wrapped in ${...} in ComponentType", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:      "deployment",
 					ForEach: "parameters.items", // missing ${...}
@@ -684,7 +684,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject includeWhen not wrapped in ${...} in ComponentType", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:          "deployment",
 					IncludeWhen: "parameters.enabled", // missing ${...}
@@ -701,12 +701,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit valid CEL expressions in ComponentType", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"enabled":{"type":"boolean","default":true}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:          "deployment",
 					IncludeWhen: "${parameters.enabled}",
@@ -722,12 +722,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("CEL Validation in Embedded Traits", func() {
 		It("should reject malformed CEL expression in Trait creates template", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test"}, "spec": {"resources": {"requests": {"storage": "${parameters.size +}"}}}}`),
@@ -745,19 +745,19 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject malformed CEL expression in Trait patches", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "sidecar",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Patches: []openchoreodevv1alpha1.TraitPatch{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Patches: []openritidevv1alpha1.TraitPatch{
 							{
-								Target: openchoreodevv1alpha1.PatchTarget{
+								Target: openritidevv1alpha1.PatchTarget{
 									Group:   "apps",
 									Version: "v1",
 									Kind:    "Deployment",
 								},
-								Operations: []openchoreodevv1alpha1.JSONPatchOperation{
+								Operations: []openritidevv1alpha1.JSONPatchOperation{
 									{
 										Op:    "add",
 										Path:  "/spec/template/spec/containers/-",
@@ -777,31 +777,31 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit valid CEL expressions in Trait creates and patches", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"size":{"type":"string","default":"10Gi"}}}`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "${metadata.name}-pvc"}, "spec": {"resources": {"requests": {"storage": "${parameters.size}"}}}}`),
 								},
 							},
 						},
-						Patches: []openchoreodevv1alpha1.TraitPatch{
+						Patches: []openritidevv1alpha1.TraitPatch{
 							{
-								Target: openchoreodevv1alpha1.PatchTarget{
+								Target: openritidevv1alpha1.PatchTarget{
 									Group:   "apps",
 									Version: "v1",
 									Kind:    "Deployment",
 								},
-								Operations: []openchoreodevv1alpha1.JSONPatchOperation{
+								Operations: []openritidevv1alpha1.JSONPatchOperation{
 									{
 										Op:   "add",
 										Path: "/spec/template/spec/volumes/-",
@@ -824,7 +824,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("CEL Validation in Validation Rules", func() {
 		It("should reject malformed CEL expression in ComponentType validation rule", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.ComponentType.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.x +}", Message: "bad rule"},
 			}
 
@@ -835,12 +835,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject non-boolean CEL expression in ComponentType validation rule", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"name":{"type":"string","default":"app"}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.ComponentType.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.name}", Message: "returns string not bool"},
 			}
 
@@ -851,31 +851,31 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should admit valid validation rules in ComponentType and Traits", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
 				},
 			}
-			obj.Spec.ComponentType.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.ComponentType.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.replicas > 0}", Message: "replicas must be positive"},
 			}
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"size":{"type":"integer","default":10}}}`),
 							},
 						},
-						Validations: []openchoreodevv1alpha1.ValidationRule{
+						Validations: []openritidevv1alpha1.ValidationRule{
 							{Rule: "${parameters.size > 0}", Message: "size must be positive"},
 						},
 					},
@@ -890,7 +890,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("Resource Structure Validation", func() {
 		It("should reject missing apiVersion in ComponentType resource template", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -906,7 +906,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject missing kind in ComponentType resource template", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -922,7 +922,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject missing metadata.name in ComponentType resource template", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -938,12 +938,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject missing apiVersion in Trait creates template", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -962,7 +962,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 		It("should reject when no resource matches workloadType", func() {
 			obj = validComponentRelease()
 			obj.Spec.ComponentType.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.ComponentType.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.ComponentType.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "service",
 					Template: &runtime.RawExtension{
@@ -987,12 +987,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject Deployment kind in embedded Trait creates", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "bad-trait",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "extra-deploy"}}`),
@@ -1011,12 +1011,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject StatefulSet kind in embedded Trait creates", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "bad-trait",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "apps/v1", "kind": "StatefulSet", "metadata": {"name": "extra-sts"}}`),
@@ -1035,12 +1035,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject Job kind in embedded Trait creates", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "bad-trait",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "extra-job"}}`),
@@ -1059,12 +1059,12 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject workload resource kind case-insensitively in embedded Trait creates", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "bad-trait",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "apps/v1", "kind": "deployment", "metadata": {"name": "extra"}}`),
@@ -1084,7 +1084,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("Schema Parsing Failures", func() {
 		It("should reject invalid JSON in ComponentType schema parameters", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{malformed json`),
 				},
@@ -1097,7 +1097,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject truncated JSON in ComponentType schema parameters", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.ComponentType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 
 				OpenAPIV3Schema: &runtime.RawExtension{
 
@@ -1112,17 +1112,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject invalid JSON in Trait schema", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{malformed`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -1156,14 +1156,14 @@ var _ = Describe("ComponentRelease Webhook", func() {
 		})
 
 		It("should return error when oldObj is wrong type on update", func() {
-			wrongObj := &openchoreodevv1alpha1.Component{}
+			wrongObj := &openritidevv1alpha1.Component{}
 			_, err := validator.ValidateUpdate(ctx, wrongObj, obj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentRelease object for the oldObj but got"))
 		})
 
 		It("should return error when newObj is wrong type on update", func() {
-			wrongObj := &openchoreodevv1alpha1.Component{}
+			wrongObj := &openritidevv1alpha1.Component{}
 			_, err := validator.ValidateUpdate(ctx, oldObj, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentRelease object for the newObj but got"))
@@ -1178,7 +1178,7 @@ var _ = Describe("ComponentRelease Webhook", func() {
 		})
 
 		It("should return error when obj is wrong type on delete", func() {
-			wrongObj := &openchoreodevv1alpha1.Component{}
+			wrongObj := &openritidevv1alpha1.Component{}
 			_, err := validator.ValidateDelete(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentRelease object but got"))
@@ -1188,17 +1188,17 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("Trait instance parameter validation edge cases", func() {
 		It("should return error when trait instance parameters contain invalid YAML", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{
+					Spec: openritidevv1alpha1.TraitSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"mountPath":{"type":"string"}},"required":["mountPath"]}`),
 							},
 						},
-						Creates: []openchoreodevv1alpha1.TraitCreate{
+						Creates: []openritidevv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": {"name": "test-pvc"}}`),
@@ -1208,9 +1208,9 @@ var _ = Describe("ComponentRelease Webhook", func() {
 					},
 				},
 			}
-			obj.Spec.ComponentProfile.Traits = []openchoreodevv1alpha1.ComponentProfileTrait{
+			obj.Spec.ComponentProfile.Traits = []openritidevv1alpha1.ComponentProfileTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "storage",
 					InstanceName: "data-storage",
 					Parameters: &runtime.RawExtension{
@@ -1228,10 +1228,10 @@ var _ = Describe("ComponentRelease Webhook", func() {
 	Context("Post-Render Validation in Embedded Resources", func() {
 		It("should admit valid postRenderValidations in frozen ComponentType", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.PostRenderValidations = []openchoreodevv1alpha1.PostRenderValidation{
+			obj.Spec.ComponentType.Spec.PostRenderValidations = []openritidevv1alpha1.PostRenderValidation{
 				{
-					Target: openchoreodevv1alpha1.PostRenderTarget{
-						PatchTarget: openchoreodevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
+					Target: openritidevv1alpha1.PostRenderTarget{
+						PatchTarget: openritidevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
 					},
 					Rule:    "${resource.spec.replicas == 1}",
 					Message: "single replica",
@@ -1244,10 +1244,10 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject malformed postRenderValidations rule in frozen ComponentType", func() {
 			obj = validComponentRelease()
-			obj.Spec.ComponentType.Spec.PostRenderValidations = []openchoreodevv1alpha1.PostRenderValidation{
+			obj.Spec.ComponentType.Spec.PostRenderValidations = []openritidevv1alpha1.PostRenderValidation{
 				{
-					Target: openchoreodevv1alpha1.PostRenderTarget{
-						PatchTarget: openchoreodevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
+					Target: openritidevv1alpha1.PostRenderTarget{
+						PatchTarget: openritidevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
 					},
 					Rule:    "${resource.spec.replicas ==}",
 					Message: "single replica",
@@ -1264,15 +1264,15 @@ var _ = Describe("ComponentRelease Webhook", func() {
 
 		It("should reject malformed postRenderValidations rule in frozen Trait spec", func() {
 			obj = validComponentRelease()
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentReleaseTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind: openritidevv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreodevv1alpha1.TraitSpec{
-						PostRenderValidations: []openchoreodevv1alpha1.PostRenderValidation{
+					Spec: openritidevv1alpha1.TraitSpec{
+						PostRenderValidations: []openritidevv1alpha1.PostRenderValidation{
 							{
-								Target: openchoreodevv1alpha1.PostRenderTarget{
-									PatchTarget: openchoreodevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
+								Target: openritidevv1alpha1.PostRenderTarget{
+									PatchTarget: openritidevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
 								},
 								Rule:    "${resource.spec.replicas ==}",
 								Message: "single replica",

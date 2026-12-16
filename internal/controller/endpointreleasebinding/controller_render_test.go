@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -20,12 +20,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/networkpolicy"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/networkpolicy"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
 )
 
 // These drive the full reconcile through a fake client registered with the
@@ -43,7 +43,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		base := []client.Object{newEnvironment(), newDataPlane(), newProject(), newEndpointCR()}
 		seen := map[string]bool{}
 		for _, obj := range objs {
-			if rb, ok := obj.(*openchoreov1alpha1.ReleaseBinding); ok {
+			if rb, ok := obj.(*openritiv1alpha1.ReleaseBinding); ok {
 				for _, in := range releaseBindingInputs(rb) {
 					key := fmt.Sprintf("%T/%s", in, in.GetName())
 					if !seen[key] {
@@ -56,57 +56,57 @@ var _ = Describe("Backend resolution and rendering", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(append(base, objs...)...).
-			WithStatusSubresource(&openchoreov1alpha1.EndpointReleaseBinding{}, &openchoreov1alpha1.RenderedRelease{}).
-			WithIndex(&openchoreov1alpha1.ReleaseBinding{},
+			WithStatusSubresource(&openritiv1alpha1.EndpointReleaseBinding{}, &openritiv1alpha1.RenderedRelease{}).
+			WithIndex(&openritiv1alpha1.ReleaseBinding{},
 				controller.IndexKeyReleaseBindingOwnerEnv, controller.IndexReleaseBindingOwnerEnv).
-			WithIndex(&openchoreov1alpha1.EndpointReleaseBinding{},
+			WithIndex(&openritiv1alpha1.EndpointReleaseBinding{},
 				controller.IndexKeyEndpointReleaseBindingOwnerEndpointName, controller.IndexEndpointReleaseBindingOwner).
 			Build()
 		return &Reconciler{Client: cli, Scheme: scheme.Scheme, Pipeline: endpointpipeline.NewPipeline()}, cli
 	}
 
 	// reconcileBinding runs the finalizer-adding pass and the reconcile pass.
-	reconcileBinding := func(r *Reconciler, cli client.Client, b *openchoreov1alpha1.EndpointReleaseBinding) *openchoreov1alpha1.EndpointReleaseBinding {
+	reconcileBinding := func(r *Reconciler, cli client.Client, b *openritiv1alpha1.EndpointReleaseBinding) *openritiv1alpha1.EndpointReleaseBinding {
 		req := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(b)}
 		for range 2 {
 			_, err := r.Reconcile(fctx, req)
 			Expect(err).NotTo(HaveOccurred())
 		}
-		updated := &openchoreov1alpha1.EndpointReleaseBinding{}
+		updated := &openritiv1alpha1.EndpointReleaseBinding{}
 		Expect(cli.Get(fctx, req.NamespacedName, updated)).To(Succeed())
 		return updated
 	}
 
-	condition := func(b *openchoreov1alpha1.EndpointReleaseBinding, ct controller.ConditionType) *metav1.Condition {
+	condition := func(b *openritiv1alpha1.EndpointReleaseBinding, ct controller.ConditionType) *metav1.Condition {
 		cond := meta.FindStatusCondition(b.Status.Conditions, string(ct))
 		Expect(cond).NotTo(BeNil(), "expected %s condition", ct)
 		return cond
 	}
 
-	renderedRelease := func(cli client.Client, b *openchoreov1alpha1.EndpointReleaseBinding) (*openchoreov1alpha1.RenderedRelease, error) {
-		rr := &openchoreov1alpha1.RenderedRelease{}
+	renderedRelease := func(cli client.Client, b *openritiv1alpha1.EndpointReleaseBinding) (*openritiv1alpha1.RenderedRelease, error) {
+		rr := &openritiv1alpha1.RenderedRelease{}
 		err := cli.Get(fctx, client.ObjectKey{Namespace: testNamespace, Name: makeRenderedReleaseName(b)}, rr)
 		return rr, err
 	}
 
 	// reportHealthy records every rendered resource as healthy, as the data
 	// plane would once it has applied them.
-	reportHealthy := func(cli client.Client, rr *openchoreov1alpha1.RenderedRelease) {
+	reportHealthy := func(cli client.Client, rr *openritiv1alpha1.RenderedRelease) {
 		rr.Status.Resources = nil
 		for _, res := range rr.Spec.Resources {
 			var obj unstructured.Unstructured
 			Expect(json.Unmarshal(res.Object.Raw, &obj.Object)).To(Succeed())
 			gvk := obj.GroupVersionKind()
-			rr.Status.Resources = append(rr.Status.Resources, openchoreov1alpha1.RenderedManifestStatus{
+			rr.Status.Resources = append(rr.Status.Resources, openritiv1alpha1.RenderedManifestStatus{
 				ID: res.ID, Group: gvk.Group, Version: gvk.Version, Kind: gvk.Kind,
-				Name: obj.GetName(), HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				Name: obj.GetName(), HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 			})
 		}
 		Expect(cli.Status().Update(fctx, rr)).To(Succeed())
 	}
 
 	// manifest returns the RenderedRelease resource with the given ID.
-	manifest := func(rr *openchoreov1alpha1.RenderedRelease, id string) map[string]any {
+	manifest := func(rr *openritiv1alpha1.RenderedRelease, id string) map[string]any {
 		for _, res := range rr.Spec.Resources {
 			if res.ID == id {
 				var obj map[string]any
@@ -120,8 +120,8 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	// setReleasedEndpoint edits the "http" workload endpoint of the release the
 	// ReleaseBinding deploys.
-	setReleasedEndpoint := func(cli client.Client, rb *openchoreov1alpha1.ReleaseBinding, edit func(*openchoreov1alpha1.WorkloadEndpoint)) {
-		cr := &openchoreov1alpha1.ComponentRelease{}
+	setReleasedEndpoint := func(cli client.Client, rb *openritiv1alpha1.ReleaseBinding, edit func(*openritiv1alpha1.WorkloadEndpoint)) {
+		cr := &openritiv1alpha1.ComponentRelease{}
 		Expect(cli.Get(fctx, client.ObjectKey{Namespace: testNamespace, Name: rb.Spec.ReleaseName}, cr)).To(Succeed())
 		ep := cr.Spec.Workload.Endpoints["http"]
 		edit(&ep)
@@ -129,7 +129,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		Expect(cli.Update(fctx, cr)).To(Succeed())
 	}
 
-	routeBackendRefs := func(rr *openchoreov1alpha1.RenderedRelease) []any {
+	routeBackendRefs := func(rr *openritiv1alpha1.RenderedRelease) []any {
 		route := manifest(rr, "route")
 		rule := route["spec"].(map[string]any)["rules"].([]any)[0].(map[string]any)
 		return rule["backendRefs"].([]any)
@@ -152,11 +152,11 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 		rr, err := renderedRelease(cli, updated)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(rr.Spec.Owner).To(Equal(openchoreov1alpha1.RenderedReleaseOwner{
+		Expect(rr.Spec.Owner).To(Equal(openritiv1alpha1.RenderedReleaseOwner{
 			ProjectName: testProject, EndpointName: testEndpoint,
 		}))
 		Expect(rr.Spec.EnvironmentName).To(Equal(testEnvName))
-		Expect(rr.Spec.TargetPlane).To(Equal(openchoreov1alpha1.TargetPlaneDataPlane))
+		Expect(rr.Spec.TargetPlane).To(Equal(openritiv1alpha1.TargetPlaneDataPlane))
 		Expect(routeBackendRefs(rr)).To(Equal([]any{
 			map[string]any{"name": "greeter-svc", "port": float64(8080), "weight": float64(90)},
 			map[string]any{"name": "greeter-v2-svc", "port": float64(8080), "weight": float64(10)},
@@ -200,7 +200,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
 		b := newBinding("foreign", testRelease)
 		r, cli := build(release, b, deployedComponent("greeter", dpNS))
-		ep := &openchoreov1alpha1.Endpoint{}
+		ep := &openritiv1alpha1.Endpoint{}
 		Expect(cli.Get(fctx, client.ObjectKey{Namespace: testNamespace, Name: testEndpoint}, ep)).To(Succeed())
 		ep.Spec.Owner.ProjectName = "billing"
 		Expect(cli.Update(fctx, ep)).To(Succeed())
@@ -259,7 +259,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 	It("renders the environment's weights from spec.backendOverrides without a new release", func() {
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), componentBackend("canary", "greeter-v2", 0))
 		b := newBinding("override", testRelease)
-		b.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{
+		b.Spec.BackendOverrides = []openritiv1alpha1.EndpointBackendOverride{
 			{Name: "stable", Weight: ptr.To[int32](75)},
 			{Name: "canary", Weight: ptr.To[int32](25)},
 		}
@@ -286,7 +286,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		// name it, as after promoting a release that removed a backend.
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 100))
 		b := newBinding("retired", testRelease)
-		b.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{
+		b.Spec.BackendOverrides = []openritiv1alpha1.EndpointBackendOverride{
 			{Name: "stable", Weight: ptr.To[int32](100)},
 			{Name: "canary", Weight: ptr.To[int32](0)},
 		}
@@ -315,9 +315,9 @@ var _ = Describe("Backend resolution and rendering", func() {
 		before, err := renderedRelease(cli, b)
 		Expect(err).NotTo(HaveOccurred())
 
-		live := &openchoreov1alpha1.EndpointReleaseBinding{}
+		live := &openritiv1alpha1.EndpointReleaseBinding{}
 		Expect(cli.Get(fctx, client.ObjectKeyFromObject(b), live)).To(Succeed())
-		live.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{{Name: "stable", Weight: ptr.To[int32](0)}}
+		live.Spec.BackendOverrides = []openritiv1alpha1.EndpointBackendOverride{{Name: "stable", Weight: ptr.To[int32](0)}}
 		Expect(cli.Update(fctx, live)).To(Succeed())
 		updated := reconcileBinding(r, cli, b)
 
@@ -331,15 +331,15 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	It("reports an override match it can't render once, without rewriting status on every pass", func() {
 		preview := componentBackend("preview", "greeter-v2", 0)
-		preview.Match = &openchoreov1alpha1.EndpointMatch{
-			Headers: []openchoreov1alpha1.EndpointHeaderMatch{{Name: "x-preview", Value: "true"}},
+		preview.Match = &openritiv1alpha1.EndpointMatch{
+			Headers: []openritiv1alpha1.EndpointHeaderMatch{{Name: "x-preview", Value: "true"}},
 		}
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), preview)
 		b := newBinding("invalid-match", testRelease)
-		b.Spec.BackendOverrides = []openchoreov1alpha1.EndpointBackendOverride{{
+		b.Spec.BackendOverrides = []openritiv1alpha1.EndpointBackendOverride{{
 			Name: "preview",
-			Match: &openchoreov1alpha1.EndpointMatch{Headers: []openchoreov1alpha1.EndpointHeaderMatch{{
-				Name: "x-preview", Type: openchoreov1alpha1.EndpointHeaderMatchRegularExpression, Value: "(",
+			Match: &openritiv1alpha1.EndpointMatch{Headers: []openritiv1alpha1.EndpointHeaderMatch{{
+				Name: "x-preview", Type: openritiv1alpha1.EndpointHeaderMatchRegularExpression, Value: "(",
 			}}},
 		}}
 		r, cli := build(release, b, deployedComponent("greeter", dpNS), deployedComponent("greeter-v2", dpNS))
@@ -356,13 +356,13 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	// canaryAndShadow is a release whose canary is reached by a header match
 	// and whose shadow gets a 10% mirror, on the given type template.
-	canaryAndShadow := func(name, tmpl string) *openchoreov1alpha1.EndpointRelease {
+	canaryAndShadow := func(name, tmpl string) *openritiv1alpha1.EndpointRelease {
 		canary := componentBackend("canary", "greeter-v2", 0)
-		canary.Match = &openchoreov1alpha1.EndpointMatch{
-			Headers: []openchoreov1alpha1.EndpointHeaderMatch{{Name: "x-canary", Value: "true"}},
+		canary.Match = &openritiv1alpha1.EndpointMatch{
+			Headers: []openritiv1alpha1.EndpointHeaderMatch{{Name: "x-canary", Value: "true"}},
 		}
 		shadow := componentBackend("shadow", "greeter-shadow", 0)
-		shadow.Mirror = &openchoreov1alpha1.EndpointMirror{Percent: 10}
+		shadow.Mirror = &openritiv1alpha1.EndpointMirror{Percent: 10}
 		release := newRelease(name, componentBackend("stable", "greeter", 100), canary, shadow)
 		release.Spec.EndpointType.Spec.Resources[0].Template.Raw = []byte(tmpl)
 		return release
@@ -409,7 +409,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	It("renders a 0% mirror on a type that doesn't read ${rules}", func() {
 		shadow := componentBackend("shadow", "greeter-shadow", 0)
-		shadow.Mirror = &openchoreov1alpha1.EndpointMirror{Percent: 0}
+		shadow.Mirror = &openritiv1alpha1.EndpointMirror{Percent: 0}
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 100), shadow)
 		b := newBinding("mirror-off", testRelease)
 		r, cli := build(append(deployed(), release, b)...)
@@ -439,7 +439,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 	})
 
 	DescribeTable("reports why a component backend cannot be used",
-		func(rb func() *openchoreov1alpha1.ReleaseBinding, reason, message string) {
+		func(rb func() *openritiv1alpha1.ReleaseBinding, reason, message string) {
 			release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
 			b := newBinding("unusable", testRelease)
 			r, cli := build(release, b, rb())
@@ -451,17 +451,17 @@ var _ = Describe("Backend resolution and rendering", func() {
 			Expect(st.Reason).To(Equal(reason))
 			Expect(st.Message).To(ContainSubstring(message))
 		},
-		Entry("undeployed", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("undeployed", func() *openritiv1alpha1.ReleaseBinding {
 			rb := deployedComponent("greeter", dpNS)
-			rb.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+			rb.Spec.State = openritiv1alpha1.ReleaseStateUndeploy
 			return rb
 		}, BackendReasonNotDeployed, `component "greeter" is undeployed`),
-		Entry("endpoint without an address before the ReleaseBinding has rendered", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("endpoint without an address before the ReleaseBinding has rendered", func() *openritiv1alpha1.ReleaseBinding {
 			rb := deployedComponent("greeter", dpNS)
 			rb.Status.Endpoints = nil
 			return rb
 		}, BackendReasonEndpointNotAvailable, `endpoint "http" of component "greeter" has no in-cluster address`),
-		Entry("endpoint without an address while the ReleaseBinding renders a new spec", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("endpoint without an address while the ReleaseBinding renders a new spec", func() *openritiv1alpha1.ReleaseBinding {
 			// The endpoints still describe generation 1.
 			rb := renderedWithoutService()
 			rb.Generation = 2
@@ -470,21 +470,21 @@ var _ = Describe("Backend resolution and rendering", func() {
 		// Observe mode renders no release, and the observed pods do not carry the
 		// selectors a type would select, so the backend is reported as blocked
 		// by the mode rather than as waiting for an address.
-		Entry("endpoint without an address on an Observe-mode ReleaseBinding", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("endpoint without an address on an Observe-mode ReleaseBinding", func() *openritiv1alpha1.ReleaseBinding {
 			rb := renderedWithoutService()
-			rb.Spec.Mode = openchoreov1alpha1.BindingModeObserve
+			rb.Spec.Mode = openritiv1alpha1.BindingModeObserve
 			rb.Status.EndpointsObservedGeneration = 0 // the controller clears it in Observe mode
 			return rb
 		}, BackendReasonObservedComponent, `and its ReleaseBinding is in Observe mode`),
-		Entry("endpoint without an address on an Observe-mode ReleaseBinding that kept a stale observation", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("endpoint without an address on an Observe-mode ReleaseBinding that kept a stale observation", func() *openritiv1alpha1.ReleaseBinding {
 			rb := renderedWithoutService()
-			rb.Spec.Mode = openchoreov1alpha1.BindingModeObserve
+			rb.Spec.Mode = openritiv1alpha1.BindingModeObserve
 			return rb
 		}, BackendReasonObservedComponent, `and its ReleaseBinding is in Observe mode`),
-		Entry("Service in another namespace", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("Service in another namespace", func() *openritiv1alpha1.ReleaseBinding {
 			return deployedComponent("greeter", "some-other-namespace")
 		}, BackendReasonNamespaceMismatch, `is served from namespace "some-other-namespace"`),
-		Entry("no release to read the container port from", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("no release to read the container port from", func() *openritiv1alpha1.ReleaseBinding {
 			rb := deployedComponent("greeter", dpNS)
 			rb.Spec.ReleaseName = ""
 			return rb
@@ -525,14 +525,14 @@ var _ = Describe("Backend resolution and rendering", func() {
 	// Each row sets UDP in only one of the two protocol sources, so it fails if
 	// the resolver reads the protocol from the other one.
 	DescribeTable("reports a backend whose endpoint no route can carry",
-		func(rb func() *openchoreov1alpha1.ReleaseBinding, releaseUDP bool) {
+		func(rb func() *openritiv1alpha1.ReleaseBinding, releaseUDP bool) {
 			release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
 			b := newBinding("udp", testRelease)
 			binding := rb()
 			r, cli := build(release, b, binding)
 			if releaseUDP {
-				setReleasedEndpoint(cli, binding, func(ep *openchoreov1alpha1.WorkloadEndpoint) {
-					ep.Protocol = openchoreov1alpha1.EndpointProtocolUDP
+				setReleasedEndpoint(cli, binding, func(ep *openritiv1alpha1.WorkloadEndpoint) {
+					ep.Protocol = openritiv1alpha1.EndpointProtocolUDP
 				})
 			}
 
@@ -543,9 +543,9 @@ var _ = Describe("Backend resolution and rendering", func() {
 			Expect(st.Reason).To(Equal(BackendReasonUnsupportedProtocol))
 			Expect(st.Message).To(ContainSubstring("uses protocol UDP"))
 		},
-		Entry("with the component's Service, from its status entry while the release says HTTP", func() *openchoreov1alpha1.ReleaseBinding {
+		Entry("with the component's Service, from its status entry while the release says HTTP", func() *openritiv1alpha1.ReleaseBinding {
 			rb := deployedComponent("greeter", dpNS)
-			rb.Status.Endpoints[0].Type = openchoreov1alpha1.EndpointProtocolUDP
+			rb.Status.Endpoints[0].Type = openritiv1alpha1.EndpointProtocolUDP
 			return rb
 		}, false),
 		Entry("without the component's Service, from the release", renderedWithoutService, true),
@@ -556,15 +556,15 @@ var _ = Describe("Backend resolution and rendering", func() {
 		// on 9090, but its status still reports the HTTP Service it rendered
 		// for the previous release. Routes must target that Service as it is.
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
-		release.Spec.EndpointType.Spec.Validations = []openchoreov1alpha1.ValidationRule{{
+		release.Spec.EndpointType.Spec.Validations = []openritiv1alpha1.ValidationRule{{
 			Rule:    `${backends.all(b, b.protocol == "HTTP" && b.port == 8080)}`,
 			Message: "backend protocol and port must match the rendered Service",
 		}}
 		b := newBinding("rollout", testRelease)
 		rb := deployedComponent("greeter", dpNS)
 		r, cli := build(release, b, rb)
-		setReleasedEndpoint(cli, rb, func(ep *openchoreov1alpha1.WorkloadEndpoint) {
-			ep.Protocol = openchoreov1alpha1.EndpointProtocolGRPC
+		setReleasedEndpoint(cli, rb, func(ep *openritiv1alpha1.WorkloadEndpoint) {
+			ep.Protocol = openritiv1alpha1.EndpointProtocolGRPC
 		})
 
 		updated := reconcileBinding(r, cli, b)
@@ -580,7 +580,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	It("reports RenderingFailed when a type validation rule rejects the backends", func() {
 		release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
-		release.Spec.EndpointType.Spec.Validations = []openchoreov1alpha1.ValidationRule{{
+		release.Spec.EndpointType.Spec.Validations = []openritiv1alpha1.ValidationRule{{
 			Rule:    `${backends.all(b, b.protocol == "gRPC")}`,
 			Message: "this type only routes gRPC backends",
 		}}
@@ -594,7 +594,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		Expect(synced.Message).To(ContainSubstring("this type only routes gRPC backends"))
 	})
 
-	withURLs := func(release *openchoreov1alpha1.EndpointRelease, urls *openchoreov1alpha1.EndpointTypeURLs) *openchoreov1alpha1.EndpointRelease {
+	withURLs := func(release *openritiv1alpha1.EndpointRelease, urls *openritiv1alpha1.EndpointTypeURLs) *openritiv1alpha1.EndpointRelease {
 		release.Spec.EndpointType.Spec.URLs = urls
 		return release
 	}
@@ -602,14 +602,14 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	It("resolves the type's URLs into status.urls for the requested visibilities", func() {
 		release := withURLs(newRelease(testRelease, componentBackend("stable", "greeter", 90), componentBackend("canary", "greeter-v2", 10)),
-			&openchoreov1alpha1.EndpointTypeURLs{
-				External: &openchoreov1alpha1.EndpointURLTemplate{
+			&openritiv1alpha1.EndpointTypeURLs{
+				External: &openritiv1alpha1.EndpointURLTemplate{
 					Scheme: "https", Host: "${metadata.endpointName}.${metadata.environmentName}.example.com", Port: "8443", Path: "/api",
-					Security: &openchoreov1alpha1.EndpointSecurityTemplate{
-						Scheme: "apiKey", APIKey: &openchoreov1alpha1.EndpointAPIKeyTemplate{In: "header", Name: "api-key"},
+					Security: &openritiv1alpha1.EndpointSecurityTemplate{
+						Scheme: "apiKey", APIKey: &openritiv1alpha1.EndpointAPIKeyTemplate{In: "header", Name: "api-key"},
 					},
 				},
-				Internal: &openchoreov1alpha1.EndpointURLTemplate{Scheme: "http", Host: hostFromBackends},
+				Internal: &openritiv1alpha1.EndpointURLTemplate{Scheme: "http", Host: hostFromBackends},
 			})
 		b := newBinding("urls", testRelease)
 		r, cli := build(release, b, deployedComponent("greeter", dpNS), deployedComponent("greeter-v2", dpNS))
@@ -617,14 +617,14 @@ var _ = Describe("Backend resolution and rendering", func() {
 		updated := reconcileBinding(r, cli, b)
 
 		Expect(condition(updated, ConditionURLsResolved).Status).To(Equal(metav1.ConditionTrue))
-		Expect(updated.Status.URLs).To(Equal(&openchoreov1alpha1.EndpointReleaseBindingURLs{
-			External: &openchoreov1alpha1.ResolvedEndpointURL{
-				EndpointURL: openchoreov1alpha1.EndpointURL{
+		Expect(updated.Status.URLs).To(Equal(&openritiv1alpha1.EndpointReleaseBindingURLs{
+			External: &openritiv1alpha1.ResolvedEndpointURL{
+				EndpointURL: openritiv1alpha1.EndpointURL{
 					Scheme: "https", Host: testEndpoint + "." + testEnvName + ".example.com", Port: 8443, Path: "/api",
 				},
-				Security: &openchoreov1alpha1.EndpointSecurity{
-					Scheme: openchoreov1alpha1.EndpointSecuritySchemeAPIKey,
-					APIKey: &openchoreov1alpha1.EndpointAPIKey{In: openchoreov1alpha1.EndpointAPIKeyInHeader, Name: "api-key"},
+				Security: &openritiv1alpha1.EndpointSecurity{
+					Scheme: openritiv1alpha1.EndpointSecuritySchemeAPIKey,
+					APIKey: &openritiv1alpha1.EndpointAPIKey{In: openritiv1alpha1.EndpointAPIKeyInHeader, Name: "api-key"},
 				},
 			},
 		}), "the release's Endpoint requests external only, so the internal URL is not resolved")
@@ -632,7 +632,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	It("keeps the previous URLs while rendering is blocked", func() {
 		release := withURLs(newRelease(testRelease, componentBackend("stable", "greeter", 90), componentBackend("canary", "greeter-v2", 10)),
-			&openchoreov1alpha1.EndpointTypeURLs{External: &openchoreov1alpha1.EndpointURLTemplate{Scheme: "http", Host: hostFromBackends}})
+			&openritiv1alpha1.EndpointTypeURLs{External: &openritiv1alpha1.EndpointURLTemplate{Scheme: "http", Host: hostFromBackends}})
 		b := newBinding("urls-blocked", testRelease)
 		canary := deployedComponent("greeter-v2", dpNS)
 		r, cli := build(release, b, deployedComponent("greeter", dpNS), canary)
@@ -649,9 +649,9 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 	It("reports a failing URL without blocking the RenderedRelease", func() {
 		release := withURLs(newRelease(testRelease, componentBackend("stable", "greeter", 1)),
-			&openchoreov1alpha1.EndpointTypeURLs{
-				Project:  &openchoreov1alpha1.EndpointURLTemplate{Scheme: "http", Host: "${metadata.endpointName}"},
-				External: &openchoreov1alpha1.EndpointURLTemplate{Scheme: "https", Host: "${parameters.missing}"},
+			&openritiv1alpha1.EndpointTypeURLs{
+				Project:  &openritiv1alpha1.EndpointURLTemplate{Scheme: "http", Host: "${metadata.endpointName}"},
+				External: &openritiv1alpha1.EndpointURLTemplate{Scheme: "https", Host: "${parameters.missing}"},
 			})
 		b := newBinding("urls-failing", testRelease)
 		r, cli := build(release, b, deployedComponent("greeter", dpNS))
@@ -690,7 +690,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		_, err := renderedRelease(cli, b)
 		Expect(err).NotTo(HaveOccurred())
 
-		live := &openchoreov1alpha1.EndpointReleaseBinding{}
+		live := &openritiv1alpha1.EndpointReleaseBinding{}
 		Expect(cli.Get(fctx, client.ObjectKeyFromObject(b), live)).To(Succeed())
 		Expect(cli.Delete(fctx, live)).To(Succeed())
 
@@ -703,7 +703,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 
 		_, err = renderedRelease(cli, b)
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		err = cli.Get(fctx, req.NamespacedName, &openchoreov1alpha1.EndpointReleaseBinding{})
+		err = cli.Get(fctx, req.NamespacedName, &openritiv1alpha1.EndpointReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
@@ -718,7 +718,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		_, err := renderedRelease(cli, active)
 		Expect(err).NotTo(HaveOccurred())
 
-		live := &openchoreov1alpha1.EndpointReleaseBinding{}
+		live := &openritiv1alpha1.EndpointReleaseBinding{}
 		Expect(cli.Get(fctx, client.ObjectKeyFromObject(duplicate), live)).To(Succeed())
 		Expect(cli.Delete(fctx, live)).To(Succeed())
 
@@ -729,7 +729,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 			Expect(err).NotTo(HaveOccurred())
 		}
 
-		err = cli.Get(fctx, req.NamespacedName, &openchoreov1alpha1.EndpointReleaseBinding{})
+		err = cli.Get(fctx, req.NamespacedName, &openritiv1alpha1.EndpointReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the duplicate binding is released")
 		rr, err := renderedRelease(cli, active)
 		Expect(err).NotTo(HaveOccurred(), "the active binding's RenderedRelease must survive")
@@ -792,7 +792,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 			r, cli := build(release, b, rb)
 
 			// The Service forwards port 8080 to 9091 on the pod, where the policy is enforced.
-			cr := &openchoreov1alpha1.ComponentRelease{}
+			cr := &openritiv1alpha1.ComponentRelease{}
 			Expect(cli.Get(fctx, client.ObjectKey{Namespace: testNamespace, Name: rb.Spec.ReleaseName}, cr)).To(Succeed())
 			ep := cr.Spec.Workload.Endpoints["http"]
 			ep.Port, ep.TargetPort = 8080, 9091
@@ -816,14 +816,14 @@ var _ = Describe("Backend resolution and rendering", func() {
 			synced := condition(updated, ConditionSynced)
 			Expect(synced.Status).To(Equal(metav1.ConditionFalse))
 			Expect(synced.Reason).To(Equal(string(ReasonRenderingFailed)))
-			Expect(synced.Message).To(ContainSubstring(`share the ID "openchoreo-networkpolicy-stable"`))
+			Expect(synced.Message).To(ContainSubstring(`share the ID "openriti-networkpolicy-stable"`))
 			_, err := renderedRelease(cli, updated)
 			Expect(apierrors.IsNotFound(err)).To(BeTrue(), "nothing is written while two resources share an ID")
 		})
 
 		It("admits the other projects of the namespace for namespace visibility", func() {
 			release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
-			release.Spec.Visibility = []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityNamespace}
+			release.Spec.Visibility = []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityNamespace}
 			b := newBinding("namespace-policy", testRelease)
 			r, cli := build(release, b, deployedComponent("greeter", dpNS))
 
@@ -859,7 +859,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 			release := newRelease(testRelease, componentBackend("stable", "greeter", 1))
 			b := newBinding("cilium-policy", testRelease)
 			r, cli := build(release, b, deployedComponent("greeter", dpNS))
-			dp := &openchoreov1alpha1.DataPlane{}
+			dp := &openritiv1alpha1.DataPlane{}
 			Expect(cli.Get(fctx, client.ObjectKey{Namespace: testNamespace, Name: "primary"}, dp)).To(Succeed())
 			dp.Annotations = map[string]string{networkpolicy.ProviderAnnotation: string(networkpolicy.ProviderCilium)}
 			Expect(cli.Update(fctx, dp)).To(Succeed())
@@ -879,13 +879,13 @@ var _ = Describe("Backend resolution and rendering", func() {
 		// projectRelease routes to the "greeter" component through a type that
 		// renders its own Service for project visibility and the weighted route
 		// only for external visibility.
-		projectRelease := func(visibility ...openchoreov1alpha1.EndpointVisibility) *openchoreov1alpha1.EndpointRelease {
+		projectRelease := func(visibility ...openritiv1alpha1.EndpointVisibility) *openritiv1alpha1.EndpointRelease {
 			release := withProjectService(newRelease(testRelease, componentBackend("stable", "greeter", 1)))
 			release.Spec.EndpointType.Spec.Resources[0].IncludeWhen = `${"external" in visibility}`
 			release.Spec.Visibility = visibility
 			return release
 		}
-		resourceIDs := func(rr *openchoreov1alpha1.RenderedRelease) []string {
+		resourceIDs := func(rr *openritiv1alpha1.RenderedRelease) []string {
 			ids := make([]string, 0, len(rr.Spec.Resources))
 			for _, res := range rr.Spec.Resources {
 				ids = append(ids, res.ID)
@@ -894,11 +894,11 @@ var _ = Describe("Backend resolution and rendering", func() {
 		}
 
 		It("renders its own Service for a backend whose ComponentType renders none", func() {
-			release := projectRelease(openchoreov1alpha1.EndpointVisibilityProject)
+			release := projectRelease(openritiv1alpha1.EndpointVisibilityProject)
 			b := newBinding("project-only", testRelease)
 			rb := renderedWithoutService()
 			r, cli := build(release, b, rb)
-			setReleasedEndpoint(cli, rb, func(ep *openchoreov1alpha1.WorkloadEndpoint) { ep.TargetPort = 9091 })
+			setReleasedEndpoint(cli, rb, func(ep *openritiv1alpha1.WorkloadEndpoint) { ep.TargetPort = 9091 })
 
 			updated := reconcileBinding(r, cli, b)
 
@@ -932,8 +932,8 @@ var _ = Describe("Backend resolution and rendering", func() {
 			}}), "project visibility admits the pods of the data-plane namespace on the container port")
 
 			Expect(updated.Status.URLs).NotTo(BeNil())
-			Expect(updated.Status.URLs.Project).To(Equal(&openchoreov1alpha1.ResolvedEndpointURL{
-				EndpointURL: openchoreov1alpha1.EndpointURL{
+			Expect(updated.Status.URLs.Project).To(Equal(&openritiv1alpha1.ResolvedEndpointURL{
+				EndpointURL: openritiv1alpha1.EndpointURL{
 					Scheme: "http",
 					Host:   fmt.Sprintf("%s.%s.svc.cluster.local", makeRenderedReleaseName(updated), dpNS),
 					Port:   9090,
@@ -942,7 +942,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		})
 
 		It("gives templates the pods and ports alongside the component's Service when there is one", func() {
-			release := projectRelease(openchoreov1alpha1.EndpointVisibilityProject, openchoreov1alpha1.EndpointVisibilityExternal)
+			release := projectRelease(openritiv1alpha1.EndpointVisibilityProject, openritiv1alpha1.EndpointVisibilityExternal)
 			b := newBinding("project-legacy", testRelease)
 			r, cli := build(release, b, deployedComponent("greeter", dpNS))
 
@@ -965,7 +965,7 @@ var _ = Describe("Backend resolution and rendering", func() {
 		})
 
 		It("leaves urls.project unresolved when a gating type's Endpoint does not list project", func() {
-			release := projectRelease(openchoreov1alpha1.EndpointVisibilityExternal)
+			release := projectRelease(openritiv1alpha1.EndpointVisibilityExternal)
 			b := newBinding("not-project", testRelease)
 			r, cli := build(release, b, deployedComponent("greeter", dpNS))
 

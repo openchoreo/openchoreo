@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package casbin
@@ -15,7 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 
-	authzv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	authzv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // setupTestHandler creates a test handler with a fresh Casbin enforcer

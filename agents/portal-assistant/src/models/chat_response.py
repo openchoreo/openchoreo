@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from typing import Any
@@ -15,7 +15,7 @@ class ChatResponse(BaseModel):
     ``fix_prompt`` is an optional SECOND, paste-ready prompt the drawer
     surfaces behind a Copy button. Recipient depends on ``case_type``:
     ``build_failure`` → coding bot on the user's repo (no kubectl/MCP);
-    ``runtime_debug`` → AI agent with OpenChoreo MCP + kubectl. The
+    ``runtime_debug`` → AI agent with OpenRiti MCP + kubectl. The
     per-case-type sections of the system prompt carry the decision rules
     and the exact shape. Leave ``None`` whenever those rules say so
     (empty logs, not-found, no actionable handoff).

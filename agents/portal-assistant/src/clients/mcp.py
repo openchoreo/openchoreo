@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
@@ -19,7 +19,7 @@ from src.logging_config import request_id_context
 logger = logging.getLogger(__name__)
 
 
-# Per-user-per-token MCP tool cache. Listing tools across the openchoreo +
+# Per-user-per-token MCP tool cache. Listing tools across the openriti +
 # observer + rca MCP servers is the single biggest per-turn latency
 # (≈6-9 s for ~100 tools). The returned BaseTool objects are bound to the
 # auth object used when the client is constructed, so the cache key MUST
@@ -92,7 +92,7 @@ def _httpx_client_factory(
 class MCPClient:
     """Wraps langchain_mcp_adapters' MultiServerMCPClient with the user's bearer token.
 
-    Connects to the openchoreo control-plane MCP (CRUD over OpenChoreo resources)
+    Connects to the openriti control-plane MCP (CRUD over OpenRiti resources)
     and the observer MCP (logs / metrics / traces) so the agent can answer both
     platform-shape and observability questions in a single chat session.
 
@@ -119,9 +119,9 @@ class MCPClient:
         # with a single entry so ``get_tools`` on the instance hits exactly
         # one server — we drive parallelism at this layer instead.
         servers: dict[str, StreamableHttpConnection] = {
-            "openchoreo": {
+            "openriti": {
                 "transport": "streamable_http",
-                "url": settings.openchoreo_mcp_url,
+                "url": settings.openriti_mcp_url,
                 "httpx_client_factory": _httpx_client_factory,
                 "auth": auth,
             },
@@ -145,7 +145,7 @@ class MCPClient:
             }
         # Optional: register Backstage's mcp-actions server when an URL is
         # configured. Exposes the check-authoring tools used by the
-        # check_authoring case. Backstage doesn't accept OpenChoreo tokens,
+        # check_authoring case. Backstage doesn't accept OpenRiti tokens,
         # so it gets ``backstage_auth`` — a token Backstage issued on the
         # signed-in user's behalf. Without one there are no Backstage tools:
         # every call runs as the user.
@@ -382,7 +382,7 @@ async def _get_cached_tools(
             elapsed,
         )
         # Surfaces which exact tool names made it through the per-server
-        # (langchain-mcp-adapters) and per-user (openchoreo PDP filter)
+        # (langchain-mcp-adapters) and per-user (openriti PDP filter)
         # gates. If a tool that exists in the source isn't listed here,
         # the gap is server-side; if it IS listed here but the agent
         # doesn't see it, the gap is in the case-type filter.

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -13,9 +13,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
 )
 
 // clusterLocalSuffix is the cluster DNS suffix the ReleaseBinding controller
@@ -26,7 +26,7 @@ const clusterLocalSuffix = "svc.cluster.local"
 // the binding's environment.
 type resolvedBackends struct {
 	// statuses is one entry per backendRef, in spec order, for status.backends.
-	statuses []openchoreov1alpha1.ResolvedEndpointBackend
+	statuses []openritiv1alpha1.ResolvedEndpointBackend
 
 	// backends are the resolved backends handed to the pipeline, in spec order.
 	backends []endpointpipeline.Backend
@@ -40,7 +40,7 @@ type resolvedBackends struct {
 	policyTargets []policyTarget
 
 	// matches is each backend's match in this environment, by backend name.
-	matches map[string]*openchoreov1alpha1.EndpointMatch
+	matches map[string]*openritiv1alpha1.EndpointMatch
 
 	// routed names each resolved backend reached by a match or a mirror, which
 	// only a type that reads ${rules} renders.
@@ -54,7 +54,7 @@ type policyTarget struct {
 	backendName  string
 	podSelectors map[string]string
 	port         int32
-	protocol     openchoreov1alpha1.EndpointProtocol
+	protocol     openritiv1alpha1.EndpointProtocol
 }
 
 // backendResolution is the outcome of resolving one backendRef. Exactly one of
@@ -62,7 +62,7 @@ type policyTarget struct {
 // traffic in this environment.
 type backendResolution struct {
 	backend    *endpointpipeline.Backend
-	serviceURL *openchoreov1alpha1.EndpointURL
+	serviceURL *openritiv1alpha1.EndpointURL
 	target     policyTarget
 	reason     string
 	message    string
@@ -77,11 +77,11 @@ type backendResolution struct {
 // canary be staged at 0% before it is deployed in every environment.
 func (r *Reconciler) resolveBackends(
 	ctx context.Context,
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
-	release *openchoreov1alpha1.EndpointRelease,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
+	release *openritiv1alpha1.EndpointRelease,
 	md endpointpipeline.MetadataContext,
 ) (*resolvedBackends, error) {
-	out := &resolvedBackends{matches: map[string]*openchoreov1alpha1.EndpointMatch{}}
+	out := &resolvedBackends{matches: map[string]*openritiv1alpha1.EndpointMatch{}}
 
 	for _, ref := range release.Spec.BackendRefs {
 		weight := endpointpipeline.EffectiveWeight(binding, release.Spec.BackendRefs, ref)
@@ -94,7 +94,7 @@ func (r *Reconciler) resolveBackends(
 			return nil, err
 		}
 
-		status := openchoreov1alpha1.ResolvedEndpointBackend{
+		status := openritiv1alpha1.ResolvedEndpointBackend{
 			Name:   ref.Name,
 			Kind:   ref.Kind,
 			Weight: weight,
@@ -133,12 +133,12 @@ func (r *Reconciler) resolveBackends(
 // reason.
 func (r *Reconciler) resolveBackend(
 	ctx context.Context,
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
-	ref openchoreov1alpha1.EndpointBackendRef,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
+	ref openritiv1alpha1.EndpointBackendRef,
 	md endpointpipeline.MetadataContext,
 ) (backendResolution, error) {
 	switch {
-	case ref.Kind == openchoreov1alpha1.EndpointBackendKindComponent && ref.Component != nil:
+	case ref.Kind == openritiv1alpha1.EndpointBackendKindComponent && ref.Component != nil:
 		return r.resolveComponentBackend(ctx, binding, ref, md)
 	default:
 		// The CRD admits only Component today; reported rather than returned as
@@ -175,8 +175,8 @@ func (r *Reconciler) resolveBackend(
 // address and resolve from the release and the pod selectors alone.
 func (r *Reconciler) resolveComponentBackend(
 	ctx context.Context,
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
-	ref openchoreov1alpha1.EndpointBackendRef,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
+	ref openritiv1alpha1.EndpointBackendRef,
 	md endpointpipeline.MetadataContext,
 ) (backendResolution, error) {
 	dpNamespace := md.Namespace
@@ -194,7 +194,7 @@ func (r *Reconciler) resolveComponentBackend(
 		subject = fmt.Sprintf("release line %q of component %q", line, component)
 	}
 
-	var rbList openchoreov1alpha1.ReleaseBindingList
+	var rbList openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &rbList,
 		client.InNamespace(binding.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerEnv: controller.MakeReleaseBindingOwnerEnvKey(
@@ -203,11 +203,11 @@ func (r *Reconciler) resolveComponentBackend(
 		return backendResolution{}, fmt.Errorf("list ReleaseBindings for component %q: %w", component, err)
 	}
 	// The index covers every line of the component; keep the backend's own.
-	bindings := slices.DeleteFunc(rbList.Items, func(rb openchoreov1alpha1.ReleaseBinding) bool {
+	bindings := slices.DeleteFunc(rbList.Items, func(rb openritiv1alpha1.ReleaseBinding) bool {
 		return rb.Spec.Owner.ReleaseLine != line
 	})
 
-	var releaseLine *openchoreov1alpha1.ReleaseLine
+	var releaseLine *openritiv1alpha1.ReleaseLine
 	if line != "" {
 		var err error
 		if releaseLine, err = r.getReleaseLine(ctx, binding.Namespace, binding.Spec.Owner.ProjectName, component, line); err != nil {
@@ -228,7 +228,7 @@ func (r *Reconciler) resolveComponentBackend(
 	}
 
 	rb := &bindings[0]
-	if rb.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy {
+	if rb.Spec.State == openritiv1alpha1.ReleaseStateUndeploy {
 		return unresolved(BackendReasonNotDeployed, "%s is undeployed in environment %q", subject, env)
 	}
 
@@ -236,8 +236,8 @@ func (r *Reconciler) resolveComponentBackend(
 	// address and protocol come from the same status entry, so they describe
 	// the same rendered release even while the ReleaseBinding is rolling out a
 	// new one.
-	var serviceURL *openchoreov1alpha1.EndpointURL
-	var serviceProtocol openchoreov1alpha1.EndpointProtocol
+	var serviceURL *openritiv1alpha1.EndpointURL
+	var serviceProtocol openritiv1alpha1.EndpointProtocol
 	for i := range rb.Status.Endpoints {
 		if rb.Status.Endpoints[i].Name == endpoint {
 			serviceURL = rb.Status.Endpoints[i].ServiceURL
@@ -276,7 +276,7 @@ func (r *Reconciler) resolveComponentBackend(
 		serviceURL = serviceURL.DeepCopy()
 	}
 
-	comp := &openchoreov1alpha1.Component{}
+	comp := &openritiv1alpha1.Component{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: binding.Namespace, Name: component}, comp); err != nil {
 		if apierrors.IsNotFound(err) {
 			return unresolved(BackendReasonNotDeployed, "component %q not found", component)
@@ -364,7 +364,7 @@ func (r *Reconciler) resolveComponentBackend(
 // An Observe-mode binding never counts: it renders no release, and its pods
 // are the observed workload's, which do not carry the pod selectors a type
 // would render a Service with.
-func hasObservedCurrentEndpoints(rb *openchoreov1alpha1.ReleaseBinding) bool {
+func hasObservedCurrentEndpoints(rb *openritiv1alpha1.ReleaseBinding) bool {
 	if rb.Spec.IsObserve() {
 		return false
 	}
@@ -376,8 +376,8 @@ func hasObservedCurrentEndpoints(rb *openchoreov1alpha1.ReleaseBinding) bool {
 // component, so a line of another component by that name does not count.
 func (r *Reconciler) getReleaseLine(
 	ctx context.Context, namespace, project, component, line string,
-) (*openchoreov1alpha1.ReleaseLine, error) {
-	rl := &openchoreov1alpha1.ReleaseLine{}
+) (*openritiv1alpha1.ReleaseLine, error) {
+	rl := &openritiv1alpha1.ReleaseLine{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: namespace, Name: line}, rl); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
@@ -396,12 +396,12 @@ func (r *Reconciler) getReleaseLine(
 // to targetPort, so policies open targetPort, which defaults to port as it
 // does for the component's Service.
 func (r *Reconciler) releasedEndpoint(
-	ctx context.Context, rb *openchoreov1alpha1.ReleaseBinding, endpoint string,
-) (*openchoreov1alpha1.WorkloadEndpoint, error) {
+	ctx context.Context, rb *openritiv1alpha1.ReleaseBinding, endpoint string,
+) (*openritiv1alpha1.WorkloadEndpoint, error) {
 	if rb.Spec.ReleaseName == "" {
 		return nil, nil
 	}
-	cr := &openchoreov1alpha1.ComponentRelease{}
+	cr := &openritiv1alpha1.ComponentRelease{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: rb.Namespace, Name: rb.Spec.ReleaseName}, cr); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
@@ -420,8 +420,8 @@ func (r *Reconciler) releasedEndpoint(
 // ride HTTPRoute/GRPCRoute, TCP rides TLSRoute, and nothing carries UDP. A type
 // that supports a narrower set says so through its validations, since the
 // protocol reaches templates as backends[].protocol.
-func isRoutableProtocol(p openchoreov1alpha1.EndpointProtocol) bool {
-	return p != openchoreov1alpha1.EndpointProtocolUDP
+func isRoutableProtocol(p openritiv1alpha1.EndpointProtocol) bool {
+	return p != openritiv1alpha1.EndpointProtocolUDP
 }
 
 // splitServiceHost splits "<svc>.<ns>.svc.cluster.local" into its Service name
@@ -447,7 +447,7 @@ func basePathOf(path string) string {
 }
 
 // formatURL renders an EndpointURL as scheme://host:port/path.
-func formatURL(u *openchoreov1alpha1.EndpointURL) string {
+func formatURL(u *openritiv1alpha1.EndpointURL) string {
 	var b strings.Builder
 	if u.Scheme != "" {
 		b.WriteString(u.Scheme)

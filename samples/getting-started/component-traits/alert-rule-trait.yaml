@@ -1,5 +1,5 @@
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: observability-alert-rule
@@ -119,16 +119,16 @@ spec:
     - targetPlane: observabilityplane
       includeWhen: ${has(dataplane.observabilityPlaneRef)}
       template:
-        apiVersion: openchoreo.dev/v1alpha1
+        apiVersion: openriti.dev/v1alpha1
         kind: ObservabilityAlertRule
         metadata:
           name: ${metadata.name}-${trait.instanceName}
           namespace: ${metadata.namespace}
           labels:
             # Required for observability backends. Automatically populated by the controller.
-            openchoreo.dev/component-uid: ${metadata.componentUID}
-            openchoreo.dev/project-uid: ${metadata.projectUID}
-            openchoreo.dev/environment-uid: ${metadata.environmentUID}
+            openriti.dev/component-uid: ${metadata.componentUID}
+            openriti.dev/project-uid: ${metadata.projectUID}
+            openriti.dev/environment-uid: ${metadata.environmentUID}
         spec:
           name: ${trait.instanceName}
           description: ${parameters.description}

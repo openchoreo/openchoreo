@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	apihandlers "github.com/openchoreo/openchoreo/internal/observer/api/handlers"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	apihandlers "github.com/openriti-platform/openriti/internal/observer/api/handlers"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 type MCPHandler struct {

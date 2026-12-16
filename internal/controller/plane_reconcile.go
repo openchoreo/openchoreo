@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // StatusUpdateJitter is the most that is added to StatusUpdateInterval for one
@@ -68,7 +68,7 @@ func PlaneChangedPredicate() predicate.Predicate {
 // LastSeen (it predates published liveness, or has not yet received the
 // owner's refresh), or one older than a previous reading from the owner. Such a
 // reading says nothing new about the agent, so the recorded heartbeat stays.
-func RecordAgentHeartbeat(status *openchoreov1alpha1.AgentConnectionStatus, lastSeen time.Time) {
+func RecordAgentHeartbeat(status *openritiv1alpha1.AgentConnectionStatus, lastSeen time.Time) {
 	if status == nil || lastSeen.IsZero() {
 		return
 	}

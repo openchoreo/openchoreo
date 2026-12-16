@@ -1,10 +1,10 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterResourceType
 metadata:
   name: nats
   annotations:
-    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
-    openchoreo.dev/description: >-
+    openriti.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openriti.dev/description: >-
       In-cluster NATS Core pub/sub server (no JetStream) backed by a
       single-replica Deployment. Stateless and in-memory; for demonstration
       purposes only. Token-based auth on the client port; the monitoring

@@ -1,8 +1,8 @@
 {
-  "name": "@openchoreo/test-ui",
+  "name": "@openriti/test-ui",
   "version": "0.0.0",
   "private": true,
-  "description": "Playwright UI tests (Tier 5) for OpenChoreo Backstage portal — runs against an e2e k3d cluster.",
+  "description": "Playwright UI tests (Tier 5) for OpenRiti Backstage portal — runs against an e2e k3d cluster.",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",

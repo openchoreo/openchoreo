@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -14,13 +14,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/networkpolicy"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/networkpolicy"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
 )
 
 const ownershipConflictMarker = "RenderedRelease exists but is not owned by this binding"
@@ -33,10 +33,10 @@ const ownershipConflictMarker = "RenderedRelease exists but is not owned by this
 // errors are returned to the caller for requeue.
 func (r *Reconciler) renderAndEmit(
 	ctx context.Context,
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
 	input *endpointpipeline.RenderInput,
-	policies []openchoreov1alpha1.RenderedManifest,
-) (*openchoreov1alpha1.RenderedRelease, error) {
+	policies []openritiv1alpha1.RenderedManifest,
+) (*openritiv1alpha1.RenderedRelease, error) {
 	logger := log.FromContext(ctx)
 
 	output, err := r.Pipeline.Render(ctx, input)
@@ -62,7 +62,7 @@ func (r *Reconciler) renderAndEmit(
 	}
 
 	rrName := makeRenderedReleaseName(binding)
-	rr := &openchoreov1alpha1.RenderedRelease{
+	rr := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: rrName, Namespace: binding.Namespace},
 	}
 
@@ -83,13 +83,13 @@ func (r *Reconciler) renderAndEmit(
 			labels.LabelKeyEndpointCRName:  binding.Spec.Owner.EndpointName,
 			labels.LabelKeyEnvironmentName: binding.Spec.Environment,
 		}
-		rr.Spec = openchoreov1alpha1.RenderedReleaseSpec{
-			Owner: openchoreov1alpha1.RenderedReleaseOwner{
+		rr.Spec = openritiv1alpha1.RenderedReleaseSpec{
+			Owner: openritiv1alpha1.RenderedReleaseOwner{
 				ProjectName:  binding.Spec.Owner.ProjectName,
 				EndpointName: binding.Spec.Owner.EndpointName,
 			},
 			EnvironmentName: binding.Spec.Environment,
-			TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+			TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 			Mode:            renderedrelease.ManageMode(rr.Spec.Mode),
 			Resources:       manifests,
 		}
@@ -120,7 +120,7 @@ func (r *Reconciler) renderAndEmit(
 // buildRenderInput assembles the pipeline input shared by rendering and URL
 // resolution, so both see exactly the same CEL context.
 func buildRenderInput(
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
 	in *reconcileInputs,
 	md endpointpipeline.MetadataContext,
 	backends []endpointpipeline.Backend,
@@ -146,7 +146,7 @@ func buildRenderInput(
 // RenderedRelease: routing keeps working while the type is fixed.
 func (r *Reconciler) resolveURLs(
 	ctx context.Context,
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
 	input *endpointpipeline.RenderInput,
 ) {
 	urls, err := r.Pipeline.ResolveURLs(ctx, input)
@@ -168,17 +168,17 @@ func (r *Reconciler) resolveURLs(
 // the backend component's own policy keeps its project scope and whatever its
 // deprecated workload visibility requests.
 func networkPolicyManifests(
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
 	in *reconcileInputs,
 	md endpointpipeline.MetadataContext,
 	targets []policyTarget,
-) ([]openchoreov1alpha1.RenderedManifest, error) {
+) ([]openritiv1alpha1.RenderedManifest, error) {
 	provider := networkpolicy.ProviderFromAnnotations(in.dataPlane.Annotations)
-	manifests := make([]openchoreov1alpha1.RenderedManifest, 0, len(targets))
+	manifests := make([]openritiv1alpha1.RenderedManifest, 0, len(targets))
 	for _, t := range targets {
 		policy := networkpolicy.MakeEndpointPolicy(networkpolicy.EndpointPolicyParams{
 			Name: dpkubernetes.GenerateK8sNameWithLengthLimit(dpkubernetes.MaxResourceNameLength,
-				"openchoreo", "e_"+binding.Spec.Owner.EndpointName, t.backendName),
+				"openriti", "e_"+binding.Spec.Owner.EndpointName, t.backendName),
 			Namespace:    md.Namespace,
 			CPNamespace:  binding.Namespace,
 			Environment:  binding.Spec.Environment,
@@ -195,7 +195,7 @@ func networkPolicyManifests(
 		if err != nil {
 			return nil, fmt.Errorf("marshal network policy for backend %q: %w", t.backendName, err)
 		}
-		manifests = append(manifests, openchoreov1alpha1.RenderedManifest{
+		manifests = append(manifests, openritiv1alpha1.RenderedManifest{
 			ID:     endpointpipeline.NetworkPolicyID(t.backendName),
 			Object: &runtime.RawExtension{Raw: raw},
 		})
@@ -209,12 +209,12 @@ func networkPolicyManifests(
 // "-" in the visible name but drives the hash, and K8s names cannot contain
 // "_", so a Component named "e-{endpoint}" hashes a different input.
 //
-// The name is also the value of the openchoreo.dev/rendered-release-name label
+// The name is also the value of the openriti.dev/rendered-release-name label
 // on every resource applied from it, so it must fit a label value (63). Only
 // names longer than that are shortened: those could never be applied, while a
 // shorter name shortened as well would rename an existing RenderedRelease and
 // recreate its routes.
-func makeRenderedReleaseName(binding *openchoreov1alpha1.EndpointReleaseBinding) string {
+func makeRenderedReleaseName(binding *openritiv1alpha1.EndpointReleaseBinding) string {
 	name := dpkubernetes.GenerateK8sName("e_"+binding.Spec.Owner.EndpointName, binding.Spec.Environment)
 	if len(name) <= dpkubernetes.MaxLabelNameLength {
 		return name
@@ -225,7 +225,7 @@ func makeRenderedReleaseName(binding *openchoreov1alpha1.EndpointReleaseBinding)
 
 // duplicateManifestID returns the first resource ID shared by two manifests,
 // or "" when every ID is unique.
-func duplicateManifestID(manifests []openchoreov1alpha1.RenderedManifest) string {
+func duplicateManifestID(manifests []openritiv1alpha1.RenderedManifest) string {
 	seen := make(map[string]struct{}, len(manifests))
 	for _, m := range manifests {
 		if _, dup := seen[m.ID]; dup {
@@ -238,14 +238,14 @@ func duplicateManifestID(manifests []openchoreov1alpha1.RenderedManifest) string
 
 // convertEntriesToManifests marshals each pipeline-rendered map into a
 // RenderedManifest with its ID preserved verbatim.
-func convertEntriesToManifests(entries []endpointpipeline.RenderedEntry) ([]openchoreov1alpha1.RenderedManifest, error) {
-	manifests := make([]openchoreov1alpha1.RenderedManifest, 0, len(entries))
+func convertEntriesToManifests(entries []endpointpipeline.RenderedEntry) ([]openritiv1alpha1.RenderedManifest, error) {
+	manifests := make([]openritiv1alpha1.RenderedManifest, 0, len(entries))
 	for i := range entries {
 		raw, err := json.Marshal(entries[i].Object)
 		if err != nil {
 			return nil, fmt.Errorf("marshal rendered manifest %q: %w", entries[i].ID, err)
 		}
-		manifests = append(manifests, openchoreov1alpha1.RenderedManifest{
+		manifests = append(manifests, openritiv1alpha1.RenderedManifest{
 			ID:     entries[i].ID,
 			Object: &runtime.RawExtension{Raw: raw},
 		})
@@ -256,7 +256,7 @@ func convertEntriesToManifests(entries []endpointpipeline.RenderedEntry) ([]open
 // dataPlaneNamespace returns the dp-{ns}-{project}-{env}-{hash} namespace the
 // project's components render into for this environment. Routes render there
 // too, so they reference backend Services in their own namespace.
-func dataPlaneNamespace(binding *openchoreov1alpha1.EndpointReleaseBinding) string {
+func dataPlaneNamespace(binding *openritiv1alpha1.EndpointReleaseBinding) string {
 	return dpkubernetes.GenerateK8sNameWithLengthLimit(
 		dpkubernetes.MaxNamespaceNameLength,
 		"dp", binding.Namespace, binding.Spec.Owner.ProjectName, binding.Spec.Environment,
@@ -265,7 +265,7 @@ func dataPlaneNamespace(binding *openchoreov1alpha1.EndpointReleaseBinding) stri
 
 // buildMetadataContext computes the platform-injected metadata surface exposed
 // to CEL templates.
-func buildMetadataContext(binding *openchoreov1alpha1.EndpointReleaseBinding, in *reconcileInputs) endpointpipeline.MetadataContext {
+func buildMetadataContext(binding *openritiv1alpha1.EndpointReleaseBinding, in *reconcileInputs) endpointpipeline.MetadataContext {
 	endpointName := binding.Spec.Owner.EndpointName
 	projectName := binding.Spec.Owner.ProjectName
 	envName := binding.Spec.Environment

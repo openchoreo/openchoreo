@@ -3,10 +3,10 @@
 The release resource tree shows the resources a release created *and* the
 resources Kubernetes created underneath them: the ReplicaSet under a
 Deployment, the Pods under that ReplicaSet. Which parent-to-child hops it walks
-is configuration, not code: the `resource_tree` section of the openchoreo-api
+is configuration, not code: the `resource_tree` section of the openriti-api
 config declares them as **traversal rules**.
 
-That means you can make the tree follow kinds this build of OpenChoreo has never
+That means you can make the tree follow kinds this build of OpenRiti has never
 heard of. If your platform runs a CRD whose controller creates Deployments, add
 a rule and those Deployments appear under it, along with their Pods.
 
@@ -19,10 +19,10 @@ behaviors that will otherwise surprise you.
 Take one request for a release with one Deployment named `checkout`. The walk
 has four stages:
 
-1. **Roots.** openchoreo-api reads the release's own status. The status lists
+1. **Roots.** openriti-api reads the release's own status. The status lists
    the resources the release rendered, and `apps/v1 Deployment checkout` is one
    of them. These are the roots; nothing below them is recorded in the release.
-2. **Match.** For each root, openchoreo-api looks up the rule keyed by that
+2. **Match.** For each root, openriti-api looks up the rule keyed by that
    root's group and kind and turns every child edge in it into a match query.
    Roots sharing an edge share a query, so two Deployments' ReplicaSets are
    asked for together. It batches the level's queries, across all roots, into
@@ -30,7 +30,7 @@ has four stages:
    query than one request may carry.
 3. **Expand.** The request crosses the cluster gateway to the target plane's
    cluster agent. The agent runs it against the *data plane's* API server and
-   returns the matching children. openchoreo-api then repeats stages 2 and 3 for
+   returns the matching children. openriti-api then repeats stages 2 and 3 for
    the children it just received, one level at a time.
 4. **Render.** Matched objects become tree nodes. Nodes marked `hide` are walked
    through but not emitted; nodes marked `metadata_only` are emitted with their
@@ -38,7 +38,7 @@ has four stages:
 
 ```mermaid
 sequenceDiagram
-    participant API as openchoreo-api
+    participant API as openriti-api
     participant GW as cluster gateway
     participant Agent as cluster agent
     participant K8s as data plane API
@@ -56,13 +56,13 @@ sequenceDiagram
 
 The matching happens in the data plane, next to the objects. The control plane
 does not list the data plane's resources itself, with one exception: when the
-agent or the gateway is too old to serve the match call, openchoreo-api falls
+agent or the gateway is too old to serve the match call, openriti-api falls
 back to proxying list calls through the gateway. See [Operating
 notes](#operating-notes).
 
 ## Where rules live
 
-openchoreo-api reads rules from its config file, under `resource_tree`:
+openriti-api reads rules from its config file, under `resource_tree`:
 
 ```yaml
 resource_tree:
@@ -79,8 +79,8 @@ them off:
 | Source | What it holds |
 | --- | --- |
 | `files/resource-tree-builtin-rules.yaml` in the chart | The built-in rules. A chart file rather than a value, so no `--set` or `-f` can edit them. Read them with `helm pull --untar`. |
-| `openchoreoApi.config.resourceTree.rules` | Your rules. Empty by default. |
-| `openchoreoApi.config.resourceTree.disableBuiltInRules` | Drops the built-in rules from the rendered config. `false` by default. |
+| `openritiApi.config.resourceTree.rules` | Your rules. Empty by default. |
+| `openritiApi.config.resourceTree.disableBuiltInRules` | Drops the built-in rules from the rendered config. `false` by default. |
 
 The ConfigMap concatenates them, built-ins first, into the single
 `resource_tree.rules` list. Add your rules to `rules`; the built-ins look after
@@ -105,7 +105,7 @@ The Secret under an ExternalSecret is emitted metadata only, by the core
 shows](#controlling-what-the-tree-shows). On the agent path its contents are
 stripped in the data plane, before the object crosses the tunnel. On the
 control-plane fallback described under [Operating notes](#operating-notes) the
-listed object reaches openchoreo-api first and is stripped there, so the
+listed object reaches openriti-api first and is stripped there, so the
 guarantee on that path is only that the contents never reach the API response.
 
 Config **replaces** the built-in rules rather than adding to them. That is why
@@ -113,10 +113,10 @@ the chart renders a full copy into the ConfigMap: whatever the final list
 contains is the whole set of rules the server uses.
 
 The built-in rules are not editable through values. To run a different set, set
-`openchoreoApi.config.resourceTree.disableBuiltInRules` to `true` and supply the
+`openritiApi.config.resourceTree.disableBuiltInRules` to `true` and supply the
 complete set through `rules`. Adding a rule whose root duplicates another fails
 startup validation instead of silently shadowing the first. Startup validation
-is fatal, not advisory: openchoreo-api exits, so its pod CrashLoops and the API
+is fatal, not advisory: openriti-api exits, so its pod CrashLoops and the API
 stays down until the values are corrected.
 
 ## Rule schema
@@ -188,7 +188,7 @@ Here is the shape in full for Envoy Gateway's proxy Deployment. The Gateway's
 Deployment lives in `envoy-gateway-system` and is linked back only by labels:
 
 ```yaml
-openchoreoApi:
+openritiApi:
   config:
     resourceTree:
       rules:
@@ -249,13 +249,13 @@ skip.
 
 **Cluster-scoped parents are walked only through an explicitly namespaced
 label selector.** A cluster-scoped object has no namespace to search, so
-openchoreo-api sends an edge from one to the agent only when the edge is a
+openriti-api sends an edge from one to the agent only when the edge is a
 `labelSelector` with a `namespaces` list and no `${parent.metadata.namespace}`
 token. Every other edge from a cluster-scoped parent — an `ownerRef` edge, or a
 selector that derives from the namespace — is not queried; the parent carries a
 `childrenStatus` entry for that kind with state `error` and message
 `cluster-scoped parents are not supported`. The agent-side skip above is a
-defense for queries that reach it directly; through openchoreo-api the status
+defense for queries that reach it directly; through openriti-api the status
 is what you will see.
 
 ## Controlling what the tree shows
@@ -290,7 +290,7 @@ than disappearing.
 
 ## Validation and limits
 
-openchoreo-api validates the whole section at startup and refuses to start on a
+openriti-api validates the whole section at startup and refuses to start on a
 defect. It reports every problem in one pass, not just the first. It also
 rejects unknown keys: a typo like `metadata_onlyy` would otherwise take effect
 as its default.
@@ -312,7 +312,7 @@ Everything below the first three rows is a wire limit rather than a rule limit,
 and no rule a human writes comes near them — a query id is the edge's
 structural path, at most a few hundred bytes at maximum nesting. The
 per-request caps are what make a large level cost several batched round trips
-instead of one: openchoreo-api splits a level that exceeds them and sends the
+instead of one: openriti-api splits a level that exceeds them and sends the
 pieces one after another. The byte limits bound what a request can make the
 agent build: the agent stops collecting matches at its 8 MB budget and reports
 truncation, and the 10 MB ceiling is the outer guard on what may cross the wire
@@ -341,7 +341,7 @@ the tree entirely rather than merely losing its children.
 
 Check whether you need a role at all before writing one. A module that installs
 a CRD may already bind the agent to its kinds, the way the agent-sandbox module
-ships an `openchoreo-agent-sandbox-access` ClusterRole and binding for the kinds
+ships an `openriti-agent-sandbox-access` ClusterRole and binding for the kinds
 below.
 
 Take a rule for the agent-sandbox CRDs:
@@ -368,7 +368,7 @@ A ClusterRole and ClusterRoleBinding like these cover it:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: openchoreo-cluster-agent-resource-tree
+  name: openriti-cluster-agent-resource-tree
 rules:
   - apiGroups: ["extensions.agents.x-k8s.io"]
     resources: ["sandboxclaims"]
@@ -380,19 +380,19 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: openchoreo-cluster-agent-resource-tree
+  name: openriti-cluster-agent-resource-tree
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: openchoreo-cluster-agent-resource-tree
+  name: openriti-cluster-agent-resource-tree
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 ```
 
 Apply both to the plane cluster. The subject is the agent's ServiceAccount,
-`cluster-agent-dataplane` in `openchoreo-data-plane` on a default install.
+`cluster-agent-dataplane` in `openriti-data-plane` on a default install.
 
 Update the role whenever your rules change. Nothing verifies that your grants
 still cover them, at render time or at runtime. The only symptom is a
@@ -404,7 +404,7 @@ a check.
 ## Operating notes
 
 **Disabling child discovery is explicit.** Setting
-`openchoreoApi.config.resourceTree.disableBuiltInRules` to `true` and leaving
+`openritiApi.config.resourceTree.disableBuiltInRules` to `true` and leaving
 `rules` empty renders `resource_tree.rules: []`. The server accepts that with no
 error, and the tree then shows only the resources the release itself rendered.
 That is the only way a Helm install reaches an empty rule set: an empty `rules`
@@ -414,11 +414,11 @@ than silently disabling the built-ins. The empty list `rules: []` is the one
 supported opt-out. A missing or unparseable
 `files/resource-tree-builtin-rules.yaml` aborts the Helm render; a well-formed
 file whose entries are semantically invalid renders, then is rejected later when
-openchoreo-api validates its config at startup.
+openriti-api validates its config at startup.
 
 **Old agents fall back to control-plane-side listing.** An agent too old to
 serve the match call answers it with a 404, and so does a gateway that predates
-the endpoint. openchoreo-api recognizes that one
+the endpoint. openriti-api recognizes that one
 signal, logs a warning once, and walks the tree by proxying list calls through
 the gateway itself. Both matchers are covered: the fallback
 substitutes selector tokens control-plane-side and passes the selector as a

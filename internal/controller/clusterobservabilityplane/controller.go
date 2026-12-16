@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterobservabilityplane
@@ -21,15 +21,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
 	// ClusterObservabilityPlaneCleanupFinalizer is the finalizer that is used to clean up clusterobservabilityplane resources.
-	ClusterObservabilityPlaneCleanupFinalizer = "openchoreo.dev/clusterobservabilityplane-cleanup"
+	ClusterObservabilityPlaneCleanupFinalizer = "openriti.dev/clusterobservabilityplane-cleanup"
 )
 
 // Reconciler reconciles a ClusterObservabilityPlane object
@@ -46,9 +46,9 @@ type Reconciler struct {
 	APIReader client.Reader
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterobservabilityplanes,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterobservabilityplanes/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterobservabilityplanes/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterobservabilityplanes,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterobservabilityplanes/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterobservabilityplanes/finalizers,verbs=update
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -56,7 +56,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the ClusterObservabilityPlane instance
-	clusterObservabilityPlane := &openchoreov1alpha1.ClusterObservabilityPlane{}
+	clusterObservabilityPlane := &openritiv1alpha1.ClusterObservabilityPlane{}
 	if err := r.Get(ctx, req.NamespacedName, clusterObservabilityPlane); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("ClusterObservabilityPlane resource not found. Ignoring since it must be deleted.")
@@ -178,13 +178,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 }
 
-func (r *Reconciler) shouldIgnoreReconcile(clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) bool {
+func (r *Reconciler) shouldIgnoreReconcile(clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane) bool {
 	return meta.FindStatusCondition(clusterObservabilityPlane.Status.Conditions, string(controller.TypeCreated)) != nil
 }
 
 // ensureFinalizer ensures that the finalizer is added to the clusterobservabilityplane.
 // The first return value indicates whether the finalizer was added to the clusterobservabilityplane.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane) (bool, error) {
 	if !clusterObservabilityPlane.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -196,7 +196,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, clusterObservabilityPl
 	return false, nil
 }
 
-func (r *Reconciler) finalize(ctx context.Context, _, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, _, clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("clusterobservabilityplane", clusterObservabilityPlane.Name)
 
 	if !controllerutil.ContainsFinalizer(clusterObservabilityPlane, ClusterObservabilityPlaneCleanupFinalizer) {
@@ -206,7 +206,7 @@ func (r *Reconciler) finalize(ctx context.Context, _, clusterObservabilityPlane 
 	// Runs before the gateway notification, which disconnects the plane's agents.
 	if r.PlaneClientProvider != nil && r.APIReader != nil {
 		msg, err := controller.FinalizeClusterPlane(ctx, r.Client, r.APIReader,
-			string(openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane), clusterObservabilityPlane.Name,
+			string(openritiv1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane), clusterObservabilityPlane.Name,
 			func() (client.Client, error) {
 				return r.PlaneClientProvider.ClusterObservabilityPlaneClient(clusterObservabilityPlane)
 			})
@@ -250,7 +250,7 @@ func (r *Reconciler) finalize(ctx context.Context, _, clusterObservabilityPlane 
 }
 
 // invalidateCache invalidates the cached Kubernetes client for this ClusterObservabilityPlane
-func (r *Reconciler) invalidateCache(ctx context.Context, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) {
+func (r *Reconciler) invalidateCache(ctx context.Context, clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane) {
 	logger := log.FromContext(ctx).WithValues("clusterobservabilityplane", clusterObservabilityPlane.Name)
 
 	// Cache key format: v2/clusterobservabilityplane/{name}
@@ -264,7 +264,7 @@ func (r *Reconciler) invalidateCache(ctx context.Context, clusterObservabilityPl
 }
 
 // notifyGateway notifies the cluster gateway about ClusterObservabilityPlane lifecycle events
-func (r *Reconciler) notifyGateway(ctx context.Context, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane, event string) error {
+func (r *Reconciler) notifyGateway(ctx context.Context, clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane, event string) error {
 	logger := log.FromContext(ctx).WithValues("clusterobservabilityplane", clusterObservabilityPlane.Name)
 
 	notification := &gatewayClient.PlaneNotification{
@@ -296,7 +296,7 @@ func (r *Reconciler) notifyGateway(ctx context.Context, clusterObservabilityPlan
 
 // populateAgentConnectionStatus queries the cluster-gateway for agent connection status
 // and populates the ClusterObservabilityPlane status fields (without persisting to API server)
-func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) error {
+func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane) error {
 	logger := log.FromContext(ctx).WithValues("clusterobservabilityplane", clusterObservabilityPlane.Name)
 
 	// Skip if gateway client not configured
@@ -329,7 +329,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterO
 	// Populate ClusterObservabilityPlane status fields (caller will persist to API server)
 	now := metav1.Now()
 	if clusterObservabilityPlane.Status.AgentConnection == nil {
-		clusterObservabilityPlane.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{}
+		clusterObservabilityPlane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{}
 	}
 
 	// Track previous connection state to detect transitions
@@ -387,7 +387,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ClusterObservabilityPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
+		For(&openritiv1alpha1.ClusterObservabilityPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
 		// A removed control plane namespace triggers a sweep of its plane namespaces.
 		Watches(
 			&corev1.Namespace{},
@@ -400,7 +400,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // sweepPlaneNamespaces deletes the plane namespaces in this plane's cluster whose
 // control plane namespace is gone, while an agent is connected.
-func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane) {
+func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane) {
 	if r.PlaneClientProvider == nil || r.APIReader == nil {
 		return
 	}
@@ -414,7 +414,7 @@ func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterObservabil
 
 // allClusterObservabilityPlanes enqueues every ClusterObservabilityPlane so each sweeps its cluster.
 func (r *Reconciler) allClusterObservabilityPlanes(ctx context.Context, _ client.Object) []reconcile.Request {
-	var list openchoreov1alpha1.ClusterObservabilityPlaneList
+	var list openritiv1alpha1.ClusterObservabilityPlaneList
 	if err := r.List(ctx, &list); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list ClusterObservabilityPlanes")
 		return nil

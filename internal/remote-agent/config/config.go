@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package config loads the remote-agent configuration through the shared OpenChoreo
+// Package config loads the remote-agent configuration through the shared OpenRiti
 // config framework, so the agent honors the same override chain as every other
 // component: struct defaults, then a YAML file, then environment variables, then
 // explicitly-set CLI flags.
@@ -15,9 +15,9 @@ import (
 
 	"github.com/spf13/pflag"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/logging"
-	remoteagent "github.com/openchoreo/openchoreo/internal/remote-agent"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/logging"
+	remoteagent "github.com/openriti-platform/openriti/internal/remote-agent"
 )
 
 // EnvPrefix is the environment-variable prefix. Nesting uses a double underscore:

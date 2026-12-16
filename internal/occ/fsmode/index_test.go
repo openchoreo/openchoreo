@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package fsmode
@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestExtractOwnerRef(t *testing.T) {
@@ -26,7 +26,7 @@ func TestExtractOwnerRef(t *testing.T) {
 			entry: &index.ResourceEntry{
 				Resource: &unstructured.Unstructured{
 					Object: map[string]any{
-						"apiVersion": "openchoreo.dev/v1alpha1",
+						"apiVersion": "openriti.dev/v1alpha1",
 						"kind":       "Component",
 						"metadata": map[string]any{
 							"name": "my-component",
@@ -47,7 +47,7 @@ func TestExtractOwnerRef(t *testing.T) {
 			entry: &index.ResourceEntry{
 				Resource: &unstructured.Unstructured{
 					Object: map[string]any{
-						"apiVersion": "openchoreo.dev/v1alpha1",
+						"apiVersion": "openriti.dev/v1alpha1",
 						"kind":       "ComponentRelease",
 						"metadata": map[string]any{
 							"name": "release-1",
@@ -74,7 +74,7 @@ func TestExtractOwnerRef(t *testing.T) {
 			entry: &index.ResourceEntry{
 				Resource: &unstructured.Unstructured{
 					Object: map[string]any{
-						"apiVersion": "openchoreo.dev/v1alpha1",
+						"apiVersion": "openriti.dev/v1alpha1",
 						"kind":       "Workload",
 						"metadata": map[string]any{
 							"name": "wl-1",
@@ -105,7 +105,7 @@ func addClusterComponentTypeEntry(t *testing.T, idx *index.Index, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterComponentType",
 				"metadata":   map[string]any{"name": name},
 				"spec": map[string]any{
@@ -124,7 +124,7 @@ func addClusterTraitEntry(t *testing.T, idx *index.Index, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterTrait",
 				"metadata":   map[string]any{"name": name},
 				"spec":       map[string]any{},
@@ -214,7 +214,7 @@ func addComponentEntry(t *testing.T, idx *index.Index, namespace, name, projectN
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -240,7 +240,7 @@ func addComponentTypeEntry(t *testing.T, idx *index.Index, namespace, name strin
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentType",
 				"metadata": map[string]any{
 					"name":      name,
@@ -262,7 +262,7 @@ func addTraitEntry(t *testing.T, idx *index.Index, namespace, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Trait",
 				"metadata": map[string]any{
 					"name":      name,
@@ -281,7 +281,7 @@ func addWorkloadEntry(t *testing.T, idx *index.Index, namespace, name, projectNa
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Workload",
 				"metadata": map[string]any{
 					"name":      name,
@@ -308,7 +308,7 @@ func addComponentReleaseEntry(t *testing.T, idx *index.Index, namespace, name, p
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      name,
@@ -332,7 +332,7 @@ func addReleaseBindingEntry(t *testing.T, idx *index.Index, namespace, name, pro
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ReleaseBinding",
 				"metadata": map[string]any{
 					"name":      name,
@@ -357,7 +357,7 @@ func addProjectEntry(t *testing.T, idx *index.Index, namespace, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Project",
 				"metadata": map[string]any{
 					"name":      name,
@@ -376,7 +376,7 @@ func addDeploymentPipelineEntry(t *testing.T, idx *index.Index, namespace, name 
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "DeploymentPipeline",
 				"metadata": map[string]any{
 					"name":      name,
@@ -662,7 +662,7 @@ func TestReleaseLines(t *testing.T) {
 	entry := func(kind, name string, owner map[string]any) *index.ResourceEntry {
 		return &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       kind,
 				"metadata":   map[string]any{"name": name, "namespace": "ns1"},
 				"spec":       map[string]any{"owner": owner, "environment": "dev"},
@@ -743,7 +743,7 @@ func TestAddToSpecializedIndexesUnsafe(t *testing.T) {
 		entry := &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{
 				Object: map[string]any{
-					"apiVersion": "openchoreo.dev/v1alpha1",
+					"apiVersion": "openriti.dev/v1alpha1",
 					"kind":       "Component",
 					"metadata":   map[string]any{"name": "svc-1", "namespace": "ns1"},
 					"spec": map[string]any{
@@ -764,7 +764,7 @@ func TestAddToSpecializedIndexesUnsafe(t *testing.T) {
 		entry := &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{
 				Object: map[string]any{
-					"apiVersion": "openchoreo.dev/v1alpha1",
+					"apiVersion": "openriti.dev/v1alpha1",
 					"kind":       "DeploymentPipeline",
 					"metadata":   map[string]any{"name": "my-pipeline", "namespace": "ns1"},
 					"spec":       map[string]any{},

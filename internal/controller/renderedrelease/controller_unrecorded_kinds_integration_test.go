@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -15,7 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // status.resources is written at the end of a pass that applied everything. These specs
@@ -26,7 +26,7 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 	var f *releaseFixture
 
 	widget := func(name string) *unstructured.Unstructured {
-		obj := unstructuredObj("test.openchoreo.dev/v1", "Widget", f.own, name)
+		obj := unstructuredObj("test.openriti.dev/v1", "Widget", f.own, name)
 		obj.Object["spec"] = map[string]any{"size": int64(1)}
 		return obj
 	}
@@ -40,7 +40,7 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 		return obj
 	}
 	released := func() bool {
-		return apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{}))
+		return apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openritiv1alpha1.RenderedRelease{}))
 	}
 	// finishDeletion runs passes until the release is gone, as the controller would. Deletes
 	// finish asynchronously, such as a CRD's, which waits for its objects, so it waits for the
@@ -90,7 +90,7 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 			deleted := false
 			f.proxy.hook(planeHook{match: after, after: func() {
 				deleted = true
-				deleteErr = k8sClient.Delete(ctx, &openchoreov1alpha1.RenderedRelease{
+				deleteErr = k8sClient.Delete(ctx, &openritiv1alpha1.RenderedRelease{
 					ObjectMeta: metav1.ObjectMeta{Name: f.name, Namespace: testNs},
 				})
 			}})
@@ -127,7 +127,7 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 		// stops recording the kind.
 		f.mustPass()
 		Expect(fetchRelease(f.name).Status.AppliedKinds).To(ConsistOf(
-			openchoreov1alpha1.AppliedKind{Version: "v1", Kind: "ConfigMap"},
+			openritiv1alpha1.AppliedKind{Version: "v1", Kind: "ConfigMap"},
 		))
 	})
 
@@ -135,12 +135,12 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 		f = newReleaseFixture("unrecorded-recorded-first", "")
 		f.render(f.object("recorded-cm"), widget("recorded-widget"))
 
-		var recorded []openchoreov1alpha1.AppliedKind
+		var recorded []openritiv1alpha1.AppliedKind
 		var getErr error
 		f.proxy.hook(planeHook{
 			match: func(r *planeRequest) bool { return r.method == http.MethodPatch },
 			before: func() {
-				release := &openchoreov1alpha1.RenderedRelease{}
+				release := &openritiv1alpha1.RenderedRelease{}
 				getErr = k8sClient.Get(ctx, f.key(), release)
 				recorded = release.Status.AppliedKinds
 			},
@@ -149,8 +149,8 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 
 		Expect(getErr).NotTo(HaveOccurred())
 		Expect(recorded).To(ConsistOf(
-			openchoreov1alpha1.AppliedKind{Version: "v1", Kind: "ConfigMap"},
-			openchoreov1alpha1.AppliedKind{Group: "test.openchoreo.dev", Version: "v1", Kind: "Widget"},
+			openritiv1alpha1.AppliedKind{Version: "v1", Kind: "ConfigMap"},
+			openritiv1alpha1.AppliedKind{Group: "test.openriti.dev", Version: "v1", Kind: "Widget"},
 		), "the kinds were stored before the first apply")
 	})
 
@@ -170,7 +170,7 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 	It("finishes deleting a release that renders a kind the plane does not serve", func() {
 		f = newReleaseFixture("unrecorded-unserved", "")
 		cm := f.object("unserved-cm")
-		f.render(cm, unstructuredObj("test.openchoreo.dev/v1", "Gadget", f.own, "unserved-gadget"))
+		f.render(cm, unstructuredObj("test.openriti.dev/v1", "Gadget", f.own, "unserved-gadget"))
 		failingPass()
 
 		f.deleteRelease()
@@ -184,9 +184,9 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 		crd := &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion": "apiextensions.k8s.io/v1",
 			"kind":       "CustomResourceDefinition",
-			"metadata":   map[string]any{"name": "gizmos.test.openchoreo.dev"},
+			"metadata":   map[string]any{"name": "gizmos.test.openriti.dev"},
 			"spec": map[string]any{
-				"group": "test.openchoreo.dev",
+				"group": "test.openriti.dev",
 				"scope": "Namespaced",
 				"names": map[string]any{"kind": "Gizmo", "listKind": "GizmoList", "plural": "gizmos", "singular": "gizmo"},
 				"versions": []any{map[string]any{
@@ -199,7 +199,7 @@ var _ = Describe("RenderedRelease cleanup of kinds its status does not list", fu
 		}}
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, crd.DeepCopy()) })
 		cm := f.object("crd-cm")
-		gizmo := unstructuredObj("test.openchoreo.dev/v1", "Gizmo", f.own, "crd-gizmo")
+		gizmo := unstructuredObj("test.openriti.dev/v1", "Gizmo", f.own, "crd-gizmo")
 		f.render(cm, crd, gizmo)
 
 		// The Gizmo can't be applied until the API server serves the CRD it just got.

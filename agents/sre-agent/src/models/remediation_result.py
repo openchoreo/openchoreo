@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from enum import StrEnum
@@ -105,7 +105,7 @@ class ResourceChange(BaseModel):
 
 
 class RemediationAction(BaseModel):
-    """A recommended action — either kept as suggested or revised with concrete OpenChoreo changes"""
+    """A recommended action — either kept as suggested or revised with concrete OpenRiti changes"""
 
     description: str = Field(..., description="Description of the remediation action")
     rationale: str | None = Field(
@@ -114,7 +114,7 @@ class RemediationAction(BaseModel):
     )
     status: ActionStatus = Field(
         ...,
-        description="'suggested' if kept as-is, 'revised' if translated into concrete OpenChoreo guidance",
+        description="'suggested' if kept as-is, 'revised' if translated into concrete OpenRiti guidance",
     )
     change: ResourceChange | None = Field(
         default=None,

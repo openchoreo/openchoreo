@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for the CHECK AUTHORING branch of perch_prompt.j2 — new vs. editing."""
@@ -266,7 +266,7 @@ def test_check_authoring_points_to_the_confirm_card_not_the_cli():
 
     assert "**Saving:**" in prompt
     assert "Save as draft" in prompt and "Save and publish" in prompt
-    assert "never send the user to the OpenChoreo UI or CLI for a check" in prompt
+    assert "never send the user to the OpenRiti UI or CLI for a check" in prompt
     assert "paste in themselves" not in prompt
 
 
@@ -276,7 +276,7 @@ def test_other_cases_keep_the_plain_read_only_rule():
         {"read_tools": [], "rca_tools_available": False, "scope": {"case_type": "build_failure"}},
     )
 
-    assert "point them to the OpenChoreo UI or CLI" in prompt
+    assert "point them to the OpenRiti UI or CLI" in prompt
     assert "change they want.\n- **Tool-call budget.**" in prompt
     assert "Tech Insights checks are the exception" not in prompt
     assert "**Saving:**" not in prompt

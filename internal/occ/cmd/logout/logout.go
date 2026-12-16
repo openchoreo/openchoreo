@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logout
@@ -6,7 +6,7 @@ package logout
 import (
 	"fmt"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
 )
 
 type LogoutImpl struct{}

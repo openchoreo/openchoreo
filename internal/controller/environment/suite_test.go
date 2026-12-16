@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package environment
@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -68,7 +68,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	err = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -82,16 +82,16 @@ var _ = BeforeSuite(func() {
 		},
 		Cache: cache.Options{
 			ByObject: map[client.Object]cache.ByObject{
-				&openchoreov1alpha1.DeploymentPipeline{}: {},
+				&openritiv1alpha1.DeploymentPipeline{}: {},
 			},
 			DefaultNamespaces: map[string]cache.Config{},
 		},
 		Client: client.Options{
 			Cache: &client.CacheOptions{
 				DisableFor: []client.Object{
-					&openchoreov1alpha1.Environment{},
-					&openchoreov1alpha1.Project{},
-					&openchoreov1alpha1.DataPlane{},
+					&openritiv1alpha1.Environment{},
+					&openritiv1alpha1.Project{},
+					&openritiv1alpha1.DataPlane{},
 				},
 			},
 		},
@@ -99,9 +99,9 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register the field index used by the Environment finalizer to find referencing DeploymentPipelines
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.DeploymentPipeline{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.DeploymentPipeline{},
 		controller.IndexKeyDeploymentPipelineEnvironmentRef, func(obj client.Object) []string {
-			pipeline := obj.(*openchoreov1alpha1.DeploymentPipeline)
+			pipeline := obj.(*openritiv1alpha1.DeploymentPipeline)
 			envNames := make(map[string]struct{})
 			for _, path := range pipeline.Spec.PromotionPaths {
 				if path.SourceEnvironmentRef.Name != "" {

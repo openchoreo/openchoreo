@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package observability provides public interfaces for component observability.
@@ -21,7 +21,7 @@ const LogTimestampFormat = time.RFC3339Nano
 // ReleaseLineAppliedHeader is the response header with which an adapter confirms that it applied
 // the release line part of a component scope. Adapters without release line support omit it, and
 // the result then covers the component's main line only.
-const ReleaseLineAppliedHeader = "OpenChoreo-Release-Line-Applied"
+const ReleaseLineAppliedHeader = "OpenRiti-Release-Line-Applied"
 
 // ReleaseLineApplied reports whether an adapter response confirms it filtered by release line.
 func ReleaseLineApplied(header http.Header) bool {

@@ -1,7 +1,7 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package config provides a unified configuration loader for OpenChoreo components.
+// Package config provides a unified configuration loader for OpenRiti components.
 package config
 
 import (

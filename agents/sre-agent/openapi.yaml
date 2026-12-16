@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
-  title: OpenChoreo RCA Agent API
+  title: OpenRiti RCA Agent API
   description: |
-    The OpenChoreo RCA Agent API provides endpoints to trigger RCA, retrieve RCA reports created by the RCA agent and 
+    The OpenRiti RCA Agent API provides endpoints to trigger RCA, retrieve RCA reports created by the RCA agent and 
     provides conversational chat capabilities for RCA reports. Users can ask follow-up questions about RCA reports.
   version: 1.0.0
   contact:
-    name: OpenChoreo Team
+    name: OpenRiti Team
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html

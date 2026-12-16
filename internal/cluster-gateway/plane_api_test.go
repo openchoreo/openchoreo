@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // newTestPlaneAPI creates a PlaneAPI with a test mux and optional k8s objects.
@@ -156,20 +156,20 @@ func TestHandlePlaneNotification_UpdatedDoesNotGrantDeletedCR(t *testing.T) {
 	clientCert := generateTestClientCert(t, caCert, caKey)
 	caPEM := string(encodeCertToPEM(t, caCert))
 
-	newPlane := func(terminating bool) *openchoreov1alpha1.DataPlane {
-		dp := &openchoreov1alpha1.DataPlane{
+	newPlane := func(terminating bool) *openritiv1alpha1.DataPlane {
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: "ns1"},
-			Spec: openchoreov1alpha1.DataPlaneSpec{
+			Spec: openritiv1alpha1.DataPlaneSpec{
 				PlaneID: "prod",
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: caPEM},
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: caPEM},
 				},
 			},
 		}
 		if terminating {
 			now := metav1.Now()
 			dp.DeletionTimestamp = &now
-			dp.Finalizers = []string{"openchoreo.dev/dataplane-cleanup"}
+			dp.Finalizers = []string{"openriti.dev/dataplane-cleanup"}
 		}
 		return dp
 	}
@@ -256,13 +256,13 @@ func TestHandlePlaneNotification_Created(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "ca-secret", Namespace: "ns"},
 		Data:       map[string][]byte{"ca.crt": []byte("test-ca-data")},
 	}
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp1", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: "ca-secret", Key: "ca.crt"},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: "ca-secret", Key: "ca.crt"},
 				},
 			},
 		},
@@ -298,13 +298,13 @@ func TestHandlePlaneNotification_Updated(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "ca-secret", Namespace: "ns"},
 		Data:       map[string][]byte{"ca.crt": []byte("test-ca-data")},
 	}
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp1", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: "ca-secret", Key: "ca.crt"},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: "ca-secret", Key: "ca.crt"},
 				},
 			},
 		},
@@ -523,11 +523,11 @@ func TestHandlePlaneNotification_FetchCAFailure(t *testing.T) {
 
 func TestHandlePlaneNotification_NilCAData(t *testing.T) {
 	// DataPlane exists but has no CA configured (empty ClusterAgent)
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp1", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID:      "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{},
 		},
 	}
 
@@ -601,13 +601,13 @@ func TestHandlePlaneNotification_RevalidationError(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "ca", Namespace: "ns"},
 		Data:       map[string][]byte{"ca.crt": []byte("valid-data")},
 	}
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp1", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: "ca", Key: "ca.crt"},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: "ca", Key: "ca.crt"},
 				},
 			},
 		},
@@ -664,13 +664,13 @@ func getCRStatus(t *testing.T, mux *http.ServeMux, query string) PlaneConnection
 }
 
 // dataPlaneWithInlineCA returns a DataPlane whose client CA is set inline.
-func dataPlaneWithInlineCA(namespace, name, planeID string, caPEM []byte) *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{
+func dataPlaneWithInlineCA(namespace, name, planeID string, caPEM []byte) *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: planeID,
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{Value: string(caPEM)},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{Value: string(caPEM)},
 			},
 		},
 	}
@@ -687,13 +687,13 @@ func TestHandlePlaneNotification_ReadsOnlyTheNotifiedCR(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: name + "-ca", Namespace: "ns"},
 				Data:       map[string][]byte{"ca.crt": []byte("test-ca-data")},
 			},
-			&openchoreov1alpha1.DataPlane{
+			&openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"},
-				Spec: openchoreov1alpha1.DataPlaneSpec{
+				Spec: openritiv1alpha1.DataPlaneSpec{
 					PlaneID: "prod",
-					ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-						ClientCA: openchoreov1alpha1.ValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: name + "-ca", Key: "ca.crt"},
+					ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+						ClientCA: openritiv1alpha1.ValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: name + "-ca", Key: "ca.crt"},
 						},
 					},
 				},
@@ -737,12 +737,12 @@ func TestHandlePlaneNotification_NamespaceSelectsCRKind(t *testing.T) {
 	otherCA, _ := generateTestCA(t)
 	clientCert := generateTestClientCert(t, agentCA, agentCAKey)
 
-	clusterCR := &openchoreov1alpha1.ClusterDataPlane{
+	clusterCR := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared"},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{Value: string(encodeCertToPEM(t, agentCA))},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{Value: string(encodeCertToPEM(t, agentCA))},
 			},
 		},
 	}

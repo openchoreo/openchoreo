@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -255,7 +255,7 @@ func (c *Config) UseContext(params UseContextParams) error {
 // and resource flags are query filters rather than resource locators. Filling them
 // from the current context would silently narrow the query, so ApplyContextDefaults
 // leaves such a command's flags untouched.
-const SkipContextDefaultsAnnotation = "occ.openchoreo.dev/skip-context-defaults"
+const SkipContextDefaultsAnnotation = "occ.openriti.dev/skip-context-defaults"
 
 // ApplyContextDefaults loads the stored config and sets default flag values
 // from the current context, if not already provided.

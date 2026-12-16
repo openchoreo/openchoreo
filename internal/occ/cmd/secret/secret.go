@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package secret
@@ -13,11 +13,11 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/pagination"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // Secret implements user-workload secret operations. Read paths (list, get)
@@ -209,7 +209,7 @@ func (s *Secret) Update(in UpdateInput) error {
 
 // preservedLabels returns the subset of an existing secret's labels that
 // the CLI carries forward on update. We forward the category label
-// (openchoreo.dev/secret-type) so it survives the API's full-replace
+// (openriti.dev/secret-type) so it survives the API's full-replace
 // label semantics. The managed-by label is dropped here because the API
 // re-stamps it itself; sending it back is redundant and the API would
 // reject any caller-supplied managed-by anyway.

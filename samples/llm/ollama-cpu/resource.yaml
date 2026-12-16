@@ -1,7 +1,7 @@
 # A small language model served on CPU, provisioned from the `ollama-cpu`
 # ClusterResourceType in this directory. Owned by the `default` project so
 # any workload in that project can depend on it.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: demo-llm

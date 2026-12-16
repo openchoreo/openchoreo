@@ -1,4 +1,4 @@
-# Helm values for OpenChoreo Data Plane in k3d single-cluster setup
+# Helm values for OpenRiti Data Plane in k3d single-cluster setup
 
 # Gateway configuration for single-cluster setup
 gateway:

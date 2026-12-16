@@ -3,7 +3,7 @@
 # calling the address they already use, and their sidecars apply
 # the Endpoint's matches, weighted split and mirrors from ${rules}. Install it
 # only on data planes running Istio with sidecars on the callers.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: istio-virtualservice

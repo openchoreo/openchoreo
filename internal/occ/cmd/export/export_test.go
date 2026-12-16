@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -19,9 +19,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const testComponentsPath = "/api/v1/namespaces/acme/components"
@@ -419,7 +419,7 @@ func TestRun_RejectsIncompleteReadAccessBeforeFetching(t *testing.T) {
 			before := snapshotTree(t, directory)
 			homeDir, err := os.UserHomeDir()
 			require.NoError(t, err)
-			configPath := filepath.Join(homeDir, ".openchoreo", "config")
+			configPath := filepath.Join(homeDir, ".openriti", "config")
 			configBefore, err := os.ReadFile(configPath)
 			require.NoError(t, err)
 			result, err := Run(context.Background(), f.client, Params{OutputDir: directory})

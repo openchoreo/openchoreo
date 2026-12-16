@@ -25,7 +25,7 @@
       "affected_files": [
         "samples/workflows/github-stats-report/cluster-workflow-template-github-stats-report.yaml",
         "samples/workflows/scm-create-repo/github-create-repo.yaml",
-        "install/helm/openchoreo-control-plane/values.yaml",
+        "install/helm/openriti-control-plane/values.yaml",
         "docs/integrations/github-actions.md"
       ],
       "action": "The pinned X-GitHub-Api-Version may no longer be supported or may be approaching its support deadline. Review direct GitHub API calls and update before any sunset date.",
@@ -47,7 +47,7 @@
       "affected_files": [
         "samples/workflows/github-stats-report/cluster-workflow-template-github-stats-report.yaml",
         "samples/workflows/scm-create-repo/github-create-repo.yaml",
-        "internal/openchoreo-api/services/git/github.go"
+        "internal/openriti-api/services/git/github.go"
       ],
       "action": "Use this as a reference page when GitHub Changelog or REST response headers report an API compatibility notice."
     },
@@ -59,7 +59,7 @@
       "severity": "high",
       "owner": "control-plane",
       "affected_files": [
-        "internal/openchoreo-api/services/git/github.go"
+        "internal/openriti-api/services/git/github.go"
       ],
       "action": "Use this as a reference page when GitHub Changelog reports webhook signature, header, event, or payload changes.",
       "keywords": [
@@ -82,7 +82,7 @@
       "affected_files": [
         "samples/workflows/github-stats-report/cluster-workflow-template-github-stats-report.yaml",
         "samples/workflows/scm-create-repo/github-create-repo.yaml",
-        "internal/openchoreo-api/services/git/github.go"
+        "internal/openriti-api/services/git/github.go"
       ],
       "action": "Check whether direct GitHub API calls or GitHub webhook parsing need updates.",
       "keywords": [
@@ -113,7 +113,7 @@
       "severity": "high",
       "owner": "control-plane",
       "affected_files": [
-        "internal/openchoreo-api/services/git/gitlab.go"
+        "internal/openriti-api/services/git/gitlab.go"
       ],
       "action": "Check whether GitLab webhook token/header or push payload parsing needs updates.",
       "keywords": [
@@ -143,7 +143,7 @@
       "severity": "high",
       "owner": "control-plane",
       "affected_files": [
-        "internal/openchoreo-api/services/git/gitlab.go"
+        "internal/openriti-api/services/git/gitlab.go"
       ],
       "action": "Use this as a reference page when GitLab release notes report webhook authentication or push payload changes."
     },
@@ -155,7 +155,7 @@
       "severity": "medium",
       "owner": "control-plane",
       "affected_files": [
-        "internal/openchoreo-api/services/git/bitbucket.go"
+        "internal/openriti-api/services/git/bitbucket.go"
       ],
       "action": "Use this as a reference page when Atlassian reports Bitbucket webhook event or push payload changes."
     },
@@ -169,7 +169,7 @@
       "affected_files": [
         "samples/getting-started/workflow-templates/checkout-source.yaml",
         "samples/workflows/scm-create-repo/codecommit-create-repo.yaml",
-        "internal/openchoreo-api/models/request.go"
+        "internal/openriti-api/models/request.go"
       ],
       "action": "Use this as a reference page when AWS What's New or AWS Health reports a CodeCommit lifecycle, availability, auth, or CLI notice."
     },
@@ -238,7 +238,7 @@
       "severity": "medium",
       "owner": "workflow-plane",
       "affected_files": [
-        "install/helm/openchoreo-workflow-plane/Chart.yaml",
+        "install/helm/openriti-workflow-plane/Chart.yaml",
         "samples/getting-started/workflow-templates/*.yaml",
         "internal/dataplane/kubernetes/types"
       ],
@@ -266,7 +266,7 @@
       "owner": "platform",
       "affected_files": [
         "internal/dataplane/kubernetes/types",
-        "internal/openchoreo-api/services/git"
+        "internal/openriti-api/services/git"
       ],
       "action": "Review External Secrets CRD/API compatibility for secret integration paths.",
       "keywords": [
@@ -345,7 +345,7 @@
       "owner": "observability-plane",
       "affected_files": [
         "internal/observer/service/*",
-        "install/helm/openchoreo-observability-plane"
+        "install/helm/openriti-observability-plane"
       ],
       "action": "Review OpenSearch operator/API compatibility for observability install and query paths.",
       "keywords": [
@@ -371,7 +371,7 @@
       "owner": "observability-plane",
       "affected_files": [
         "internal/observer/service/*",
-        "install/helm/openchoreo-observability-plane"
+        "install/helm/openriti-observability-plane"
       ],
       "action": "Review Prometheus query/API compatibility for observer behavior.",
       "keywords": [
@@ -417,7 +417,7 @@
     {
       "id": "github-rest-api-version-header",
       "name": "GitHub REST API version response headers",
-      "url": "https://api.github.com/repos/openchoreo/openchoreo",
+      "url": "https://api.github.com/repos/openriti-platform/openriti",
       "method": "GET",
       "auth_env": "GITHUB_TOKEN",
       "request_headers": {

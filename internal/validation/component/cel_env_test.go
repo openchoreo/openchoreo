@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -121,7 +121,7 @@ func TestBuildComponentCELEnv_CustomFunctions(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, env)
 
-	// Test OpenChoreo custom functions
+	// Test OpenRiti custom functions
 	testCases := []string{
 		`oc_merge({}, {})`,
 		`oc_omit()`,

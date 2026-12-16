@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -17,9 +17,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // validateReleaseLine checks the binding's release line. A binding without a line belongs to its
@@ -28,14 +28,14 @@ import (
 // binding must not be rendered.
 func (r *Reconciler) validateReleaseLine(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-) (*openchoreov1alpha1.ReleaseLine, bool, error) {
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+) (*openritiv1alpha1.ReleaseLine, bool, error) {
 	lineName := releaseBinding.Spec.Owner.ReleaseLine
 	if lineName == "" {
 		return nil, true, nil
 	}
 
-	line := &openchoreov1alpha1.ReleaseLine{}
+	line := &openritiv1alpha1.ReleaseLine{}
 	if err := r.Get(ctx, types.NamespacedName{Name: lineName, Namespace: releaseBinding.Namespace}, line); err != nil {
 		if apierrors.IsNotFound(err) {
 			controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced, ReasonReleaseLineNotFound,
@@ -59,9 +59,9 @@ func (r *Reconciler) validateReleaseLine(
 
 // findReleaseBindingsForReleaseLine maps a ReleaseLine to the bindings on that line.
 func (r *Reconciler) findReleaseBindingsForReleaseLine(ctx context.Context, obj client.Object) []ctrl.Request {
-	line := obj.(*openchoreov1alpha1.ReleaseLine)
+	line := obj.(*openritiv1alpha1.ReleaseLine)
 
-	var bindings openchoreov1alpha1.ReleaseBindingList
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(line.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: line.Spec.Owner.ComponentName}); err != nil {
@@ -80,7 +80,7 @@ func (r *Reconciler) findReleaseBindingsForReleaseLine(ctx context.Context, obj 
 const releaseLineBlockedRequeue = 30 * time.Second
 
 // blockReleaseLine reports why a line's binding is not deployed, and checks it again later.
-func blockReleaseLine(releaseBinding *openchoreov1alpha1.ReleaseBinding, reason controller.ConditionReason, message string) ctrl.Result {
+func blockReleaseLine(releaseBinding *openritiv1alpha1.ReleaseBinding, reason controller.ConditionReason, message string) ctrl.Result {
 	controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced, reason, message)
 	return ctrl.Result{RequeueAfter: releaseLineBlockedRequeue}
 }
@@ -90,10 +90,10 @@ func blockReleaseLine(releaseBinding *openchoreov1alpha1.ReleaseBinding, reason 
 // there. Returns an empty string when there is no collision.
 func (r *Reconciler) findReleaseLineCollision(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
 	ownReleaseName string,
 	plane string,
-	resources []openchoreov1alpha1.RenderedManifest,
+	resources []openritiv1alpha1.RenderedManifest,
 ) (string, error) {
 	if len(resources) == 0 {
 		return "", nil
@@ -103,7 +103,7 @@ func (r *Reconciler) findReleaseLineCollision(
 		return "", err
 	}
 
-	var releases openchoreov1alpha1.RenderedReleaseList
+	var releases openritiv1alpha1.RenderedReleaseList
 	if err := r.List(ctx, &releases, client.InNamespace(releaseBinding.Namespace), client.MatchingLabels{
 		labels.LabelKeyProjectName:     releaseBinding.Spec.Owner.ProjectName,
 		labels.LabelKeyComponentName:   releaseBinding.Spec.Owner.ComponentName,
@@ -138,7 +138,7 @@ func (r *Reconciler) findReleaseLineCollision(
 }
 
 // manifestKeys returns the "Kind.group namespace/name" identity of each manifest.
-func manifestKeys(resources []openchoreov1alpha1.RenderedManifest) (map[string]bool, error) {
+func manifestKeys(resources []openritiv1alpha1.RenderedManifest) (map[string]bool, error) {
 	keys := make(map[string]bool, len(resources))
 	for _, res := range resources {
 		if res.Object == nil {
@@ -163,7 +163,7 @@ const kindPod = "Pod"
 // a pod template carrying the component UID label, which the main line's selectors match, or a
 // selector matching on that label, which the main line's pods carry. Returns an empty string when
 // there is none.
-func findMainLinePodLabel(line string, resources []openchoreov1alpha1.RenderedManifest) (string, error) {
+func findMainLinePodLabel(line string, resources []openritiv1alpha1.RenderedManifest) (string, error) {
 	for _, res := range resources {
 		if res.Object == nil {
 			continue

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remoteagentrouter
@@ -23,8 +23,8 @@ import (
 
 const (
 	testSNI       = "dp-doclet-development.remote-connect"
-	testAgentName = "openchoreo-remote-agent"
-	testBackend   = "openchoreo-remote-agent.dp-doclet-development.svc.cluster.local:8443"
+	testAgentName = "openriti-remote-agent"
+	testBackend   = "openriti-remote-agent.dp-doclet-development.svc.cluster.local:8443"
 )
 
 func testLogger() *slog.Logger {
@@ -38,7 +38,7 @@ func agentService(ns, sni string, port int32) *corev1.Service {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      testAgentName,
 			Namespace: ns,
-			Labels:    map[string]string{"app.kubernetes.io/managed-by": "openchoreo-api-remote-connect"},
+			Labels:    map[string]string{"app.kubernetes.io/managed-by": "openriti-api-remote-connect"},
 		},
 	}
 	if sni != "" {
@@ -85,7 +85,7 @@ func TestRegistryRefreshBuildsBackendMap(t *testing.T) {
 	if got[testSNI] != testBackend {
 		t.Errorf("byHost[%q] = %q, want %q", testSNI, got[testSNI], testBackend)
 	}
-	if want := "openchoreo-remote-agent.dp-second-development.svc.cluster.local:9443"; got["second.remote-connect"] != want {
+	if want := "openriti-remote-agent.dp-second-development.svc.cluster.local:9443"; got["second.remote-connect"] != want {
 		t.Errorf("byHost[second.remote-connect] = %q, want %q", got["second.remote-connect"], want)
 	}
 	if len(got) != 2 {

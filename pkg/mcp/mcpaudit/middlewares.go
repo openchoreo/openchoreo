@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcpaudit
@@ -9,7 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // MiddlewareOptions carries the dependencies NewMiddleware needs.

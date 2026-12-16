@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -21,8 +21,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // Each story is told once without trouble. Then it is told again with the controller stopped
@@ -114,9 +114,9 @@ var _ = Describe("RenderedRelease after a crash", func() {
 				r.change(rendering(configMap(r, "taken", "release"), configMap(r, "created", "release")), claiming(configMap(r, "taken", "")))
 			},
 			then: func(r run) {
-				r.change(inMode(openchoreov1alpha1.RenderedReleaseModeObserve))
+				r.change(inMode(openritiv1alpha1.RenderedReleaseModeObserve))
 				_, _ = r.pass()
-				r.change(inMode(openchoreov1alpha1.RenderedReleaseModeManage))
+				r.change(inMode(openritiv1alpha1.RenderedReleaseModeManage))
 			},
 			objects: func(r run) []*unstructured.Unstructured {
 				return []*unstructured.Unstructured{configMap(r, "taken", ""), configMap(r, "created", "")}
@@ -126,7 +126,7 @@ var _ = Describe("RenderedRelease after a crash", func() {
 			name: "moves to Observe with one claim left",
 			tell: func(r run) {
 				applied(r)
-				r.change(inMode(openchoreov1alpha1.RenderedReleaseModeObserve), claiming(configMap(r, "taken", "")))
+				r.change(inMode(openritiv1alpha1.RenderedReleaseModeObserve), claiming(configMap(r, "taken", "")))
 			},
 			objects: func(r run) []*unstructured.Unstructured {
 				return []*unstructured.Unstructured{configMap(r, "taken", ""), configMap(r, "created", ""), configMap(r, "unclaimed", "")}
@@ -181,7 +181,7 @@ var _ = Describe("RenderedRelease after a crash", func() {
 			Expect(err).NotTo(HaveOccurred())
 			lines = append(lines, describeObject(obj)+": "+string(line))
 		}
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		if err := k8sClient.Get(ctx, r.key(), release); apierrors.IsNotFound(err) {
 			lines = append(lines, "release: gone")
 		} else {
@@ -225,7 +225,7 @@ var _ = Describe("RenderedRelease after a crash", func() {
 					story.then(r)
 				}
 				for pass := range 4 {
-					if apierrors.IsNotFound(k8sClient.Get(ctx, r.key(), &openchoreov1alpha1.RenderedRelease{})) {
+					if apierrors.IsNotFound(k8sClient.Get(ctx, r.key(), &openritiv1alpha1.RenderedRelease{})) {
 						break
 					}
 					_, err := r.pass()

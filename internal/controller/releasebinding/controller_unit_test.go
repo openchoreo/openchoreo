@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -21,8 +21,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // Shared string constants used across unit tests to satisfy the goconst linter.
@@ -43,22 +43,22 @@ func newTestReconciler() *Reconciler {
 	}
 }
 
-func makeValidComponentRelease(project, component string) *openchoreov1alpha1.ComponentRelease {
-	return &openchoreov1alpha1.ComponentRelease{
+func makeValidComponentRelease(project, component string) *openritiv1alpha1.ComponentRelease {
+	return &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: "default",
 		},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
-			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+			ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+				Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 				Name: "deployment/test-type",
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					Resources: []openchoreov1alpha1.ResourceTemplate{
+					Resources: []openritiv1alpha1.ResourceTemplate{
 						{ID: "deployment"},
 					},
 				},
@@ -67,10 +67,10 @@ func makeValidComponentRelease(project, component string) *openchoreov1alpha1.Co
 	}
 }
 
-func makeValidReleaseBinding(project, component string) *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{
+func makeValidReleaseBinding(project, component string) *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
@@ -93,16 +93,16 @@ func TestValidateComponentRelease_Valid(t *testing.T) {
 func TestValidateComponentRelease_NilResources(t *testing.T) {
 	r := newTestReconciler()
 
-	cr := &openchoreov1alpha1.ComponentRelease{
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+	cr := &openritiv1alpha1.ComponentRelease{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   "proj",
 				ComponentName: "comp",
 			},
-			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+			ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+				Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 				Name: "deployment/test-type",
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
 					Resources:    nil, // nil resources
 				},
@@ -120,18 +120,18 @@ func TestValidateComponentRelease_NilResources(t *testing.T) {
 func TestValidateComponentRelease_MissingProjectName(t *testing.T) {
 	r := newTestReconciler()
 
-	cr := &openchoreov1alpha1.ComponentRelease{
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+	cr := &openritiv1alpha1.ComponentRelease{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   "", // missing
 				ComponentName: "comp",
 			},
-			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+			ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+				Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 				Name: "deployment/test-type",
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					Resources:    []openchoreov1alpha1.ResourceTemplate{{ID: "deployment"}},
+					Resources:    []openritiv1alpha1.ResourceTemplate{{ID: "deployment"}},
 				},
 			},
 		},
@@ -147,18 +147,18 @@ func TestValidateComponentRelease_MissingProjectName(t *testing.T) {
 func TestValidateComponentRelease_MissingComponentName(t *testing.T) {
 	r := newTestReconciler()
 
-	cr := &openchoreov1alpha1.ComponentRelease{
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+	cr := &openritiv1alpha1.ComponentRelease{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   "proj",
 				ComponentName: "", // missing
 			},
-			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+			ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+				Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 				Name: "deployment/test-type",
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					Resources:    []openchoreov1alpha1.ResourceTemplate{{ID: "deployment"}},
+					Resources:    []openritiv1alpha1.ResourceTemplate{{ID: "deployment"}},
 				},
 			},
 		},
@@ -287,10 +287,10 @@ func TestGenerateResourceID_EmptyResource_FallsBackToIndex(t *testing.T) {
 // ---- buildComponentFromRelease tests ----
 
 func TestBuildComponentFromRelease_WithoutProfile(t *testing.T) {
-	cr := &openchoreov1alpha1.ComponentRelease{
+	cr := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   testProjectName,
 				ComponentName: testComponentName,
 			},
@@ -318,17 +318,17 @@ func TestBuildComponentFromRelease_WithoutProfile(t *testing.T) {
 
 func TestBuildComponentFromRelease_WithProfile(t *testing.T) {
 	raw := []byte(`{"replicas":3}`)
-	cr := &openchoreov1alpha1.ComponentRelease{
+	cr := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   testProjectName,
 				ComponentName: testComponentName,
 			},
-			ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+			ComponentProfile: &openritiv1alpha1.ComponentProfile{
 				Parameters: &runtime.RawExtension{Raw: raw},
-				Traits: []openchoreov1alpha1.ComponentProfileTrait{
-					{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "autoscaler", InstanceName: "autoscaler-1"},
+				Traits: []openritiv1alpha1.ComponentProfileTrait{
+					{Kind: openritiv1alpha1.TraitRefKindTrait, Name: "autoscaler", InstanceName: "autoscaler-1"},
 				},
 			},
 		},
@@ -347,10 +347,10 @@ func TestBuildComponentFromRelease_WithProfile(t *testing.T) {
 // ---- buildWorkloadFromRelease tests ----
 
 func TestBuildWorkloadFromRelease_OwnerAndNamespace(t *testing.T) {
-	cr := &openchoreov1alpha1.ComponentRelease{
+	cr := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   testProjectName,
 				ComponentName: testComponentName,
 			},
@@ -373,15 +373,15 @@ func TestBuildWorkloadFromRelease_OwnerAndNamespace(t *testing.T) {
 // ---- buildComponentTypeFromRelease tests ----
 
 func TestBuildComponentTypeFromRelease_SpecIsCopied(t *testing.T) {
-	cr := &openchoreov1alpha1.ComponentRelease{
+	cr := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+				Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 				Name: "statefulset/test-type",
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "statefulset",
-					Resources:    []openchoreov1alpha1.ResourceTemplate{{ID: "sts"}},
+					Resources:    []openritiv1alpha1.ResourceTemplate{{ID: "sts"}},
 				},
 			},
 		},
@@ -403,7 +403,7 @@ func TestBuildComponentTypeFromRelease_SpecIsCopied(t *testing.T) {
 // ---- buildTraitsFromRelease tests ----
 
 func TestBuildTraitsFromRelease_NilTraits_ReturnsNil(t *testing.T) {
-	cr := &openchoreov1alpha1.ComponentRelease{}
+	cr := &openritiv1alpha1.ComponentRelease{}
 	traits := buildTraitsFromRelease(cr)
 	if traits != nil {
 		t.Errorf("expected nil, got %v", traits)
@@ -411,9 +411,9 @@ func TestBuildTraitsFromRelease_NilTraits_ReturnsNil(t *testing.T) {
 }
 
 func TestBuildTraitsFromRelease_EmptySlice_ReturnsNil(t *testing.T) {
-	cr := &openchoreov1alpha1.ComponentRelease{
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Traits: []openchoreov1alpha1.ComponentReleaseTrait{},
+	cr := &openritiv1alpha1.ComponentRelease{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Traits: []openritiv1alpha1.ComponentReleaseTrait{},
 		},
 	}
 	traits := buildTraitsFromRelease(cr)
@@ -423,12 +423,12 @@ func TestBuildTraitsFromRelease_EmptySlice_ReturnsNil(t *testing.T) {
 }
 
 func TestBuildTraitsFromRelease_WithTraits_NamespaceAndKindCorrect(t *testing.T) {
-	cr := &openchoreov1alpha1.ComponentRelease{
+	cr := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Traits: []openchoreov1alpha1.ComponentReleaseTrait{
-				{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreov1alpha1.TraitRefKindClusterTrait, Name: "ingress"},
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Traits: []openritiv1alpha1.ComponentReleaseTrait{
+				{Kind: openritiv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritiv1alpha1.TraitRefKindClusterTrait, Name: "ingress"},
 			},
 		},
 	}
@@ -453,12 +453,12 @@ func TestBuildTraitsFromRelease_WithTraits_NamespaceAndKindCorrect(t *testing.T)
 	for _, trait := range traits {
 		switch trait.Name {
 		case "autoscaler":
-			if trait.Kind != string(openchoreov1alpha1.TraitRefKindTrait) {
-				t.Errorf("autoscaler Kind = %q, want %q", trait.Kind, openchoreov1alpha1.TraitRefKindTrait)
+			if trait.Kind != string(openritiv1alpha1.TraitRefKindTrait) {
+				t.Errorf("autoscaler Kind = %q, want %q", trait.Kind, openritiv1alpha1.TraitRefKindTrait)
 			}
 		case "ingress":
-			if trait.Kind != string(openchoreov1alpha1.TraitRefKindClusterTrait) {
-				t.Errorf("ingress Kind = %q, want %q", trait.Kind, openchoreov1alpha1.TraitRefKindClusterTrait)
+			if trait.Kind != string(openritiv1alpha1.TraitRefKindClusterTrait) {
+				t.Errorf("ingress Kind = %q, want %q", trait.Kind, openritiv1alpha1.TraitRefKindClusterTrait)
 			}
 		}
 	}
@@ -469,34 +469,34 @@ func TestBuildTraitsFromRelease_WithTraits_NamespaceAndKindCorrect(t *testing.T)
 func TestBuildMetadataContext_FieldsPopulated(t *testing.T) {
 	r := newTestReconciler()
 
-	componentRelease := &openchoreov1alpha1.ComponentRelease{
+	componentRelease := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: "default",
 		},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   testProjectName,
 				ComponentName: testComponentName,
 			},
 		},
 	}
-	component := &openchoreov1alpha1.Component{
+	component := &openritiv1alpha1.Component{
 		ObjectMeta: metav1.ObjectMeta{
 			UID: "comp-uid-123",
 		},
 	}
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{
 			UID: "proj-uid-456",
 		},
 	}
-	dataPlane := &openchoreov1alpha1.DataPlane{
+	dataPlane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "my-dataplane",
 			UID:  "dp-uid-789",
 		},
 	}
-	environment := &openchoreov1alpha1.Environment{
+	environment := &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{
 			UID: "env-uid-101",
 		},
@@ -632,13 +632,13 @@ func TestCategorizeResource(t *testing.T) {
 // ─── aggregateResourceStatus ─────────────────────────────────────────────────
 
 func TestAggregateResourceStatus(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
-		{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
-		{HealthStatus: openchoreov1alpha1.HealthStatusProgressing},
-		{HealthStatus: openchoreov1alpha1.HealthStatusDegraded},
-		{HealthStatus: openchoreov1alpha1.HealthStatusSuspended},
-		{HealthStatus: openchoreov1alpha1.HealthStatusUnknown},
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
+		{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
+		{HealthStatus: openritiv1alpha1.HealthStatusProgressing},
+		{HealthStatus: openritiv1alpha1.HealthStatusDegraded},
+		{HealthStatus: openritiv1alpha1.HealthStatusSuspended},
+		{HealthStatus: openritiv1alpha1.HealthStatusUnknown},
 	}
 	got := aggregateResourceStatus(resources)
 	if got.Total != 6 {
@@ -669,8 +669,8 @@ func TestAggregateResourceStatus(t *testing.T) {
 
 // ─── evaluateDeploymentStatus ────────────────────────────────────────────────
 
-func deploymentResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{
+func deploymentResource(status openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{
 		Group:        "apps",
 		Version:      "v1",
 		Kind:         "Deployment",
@@ -679,8 +679,8 @@ func deploymentResource(status openchoreov1alpha1.HealthStatus) openchoreov1alph
 	}
 }
 
-func serviceResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{
+func serviceResource(status openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{
 		Group:        "",
 		Version:      "v1",
 		Kind:         "Service",
@@ -689,8 +689,8 @@ func serviceResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.
 	}
 }
 
-func hpaResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{
+func hpaResource(status openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{
 		Group:        "autoscaling",
 		Version:      "v2",
 		Kind:         "HorizontalPodAutoscaler",
@@ -700,7 +700,7 @@ func hpaResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.Rend
 }
 
 func TestEvaluateDeploymentStatus_NoPrimaryWorkload(t *testing.T) {
-	ready, reason, _ := evaluateDeploymentStatus([]openchoreov1alpha1.RenderedManifestStatus{}, WorkloadTypeDeployment)
+	ready, reason, _ := evaluateDeploymentStatus([]openritiv1alpha1.RenderedManifestStatus{}, WorkloadTypeDeployment)
 	if ready {
 		t.Error("should not be ready when no primary workload")
 	}
@@ -711,7 +711,7 @@ func TestEvaluateDeploymentStatus_NoPrimaryWorkload(t *testing.T) {
 
 func TestEvaluateDeploymentStatus_PrimaryDegraded(t *testing.T) {
 	ready, reason, _ := evaluateDeploymentStatus(
-		[]openchoreov1alpha1.RenderedManifestStatus{deploymentResource(openchoreov1alpha1.HealthStatusDegraded)},
+		[]openritiv1alpha1.RenderedManifestStatus{deploymentResource(openritiv1alpha1.HealthStatusDegraded)},
 		WorkloadTypeDeployment,
 	)
 	if ready {
@@ -724,7 +724,7 @@ func TestEvaluateDeploymentStatus_PrimaryDegraded(t *testing.T) {
 
 func TestEvaluateDeploymentStatus_PrimaryProgressing(t *testing.T) {
 	ready, reason, _ := evaluateDeploymentStatus(
-		[]openchoreov1alpha1.RenderedManifestStatus{deploymentResource(openchoreov1alpha1.HealthStatusProgressing)},
+		[]openritiv1alpha1.RenderedManifestStatus{deploymentResource(openritiv1alpha1.HealthStatusProgressing)},
 		WorkloadTypeDeployment,
 	)
 	if ready {
@@ -737,7 +737,7 @@ func TestEvaluateDeploymentStatus_PrimaryProgressing(t *testing.T) {
 
 func TestEvaluateDeploymentStatus_PrimaryUnknown(t *testing.T) {
 	ready, reason, _ := evaluateDeploymentStatus(
-		[]openchoreov1alpha1.RenderedManifestStatus{deploymentResource(openchoreov1alpha1.HealthStatusUnknown)},
+		[]openritiv1alpha1.RenderedManifestStatus{deploymentResource(openritiv1alpha1.HealthStatusUnknown)},
 		WorkloadTypeDeployment,
 	)
 	if ready {
@@ -750,7 +750,7 @@ func TestEvaluateDeploymentStatus_PrimaryUnknown(t *testing.T) {
 
 func TestEvaluateDeploymentStatus_PrimarySuspended(t *testing.T) {
 	ready, reason, _ := evaluateDeploymentStatus(
-		[]openchoreov1alpha1.RenderedManifestStatus{deploymentResource(openchoreov1alpha1.HealthStatusSuspended)},
+		[]openritiv1alpha1.RenderedManifestStatus{deploymentResource(openritiv1alpha1.HealthStatusSuspended)},
 		WorkloadTypeDeployment,
 	)
 	if !ready {
@@ -762,9 +762,9 @@ func TestEvaluateDeploymentStatus_PrimarySuspended(t *testing.T) {
 }
 
 func TestEvaluateDeploymentStatus_PrimaryHealthy_AllHealthy(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		deploymentResource(openchoreov1alpha1.HealthStatusHealthy),
-		serviceResource(openchoreov1alpha1.HealthStatusHealthy),
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		deploymentResource(openritiv1alpha1.HealthStatusHealthy),
+		serviceResource(openritiv1alpha1.HealthStatusHealthy),
 	}
 	ready, reason, _ := evaluateDeploymentStatus(resources, WorkloadTypeDeployment)
 	if !ready {
@@ -776,9 +776,9 @@ func TestEvaluateDeploymentStatus_PrimaryHealthy_AllHealthy(t *testing.T) {
 }
 
 func TestEvaluateDeploymentStatus_PrimaryHealthy_SupportingDegraded(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		deploymentResource(openchoreov1alpha1.HealthStatusHealthy),
-		serviceResource(openchoreov1alpha1.HealthStatusDegraded),
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		deploymentResource(openritiv1alpha1.HealthStatusHealthy),
+		serviceResource(openritiv1alpha1.HealthStatusDegraded),
 	}
 	ready, reason, _ := evaluateDeploymentStatus(resources, WorkloadTypeDeployment)
 	if ready {
@@ -790,9 +790,9 @@ func TestEvaluateDeploymentStatus_PrimaryHealthy_SupportingDegraded(t *testing.T
 }
 
 func TestEvaluateDeploymentStatus_PrimaryHealthy_OperationalDegraded(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		deploymentResource(openchoreov1alpha1.HealthStatusHealthy),
-		hpaResource(openchoreov1alpha1.HealthStatusDegraded),
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		deploymentResource(openritiv1alpha1.HealthStatusHealthy),
+		hpaResource(openritiv1alpha1.HealthStatusDegraded),
 	}
 	ready, reason, _ := evaluateDeploymentStatus(resources, WorkloadTypeDeployment)
 	if ready {
@@ -805,8 +805,8 @@ func TestEvaluateDeploymentStatus_PrimaryHealthy_OperationalDegraded(t *testing.
 
 // ─── evaluateCronJobStatus ───────────────────────────────────────────────────
 
-func cronJobResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{
+func cronJobResource(status openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{
 		Group:        "batch",
 		Version:      "v1",
 		Kind:         "CronJob",
@@ -817,19 +817,19 @@ func cronJobResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.
 
 func TestEvaluateCronJobStatus_AllPathsAndNoPrimary(t *testing.T) {
 	tests := []struct {
-		status     openchoreov1alpha1.HealthStatus
+		status     openritiv1alpha1.HealthStatus
 		wantReady  bool
 		wantReason string
 	}{
-		{openchoreov1alpha1.HealthStatusDegraded, false, string(ReasonResourcesDegraded)},
-		{openchoreov1alpha1.HealthStatusUnknown, false, string(ReasonResourcesUnknown)},
-		{openchoreov1alpha1.HealthStatusSuspended, true, string(ReasonCronJobSuspended)},
-		{openchoreov1alpha1.HealthStatusProgressing, true, string(ReasonCronJobScheduled)},
-		{openchoreov1alpha1.HealthStatusHealthy, true, string(ReasonCronJobScheduled)},
+		{openritiv1alpha1.HealthStatusDegraded, false, string(ReasonResourcesDegraded)},
+		{openritiv1alpha1.HealthStatusUnknown, false, string(ReasonResourcesUnknown)},
+		{openritiv1alpha1.HealthStatusSuspended, true, string(ReasonCronJobSuspended)},
+		{openritiv1alpha1.HealthStatusProgressing, true, string(ReasonCronJobScheduled)},
+		{openritiv1alpha1.HealthStatusHealthy, true, string(ReasonCronJobScheduled)},
 	}
 	for _, tc := range tests {
 		ready, reason, _ := evaluateCronJobStatus(
-			[]openchoreov1alpha1.RenderedManifestStatus{cronJobResource(tc.status)},
+			[]openritiv1alpha1.RenderedManifestStatus{cronJobResource(tc.status)},
 			WorkloadTypeCronJob,
 		)
 		if ready != tc.wantReady {
@@ -841,7 +841,7 @@ func TestEvaluateCronJobStatus_AllPathsAndNoPrimary(t *testing.T) {
 	}
 
 	// No primary CronJob
-	ready, reason, _ := evaluateCronJobStatus([]openchoreov1alpha1.RenderedManifestStatus{}, WorkloadTypeCronJob)
+	ready, reason, _ := evaluateCronJobStatus([]openritiv1alpha1.RenderedManifestStatus{}, WorkloadTypeCronJob)
 	if ready || reason != string(ReasonResourcesProgressing) {
 		t.Errorf("no primary: ready=%v reason=%q, want false/%q", ready, reason, ReasonResourcesProgressing)
 	}
@@ -849,8 +849,8 @@ func TestEvaluateCronJobStatus_AllPathsAndNoPrimary(t *testing.T) {
 
 // ─── evaluateJobStatus ────────────────────────────────────────────────────────
 
-func jobResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{
+func jobResource(status openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{
 		Group:        "batch",
 		Version:      "v1",
 		Kind:         "Job",
@@ -861,19 +861,19 @@ func jobResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.Rend
 
 func TestEvaluateJobStatus_AllPathsAndNoPrimary(t *testing.T) {
 	tests := []struct {
-		status     openchoreov1alpha1.HealthStatus
+		status     openritiv1alpha1.HealthStatus
 		wantReady  bool
 		wantReason string
 	}{
-		{openchoreov1alpha1.HealthStatusDegraded, false, string(ReasonJobFailed)},
-		{openchoreov1alpha1.HealthStatusUnknown, false, string(ReasonResourcesUnknown)},
-		{openchoreov1alpha1.HealthStatusProgressing, false, string(ReasonJobRunning)},
-		{openchoreov1alpha1.HealthStatusSuspended, false, string(ReasonJobRunning)},
-		{openchoreov1alpha1.HealthStatusHealthy, true, string(ReasonJobCompleted)},
+		{openritiv1alpha1.HealthStatusDegraded, false, string(ReasonJobFailed)},
+		{openritiv1alpha1.HealthStatusUnknown, false, string(ReasonResourcesUnknown)},
+		{openritiv1alpha1.HealthStatusProgressing, false, string(ReasonJobRunning)},
+		{openritiv1alpha1.HealthStatusSuspended, false, string(ReasonJobRunning)},
+		{openritiv1alpha1.HealthStatusHealthy, true, string(ReasonJobCompleted)},
 	}
 	for _, tc := range tests {
 		ready, reason, _ := evaluateJobStatus(
-			[]openchoreov1alpha1.RenderedManifestStatus{jobResource(tc.status)},
+			[]openritiv1alpha1.RenderedManifestStatus{jobResource(tc.status)},
 			WorkloadTypeJob,
 		)
 		if ready != tc.wantReady {
@@ -885,7 +885,7 @@ func TestEvaluateJobStatus_AllPathsAndNoPrimary(t *testing.T) {
 	}
 
 	// No primary Job
-	ready, reason, _ := evaluateJobStatus([]openchoreov1alpha1.RenderedManifestStatus{}, WorkloadTypeJob)
+	ready, reason, _ := evaluateJobStatus([]openritiv1alpha1.RenderedManifestStatus{}, WorkloadTypeJob)
 	if ready || reason != string(ReasonResourcesProgressing) {
 		t.Errorf("no primary: ready=%v reason=%q, want false/%q", ready, reason, ReasonResourcesProgressing)
 	}
@@ -894,63 +894,63 @@ func TestEvaluateJobStatus_AllPathsAndNoPrimary(t *testing.T) {
 // ─── evaluateGenericStatus ────────────────────────────────────────────────────
 
 func TestEvaluateStatusWithSeveralPrimaryWorkloads(t *testing.T) {
-	named := func(r openchoreov1alpha1.RenderedManifestStatus, name string) openchoreov1alpha1.RenderedManifestStatus {
+	named := func(r openritiv1alpha1.RenderedManifestStatus, name string) openritiv1alpha1.RenderedManifestStatus {
 		r.Name = name
 		return r
 	}
-	type evaluator func([]openchoreov1alpha1.RenderedManifestStatus, WorkloadType) (bool, string, string)
+	type evaluator func([]openritiv1alpha1.RenderedManifestStatus, WorkloadType) (bool, string, string)
 
 	tests := []struct {
 		name         string
 		evaluate     evaluator
 		workloadType WorkloadType
-		resources    []openchoreov1alpha1.RenderedManifestStatus
+		resources    []openritiv1alpha1.RenderedManifestStatus
 		wantReady    bool
 		wantReason   string
 	}{
 		{"a degraded Deployment", evaluateDeploymentStatus, WorkloadTypeDeployment,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(deploymentResource(openchoreov1alpha1.HealthStatusDegraded), "api"),
-				named(deploymentResource(openchoreov1alpha1.HealthStatusHealthy), "worker"),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(deploymentResource(openritiv1alpha1.HealthStatusDegraded), "api"),
+				named(deploymentResource(openritiv1alpha1.HealthStatusHealthy), "worker"),
 			}, false, string(ReasonResourcesDegraded)},
 		{"a progressing StatefulSet", evaluateStatefulSetStatus, WorkloadTypeStatefulSet,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(statefulSetResource(openchoreov1alpha1.HealthStatusProgressing), "db"),
-				named(statefulSetResource(openchoreov1alpha1.HealthStatusHealthy), "cache"),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(statefulSetResource(openritiv1alpha1.HealthStatusProgressing), "db"),
+				named(statefulSetResource(openritiv1alpha1.HealthStatusHealthy), "cache"),
 			}, false, string(ReasonResourcesProgressing)},
 		{"a degraded CronJob", evaluateCronJobStatus, WorkloadTypeCronJob,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(cronJobResource(openchoreov1alpha1.HealthStatusHealthy), "report"),
-				named(cronJobResource(openchoreov1alpha1.HealthStatusDegraded), "cleanup"),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(cronJobResource(openritiv1alpha1.HealthStatusHealthy), "report"),
+				named(cronJobResource(openritiv1alpha1.HealthStatusDegraded), "cleanup"),
 			}, false, string(ReasonResourcesDegraded)},
 		{"a running Job", evaluateJobStatus, WorkloadTypeJob,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(jobResource(openchoreov1alpha1.HealthStatusHealthy), "migrate"),
-				named(jobResource(openchoreov1alpha1.HealthStatusProgressing), "seed"),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(jobResource(openritiv1alpha1.HealthStatusHealthy), "migrate"),
+				named(jobResource(openritiv1alpha1.HealthStatusProgressing), "seed"),
 			}, false, string(ReasonJobRunning)},
 		{"all healthy Deployments", evaluateDeploymentStatus, WorkloadTypeDeployment,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(deploymentResource(openchoreov1alpha1.HealthStatusHealthy), "api"),
-				named(deploymentResource(openchoreov1alpha1.HealthStatusHealthy), "worker"),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(deploymentResource(openritiv1alpha1.HealthStatusHealthy), "api"),
+				named(deploymentResource(openritiv1alpha1.HealthStatusHealthy), "worker"),
 			}, true, string(ReasonReady)},
 		{"a suspended Deployment next to a healthy one with a degraded Service", evaluateDeploymentStatus,
 			WorkloadTypeDeployment,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(deploymentResource(openchoreov1alpha1.HealthStatusSuspended), "worker"),
-				named(deploymentResource(openchoreov1alpha1.HealthStatusHealthy), "api"),
-				serviceResource(openchoreov1alpha1.HealthStatusDegraded),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(deploymentResource(openritiv1alpha1.HealthStatusSuspended), "worker"),
+				named(deploymentResource(openritiv1alpha1.HealthStatusHealthy), "api"),
+				serviceResource(openritiv1alpha1.HealthStatusDegraded),
 			}, false, string(ReasonResourcesDegraded)},
 		{"a suspended Job next to a completed one", evaluateJobStatus, WorkloadTypeJob,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				named(jobResource(openchoreov1alpha1.HealthStatusHealthy), "migrate"),
-				named(jobResource(openchoreov1alpha1.HealthStatusSuspended), "seed"),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				named(jobResource(openritiv1alpha1.HealthStatusHealthy), "migrate"),
+				named(jobResource(openritiv1alpha1.HealthStatusSuspended), "seed"),
 			}, false, string(ReasonJobRunning)},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			reversed := slices.Clone(tc.resources)
 			slices.Reverse(reversed)
-			for _, resources := range [][]openchoreov1alpha1.RenderedManifestStatus{tc.resources, reversed} {
+			for _, resources := range [][]openritiv1alpha1.RenderedManifestStatus{tc.resources, reversed} {
 				ready, reason, _ := tc.evaluate(resources, tc.workloadType)
 				assert.Equal(t, tc.wantReady, ready, "first listed: %s", resources[0].Name)
 				assert.Equal(t, tc.wantReason, reason, "first listed: %s", resources[0].Name)
@@ -967,34 +967,34 @@ func TestEvaluateGenericStatus(t *testing.T) {
 	}
 
 	// All healthy → ready
-	ready, reason, _ = evaluateGenericStatus([]openchoreov1alpha1.RenderedManifestStatus{
-		{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
-		{HealthStatus: openchoreov1alpha1.HealthStatusSuspended},
+	ready, reason, _ = evaluateGenericStatus([]openritiv1alpha1.RenderedManifestStatus{
+		{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
+		{HealthStatus: openritiv1alpha1.HealthStatusSuspended},
 	})
 	if !ready || reason != string(ReasonReady) {
 		t.Errorf("all healthy: ready=%v reason=%q, want true/Ready", ready, reason)
 	}
 
 	// Any degraded → not ready
-	ready, reason, _ = evaluateGenericStatus([]openchoreov1alpha1.RenderedManifestStatus{
-		{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
-		{HealthStatus: openchoreov1alpha1.HealthStatusDegraded},
+	ready, reason, _ = evaluateGenericStatus([]openritiv1alpha1.RenderedManifestStatus{
+		{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
+		{HealthStatus: openritiv1alpha1.HealthStatusDegraded},
 	})
 	if ready || reason != string(ReasonResourcesDegraded) {
 		t.Errorf("degraded: ready=%v reason=%q, want false/Degraded", ready, reason)
 	}
 
 	// Any progressing → not ready
-	ready, reason, _ = evaluateGenericStatus([]openchoreov1alpha1.RenderedManifestStatus{
-		{HealthStatus: openchoreov1alpha1.HealthStatusProgressing},
+	ready, reason, _ = evaluateGenericStatus([]openritiv1alpha1.RenderedManifestStatus{
+		{HealthStatus: openritiv1alpha1.HealthStatusProgressing},
 	})
 	if ready || reason != string(ReasonResourcesProgressing) {
 		t.Errorf("progressing: ready=%v reason=%q, want false/Progressing", ready, reason)
 	}
 
 	// Any unknown → not ready
-	ready, reason, _ = evaluateGenericStatus([]openchoreov1alpha1.RenderedManifestStatus{
-		{HealthStatus: openchoreov1alpha1.HealthStatusUnknown},
+	ready, reason, _ = evaluateGenericStatus([]openritiv1alpha1.RenderedManifestStatus{
+		{HealthStatus: openritiv1alpha1.HealthStatusUnknown},
 	})
 	if ready || reason != string(ReasonResourcesUnknown) {
 		t.Errorf("unknown: ready=%v reason=%q, want false/Unknown", ready, reason)
@@ -1111,8 +1111,8 @@ func TestConvertToReleaseResources_FallbackID(t *testing.T) {
 
 // ─── setReleaseSyncedCondition ───────────────────────────────────────────────
 
-func makeReleaseBindingForConditions() *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func makeReleaseBindingForConditions() *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "test-rb",
 			Namespace:  "default",
@@ -1195,7 +1195,7 @@ func TestSetReleaseSyncedCondition_SkippedDueToPlaneLookupFailure(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rb := makeReleaseBindingForConditions()
-			skipReason := `failed to resolve ObservabilityPlane: observabilityplanes.openchoreo.dev "default" not found`
+			skipReason := `failed to resolve ObservabilityPlane: observabilityplanes.openriti.dev "default" not found`
 
 			r.setReleaseSyncedCondition(rb, "my-release", tc.op, 3,
 				observabilityReleaseResult{managed: false, skipReason: skipReason})
@@ -1265,7 +1265,7 @@ func TestSetReleaseSyncedCondition_NoneWithObservability(t *testing.T) {
 
 // ─── setReadyCondition ───────────────────────────────────────────────────────
 
-func setConditionOnRB(rb *openchoreov1alpha1.ReleaseBinding, condType string, status metav1.ConditionStatus, reason, message string) {
+func setConditionOnRB(rb *openritiv1alpha1.ReleaseBinding, condType string, status metav1.ConditionStatus, reason, message string) {
 	for i := range rb.Status.Conditions {
 		if rb.Status.Conditions[i].Type == condType {
 			rb.Status.Conditions[i].Status = status
@@ -1395,13 +1395,13 @@ func testContext() context.Context {
 func TestSetResourcesReadyStatus_NoResources_Progressing(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
 		// Status.Resources is empty
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "deployment/my-svc"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "deployment/my-svc"},
 		},
 	}
 
@@ -1425,17 +1425,17 @@ func TestSetResourcesReadyStatus_NoResources_Progressing(t *testing.T) {
 func TestSetResourcesReadyStatus_DeploymentHealthy(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{Group: "apps", Version: "v1", Kind: "Deployment", Name: "app", HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+		Status: openritiv1alpha1.RenderedReleaseStatus{
+			Resources: []openritiv1alpha1.RenderedManifestStatus{
+				{Group: "apps", Version: "v1", Kind: "Deployment", Name: "app", HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 			},
 		},
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "deployment/my-svc"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "deployment/my-svc"},
 		},
 	}
 
@@ -1459,17 +1459,17 @@ func TestSetResourcesReadyStatus_DeploymentHealthy(t *testing.T) {
 func TestSetResourcesReadyStatus_StatefulSetDegraded(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{Group: "apps", Version: "v1", Kind: "StatefulSet", Name: "db", HealthStatus: openchoreov1alpha1.HealthStatusDegraded},
+		Status: openritiv1alpha1.RenderedReleaseStatus{
+			Resources: []openritiv1alpha1.RenderedManifestStatus{
+				{Group: "apps", Version: "v1", Kind: "StatefulSet", Name: "db", HealthStatus: openritiv1alpha1.HealthStatusDegraded},
 			},
 		},
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "statefulset/my-db"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "statefulset/my-db"},
 		},
 	}
 
@@ -1493,17 +1493,17 @@ func TestSetResourcesReadyStatus_StatefulSetDegraded(t *testing.T) {
 func TestSetResourcesReadyStatus_CronJobScheduled(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{Group: "batch", Version: "v1", Kind: "CronJob", Name: "nightly", HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+		Status: openritiv1alpha1.RenderedReleaseStatus{
+			Resources: []openritiv1alpha1.RenderedManifestStatus{
+				{Group: "batch", Version: "v1", Kind: "CronJob", Name: "nightly", HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 			},
 		},
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "cronjob/nightly"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "cronjob/nightly"},
 		},
 	}
 
@@ -1527,17 +1527,17 @@ func TestSetResourcesReadyStatus_CronJobScheduled(t *testing.T) {
 func TestSetResourcesReadyStatus_JobCompleted(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{Group: "batch", Version: "v1", Kind: "Job", Name: "migration", HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+		Status: openritiv1alpha1.RenderedReleaseStatus{
+			Resources: []openritiv1alpha1.RenderedManifestStatus{
+				{Group: "batch", Version: "v1", Kind: "Job", Name: "migration", HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 			},
 		},
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "job/migration"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "job/migration"},
 		},
 	}
 
@@ -1561,17 +1561,17 @@ func TestSetResourcesReadyStatus_JobCompleted(t *testing.T) {
 func TestSetResourcesReadyStatus_ProxyGenericEvaluation(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{Group: "", Version: "v1", Kind: "Service", Name: "proxy-svc", HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+		Status: openritiv1alpha1.RenderedReleaseStatus{
+			Resources: []openritiv1alpha1.RenderedManifestStatus{
+				{Group: "", Version: "v1", Kind: "Service", Name: "proxy-svc", HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 			},
 		},
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "proxy/my-proxy"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "proxy/my-proxy"},
 		},
 	}
 
@@ -1592,17 +1592,17 @@ func TestSetResourcesReadyStatus_ProxyGenericEvaluation(t *testing.T) {
 func TestSetResourcesReadyStatus_UnknownWorkloadType(t *testing.T) {
 	r := newTestReconciler()
 	rb := makeReleaseBindingForConditions()
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release"},
-		Status: openchoreov1alpha1.RenderedReleaseStatus{
-			Resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+		Status: openritiv1alpha1.RenderedReleaseStatus{
+			Resources: []openritiv1alpha1.RenderedManifestStatus{
+				{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 			},
 		},
 	}
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "unknown/something"},
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "unknown/something"},
 		},
 	}
 
@@ -1623,8 +1623,8 @@ func TestSetResourcesReadyStatus_UnknownWorkloadType(t *testing.T) {
 
 // ─── evaluateStatefulSetStatus ───────────────────────────────────────────────
 
-func statefulSetResource(status openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{
+func statefulSetResource(status openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{
 		Group:        "apps",
 		Version:      "v1",
 		Kind:         "StatefulSet",
@@ -1635,19 +1635,19 @@ func statefulSetResource(status openchoreov1alpha1.HealthStatus) openchoreov1alp
 
 func TestEvaluateStatefulSetStatus_AllPathsAndNoPrimary(t *testing.T) {
 	tests := []struct {
-		status     openchoreov1alpha1.HealthStatus
+		status     openritiv1alpha1.HealthStatus
 		wantReady  bool
 		wantReason string
 	}{
-		{openchoreov1alpha1.HealthStatusDegraded, false, string(ReasonResourcesDegraded)},
-		{openchoreov1alpha1.HealthStatusProgressing, false, string(ReasonResourcesProgressing)},
-		{openchoreov1alpha1.HealthStatusUnknown, false, string(ReasonResourcesUnknown)},
-		{openchoreov1alpha1.HealthStatusSuspended, true, string(ReasonReadyWithSuspendedResources)},
-		{openchoreov1alpha1.HealthStatusHealthy, true, string(ReasonReady)},
+		{openritiv1alpha1.HealthStatusDegraded, false, string(ReasonResourcesDegraded)},
+		{openritiv1alpha1.HealthStatusProgressing, false, string(ReasonResourcesProgressing)},
+		{openritiv1alpha1.HealthStatusUnknown, false, string(ReasonResourcesUnknown)},
+		{openritiv1alpha1.HealthStatusSuspended, true, string(ReasonReadyWithSuspendedResources)},
+		{openritiv1alpha1.HealthStatusHealthy, true, string(ReasonReady)},
 	}
 	for _, tc := range tests {
 		ready, reason, _ := evaluateStatefulSetStatus(
-			[]openchoreov1alpha1.RenderedManifestStatus{statefulSetResource(tc.status)},
+			[]openritiv1alpha1.RenderedManifestStatus{statefulSetResource(tc.status)},
 			WorkloadTypeStatefulSet,
 		)
 		if ready != tc.wantReady {
@@ -1659,16 +1659,16 @@ func TestEvaluateStatefulSetStatus_AllPathsAndNoPrimary(t *testing.T) {
 	}
 
 	// No primary StatefulSet
-	ready, reason, _ := evaluateStatefulSetStatus([]openchoreov1alpha1.RenderedManifestStatus{}, WorkloadTypeStatefulSet)
+	ready, reason, _ := evaluateStatefulSetStatus([]openritiv1alpha1.RenderedManifestStatus{}, WorkloadTypeStatefulSet)
 	if ready || reason != string(ReasonResourcesProgressing) {
 		t.Errorf("no primary: ready=%v reason=%q, want false/%q", ready, reason, ReasonResourcesProgressing)
 	}
 }
 
 func TestEvaluateStatefulSetStatus_PrimaryHealthy_SupportingDegraded(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		statefulSetResource(openchoreov1alpha1.HealthStatusHealthy),
-		serviceResource(openchoreov1alpha1.HealthStatusDegraded),
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		statefulSetResource(openritiv1alpha1.HealthStatusHealthy),
+		serviceResource(openritiv1alpha1.HealthStatusDegraded),
 	}
 	ready, reason, _ := evaluateStatefulSetStatus(resources, WorkloadTypeStatefulSet)
 	if ready {
@@ -1680,9 +1680,9 @@ func TestEvaluateStatefulSetStatus_PrimaryHealthy_SupportingDegraded(t *testing.
 }
 
 func TestEvaluateStatefulSetStatus_PrimaryHealthy_AllHealthy(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		statefulSetResource(openchoreov1alpha1.HealthStatusHealthy),
-		serviceResource(openchoreov1alpha1.HealthStatusHealthy),
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		statefulSetResource(openritiv1alpha1.HealthStatusHealthy),
+		serviceResource(openritiv1alpha1.HealthStatusHealthy),
 	}
 	ready, reason, _ := evaluateStatefulSetStatus(resources, WorkloadTypeStatefulSet)
 	if !ready {
@@ -1694,9 +1694,9 @@ func TestEvaluateStatefulSetStatus_PrimaryHealthy_AllHealthy(t *testing.T) {
 }
 
 func TestEvaluateStatefulSetStatus_PrimaryHealthy_OperationalDegraded(t *testing.T) {
-	resources := []openchoreov1alpha1.RenderedManifestStatus{
-		statefulSetResource(openchoreov1alpha1.HealthStatusHealthy),
-		hpaResource(openchoreov1alpha1.HealthStatusDegraded),
+	resources := []openritiv1alpha1.RenderedManifestStatus{
+		statefulSetResource(openritiv1alpha1.HealthStatusHealthy),
+		hpaResource(openritiv1alpha1.HealthStatusDegraded),
 	}
 	ready, reason, _ := evaluateStatefulSetStatus(resources, WorkloadTypeStatefulSet)
 	if ready {
@@ -1721,25 +1721,25 @@ func TestBuildMetadataContext_LabelContent(t *testing.T) {
 	environmentUID := "env-uid-ccc"
 	dataPlaneName := "test-dp"
 
-	componentRelease := &openchoreov1alpha1.ComponentRelease{
+	componentRelease := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: namespaceName},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   projectName,
 				ComponentName: componentName,
 			},
 		},
 	}
-	component := &openchoreov1alpha1.Component{
+	component := &openritiv1alpha1.Component{
 		ObjectMeta: metav1.ObjectMeta{UID: "comp-uid-aaa"},
 	}
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{UID: "proj-uid-bbb"},
 	}
-	dataPlane := &openchoreov1alpha1.DataPlane{
+	dataPlane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: dataPlaneName, UID: "dp-uid-ddd"},
 	}
-	environment := &openchoreov1alpha1.Environment{
+	environment := &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{UID: "env-uid-ccc"},
 	}
 
@@ -1807,10 +1807,10 @@ func findCondition(conditions []metav1.Condition, condType string) *metav1.Condi
 }
 
 func TestBuildConnectionTargets(t *testing.T) {
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: testProjectName, ComponentName: testComponentName},
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: testProjectName, ComponentName: testComponentName},
 			Environment: testEnvStaging,
 		},
 	}
@@ -1823,8 +1823,8 @@ func TestBuildConnectionTargets(t *testing.T) {
 	})
 
 	t.Run("builds targets with explicit project", func(t *testing.T) {
-		conns := []openchoreov1alpha1.WorkloadConnection{
-			{Project: "other-proj", Component: "svc-a", Name: "api", Visibility: string(openchoreov1alpha1.EndpointVisibilityProject)},
+		conns := []openritiv1alpha1.WorkloadConnection{
+			{Project: "other-proj", Component: "svc-a", Name: "api", Visibility: string(openritiv1alpha1.EndpointVisibilityProject)},
 		}
 		targets := buildConnectionTargets(rb, conns)
 		if len(targets) != 1 {
@@ -1842,8 +1842,8 @@ func TestBuildConnectionTargets(t *testing.T) {
 	})
 
 	t.Run("defaults project to owner", func(t *testing.T) {
-		conns := []openchoreov1alpha1.WorkloadConnection{
-			{Component: "svc-a", Name: "api", Visibility: string(openchoreov1alpha1.EndpointVisibilityProject)},
+		conns := []openritiv1alpha1.WorkloadConnection{
+			{Component: "svc-a", Name: "api", Visibility: string(openritiv1alpha1.EndpointVisibilityProject)},
 		}
 		targets := buildConnectionTargets(rb, conns)
 		if len(targets) != 1 {
@@ -1856,12 +1856,12 @@ func TestBuildConnectionTargets(t *testing.T) {
 }
 
 func TestAllConnectionsResolved(t *testing.T) {
-	makeRB := func(resolved []openchoreov1alpha1.ResolvedConnection) *openchoreov1alpha1.ReleaseBinding {
-		return &openchoreov1alpha1.ReleaseBinding{
-			Spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ReleaseBindingOwner{ProjectName: testProjectName},
+	makeRB := func(resolved []openritiv1alpha1.ResolvedConnection) *openritiv1alpha1.ReleaseBinding {
+		return &openritiv1alpha1.ReleaseBinding{
+			Spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner: openritiv1alpha1.ReleaseBindingOwner{ProjectName: testProjectName},
 			},
-			Status: openchoreov1alpha1.ReleaseBindingStatus{
+			Status: openritiv1alpha1.ReleaseBindingStatus{
 				ResolvedConnections: resolved,
 			},
 		}
@@ -1875,12 +1875,12 @@ func TestAllConnectionsResolved(t *testing.T) {
 	})
 
 	t.Run("all resolved", func(t *testing.T) {
-		rb := makeRB([]openchoreov1alpha1.ResolvedConnection{
-			{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openchoreov1alpha1.EndpointVisibilityProject,
-				URL: openchoreov1alpha1.EndpointURL{Host: "svc-a.default.svc.cluster.local", Port: 8080}},
+		rb := makeRB([]openritiv1alpha1.ResolvedConnection{
+			{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openritiv1alpha1.EndpointVisibilityProject,
+				URL: openritiv1alpha1.EndpointURL{Host: "svc-a.default.svc.cluster.local", Port: 8080}},
 		})
-		conns := []openchoreov1alpha1.WorkloadConnection{
-			{Component: "svc-a", Name: "api", Visibility: string(openchoreov1alpha1.EndpointVisibilityProject)},
+		conns := []openritiv1alpha1.WorkloadConnection{
+			{Component: "svc-a", Name: "api", Visibility: string(openritiv1alpha1.EndpointVisibilityProject)},
 		}
 		if !allConnectionsResolved(rb, conns) {
 			t.Error("expected true when all resolved")
@@ -1889,8 +1889,8 @@ func TestAllConnectionsResolved(t *testing.T) {
 
 	t.Run("missing resolution", func(t *testing.T) {
 		rb := makeRB(nil)
-		conns := []openchoreov1alpha1.WorkloadConnection{
-			{Component: "svc-a", Name: "api", Visibility: string(openchoreov1alpha1.EndpointVisibilityProject)},
+		conns := []openritiv1alpha1.WorkloadConnection{
+			{Component: "svc-a", Name: "api", Visibility: string(openritiv1alpha1.EndpointVisibilityProject)},
 		}
 		if allConnectionsResolved(rb, conns) {
 			t.Error("expected false when no resolutions")
@@ -1900,7 +1900,7 @@ func TestAllConnectionsResolved(t *testing.T) {
 
 func TestSetConnectionsCondition(t *testing.T) {
 	t.Run("no connections sets NoConnections", func(t *testing.T) {
-		rb := &openchoreov1alpha1.ReleaseBinding{}
+		rb := &openritiv1alpha1.ReleaseBinding{}
 		setConnectionsCondition(rb, true)
 		cond := findCondition(rb.Status.Conditions, string(ConditionConnectionsResolved))
 		if cond == nil {
@@ -1912,13 +1912,13 @@ func TestSetConnectionsCondition(t *testing.T) {
 	})
 
 	t.Run("all resolved", func(t *testing.T) {
-		rb := &openchoreov1alpha1.ReleaseBinding{
-			Status: openchoreov1alpha1.ReleaseBindingStatus{
-				ConnectionTargets: []openchoreov1alpha1.ConnectionTarget{
-					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openchoreov1alpha1.EndpointVisibilityProject},
+		rb := &openritiv1alpha1.ReleaseBinding{
+			Status: openritiv1alpha1.ReleaseBindingStatus{
+				ConnectionTargets: []openritiv1alpha1.ConnectionTarget{
+					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openritiv1alpha1.EndpointVisibilityProject},
 				},
-				ResolvedConnections: []openchoreov1alpha1.ResolvedConnection{
-					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openchoreov1alpha1.EndpointVisibilityProject},
+				ResolvedConnections: []openritiv1alpha1.ResolvedConnection{
+					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openritiv1alpha1.EndpointVisibilityProject},
 				},
 			},
 		}
@@ -1933,12 +1933,12 @@ func TestSetConnectionsCondition(t *testing.T) {
 	})
 
 	t.Run("pending connections", func(t *testing.T) {
-		rb := &openchoreov1alpha1.ReleaseBinding{
-			Status: openchoreov1alpha1.ReleaseBindingStatus{
-				ConnectionTargets: []openchoreov1alpha1.ConnectionTarget{
-					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openchoreov1alpha1.EndpointVisibilityProject},
+		rb := &openritiv1alpha1.ReleaseBinding{
+			Status: openritiv1alpha1.ReleaseBindingStatus{
+				ConnectionTargets: []openritiv1alpha1.ConnectionTarget{
+					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Visibility: openritiv1alpha1.EndpointVisibilityProject},
 				},
-				PendingConnections: []openchoreov1alpha1.PendingConnection{
+				PendingConnections: []openritiv1alpha1.PendingConnection{
 					{Project: testProjectName, Component: "svc-a", Endpoint: "api", Reason: "not found"},
 				},
 			},
@@ -1958,29 +1958,29 @@ func TestSetConnectionsCondition(t *testing.T) {
 }
 
 func TestBuildConnectionItems(t *testing.T) {
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{ProjectName: testProjectName},
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{ProjectName: testProjectName},
 		},
-		Status: openchoreov1alpha1.ReleaseBindingStatus{
-			ResolvedConnections: []openchoreov1alpha1.ResolvedConnection{
+		Status: openritiv1alpha1.ReleaseBindingStatus{
+			ResolvedConnections: []openritiv1alpha1.ResolvedConnection{
 				{
 					Namespace: testNamespace, Project: testProjectName, Component: "svc-a", Endpoint: "api",
-					Visibility: openchoreov1alpha1.EndpointVisibilityProject,
-					URL:        openchoreov1alpha1.EndpointURL{Scheme: "http", Host: "svc-a.ns.svc.cluster.local", Port: 8080, Path: "/v1"},
+					Visibility: openritiv1alpha1.EndpointVisibilityProject,
+					URL:        openritiv1alpha1.EndpointURL{Scheme: "http", Host: "svc-a.ns.svc.cluster.local", Port: 8080, Path: "/v1"},
 				},
 			},
 		},
 	}
 
 	t.Run("all env binding fields", func(t *testing.T) {
-		conns := []openchoreov1alpha1.WorkloadConnection{
+		conns := []openritiv1alpha1.WorkloadConnection{
 			{
 				Component:  "svc-a",
 				Name:       "api",
-				Visibility: string(openchoreov1alpha1.EndpointVisibilityProject),
-				EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{
+				Visibility: string(openritiv1alpha1.EndpointVisibilityProject),
+				EnvBindings: openritiv1alpha1.ConnectionEnvBindings{
 					Address:  "SVC_A_ADDRESS",
 					Host:     "SVC_A_HOST",
 					Port:     "SVC_A_PORT",
@@ -2016,12 +2016,12 @@ func TestBuildConnectionItems(t *testing.T) {
 	})
 
 	t.Run("address only", func(t *testing.T) {
-		conns := []openchoreov1alpha1.WorkloadConnection{
+		conns := []openritiv1alpha1.WorkloadConnection{
 			{
 				Component:  "svc-a",
 				Name:       "api",
-				Visibility: string(openchoreov1alpha1.EndpointVisibilityProject),
-				EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{
+				Visibility: string(openritiv1alpha1.EndpointVisibilityProject),
+				EnvBindings: openritiv1alpha1.ConnectionEnvBindings{
 					Address: "SVC_A_ADDRESS",
 				},
 			},
@@ -2040,12 +2040,12 @@ func TestBuildConnectionItems(t *testing.T) {
 	})
 
 	t.Run("address omitted", func(t *testing.T) {
-		conns := []openchoreov1alpha1.WorkloadConnection{
+		conns := []openritiv1alpha1.WorkloadConnection{
 			{
 				Component:  "svc-a",
 				Name:       "api",
-				Visibility: string(openchoreov1alpha1.EndpointVisibilityProject),
-				EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{
+				Visibility: string(openritiv1alpha1.EndpointVisibilityProject),
+				EnvBindings: openritiv1alpha1.ConnectionEnvBindings{
 					Host: "SVC_A_HOST",
 					Port: "SVC_A_PORT",
 				},
@@ -2068,43 +2068,43 @@ func TestBuildConnectionItems(t *testing.T) {
 }
 
 func TestResolveURLForVisibility(t *testing.T) {
-	ep := openchoreov1alpha1.EndpointURLStatus{
+	ep := openritiv1alpha1.EndpointURLStatus{
 		Name: "api",
-		ServiceURL: &openchoreov1alpha1.EndpointURL{
+		ServiceURL: &openritiv1alpha1.EndpointURL{
 			Scheme: "http", Host: "svc.ns.svc.cluster.local", Port: 8080,
 		},
-		ExternalURLs: &openchoreov1alpha1.EndpointGatewayURLs{
-			HTTPS: &openchoreov1alpha1.EndpointURL{Scheme: "https", Host: "api.example.com", Port: 443},
+		ExternalURLs: &openritiv1alpha1.EndpointGatewayURLs{
+			HTTPS: &openritiv1alpha1.EndpointURL{Scheme: "https", Host: "api.example.com", Port: 443},
 		},
-		InternalURLs: &openchoreov1alpha1.EndpointGatewayURLs{
-			HTTP: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: "api.internal", Port: 80},
+		InternalURLs: &openritiv1alpha1.EndpointGatewayURLs{
+			HTTP: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: "api.internal", Port: 80},
 		},
 	}
 
 	t.Run("project visibility returns service URL", func(t *testing.T) {
-		url := resolveURLForVisibility(ep, openchoreov1alpha1.EndpointVisibilityProject)
+		url := resolveURLForVisibility(ep, openritiv1alpha1.EndpointVisibilityProject)
 		if url == nil || url.Host != "svc.ns.svc.cluster.local" {
 			t.Errorf("expected service URL, got %v", url)
 		}
 	})
 
 	t.Run("namespace visibility returns service URL", func(t *testing.T) {
-		url := resolveURLForVisibility(ep, openchoreov1alpha1.EndpointVisibilityNamespace)
+		url := resolveURLForVisibility(ep, openritiv1alpha1.EndpointVisibilityNamespace)
 		if url == nil || url.Host != "svc.ns.svc.cluster.local" {
 			t.Errorf("expected service URL, got %v", url)
 		}
 	})
 
 	t.Run("external visibility returns external HTTPS URL", func(t *testing.T) {
-		url := resolveURLForVisibility(ep, openchoreov1alpha1.EndpointVisibilityExternal)
+		url := resolveURLForVisibility(ep, openritiv1alpha1.EndpointVisibilityExternal)
 		if url == nil || url.Host != "api.example.com" {
 			t.Errorf("expected external URL, got %v", url)
 		}
 	})
 
 	t.Run("no service URL returns nil for project", func(t *testing.T) {
-		noServiceEP := openchoreov1alpha1.EndpointURLStatus{Name: "api"}
-		url := resolveURLForVisibility(noServiceEP, openchoreov1alpha1.EndpointVisibilityProject)
+		noServiceEP := openritiv1alpha1.EndpointURLStatus{Name: "api"}
+		url := resolveURLForVisibility(noServiceEP, openritiv1alpha1.EndpointVisibilityProject)
 		if url != nil {
 			t.Errorf("expected nil, got %v", url)
 		}
@@ -2116,7 +2116,7 @@ func TestResolveURLForVisibility(t *testing.T) {
 func newSecretReferenceTestReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	builder := fake.NewClientBuilder().WithScheme(scheme)
 	if len(objs) > 0 {
 		builder = builder.WithObjects(objs...)
@@ -2124,33 +2124,33 @@ func newSecretReferenceTestReconciler(t *testing.T, objs ...client.Object) *Reco
 	return &Reconciler{Client: builder.Build(), Scheme: scheme}
 }
 
-func makeSecretReference(name string, keys ...string) *openchoreov1alpha1.SecretReference {
-	data := make([]openchoreov1alpha1.SecretDataSource, 0, len(keys))
+func makeSecretReference(name string, keys ...string) *openritiv1alpha1.SecretReference {
+	data := make([]openritiv1alpha1.SecretDataSource, 0, len(keys))
 	for _, k := range keys {
-		data = append(data, openchoreov1alpha1.SecretDataSource{
+		data = append(data, openritiv1alpha1.SecretDataSource{
 			SecretKey: k,
-			RemoteRef: openchoreov1alpha1.RemoteReference{Key: "remote/" + k},
+			RemoteRef: openritiv1alpha1.RemoteReference{Key: "remote/" + k},
 		})
 	}
-	return &openchoreov1alpha1.SecretReference{
+	return &openritiv1alpha1.SecretReference{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
-		Spec: openchoreov1alpha1.SecretReferenceSpec{
+		Spec: openritiv1alpha1.SecretReferenceSpec{
 			Data: data,
 		},
 	}
 }
 
-func makeWorkloadWithEnvSecret(envKey, refName, refKey string) *openchoreov1alpha1.Workload {
-	return &openchoreov1alpha1.Workload{
+func makeWorkloadWithEnvSecret(envKey, refName, refKey string) *openritiv1alpha1.Workload {
+	return &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "example:latest",
-					Env: []openchoreov1alpha1.EnvVar{{
+					Env: []openritiv1alpha1.EnvVar{{
 						Key: envKey,
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: refName, Key: refKey},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: refName, Key: refKey},
 						},
 					}},
 				},
@@ -2159,18 +2159,18 @@ func makeWorkloadWithEnvSecret(envKey, refName, refKey string) *openchoreov1alph
 	}
 }
 
-func makeWorkloadWithFileSecret(fileKey, mountPath, refName, refKey string) *openchoreov1alpha1.Workload {
-	return &openchoreov1alpha1.Workload{
+func makeWorkloadWithFileSecret(fileKey, mountPath, refName, refKey string) *openritiv1alpha1.Workload {
+	return &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "example:latest",
-					Files: []openchoreov1alpha1.FileVar{{
+					Files: []openritiv1alpha1.FileVar{{
 						Key:       fileKey,
 						MountPath: mountPath,
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: refName, Key: refKey},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: refName, Key: refKey},
 						},
 					}},
 				},
@@ -2181,7 +2181,7 @@ func makeWorkloadWithFileSecret(fileKey, mountPath, refName, refKey string) *ope
 
 func TestCollectSecretReferences_NilWorkloadNoOverrides(t *testing.T) {
 	r := newSecretReferenceTestReconciler(t)
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
 	}
 
@@ -2195,7 +2195,7 @@ func TestCollectSecretReferences_WorkloadEnv_KeyFound(t *testing.T) {
 	r := newSecretReferenceTestReconciler(t, sr)
 
 	wl := makeWorkloadWithEnvSecret("DB_PASSWORD", "db-secret", "password")
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	refs, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.NoError(t, err)
@@ -2208,7 +2208,7 @@ func TestCollectSecretReferences_WorkloadEnv_KeyMissing(t *testing.T) {
 	r := newSecretReferenceTestReconciler(t, sr)
 
 	wl := makeWorkloadWithEnvSecret("DB_USERNAME", "db-secret", "username")
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	_, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.Error(t, err)
@@ -2223,7 +2223,7 @@ func TestCollectSecretReferences_WorkloadFile_KeyMissing(t *testing.T) {
 	r := newSecretReferenceTestReconciler(t, sr)
 
 	wl := makeWorkloadWithFileSecret("tls.key", "/etc/tls/key", "tls-secret", "tls.key")
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	_, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.Error(t, err)
@@ -2237,15 +2237,15 @@ func TestCollectSecretReferences_ReleaseBindingOverrideEnv_KeyMissing(t *testing
 	sr := makeSecretReference("api-secret", "token")
 	r := newSecretReferenceTestReconciler(t, sr)
 
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{
-					Env: []openchoreov1alpha1.EnvVar{{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{
+					Env: []openritiv1alpha1.EnvVar{{
 						Key: "API_KEY",
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "api-secret", Key: "api-key"},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "api-secret", Key: "api-key"},
 						},
 					}},
 				},
@@ -2264,16 +2264,16 @@ func TestCollectSecretReferences_ReleaseBindingOverrideFile_KeyMissing(t *testin
 	sr := makeSecretReference("cfg-secret", "app.conf")
 	r := newSecretReferenceTestReconciler(t, sr)
 
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{
-					Files: []openchoreov1alpha1.FileVar{{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{
+					Files: []openritiv1alpha1.FileVar{{
 						Key:       "secret.conf",
 						MountPath: "/etc/cfg/secret.conf",
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "cfg-secret", Key: "secret.conf"},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "cfg-secret", Key: "secret.conf"},
 						},
 					}},
 				},
@@ -2292,7 +2292,7 @@ func TestCollectSecretReferences_SecretReferenceNotFound(t *testing.T) {
 	r := newSecretReferenceTestReconciler(t) // no objects
 
 	wl := makeWorkloadWithEnvSecret("TOKEN", "missing-secret", "token")
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	_, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.Error(t, err)
@@ -2305,23 +2305,23 @@ func TestCollectSecretReferences_DuplicateRefsCachedAndValidated(t *testing.T) {
 	sr := makeSecretReference("shared-secret", "key-a", "key-b")
 	r := newSecretReferenceTestReconciler(t, sr)
 
-	wl := &openchoreov1alpha1.Workload{
+	wl := &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "example:latest",
-					Env: []openchoreov1alpha1.EnvVar{
+					Env: []openritiv1alpha1.EnvVar{
 						{
 							Key: "A",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-a"},
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-a"},
 							},
 						},
 						{
 							Key: "B",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-b"},
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-b"},
 							},
 						},
 					},
@@ -2329,7 +2329,7 @@ func TestCollectSecretReferences_DuplicateRefsCachedAndValidated(t *testing.T) {
 			},
 		},
 	}
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	refs, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.NoError(t, err)
@@ -2340,24 +2340,24 @@ func TestCollectSecretReferences_CachedRefStillValidatesKey(t *testing.T) {
 	sr := makeSecretReference("shared-secret", "key-a")
 	r := newSecretReferenceTestReconciler(t, sr)
 
-	wl := &openchoreov1alpha1.Workload{
+	wl := &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "example:latest",
-					Env: []openchoreov1alpha1.EnvVar{
+					Env: []openritiv1alpha1.EnvVar{
 						{
 							Key: "A",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-a"},
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-a"},
 							},
 						},
 						{
 							Key: "B",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
 								// Second ref to same SecretReference but requests a key that does not exist.
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-b"},
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "shared-secret", Key: "key-b"},
 							},
 						},
 					},
@@ -2365,7 +2365,7 @@ func TestCollectSecretReferences_CachedRefStillValidatesKey(t *testing.T) {
 			},
 		},
 	}
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	_, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.Error(t, err)
@@ -2375,23 +2375,23 @@ func TestCollectSecretReferences_CachedRefStillValidatesKey(t *testing.T) {
 func TestCollectSecretReferences_EmptyRefNameSkipped(t *testing.T) {
 	r := newSecretReferenceTestReconciler(t) // no objects, so any Get would fail
 
-	wl := &openchoreov1alpha1.Workload{
+	wl := &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "example:latest",
-					Env: []openchoreov1alpha1.EnvVar{{
+					Env: []openritiv1alpha1.EnvVar{{
 						Key: "X",
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "", Key: "anything"},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "", Key: "anything"},
 						},
 					}},
 				},
 			},
 		},
 	}
-	rb := &openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
+	rb := &openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace}}
 
 	refs, err := r.collectSecretReferences(context.Background(), wl, rb)
 	require.NoError(t, err)
@@ -2406,15 +2406,15 @@ func TestCollectSecretReferences_OverriddenEnvSkipsWorkloadSecret(t *testing.T) 
 	r := newSecretReferenceTestReconciler(t, rbSecret) // wl-secret intentionally absent
 
 	wl := makeWorkloadWithEnvSecret("DB_PASSWORD", "wl-secret", "password")
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{
-					Env: []openchoreov1alpha1.EnvVar{{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{
+					Env: []openritiv1alpha1.EnvVar{{
 						Key: "DB_PASSWORD",
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "rb-secret", Key: "password"},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "rb-secret", Key: "password"},
 						},
 					}},
 				},
@@ -2435,16 +2435,16 @@ func TestCollectSecretReferences_OverriddenFileSkipsWorkloadSecret(t *testing.T)
 	r := newSecretReferenceTestReconciler(t, rbSecret) // wl-file-secret intentionally absent
 
 	wl := makeWorkloadWithFileSecret("tls-cert", "/etc/tls/cert.pem", "wl-file-secret", "cert.pem")
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{
-					Files: []openchoreov1alpha1.FileVar{{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{
+					Files: []openritiv1alpha1.FileVar{{
 						Key:       "tls-cert",
 						MountPath: "/etc/tls/cert.pem",
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "rb-file-secret", Key: "cert.pem"},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "rb-file-secret", Key: "cert.pem"},
 						},
 					}},
 				},
@@ -2466,23 +2466,23 @@ func TestCollectSecretReferences_NonOverriddenWorkloadEntryStillCollected(t *tes
 	rbSecret := makeSecretReference("rb-secret", "pass")
 	r := newSecretReferenceTestReconciler(t, wlSecret, rbSecret)
 
-	wl := &openchoreov1alpha1.Workload{
+	wl := &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "example:latest",
-					Env: []openchoreov1alpha1.EnvVar{
+					Env: []openritiv1alpha1.EnvVar{
 						{
 							Key: "DB_USER",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "wl-secret", Key: "user"},
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "wl-secret", Key: "user"},
 							},
 						},
 						{
 							Key: "DB_PASS",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "wl-secret", Key: "pass"},
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "wl-secret", Key: "pass"},
 							},
 						},
 					},
@@ -2490,15 +2490,15 @@ func TestCollectSecretReferences_NonOverriddenWorkloadEntryStillCollected(t *tes
 			},
 		},
 	}
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{
-					Env: []openchoreov1alpha1.EnvVar{{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{
+					Env: []openritiv1alpha1.EnvVar{{
 						Key: "DB_PASS",
-						ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "rb-secret", Key: "pass"},
+						ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "rb-secret", Key: "pass"},
 						},
 					}},
 				},

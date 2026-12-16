@@ -117,13 +117,13 @@ jobs:
           IMAGES=(
             controller
             quick-start
-            openchoreo-api
+            openriti-api
             observer
             event-forwarder
             sre-agent
             finops-agent
             portal-assistant
-            openchoreo-cli
+            openriti-cli
             cluster-gateway
             cluster-agent
             remote-agent

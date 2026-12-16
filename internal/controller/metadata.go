@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -6,7 +6,7 @@ package controller
 import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // This file contains the helper functions to get the Choreo specific metadata from the Kubernetes objects.

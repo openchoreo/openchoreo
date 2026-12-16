@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -19,10 +19,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpaudit"
 )
 
 const (
@@ -41,10 +41,10 @@ const (
 	logLevelWarn    = "WARN"
 
 	testClusterInstance = "cluster1"
-	testK8sNamespace    = "openchoreo-control-plane"
+	testK8sNamespace    = "openriti-control-plane"
 	testPodName         = "controller-manager-7f58b689b5-pwsb5"
 	testContainerName   = "manager"
-	testLabelSelector   = "openchoreo.dev/plane=controlplane"
+	testLabelSelector   = "openriti.dev/plane=controlplane"
 )
 
 // ---- Mock service implementations ----
@@ -566,7 +566,7 @@ func setupTestServer(t *testing.T) (*mcpsdk.ClientSession, *testServices) {
 	require.NoError(t, err, "Failed to build MCPHandler")
 
 	server := mcpsdk.NewServer(&mcpsdk.Implementation{
-		Name:    "test-openchoreo-observer",
+		Name:    "test-openriti-observer",
 		Version: "1.0.0",
 	}, nil)
 
@@ -762,7 +762,7 @@ var allToolSpecs = []toolTestSpec{
 			if diff := cmp.Diff([]string{testContainerName}, req.ContainerNames); diff != "" {
 				t.Errorf("container_name mismatch (-want +got):\n%s", diff)
 			}
-			if diff := cmp.Diff(map[string]string{"openchoreo.dev/plane": "controlplane"}, req.Labels); diff != "" {
+			if diff := cmp.Diff(map[string]string{"openriti.dev/plane": "controlplane"}, req.Labels); diff != "" {
 				t.Errorf("labels mismatch (-want +got):\n%s", diff)
 			}
 			assert.Equal(t, testStartTime, req.StartTime)
@@ -1170,7 +1170,7 @@ var allToolSpecs = []toolTestSpec{
 			"action":               []string{"delete_component"},
 			"category":             []string{"management"},
 			"result":               []string{"denied"},
-			"producer":             []string{"openchoreo-api"},
+			"producer":             []string{"openriti-api"},
 			"surface":              []string{"rest"},
 			"operation_id":         []string{"CreateProject"},
 			"request_id":           []string{"req-1"},
@@ -1204,7 +1204,7 @@ var allToolSpecs = []toolTestSpec{
 			assert.Equal(t, []string{"delete_component"}, req.Actions)
 			assert.Equal(t, []string{"management"}, req.Categories)
 			assert.Equal(t, []string{"denied"}, req.Results)
-			assert.Equal(t, []string{"openchoreo-api"}, req.Producers)
+			assert.Equal(t, []string{"openriti-api"}, req.Producers)
 			assert.Equal(t, []string{"rest"}, req.Surfaces)
 			assert.Equal(t, []string{"CreateProject"}, req.OperationIDs)
 			assert.Equal(t, []string{"req-1"}, req.RequestIDs)
@@ -1723,7 +1723,7 @@ func TestHandlerErrorPropagation(t *testing.T) {
 		require.NoError(t, err, "Failed to build MCPHandler")
 
 		server := mcpsdk.NewServer(&mcpsdk.Implementation{
-			Name:    "test-openchoreo-observer",
+			Name:    "test-openriti-observer",
 			Version: "1.0.0",
 		}, nil)
 		registerTools(server, handler)

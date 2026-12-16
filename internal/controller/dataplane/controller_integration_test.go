@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // testReconciler returns a Reconciler configured for tests (no gateway or client manager).
@@ -33,7 +33,7 @@ func testReconciler() *Reconciler {
 // forceDeleteDP strips the cleanup finalizer from a DataPlane and deletes it,
 // ensuring cleanup even if a test fails mid-way.
 func forceDeleteDP(ctx context.Context, nn types.NamespacedName) {
-	dp := &openchoreov1alpha1.DataPlane{}
+	dp := &openritiv1alpha1.DataPlane{}
 	if err := k8sClient.Get(ctx, nn, dp); err != nil {
 		return
 	}
@@ -46,7 +46,7 @@ func forceDeleteDP(ctx context.Context, nn types.NamespacedName) {
 
 // forceDeleteEnv deletes an Environment, ignoring not-found errors.
 func forceDeleteEnv(ctx context.Context, nn types.NamespacedName) {
-	env := &openchoreov1alpha1.Environment{}
+	env := &openritiv1alpha1.Environment{}
 	if err := k8sClient.Get(ctx, nn, env); err != nil {
 		return
 	}
@@ -72,7 +72,7 @@ var _ = Describe("DataPlane Controller", func() {
 		nn := types.NamespacedName{Name: dpName, Namespace: "default"}
 
 		BeforeEach(func() {
-			dp := &openchoreov1alpha1.DataPlane{
+			dp := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      dpName,
 					Namespace: "default",
@@ -93,7 +93,7 @@ var _ = Describe("DataPlane Controller", func() {
 			Expect(result.Requeue).To(BeFalse())
 			Expect(result.RequeueAfter).To(BeZero())
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fresh, DataPlaneCleanupFinalizer)).To(BeTrue())
 		})
@@ -104,7 +104,7 @@ var _ = Describe("DataPlane Controller", func() {
 		nn := types.NamespacedName{Name: dpName, Namespace: "default"}
 
 		BeforeEach(func() {
-			dp := &openchoreov1alpha1.DataPlane{
+			dp := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       dpName,
 					Namespace:  "default",
@@ -125,7 +125,7 @@ var _ = Describe("DataPlane Controller", func() {
 			Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
 			Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(ConditionCreated))
 			Expect(cond).NotTo(BeNil())
@@ -138,7 +138,7 @@ var _ = Describe("DataPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 		})
@@ -149,7 +149,7 @@ var _ = Describe("DataPlane Controller", func() {
 		nn := types.NamespacedName{Name: dpName, Namespace: "default"}
 
 		BeforeEach(func() {
-			dp := &openchoreov1alpha1.DataPlane{
+			dp := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       dpName,
 					Namespace:  "default",
@@ -184,7 +184,7 @@ var _ = Describe("DataPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(ConditionCreated))
 			Expect(cond).NotTo(BeNil())
@@ -197,7 +197,7 @@ var _ = Describe("DataPlane Controller", func() {
 		nn := types.NamespacedName{Name: dpName, Namespace: "default"}
 
 		BeforeEach(func() {
-			dp := &openchoreov1alpha1.DataPlane{
+			dp := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       dpName,
 					Namespace:  "default",
@@ -212,7 +212,7 @@ var _ = Describe("DataPlane Controller", func() {
 		})
 
 		It("should set Finalizing condition on first deletion reconcile", func() {
-			dp := &openchoreov1alpha1.DataPlane{}
+			dp := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, dp)).To(Succeed())
 
@@ -220,7 +220,7 @@ var _ = Describe("DataPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(ConditionFinalizing))
 			Expect(cond).NotTo(BeNil())
@@ -229,7 +229,7 @@ var _ = Describe("DataPlane Controller", func() {
 		})
 
 		It("should remove finalizer and delete DataPlane on second deletion reconcile", func() {
-			dp := &openchoreov1alpha1.DataPlane{}
+			dp := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, dp)).To(Succeed())
 
@@ -248,7 +248,7 @@ var _ = Describe("DataPlane Controller", func() {
 			// DataPlane should be fully deleted (finalizer removed → API server garbage collects)
 			By("DataPlane should be deleted")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.DataPlane{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.DataPlane{})
 				return apierrors.IsNotFound(err)
 			}, "10s", "500ms").Should(BeTrue())
 		})
@@ -261,7 +261,7 @@ var _ = Describe("DataPlane Controller", func() {
 		envNN := types.NamespacedName{Name: envName, Namespace: "default"}
 
 		BeforeEach(func() {
-			dp := &openchoreov1alpha1.DataPlane{
+			dp := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       dpName,
 					Namespace:  "default",
@@ -270,14 +270,14 @@ var _ = Describe("DataPlane Controller", func() {
 			}
 			Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 
-			env := &openchoreov1alpha1.Environment{
+			env := &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      envName,
 					Namespace: "default",
 				},
-				Spec: openchoreov1alpha1.EnvironmentSpec{
-					DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-						Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+				Spec: openritiv1alpha1.EnvironmentSpec{
+					DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+						Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 						Name: dpName,
 					},
 				},
@@ -286,7 +286,7 @@ var _ = Describe("DataPlane Controller", func() {
 
 			// Wait for the Environment to appear in the cache (field index requires cache)
 			Eventually(func() error {
-				return k8sClient.Get(ctx, envNN, &openchoreov1alpha1.Environment{})
+				return k8sClient.Get(ctx, envNN, &openritiv1alpha1.Environment{})
 			}, "5s", "100ms").Should(Succeed())
 		})
 
@@ -296,7 +296,7 @@ var _ = Describe("DataPlane Controller", func() {
 		})
 
 		It("should set DeletionBlocked condition and requeue", func() {
-			dp := &openchoreov1alpha1.DataPlane{}
+			dp := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, dpNN, dp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, dp)).To(Succeed())
 
@@ -305,7 +305,7 @@ var _ = Describe("DataPlane Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(Equal(30 * time.Second))
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, dpNN, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(ConditionFinalizing))
 			Expect(cond).NotTo(BeNil())
@@ -315,7 +315,7 @@ var _ = Describe("DataPlane Controller", func() {
 		})
 
 		It("should proceed to finalize after the referencing environment is removed", func() {
-			dp := &openchoreov1alpha1.DataPlane{}
+			dp := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, dpNN, dp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, dp)).To(Succeed())
 
@@ -327,18 +327,18 @@ var _ = Describe("DataPlane Controller", func() {
 			Expect(result.RequeueAfter).To(Equal(30 * time.Second))
 
 			By("removing the referencing environment")
-			env := &openchoreov1alpha1.Environment{}
+			env := &openritiv1alpha1.Environment{}
 			Expect(k8sClient.Get(ctx, envNN, env)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, env)).To(Succeed())
 			Eventually(func() bool {
-				return apierrors.IsNotFound(k8sClient.Get(ctx, envNN, &openchoreov1alpha1.Environment{}))
+				return apierrors.IsNotFound(k8sClient.Get(ctx, envNN, &openritiv1alpha1.Environment{}))
 			}, "5s", "100ms").Should(BeTrue())
 
 			By("second reconcile — sets Finalizing condition")
 			_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: dpNN})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, dpNN, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(ConditionFinalizing))
 			Expect(cond).NotTo(BeNil())
@@ -350,7 +350,7 @@ var _ = Describe("DataPlane Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			Eventually(func() bool {
-				return apierrors.IsNotFound(k8sClient.Get(ctx, dpNN, &openchoreov1alpha1.DataPlane{}))
+				return apierrors.IsNotFound(k8sClient.Get(ctx, dpNN, &openritiv1alpha1.DataPlane{}))
 			}, "5s", "100ms").Should(BeTrue())
 		})
 	})

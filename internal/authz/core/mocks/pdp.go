@@ -5,7 +5,7 @@ package mocks
 import (
 	context "context"
 
-	core "github.com/openchoreo/openchoreo/internal/authz/core"
+	core "github.com/openriti-platform/openriti/internal/authz/core"
 	mock "github.com/stretchr/testify/mock"
 )
 

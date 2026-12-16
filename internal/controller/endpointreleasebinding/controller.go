@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -18,11 +18,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
-	"github.com/openchoreo/openchoreo/internal/template"
-	endpointvalidation "github.com/openchoreo/openchoreo/internal/validation/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
+	"github.com/openriti-platform/openriti/internal/template"
+	endpointvalidation "github.com/openriti-platform/openriti/internal/validation/endpoint"
 )
 
 // Reconciler reconciles an EndpointReleaseBinding object.
@@ -45,33 +45,33 @@ type Reconciler struct {
 
 // reconcileInputs are the objects a binding renders against.
 type reconcileInputs struct {
-	release     *openchoreov1alpha1.EndpointRelease
-	environment *openchoreov1alpha1.Environment
-	dataPlane   *openchoreov1alpha1.DataPlane
-	endpoint    *openchoreov1alpha1.Endpoint
-	project     *openchoreov1alpha1.Project
+	release     *openritiv1alpha1.EndpointRelease
+	environment *openritiv1alpha1.Environment
+	dataPlane   *openritiv1alpha1.DataPlane
+	endpoint    *openritiv1alpha1.Endpoint
+	project     *openritiv1alpha1.Project
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleasebindings,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleasebindings/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleasebindings/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleases,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpoints,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releasebindings,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=componentreleases,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=dataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterdataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointreleasebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointreleasebindings/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointreleasebindings/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointreleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpoints,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=releasebindings,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=releaselines,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=components,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=componentreleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=dataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterdataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile is part of the main kubernetes reconciliation loop.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	binding := &openchoreov1alpha1.EndpointReleaseBinding{}
+	binding := &openritiv1alpha1.EndpointReleaseBinding{}
 	if err := r.Get(ctx, req.NamespacedName, binding); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -97,7 +97,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 // reconcile loads the binding's inputs, resolves its backends in the
 // environment, renders the type's resources, and emits a RenderedRelease.
-func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1alpha1.EndpointReleaseBinding) (result ctrl.Result, rErr error) {
+func (r *Reconciler) reconcile(ctx context.Context, old, binding *openritiv1alpha1.EndpointReleaseBinding) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	// Deferred status write: aggregate Ready so every exit path produces it,
@@ -157,7 +157,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 // loadInputs fetches everything the binding renders against. It returns nil
 // inputs (and no error) after recording Synced=False when an input is missing
 // or inconsistent; errors are reserved for transient API failures.
-func (r *Reconciler) loadInputs(ctx context.Context, binding *openchoreov1alpha1.EndpointReleaseBinding) (*reconcileInputs, error) {
+func (r *Reconciler) loadInputs(ctx context.Context, binding *openritiv1alpha1.EndpointReleaseBinding) (*reconcileInputs, error) {
 	if binding.Spec.EndpointRelease == "" {
 		markSyncedFalse(binding, ReasonEndpointReleaseNotSet,
 			"spec.endpointRelease is unset; pin an EndpointRelease to deploy this binding")
@@ -167,7 +167,7 @@ func (r *Reconciler) loadInputs(ctx context.Context, binding *openchoreov1alpha1
 	in := &reconcileInputs{}
 	ns := binding.Namespace
 
-	in.release = &openchoreov1alpha1.EndpointRelease{}
+	in.release = &openritiv1alpha1.EndpointRelease{}
 	if found, err := r.getOrMark(ctx, binding, types.NamespacedName{Name: binding.Spec.EndpointRelease, Namespace: ns},
 		in.release, ReasonEndpointReleaseNotFound, "EndpointRelease"); !found || err != nil {
 		return nil, err
@@ -188,7 +188,7 @@ func (r *Reconciler) loadInputs(ctx context.Context, binding *openchoreov1alpha1
 		return nil, nil
 	}
 
-	in.environment = &openchoreov1alpha1.Environment{}
+	in.environment = &openritiv1alpha1.Environment{}
 	if found, err := r.getOrMark(ctx, binding, types.NamespacedName{Name: binding.Spec.Environment, Namespace: ns},
 		in.environment, ReasonEnvironmentNotFound, "Environment"); !found || err != nil {
 		return nil, err
@@ -205,7 +205,7 @@ func (r *Reconciler) loadInputs(ctx context.Context, binding *openchoreov1alpha1
 	}
 	in.dataPlane = dataPlaneResult.ToDataPlane()
 
-	in.endpoint = &openchoreov1alpha1.Endpoint{}
+	in.endpoint = &openritiv1alpha1.Endpoint{}
 	if found, err := r.getOrMark(ctx, binding, types.NamespacedName{Name: binding.Spec.Owner.EndpointName, Namespace: ns},
 		in.endpoint, ReasonEndpointNotFound, "Endpoint"); !found || err != nil {
 		return nil, err
@@ -219,7 +219,7 @@ func (r *Reconciler) loadInputs(ctx context.Context, binding *openchoreov1alpha1
 		return nil, nil
 	}
 
-	in.project = &openchoreov1alpha1.Project{}
+	in.project = &openritiv1alpha1.Project{}
 	if found, err := r.getOrMark(ctx, binding, types.NamespacedName{Name: binding.Spec.Owner.ProjectName, Namespace: ns},
 		in.project, ReasonProjectNotFound, "Project"); !found || err != nil {
 		return nil, err
@@ -232,7 +232,7 @@ func (r *Reconciler) loadInputs(ctx context.Context, binding *openchoreov1alpha1
 // returns found=false with no error.
 func (r *Reconciler) getOrMark(
 	ctx context.Context,
-	binding *openchoreov1alpha1.EndpointReleaseBinding,
+	binding *openritiv1alpha1.EndpointReleaseBinding,
 	key types.NamespacedName,
 	obj client.Object,
 	reason controller.ConditionReason,
@@ -270,23 +270,23 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.EndpointReleaseBinding{}).
-		Owns(&openchoreov1alpha1.RenderedRelease{}).
-		Watches(&openchoreov1alpha1.ReleaseBinding{},
+		For(&openritiv1alpha1.EndpointReleaseBinding{}).
+		Owns(&openritiv1alpha1.RenderedRelease{}).
+		Watches(&openritiv1alpha1.ReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForReleaseBinding)).
-		Watches(&openchoreov1alpha1.ReleaseLine{},
+		Watches(&openritiv1alpha1.ReleaseLine{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForReleaseLine)).
-		Watches(&openchoreov1alpha1.EndpointRelease{},
+		Watches(&openritiv1alpha1.EndpointRelease{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForEndpointRelease)).
-		Watches(&openchoreov1alpha1.Endpoint{},
+		Watches(&openritiv1alpha1.Endpoint{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForEndpoint)).
-		Watches(&openchoreov1alpha1.Environment{},
+		Watches(&openritiv1alpha1.Environment{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForEnvironment)).
-		Watches(&openchoreov1alpha1.DataPlane{},
+		Watches(&openritiv1alpha1.DataPlane{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForDataPlane)).
-		Watches(&openchoreov1alpha1.ClusterDataPlane{},
+		Watches(&openritiv1alpha1.ClusterDataPlane{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForClusterDataPlane)).
-		Watches(&openchoreov1alpha1.Project{},
+		Watches(&openritiv1alpha1.Project{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForProject)).
 		Named("endpointreleasebinding").
 		Complete(r)

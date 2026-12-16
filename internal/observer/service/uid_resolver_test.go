@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -21,10 +21,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/config"
 )
 
-// uidResponse is a helper to build the JSON body returned by openchoreo-api.
+// uidResponse is a helper to build the JSON body returned by openriti-api.
 func uidResponse(uid string) string {
 	body, _ := json.Marshal(map[string]interface{}{
 		"metadata": map[string]interface{}{"uid": uid},
@@ -39,7 +39,7 @@ func newTestResolver(t *testing.T, apiServer *httptest.Server, tokenServer *http
 	if cfg == nil {
 		cfg = &config.UIDResolverConfig{}
 	}
-	cfg.OpenChoreoAPIURL = apiServer.URL
+	cfg.OpenRitiAPIURL = apiServer.URL
 	if tokenServer != nil {
 		cfg.OAuthTokenURL = tokenServer.URL + "/token"
 		cfg.OAuthClientID = "test-client"
@@ -114,7 +114,7 @@ func TestFetchResourceUID_HappyPath(t *testing.T) {
 	}
 }
 
-// TestFetchResourceUID_404ReturnsNotFound verifies that a 404 from openchoreo-api
+// TestFetchResourceUID_404ReturnsNotFound verifies that a 404 from openriti-api
 // is mapped to ErrResourceNotFound and does NOT trigger a retry.
 func TestFetchResourceUID_404ReturnsNotFound(t *testing.T) {
 	t.Parallel()
@@ -143,7 +143,7 @@ func TestFetchResourceUID_404ReturnsNotFound(t *testing.T) {
 	}
 }
 
-// TestFetchResourceUID_401RefreshRecovery verifies the primary fix: when openchoreo-api
+// TestFetchResourceUID_401RefreshRecovery verifies the primary fix: when openriti-api
 // returns 401 on the first attempt, the cached token is cleared and a new token is
 // fetched, and the retry succeeds.
 func TestFetchResourceUID_401RefreshRecovery(t *testing.T) {
@@ -354,7 +354,7 @@ func TestFetchAccessToken_OmitsScopeWhenEmpty(t *testing.T) {
 }
 
 // TestFetchResourceUID_BadClientCredentialsAfterInvalidation verifies that when a
-// 401 from openchoreo-api triggers a cache clear and then the subsequent token fetch
+// 401 from openriti-api triggers a cache clear and then the subsequent token fetch
 // also fails (bad credentials), ErrScopeAuthFailed is returned.
 func TestFetchResourceUID_BadClientCredentialsAfterInvalidation(t *testing.T) {
 	t.Parallel()
@@ -596,7 +596,7 @@ func TestFetchAccessToken_ClientAssertionFileUnusable(t *testing.T) {
 		{
 			name: "unset path variable",
 			assertionFile: func(*testing.T) string {
-				return "${OPENCHOREO_TEST_UNSET_TOKEN_FILE}"
+				return "${OPENRITI_TEST_UNSET_TOKEN_FILE}"
 			},
 		},
 	}

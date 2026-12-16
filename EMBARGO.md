@@ -1,4 +1,4 @@
-# OpenChoreo Security Embargo Policy
+# OpenRiti Security Embargo Policy
 
 ## 1. Application of this Policy
 
@@ -12,7 +12,7 @@ Before sharing embargoed information with colleagues who need it to prepare a fi
 
 ## 3. Leaks
 
-If embargoed information is shared with anyone who should not have it by accident or otherwise, contact security@openchoreo.dev immediately upon becoming aware of the leak, by replying to the original disclosure thread. Say what was disclosed, to whom, and when. Do this before trying to contain it yourself; we need to know in order to decide whether the public disclosure date must move.
+If embargoed information is shared with anyone who should not have it by accident or otherwise, contact security@openriti.dev immediately upon becoming aware of the leak, by replying to the original disclosure thread. Say what was disclosed, to whom, and when. Do this before trying to contain it yourself; we need to know in order to decide whether the public disclosure date must move.
 
 ## 4. Breach
 
@@ -31,19 +31,19 @@ Where a leak is material, we may shorten the embargo or disclose the vulnerabili
 
 ## 5. Disclosure timeline
 
-Report privately through GitHub private vulnerability reporting or security@openchoreo.dev. We acknowledge within 3 business days.
+Report privately through GitHub private vulnerability reporting or security@openriti.dev. We acknowledge within 3 business days.
 
 Default public disclosure is 30 days from validation by the Security Team. The default 30 day period may be extended, up to a maximum of 90 days, where the fix is complex or the expertise needed is unavailable. In the event the vulnerability has been identified by a reporter we will inform the reporter of the public disclosure date and the reasons for any extended disclosure dates. Actively exploited issues are disclosed to the public as soon as a fix or mitigation exists without adhering to the 30–90 day disclosure periods.
 
 ## 6. Embargo list
 
-OpenChoreo maintains a private pre-notification list so that downstream distributors can prepare fixes, and their users are protected when the vulnerability is disclosed rather than weeks later.
+OpenRiti maintains a private pre-notification list so that downstream distributors can prepare fixes, and their users are protected when the vulnerability is disclosed rather than weeks later.
 
-Organisations that distribute OpenChoreo, or a product derived from it, to third parties and wish to become members may apply to security@openchoreo.dev with a monitored role address and written acceptance of this policy. Membership is published.
+Organisations that distribute OpenRiti, or a product derived from it, to third parties and wish to become members may apply to security@openriti.dev with a monitored role address and written acceptance of this policy. Membership is published.
 
 Members are notified once the fix is available, and receive the candidate patch and the planned disclosure date.
 
-Patches are distributed to the members. Membership grants no access to OpenChoreo repositories or draft advisories.
+Patches are distributed to the members. Membership grants no access to OpenRiti repositories or draft advisories.
 
 Everything a member receives is embargoed information under (2) until the disclosure date.
 

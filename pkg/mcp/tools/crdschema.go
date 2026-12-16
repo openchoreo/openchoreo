@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -9,7 +9,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	crdefs "github.com/openchoreo/openchoreo/config/crd"
+	crdefs "github.com/openriti-platform/openriti/config/crd"
 )
 
 // crdSpecSchemas caches the extracted spec schemas so YAML parsing happens only once.
@@ -150,52 +150,52 @@ func ClusterAuthzRoleBindingCreationSchema() (map[string]any, error) {
 
 func parseCRDSchemas() {
 	crdSpecSchemas.componentType, crdSpecSchemas.componentTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_componenttypes.yaml",
+		"bases/openriti.dev_componenttypes.yaml",
 	)
 	crdSpecSchemas.clusterComponentType, crdSpecSchemas.clusterComponentTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_clustercomponenttypes.yaml",
+		"bases/openriti.dev_clustercomponenttypes.yaml",
 	)
 	crdSpecSchemas.trait, crdSpecSchemas.traitErr = extractSpecSchema(
-		"bases/openchoreo.dev_traits.yaml",
+		"bases/openriti.dev_traits.yaml",
 	)
 	crdSpecSchemas.clusterTrait, crdSpecSchemas.clusterTraitErr = extractSpecSchema(
-		"bases/openchoreo.dev_clustertraits.yaml",
+		"bases/openriti.dev_clustertraits.yaml",
 	)
 	crdSpecSchemas.workflow, crdSpecSchemas.workflowErr = extractSpecSchema(
-		"bases/openchoreo.dev_workflows.yaml",
+		"bases/openriti.dev_workflows.yaml",
 	)
 	crdSpecSchemas.clusterWorkflow, crdSpecSchemas.clusterWorkflowErr = extractSpecSchema(
-		"bases/openchoreo.dev_clusterworkflows.yaml",
+		"bases/openriti.dev_clusterworkflows.yaml",
 	)
 	crdSpecSchemas.resourceType, crdSpecSchemas.resourceTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_resourcetypes.yaml",
+		"bases/openriti.dev_resourcetypes.yaml",
 	)
 	crdSpecSchemas.clusterResourceType, crdSpecSchemas.clusterResourceTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_clusterresourcetypes.yaml",
+		"bases/openriti.dev_clusterresourcetypes.yaml",
 	)
 	crdSpecSchemas.endpointType, crdSpecSchemas.endpointTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_endpointtypes.yaml",
+		"bases/openriti.dev_endpointtypes.yaml",
 	)
 	crdSpecSchemas.clusterEndpointType, crdSpecSchemas.clusterEndpointTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_clusterendpointtypes.yaml",
+		"bases/openriti.dev_clusterendpointtypes.yaml",
 	)
 	crdSpecSchemas.projectType, crdSpecSchemas.projectTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_projecttypes.yaml",
+		"bases/openriti.dev_projecttypes.yaml",
 	)
 	crdSpecSchemas.clusterProjectType, crdSpecSchemas.clusterProjectTypeErr = extractSpecSchema(
-		"bases/openchoreo.dev_clusterprojecttypes.yaml",
+		"bases/openriti.dev_clusterprojecttypes.yaml",
 	)
 	crdSpecSchemas.authzRole, crdSpecSchemas.authzRoleErr = extractSpecSchema(
-		"bases/openchoreo.dev_authzroles.yaml",
+		"bases/openriti.dev_authzroles.yaml",
 	)
 	crdSpecSchemas.clusterAuthzRole, crdSpecSchemas.clusterAuthzRoleErr = extractSpecSchema(
-		"bases/openchoreo.dev_clusterauthzroles.yaml",
+		"bases/openriti.dev_clusterauthzroles.yaml",
 	)
 	crdSpecSchemas.authzRoleBinding, crdSpecSchemas.authzRoleBindingErr = extractSpecSchema(
-		"bases/openchoreo.dev_authzrolebindings.yaml",
+		"bases/openriti.dev_authzrolebindings.yaml",
 	)
 	crdSpecSchemas.clusterAuthzRoleBinding, crdSpecSchemas.clusterAuthzRoleBindingErr = extractSpecSchema(
-		"bases/openchoreo.dev_clusterauthzrolebindings.yaml",
+		"bases/openriti.dev_clusterauthzrolebindings.yaml",
 	)
 }
 

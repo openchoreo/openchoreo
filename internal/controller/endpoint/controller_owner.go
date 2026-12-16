@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -36,7 +36,7 @@ const (
 // line to its component, or to its project, changes owner with it.
 //
 // Returns true when the Endpoint was updated; the update re-enqueues it.
-func (r *Reconciler) ensureOwnerReference(ctx context.Context, ep *openchoreov1alpha1.Endpoint) (bool, error) {
+func (r *Reconciler) ensureOwnerReference(ctx context.Context, ep *openritiv1alpha1.Endpoint) (bool, error) {
 	owner, err := r.desiredOwner(ctx, ep)
 	if err != nil || owner == nil {
 		return false, err
@@ -83,10 +83,10 @@ func (r *Reconciler) ensureOwnerReference(ctx context.Context, ep *openchoreov1a
 // (GitOps applying the Endpoint first), or that belongs elsewhere, falls back
 // to the next wider owner; the ReleaseLine and Component watches re-enqueue the
 // Endpoint once it lands.
-func (r *Reconciler) desiredOwner(ctx context.Context, ep *openchoreov1alpha1.Endpoint) (client.Object, error) {
+func (r *Reconciler) desiredOwner(ctx context.Context, ep *openritiv1alpha1.Endpoint) (client.Object, error) {
 	owner := ep.Spec.Owner
 	if owner.ComponentName != "" && owner.ReleaseLineName != "" {
-		rl := &openchoreov1alpha1.ReleaseLine{}
+		rl := &openritiv1alpha1.ReleaseLine{}
 		obj, done, err := r.ownerCandidate(ctx, ep, kindReleaseLine, owner.ReleaseLineName, rl,
 			func() bool {
 				return rl.Spec.Owner.ProjectName == owner.ProjectName && rl.Spec.Owner.ComponentName == owner.ComponentName
@@ -97,7 +97,7 @@ func (r *Reconciler) desiredOwner(ctx context.Context, ep *openchoreov1alpha1.En
 	}
 
 	if owner.ComponentName != "" {
-		comp := &openchoreov1alpha1.Component{}
+		comp := &openritiv1alpha1.Component{}
 		obj, done, err := r.ownerCandidate(ctx, ep, kindComponent, owner.ComponentName, comp,
 			func() bool { return comp.Spec.Owner.ProjectName == owner.ProjectName })
 		if err != nil || done {
@@ -105,7 +105,7 @@ func (r *Reconciler) desiredOwner(ctx context.Context, ep *openchoreov1alpha1.En
 		}
 	}
 
-	project := &openchoreov1alpha1.Project{}
+	project := &openritiv1alpha1.Project{}
 	err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: owner.ProjectName}, project)
 	switch {
 	case apierrors.IsNotFound(err):
@@ -122,7 +122,7 @@ func (r *Reconciler) desiredOwner(ctx context.Context, ep *openchoreov1alpha1.En
 // caller tries the next wider owner. belongs reports whether the fetched object
 // belongs to the Endpoint's owners above it.
 func (r *Reconciler) ownerCandidate(
-	ctx context.Context, ep *openchoreov1alpha1.Endpoint, kind, name string,
+	ctx context.Context, ep *openritiv1alpha1.Endpoint, kind, name string,
 	obj client.Object, belongs func() bool,
 ) (client.Object, bool, error) {
 	err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: name}, obj)
@@ -152,7 +152,7 @@ func (r *Reconciler) ownerCandidate(
 
 // ownedBy reports whether ep carries an owner reference to the named object
 // of a kind this controller manages.
-func ownedBy(ep *openchoreov1alpha1.Endpoint, kind, name string) bool {
+func ownedBy(ep *openritiv1alpha1.Endpoint, kind, name string) bool {
 	for _, ref := range ep.OwnerReferences {
 		if isManagedOwnerKind(ref) && ref.Kind == kind && ref.Name == name {
 			return true
@@ -163,7 +163,7 @@ func ownedBy(ep *openchoreov1alpha1.Endpoint, kind, name string) bool {
 
 // ownedByAnother reports whether ep carries an owner reference to an object of
 // the given kind and name whose UID is not uid: an earlier object of that name.
-func ownedByAnother(ep *openchoreov1alpha1.Endpoint, kind, name string, uid types.UID) bool {
+func ownedByAnother(ep *openritiv1alpha1.Endpoint, kind, name string, uid types.UID) bool {
 	for _, ref := range ep.OwnerReferences {
 		if isManagedOwnerKind(ref) && ref.Kind == kind && ref.Name == name && ref.UID != uid {
 			return true
@@ -176,7 +176,7 @@ func ownedByAnother(ep *openchoreov1alpha1.Endpoint, kind, name string, uid type
 // controller manages, so a stale one can be replaced.
 func isManagedOwnerKind(ref metav1.OwnerReference) bool {
 	gv, err := schema.ParseGroupVersion(ref.APIVersion)
-	if err != nil || gv.Group != openchoreov1alpha1.GroupVersion.Group {
+	if err != nil || gv.Group != openritiv1alpha1.GroupVersion.Group {
 		return false
 	}
 	return ref.Kind == kindReleaseLine || ref.Kind == kindComponent || ref.Kind == kindProject
@@ -185,6 +185,6 @@ func isManagedOwnerKind(ref metav1.OwnerReference) bool {
 // withGVK stamps the GroupVersionKind on an object read through the typed
 // client, which leaves TypeMeta empty, so log lines can name the kind.
 func withGVK(obj client.Object, kind string) client.Object {
-	obj.GetObjectKind().SetGroupVersionKind(openchoreov1alpha1.GroupVersion.WithKind(kind))
+	obj.GetObjectKind().SetGroupVersionKind(openritiv1alpha1.GroupVersion.WithKind(kind))
 	return obj
 }

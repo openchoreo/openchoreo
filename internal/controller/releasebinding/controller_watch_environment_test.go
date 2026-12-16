@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // newReconcilerWithEnvironmentIndex registers the spec.environment index the production
@@ -22,7 +22,7 @@ func newReconcilerWithEnvironmentIndex(t *testing.T, objs ...client.Object) *Rec
 	c := fake.NewClientBuilder().
 		WithScheme(watchTestScheme(t)).
 		WithObjects(objs...).
-		WithIndex(&openchoreov1alpha1.ReleaseBinding{}, environmentIndex, indexEnvironment).
+		WithIndex(&openritiv1alpha1.ReleaseBinding{}, environmentIndex, indexEnvironment).
 		Build()
 	return &Reconciler{Client: c}
 }
@@ -45,7 +45,7 @@ func TestFindReleaseBindingsForEnvironment(t *testing.T) {
 
 	t.Run("matches_bindings_for_that_environment_in_its_namespace", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForEnvironment(ctx,
-			&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "qa"}})
+			&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "qa"}})
 		assert.ElementsMatch(t, []string{"rb-qa-1", "rb-qa-2"}, requestNames(reqs))
 		for _, req := range reqs {
 			assert.Equal(t, "org", req.Namespace)
@@ -54,13 +54,13 @@ func TestFindReleaseBindingsForEnvironment(t *testing.T) {
 
 	t.Run("environment_without_bindings_yields_nothing", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForEnvironment(ctx,
-			&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "prod"}})
+			&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "prod"}})
 		assert.Empty(t, reqs)
 	})
 
 	t.Run("wrong_object_type_yields_nothing", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForEnvironment(ctx,
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "qa"}})
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "qa"}})
 		assert.Empty(t, reqs)
 	})
 }

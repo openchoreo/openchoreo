@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ProjectReleaseBinding Controller", func() {
@@ -28,16 +28,16 @@ var _ = Describe("ProjectReleaseBinding Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Creating the ProjectReleaseBinding resource")
-			prb := &openchoreov1alpha1.ProjectReleaseBinding{}
+			prb := &openritiv1alpha1.ProjectReleaseBinding{}
 			err := k8sClient.Get(ctx, prbNamespacedName, prb)
 			if err != nil && errors.IsNotFound(err) {
-				prb = &openchoreov1alpha1.ProjectReleaseBinding{
+				prb = &openritiv1alpha1.ProjectReleaseBinding{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      prbName,
 						Namespace: prbNamespace,
 					},
-					Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-						Owner: openchoreov1alpha1.ProjectReleaseBindingOwner{
+					Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+						Owner: openritiv1alpha1.ProjectReleaseBindingOwner{
 							ProjectName: "test-project",
 						},
 						Environment: "dev",

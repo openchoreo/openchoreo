@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -14,7 +14,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
 )
 
 var _ = Describe("plane proxy", func() {

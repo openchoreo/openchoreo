@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -40,7 +40,7 @@ function namespaceLabel(): string {
       'namespace',
       NAMESPACE_NAME,
       '-o',
-      'jsonpath={.metadata.labels.openchoreo\\.dev/control-plane}',
+      'jsonpath={.metadata.labels.openriti\\.dev/control-plane}',
     ],
     { check: false },
   );
@@ -90,7 +90,7 @@ test.describe('pe-ops: Namespace lifecycle through the Backstage UI', () => {
     // Cross-check: Kubernetes namespace was created.
     await expect.poll(namespaceExists, { timeout: 30_000 }).toBe(true);
 
-    // Cross-check: the control-plane label is present — the OpenChoreo catalog
+    // Cross-check: the control-plane label is present — the OpenRiti catalog
     // provider only ingests namespaces that carry this label.
     expect(namespaceLabel()).toBe('true');
   });

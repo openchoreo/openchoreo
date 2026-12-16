@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -21,7 +21,7 @@ const NS = 'default';
 // pre-applied via kubectl; the spec then asserts that the Dev identity can
 // drive Component creation through the scaffolder.
 const seedProjectYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: ${PROJECT_NAME}
@@ -114,7 +114,7 @@ test.describe('dev-ops: Dev CRUD inside a PE-seeded project', () => {
     // This test verifies the *server-side* denial: the form still renders, and
     // the deny surfaces only when the create action calls the API. Reaching the
     // form past the disabled card has no click path, so the URL is required.
-    await page.goto('/create/templates/default/create-openchoreo-componenttype');
+    await page.goto('/create/templates/default/create-openriti-componenttype');
     await page
       .getByRole('textbox', { name: /ComponentType Name/i })
       .waitFor({ state: 'visible', timeout: 30_000 });

@@ -12,7 +12,7 @@ spec:
           - name: build-env
           - name: build-args
           - name: build-cache
-            default: "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100"
+            default: "build-cache.openriti-workflow-plane.svc.cluster.local:5100"
           - name: cache-layers-mode
             default: "reuse"
       volumes:

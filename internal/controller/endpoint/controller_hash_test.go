@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -8,17 +8,17 @@ import (
 
 	"k8s.io/utils/ptr"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestReleaseHash_BackendWithoutReleaseLineKeepsItsHash(t *testing.T) {
 	withBackend := func(line string) ReleaseSpec {
 		return ReleaseSpec{
-			Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
-			BackendRefs: []openchoreov1alpha1.EndpointBackendRef{{
+			Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
+			BackendRefs: []openritiv1alpha1.EndpointBackendRef{{
 				Name: "stable",
-				Kind: openchoreov1alpha1.EndpointBackendKindComponent,
-				Component: &openchoreov1alpha1.EndpointComponentBackend{
+				Kind: openritiv1alpha1.EndpointBackendKindComponent,
+				Component: &openritiv1alpha1.EndpointComponentBackend{
 					Name: "greeter", Endpoint: "http", ReleaseLine: line,
 				},
 				Weight: ptr.To(int32(90)),
@@ -36,17 +36,17 @@ func TestReleaseHash_BackendWithoutReleaseLineKeepsItsHash(t *testing.T) {
 }
 
 func TestReleaseHash_MatchChangesTheHash(t *testing.T) {
-	spec := func(match *openchoreov1alpha1.EndpointMatch) ReleaseSpec {
-		return ReleaseSpec{BackendRefs: []openchoreov1alpha1.EndpointBackendRef{{
+	spec := func(match *openritiv1alpha1.EndpointMatch) ReleaseSpec {
+		return ReleaseSpec{BackendRefs: []openritiv1alpha1.EndpointBackendRef{{
 			Name:      "canary",
-			Kind:      openchoreov1alpha1.EndpointBackendKindComponent,
-			Component: &openchoreov1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"},
+			Kind:      openritiv1alpha1.EndpointBackendKindComponent,
+			Component: &openritiv1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"},
 			Weight:    ptr.To(int32(0)),
 			Match:     match,
 		}}}
 	}
-	header := &openchoreov1alpha1.EndpointMatch{
-		Headers: []openchoreov1alpha1.EndpointHeaderMatch{{Name: "x-canary", Value: "true"}},
+	header := &openritiv1alpha1.EndpointMatch{
+		Headers: []openritiv1alpha1.EndpointHeaderMatch{{Name: "x-canary", Value: "true"}},
 	}
 	if computeReleaseHash(spec(header)) == computeReleaseHash(spec(nil)) {
 		t.Fatalf("expected a match to change the release hash")
@@ -54,16 +54,16 @@ func TestReleaseHash_MatchChangesTheHash(t *testing.T) {
 }
 
 func TestReleaseHash_MirrorChangesTheHash(t *testing.T) {
-	spec := func(mirror *openchoreov1alpha1.EndpointMirror) ReleaseSpec {
-		return ReleaseSpec{BackendRefs: []openchoreov1alpha1.EndpointBackendRef{{
+	spec := func(mirror *openritiv1alpha1.EndpointMirror) ReleaseSpec {
+		return ReleaseSpec{BackendRefs: []openritiv1alpha1.EndpointBackendRef{{
 			Name:      "shadow",
-			Kind:      openchoreov1alpha1.EndpointBackendKindComponent,
-			Component: &openchoreov1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"},
+			Kind:      openritiv1alpha1.EndpointBackendKindComponent,
+			Component: &openritiv1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"},
 			Weight:    ptr.To(int32(0)),
 			Mirror:    mirror,
 		}}}
 	}
-	if computeReleaseHash(spec(&openchoreov1alpha1.EndpointMirror{Percent: 10})) == computeReleaseHash(spec(nil)) {
+	if computeReleaseHash(spec(&openritiv1alpha1.EndpointMirror{Percent: 10})) == computeReleaseHash(spec(nil)) {
 		t.Fatalf("expected a mirror to change the release hash")
 	}
 }

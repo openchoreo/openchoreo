@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: web-service
@@ -76,7 +76,7 @@ spec:
               targetPort: ${parameters.port}
               protocol: TCP
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: persistent-volume
@@ -133,7 +133,7 @@ spec:
             mountPath: ${parameters.mountPath}
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: emptydir-volume
@@ -193,7 +193,7 @@ spec:
               ${has(mount.subPath) ? mount.subPath : ""}
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app
@@ -235,7 +235,7 @@ spec:
             readOnly: false
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-workload
@@ -249,7 +249,7 @@ spec:
     image: "nginx:1.25-alpine"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-development
@@ -278,7 +278,7 @@ spec:
       medium: ""
       sizeLimit: "1Gi"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: dev
@@ -289,7 +289,7 @@ spec:
     name: dev-dataplane
   isProduction: false
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: DataPlane
 metadata:
   name: dev-dataplane

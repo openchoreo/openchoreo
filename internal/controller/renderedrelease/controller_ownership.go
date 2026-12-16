@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -15,9 +15,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // owner says whose an object on a plane is, seen from one release.
@@ -47,7 +47,7 @@ const (
 //
 // The release is matched by name and not by UID, so that a release created again under
 // its name, for example when the control plane is rebuilt, still owns its objects.
-func ownerOf(live *unstructured.Unstructured, release *openchoreov1alpha1.RenderedRelease) owner {
+func ownerOf(live *unstructured.Unstructured, release *openritiv1alpha1.RenderedRelease) owner {
 	namespace := live.GetLabels()[labels.LabelKeyRenderedReleaseNamespace]
 	name := live.GetLabels()[labels.LabelKeyRenderedReleaseName]
 	switch {
@@ -75,10 +75,10 @@ func appliedByAnyRelease(live *unstructured.Unstructured) bool {
 //
 // A release that renders into its project's own namespace, or the Namespace itself, may
 // adopt what it finds there and elsewhere. One that doesn't has no place of its own, such
-// as a release in a namespace that existed before OpenChoreo, so whatever it finds is
+// as a release in a namespace that existed before OpenRiti, so whatever it finds is
 // taken to be someone else's. The namespace is compared by its exact name, which the
 // release's spec gives, so there is no field that could be left unset.
-func guardIsOn(release *openchoreov1alpha1.RenderedRelease, desired []*unstructured.Unstructured, planeClient client.Client) bool {
+func guardIsOn(release *openritiv1alpha1.RenderedRelease, desired []*unstructured.Unstructured, planeClient client.Client) bool {
 	own := dpkubernetes.DataPlaneNamespace(release.Namespace, release.Spec.Owner.ProjectName, release.Spec.EnvironmentName)
 	for _, obj := range desired {
 		if gvk := obj.GroupVersionKind(); gvk.Group == "" && gvk.Kind == namespaceKind && obj.GetName() == own {
@@ -131,7 +131,7 @@ type checkedResource struct {
 // It returns a refusedError when another release owns one of them, or when the guard is on
 // and one that no release applied isn't claimed. It returns the error of a read that fails,
 // since that object may be someone else's too, and of a takeover the plane would reject.
-func checkOwnership(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease,
+func checkOwnership(ctx context.Context, planeClient client.Client, release *openritiv1alpha1.RenderedRelease,
 	desired []*unstructured.Unstructured) ([]checkedResource, error) {
 	guarded := guardIsOn(release, desired, planeClient)
 	claims := sets.New[objectIdentity]()
@@ -230,7 +230,7 @@ func readLive(ctx context.Context, planeClient client.Client, desired *unstructu
 
 // describeOwner names the release that owns a live object. Two organizations can use one
 // namespace of a plane, so a release in another control plane namespace is not named.
-func describeOwner(live *unstructured.Unstructured, release *openchoreov1alpha1.RenderedRelease) string {
+func describeOwner(live *unstructured.Unstructured, release *openritiv1alpha1.RenderedRelease) string {
 	if live.GetLabels()[labels.LabelKeyRenderedReleaseNamespace] != release.Namespace {
 		return "another RenderedRelease"
 	}

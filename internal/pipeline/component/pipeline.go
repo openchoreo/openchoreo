@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package component provides the main rendering pipeline for Component resources.
@@ -22,13 +22,13 @@ import (
 
 	"github.com/go-playground/validator/v10"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/renderer"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/trait"
-	"github.com/openchoreo/openchoreo/internal/template"
-	"github.com/openchoreo/openchoreo/pkg/hash"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
+	pipelinecontext "github.com/openriti-platform/openriti/internal/pipeline/component/context"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/renderer"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/trait"
+	"github.com/openriti-platform/openriti/internal/template"
+	"github.com/openriti-platform/openriti/pkg/hash"
 )
 
 var validate = validator.New(validator.WithRequiredStructEnabled())
@@ -348,7 +348,7 @@ func (p *Pipeline) Render(ctx context.Context, input *RenderInput) (*RenderOutpu
 	}
 
 	// Post-render validations run against the final resource set, after every trait's
-	// creates/patches/removes have been applied and before OpenChoreo post-processing.
+	// creates/patches/removes have been applied and before OpenRiti post-processing.
 	if err := evaluatePostRenderValidations(ctx, p.templateEngine, renderedResources, pendingPostRenders); err != nil {
 		return nil, fmt.Errorf("post-render validation failed: %w", err)
 	}

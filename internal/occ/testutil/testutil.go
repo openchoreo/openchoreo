@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package testutil provides shared test helper utilities for occ sub-packages.
@@ -86,11 +86,11 @@ func SetupTestHome(t *testing.T) string {
 	return home
 }
 
-// WriteOCConfig writes a config YAML to ~/.openchoreo/config.
+// WriteOCConfig writes a config YAML to ~/.openriti/config.
 // The cfg parameter is marshaled to YAML and written to disk.
 func WriteOCConfig(t *testing.T, home string, cfg any) {
 	t.Helper()
-	dir := filepath.Join(home, ".openchoreo")
+	dir := filepath.Join(home, ".openriti")
 	require.NoError(t, os.MkdirAll(dir, 0755))
 	data, err := yaml.Marshal(cfg)
 	require.NoError(t, err)

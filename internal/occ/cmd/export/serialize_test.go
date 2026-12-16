@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -23,15 +23,15 @@ import (
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const (
 	testExportNamespace = "acme"
 	testExportName      = "sample"
-	testExportVersion   = "openchoreo.dev/v1alpha1"
+	testExportVersion   = "openriti.dev/v1alpha1"
 )
 
 func manifestResource(kind string) Resource {
@@ -901,7 +901,7 @@ func TestRun_ReexportAllowsDifferentServerWithoutChangingConfig(t *testing.T) {
 	f := newFetchFixture(t, false)
 	home, err := os.UserHomeDir()
 	require.NoError(t, err)
-	configPath := filepath.Join(home, ".openchoreo", "config")
+	configPath := filepath.Join(home, ".openriti", "config")
 	before, err := os.ReadFile(configPath)
 	require.NoError(t, err)
 	directory := t.TempDir()

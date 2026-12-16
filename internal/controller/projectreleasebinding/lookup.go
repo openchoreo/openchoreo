@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -13,9 +13,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 // Reasons the other bindings report when their project's ProjectReleaseBinding
@@ -65,12 +65,12 @@ func Find(
 	ctx context.Context,
 	c client.Reader,
 	namespace, project, environment string,
-) (*openchoreov1alpha1.ProjectReleaseBinding, error) {
-	list := &openchoreov1alpha1.ProjectReleaseBindingList{}
+) (*openritiv1alpha1.ProjectReleaseBinding, error) {
+	list := &openritiv1alpha1.ProjectReleaseBindingList{}
 	if err := c.List(ctx, list, client.InNamespace(namespace)); err != nil {
 		return nil, fmt.Errorf("failed to list ProjectReleaseBindings: %w", err)
 	}
-	var found *openchoreov1alpha1.ProjectReleaseBinding
+	var found *openritiv1alpha1.ProjectReleaseBinding
 	for i := range list.Items {
 		prb := &list.Items[i]
 		if prb.Spec.Owner.ProjectName != project ||
@@ -155,7 +155,7 @@ func conflictMessage(project, environment string) string {
 
 // withReadyMessage adds the ProjectReleaseBinding's Ready message to msg, so
 // the binding says why its ProjectReleaseBinding has no namespace.
-func withReadyMessage(prb *openchoreov1alpha1.ProjectReleaseBinding, msg string) string {
+func withReadyMessage(prb *openritiv1alpha1.ProjectReleaseBinding, msg string) string {
 	if ready := readyMessage(prb); ready != "" {
 		msg += ": " + ready
 	}
@@ -164,7 +164,7 @@ func withReadyMessage(prb *openchoreov1alpha1.ProjectReleaseBinding, msg string)
 
 // readyMessage returns the message of the ProjectReleaseBinding's Ready
 // condition, empty without one.
-func readyMessage(prb *openchoreov1alpha1.ProjectReleaseBinding) string {
+func readyMessage(prb *openritiv1alpha1.ProjectReleaseBinding) string {
 	if ready := meta.FindStatusCondition(prb.Status.Conditions, string(ConditionReady)); ready != nil {
 		return ready.Message
 	}
@@ -178,8 +178,8 @@ func readyMessage(prb *openchoreov1alpha1.ProjectReleaseBinding) string {
 func ObserveChangedPredicate() predicate.Predicate {
 	return predicate.Funcs{
 		UpdateFunc: func(e event.UpdateEvent) bool {
-			oldPRB, okOld := e.ObjectOld.(*openchoreov1alpha1.ProjectReleaseBinding)
-			newPRB, okNew := e.ObjectNew.(*openchoreov1alpha1.ProjectReleaseBinding)
+			oldPRB, okOld := e.ObjectOld.(*openritiv1alpha1.ProjectReleaseBinding)
+			newPRB, okNew := e.ObjectNew.(*openritiv1alpha1.ProjectReleaseBinding)
 			if !okOld || !okNew {
 				return false
 			}

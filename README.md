@@ -1,5 +1,5 @@
 > [!NOTE]
-> **OpenChoreo is now OpenRiti.** We’re partway through the renaming process. The code still lives in the [openchoreo](https://github.com/openchoreo) GitHub organization and will move to [openriti-platform](https://github.com/openriti-platform) with the v1.4 release in January 2027. Existing installations running OpenChoreo v1.3 or earlier will continue to work.
+> **OpenChoreo is now OpenRiti.** The code lives in the [openriti-platform](https://github.com/openriti-platform) GitHub organization. Existing installations running OpenChoreo v1.3 or earlier will continue to work.
 
 <div align="left">
   <picture>
@@ -57,18 +57,18 @@ OpenRiti is a CNCF Sandbox project
 <!-- Security & Compliance -->
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/11819/badge)](https://www.bestpractices.dev/projects/11819)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/openchoreo/openchoreo/badge)](https://scorecard.dev/viewer/?uri=github.com/openchoreo/openchoreo)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/openriti-platform/openriti/badge)](https://scorecard.dev/viewer/?uri=github.com/openriti-platform/openriti)
 [![CLOMonitor](https://img.shields.io/endpoint?url=https://clomonitor.io/api/projects/cncf/openchoreo/badge)](https://clomonitor.io/projects/cncf/openchoreo)
 [![LFX Health Score](https://insights.linuxfoundation.org/api/badge/health-score?project=openchoreo)](https://insights.linuxfoundation.org/project/openchoreo)
 
 <!-- Build, Quality & Project Info -->
 
-[![Build and Test](https://github.com/openchoreo/openchoreo/actions/workflows/build-and-test.yml/badge.svg?branch=main)](https://github.com/openchoreo/openchoreo/actions/workflows/build-and-test.yml)
-[![E2E Tests](https://img.shields.io/github/actions/workflow/status/openchoreo/openchoreo/e2e-gate.yml?branch=main&label=E2E%20Tests)](https://github.com/openchoreo/openchoreo/actions/workflows/e2e-gate.yml)
-[![Codecov](https://codecov.io/gh/openchoreo/openchoreo/branch/main/graph/badge.svg)](https://codecov.io/gh/openchoreo/openchoreo)
-[![GitHub Release](https://img.shields.io/github/v/release/openchoreo/openchoreo)](https://github.com/openchoreo/openchoreo/releases/latest)
-[![GitHub last commit](https://img.shields.io/github/last-commit/openchoreo/openchoreo.svg)](https://github.com/openchoreo/openchoreo/commits/main)
-[![GitHub issues](https://img.shields.io/github/issues/openchoreo/openchoreo.svg)](https://github.com/openchoreo/openchoreo/issues)
+[![Build and Test](https://github.com/openriti-platform/openriti/actions/workflows/build-and-test.yml/badge.svg?branch=main)](https://github.com/openriti-platform/openriti/actions/workflows/build-and-test.yml)
+[![E2E Tests](https://img.shields.io/github/actions/workflow/status/openriti-platform/openriti/e2e-gate.yml?branch=main&label=E2E%20Tests)](https://github.com/openriti-platform/openriti/actions/workflows/e2e-gate.yml)
+[![Codecov](https://codecov.io/gh/openriti-platform/openriti/branch/main/graph/badge.svg)](https://codecov.io/gh/openriti-platform/openriti)
+[![GitHub Release](https://img.shields.io/github/v/release/openriti-platform/openriti)](https://github.com/openriti-platform/openriti/releases/latest)
+[![GitHub last commit](https://img.shields.io/github/last-commit/openriti-platform/openriti.svg)](https://github.com/openriti-platform/openriti/commits/main)
+[![GitHub issues](https://img.shields.io/github/issues/openriti-platform/openriti.svg)](https://github.com/openriti-platform/openriti/issues)
 
 </div>
 
@@ -149,7 +149,7 @@ We’d love for you to be part of OpenRiti's journey!
 Whether you’re fixing a bug, improving documentation, or suggesting new features, every contribution counts.
 
 - **[Contributor Guide](./docs/contributors/README.md)** – Learn how to get started.
-- **[Report an Issue](https://github.com/openchoreo/openchoreo/issues)** – Help us improve OpenRiti.
+- **[Report an Issue](https://github.com/openriti-platform/openriti/issues)** – Help us improve OpenRiti.
 - **[Join our Slack](https://openriti.dev/slack/)** – Be part of the community.
 
 We’re excited to have you onboard!
@@ -158,7 +158,7 @@ We’re excited to have you onboard!
 
 We maintain a public roadmap as a GitHub project board to share what we’re building and when we expect to deliver it.
 
-The [OpenRiti Roadmap](https://github.com/orgs/openchoreo/projects/4/views/2) lists completed milestones and upcoming plans.
+The [OpenRiti Roadmap](https://github.com/orgs/openriti-platform/projects/4/views/2) lists completed milestones and upcoming plans.
 
 ## License
 

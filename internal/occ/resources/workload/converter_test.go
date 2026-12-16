@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package synth
@@ -14,8 +14,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 func TestValidateConversionParams(t *testing.T) {
@@ -129,7 +129,7 @@ func TestCreateBaseWorkload(t *testing.T) {
 			w, err := createBaseWorkload(tt.workloadName, tt.params)
 			require.NoError(t, err)
 			require.NotNil(t, w)
-			assert.Equal(t, "openchoreo.dev/v1alpha1", w.APIVersion)
+			assert.Equal(t, "openriti.dev/v1alpha1", w.APIVersion)
 			assert.Equal(t, "Workload", w.Kind)
 			assert.Equal(t, tt.wantName, w.Name)
 			assert.Equal(t, tt.wantNS, w.Namespace)
@@ -216,10 +216,10 @@ func TestCreateBaseWorkload_InvalidSourceAuthoredAt(t *testing.T) {
 }
 
 func TestAddDependenciesFromDescriptor(t *testing.T) {
-	baseWorkload := func() *openchoreov1alpha1.Workload {
-		return &openchoreov1alpha1.Workload{
-			Spec: openchoreov1alpha1.WorkloadSpec{
-				WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+	baseWorkload := func() *openritiv1alpha1.Workload {
+		return &openritiv1alpha1.Workload{
+			Spec: openritiv1alpha1.WorkloadSpec{
+				WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 			},
 		}
 	}
@@ -230,7 +230,7 @@ func TestAddDependenciesFromDescriptor(t *testing.T) {
 		wantNilDeps    bool
 		wantErr        string
 		wantComponent  string
-		wantVisibility openchoreov1alpha1.EndpointVisibility
+		wantVisibility openritiv1alpha1.EndpointVisibility
 	}{
 		{
 			name: "valid dependencies with project visibility",
@@ -261,7 +261,7 @@ func TestAddDependenciesFromDescriptor(t *testing.T) {
 			},
 			wantEndpoints:  2,
 			wantComponent:  "svc-b",
-			wantVisibility: openchoreov1alpha1.EndpointVisibilityProject,
+			wantVisibility: openritiv1alpha1.EndpointVisibilityProject,
 		},
 		{
 			name: "invalid visibility returns error",
@@ -373,10 +373,10 @@ func TestAddDependenciesFromDescriptor(t *testing.T) {
 	}
 }
 func TestAddDependenciesFromDescriptor_Resources(t *testing.T) {
-	baseWorkload := func() *openchoreov1alpha1.Workload {
-		return &openchoreov1alpha1.Workload{
-			Spec: openchoreov1alpha1.WorkloadSpec{
-				WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+	baseWorkload := func() *openritiv1alpha1.Workload {
+		return &openritiv1alpha1.Workload{
+			Spec: openritiv1alpha1.WorkloadSpec{
+				WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 			},
 		}
 	}
@@ -568,7 +568,7 @@ func TestReadWorkloadDescriptorDependencies(t *testing.T) {
 	}{
 		{
 			name: "parses dependencies with endpoints",
-			yaml: `apiVersion: openchoreo.dev/v1alpha1
+			yaml: `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: my-service
 dependencies:
@@ -590,7 +590,7 @@ dependencies:
 		},
 		{
 			name: "parses dependencies with resources",
-			yaml: `apiVersion: openchoreo.dev/v1alpha1
+			yaml: `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: my-service
 dependencies:
@@ -614,7 +614,7 @@ dependencies:
 		},
 		{
 			name: "no dependencies section",
-			yaml: `apiVersion: openchoreo.dev/v1alpha1
+			yaml: `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: my-service
 `,
@@ -622,7 +622,7 @@ metadata:
 		},
 		{
 			name: "old connections field is ignored",
-			yaml: `apiVersion: openchoreo.dev/v1alpha1
+			yaml: `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: my-service
 connections:
@@ -660,10 +660,10 @@ connections:
 	}
 }
 func TestAddEndpointsFromDescriptorVisibilityValidation(t *testing.T) {
-	baseWorkload := func() *openchoreov1alpha1.Workload {
-		return &openchoreov1alpha1.Workload{
-			Spec: openchoreov1alpha1.WorkloadSpec{
-				WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+	baseWorkload := func() *openritiv1alpha1.Workload {
+		return &openritiv1alpha1.Workload{
+			Spec: openritiv1alpha1.WorkloadSpec{
+				WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 			},
 		}
 	}
@@ -796,7 +796,7 @@ func TestCreateBasicWorkload(t *testing.T) {
 func TestReadWorkloadDescriptor(t *testing.T) {
 	t.Run("reads valid descriptor from file", func(t *testing.T) {
 		dir := t.TempDir()
-		content := `apiVersion: openchoreo.dev/v1alpha1
+		content := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: my-service
 endpoints:
@@ -840,9 +840,9 @@ info:
   version: "1.0"
 `
 	testutil.WriteYAML(t, dir, "openapi.yaml", schemaContent)
-	w := &openchoreov1alpha1.Workload{
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+	w := &openritiv1alpha1.Workload{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 		},
 	}
 	desc := &WorkloadDescriptor{
@@ -885,9 +885,9 @@ func TestAddEndpointsFromDescriptorSchemaTypeDerivation(t *testing.T) {
 			descriptorPath := filepath.Join(dir, "workload.yaml")
 			schemaContent := "schema-body"
 			testutil.WriteYAML(t, dir, "schema.txt", schemaContent)
-			w := &openchoreov1alpha1.Workload{
-				Spec: openchoreov1alpha1.WorkloadSpec{
-					WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+			w := &openritiv1alpha1.Workload{
+				Spec: openritiv1alpha1.WorkloadSpec{
+					WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 				},
 			}
 			desc := &WorkloadDescriptor{
@@ -914,9 +914,9 @@ func TestAddEndpointsFromDescriptorSchemaTypeDerivation(t *testing.T) {
 func TestAddEndpointsFromDescriptorSchemaFileMissing(t *testing.T) {
 	dir := t.TempDir()
 	descriptorPath := filepath.Join(dir, "workload.yaml")
-	w := &openchoreov1alpha1.Workload{
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+	w := &openritiv1alpha1.Workload{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 		},
 	}
 	desc := &WorkloadDescriptor{
@@ -945,7 +945,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 		wantEnvLen int
 		wantFiles  int
 		wantErr    string
-		verify     func(t *testing.T, w *openchoreov1alpha1.Workload)
+		verify     func(t *testing.T, w *openritiv1alpha1.Workload)
 	}{
 		{
 			name: "env vars with inline values",
@@ -958,7 +958,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 				},
 			},
 			wantEnvLen: 2,
-			verify: func(t *testing.T, w *openchoreov1alpha1.Workload) {
+			verify: func(t *testing.T, w *openritiv1alpha1.Workload) {
 				assert.Equal(t, "APP_PORT", w.Spec.Container.Env[0].Key)
 				assert.Equal(t, "8080", w.Spec.Container.Env[0].Value)
 				assert.Equal(t, "APP_ENV", w.Spec.Container.Env[1].Key)
@@ -983,7 +983,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 				},
 			},
 			wantEnvLen: 1,
-			verify: func(t *testing.T, w *openchoreov1alpha1.Workload) {
+			verify: func(t *testing.T, w *openritiv1alpha1.Workload) {
 				env := w.Spec.Container.Env[0]
 				assert.Equal(t, "DB_PASSWORD", env.Key)
 				assert.Empty(t, env.Value)
@@ -1003,7 +1003,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 				},
 			},
 			wantFiles: 1,
-			verify: func(t *testing.T, w *openchoreov1alpha1.Workload) {
+			verify: func(t *testing.T, w *openritiv1alpha1.Workload) {
 				f := w.Spec.Container.Files[0]
 				assert.Equal(t, "config", f.Key)
 				assert.Equal(t, "/etc/app/config.yaml", f.MountPath)
@@ -1030,7 +1030,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 				},
 			},
 			wantFiles: 1,
-			verify: func(t *testing.T, w *openchoreov1alpha1.Workload) {
+			verify: func(t *testing.T, w *openritiv1alpha1.Workload) {
 				f := w.Spec.Container.Files[0]
 				assert.Equal(t, "tls-cert", f.Key)
 				require.NotNil(t, f.ValueFrom)
@@ -1054,7 +1054,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 				},
 			},
 			wantFiles: 1,
-			verify: func(t *testing.T, w *openchoreov1alpha1.Workload) {
+			verify: func(t *testing.T, w *openritiv1alpha1.Workload) {
 				f := w.Spec.Container.Files[0]
 				assert.Equal(t, "app-config", f.Key)
 				assert.Equal(t, configContent, f.Value)
@@ -1081,7 +1081,7 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 		{
 			name:       "empty configurations",
 			descriptor: &WorkloadDescriptor{},
-			verify: func(t *testing.T, w *openchoreov1alpha1.Workload) {
+			verify: func(t *testing.T, w *openritiv1alpha1.Workload) {
 				assert.Nil(t, w.Spec.Container.Env)
 				assert.Nil(t, w.Spec.Container.Files)
 			},
@@ -1089,9 +1089,9 @@ func TestAddConfigurationsFromDescriptor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := &openchoreov1alpha1.Workload{
-				Spec: openchoreov1alpha1.WorkloadSpec{
-					WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+			w := &openritiv1alpha1.Workload{
+				Spec: openritiv1alpha1.WorkloadSpec{
+					WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 				},
 			}
 			err := addConfigurationsFromDescriptor(w, tt.descriptor, descriptorPath)
@@ -1118,7 +1118,7 @@ func TestConvertWorkloadDescriptorToWorkloadCR(t *testing.T) {
 	descriptorPath := filepath.Join(dir, "workload.yaml")
 	// Write a schema file
 	testutil.WriteYAML(t, dir, "openapi.yaml", `openapi: "3.0.0"`)
-	descriptorContent := `apiVersion: openchoreo.dev/v1alpha1
+	descriptorContent := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: my-service
 endpoints:
@@ -1158,7 +1158,7 @@ configurations:
 		require.NotNil(t, w)
 		yamlBytes, err := ConvertWorkloadCRToYAML(w)
 		require.NoError(t, err)
-		wantYAML := `apiVersion: openchoreo.dev/v1alpha1
+		wantYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: test-comp-workload
@@ -1208,7 +1208,7 @@ spec:
 	})
 	t.Run("descriptor with invalid endpoint visibility propagates error", func(t *testing.T) {
 		badDir := t.TempDir()
-		badContent := `apiVersion: openchoreo.dev/v1alpha1
+		badContent := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: bad-service
 endpoints:
@@ -1225,7 +1225,7 @@ endpoints:
 	})
 	t.Run("descriptor with invalid dependency propagates error", func(t *testing.T) {
 		badDir := t.TempDir()
-		badContent := `apiVersion: openchoreo.dev/v1alpha1
+		badContent := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: bad-deps
 dependencies:
@@ -1242,7 +1242,7 @@ dependencies:
 	})
 	t.Run("descriptor with missing config file propagates error", func(t *testing.T) {
 		badDir := t.TempDir()
-		badContent := `apiVersion: openchoreo.dev/v1alpha1
+		badContent := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: bad-cfg
 configurations:
@@ -1261,30 +1261,30 @@ configurations:
 func TestConvertWorkloadCRToYAML(t *testing.T) {
 	tests := []struct {
 		name     string
-		workload *openchoreov1alpha1.Workload
+		workload *openritiv1alpha1.Workload
 		wantYAML string
 	}{
 		{
 			name: "valid workload with endpoints",
-			workload: &openchoreov1alpha1.Workload{
+			workload: &openritiv1alpha1.Workload{
 				TypeMeta: metav1.TypeMeta{
-					APIVersion: "openchoreo.dev/v1alpha1",
+					APIVersion: "openriti.dev/v1alpha1",
 					Kind:       "Workload",
 				},
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-workload",
 					Namespace: "test-ns",
 				},
-				Spec: openchoreov1alpha1.WorkloadSpec{
-					Owner: openchoreov1alpha1.WorkloadOwner{
+				Spec: openritiv1alpha1.WorkloadSpec{
+					Owner: openritiv1alpha1.WorkloadOwner{
 						ProjectName:   "test-project",
 						ComponentName: "test-component",
 					},
-					WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-						Container: openchoreov1alpha1.Container{
+					WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+						Container: openritiv1alpha1.Container{
 							Image: "gcr.io/test/image:v1",
 						},
-						Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+						Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 							"http": {
 								Port: 8080,
 								Type: "REST",
@@ -1293,7 +1293,7 @@ func TestConvertWorkloadCRToYAML(t *testing.T) {
 					},
 				},
 			},
-			wantYAML: `apiVersion: openchoreo.dev/v1alpha1
+			wantYAML: `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: test-workload
@@ -1312,27 +1312,27 @@ spec:
 		},
 		{
 			name: "valid workload without endpoints",
-			workload: &openchoreov1alpha1.Workload{
+			workload: &openritiv1alpha1.Workload{
 				TypeMeta: metav1.TypeMeta{
-					APIVersion: "openchoreo.dev/v1alpha1",
+					APIVersion: "openriti.dev/v1alpha1",
 					Kind:       "Workload",
 				},
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "simple-workload",
 				},
-				Spec: openchoreov1alpha1.WorkloadSpec{
-					Owner: openchoreov1alpha1.WorkloadOwner{
+				Spec: openritiv1alpha1.WorkloadSpec{
+					Owner: openritiv1alpha1.WorkloadOwner{
 						ProjectName:   "proj",
 						ComponentName: "comp",
 					},
-					WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-						Container: openchoreov1alpha1.Container{
+					WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+						Container: openritiv1alpha1.Container{
 							Image: "img:latest",
 						},
 					},
 				},
 			},
-			wantYAML: `apiVersion: openchoreo.dev/v1alpha1
+			wantYAML: `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: simple-workload

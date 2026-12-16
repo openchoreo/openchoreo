@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -25,73 +25,73 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/clustercomponenttype"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterdataplane"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterendpointtype"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterobservabilityplane"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterprojecttype"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterresourcetype"
-	"github.com/openchoreo/openchoreo/internal/controller/clustertrait"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterworkflow"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterworkflowplane"
-	"github.com/openchoreo/openchoreo/internal/controller/component"
-	"github.com/openchoreo/openchoreo/internal/controller/componentrelease"
-	"github.com/openchoreo/openchoreo/internal/controller/componenttype"
-	"github.com/openchoreo/openchoreo/internal/controller/dataplane"
-	"github.com/openchoreo/openchoreo/internal/controller/deploymentpipeline"
-	"github.com/openchoreo/openchoreo/internal/controller/endpoint"
-	"github.com/openchoreo/openchoreo/internal/controller/endpointrelease"
-	"github.com/openchoreo/openchoreo/internal/controller/endpointreleasebinding"
-	"github.com/openchoreo/openchoreo/internal/controller/endpointtype"
-	"github.com/openchoreo/openchoreo/internal/controller/environment"
-	"github.com/openchoreo/openchoreo/internal/controller/observabilityalertrule"
-	"github.com/openchoreo/openchoreo/internal/controller/observabilityalertsnotificationchannel"
-	"github.com/openchoreo/openchoreo/internal/controller/observabilityplane"
-	"github.com/openchoreo/openchoreo/internal/controller/project"
-	"github.com/openchoreo/openchoreo/internal/controller/projectrelease"
-	"github.com/openchoreo/openchoreo/internal/controller/projectreleasebinding"
-	"github.com/openchoreo/openchoreo/internal/controller/projecttype"
-	"github.com/openchoreo/openchoreo/internal/controller/releasebinding"
-	"github.com/openchoreo/openchoreo/internal/controller/releaseline"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/controller/resource"
-	"github.com/openchoreo/openchoreo/internal/controller/resourcerelease"
-	"github.com/openchoreo/openchoreo/internal/controller/resourcereleasebinding"
-	"github.com/openchoreo/openchoreo/internal/controller/resourcetype"
-	"github.com/openchoreo/openchoreo/internal/controller/secretreference"
-	"github.com/openchoreo/openchoreo/internal/controller/trait"
-	"github.com/openchoreo/openchoreo/internal/controller/workflow"
-	"github.com/openchoreo/openchoreo/internal/controller/workflowplane"
-	"github.com/openchoreo/openchoreo/internal/controller/workflowrun"
-	"github.com/openchoreo/openchoreo/internal/controller/workload"
-	argo "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
-	ciliumv2 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/cilium.io/v2"
-	esv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/externalsecrets/v1"
-	csisecretv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/secretstorecsi/v1"
-	"github.com/openchoreo/openchoreo/internal/version"
-	authzrolebindingwebhook "github.com/openchoreo/openchoreo/internal/webhook/authzrolebinding"
-	clusterauthzrolebindingwebhook "github.com/openchoreo/openchoreo/internal/webhook/clusterauthzrolebinding"
-	clustercomponenttypewebhook "github.com/openchoreo/openchoreo/internal/webhook/clustercomponenttype"
-	clusterendpointtypewebhook "github.com/openchoreo/openchoreo/internal/webhook/clusterendpointtype"
-	clusterresourcetypewebhook "github.com/openchoreo/openchoreo/internal/webhook/clusterresourcetype"
-	clustertraitwebhook "github.com/openchoreo/openchoreo/internal/webhook/clustertrait"
-	clusterworkflowwebhook "github.com/openchoreo/openchoreo/internal/webhook/clusterworkflow"
-	componentwebhook "github.com/openchoreo/openchoreo/internal/webhook/component"
-	componentreleasewebhook "github.com/openchoreo/openchoreo/internal/webhook/componentrelease"
-	componenttypewebhook "github.com/openchoreo/openchoreo/internal/webhook/componenttype"
-	endpointreleasewebhook "github.com/openchoreo/openchoreo/internal/webhook/endpointrelease"
-	endpointtypewebhook "github.com/openchoreo/openchoreo/internal/webhook/endpointtype"
-	projectwebhook "github.com/openchoreo/openchoreo/internal/webhook/project"
-	releasebindingwebhook "github.com/openchoreo/openchoreo/internal/webhook/releasebinding"
-	resourcereleasewebhook "github.com/openchoreo/openchoreo/internal/webhook/resourcerelease"
-	resourcetypewebhook "github.com/openchoreo/openchoreo/internal/webhook/resourcetype"
-	traitwebhook "github.com/openchoreo/openchoreo/internal/webhook/trait"
-	workflowwebhook "github.com/openchoreo/openchoreo/internal/webhook/workflow"
-	workloadwebhook "github.com/openchoreo/openchoreo/internal/webhook/workload"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/clustercomponenttype"
+	"github.com/openriti-platform/openriti/internal/controller/clusterdataplane"
+	"github.com/openriti-platform/openriti/internal/controller/clusterendpointtype"
+	"github.com/openriti-platform/openriti/internal/controller/clusterobservabilityplane"
+	"github.com/openriti-platform/openriti/internal/controller/clusterprojecttype"
+	"github.com/openriti-platform/openriti/internal/controller/clusterresourcetype"
+	"github.com/openriti-platform/openriti/internal/controller/clustertrait"
+	"github.com/openriti-platform/openriti/internal/controller/clusterworkflow"
+	"github.com/openriti-platform/openriti/internal/controller/clusterworkflowplane"
+	"github.com/openriti-platform/openriti/internal/controller/component"
+	"github.com/openriti-platform/openriti/internal/controller/componentrelease"
+	"github.com/openriti-platform/openriti/internal/controller/componenttype"
+	"github.com/openriti-platform/openriti/internal/controller/dataplane"
+	"github.com/openriti-platform/openriti/internal/controller/deploymentpipeline"
+	"github.com/openriti-platform/openriti/internal/controller/endpoint"
+	"github.com/openriti-platform/openriti/internal/controller/endpointrelease"
+	"github.com/openriti-platform/openriti/internal/controller/endpointreleasebinding"
+	"github.com/openriti-platform/openriti/internal/controller/endpointtype"
+	"github.com/openriti-platform/openriti/internal/controller/environment"
+	"github.com/openriti-platform/openriti/internal/controller/observabilityalertrule"
+	"github.com/openriti-platform/openriti/internal/controller/observabilityalertsnotificationchannel"
+	"github.com/openriti-platform/openriti/internal/controller/observabilityplane"
+	"github.com/openriti-platform/openriti/internal/controller/project"
+	"github.com/openriti-platform/openriti/internal/controller/projectrelease"
+	"github.com/openriti-platform/openriti/internal/controller/projectreleasebinding"
+	"github.com/openriti-platform/openriti/internal/controller/projecttype"
+	"github.com/openriti-platform/openriti/internal/controller/releasebinding"
+	"github.com/openriti-platform/openriti/internal/controller/releaseline"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/controller/resource"
+	"github.com/openriti-platform/openriti/internal/controller/resourcerelease"
+	"github.com/openriti-platform/openriti/internal/controller/resourcereleasebinding"
+	"github.com/openriti-platform/openriti/internal/controller/resourcetype"
+	"github.com/openriti-platform/openriti/internal/controller/secretreference"
+	"github.com/openriti-platform/openriti/internal/controller/trait"
+	"github.com/openriti-platform/openriti/internal/controller/workflow"
+	"github.com/openriti-platform/openriti/internal/controller/workflowplane"
+	"github.com/openriti-platform/openriti/internal/controller/workflowrun"
+	"github.com/openriti-platform/openriti/internal/controller/workload"
+	argo "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
+	ciliumv2 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/cilium.io/v2"
+	esv1 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/externalsecrets/v1"
+	csisecretv1 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/secretstorecsi/v1"
+	"github.com/openriti-platform/openriti/internal/version"
+	authzrolebindingwebhook "github.com/openriti-platform/openriti/internal/webhook/authzrolebinding"
+	clusterauthzrolebindingwebhook "github.com/openriti-platform/openriti/internal/webhook/clusterauthzrolebinding"
+	clustercomponenttypewebhook "github.com/openriti-platform/openriti/internal/webhook/clustercomponenttype"
+	clusterendpointtypewebhook "github.com/openriti-platform/openriti/internal/webhook/clusterendpointtype"
+	clusterresourcetypewebhook "github.com/openriti-platform/openriti/internal/webhook/clusterresourcetype"
+	clustertraitwebhook "github.com/openriti-platform/openriti/internal/webhook/clustertrait"
+	clusterworkflowwebhook "github.com/openriti-platform/openriti/internal/webhook/clusterworkflow"
+	componentwebhook "github.com/openriti-platform/openriti/internal/webhook/component"
+	componentreleasewebhook "github.com/openriti-platform/openriti/internal/webhook/componentrelease"
+	componenttypewebhook "github.com/openriti-platform/openriti/internal/webhook/componenttype"
+	endpointreleasewebhook "github.com/openriti-platform/openriti/internal/webhook/endpointrelease"
+	endpointtypewebhook "github.com/openriti-platform/openriti/internal/webhook/endpointtype"
+	projectwebhook "github.com/openriti-platform/openriti/internal/webhook/project"
+	releasebindingwebhook "github.com/openriti-platform/openriti/internal/webhook/releasebinding"
+	resourcereleasewebhook "github.com/openriti-platform/openriti/internal/webhook/resourcerelease"
+	resourcetypewebhook "github.com/openriti-platform/openriti/internal/webhook/resourcetype"
+	traitwebhook "github.com/openriti-platform/openriti/internal/webhook/trait"
+	workflowwebhook "github.com/openriti-platform/openriti/internal/webhook/workflow"
+	workloadwebhook "github.com/openriti-platform/openriti/internal/webhook/workload"
 )
 
 const (
@@ -108,7 +108,7 @@ func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 
 	utilruntime.Must(ciliumv2.AddToScheme(scheme))
-	utilruntime.Must(openchoreov1alpha1.AddToScheme(scheme))
+	utilruntime.Must(openritiv1alpha1.AddToScheme(scheme))
 	utilruntime.Must(argo.AddToScheme(scheme))
 	utilruntime.Must(csisecretv1.Install(scheme))
 	utilruntime.Must(esv1.AddToScheme(scheme))
@@ -368,7 +368,7 @@ func main() {
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.StringVar(&clusterGatewayURL, "cluster-gateway-url",
-		getEnv("CLUSTER_GATEWAY_URL", "https://cluster-gateway.openchoreo-control-plane.svc.cluster.local:8444"),
+		getEnv("CLUSTER_GATEWAY_URL", "https://cluster-gateway.openriti-control-plane.svc.cluster.local:8444"),
 		"The URL of the cluster gateway for HTTP proxy communication with data planes. "+
 			"Required for agent mode. Example: https://localhost:8444")
 	flag.StringVar(&clusterGatewayCACert, "cluster-gateway-ca-cert", getEnv("CLUSTER_GATEWAY_CA_CERT", ""),
@@ -403,14 +403,14 @@ func main() {
 			"0 disables the deadline. Defaults to the RENDER_TIMEOUT environment variable when set.")
 	flag.StringVar(&secretRemoteKeyPrefix, "secret-remote-key-prefix", getEnv("SECRET_REMOTE_KEY_PREFIX", "secret"),
 		"First segment of the keys the secret API writes to external secret stores. "+
-			"Must match the openchoreo-api remote_key_prefix setting.")
+			"Must match the openriti-api remote_key_prefix setting.")
 	flag.StringVar(&secretRemoteKeySeparator, "secret-remote-key-separator", getEnv("SECRET_REMOTE_KEY_SEPARATOR", "/"),
 		"Separator that joins the segments of the keys the secret API writes to external secret stores. "+
-			"Must match the openchoreo-api remote_key_separator setting.")
+			"Must match the openriti-api remote_key_separator setting.")
 	flag.BoolVar(&referencedConfigRollout, "referenced-config-rollout", referencedConfigRolloutDefault,
 		"Limit the configuration changes that restart a component's pods to the ConfigMaps, Secrets and "+
 			"ExternalSecrets their pod template references, instead of any change to the component's rendered "+
-			"resources. Also enables the openchoreo.dev/restart-on-change annotation. Defaults to the "+
+			"resources. Also enables the openriti.dev/restart-on-change annotation. Defaults to the "+
 			"REFERENCED_CONFIG_ROLLOUT environment variable when set.")
 	flag.DurationVar(&rrIntervals.stable, "renderedrelease-stable-interval", rrStableIntervalDefault,
 		"How long a RenderedRelease whose resources are all stable waits before its next check, unless the "+
@@ -520,7 +520,7 @@ func main() {
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "43500532.openchoreo.dev",
+		LeaderElectionID:       "43500532.openriti.dev",
 		// Applied to every controller; 0 uses controller-runtime's default (1).
 		Controller: crconfig.Controller{MaxConcurrentReconciles: maxConcurrentReconciles},
 		// LeaderElectionReleaseOnCancel defines if the leader should step down voluntarily

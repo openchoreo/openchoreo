@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -9,7 +9,7 @@ import (
 	"github.com/cilium/cilium/api/v1/flow"
 	"github.com/cilium/cilium/api/v1/observer"
 
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // wirelogsScope is the caller-supplied scope (parsed from the gateway query)
@@ -32,7 +32,7 @@ const k8sLabelPrefix = "k8s:"
 // suppressed entirely (e.g. hubble-relay NodeStatusEvent heartbeats, which
 // leak the host node name and carry no flow payload).
 //
-// Filtering at the agent — rather than at the gateway or openchoreo-api — saves
+// Filtering at the agent — rather than at the gateway or openriti-api — saves
 // bandwidth on both downstream hops and is the only point where the raw
 // flow.Flow proto is still in memory before protojson encoding.
 func redactFlowResponse(resp *observer.GetFlowsResponse, scope wirelogsScope) bool {
@@ -76,11 +76,11 @@ func redactEndpoint(ep *flow.Endpoint, scope wirelogsScope) {
 	}
 }
 
-// endpointInScope returns true when the endpoint carries every openchoreo label
+// endpointInScope returns true when the endpoint carries every openriti label
 // the caller requested, and for a component, is on the line the caller follows.
 // We match by label (not by k8s namespace) because the hubble whitelist already
 // does, and DP-side pods live in derived `dp-<...>` namespaces that don't match
-// the openchoreo namespace name.
+// the openriti namespace name.
 func endpointInScope(ep *flow.Endpoint, scope wirelogsScope) bool {
 	if ep == nil {
 		return false
@@ -144,8 +144,8 @@ func filterLabels(in []string, inScope bool) []string {
 	return out
 }
 
-// parseLabel splits a hubble label like "k8s:openchoreo.dev/namespace=default"
-// into ("openchoreo.dev/namespace", "default", true). The "k8s:" source prefix
+// parseLabel splits a hubble label like "k8s:openriti.dev/namespace=default"
+// into ("openriti.dev/namespace", "default", true). The "k8s:" source prefix
 // is dropped; entries without an "=" return ok=false.
 func parseLabel(l string) (key, value string, ok bool) {
 	l = strings.TrimPrefix(l, k8sLabelPrefix)

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package gateway
@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/internal/resourcetree/protocol"
+	"github.com/openriti-platform/openriti/internal/resourcetree/protocol"
 )
 
 // ErrResourceTreeUnsupported reports that the far side cannot answer resource

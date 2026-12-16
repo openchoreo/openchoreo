@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -6,12 +6,12 @@ package audit
 import (
 	"fmt"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // mcpEnrichmentEntry sets an OperationDef's MCP fields, keyed below by the REST
 // operationId it binds onto. Declared by hand rather than generated, for the
-// same reason as openchoreo-api's: a tool's argument names are not derivable
+// same reason as openriti-api's: a tool's argument names are not derivable
 // from the OpenAPI spec.
 type mcpEnrichmentEntry struct {
 	ToolName    string

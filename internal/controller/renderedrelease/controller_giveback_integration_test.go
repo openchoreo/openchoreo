@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 var _ = Describe("giving an object back", func() {
@@ -145,7 +145,7 @@ var _ = Describe("giving an object back", func() {
 		Entry("Service", "v1", "Service",
 			`{"spec": {"selector": {"app": "api"}, "ports": [{"name": "http", "port": 80}]}}`,
 			`{"spec": {"selector": {"app": "other"}, "ports": [{"name": "http", "port": 80}]}}`),
-		Entry("custom resource", "test.openchoreo.dev/v1", "Widget",
+		Entry("custom resource", "test.openriti.dev/v1", "Widget",
 			`{"spec": {"size": "small", "color": "red"}}`,
 			`{"spec": {"size": "large"}}`),
 	)
@@ -161,7 +161,7 @@ var _ = Describe("giving an object back", func() {
 		Expect(requests).To(HaveLen(2))
 		Expect(requests[0].query).To(Equal("fieldManager=renderedrelease-takeover"), "without force")
 		Expect(requests[0].body).To(MatchJSON(`{"apiVersion": "v1", "kind": "ConfigMap", "metadata": {
-			"name": "cm", "namespace": "give-back", "uid": "` + string(applied.GetUID()) + `", "labels": {"openchoreo.dev/claimed": "true"}}}`))
+			"name": "cm", "namespace": "give-back", "uid": "` + string(applied.GetUID()) + `", "labels": {"openriti.dev/claimed": "true"}}}`))
 		Expect(isGiveBack(requests[1])).To(BeTrue())
 	})
 
@@ -283,7 +283,7 @@ var _ = Describe("giving an object back", func() {
 			before(func() {
 				Expect(k8sClient.Delete(ctx, configMap(""))).To(Succeed())
 				recreated = configMap("new")
-				recreated.SetLabels(map[string]string{"openchoreo.dev/claimed": "theirs"})
+				recreated.SetLabels(map[string]string{"openriti.dev/claimed": "theirs"})
 				Expect(k8sClient.Create(ctx, recreated, client.FieldOwner("helm"))).To(Succeed())
 			})
 			Expect(giveBack(ctx, plane, claimed)).NotTo(Succeed())

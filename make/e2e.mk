@@ -1,7 +1,7 @@
 # This makefile contains all the make targets related to e2e testing.
 
 # Cluster
-E2E_CLUSTER_NAME       ?= openchoreo-e2e
+E2E_CLUSTER_NAME       ?= openriti-e2e
 E2E_KUBECONTEXT        := k3d-$(E2E_CLUSTER_NAME)
 
 # "local" uses chart dirs from install/helm/, "oci" pulls published charts from HELM_OCI_REGISTRY
@@ -13,10 +13,10 @@ E2E_WITH_OBSERVABILITY ?= false
 # (see test/ui/). Off by default so the existing e2e workflow keeps the lighter
 # Backstage-disabled install.
 E2E_WITH_UI            ?= false
-# Optional Backstage (openchoreo-ui) image tag for the UI install. The
-# openchoreo-ui image is built by the separate backstage-plugins repo and tagged
+# Optional Backstage (openriti-ui) image tag for the UI install. The
+# openriti-ui image is built by the separate backstage-plugins repo and tagged
 # with that repo's commit short SHA, so the chart's AppVersion default (the
-# openchoreo commit SHA) has no matching image during the release e2e gate. The
+# openriti commit SHA) has no matching image during the release e2e gate. The
 # release orchestrator resolves the backstage-plugins release-branch tip and
 # passes its short SHA here. Empty keeps the chart's AppVersion default.
 E2E_BACKSTAGE_IMAGE_TAG ?=
@@ -73,8 +73,8 @@ UI_K3D_DIR             := $(UI_DIR)/k3d
 # ext-idp overlay overrides security.oidc.* and adds the groups scope) — it
 # requires E2E_WITH_UI=true too, since Backstage is what the ext-idp suite
 # drives. When a Backstage image tag is supplied, pin it so the install does
-# not fall back to the chart AppVersion (the openchoreo SHA), which has no
-# matching openchoreo-ui image.
+# not fall back to the chart AppVersion (the openriti SHA), which has no
+# matching openriti-ui image.
 ifeq ($(E2E_WITH_UI),true)
   E2E_CP_EXTRA_VALUES := --values $(UI_K3D_DIR)/values-cp-ui.yaml
   ifeq ($(E2E_WITH_EXT_IDP),true)
@@ -90,16 +90,16 @@ endif
 # Audit records are routed and stored by the observability plane, so the control
 # plane only emits them when that plane is part of the setup.
 ifeq ($(E2E_WITH_OBSERVABILITY),true)
-  E2E_CP_EXTRA_VALUES += --set openchoreoApi.config.audit.enabled=true \
-    --set openchoreoApi.config.audit.observabilityPlaneRef.kind=ClusterObservabilityPlane \
-    --set openchoreoApi.config.audit.observabilityPlaneRef.name=default
+  E2E_CP_EXTRA_VALUES += --set openritiApi.config.audit.enabled=true \
+    --set openritiApi.config.audit.observabilityPlaneRef.kind=ClusterObservabilityPlane \
+    --set openritiApi.config.audit.observabilityPlaneRef.name=default
 endif
 
 # Namespaces
-E2E_CP_NS              := openchoreo-control-plane
-E2E_DP_NS              := openchoreo-data-plane
-E2E_WP_NS              := openchoreo-workflow-plane
-E2E_OP_NS              := openchoreo-observability-plane
+E2E_CP_NS              := openriti-control-plane
+E2E_DP_NS              := openriti-data-plane
+E2E_WP_NS              := openriti-workflow-plane
+E2E_OP_NS              := openriti-observability-plane
 
 # Dependency versions (keep in sync with install/k3d/single-cluster/README.md)
 GATEWAY_API_VERSION    ?= v1.5.1
@@ -135,16 +135,16 @@ endif
 # Helm chart references: local chart dirs or OCI registry
 ifeq ($(E2E_HELM_SOURCE),oci)
   E2E_HELM_DEP_UPDATE :=
-  E2E_CP_CHART := $(HELM_OCI_REGISTRY)/openchoreo-control-plane --version $(HELM_CHART_VERSION)
-  E2E_DP_CHART := $(HELM_OCI_REGISTRY)/openchoreo-data-plane --version $(HELM_CHART_VERSION)
-  E2E_WP_CHART := $(HELM_OCI_REGISTRY)/openchoreo-workflow-plane --version $(HELM_CHART_VERSION)
-  E2E_OP_CHART := $(HELM_OCI_REGISTRY)/openchoreo-observability-plane --version $(HELM_CHART_VERSION)
+  E2E_CP_CHART := $(HELM_OCI_REGISTRY)/openriti-control-plane --version $(HELM_CHART_VERSION)
+  E2E_DP_CHART := $(HELM_OCI_REGISTRY)/openriti-data-plane --version $(HELM_CHART_VERSION)
+  E2E_WP_CHART := $(HELM_OCI_REGISTRY)/openriti-workflow-plane --version $(HELM_CHART_VERSION)
+  E2E_OP_CHART := $(HELM_OCI_REGISTRY)/openriti-observability-plane --version $(HELM_CHART_VERSION)
 else
   E2E_HELM_DEP_UPDATE := --dependency-update
-  E2E_CP_CHART := $(HELM_CHARTS_DIR)/openchoreo-control-plane
-  E2E_DP_CHART := $(HELM_CHARTS_DIR)/openchoreo-data-plane
-  E2E_WP_CHART := $(HELM_CHARTS_DIR)/openchoreo-workflow-plane
-  E2E_OP_CHART := $(HELM_CHARTS_DIR)/openchoreo-observability-plane
+  E2E_CP_CHART := $(HELM_CHARTS_DIR)/openriti-control-plane
+  E2E_DP_CHART := $(HELM_CHARTS_DIR)/openriti-data-plane
+  E2E_WP_CHART := $(HELM_CHARTS_DIR)/openriti-workflow-plane
+  E2E_OP_CHART := $(HELM_CHARTS_DIR)/openriti-observability-plane
 endif
 
 # Shorthand for kubectl/helm with e2e context
@@ -154,10 +154,10 @@ E2E_HELM    := helm --kube-context $(E2E_KUBECONTEXT)
 # ---------------------------------------------------------------------------
 # Multi-cluster e2e — one k3d cluster per plane
 # ---------------------------------------------------------------------------
-E2E_MC_CP_CLUSTER_NAME ?= openchoreo-e2e-mc-cp
-E2E_MC_DP_CLUSTER_NAME ?= openchoreo-e2e-mc-dp
-E2E_MC_WP_CLUSTER_NAME ?= openchoreo-e2e-mc-wp
-E2E_MC_OP_CLUSTER_NAME ?= openchoreo-e2e-mc-op
+E2E_MC_CP_CLUSTER_NAME ?= openriti-e2e-mc-cp
+E2E_MC_DP_CLUSTER_NAME ?= openriti-e2e-mc-dp
+E2E_MC_WP_CLUSTER_NAME ?= openriti-e2e-mc-wp
+E2E_MC_OP_CLUSTER_NAME ?= openriti-e2e-mc-op
 
 E2E_MC_CP_KUBECONTEXT  := k3d-$(E2E_MC_CP_CLUSTER_NAME)
 E2E_MC_DP_KUBECONTEXT  := k3d-$(E2E_MC_DP_CLUSTER_NAME)
@@ -550,7 +550,7 @@ e2e.setup-install: ## Install all planes via Helm
 .PHONY: e2e.setup-configure
 e2e.setup-configure: ## Apply default resources, register planes, and link observability
 	@$(call log_info, Applying default resources)
-	$(E2E_KUBECTL) label namespace default openchoreo.dev/control-plane=true --overwrite
+	$(E2E_KUBECTL) label namespace default openriti.dev/control-plane=true --overwrite
 	$(E2E_KUBECTL) apply -f $(PROJECT_DIR)/samples/getting-started/all.yaml
 	@$(MAKE) _e2e.configure-dp
 	@if [ "$(E2E_WITH_BUILD)" = "true" ]; then $(MAKE) _e2e.configure-wp; fi
@@ -599,7 +599,7 @@ _e2e.install-cp:
 	@$(call log_info, Installing Control Plane)
 	@if [ "$(E2E_WITH_UI)" = "true" ] || [ "$(E2E_WITH_EXT_IDP)" = "true" ]; then $(MAKE) _e2e.prepare-backstage-secret; fi
 	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_CP_NS))
-	$(E2E_HELM) upgrade --install openchoreo-control-plane $(E2E_CP_CHART) \
+	$(E2E_HELM) upgrade --install openriti-control-plane $(E2E_CP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -627,7 +627,7 @@ _e2e.install-dp:
 	$(call e2e_copy_gateway_certs,$(E2E_DP_NS))
 	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_DP_NS))
 	@$(call log_info, Installing Data Plane)
-	$(E2E_HELM) upgrade --install openchoreo-data-plane $(E2E_DP_CHART) \
+	$(E2E_HELM) upgrade --install openriti-data-plane $(E2E_DP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -662,7 +662,7 @@ _e2e.install-wp:
 		--values $(PROJECT_DIR)/install/k3d/single-cluster/values-registry.yaml
 	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_WP_NS))
 	@$(call log_info, Installing Workflow Plane)
-	$(E2E_HELM) upgrade --install openchoreo-workflow-plane $(E2E_WP_CHART) \
+	$(E2E_HELM) upgrade --install openriti-workflow-plane $(E2E_WP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -691,18 +691,18 @@ _e2e.install-op:
 	@# rejects install when observer.secretName is unset, so it must exist
 	@# before the helm upgrade. OPENSEARCH_USERNAME/PASSWORD pair with the
 	@# admin credentials seeded above; UID_RESOLVER_OAUTH_CLIENT_SECRET
-	@# pairs with the `openchoreo-observer-resource-reader-client`
+	@# pairs with the `openriti-observer-resource-reader-client`
 	@# provisioned by thunder bootstrap
 	@# (install/k3d/common/values-thunder.yaml).
 	@$(E2E_KUBECTL) create secret generic observer-secret \
 		-n $(E2E_OP_NS) \
 		--from-literal=OPENSEARCH_USERNAME="admin" \
 		--from-literal=OPENSEARCH_PASSWORD="ThisIsTheOpenSearchPassword1" \
-		--from-literal=UID_RESOLVER_OAUTH_CLIENT_SECRET="openchoreo-observer-resource-reader-client-secret" \
+		--from-literal=UID_RESOLVER_OAUTH_CLIENT_SECRET="openriti-observer-resource-reader-client-secret" \
 		--dry-run=client -o yaml | $(E2E_KUBECTL) apply -f -
 	$(call e2e_pull_secret,$(E2E_KUBECTL),$(E2E_OP_NS))
 	@$(call log_info, Installing Observability Plane)
-	$(E2E_HELM) upgrade --install openchoreo-observability-plane $(E2E_OP_CHART) \
+	$(E2E_HELM) upgrade --install openriti-observability-plane $(E2E_OP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -719,7 +719,7 @@ _e2e.install-op:
 		--dry-run=client -o yaml | $(E2E_KUBECTL) apply -f -
 	@$(E2E_KUBECTL) create secret generic opensearch-traces-users \
 		-n $(E2E_OP_NS) \
-		--from-literal=rawQueryUsername="openchoreo-traces-reader" \
+		--from-literal=rawQueryUsername="openriti-traces-reader" \
 		--from-literal=rawQueryPassword="ThisIsTheTracesReaderPassword1" \
 		--dry-run=client -o yaml | $(E2E_KUBECTL) apply -f -
 	$(E2E_HELM) upgrade --install observability-logs-opensearch \
@@ -743,7 +743,7 @@ _e2e.install-op:
 		--version $(OBSERVABILITY_METRICS_PROMETHEUS_VERSION) \
 		--namespace $(E2E_OP_NS) \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
-	$(call e2e_wait_metrics_prometheus,$(E2E_KUBECTL),$(E2E_OP_NS),prometheus-openchoreo-observability alertmanager-openchoreo-observability)
+	$(call e2e_wait_metrics_prometheus,$(E2E_KUBECTL),$(E2E_OP_NS),prometheus-openriti-observability alertmanager-openriti-observability)
 	$(E2E_KUBECTL) wait -n $(E2E_OP_NS) \
 		--for=condition=available --timeout=$(E2E_SETUP_TIMEOUT) deployment --all
 
@@ -1002,7 +1002,7 @@ e2e.multi.setup-install: ## Install all planes into their respective clusters vi
 .PHONY: e2e.multi.setup-configure
 e2e.multi.setup-configure: ## Apply default resources, register planes, link observability
 	@$(call log_info, Applying default resources)
-	$(E2E_MC_CP_KUBECTL) label namespace default openchoreo.dev/control-plane=true --overwrite
+	$(E2E_MC_CP_KUBECTL) label namespace default openriti.dev/control-plane=true --overwrite
 	$(E2E_MC_CP_KUBECTL) apply -f $(PROJECT_DIR)/samples/getting-started/all.yaml
 	@$(MAKE) _e2e.mc.configure-dp
 	@$(MAKE) _e2e.mc.configure-wp
@@ -1041,7 +1041,7 @@ _e2e.mc.install-thunder:
 _e2e.mc.install-cp:
 	$(call e2e_pull_secret,$(E2E_MC_CP_KUBECTL),$(E2E_CP_NS))
 	@$(call log_info, Installing Control Plane)
-	$(E2E_MC_CP_HELM) upgrade --install openchoreo-control-plane $(E2E_CP_CHART) \
+	$(E2E_MC_CP_HELM) upgrade --install openriti-control-plane $(E2E_CP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -1070,7 +1070,7 @@ _e2e.mc.install-dp:
 		"[ -f /etc/machine-id ] || cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
 	$(call e2e_pull_secret,$(E2E_MC_DP_KUBECTL),$(E2E_DP_NS))
 	@$(call log_info, Installing Data Plane)
-	$(E2E_MC_DP_HELM) upgrade --install openchoreo-data-plane $(E2E_DP_CHART) \
+	$(E2E_MC_DP_HELM) upgrade --install openriti-data-plane $(E2E_DP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -1132,7 +1132,7 @@ _e2e.mc.install-wp:
 		--values $(PROJECT_DIR)/install/k3d/single-cluster/values-registry.yaml
 	$(call e2e_pull_secret,$(E2E_MC_WP_KUBECTL),$(E2E_WP_NS))
 	@$(call log_info, Installing Workflow Plane)
-	$(E2E_MC_WP_HELM) upgrade --install openchoreo-workflow-plane $(E2E_WP_CHART) \
+	$(E2E_MC_WP_HELM) upgrade --install openriti-workflow-plane $(E2E_WP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -1154,7 +1154,7 @@ _e2e.mc.install-op:
 	@$(E2E_MC_OP_KUBECTL) create namespace $(E2E_OP_NS) --dry-run=client -o yaml | $(E2E_MC_OP_KUBECTL) apply -f -
 	@$(E2E_MC_OP_KUBECTL) create secret generic observer-secret \
 		-n $(E2E_OP_NS) \
-		--from-literal=UID_RESOLVER_OAUTH_CLIENT_SECRET="openchoreo-observer-resource-reader-client-secret" \
+		--from-literal=UID_RESOLVER_OAUTH_CLIENT_SECRET="openriti-observer-resource-reader-client-secret" \
 		--dry-run=client -o yaml | $(E2E_MC_OP_KUBECTL) apply -f -
 	@$(call log_info, Installing OpenBao in OP cluster \(required for ExternalSecret → opensearch/openobserve-admin-credentials\))
 	$(E2E_MC_OP_HELM) upgrade --install openbao oci://ghcr.io/openbao/charts/openbao \
@@ -1178,7 +1178,7 @@ _e2e.mc.install-op:
 		--for=condition=Ready externalsecret/openobserve-admin-credentials --timeout=60s
 	$(call e2e_pull_secret,$(E2E_MC_OP_KUBECTL),$(E2E_OP_NS))
 	@$(call log_info, Installing Observability Plane)
-	$(E2E_MC_OP_HELM) upgrade --install openchoreo-observability-plane $(E2E_OP_CHART) \
+	$(E2E_MC_OP_HELM) upgrade --install openriti-observability-plane $(E2E_OP_CHART) \
 		$(E2E_HELM_DEP_UPDATE) \
 		$(E2E_IMAGE_REGISTRY_VALUES) \
 		$(E2E_PULL_SECRET_VALUES) \
@@ -1186,7 +1186,7 @@ _e2e.mc.install-op:
 		--values $(E2E_MC_K3D_DIR)/values-op.yaml \
 		--timeout $(E2E_SETUP_TIMEOUT)
 	$(call e2e_mc_patch_gateway,$(E2E_MC_OP_KUBECONTEXT),$(E2E_OP_NS))
-	@# Logs module — https://github.com/openchoreo/community-modules/blob/main/observability-logs-openobserve/README.md
+	@# Logs module — https://github.com/openriti-platform/community-modules/blob/main/observability-logs-openobserve/README.md
 	@# common.openObserveStream must match the chart's HTTPRoute
 	@# (/api/default/container-logs/_json), which is what lets the DP/WP Fluent Bit
 	@# legs (_e2e.mc.install-fluent-bit) reach OpenObserve through the shared
@@ -1237,7 +1237,7 @@ _e2e.mc.install-op:
 		--set global.installationMode="multiClusterReceiver" \
 		--set-json 'prometheusCustomizations.http.hostnames=["host.k3d.internal"]' \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
-	$(call e2e_wait_metrics_prometheus,$(E2E_MC_OP_KUBECTL),$(E2E_OP_NS),prometheus-openchoreo-observability alertmanager-openchoreo-observability)
+	$(call e2e_wait_metrics_prometheus,$(E2E_MC_OP_KUBECTL),$(E2E_OP_NS),prometheus-openriti-observability alertmanager-openriti-observability)
 	$(E2E_MC_OP_KUBECTL) wait -n $(E2E_OP_NS) \
 		--for=condition=available --timeout=$(E2E_SETUP_TIMEOUT) deployment --all
 
@@ -1256,7 +1256,7 @@ _e2e.mc.install-fluent-bit:
 	@# WP cluster has no ClusterSecretStore — create secret directly
 	@$(E2E_MC_WP_KUBECTL) create secret generic openobserve-admin-credentials \
 		-n $(E2E_OP_NS) \
-		--from-literal=ZO_ROOT_USER_EMAIL="admin@openchoreo.localhost" \
+		--from-literal=ZO_ROOT_USER_EMAIL="admin@openriti.localhost" \
 		--from-literal=ZO_ROOT_USER_PASSWORD="ThisIsTheOpenObservePassword1!" \
 		--dry-run=client -o yaml | $(E2E_MC_WP_KUBECTL) apply -f -
 	@# Fluent Bit routes logs through the OP cluster's shared kgateway HTTP listener
@@ -1307,7 +1307,7 @@ _e2e.mc.install-fluent-bit:
 		--set kube-prometheus-stack.alertmanager.enabled=false \
 		--set-json 'kube-prometheus-stack.kubelet.serviceMonitor.authorization=null' \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
-	$(call e2e_wait_metrics_prometheus,$(E2E_MC_DP_KUBECTL),$(E2E_OP_NS),prom-agent-openchoreo-prometheus-agent)
+	$(call e2e_wait_metrics_prometheus,$(E2E_MC_DP_KUBECTL),$(E2E_OP_NS),prom-agent-openriti-prometheus-agent)
 	@$(call log_info, Installing metrics exporter in WP cluster)
 	$(E2E_MC_WP_HELM) upgrade --install observability-metrics-prometheus \
 		$(HELM_OCI_REGISTRY)/observability-metrics-prometheus \
@@ -1319,7 +1319,7 @@ _e2e.mc.install-fluent-bit:
 		--set kube-prometheus-stack.alertmanager.enabled=false \
 		--set-json 'kube-prometheus-stack.kubelet.serviceMonitor.authorization=null' \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
-	$(call e2e_wait_metrics_prometheus,$(E2E_MC_WP_KUBECTL),$(E2E_OP_NS),prom-agent-openchoreo-prometheus-agent)
+	$(call e2e_wait_metrics_prometheus,$(E2E_MC_WP_KUBECTL),$(E2E_OP_NS),prom-agent-openriti-prometheus-agent)
 	@# Install tracing exporter in DP and WP clusters — per observability-tracing-opensearch README.
 	@# Deploys OTel collector in exporter mode forwarding traces to OP cluster's receiver
 	@# via host.k3d.internal:31080 (OP kgateway HTTP port in e2e).
@@ -1335,7 +1335,7 @@ _e2e.mc.install-fluent-bit:
 		--set adapter.enabled=false \
 		--set-json 'opentelemetry-collector.extraEnvs=[]' \
 		--set opentelemetryCollectorCustomizations.http.observabilityPlaneUrl="http://host.k3d.internal:31080" \
-		--set opentelemetryCollectorCustomizations.http.observabilityPlaneVirtualHost="opentelemetry.observability.openchoreo.localhost" \
+		--set opentelemetryCollectorCustomizations.http.observabilityPlaneVirtualHost="opentelemetry.observability.openriti.localhost" \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 	@$(call log_info, Installing tracing exporter in WP cluster)
 	$(E2E_MC_WP_HELM) upgrade --install observability-traces-opensearch \
@@ -1349,7 +1349,7 @@ _e2e.mc.install-fluent-bit:
 		--set adapter.enabled=false \
 		--set-json 'opentelemetry-collector.extraEnvs=[]' \
 		--set opentelemetryCollectorCustomizations.http.observabilityPlaneUrl="http://host.k3d.internal:31080" \
-		--set opentelemetryCollectorCustomizations.http.observabilityPlaneVirtualHost="opentelemetry.observability.openchoreo.localhost" \
+		--set opentelemetryCollectorCustomizations.http.observabilityPlaneVirtualHost="opentelemetry.observability.openriti.localhost" \
 		--wait --timeout $(E2E_SETUP_TIMEOUT)
 
 # ---------------------------------------------------------------------------

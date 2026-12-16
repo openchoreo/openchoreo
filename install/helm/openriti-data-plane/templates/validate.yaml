@@ -1,0 +1,2 @@
+{{- include "openriti-data-plane.validateHostnames" . -}}
+{{- include "openriti-data-plane.validateGatewayLabels" . -}}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -24,8 +24,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // These specs run the reconciler against envtest through ProxyClient, so reads,
@@ -155,11 +155,11 @@ func configMapExists(name string) bool {
 	return true
 }
 
-func findCondition(release *openchoreov1alpha1.RenderedRelease, conditionType string) *metav1.Condition {
+func findCondition(release *openritiv1alpha1.RenderedRelease, conditionType string) *metav1.Condition {
 	return apimeta.FindStatusCondition(release.Status.Conditions, conditionType)
 }
 
-func setMode(name string, mode openchoreov1alpha1.RenderedReleaseMode) {
+func setMode(name string, mode openritiv1alpha1.RenderedReleaseMode) {
 	GinkgoHelper()
 	release := fetchRelease(name)
 	release.Spec.Mode = mode
@@ -182,8 +182,8 @@ var _ = Describe("RenderedRelease observe mode", func() {
 
 			By("Creating an Observe release listing the team's objects, a missing one and an unknown kind")
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "api", APIVersion: "apps/v1", Kind: "Deployment", Namespace: testNs, Name: dep.Name},
 				{ID: "settings", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: cm.Name},
 				{ID: "missing", APIVersion: "v1", Kind: "Service", Namespace: testNs, Name: "observe-read-missing"},
@@ -202,16 +202,16 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			By("The Deployment is judged by its own check, the ConfigMap by existing")
 			Expect(observed[0].ID).To(Equal("api"))
 			Expect(observed[0].Group).To(Equal("apps"))
-			Expect(observed[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(observed[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			Expect(string(observed[0].Status.Raw)).To(ContainSubstring(`"availableReplicas":1`))
 			Expect(observed[0].LastObservedTime).NotTo(BeNil())
 			Expect(observed[1].ID).To(Equal("settings"))
-			Expect(observed[1].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(observed[1].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 
 			By("A missing object and an unknown kind are Unknown, with the reason in the condition")
-			Expect(observed[2].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusUnknown))
+			Expect(observed[2].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusUnknown))
 			Expect(observed[2].LastObservedTime).To(BeNil())
-			Expect(observed[3].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusUnknown))
+			Expect(observed[3].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusUnknown))
 			read := findCondition(updated, string(ConditionObservedResourcesRead))
 			Expect(read).NotTo(BeNil())
 			Expect(read.Status).To(Equal(metav1.ConditionFalse))
@@ -254,7 +254,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			updated = fetchRelease(releaseName)
 			// LastObservedTime is stored to the second, so whether it moved is checked
 			// in TestReadObservedResourcesKeepsLastObservedTime, not here.
-			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusDegraded))
+			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusDegraded))
 
 			By("The missing Service appears: it reads as Healthy, and only the unknown kind is left")
 			svc := &corev1.Service{
@@ -265,7 +265,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, svc) })
 			mustReconcile(r, reconcileRequest(releaseName))
 			updated = fetchRelease(releaseName)
-			Expect(updated.Status.ObservedResources[2].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(updated.Status.ObservedResources[2].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			read = findCondition(updated, string(ConditionObservedResourcesRead))
 			Expect(read.Reason).To(Equal(string(ReasonObservedResourceNotFound)))
 			Expect(read.Message).To(ContainSubstring("1 of 4"))
@@ -286,10 +286,10 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			team := teamConfigMap("m2o-team")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 				{ID: "applied", Object: configMapManifest("m2o-applied")},
 			}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "team", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: team.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -302,15 +302,15 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			mustReconcile(r, reconcileRequest(releaseName))
 			Expect(configMapExists("m2o-applied")).To(BeTrue())
 			updated := fetchRelease(releaseName)
-			Expect(updated.Spec.Mode).To(Equal(openchoreov1alpha1.RenderedReleaseModeManage), "an unset mode defaults to Manage")
+			Expect(updated.Spec.Mode).To(Equal(openritiv1alpha1.RenderedReleaseModeManage), "an unset mode defaults to Manage")
 			Expect(updated.Status.Resources).To(HaveLen(1))
 			Expect(updated.Status.ObservedResources).To(HaveLen(1))
-			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			Expect(findCondition(updated, string(ConditionObservedResourcesRead)).Status).To(Equal(metav1.ConditionTrue))
 			expectUntouched(team)
 
 			By("Observe removes only the object this release applied")
-			setMode(releaseName, openchoreov1alpha1.RenderedReleaseModeObserve)
+			setMode(releaseName, openritiv1alpha1.RenderedReleaseModeObserve)
 			mustReconcile(r, reconcileRequest(releaseName))
 			Expect(configMapExists("m2o-applied")).To(BeFalse())
 			expectUntouched(team)
@@ -318,7 +318,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			updated = fetchRelease(releaseName)
 			Expect(updated.Status.Resources).To(BeEmpty())
 			Expect(updated.Status.ObservedResources).To(HaveLen(1))
-			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			applied := findCondition(updated, ConditionResourcesApplied)
 			Expect(applied.Status).To(Equal(metav1.ConditionFalse))
 			Expect(applied.Reason).To(Equal(ReasonObserveMode))
@@ -337,8 +337,8 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			envName, r := observeTestPlane("observe-to-manage")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 				{ID: "applied", Object: configMapManifest("o2m-applied")},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -357,7 +357,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 				"no observed resources, no observed conditions")
 
 			By("Manage applies")
-			setMode(releaseName, openchoreov1alpha1.RenderedReleaseModeManage)
+			setMode(releaseName, openritiv1alpha1.RenderedReleaseModeManage)
 			mustReconcile(r, reconcileRequest(releaseName))
 			cm := &corev1.ConfigMap{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "o2m-applied", Namespace: testNs}, cm)).To(Succeed())
@@ -383,11 +383,11 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			team := teamConfigMap("fin-team")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 				{ID: "applied", Object: configMapManifest("fin-applied")},
 				{ID: "handover", Object: configMapManifest("fin-handover")},
 			}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "team", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: team.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -404,7 +404,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			By("Moving fin-handover from spec.resources to observedResources gives it back")
 			updated := fetchRelease(releaseName)
 			updated.Spec.Resources = updated.Spec.Resources[:1]
-			updated.Spec.ObservedResources = append(updated.Spec.ObservedResources, openchoreov1alpha1.ObservedResource{
+			updated.Spec.ObservedResources = append(updated.Spec.ObservedResources, openritiv1alpha1.ObservedResource{
 				ID: "handover", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: "fin-handover",
 			})
 			Expect(k8sClient.Update(ctx, updated)).To(Succeed())
@@ -425,13 +425,13 @@ var _ = Describe("RenderedRelease observe mode", func() {
 
 			By("Finalizing: Finalizing condition, then the delete, then the finalizer removal")
 			for range 3 {
-				if apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.RenderedRelease{})) {
+				if apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.RenderedRelease{})) {
 					break
 				}
 				mustReconcile(r, reconcileRequest(releaseName))
 			}
 			Eventually(func() bool {
-				return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.RenderedRelease{}))
+				return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.RenderedRelease{}))
 			}, testTimeout, testInterval).Should(BeTrue(), "the finalizer must not wait for observed objects")
 
 			Expect(configMapExists("fin-applied")).To(BeFalse())
@@ -455,10 +455,10 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			team := teamConfigMap("overlap-team")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 				{ID: "rendered", Object: configMapManifest(team.Name)},
 			}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "team", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: team.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -499,10 +499,10 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			rolling := teamDeploymentAt("requeue-rolling", 1)
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
 			// A long stable interval, so the scaled-to-zero poll is what shortens it.
 			release.Spec.Interval = &metav1.Duration{Duration: 10 * time.Minute}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "idle", APIVersion: "apps/v1", Kind: "Deployment", Namespace: testNs, Name: idle.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -511,20 +511,20 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			mustReconcile(r, reconcileRequest(releaseName))
 			result := mustReconcile(r, reconcileRequest(releaseName))
 			Expect(fetchRelease(releaseName).Status.ObservedResources[0].HealthStatus).
-				To(Equal(openchoreov1alpha1.HealthStatusSuspended))
+				To(Equal(openritiv1alpha1.HealthStatusSuspended))
 			Expect(result.RequeueAfter).To(BeNumerically(">=", time.Minute))
 			Expect(result.RequeueAfter).To(BeNumerically("<", 72*time.Second))
 			Expect(result.Priority).To(HaveValue(Equal(requeuePriorityPoll)))
 
 			By("Adding a Deployment mid-rollout switches to the progressing interval at priority 0")
 			updated := fetchRelease(releaseName)
-			updated.Spec.ObservedResources = append(updated.Spec.ObservedResources, openchoreov1alpha1.ObservedResource{
+			updated.Spec.ObservedResources = append(updated.Spec.ObservedResources, openritiv1alpha1.ObservedResource{
 				ID: "rolling", APIVersion: "apps/v1", Kind: "Deployment", Namespace: testNs, Name: rolling.Name,
 			})
 			Expect(k8sClient.Update(ctx, updated)).To(Succeed())
 			result = mustReconcile(r, reconcileRequest(releaseName))
 			Expect(fetchRelease(releaseName).Status.ObservedResources[1].HealthStatus).
-				To(Equal(openchoreov1alpha1.HealthStatusProgressing))
+				To(Equal(openritiv1alpha1.HealthStatusProgressing))
 			Expect(result.RequeueAfter).To(BeNumerically(">=", 10*time.Second))
 			Expect(result.RequeueAfter).To(BeNumerically("<", 12*time.Second))
 			Expect(result.Priority).To(HaveValue(Equal(requeuePriorityActive)))
@@ -543,8 +543,8 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			cm := teamConfigMap("remove-all-settings")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "settings", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: cm.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -574,8 +574,8 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			envName, r := observeTestPlane("observe-malformed")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 				// No kind: the CRD admits it, the controller cannot decode it.
 				{ID: "broken", Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion": "v1", "metadata": {"name": "no-kind"}}`)}},
 			}
@@ -586,7 +586,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			Expect(findCondition(fetchRelease(releaseName), ConditionResourcesApplied).Reason).To(Equal(ReasonObserveMode))
 
 			By("The same manifest fails in Manage mode, so Observe mode really skipped it")
-			setMode(releaseName, openchoreov1alpha1.RenderedReleaseModeManage)
+			setMode(releaseName, openritiv1alpha1.RenderedReleaseModeManage)
 			_, err := r.Reconcile(ctx, reconcileRequest(releaseName))
 			Expect(err).To(HaveOccurred())
 		})
@@ -604,10 +604,10 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			team := teamConfigMap("apply-rejected-team")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 				{ID: "bad-name", Object: configMapManifest("Not_A_Valid_Name")},
 			}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "team", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: team.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -621,7 +621,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			Expect(applied.Status).To(Equal(metav1.ConditionFalse))
 			Expect(applied.Reason).To(Equal(ReasonApplyFailed))
 			Expect(updated.Status.ObservedResources).To(HaveLen(1))
-			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			Expect(findCondition(updated, string(ConditionObservedResourcesRead)).Status).To(Equal(metav1.ConditionTrue))
 			expectUntouched(team)
 		})
@@ -640,13 +640,13 @@ var _ = Describe("RenderedRelease observe mode", func() {
 
 			release := makeMinimalRelease(observeName, envName)
 			release.Spec.TargetPlane = targetPlaneObservabilityPlane
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
 			// In Manage mode the controller would create this namespace on the
 			// observability plane before applying.
-			release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{{ID: "unapplied", Object: &runtime.RawExtension{
+			release.Spec.Resources = []openritiv1alpha1.RenderedManifest{{ID: "unapplied", Object: &runtime.RawExtension{
 				Raw: []byte(`{"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "op-unapplied", "namespace": "op-observe-absent"}}`),
 			}}}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "team", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: team.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -658,7 +658,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			Expect(updated.Finalizers).To(ContainElement(ObsPlaneCleanupFinalizer))
 			Expect(findCondition(updated, ConditionResourcesApplied).Reason).To(Equal(ReasonObserveMode))
 			Expect(updated.Status.ObservedResources).To(HaveLen(1))
-			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			err := k8sClient.Get(ctx, types.NamespacedName{Name: "op-observe-absent"}, &corev1.Namespace{})
 			Expect(apierrors.IsNotFound(err)).To(BeTrue(), "no namespace is created in Observe mode, got %v", err)
 			expectUntouched(team)
@@ -691,9 +691,9 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			r := testReconcilerWithDPClient(plane, "", "")
 
 			release := makeMinimalRelease(releaseName, envName)
-			release.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
+			release.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
 			release.Spec.Interval = &metav1.Duration{Duration: 10 * time.Minute}
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "settings", APIVersion: "v1", Kind: "ConfigMap", Namespace: testNs, Name: cm.Name},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
@@ -705,7 +705,7 @@ var _ = Describe("RenderedRelease observe mode", func() {
 			failing.Store(true)
 			result = mustReconcile(r, reconcileRequest(releaseName))
 			updated := fetchRelease(releaseName)
-			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(updated.Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 			Expect(findCondition(updated, string(ConditionObservedResourcesRead)).Reason).
 				To(Equal(string(ReasonObservedReadFailed)))
 			Expect(result.RequeueAfter).To(BeNumerically(">=", 10*time.Second))
@@ -724,14 +724,14 @@ var _ = Describe("RenderedRelease observe mode", func() {
 })
 
 var _ = Describe("RenderedRelease observe mode API validation", func() {
-	newRelease := func(name string, observed ...openchoreov1alpha1.ObservedResource) *openchoreov1alpha1.RenderedRelease {
+	newRelease := func(name string, observed ...openritiv1alpha1.ObservedResource) *openritiv1alpha1.RenderedRelease {
 		release := makeMinimalRelease(name, "env-validation")
 		release.Spec.ObservedResources = observed
 		DeferCleanup(func() { forceDelete(ctx, types.NamespacedName{Name: name, Namespace: testNs}) })
 		return release
 	}
-	deploy := func(id, name string) openchoreov1alpha1.ObservedResource {
-		return openchoreov1alpha1.ObservedResource{ID: id, APIVersion: "apps/v1", Kind: "Deployment", Namespace: testNs, Name: name}
+	deploy := func(id, name string) openritiv1alpha1.ObservedResource {
+		return openritiv1alpha1.ObservedResource{ID: id, APIVersion: "apps/v1", Kind: "Deployment", Namespace: testNs, Name: name}
 	}
 
 	It("rejects an id used twice", func() {
@@ -751,7 +751,7 @@ var _ = Describe("RenderedRelease observe mode API validation", func() {
 
 		By("no id field at all, as a hand-written manifest would leave it")
 		raw := &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "RenderedRelease",
 			"metadata":   map[string]any{"name": "val-missing-id", "namespace": testNs},
 			"spec": map[string]any{
@@ -789,7 +789,7 @@ var _ = Describe("RenderedRelease observe mode API validation", func() {
 		release := newRelease("val-mode")
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		stored := fetchRelease("val-mode")
-		Expect(stored.Spec.Mode).To(Equal(openchoreov1alpha1.RenderedReleaseModeManage))
+		Expect(stored.Spec.Mode).To(Equal(openritiv1alpha1.RenderedReleaseModeManage))
 
 		bad := newRelease("val-bad-mode")
 		bad.Spec.Mode = "Adopt"

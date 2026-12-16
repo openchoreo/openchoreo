@@ -7,7 +7,7 @@
 # kubeProxyReplacement and envoyConfig.enabled. The gateway is expected outside
 # the mesh, so each request is split once. Callers that reach internal
 # visibility through the internal gateway need http-progressive instead.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: cilium-http

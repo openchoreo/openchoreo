@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -20,7 +20,7 @@ import (
 	"github.com/google/cel-go/interpreter"
 	"github.com/google/cel-go/parser"
 
-	"github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 // maxListsRangeSize bounds lists.range so a single call cannot materialize more than
@@ -37,9 +37,9 @@ import (
 // the residual routes are the cumulative reconcile budget and the opt-in render timeout.
 const maxListsRangeSize int64 = 10_000
 
-// BaseCELExtensions returns the CEL extensions used across OpenChoreo.
+// BaseCELExtensions returns the CEL extensions used across OpenRiti.
 // This includes optional types, common utility extensions for strings, encoding,
-// math, lists, sets, two-variable comprehensions, and OpenChoreo custom functions.
+// math, lists, sets, two-variable comprehensions, and OpenRiti custom functions.
 func BaseCELExtensions() []cel.EnvOption {
 	opts := []cel.EnvOption{
 		cel.OptionalTypes(),
@@ -108,7 +108,7 @@ func (o *omitCELValue) Value() interface{} {
 // CustomFunctions returns the CEL environment options for custom template functions.
 //
 // These functions provide additional capabilities beyond the standard CEL-go extensions,
-// designed for use in CEL-based templates throughout OpenChoreo. All custom functions use
+// designed for use in CEL-based templates throughout OpenRiti. All custom functions use
 // the "oc_" prefix to avoid potential conflicts with upstream CEL-go.
 //
 // # Available Functions

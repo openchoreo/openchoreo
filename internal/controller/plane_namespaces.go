@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/planenamespace"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/planenamespace"
 )
 
 const (
@@ -125,7 +125,7 @@ func CountPlaneSecretReferences(ctx context.Context, c client.Reader, namespace,
 	if namespace != "" {
 		opts = append(opts, client.InNamespace(namespace))
 	}
-	var list openchoreov1alpha1.SecretReferenceList
+	var list openritiv1alpha1.SecretReferenceList
 	if err := c.List(ctx, &list, opts...); err != nil {
 		return 0, fmt.Errorf("failed to list secret references: %w", err)
 	}
@@ -139,8 +139,8 @@ func CountPlaneSecretReferences(ctx context.Context, c client.Reader, namespace,
 	return count, nil
 }
 
-func secretReferenceTargets(sr *openchoreov1alpha1.SecretReference, planeKind, planeName string) bool {
-	if sr.Labels[labels.LabelKeyManagedBy] == labels.LabelValueOpenChoreoAPI {
+func secretReferenceTargets(sr *openritiv1alpha1.SecretReference, planeKind, planeName string) bool {
+	if sr.Labels[labels.LabelKeyManagedBy] == labels.LabelValueOpenRitiAPI {
 		target := sr.Spec.TargetPlane
 		return target != nil && target.Kind == planeKind && target.Name == planeName
 	}

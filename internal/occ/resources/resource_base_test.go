@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resources
@@ -23,7 +23,7 @@ func TestNewResourceBase_WithNamespace(t *testing.T) {
 
 func TestNewResourceBase_WithConfig(t *testing.T) {
 	cfg := CRDConfig{
-		Group:   "openchoreo.dev",
+		Group:   "openriti.dev",
 		Version: V1Alpha1,
 		Kind:    "Workload",
 	}
@@ -33,7 +33,7 @@ func TestNewResourceBase_WithConfig(t *testing.T) {
 
 func TestNewResourceBase_MultipleOptions(t *testing.T) {
 	cfg := CRDConfig{
-		Group:   "openchoreo.dev",
+		Group:   "openriti.dev",
 		Version: V1Alpha1,
 		Kind:    "Component",
 	}

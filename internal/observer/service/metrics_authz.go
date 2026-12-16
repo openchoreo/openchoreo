@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // metricsServiceWithAuthz wraps a MetricsQuerier and adds authorization checks.

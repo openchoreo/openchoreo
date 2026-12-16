@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -15,8 +15,8 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 const (
@@ -101,7 +101,7 @@ var _ = Describe("Build From Source Matrix", Ordered, Label("tier3"), func() {
 		// in-cluster DNS. In single-cluster mode wpCtx() == kubeContext.
 		Expect(framework.InstallGitea(wpCtx(), giteaNamespace)).To(Succeed())
 
-		By("mirroring openchoreo/sample-workloads into Gitea")
+		By("mirroring openriti/sample-workloads into Gitea")
 		Expect(framework.MigrateRepo(wpCtx(), giteaNamespace,
 			sampleWorkloadsRepo, upstreamSampleWorkloads)).To(Succeed())
 
@@ -211,9 +211,9 @@ var _ = Describe("Build From Source Matrix", Ordered, Label("tier3"), func() {
 				Skip(fmt.Sprintf("%s not set; skipping private repository build scenario", privateRepoPATEnv))
 			}
 
-			By("creating the git basic-auth secret via the OpenChoreo Secret API")
+			By("creating the git basic-auth secret via the OpenRiti Secret API")
 			Expect(createGitBasicAuthSecret(cpNs, privateRepoSecretRef, privateRepoGitUser, pat)).To(Succeed(),
-				"failed to create git secret via the OpenChoreo API")
+				"failed to create git secret via the OpenRiti API")
 
 			By("applying the Component bound to the dockerfile-builder workflow")
 			output, err := framework.KubectlApplyLiteral(kubeContext,
@@ -262,7 +262,7 @@ var _ = Describe("Build From Source Matrix", Ordered, Label("tier3"), func() {
 			Eventually(func(g Gomega) {
 				out, err := framework.KubectlGetJsonpath(wpCtx(), refNs,
 					"workflow.argoproj.io", refName,
-					`{.metadata.labels['openchoreo\.dev/e2e-cel-probe']}`,
+					`{.metadata.labels['openriti\.dev/e2e-cel-probe']}`,
 				)
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(out).To(Equal("7m42s"),
@@ -270,7 +270,7 @@ var _ = Describe("Build From Source Matrix", Ordered, Label("tier3"), func() {
 			}, 3*time.Minute, 5*time.Second).Should(Succeed())
 		})
 
-		It("build-logs-api: OpenChoreo API serves live workflow-plane logs and reflects workflow deletion", func() {
+		It("build-logs-api: OpenRiti API serves live workflow-plane logs and reflects workflow deletion", func() {
 			// Reuse the dockerfile-service matrix build. The Describe is Ordered, so
 			// the builder-matrix Context has already built and asserted this run by
 			// the time the solo specs run; its Argo Workflow lingers (ttlAfterCompletion
@@ -278,7 +278,7 @@ var _ = Describe("Build From Source Matrix", Ordered, Label("tier3"), func() {
 			// live-logs lifecycle is safe.
 			runName := componentDockerfile + "-run-01"
 
-			By("obtaining an OpenChoreo API access token")
+			By("obtaining an OpenRiti API access token")
 			token, err := fetchToken()
 			Expect(err).NotTo(HaveOccurred(), "failed to fetch API token")
 			client, err := newAPIClient(token)
@@ -339,7 +339,7 @@ var _ = Describe("Build From Source Matrix", Ordered, Label("tier3"), func() {
 
 			By("waiting for controller-manager webhook to be ready")
 			Eventually(func() error {
-				out, err := framework.KubectlGetJsonpath(kubeContext, "openchoreo-control-plane",
+				out, err := framework.KubectlGetJsonpath(kubeContext, "openriti-control-plane",
 					"endpoints", "controller-manager-webhook-service",
 					`{.subsets[0].addresses[0].ip}`)
 				if err != nil || strings.TrimSpace(out) == "" {
@@ -420,7 +420,7 @@ func triggerDeployableBuildSpec(spec buildSpec) {
 	// Wait for the webhook endpoint to be ready before applying any resources.
 	By("waiting for controller-manager webhook to be ready")
 	Eventually(func() error {
-		out, err := framework.KubectlGetJsonpath(kubeContext, "openchoreo-control-plane",
+		out, err := framework.KubectlGetJsonpath(kubeContext, "openriti-control-plane",
 			"endpoints", "controller-manager-webhook-service",
 			`{.subsets[0].addresses[0].ip}`)
 		if err != nil || strings.TrimSpace(out) == "" {
@@ -484,7 +484,7 @@ func assertDeployableBuildSpec(spec buildSpec) {
 	By("workload pod is Running")
 	Eventually(func(g Gomega) {
 		framework.AssertPodsRunning(g, dpCtx(), dpNs,
-			"openchoreo.dev/component="+spec.component)
+			"openriti.dev/component="+spec.component)
 	}, 3*time.Minute, 5*time.Second).Should(Succeed())
 
 	if !spec.assertReach {

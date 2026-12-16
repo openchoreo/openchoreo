@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -13,8 +13,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
@@ -33,27 +33,27 @@ const (
 // binding. Bindings with an unset pin index to an empty key (filtered out
 // in the mapper).
 func indexResourceReleaseRef(obj client.Object) []string {
-	binding := obj.(*openchoreov1alpha1.ResourceReleaseBinding)
+	binding := obj.(*openritiv1alpha1.ResourceReleaseBinding)
 	return []string{binding.Spec.ResourceRelease}
 }
 
 // indexEnvironmentRef extracts the spec.environment key from a binding.
 func indexEnvironmentRef(obj client.Object) []string {
-	binding := obj.(*openchoreov1alpha1.ResourceReleaseBinding)
+	binding := obj.(*openritiv1alpha1.ResourceReleaseBinding)
 	return []string{binding.Spec.Environment}
 }
 
 // setupResourceReleaseRefIndex registers the field index used by the
 // ResourceRelease watch mapper.
 func (r *Reconciler) setupResourceReleaseRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ResourceReleaseBinding{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ResourceReleaseBinding{},
 		resourceReleaseRefIndex, indexResourceReleaseRef)
 }
 
 // setupEnvironmentRefIndex registers the field index used by the
 // Environment and (Cluster)DataPlane watch mappers.
 func (r *Reconciler) setupEnvironmentRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ResourceReleaseBinding{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ResourceReleaseBinding{},
 		environmentRefIndex, indexEnvironmentRef)
 }
 
@@ -66,12 +66,12 @@ func (r *Reconciler) setupEnvironmentRefIndex(ctx context.Context, mgr ctrl.Mana
 //   - Delete surfaces ResourceReleaseNotFound on the binding immediately
 //     instead of waiting for the next cache resync.
 func (r *Reconciler) listResourceReleaseBindingsForResourceRelease(ctx context.Context, obj client.Object) []reconcile.Request {
-	release := obj.(*openchoreov1alpha1.ResourceRelease)
+	release := obj.(*openritiv1alpha1.ResourceRelease)
 	if release.Name == "" {
 		return nil
 	}
 
-	var bindings openchoreov1alpha1.ResourceReleaseBindingList
+	var bindings openritiv1alpha1.ResourceReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(release.Namespace),
 		client.MatchingFields{resourceReleaseRefIndex: release.Name},
@@ -97,11 +97,11 @@ func (r *Reconciler) listResourceReleaseBindingsForResourceRelease(ctx context.C
 // requests for the ResourceReleaseBindings of the ProjectReleaseBinding's
 // project and environment, which take their namespace from it.
 func (r *Reconciler) listResourceReleaseBindingsForProjectReleaseBinding(ctx context.Context, obj client.Object) []reconcile.Request {
-	prb, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding)
+	prb, ok := obj.(*openritiv1alpha1.ProjectReleaseBinding)
 	if !ok {
 		return nil
 	}
-	var bindings openchoreov1alpha1.ResourceReleaseBindingList
+	var bindings openritiv1alpha1.ResourceReleaseBindingList
 	if err := r.List(ctx, &bindings, client.InNamespace(prb.Namespace)); err != nil {
 		ctrl.LoggerFrom(ctx).Error(err, "Failed to list ResourceReleaseBindings for ProjectReleaseBinding",
 			"projectReleaseBinding", prb.Name, "namespace", prb.Namespace)
@@ -122,11 +122,11 @@ func (r *Reconciler) listResourceReleaseBindingsForProjectReleaseBinding(ctx con
 // listResourceReleaseBindingsForResource returns reconcile requests for the
 // ResourceReleaseBindings of a Resource, found through the shared owner index.
 func (r *Reconciler) listResourceReleaseBindingsForResource(ctx context.Context, obj client.Object) []reconcile.Request {
-	resource, ok := obj.(*openchoreov1alpha1.Resource)
+	resource, ok := obj.(*openritiv1alpha1.Resource)
 	if !ok {
 		return nil
 	}
-	var bindings openchoreov1alpha1.ResourceReleaseBindingList
+	var bindings openritiv1alpha1.ResourceReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(resource.Namespace),
 		client.MatchingFields{controller.IndexKeyResourceReleaseBindingOwnerResourceName: resource.Name},
@@ -159,9 +159,9 @@ func createOrDeletePredicate() predicate.Predicate {
 // EnvironmentNotFound. Spec updates re-render the bindings too, since the
 // Environment's gateway settings feed the render context.
 func (r *Reconciler) listResourceReleaseBindingsForEnvironment(ctx context.Context, obj client.Object) []reconcile.Request {
-	environment := obj.(*openchoreov1alpha1.Environment)
+	environment := obj.(*openritiv1alpha1.Environment)
 
-	var bindings openchoreov1alpha1.ResourceReleaseBindingList
+	var bindings openritiv1alpha1.ResourceReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(environment.Namespace),
 		client.MatchingFields{environmentRefIndex: environment.Name},
@@ -193,9 +193,9 @@ func (r *Reconciler) listResourceReleaseBindingsForEnvironment(ctx context.Conte
 // resolves to the other kind; the extra reconcile is idempotent (it re-renders
 // the same RenderedRelease).
 func (r *Reconciler) resourceReleaseBindingsForDataPlaneRef(
-	ctx context.Context, namespace string, kind openchoreov1alpha1.DataPlaneRefKind, name string,
+	ctx context.Context, namespace string, kind openritiv1alpha1.DataPlaneRefKind, name string,
 ) []reconcile.Request {
-	var envs openchoreov1alpha1.EnvironmentList
+	var envs openritiv1alpha1.EnvironmentList
 	var listOpts []client.ListOption
 	if namespace != "" {
 		listOpts = append(listOpts, client.InNamespace(namespace))
@@ -226,14 +226,14 @@ func (r *Reconciler) resourceReleaseBindingsForDataPlaneRef(
 // Environment references this namespace-scoped DataPlane (or falls back to it
 // as "default"; see resourceReleaseBindingsForDataPlaneRef).
 func (r *Reconciler) listResourceReleaseBindingsForDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	dp := obj.(*openchoreov1alpha1.DataPlane)
-	return r.resourceReleaseBindingsForDataPlaneRef(ctx, dp.Namespace, openchoreov1alpha1.DataPlaneRefKindDataPlane, dp.Name)
+	dp := obj.(*openritiv1alpha1.DataPlane)
+	return r.resourceReleaseBindingsForDataPlaneRef(ctx, dp.Namespace, openritiv1alpha1.DataPlaneRefKindDataPlane, dp.Name)
 }
 
 // listResourceReleaseBindingsForClusterDataPlane re-enqueues the bindings, cluster-wide,
 // whose target Environment references this ClusterDataPlane (or falls back to
 // it as "default"; see resourceReleaseBindingsForDataPlaneRef).
 func (r *Reconciler) listResourceReleaseBindingsForClusterDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	cdp := obj.(*openchoreov1alpha1.ClusterDataPlane)
-	return r.resourceReleaseBindingsForDataPlaneRef(ctx, "", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, cdp.Name)
+	cdp := obj.(*openritiv1alpha1.ClusterDataPlane)
+	return r.resourceReleaseBindingsForDataPlaneRef(ctx, "", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, cdp.Name)
 }

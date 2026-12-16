@@ -1,7 +1,7 @@
-# OpenChoreo Maintainers
-This file lists the official maintainers of the OpenChoreo project. Maintainers are responsible for the ongoing health of the project, including technical direction, code review, release management, and governance.
+# OpenRiti Maintainers
+This file lists the official maintainers of the OpenRiti project. Maintainers are responsible for the ongoing health of the project, including technical direction, code review, release management, and governance.
 
-All project decisions follow the OpenChoreo Governance Policy and are driven by consensus among maintainers.
+All project decisions follow the OpenRiti Governance Policy and are driven by consensus among maintainers.
 
 ## Core Maintainers
 Core Maintainers have merge authority across the entire repository and are responsible for stewardship of the project’s long-term roadmap and architectural consistency. Core Maintainers are expected to remain active, participate in design discussions, and provide timely reviews.
@@ -14,7 +14,7 @@ In addition to these responsibilities, the Core Maintainers serve on the project
 - Miraj Abeysekara ([@Mirage20](https://github.com/Mirage20))
 
 ## Module / Plane Maintainers
-These Maintainers are responsible for specific functional areas of the OpenChoreo codebase. They have merge privileges within their respective domains and participate in cross-project decisions that affect their areas.
+These Maintainers are responsible for specific functional areas of the OpenRiti codebase. They have merge privileges within their respective domains and participate in cross-project decisions that affect their areas.
 - Akila Induranga ([@akila-i](https://github.com/akila-i))
 - Binoy Peries ([@binoyPeries](https://github.com/binoyPeries))
 - Chalindu Kodikara ([@chalindukodikara](https://github.com/chalindukodikara))
@@ -35,7 +35,7 @@ These Maintainers are responsible for specific functional areas of the OpenChore
 - Yashod Perera ([@yashodgayashan](https://github.com/yashodgayashan))
 
 ## Bootstrap Contributors
-The following individuals formed the early team that bootstrapped OpenChoreo and contributed to its foundation up to the 0.3 release. Some of these contributors continue to serve as maintainers today, while others have moved on to new areas.
+The following individuals formed the early team that bootstrapped OpenRiti and contributed to its foundation up to the 0.3 release. Some of these contributors continue to serve as maintainers today, while others have moved on to new areas.
 
 We gratefully acknowledge their role in establishing the project’s core architecture and vision.
 - Sameera Jayasoma ([@sameerajayasoma](https://github.com/sameerajayasoma))

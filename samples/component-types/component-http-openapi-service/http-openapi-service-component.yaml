@@ -8,13 +8,13 @@
 # - Routes require a parseable OpenAPI schema; an endpoint without one renders no HTTPRoute rules
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: http-openapi-service
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
-    openchoreo.dev/description: "An HTTP service whose Gateway API HTTPRoute is generated from the endpoint's OpenAPI schema"
+    openriti.dev/legacy-endpoints: "true"
+    openriti.dev/description: "An HTTP service whose Gateway API HTTPRoute is generated from the endpoint's OpenAPI schema"
 spec:
   workloadType: deployment
 
@@ -92,13 +92,13 @@ spec:
         metadata:
           name: ${oc_generate_name(metadata.componentName, endpoint.key)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
           # The gateway exposes a unique per-endpoint prefix (/<component>-<endpoint>) and
           # the rules below render one match per API operation, so the first match is a
           # specific operation rather than the base. Declare the invoke base path here so
           # the ReleaseBinding controller can build the endpoint invoke URL.
           annotations:
-            openchoreo.dev/endpoint-base-path: /${metadata.componentName}-${endpoint.key}
+            openriti.dev/endpoint-base-path: /${metadata.componentName}-${endpoint.key}
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -137,7 +137,7 @@ spec:
         metadata:
           name: '${oc_generate_name(metadata.componentName, endpoint.key, "rewrite")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           # Target the HTTPRoute rendered above for this endpoint.
           targetRefs:
@@ -154,7 +154,7 @@ spec:
               substitution: '${endpoint.value.?basePath.orValue("") + "\\1"}'
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-reading-list
@@ -168,7 +168,7 @@ spec:
     name: deployment/http-openapi-service
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-reading-list-workload
@@ -247,10 +247,10 @@ spec:
                     description: successful operation
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/reading-list:latest"
+    image: "cr.openriti.dev/openchoreo/samples/reading-list:latest"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-reading-list-development

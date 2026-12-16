@@ -1,10 +1,10 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterProjectType
 metadata:
   name: default
   annotations:
-    openchoreo.dev/display-name: Default Project Type
-    openchoreo.dev/description: >-
+    openriti.dev/display-name: Default Project Type
+    openriti.dev/description: >-
       Minimal project type that provisions only the cell namespace per
       environment. Per-environment labels and annotations can be added
       to the namespace via ProjectReleaseBinding.spec.environmentConfigs
@@ -12,7 +12,7 @@ metadata:
       template when no additional shared infrastructure (NetworkPolicies,
       ResourceQuotas, baseline RBAC) is needed.
   labels:
-    openchoreo.dev/name: default
+    openriti.dev/name: default
 spec:
   environmentConfigs:
     openAPIV3Schema:

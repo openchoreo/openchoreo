@@ -1,7 +1,7 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: openchoreo-cp
+  name: openriti-cp
 image: rancher/k3s:v1.37.2-k3s1
 servers: 1
 agents: 0
@@ -9,11 +9,11 @@ kubeAPI:
   hostPort: "6550"
 # Control Plane uses port range 8xxx
 ports:
-  # HTTP traffic to OpenChoreo UI, API (Kgateway LoadBalancer)
+  # HTTP traffic to OpenRiti UI, API (Kgateway LoadBalancer)
   - port: 8080:8080
     nodeFilters:
       - loadbalancer
-  # HTTPS traffic to OpenChoreo UI, API, and Cluster Gateway (Kgateway LoadBalancer)
+  # HTTPS traffic to OpenRiti UI, API, and Cluster Gateway (Kgateway LoadBalancer)
   - port: 8443:8443
     nodeFilters:
       - loadbalancer

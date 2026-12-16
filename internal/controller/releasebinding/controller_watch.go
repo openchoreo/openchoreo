@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	pipelinecontext "github.com/openriti-platform/openriti/internal/pipeline/component/context"
 )
 
 const (
@@ -56,7 +56,7 @@ func makeResourceDependencyTargetKey(namespace, project, resourceName, environme
 // indexResourceDependencyTargets is the field-indexer function for resourceDependencyTargetsIndex.
 // Exported helper kept package-private so unit tests can register the same indexer the
 // production setup uses on the manager's cache.
-func indexResourceDependencyTargets(rb *openchoreov1alpha1.ReleaseBinding) []string {
+func indexResourceDependencyTargets(rb *openritiv1alpha1.ReleaseBinding) []string {
 	if len(rb.Status.ResourceDependencyTargets) == 0 {
 		return nil
 	}
@@ -76,16 +76,16 @@ func indexResourceDependencyTargets(rb *openchoreov1alpha1.ReleaseBinding) []str
 // This index reads from status.secretReferenceNames which is populated during reconciliation,
 // making it a pure function of the indexed object with no external API calls.
 func (r *Reconciler) setupSecretReferencesIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		secretReferencesIndex, func(obj client.Object) []string {
-			releaseBinding := obj.(*openchoreov1alpha1.ReleaseBinding)
+			releaseBinding := obj.(*openritiv1alpha1.ReleaseBinding)
 			return releaseBinding.Status.SecretReferenceNames
 		})
 }
 
 // indexEnvironment is the field-indexer function for environmentIndex.
 func indexEnvironment(obj client.Object) []string {
-	rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+	rb := obj.(*openritiv1alpha1.ReleaseBinding)
 	if rb.Spec.Environment == "" {
 		return nil
 	}
@@ -94,7 +94,7 @@ func indexEnvironment(obj client.Object) []string {
 
 // setupEnvironmentIndex registers the field index used by the Environment watch.
 func (r *Reconciler) setupEnvironmentIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		environmentIndex, indexEnvironment)
 }
 
@@ -103,12 +103,12 @@ func (r *Reconciler) setupEnvironmentIndex(ctx context.Context, mgr ctrl.Manager
 // EnvironmentNotFound. Spec updates re-render them too, since the Environment's
 // gateway settings feed the render context.
 func (r *Reconciler) findReleaseBindingsForEnvironment(ctx context.Context, obj client.Object) []reconcile.Request {
-	env, ok := obj.(*openchoreov1alpha1.Environment)
+	env, ok := obj.(*openritiv1alpha1.Environment)
 	if !ok {
 		return nil
 	}
 
-	var bindings openchoreov1alpha1.ReleaseBindingList
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(env.Namespace),
 		client.MatchingFields{environmentIndex: env.Name},
@@ -130,9 +130,9 @@ func (r *Reconciler) findReleaseBindingsForEnvironment(ctx context.Context, obj 
 // setupConnectionTargetsIndex registers a field index that extracts unique
 // namespace/project/component/environment keys from each ReleaseBinding's status.connectionTargets.
 func (r *Reconciler) setupConnectionTargetsIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		connectionTargetsIndex, func(obj client.Object) []string {
-			rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+			rb := obj.(*openritiv1alpha1.ReleaseBinding)
 			if len(rb.Status.ConnectionTargets) == 0 {
 				return nil
 			}
@@ -159,11 +159,11 @@ func endpointStatusChangedPredicate() predicate.Predicate {
 			return true
 		},
 		UpdateFunc: func(e event.UpdateEvent) bool {
-			oldRB, ok := e.ObjectOld.(*openchoreov1alpha1.ReleaseBinding)
+			oldRB, ok := e.ObjectOld.(*openritiv1alpha1.ReleaseBinding)
 			if !ok {
 				return false
 			}
-			newRB, ok := e.ObjectNew.(*openchoreov1alpha1.ReleaseBinding)
+			newRB, ok := e.ObjectNew.(*openritiv1alpha1.ReleaseBinding)
 			if !ok {
 				return false
 			}
@@ -184,14 +184,14 @@ func endpointStatusChangedPredicate() predicate.Predicate {
 // findConsumerReleaseBindings returns reconcile requests for all ReleaseBindings
 // that depend on the changed ReleaseBinding (i.e., have it as a connection target).
 func (r *Reconciler) findConsumerReleaseBindings(ctx context.Context, obj client.Object) []reconcile.Request {
-	rb, ok := obj.(*openchoreov1alpha1.ReleaseBinding)
+	rb, ok := obj.(*openritiv1alpha1.ReleaseBinding)
 	if !ok {
 		return nil
 	}
 
 	targetKey := makeConnectionTargetKey(rb.Namespace, rb.Spec.Owner.ProjectName, rb.Spec.Owner.ComponentName, rb.Spec.Environment)
 
-	var consumers openchoreov1alpha1.ReleaseBindingList
+	var consumers openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &consumers,
 		client.MatchingFields{connectionTargetsIndex: targetKey}); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list consumer ReleaseBindings", "releaseBinding", rb.Name)
@@ -214,9 +214,9 @@ func (r *Reconciler) findConsumerReleaseBindings(ctx context.Context, obj client
 // namespace/project/resourceName/environment keys from each ReleaseBinding's
 // status.resourceDependencyTargets.
 func (r *Reconciler) setupResourceDependencyTargetsIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		resourceDependencyTargetsIndex, func(obj client.Object) []string {
-			return indexResourceDependencyTargets(obj.(*openchoreov1alpha1.ReleaseBinding))
+			return indexResourceDependencyTargets(obj.(*openritiv1alpha1.ReleaseBinding))
 		})
 }
 
@@ -232,11 +232,11 @@ func resourceReleaseBindingOutputsChangedPredicate() predicate.Predicate {
 			return true
 		},
 		UpdateFunc: func(e event.UpdateEvent) bool {
-			oldRRB, ok := e.ObjectOld.(*openchoreov1alpha1.ResourceReleaseBinding)
+			oldRRB, ok := e.ObjectOld.(*openritiv1alpha1.ResourceReleaseBinding)
 			if !ok {
 				return false
 			}
-			newRRB, ok := e.ObjectNew.(*openchoreov1alpha1.ResourceReleaseBinding)
+			newRRB, ok := e.ObjectNew.(*openritiv1alpha1.ResourceReleaseBinding)
 			if !ok {
 				return false
 			}
@@ -262,7 +262,7 @@ func resourceReleaseBindingOutputsChangedPredicate() predicate.Predicate {
 // True ↔ absent transition still counts as a flip. The ObservedGeneration check matches the
 // consumer-side gate in isResourceReleaseBindingReady — a provider that updates Ready in
 // place to track a new generation must re-enqueue consumers even if Status stays True.
-func readyConditionChanged(oldRRB, newRRB *openchoreov1alpha1.ResourceReleaseBinding) bool {
+func readyConditionChanged(oldRRB, newRRB *openritiv1alpha1.ResourceReleaseBinding) bool {
 	const readyType = "Ready"
 	var oldStatus, newStatus string
 	var oldObserved, newObserved int64
@@ -288,7 +288,7 @@ func readyConditionChanged(oldRRB, newRRB *openchoreov1alpha1.ResourceReleaseBin
 // dependencies.resources[]. Used by Watches(&ResourceReleaseBinding{}, ...) to propagate
 // provider output changes to consumers.
 func (r *Reconciler) findConsumerReleaseBindingsForResourceReleaseBinding(ctx context.Context, obj client.Object) []reconcile.Request {
-	rrb, ok := obj.(*openchoreov1alpha1.ResourceReleaseBinding)
+	rrb, ok := obj.(*openritiv1alpha1.ResourceReleaseBinding)
 	if !ok {
 		return nil
 	}
@@ -306,7 +306,7 @@ func (r *Reconciler) findConsumerReleaseBindingsForResourceReleaseBinding(ctx co
 		rrb.Spec.Environment,
 	)
 
-	var consumers openchoreov1alpha1.ReleaseBindingList
+	var consumers openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &consumers,
 		client.MatchingFields{resourceDependencyTargetsIndex: targetKey}); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list consumer ReleaseBindings for ResourceReleaseBinding",
@@ -329,14 +329,14 @@ func (r *Reconciler) findConsumerReleaseBindingsForResourceReleaseBinding(ctx co
 // listReleaseBindingsForSecretReference returns reconcile requests for all ReleaseBindings
 // that use the changed SecretReference (via status.secretReferenceNames index).
 func (r *Reconciler) listReleaseBindingsForSecretReference(ctx context.Context, obj client.Object) []reconcile.Request {
-	secretRef := obj.(*openchoreov1alpha1.SecretReference)
+	secretRef := obj.(*openritiv1alpha1.SecretReference)
 	logger := log.FromContext(ctx)
 
 	logger.Info("SecretReference changed, finding affected ReleaseBindings",
 		"secretReference", secretRef.Name,
 		"namespace", secretRef.Namespace)
 
-	var releaseBindings openchoreov1alpha1.ReleaseBindingList
+	var releaseBindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &releaseBindings,
 		client.InNamespace(secretRef.Namespace),
 		client.MatchingFields{secretReferencesIndex: secretRef.Name}); err != nil {
@@ -375,9 +375,9 @@ func (r *Reconciler) listReleaseBindingsForSecretReference(ctx context.Context, 
 // Note: Uses the shared index key controller.IndexKeyReleaseBindingOwnerComponentName
 // which is registered by the Component controller.
 func (r *Reconciler) findReleaseBindingsForComponent(ctx context.Context, obj client.Object) []ctrl.Request {
-	component := obj.(*openchoreov1alpha1.Component)
+	component := obj.(*openritiv1alpha1.Component)
 
-	var bindings openchoreov1alpha1.ReleaseBindingList
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(component.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: component.Name}); err != nil {
@@ -405,12 +405,12 @@ func (r *Reconciler) findReleaseBindingsForComponent(ctx context.Context, obj cl
 // without this watch the binding stays stuck until an unrelated event or the periodic
 // resync fires.
 func (r *Reconciler) findReleaseBindingsForComponentRelease(ctx context.Context, obj client.Object) []ctrl.Request {
-	componentRelease := obj.(*openchoreov1alpha1.ComponentRelease)
+	componentRelease := obj.(*openritiv1alpha1.ComponentRelease)
 	if componentRelease.Spec.Owner.ComponentName == "" {
 		return nil
 	}
 
-	var bindings openchoreov1alpha1.ReleaseBindingList
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings,
 		client.InNamespace(componentRelease.Namespace),
 		client.MatchingFields{
@@ -445,12 +445,12 @@ func componentReleaseCreatedPredicate() predicate.Predicate {
 }
 
 // dataPlaneRenderInputsChangedPredicate passes when a (Cluster)DataPlane's spec or its
-// openchoreo.dev/-prefixed annotations change. Render reads inputs from both: the spec
+// openriti.dev/-prefixed annotations change. Render reads inputs from both: the spec
 // (gateway, secretStore) and the annotations (surfaced to CEL as dataplane.annotations).
 // A change to either must re-render the bindings that use this data plane rather than
 // waiting for the periodic resync.
 //
-// Only platform-owned (openchoreo.dev/) annotations trigger a re-render. Render still
+// Only platform-owned (openriti.dev/) annotations trigger a re-render. Render still
 // exposes every annotation to CEL, but matching on the whole map would fan out a wasted
 // re-render to every dependent binding on any third-party churn (GitOps sync stamps,
 // kubectl.kubernetes.io/last-applied-configuration). A non-prefixed annotation that a
@@ -469,21 +469,21 @@ func dataPlaneRenderInputsChangedPredicate() predicate.Predicate {
 			if e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() {
 				return true // spec changed
 			}
-			return openchoreoAnnotationsChanged(e.ObjectOld.GetAnnotations(), e.ObjectNew.GetAnnotations())
+			return openritiAnnotationsChanged(e.ObjectOld.GetAnnotations(), e.ObjectNew.GetAnnotations())
 		},
 	}
 }
 
-// openchoreoAnnotationPrefix scopes the annotation-change trigger to platform-owned keys.
-const openchoreoAnnotationPrefix = "openchoreo.dev/"
+// openritiAnnotationPrefix scopes the annotation-change trigger to platform-owned keys.
+const openritiAnnotationPrefix = "openriti.dev/"
 
-// openchoreoAnnotationsChanged reports whether the openchoreo.dev/-prefixed subset of two
+// openritiAnnotationsChanged reports whether the openriti.dev/-prefixed subset of two
 // annotation maps differs, ignoring annotations set by other tooling.
-func openchoreoAnnotationsChanged(oldAnn, newAnn map[string]string) bool {
+func openritiAnnotationsChanged(oldAnn, newAnn map[string]string) bool {
 	pick := func(m map[string]string) map[string]string {
 		out := make(map[string]string, len(m))
 		for k, v := range m {
-			if strings.HasPrefix(k, openchoreoAnnotationPrefix) {
+			if strings.HasPrefix(k, openritiAnnotationPrefix) {
 				out[k] = v
 			}
 		}
@@ -495,22 +495,22 @@ func openchoreoAnnotationsChanged(oldAnn, newAnn map[string]string) bool {
 // findReleaseBindingsForDataPlane enqueues every ReleaseBinding whose target Environment
 // references the changed namespace-scoped DataPlane.
 func (r *Reconciler) findReleaseBindingsForDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	dp, ok := obj.(*openchoreov1alpha1.DataPlane)
+	dp, ok := obj.(*openritiv1alpha1.DataPlane)
 	if !ok {
 		return nil
 	}
-	return r.releaseBindingsForDataPlaneRef(ctx, dp.Namespace, openchoreov1alpha1.DataPlaneRefKindDataPlane, dp.Name)
+	return r.releaseBindingsForDataPlaneRef(ctx, dp.Namespace, openritiv1alpha1.DataPlaneRefKindDataPlane, dp.Name)
 }
 
 // findReleaseBindingsForClusterDataPlane enqueues every ReleaseBinding whose target
 // Environment references the changed cluster-scoped ClusterDataPlane. ClusterDataPlanes can be
 // referenced from any namespace, so the scan is cluster-wide.
 func (r *Reconciler) findReleaseBindingsForClusterDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	cdp, ok := obj.(*openchoreov1alpha1.ClusterDataPlane)
+	cdp, ok := obj.(*openritiv1alpha1.ClusterDataPlane)
 	if !ok {
 		return nil
 	}
-	return r.releaseBindingsForDataPlaneRef(ctx, "", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, cdp.Name)
+	return r.releaseBindingsForDataPlaneRef(ctx, "", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, cdp.Name)
 }
 
 // releaseBindingsForDataPlaneRef returns reconcile requests for the ReleaseBindings whose target
@@ -520,11 +520,11 @@ func (r *Reconciler) findReleaseBindingsForClusterDataPlane(ctx context.Context,
 // match any data plane named "default". This can enqueue a binding whose Environment
 // actually resolves to the other kind; the extra reconcile is idempotent.
 func (r *Reconciler) releaseBindingsForDataPlaneRef(
-	ctx context.Context, namespace string, kind openchoreov1alpha1.DataPlaneRefKind, name string,
+	ctx context.Context, namespace string, kind openritiv1alpha1.DataPlaneRefKind, name string,
 ) []reconcile.Request {
 	logger := log.FromContext(ctx)
 
-	var envs openchoreov1alpha1.EnvironmentList
+	var envs openritiv1alpha1.EnvironmentList
 	var listOpts []client.ListOption
 	if namespace != "" {
 		listOpts = append(listOpts, client.InNamespace(namespace))
@@ -557,7 +557,7 @@ func (r *Reconciler) releaseBindingsForDataPlaneRef(
 
 	var requests []reconcile.Request
 	for ns, envNames := range envsByNamespace {
-		var bindings openchoreov1alpha1.ReleaseBindingList
+		var bindings openritiv1alpha1.ReleaseBindingList
 		if err := r.List(ctx, &bindings, client.InNamespace(ns)); err != nil {
 			logger.Error(err, "Failed to list ReleaseBindings for data plane change", "namespace", ns, "dataPlane", name)
 			continue
@@ -577,7 +577,7 @@ func (r *Reconciler) releaseBindingsForDataPlaneRef(
 
 // collectSecretReferenceNames extracts SecretReference names from a merged workload.
 // This is used to populate status.secretReferenceNames for the field index.
-func collectSecretReferenceNames(workload *openchoreov1alpha1.Workload, releaseBinding *openchoreov1alpha1.ReleaseBinding) []string {
+func collectSecretReferenceNames(workload *openritiv1alpha1.Workload, releaseBinding *openritiv1alpha1.ReleaseBinding) []string {
 	if workload == nil {
 		return nil
 	}
@@ -614,11 +614,11 @@ func collectSecretReferenceNames(workload *openchoreov1alpha1.Workload, releaseB
 // take their namespace from it, and a binding switched to Manage may still have
 // an Observe-mode release that must stop when the namespace is revoked.
 func (r *Reconciler) findReleaseBindingsForProjectReleaseBinding(ctx context.Context, obj client.Object) []reconcile.Request {
-	prb, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding)
+	prb, ok := obj.(*openritiv1alpha1.ProjectReleaseBinding)
 	if !ok {
 		return nil
 	}
-	bindings := &openchoreov1alpha1.ReleaseBindingList{}
+	bindings := &openritiv1alpha1.ReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(prb.Namespace)); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list ReleaseBindings for ProjectReleaseBinding",
 			"projectReleaseBinding", prb.Name)
@@ -642,7 +642,7 @@ func (r *Reconciler) findReleaseBindingsForProjectReleaseBinding(ctx context.Con
 // channel appearing or going away, or a channel's mark changing.
 func notificationChannelDefaultChangedPredicate() predicate.Predicate {
 	isMarked := func(obj client.Object) bool {
-		ch, ok := obj.(*openchoreov1alpha1.ObservabilityAlertsNotificationChannel)
+		ch, ok := obj.(*openritiv1alpha1.ObservabilityAlertsNotificationChannel)
 		return ok && ch.Spec.IsEnvDefault
 	}
 	return predicate.Funcs{
@@ -668,11 +668,11 @@ func notificationChannelDefaultChangedPredicate() predicate.Predicate {
 // findReleaseBindingsForNotificationChannel enqueues the ReleaseBindings of the channel's
 // environment, so they re-render with the environment's current default channel.
 func (r *Reconciler) findReleaseBindingsForNotificationChannel(ctx context.Context, obj client.Object) []reconcile.Request {
-	ch, ok := obj.(*openchoreov1alpha1.ObservabilityAlertsNotificationChannel)
+	ch, ok := obj.(*openritiv1alpha1.ObservabilityAlertsNotificationChannel)
 	if !ok {
 		return nil
 	}
-	var bindings openchoreov1alpha1.ReleaseBindingList
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings, client.InNamespace(ch.Namespace)); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list ReleaseBindings for notification channel change",
 			"namespace", ch.Namespace, "channel", ch.Name)

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -115,7 +115,7 @@ test.describe('lifecycle: full kubectl-equivalent flow through Backstage UI', ()
               '-n',
               NS,
               '-l',
-              `openchoreo.dev/component=${COMPONENT_NAME}`,
+              `openriti.dev/component=${COMPONENT_NAME}`,
               '-o',
               'jsonpath={.items[*].status.conditions[?(@.type=="Ready")].status}',
             ],

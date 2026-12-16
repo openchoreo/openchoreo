@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // These tests use Ginkgo (BDD-style Go testing framework). Refer to
@@ -67,7 +67,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	err = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -83,17 +83,17 @@ var _ = BeforeSuite(func() {
 		Cache: cache.Options{
 			// Only cache types required for field index queries
 			ByObject: map[client.Object]cache.ByObject{
-				&openchoreov1alpha1.ComponentRelease{}: {},
-				&openchoreov1alpha1.ReleaseBinding{}:   {},
-				&openchoreov1alpha1.Workload{}:         {},
-				&openchoreov1alpha1.WorkflowRun{}:      {},
+				&openritiv1alpha1.ComponentRelease{}: {},
+				&openritiv1alpha1.ReleaseBinding{}:   {},
+				&openritiv1alpha1.Workload{}:         {},
+				&openritiv1alpha1.WorkflowRun{}:      {},
 			},
 		},
 		Client: client.Options{
 			Cache: &client.CacheOptions{
 				// Disable cache reads for types not requiring field indices
 				DisableFor: []client.Object{
-					&openchoreov1alpha1.Component{},
+					&openritiv1alpha1.Component{},
 				},
 			},
 		},
@@ -101,9 +101,9 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register field indices used by the component controller for finalization
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ComponentRelease{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ComponentRelease{},
 		"spec.owner.componentName", func(obj client.Object) []string {
-			release := obj.(*openchoreov1alpha1.ComponentRelease)
+			release := obj.(*openritiv1alpha1.ComponentRelease)
 			if release.Spec.Owner.ComponentName == "" {
 				return nil
 			}
@@ -111,9 +111,9 @@ var _ = BeforeSuite(func() {
 		})
 	Expect(err).NotTo(HaveOccurred())
 
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		controller.IndexKeyReleaseBindingOwnerComponentName, func(obj client.Object) []string {
-			binding := obj.(*openchoreov1alpha1.ReleaseBinding)
+			binding := obj.(*openritiv1alpha1.ReleaseBinding)
 			if binding.Spec.Owner.ComponentName == "" {
 				return nil
 			}
@@ -121,9 +121,9 @@ var _ = BeforeSuite(func() {
 		})
 	Expect(err).NotTo(HaveOccurred())
 
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		controller.IndexKeyReleaseBindingOwnerEnv, func(obj client.Object) []string {
-			rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+			rb := obj.(*openritiv1alpha1.ReleaseBinding)
 			if rb.Spec.Owner.ProjectName == "" || rb.Spec.Owner.ComponentName == "" || rb.Spec.Environment == "" {
 				return nil
 			}
@@ -136,9 +136,9 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register field index for Workload by owner (projectName/componentName)
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Workload{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Workload{},
 		workloadOwnerIndex, func(obj client.Object) []string {
-			workload := obj.(*openchoreov1alpha1.Workload)
+			workload := obj.(*openritiv1alpha1.Workload)
 			ownerKey := fmt.Sprintf("%s/%s",
 				workload.Spec.Owner.ProjectName,
 				workload.Spec.Owner.ComponentName)
@@ -146,14 +146,14 @@ var _ = BeforeSuite(func() {
 		})
 	Expect(err).NotTo(HaveOccurred())
 
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseLine{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseLine{},
 		controller.IndexKeyReleaseLineOwner, controller.IndexReleaseLineOwner)
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register field index for Project by deploymentPipelineRef
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Project{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Project{},
 		controller.IndexKeyProjectDeploymentPipelineRef, func(obj client.Object) []string {
-			project := obj.(*openchoreov1alpha1.Project)
+			project := obj.(*openritiv1alpha1.Project)
 			if project.Spec.DeploymentPipelineRef.Name == "" {
 				return nil
 			}
@@ -162,9 +162,9 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register field index for Component by owner project name
-	err = testMgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Component{},
+	err = testMgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Component{},
 		controller.IndexKeyComponentOwnerProjectName, func(obj client.Object) []string {
-			component := obj.(*openchoreov1alpha1.Component)
+			component := obj.(*openritiv1alpha1.Component)
 			if component.Spec.Owner.ProjectName == "" {
 				return nil
 			}

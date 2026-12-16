@@ -1,9 +1,9 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: service-with-configs
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
+    openriti.dev/legacy-endpoints: "true"
 spec:
   workloadType: deployment
 
@@ -114,7 +114,7 @@ spec:
         metadata:
           name: ${oc_generate_name(metadata.componentName, endpoint)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -146,7 +146,7 @@ spec:
         metadata:
           name: '${oc_generate_name(metadata.componentName, endpoint, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint, "openchoreo.dev/endpoint-visibility": "internal"})}'
+          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -241,7 +241,7 @@ spec:
                 property: |
                   ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: SecretReference
 metadata:
   name: database-secret
@@ -256,7 +256,7 @@ spec:
         key: password
         property: value
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: SecretReference
 metadata:
   name: github-pat-secret
@@ -271,7 +271,7 @@ spec:
         key: github-pat
         property: value
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app
@@ -286,7 +286,7 @@ spec:
   autoDeploy: true
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-workload
@@ -326,7 +326,7 @@ spec:
             key: gitPAT
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-development

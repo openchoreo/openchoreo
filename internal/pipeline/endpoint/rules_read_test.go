@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func typeWith(res v1alpha1.ResourceTemplate) *v1alpha1.EndpointTypeSpec {
@@ -79,7 +79,7 @@ func TestReadsRules_SampleTypes(t *testing.T) {
 		assert.True(t, ReadsRules(loadProgressiveType(t, filepath.Base(f))), f)
 	}
 
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "config", "samples", "openchoreo_v1alpha1_clusterendpointtype.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "config", "samples", "openriti_v1alpha1_clusterendpointtype.yaml"))
 	require.NoError(t, err)
 	var cet v1alpha1.ClusterEndpointType
 	require.NoError(t, yaml.Unmarshal(raw, &cet))

@@ -1,0 +1,349 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: {{ include "openriti-control-plane.name" . }}-validating-webhook-configuration
+  labels:
+    {{- include "openriti-control-plane.componentLabels" (dict "context" . "component" .Values.controllerManager.name) | nindent 4 }}
+  annotations:
+    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ .Values.controllerManager.name }}-webhook-server-cert
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-authzrolebinding
+  failurePolicy: Fail
+  name: vauthzrolebinding-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - authzrolebindings
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-clusterauthzrolebinding
+  failurePolicy: Fail
+  name: vclusterauthzrolebinding-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - clusterauthzrolebindings
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-component
+  failurePolicy: Fail
+  name: vcomponent-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - components
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-componentrelease
+  failurePolicy: Fail
+  name: vcomponentrelease-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - componentreleases
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-clustercomponenttype
+  failurePolicy: Fail
+  name: vclustercomponenttype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - clustercomponenttypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-componenttype
+  failurePolicy: Fail
+  name: vcomponenttype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - componenttypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-releasebinding
+  failurePolicy: Fail
+  name: vreleasebinding-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - releasebindings
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-resourcerelease
+  failurePolicy: Fail
+  name: vresourcerelease-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - resourcereleases
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-endpointtype
+  failurePolicy: Fail
+  name: vendpointtype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - endpointtypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-clusterendpointtype
+  failurePolicy: Fail
+  name: vclusterendpointtype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - clusterendpointtypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-endpointrelease
+  failurePolicy: Fail
+  name: vendpointrelease-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - endpointreleases
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-resourcetype
+  failurePolicy: Fail
+  name: vresourcetype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - resourcetypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-clusterresourcetype
+  failurePolicy: Fail
+  name: vclusterresourcetype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - clusterresourcetypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-trait
+  failurePolicy: Fail
+  name: vtrait-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - traits
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-workflow
+  failurePolicy: Fail
+  name: vworkflow-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - workflows
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-clusterworkflow
+  failurePolicy: Fail
+  name: vclusterworkflow-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - clusterworkflows
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: {{ .Values.controllerManager.name }}-webhook-service
+      namespace: '{{ .Release.Namespace }}'
+      path: /validate-openriti-dev-v1alpha1-workload
+  failurePolicy: Fail
+  name: vworkload-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openriti.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - workloads
+  sideEffects: None

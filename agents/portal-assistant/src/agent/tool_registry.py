@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -71,7 +71,7 @@ def is_mutating(tool: BaseTool) -> bool:
 
     Detection is intentionally heuristic so this works uniformly across MCP
     servers — including third-party MCPs we adopt later that won't carry an
-    OpenChoreo-specific server-side flag. The decision is:
+    OpenRiti-specific server-side flag. The decision is:
 
       1. Explicit WRITE_OVERRIDES, then READ_OVERRIDES, win.
       2. Name prefix or substring matches a write verb → True.

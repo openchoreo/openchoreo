@@ -1,10 +1,10 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterResourceType
 metadata:
   name: postgres
   annotations:
-    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
-    openchoreo.dev/description: >-
+    openriti.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openriti.dev/description: >-
       In-cluster PostgreSQL database backed by a single-replica StatefulSet.
       Storage defaults to ephemeral (emptyDir), for demonstration purposes
       only; set environmentConfigs.persistenceEnabled to back it with a PVC

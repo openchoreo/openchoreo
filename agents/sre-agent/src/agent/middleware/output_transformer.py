@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import json
@@ -275,9 +275,9 @@ def _build_span_tree(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "spanName": span["spanName"],
                 "spanKind": span.get("spanKind"),
                 "serviceName": resource_attrs.get("service.name", "unknown"),
-                "component": resource_attrs.get("openchoreo.dev/component"),
-                "project": resource_attrs.get("openchoreo.dev/project"),
-                "namespace": resource_attrs.get("openchoreo.dev/namespace"),
+                "component": resource_attrs.get("openriti.dev/component"),
+                "project": resource_attrs.get("openriti.dev/project"),
+                "namespace": resource_attrs.get("openriti.dev/namespace"),
                 "durationNs": span.get("durationNs", 0),
                 "startTime": span.get("startTime"),
                 "statusCode": status.get("code"),

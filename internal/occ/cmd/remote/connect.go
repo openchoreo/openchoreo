@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -23,9 +23,9 @@ import (
 	"golang.org/x/term"
 	k8syaml "sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/releaseline"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 // loopbackHost is where the tunnels listen and what the bindings name unless --bind or
@@ -953,14 +953,14 @@ func isAddrChar(s string, i int) bool {
 }
 
 // loadedFile is what one YAML file yielded. problems describes documents that mean to
-// be OpenChoreo Workloads but cannot be used; their siblings in the same file are still
+// be OpenRiti Workloads but cannot be used; their siblings in the same file are still
 // returned.
 type loadedFile struct {
 	workloads []*v1alpha1.Workload
 	problems  []string
 }
 
-// loadWorkloadsFromFile returns every usable OpenChoreo Workload document in a YAML
+// loadWorkloadsFromFile returns every usable OpenRiti Workload document in a YAML
 // file. A document belonging to another API group, or none at all, is not ours and is
 // passed over in silence. When the file yields no usable Workload the error either
 // names the problems found or is errNoWorkloadDoc.

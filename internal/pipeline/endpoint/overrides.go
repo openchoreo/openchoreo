@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"strings"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // findOverride returns the binding's override for the named backend, or nil.
-func findOverride(binding *openchoreov1alpha1.EndpointReleaseBinding, name string) *openchoreov1alpha1.EndpointBackendOverride {
+func findOverride(binding *openritiv1alpha1.EndpointReleaseBinding, name string) *openritiv1alpha1.EndpointBackendOverride {
 	for i := range binding.Spec.BackendOverrides {
 		if binding.Spec.BackendOverrides[i].Name == name {
 			return &binding.Spec.BackendOverrides[i]
@@ -26,7 +26,7 @@ func findOverride(binding *openchoreov1alpha1.EndpointReleaseBinding, name strin
 // name gets 0, so a backend a new release adds takes none of its traffic
 // until it is given a share there. A mirror backend only receives copies,
 // so its weight stays 0 whatever an override says.
-func EffectiveWeight(binding *openchoreov1alpha1.EndpointReleaseBinding, refs []openchoreov1alpha1.EndpointBackendRef, ref openchoreov1alpha1.EndpointBackendRef) int32 {
+func EffectiveWeight(binding *openritiv1alpha1.EndpointReleaseBinding, refs []openritiv1alpha1.EndpointBackendRef, ref openritiv1alpha1.EndpointBackendRef) int32 {
 	if ref.Mirror != nil {
 		return 0
 	}
@@ -44,7 +44,7 @@ func EffectiveWeight(binding *openchoreov1alpha1.EndpointReleaseBinding, refs []
 
 // hasOwnSplit reports whether the binding sets the weight of a backend of
 // the release that takes a share.
-func hasOwnSplit(binding *openchoreov1alpha1.EndpointReleaseBinding, refs []openchoreov1alpha1.EndpointBackendRef) bool {
+func hasOwnSplit(binding *openritiv1alpha1.EndpointReleaseBinding, refs []openritiv1alpha1.EndpointBackendRef) bool {
 	for _, ref := range refs {
 		if o := findOverride(binding, ref.Name); ref.Mirror == nil && o != nil && o.Weight != nil {
 			return true
@@ -56,7 +56,7 @@ func hasOwnSplit(binding *openchoreov1alpha1.EndpointReleaseBinding, refs []open
 // EffectiveMirror returns a backend's mirror share in the binding's
 // environment: the binding's override for it, or the release's. Nil when the
 // backend is not a mirror.
-func EffectiveMirror(binding *openchoreov1alpha1.EndpointReleaseBinding, ref openchoreov1alpha1.EndpointBackendRef) *openchoreov1alpha1.EndpointMirror {
+func EffectiveMirror(binding *openritiv1alpha1.EndpointReleaseBinding, ref openritiv1alpha1.EndpointBackendRef) *openritiv1alpha1.EndpointMirror {
 	if ref.Mirror == nil {
 		return nil
 	}
@@ -69,7 +69,7 @@ func EffectiveMirror(binding *openchoreov1alpha1.EndpointReleaseBinding, ref ope
 // EffectiveMatch returns a backend's match in the binding's environment: the
 // binding's override for it, or the release's. Nil when the backend has no
 // match in the release.
-func EffectiveMatch(binding *openchoreov1alpha1.EndpointReleaseBinding, ref openchoreov1alpha1.EndpointBackendRef) *openchoreov1alpha1.EndpointMatch {
+func EffectiveMatch(binding *openritiv1alpha1.EndpointReleaseBinding, ref openritiv1alpha1.EndpointBackendRef) *openritiv1alpha1.EndpointMatch {
 	if ref.Match == nil {
 		return nil
 	}
@@ -83,7 +83,7 @@ func EffectiveMatch(binding *openchoreov1alpha1.EndpointReleaseBinding, ref open
 // cut over the backends as this environment runs them, so a match override
 // can't render a route the data plane rejects or that two backends share.
 // Returns "" when the binding overrides no match or every match is valid.
-func OverrideMatchProblem(binding *openchoreov1alpha1.EndpointReleaseBinding, release *openchoreov1alpha1.EndpointRelease) string {
+func OverrideMatchProblem(binding *openritiv1alpha1.EndpointReleaseBinding, release *openritiv1alpha1.EndpointRelease) string {
 	overrides := false
 	for _, o := range binding.Spec.BackendOverrides {
 		overrides = overrides || o.Match != nil
@@ -110,8 +110,8 @@ func OverrideMatchProblem(binding *openchoreov1alpha1.EndpointReleaseBinding, re
 // release that retired a backend (a finished canary, a retired blue) must
 // promote to environments whose overrides still name it. They are reported so
 // a typo doesn't go unnoticed.
-func IgnoredOverrides(release *openchoreov1alpha1.EndpointRelease, binding *openchoreov1alpha1.EndpointReleaseBinding) string {
-	known := make(map[string]openchoreov1alpha1.EndpointBackendRef, len(release.Spec.BackendRefs))
+func IgnoredOverrides(release *openritiv1alpha1.EndpointRelease, binding *openritiv1alpha1.EndpointReleaseBinding) string {
+	known := make(map[string]openritiv1alpha1.EndpointBackendRef, len(release.Spec.BackendRefs))
 	for _, ref := range release.Spec.BackendRefs {
 		known[ref.Name] = ref
 	}

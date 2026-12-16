@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -35,7 +35,7 @@ class MCPClient:
         }
         oc_connection: StreamableHttpConnection = {
             "transport": "streamable_http",
-            "url": settings.openchoreo_mcp_url,
+            "url": settings.openriti_mcp_url,
             "httpx_client_factory": _httpx_client_factory,
             "auth": auth,
         }
@@ -43,10 +43,10 @@ class MCPClient:
         self._client = MultiServerMCPClient(
             {
                 "observability": obs_connection,
-                "openchoreo": oc_connection,
+                "openriti": oc_connection,
             }
         )
-        logger.debug("Initialized MCP client with servers: observability, openchoreo")
+        logger.debug("Initialized MCP client with servers: observability, openriti")
 
     async def get_tools(self) -> list[BaseTool]:
         try:

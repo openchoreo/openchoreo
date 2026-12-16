@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package jwt
@@ -15,8 +15,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
-	apilogger "github.com/openchoreo/openchoreo/internal/server/middleware/logger"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/subject"
+	apilogger "github.com/openriti-platform/openriti/internal/server/middleware/logger"
 )
 
 func accessLogAfter(t *testing.T, mw func(http.Handler) http.Handler, token string) map[string]any {

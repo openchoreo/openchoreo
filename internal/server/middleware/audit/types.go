@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -50,10 +50,10 @@ type Resource struct {
 	Metadata  map[string]any
 }
 
-// Hierarchy identifies where in OpenChoreo's resource tree an audited
+// Hierarchy identifies where in OpenRiti's resource tree an audited
 // operation was authorized, so a record is directly comparable to a policy
 // scope. Declared locally rather than importing internal/authz/core, keeping
-// this package a leaf so internal/openchoreo-api can depend on it without a
+// this package a leaf so internal/openriti-api can depend on it without a
 // cycle.
 //
 // Namespace/Project/Component/Resource mirror authz.ResourceHierarchy's
@@ -111,7 +111,7 @@ const SchemaVersion = "1.1"
 const MaxParameterLength = 256
 
 // MaxReturnedItems caps returned.items, matching the largest page an
-// OpenChoreo list read serves.
+// OpenRiti list read serves.
 const MaxReturnedItems = 100
 
 // Returned records what an operation handed back, never the content itself.
@@ -171,7 +171,7 @@ type Event struct {
 	// UserAgent is client-supplied and unverifiable, like SourceIP. It is the
 	// only field that separates a portal session from occ, CI or an agent.
 	UserAgent         string
-	Producer          string         // Emitting service (e.g., "openchoreo-api")
+	Producer          string         // Emitting service (e.g., "openriti-api")
 	RequestParameters map[string]any // Published as request.parameters
 	Returned          *Returned      // Set only on success, see buildEvent
 	Metadata          map[string]any

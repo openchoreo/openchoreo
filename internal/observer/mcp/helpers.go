@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 var granularityPattern = regexp.MustCompile(`^[1-9][0-9]*[hdw]$`)

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from typing import Literal
@@ -19,8 +19,8 @@ class CommonSettings(BaseSettings):
     jwt_jwks_refresh_interval: int = 3600
     jwt_insecure_allow_unverified: bool = False
 
-    openchoreo_api_url: str = (
-        "http://openchoreo-api.openchoreo-control-plane.svc.cluster.local:8080"
+    openriti_api_url: str = (
+        "http://openriti-api.openriti-control-plane.svc.cluster.local:8080"
     )
     authz_timeout_seconds: int = 30
     auth_config_path: str = "auth-config.yaml"
@@ -47,7 +47,7 @@ class CommonSettings(BaseSettings):
 
     @property
     def authz_service_url(self) -> str:
-        return self.openchoreo_api_url.rstrip("/")
+        return self.openriti_api_url.rstrip("/")
 
     @property
     def jwks_verify_ssl(self) -> bool:

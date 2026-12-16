@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -33,7 +33,7 @@ const TRAIT_INSTANCE_NAME = 'observability-alert-rule-1';
 // passes without requiring real infrastructure.
 const NOTIF_CHANNEL_NAME = 'e2e-notif-dev';
 const notifChannelYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   name: ${NOTIF_CHANNEL_NAME}
@@ -64,7 +64,7 @@ function getLatestRelease(): ComponentRelease | null {
     [
       'get', 'componentrelease',
       '-n', NS,
-      '-l', `openchoreo.dev/component=${COMPONENT_NAME}`,
+      '-l', `openriti.dev/component=${COMPONENT_NAME}`,
       '--sort-by=.metadata.creationTimestamp',
       '-o', 'json',
     ],
@@ -200,7 +200,7 @@ test.describe('pe-ops: trait attach / detach via workload-config Component tab',
             [
               'get', 'releasebinding',
               '-n', NS,
-              '-l', `openchoreo.dev/component=${COMPONENT_NAME}`,
+              '-l', `openriti.dev/component=${COMPONENT_NAME}`,
               '-o', 'jsonpath={.items[*].status.conditions[?(@.type=="Ready")].status}',
             ],
             { check: false },

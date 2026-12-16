@@ -7,7 +7,7 @@
 # default data plane runs it, so each request is split once: by the gateway or
 # by the caller's sidecar. Callers that reach internal visibility through the
 # internal gateway need http-progressive instead.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: istio-http

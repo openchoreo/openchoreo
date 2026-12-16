@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/pipeline"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/pipeline"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 // newTestPipelineInfo creates a simple pipeline with "dev" as the single root environment.
@@ -120,7 +120,7 @@ func TestGenerateBindingWithInfo_Update(t *testing.T) {
 	bindingFile := filepath.Join(tmpDir, "my-comp-dev.yaml")
 
 	// Write a binding file on disk with extra fields that must be preserved
-	existingYAML := `apiVersion: openchoreo.dev/v1alpha1
+	existingYAML := `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: my-comp-dev
@@ -268,7 +268,7 @@ func TestSelectComponentRelease_NoMatchingRelease(t *testing.T) {
 	staleRelease := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      "my-comp-20260101-0",
@@ -320,7 +320,7 @@ func TestSelectComponentRelease_CompareSpecsError(t *testing.T) {
 	release := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      "my-comp-20260101-0",
@@ -433,7 +433,7 @@ func TestSelectComponentRelease_ExplicitRelease(t *testing.T) {
 	releaseEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata":   map[string]any{"name": releaseName, "namespace": namespace},
 				"spec": map[string]any{
@@ -771,7 +771,7 @@ func addTraitUsingComponent(t *testing.T, idx *index.Index, namespace, projectNa
 	componentEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      componentName,
@@ -796,7 +796,7 @@ func addTraitUsingComponent(t *testing.T, idx *index.Index, namespace, projectNa
 	ctEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentType",
 				"metadata": map[string]any{
 					"name":      componentTypeName,
@@ -952,7 +952,7 @@ func addReleaseBinding(t *testing.T, idx *index.Index, namespace, name, project,
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ReleaseBinding",
 				"metadata": map[string]any{
 					"name":      name,

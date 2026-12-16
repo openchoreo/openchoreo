@@ -1,21 +1,21 @@
 # Templating
 
-This guide covers the OpenChoreo templating system for dynamic resource generation.
+This guide covers the OpenRiti templating system for dynamic resource generation.
 
 ## Overview
 
-OpenChoreo's templating system enables dynamic configuration through expressions embedded in YAML/JSON structures. Expressions are enclosed in `${}` and evaluated using CEL (Common Expression Language). The templating format, helper functions, and YAML integration are OpenChoreo-specific, while CEL is used only for expression evaluation within `${}`.
+OpenRiti's templating system enables dynamic configuration through expressions embedded in YAML/JSON structures. Expressions are enclosed in `${}` and evaluated using CEL (Common Expression Language). The templating format, helper functions, and YAML integration are OpenRiti-specific, while CEL is used only for expression evaluation within `${}`.
 
 Key components:
-- **Templating Format**: OpenChoreo-specific YAML/JSON structure with embedded expressions
+- **Templating Format**: OpenRiti-specific YAML/JSON structure with embedded expressions
 - **Expression Language**: CEL (Common Expression Language) for evaluating expressions inside `${}`
-- **Helper Functions**: OpenChoreo-provided functions like `oc_omit()`, `oc_merge()`, and `oc_generate_name()`
+- **Helper Functions**: OpenRiti-provided functions like `oc_omit()`, `oc_merge()`, and `oc_generate_name()`
 
 The templating engine is generic and can be used with any context variables. This guide demonstrates the engine capabilities using examples from ComponentTypes and Traits.
 
 ## Where Expressions Can Be Used
 
-OpenChoreo templates support expressions in three locations:
+OpenRiti templates support expressions in three locations:
 
 ### 1. Expression as Entire Value (Standalone)
 
@@ -379,9 +379,9 @@ name: ${oc_generate_name_limit(52, [metadata.componentName, "backup"])}
 
 `maxLength` must be at most 253 and leave room for one character and one hyphen per name part plus the 8-character hash (for example, at least 10 for one part and 14 for three). A value outside that range fails the render. Numbers set in a Component's `parameters` reach CEL as floating-point values, so wrap a parameter-driven limit in `int()`, as in `oc_generate_name_limit(int(parameters.nameLimit), ...)`. For the same inputs, `oc_generate_name_limit(253, ...)` returns the same name as `oc_generate_name(...)`, and `oc_generate_name_limit(63, ...)` the same as `oc_dns_label(...)`.
 
-## OpenChoreo Resource Control Fields
+## OpenRiti Resource Control Fields
 
-OpenChoreo extends the templating system with special fields for dynamic resource generation:
+OpenRiti extends the templating system with special fields for dynamic resource generation:
 
 ### includeWhen - Conditional Resource Inclusion (ComponentType and Trait creates)
 

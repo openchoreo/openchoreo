@@ -1,13 +1,13 @@
 # Getting Started Resources
 
-Default resources for OpenChoreo. Apply these after installing the control plane to set up a working environment with projects, environments, component types, build workflows, and resource types.
+Default resources for OpenRiti. Apply these after installing the control plane to set up a working environment with projects, environments, component types, build workflows, and resource types.
 
 ## Quick Start
 
 Apply all resources with a single command:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/getting-started/all.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/getting-started/all.yaml
 ```
 
 Or if you have cloned the repository:
@@ -26,35 +26,35 @@ Expected output:
 
 ```
 NAME                                   AGE
-project.openchoreo.dev/default         10s
+project.openriti.dev/default         10s
 
 NAME                                       AGE
-environment.openchoreo.dev/development     10s
-environment.openchoreo.dev/production      10s
-environment.openchoreo.dev/staging         10s
+environment.openriti.dev/development     10s
+environment.openriti.dev/production      10s
+environment.openriti.dev/staging         10s
 
 NAME                                           AGE
-deploymentpipeline.openchoreo.dev/default      10s
+deploymentpipeline.openriti.dev/default      10s
 
 NAME                                                    AGE
-clustercomponenttype.openchoreo.dev/scheduled-task      10s
-clustercomponenttype.openchoreo.dev/service             10s
-clustercomponenttype.openchoreo.dev/web-application     10s
-clustercomponenttype.openchoreo.dev/worker              10s
+clustercomponenttype.openriti.dev/scheduled-task      10s
+clustercomponenttype.openriti.dev/service             10s
+clustercomponenttype.openriti.dev/web-application     10s
+clustercomponenttype.openriti.dev/worker              10s
 
 NAME                                          AGE
-clusterresourcetype.openchoreo.dev/nats       10s
-clusterresourcetype.openchoreo.dev/postgres   10s
-clusterresourcetype.openchoreo.dev/valkey     10s
+clusterresourcetype.openriti.dev/nats       10s
+clusterresourcetype.openriti.dev/postgres   10s
+clusterresourcetype.openriti.dev/valkey     10s
 
 NAME                                                       AGE
-clusterworkflow.openchoreo.dev/ballerina-buildpack          10s
-clusterworkflow.openchoreo.dev/docker                       10s
-clusterworkflow.openchoreo.dev/google-cloud-buildpacks      10s
-clusterworkflow.openchoreo.dev/react                        10s
+clusterworkflow.openriti.dev/ballerina-buildpack          10s
+clusterworkflow.openriti.dev/docker                       10s
+clusterworkflow.openriti.dev/google-cloud-buildpacks      10s
+clusterworkflow.openriti.dev/react                        10s
 
 NAME                                                      AGE
-clustertrait.openchoreo.dev/observability-alert-rule      10s
+clustertrait.openriti.dev/observability-alert-rule      10s
 ```
 
 ## What Gets Created

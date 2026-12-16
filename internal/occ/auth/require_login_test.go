@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auth
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 func validToken(t *testing.T) string {
@@ -42,9 +42,9 @@ func oidcSecurityTransport(t *testing.T, securityEnabled bool) http.RoundTripper
 		switch path {
 		case mockAPIProtectedResource:
 			return testutil.JSONResp(http.StatusOK, protectedResourceResponse{
-				AuthorizationServers:      []string{"http://mock-issuer"},
-				OpenChoreoClients:         []clientInfo{{Name: "cli", ClientID: "cli-id", Scopes: []string{"openid"}}},
-				OpenChoreoSecurityEnabled: securityEnabled,
+				AuthorizationServers:    []string{"http://mock-issuer"},
+				OpenRitiClients:         []clientInfo{{Name: "cli", ClientID: "cli-id", Scopes: []string{"openid"}}},
+				OpenRitiSecurityEnabled: securityEnabled,
 			}), nil
 		case mockIssuerOIDCDiscovery:
 			return testutil.JSONResp(http.StatusOK, oidcProviderDiscovery{

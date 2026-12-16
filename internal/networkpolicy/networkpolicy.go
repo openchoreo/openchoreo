@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package networkpolicy
@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strconv"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // Provider selects which network policy API to use when generating component policies.
@@ -25,7 +25,7 @@ const (
 
 	// ProviderAnnotation on a DataPlane or ClusterDataPlane selects the
 	// network policy provider for everything rendered onto it.
-	ProviderAnnotation = "openchoreo.dev/networkpolicyprovider"
+	ProviderAnnotation = "openriti.dev/networkpolicyprovider"
 
 	// KubernetesNamespaceKey is the key for Kubernetes namespace
 	// used in CiliumNetworkPolicy to allow rules based on namespace.
@@ -35,13 +35,13 @@ const (
 // ComponentPolicyParams holds parameters for generating per-component NetworkPolicies
 // with ingress rules based on endpoint visibility.
 type ComponentPolicyParams struct {
-	Namespace     string                                         // data plane namespace name
-	CPNamespace   string                                         // control plane namespace name
-	Environment   string                                         // environment name (e.g., "development")
-	ComponentName string                                         // for naming the policy
-	PodSelectors  map[string]string                              // platform pod selectors
-	Endpoints     map[string]openchoreov1alpha1.WorkloadEndpoint // from workload spec
-	Provider      Provider                                       // network policy provider
+	Namespace     string                                       // data plane namespace name
+	CPNamespace   string                                       // control plane namespace name
+	Environment   string                                       // environment name (e.g., "development")
+	ComponentName string                                       // for naming the policy
+	PodSelectors  map[string]string                            // platform pod selectors
+	Endpoints     map[string]openritiv1alpha1.WorkloadEndpoint // from workload spec
+	Provider      Provider                                     // network policy provider
 }
 
 // EndpointPolicyParams holds parameters for the policy an Endpoint renders for
@@ -50,15 +50,15 @@ type ComponentPolicyParams struct {
 // policies are additive, so the component's policy keeps its implicit project
 // scope and whatever its deprecated workload visibility requests.
 type EndpointPolicyParams struct {
-	Name         string                                  // policy name
-	Namespace    string                                  // data plane namespace name
-	CPNamespace  string                                  // control plane namespace name
-	Environment  string                                  // environment name (e.g., "development")
-	PodSelectors map[string]string                       // the backend's pod selectors
-	Port         int32                                   // the backend's container port
-	Protocol     openchoreov1alpha1.EndpointProtocol     // the backend's protocol
-	Visibility   []openchoreov1alpha1.EndpointVisibility // the Endpoint's visibility
-	Provider     Provider                                // network policy provider
+	Name         string                                // policy name
+	Namespace    string                                // data plane namespace name
+	CPNamespace  string                                // control plane namespace name
+	Environment  string                                // environment name (e.g., "development")
+	PodSelectors map[string]string                     // the backend's pod selectors
+	Port         int32                                 // the backend's container port
+	Protocol     openritiv1alpha1.EndpointProtocol     // the backend's protocol
+	Visibility   []openritiv1alpha1.EndpointVisibility // the Endpoint's visibility
+	Provider     Provider                              // network policy provider
 }
 
 // MakeComponentPolicies returns a policy for a component with ingress rules based on
@@ -74,11 +74,11 @@ func MakeComponentPolicies(params ComponentPolicyParams) []map[string]any {
 	ingressRules := makeIngressRules(params)
 
 	// Generate a policy name, truncated to k8s limits
-	policyName := fmt.Sprintf("openchoreo-%s", params.ComponentName)
+	policyName := fmt.Sprintf("openriti-%s", params.ComponentName)
 	if len(policyName) > dpkubernetes.MaxResourceNameLength {
 		policyName = dpkubernetes.GenerateK8sNameWithLengthLimit(
 			dpkubernetes.MaxResourceNameLength,
-			"openchoreo", params.ComponentName,
+			"openriti", params.ComponentName,
 		)
 	}
 
@@ -118,7 +118,7 @@ func makeIngressRules(params ComponentPolicyParams) []any {
 	type epEntry struct {
 		name       string
 		port       map[string]any
-		visibility []openchoreov1alpha1.EndpointVisibility
+		visibility []openritiv1alpha1.EndpointVisibility
 	}
 	entries := make([]epEntry, 0, len(params.Endpoints))
 	for name, ep := range params.Endpoints {
@@ -147,9 +147,9 @@ func makeIngressRules(params ComponentPolicyParams) []any {
 
 		for _, vis := range e.visibility {
 			switch vis {
-			case openchoreov1alpha1.EndpointVisibilityNamespace:
+			case openritiv1alpha1.EndpointVisibilityNamespace:
 				namespacePorts = append(namespacePorts, e.port)
-			case openchoreov1alpha1.EndpointVisibilityInternal, openchoreov1alpha1.EndpointVisibilityExternal:
+			case openritiv1alpha1.EndpointVisibilityInternal, openritiv1alpha1.EndpointVisibilityExternal:
 				broadAccessPorts = append(broadAccessPorts, e.port)
 			}
 		}
@@ -244,7 +244,7 @@ type ciliumPortEntry struct {
 	port       string
 	proto      string
 	isL7       bool
-	visibility []openchoreov1alpha1.EndpointVisibility
+	visibility []openritiv1alpha1.EndpointVisibility
 }
 
 // makeCiliumComponentPolicies returns a CiliumNetworkPolicy for a component.
@@ -272,9 +272,9 @@ func makeCiliumComponentPolicies(params ComponentPolicyParams) []map[string]any 
 		projectPorts = append(projectPorts, e)
 		for _, vis := range e.visibility {
 			switch vis {
-			case openchoreov1alpha1.EndpointVisibilityNamespace:
+			case openritiv1alpha1.EndpointVisibilityNamespace:
 				namespacePorts = append(namespacePorts, e)
-			case openchoreov1alpha1.EndpointVisibilityInternal, openchoreov1alpha1.EndpointVisibilityExternal:
+			case openritiv1alpha1.EndpointVisibilityInternal, openritiv1alpha1.EndpointVisibilityExternal:
 				broadPorts = append(broadPorts, e)
 			}
 		}
@@ -304,11 +304,11 @@ func makeCiliumComponentPolicies(params ComponentPolicyParams) []map[string]any 
 		ingressRules = append(ingressRules, map[string]any{})
 	}
 
-	policyName := fmt.Sprintf("openchoreo-%s", params.ComponentName)
+	policyName := fmt.Sprintf("openriti-%s", params.ComponentName)
 	if len(policyName) > dpkubernetes.MaxResourceNameLength {
 		policyName = dpkubernetes.GenerateK8sNameWithLengthLimit(
 			dpkubernetes.MaxResourceNameLength,
-			"openchoreo", params.ComponentName,
+			"openriti", params.ComponentName,
 		)
 	}
 
@@ -384,11 +384,11 @@ func MakeEndpointPolicy(params EndpointPolicyParams) map[string]any {
 	var projectScope, namespaceScope, broadScope bool
 	for _, vis := range params.Visibility {
 		switch vis {
-		case openchoreov1alpha1.EndpointVisibilityProject:
+		case openritiv1alpha1.EndpointVisibilityProject:
 			projectScope = true
-		case openchoreov1alpha1.EndpointVisibilityNamespace:
+		case openritiv1alpha1.EndpointVisibilityNamespace:
 			namespaceScope = true
-		case openchoreov1alpha1.EndpointVisibilityInternal, openchoreov1alpha1.EndpointVisibilityExternal:
+		case openritiv1alpha1.EndpointVisibilityInternal, openritiv1alpha1.EndpointVisibilityExternal:
 			broadScope = true
 		}
 	}
@@ -455,7 +455,7 @@ func MakeEndpointPolicy(params EndpointPolicyParams) map[string]any {
 }
 
 // ProviderFromAnnotations returns the provider a data plane's
-// "openchoreo.dev/networkpolicyprovider" annotation selects, defaulting to
+// "openriti.dev/networkpolicyprovider" annotation selects, defaulting to
 // ProviderKubernetes.
 func ProviderFromAnnotations(annotations map[string]string) Provider {
 	if annotations[ProviderAnnotation] == string(ProviderCilium) {
@@ -493,20 +493,20 @@ func ciliumToPorts(entries []ciliumPortEntry) []any {
 
 // l4Protocol returns the transport protocol a policy port uses for an
 // endpoint protocol: UDP for UDP endpoints, TCP for everything else.
-func l4Protocol(p openchoreov1alpha1.EndpointProtocol) string {
-	if p == openchoreov1alpha1.EndpointProtocolUDP {
+func l4Protocol(p openritiv1alpha1.EndpointProtocol) string {
+	if p == openritiv1alpha1.EndpointProtocolUDP {
 		return "UDP"
 	}
 	return "TCP"
 }
 
 // isL7Proxied reports whether the endpoint type is proxied through Envoy for L7 inspection.
-func isL7Proxied(t openchoreov1alpha1.EndpointProtocol) bool {
+func isL7Proxied(t openritiv1alpha1.EndpointProtocol) bool {
 	switch t {
-	case openchoreov1alpha1.EndpointProtocolHTTP,
-		openchoreov1alpha1.EndpointProtocolGraphQL,
-		openchoreov1alpha1.EndpointProtocolWebsocket,
-		openchoreov1alpha1.EndpointProtocolGRPC:
+	case openritiv1alpha1.EndpointProtocolHTTP,
+		openritiv1alpha1.EndpointProtocolGraphQL,
+		openritiv1alpha1.EndpointProtocolWebsocket,
+		openritiv1alpha1.EndpointProtocolGRPC:
 		return true
 	}
 	return false
