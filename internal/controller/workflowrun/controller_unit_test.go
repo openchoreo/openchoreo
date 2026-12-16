@@ -1964,6 +1964,57 @@ func newReconcilerWithWorkflowPlane(
 	}, cwp
 }
 
+func TestReconcileInvalidParametersWithExternalRefs(t *testing.T) {
+	s := newTestScheme()
+	workflow := &openchoreodevv1alpha1.ClusterWorkflow{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-wf"},
+		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+			Parameters: &openchoreodevv1alpha1.SchemaSection{
+				OpenAPIV3Schema: &runtime.RawExtension{Raw: []byte(`{
+					"type":"object","properties":{"name":{"type":"string","pattern":"^[a-z]+$"}}
+				}`)},
+			},
+			ExternalRefs: []openchoreodevv1alpha1.ExternalRef{{
+				ID: "target", APIVersion: "openchoreo.dev/v1alpha1", Kind: "SecretReference", Name: "${parameters.name}",
+			}},
+			RunTemplate: &runtime.RawExtension{Raw: []byte(`{
+				"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"run"}
+			}`)},
+		},
+	}
+	run := &openchoreodevv1alpha1.WorkflowRun{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "invalid-params-run", Namespace: "default", Finalizers: []string{WorkflowRunCleanupFinalizer},
+		},
+		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
+			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{
+				Name: workflow.Name, Parameters: &runtime.RawExtension{Raw: []byte(`{"name":"invalid123"}`)},
+			},
+		},
+	}
+	setWorkflowPendingCondition(run)
+	reconciler, plane := newReconcilerWithWorkflowPlane(t, s, []runtime.Object{workflow, run}, fake.NewClientBuilder().WithScheme(s))
+	reconciler.Client = fake.NewClientBuilder().WithScheme(s).WithObjects(workflow, run, plane).WithStatusSubresource(run).Build()
+	key := types.NamespacedName{Name: run.Name, Namespace: run.Namespace}
+
+	if _, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: key}); err != nil {
+		t.Fatalf("reconcile failed: %v", err)
+	}
+	if err := reconciler.Get(t.Context(), key, run); err != nil {
+		t.Fatalf("failed to get WorkflowRun: %v", err)
+	}
+	cond := findConditionByType(run.Status.Conditions, string(ConditionWorkflowCompleted))
+	if cond == nil || cond.Status != metav1.ConditionFalse || cond.Reason != string(ReasonWorkflowRenderingFailed) {
+		t.Fatalf("expected workflow rendering failure condition, got %+v", cond)
+	}
+	if !strings.Contains(cond.Message, "spec.workflow.parameters: name") {
+		t.Errorf("expected the invalid field in the failure condition, got %q", cond.Message)
+	}
+	if run.Status.RunReference != nil {
+		t.Errorf("expected invalid WorkflowRun to remain unsubmitted, got %+v", run.Status.RunReference)
+	}
+}
+
 func TestReconcileTTLCopyFromWorkflow(t *testing.T) {
 	s := runtime.NewScheme()
 	_ = openchoreodevv1alpha1.AddToScheme(s)

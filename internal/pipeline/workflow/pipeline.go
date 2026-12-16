@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	apiextschema "k8s.io/apiextensions-apiserver/pkg/apiserver/schema"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/openchoreo/openchoreo/api/v1alpha1"
@@ -268,7 +267,6 @@ func (p *Pipeline) BuildCELContext(input *RenderInput) (map[string]any, error) {
 		"labels":          labels,
 	}
 
-	// Build developer parameters with defaults applied from schema
 	parameters, err := p.buildParameters(input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build parameters: %w", err)
@@ -292,35 +290,27 @@ func (p *Pipeline) BuildCELContext(input *RenderInput) (map[string]any, error) {
 	return celContext, nil
 }
 
-// buildParameters builds the developer parameters with defaults applied from the Workflow schema.
+// buildParameters applies schema defaults before validating the WorkflowRun parameters.
 func (p *Pipeline) buildParameters(input *RenderInput) (map[string]any, error) {
-	// Build structural schema from Workflow for applying defaults
-	structural, err := p.buildStructuralSchema(input.Workflow)
+	structural, jsonSchema, err := schema.ResolveSectionToBundle(input.Workflow.Spec.Parameters)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to resolve workflow parameter schema: %w", err)
 	}
 
-	// Extract developer parameters from WorkflowRun
 	developerParams, err := extractParameters(input.WorkflowRun.Spec.Workflow.Parameters)
 	if err != nil {
 		return nil, fmt.Errorf("failed to extract workflow run parameters: %w", err)
 	}
 
-	// Apply defaults from schema
-	if structural != nil {
-		return schema.ApplyDefaults(developerParams, structural), nil
+	if jsonSchema == nil {
+		return developerParams, nil
 	}
 
+	developerParams = schema.ApplyDefaults(developerParams, structural)
+	if err := schema.ValidateWithJSONSchema(developerParams, jsonSchema); err != nil {
+		return nil, fmt.Errorf("spec.workflow.parameters: %w", err)
+	}
 	return developerParams, nil
-}
-
-// buildStructuralSchema builds the structural schema from Workflow for applying defaults.
-func (p *Pipeline) buildStructuralSchema(wf *v1alpha1.Workflow) (*apiextschema.Structural, error) {
-	structural, err := schema.ResolveSectionToStructural(wf.Spec.Parameters)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build structural schema: %w", err)
-	}
-	return structural, nil
 }
 
 // validateRenderedResource ensures the rendered resource has required Kubernetes fields.
