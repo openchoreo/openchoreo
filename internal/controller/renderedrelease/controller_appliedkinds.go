@@ -54,12 +54,14 @@ func (r *Reconciler) recordAppliedKinds(ctx context.Context, old, release *openc
 // renders, and the ones of which it found objects of the release. Objects it deleted in
 // this pass were still found, so their kind goes in the pass after.
 func keptAppliedKinds(kinds []openchoreov1alpha1.AppliedKind, desired, live []*unstructured.Unstructured) []openchoreov1alpha1.AppliedKind {
-	keep := sets.New[schema.GroupVersionKind]()
-	for _, obj := range slices.Concat(desired, live) {
-		keep.Insert(obj.GroupVersionKind())
+	// A live object may be listed through a different version than the one applied.
+	// Keep its recorded versions and let withKindsOf add the exact desired versions.
+	liveKinds := sets.New[schema.GroupKind]()
+	for _, obj := range live {
+		liveKinds.Insert(obj.GroupVersionKind().GroupKind())
 	}
 	kept := slices.DeleteFunc(slices.Clone(kinds), func(kind openchoreov1alpha1.AppliedKind) bool {
-		return !keep.Has(gvkOf(kind))
+		return !liveKinds.Has(gvkOf(kind).GroupKind())
 	})
 	return withKindsOf(kept, desired)
 }

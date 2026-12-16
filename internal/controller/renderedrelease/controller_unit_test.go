@@ -7,12 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -24,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
 	"github.com/openchoreo/openchoreo/internal/labels"
 )
 
@@ -397,6 +401,41 @@ func withLabel(all map[string]string, key, value string) map[string]string {
 func withoutLabel(all map[string]string, key string) map[string]string {
 	delete(all, key)
 	return all
+}
+
+func TestKeptAppliedKindsRetainsRecordedKindWhenLiveVersionChanges(t *testing.T) {
+	recorded := openchoreov1alpha1.AppliedKind{Group: "widgets.example.com", Version: "v1", Kind: "Widget"}
+	v1 := unstructuredObj("widgets.example.com/v1", "Widget", "demo", "one")
+	v2 := unstructuredObj("widgets.example.com/v2", "Widget", "demo", "one")
+	terminating := v2.DeepCopy()
+	now := metav1.Now()
+	terminating.SetDeletionTimestamp(&now)
+	otherGroup := unstructuredObj("other.example.com/v2", "Widget", "demo", "one")
+	otherKind := unstructuredObj("widgets.example.com/v2", "Gadget", "demo", "one")
+
+	// The release applied v1 even when the plane now lists the same object through v2.
+	wantRecorded := []openchoreov1alpha1.AppliedKind{recorded}
+	for _, tt := range []struct {
+		name    string
+		desired []*unstructured.Unstructured
+		live    []*unstructured.Unstructured
+		want    []openchoreov1alpha1.AppliedKind
+	}{
+		{name: "live through v2", live: []*unstructured.Unstructured{v2}, want: wantRecorded},
+		{name: "terminating through v2", live: []*unstructured.Unstructured{terminating}, want: wantRecorded},
+		{name: "no longer desired or live"},
+		{name: "same kind in another group", live: []*unstructured.Unstructured{otherGroup}},
+		{name: "another kind in the same group", live: []*unstructured.Unstructured{otherKind}},
+		{name: "still desired through v1", desired: []*unstructured.Unstructured{v1}, want: wantRecorded},
+		{name: "still live through v1", live: []*unstructured.Unstructured{v1}, want: wantRecorded},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := keptAppliedKinds([]openchoreov1alpha1.AppliedKind{recorded}, tt.desired, tt.live)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("keptAppliedKinds() = %v, want %v", got, tt.want)
+			}
+		})
+	}
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1974,6 +2013,45 @@ func TestBuildResourceStatusReadsDesiredVersionAndNamespace(t *testing.T) {
 	})
 }
 
+type ambiguousDiscoveryClient struct {
+	client.Client
+}
+
+func (c *ambiguousDiscoveryClient) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	return apierrors.NewNotFound(schema.GroupResource{Group: "widgets.example.com", Resource: "widgets"}, "")
+}
+
+func (c *ambiguousDiscoveryClient) FindAlternativeResource(context.Context, schema.GroupVersionKind) (kubernetesClient.APIResourceMapping, bool, error) {
+	return kubernetesClient.APIResourceMapping{}, false, fmt.Errorf("ambiguous API group discovery 404: empty 404 response")
+}
+
+func (c *ambiguousDiscoveryClient) ListWithResourceMapping(context.Context, client.ObjectList, kubernetesClient.APIResourceMapping, ...client.ListOption) error {
+	return nil
+}
+
+func TestListLiveResourcesByGVKsDiscovery404DoesNotReturnEmptyCleanup(t *testing.T) {
+	ctx := context.Background()
+	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"}}
+	gvk := schema.GroupVersionKind{Group: "widgets.example.com", Version: "v1", Kind: "Widget"}
+	base := fake.NewClientBuilder().Build()
+	plane := &ambiguousDiscoveryClient{Client: base}
+
+	r := &Reconciler{}
+	live, mappings, err := r.listLiveResourcesByGVKs(ctx, plane, release, []schema.GroupVersionKind{gvk})
+	if err == nil {
+		t.Fatal("expected ambiguous discovery 404 to fail cleanup")
+	}
+	if live != nil {
+		t.Fatalf("live resources = %v, want nil on discovery failure", live)
+	}
+	if mappings != nil {
+		t.Fatalf("mappings = %v, want nil on discovery failure", mappings)
+	}
+	if !strings.Contains(err.Error(), "ambiguous API group discovery 404") {
+		t.Fatalf("error = %v, want ambiguous discovery 404", err)
+	}
+}
+
 // TestListLiveResourcesByGVKsStampsListedGVK pins that every live item carries
 // the GVK it was listed under, which identity matching relies on. The
 // unstructured decoder only fills an item's kind and apiVersion when the item
@@ -2011,7 +2089,7 @@ func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	}).Build()
 
 	r := &Reconciler{}
-	live, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, []schema.GroupVersionKind{configMapGVK})
+	live, _, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, []schema.GroupVersionKind{configMapGVK})
 	if err != nil {
 		t.Fatalf("listLiveResourcesByGVKs: %v", err)
 	}

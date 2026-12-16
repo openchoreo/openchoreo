@@ -1918,7 +1918,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 
 		It("deleteResources should be a no-op", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
-			Expect(r.deleteResources(ctx, k8sClient, nil)).To(Succeed())
+			Expect(r.deleteResources(ctx, k8sClient, nil, nil)).To(Succeed())
 		})
 	})
 
@@ -1966,7 +1966,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(obj), obj)).To(Succeed())
-			Expect(r.deleteResources(ctx, k8sClient, []*unstructured.Unstructured{obj})).To(Succeed())
+			Expect(r.deleteResources(ctx, k8sClient, []*unstructured.Unstructured{obj}, nil)).To(Succeed())
 
 			existing := &unstructured.Unstructured{}
 			existing.SetGroupVersionKind(configMapGVK)
@@ -2014,7 +2014,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		It("should return an empty list", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease("nonexistent-uid-99999")
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			result, _, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(BeEmpty())
 		})
@@ -2033,7 +2033,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		It("should find the matching resources", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease(releaseUID)
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			result, _, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(HaveLen(1))
 			Expect(result[0].GetName()).To(Equal(cmName))
@@ -2056,7 +2056,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		It("should exclude resources without matching labels", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease("uid-for-nomatch-test")
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			result, _, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
 			Expect(err).NotTo(HaveOccurred())
 			for _, res := range result {
 				Expect(res.GetName()).NotTo(Equal(cmName))
@@ -2069,7 +2069,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			unknownGVK := schema.GroupVersionKind{Group: "unknown.example.com", Version: "v1", Kind: "NonExistentResource"}
 			release := makeRelease("some-uid-unknown-gvk")
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{unknownGVK})
+			result, _, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{unknownGVK})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(BeEmpty())
 		})
@@ -2081,7 +2081,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 			cancelledCtx, cancel := context.WithCancel(ctx)
 			cancel()
 			release := makeRelease("uid-list-failure")
-			_, err := r.listLiveResourcesByGVKs(cancelledCtx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			_, _, err := r.listLiveResourcesByGVKs(cancelledCtx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
 			Expect(err).To(HaveOccurred())
 		})
 	})
@@ -2100,7 +2100,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease(releaseUID)
 			serviceGVK := schema.GroupVersionKind{Group: "", Version: "v1", Kind: "Service"}
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK, serviceGVK})
+			result, _, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK, serviceGVK})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(HaveLen(1))
 			Expect(result[0].GetName()).To(Equal(cmName))
