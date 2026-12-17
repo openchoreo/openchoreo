@@ -371,6 +371,7 @@ var _ = Describe("MCP Server", Ordered, Label("tier2"), func() {
 				Revision     int64  `json:"revision"`
 				RevisionName string `json:"revisionName"`
 				RevertedFrom int64  `json:"revertedFrom"`
+				Generation   int64  `json:"bindingGeneration"`
 				Changes      []struct {
 					Field string `json:"field"`
 				} `json:"changes"`
@@ -414,6 +415,7 @@ var _ = Describe("MCP Server", Ordered, Label("tier2"), func() {
 			Expect(preview.Revision).To(Equal(int64(1)), "a rollback makes its target active again")
 			Expect(preview.RevisionName).To(Equal(r1Name))
 			Expect(preview.RevertedFrom).To(Equal(int64(2)))
+			Expect(preview.Generation).To(BeNumerically(">", 0), "the dry run returns the generation to apply it with")
 			changed := make([]string, 0, len(preview.Changes))
 			for _, c := range preview.Changes {
 				changed = append(changed, c.Field)
@@ -432,6 +434,8 @@ var _ = Describe("MCP Server", Ordered, Label("tier2"), func() {
 				"name":           rbName,
 				"revision":       1,
 				"dry_run":        false,
+
+				"expected_binding_generation": preview.Generation,
 			}, &applied)).To(Succeed(), "rollback should succeed")
 			Expect(applied.Applied).To(BeTrue())
 			Expect(applied.RevisionName).To(Equal(r1Name))

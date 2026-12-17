@@ -1191,8 +1191,10 @@ func (m *MockCoreToolsetHandler) GetReleaseBindingRevision(
 
 func (m *MockCoreToolsetHandler) RollbackReleaseBinding(
 	ctx context.Context, namespaceName, bindingName string, revision int64, dryRun bool, message string,
+	expectedBindingGeneration int64,
 ) (any, error) {
-	m.recordCall("RollbackReleaseBinding", namespaceName, bindingName, revision, dryRun, message)
+	m.recordCall("RollbackReleaseBinding", namespaceName, bindingName, revision, dryRun, message,
+		expectedBindingGeneration)
 	return `{"revisionName":"release-binding-1-r4"}`, nil
 }
 
@@ -1214,8 +1216,10 @@ func (m *MockCoreToolsetHandler) GetResourceReleaseBindingRevision(
 
 func (m *MockCoreToolsetHandler) RollbackResourceReleaseBinding(
 	ctx context.Context, namespaceName, bindingName string, revision int64, dryRun bool, message string,
+	expectedBindingGeneration int64,
 ) (any, error) {
-	m.recordCall("RollbackResourceReleaseBinding", namespaceName, bindingName, revision, dryRun, message)
+	m.recordCall("RollbackResourceReleaseBinding", namespaceName, bindingName, revision, dryRun, message,
+		expectedBindingGeneration)
 	return `{"revisionName":"resource-release-binding-1-r3"}`, nil
 }
 

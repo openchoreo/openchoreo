@@ -602,6 +602,7 @@ type DeploymentToolsetHandler interface {
 	GetReleaseBindingRevision(ctx context.Context, namespaceName, revisionName string) (any, error)
 	RollbackReleaseBinding(
 		ctx context.Context, namespaceName, bindingName string, revision int64, dryRun bool, message string,
+		expectedBindingGeneration int64,
 	) (any, error)
 
 	// Resource release binding revision history and rollback
@@ -611,6 +612,7 @@ type DeploymentToolsetHandler interface {
 	GetResourceReleaseBindingRevision(ctx context.Context, namespaceName, revisionName string) (any, error)
 	RollbackResourceReleaseBinding(
 		ctx context.Context, namespaceName, bindingName string, revision int64, dryRun bool, message string,
+		expectedBindingGeneration int64,
 	) (any, error)
 }
 

@@ -148,7 +148,7 @@ func TestRollbackReleaseBinding(t *testing.T) {
 			bindingrevision.RollbackRequest{Revision: 1, DryRun: true}).Return(sampleRollbackResult(true), nil)
 
 		h := newTestHandler(withReleaseBindingService(svc))
-		result, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, "")
+		result, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, "", 0)
 		require.NoError(t, err)
 
 		m, ok := result.(map[string]any)
@@ -169,10 +169,11 @@ func TestRollbackReleaseBinding(t *testing.T) {
 	t.Run("applied rollback has no next step", func(t *testing.T) {
 		svc := releasebindingmocks.NewMockService(t)
 		svc.EXPECT().RollbackReleaseBinding(mock.Anything, testNS, testReleaseBindingName,
-			bindingrevision.RollbackRequest{Revision: 1, DryRun: false}).Return(sampleRollbackResult(false), nil)
+			bindingrevision.RollbackRequest{Revision: 1, DryRun: false, ExpectedBindingGeneration: 7}).
+			Return(sampleRollbackResult(false), nil)
 
 		h := newTestHandler(withReleaseBindingService(svc))
-		result, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, false, "")
+		result, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, false, "", 7)
 		require.NoError(t, err)
 
 		m := result.(map[string]any)
@@ -183,20 +184,57 @@ func TestRollbackReleaseBinding(t *testing.T) {
 	t.Run("a message is trimmed, passed on and audited", func(t *testing.T) {
 		svc := releasebindingmocks.NewMockService(t)
 		svc.EXPECT().RollbackReleaseBinding(mock.Anything, testNS, testReleaseBindingName,
-			bindingrevision.RollbackRequest{Revision: 1, Message: "Payments failing since r4"}).
+			bindingrevision.RollbackRequest{Revision: 1, Message: "Payments failing since r4", ExpectedBindingGeneration: 7}).
 			Return(sampleRollbackResult(false), nil)
 
 		h := newTestHandler(withReleaseBindingService(svc))
 		actx, data := audit.NewAuditContext(ctx,
 			&audit.Resource{Namespace: testNS, Name: testReleaseBindingName}, audit.RequestInfo{})
-		_, err := h.RollbackReleaseBinding(actx, testNS, testReleaseBindingName, 1, false, "  Payments failing since r4 ")
+		_, err := h.RollbackReleaseBinding(actx, testNS, testReleaseBindingName, 1, false, "  Payments failing since r4 ", 7)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]any{"dryRun": false, "message": "Payments failing since r4"}, data.Resource.Metadata)
+		assert.Equal(t, map[string]any{"dryRun": false, "revision": int64(1), "message": "Payments failing since r4",
+			"expectedBindingGeneration": int64(7), "targetRevision": int64(1), "revertedFrom": int64(3)},
+			data.Resource.Metadata)
+	})
+
+	t.Run("an applied rollback needs the generation its dry run returned", func(t *testing.T) {
+		h := newTestHandler(withReleaseBindingService(releasebindingmocks.NewMockService(t)))
+		_, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, false, "", 0)
+		var vErr *services.ValidationError
+		require.ErrorAs(t, err, &vErr)
+		assert.Contains(t, vErr.Msg, "expected_binding_generation is required with dry_run=false")
+
+		hr := newTestHandler(withResourceReleaseBindingService(resourcereleasebindingmocks.NewMockService(t)))
+		_, err = hr.RollbackResourceReleaseBinding(ctx, testNS, testResourceReleaseBindingName, 1, false, "", 0)
+		require.ErrorAs(t, err, &vErr)
+	})
+
+	t.Run("a dry run reports the generation to apply it with, and ignores one passed in", func(t *testing.T) {
+		svc := releasebindingmocks.NewMockService(t)
+		res := sampleRollbackResult(true)
+		res.BindingGeneration = 12
+		svc.EXPECT().RollbackReleaseBinding(mock.Anything, testNS, testReleaseBindingName,
+			bindingrevision.RollbackRequest{Revision: 1, DryRun: true}).Return(res, nil)
+		result, err := newTestHandler(withReleaseBindingService(svc)).
+			RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, "", 5)
+		require.NoError(t, err)
+		m := result.(map[string]any)
+		assert.Equal(t, int64(12), m["bindingGeneration"])
+		assert.Contains(t, m["nextStep"], "expected_binding_generation=12")
+	})
+
+	t.Run("a binding changed since the dry run is a conflict", func(t *testing.T) {
+		svc := releasebindingmocks.NewMockService(t)
+		svc.EXPECT().RollbackReleaseBinding(mock.Anything, testNS, testReleaseBindingName, mock.Anything).
+			Return(nil, bindingrevision.ErrBindingChanged)
+		_, err := newTestHandler(withReleaseBindingService(svc)).
+			RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, false, "", 12)
+		assert.ErrorIs(t, err, bindingrevision.ErrBindingChanged)
 	})
 
 	t.Run("a message over the limit is refused before the service is called", func(t *testing.T) {
 		h := newTestHandler(withReleaseBindingService(releasebindingmocks.NewMockService(t)))
-		_, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, strings.Repeat("x", 1025))
+		_, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, strings.Repeat("x", 1025), 0)
 		var vErr *services.ValidationError
 		require.ErrorAs(t, err, &vErr)
 		assert.Equal(t, "message must be at most 1024 characters", vErr.Msg)
@@ -208,7 +246,7 @@ func TestRollbackReleaseBinding(t *testing.T) {
 			Return(nil, bindingrevision.ErrReleaseDeleted)
 
 		h := newTestHandler(withReleaseBindingService(svc))
-		_, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, "")
+		_, err := h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, true, "", 0)
 		assert.ErrorIs(t, err, bindingrevision.ErrReleaseDeleted)
 	})
 }
@@ -270,7 +308,7 @@ func TestResourceReleaseBindingRevisionTools(t *testing.T) {
 			bindingrevision.RollbackRequest{Revision: 1, DryRun: true}).Return(sampleRollbackResult(true), nil)
 
 		h := newTestHandler(withResourceReleaseBindingService(svc))
-		result, err := h.RollbackResourceReleaseBinding(ctx, testNS, testResourceReleaseBindingName, 1, true, "")
+		result, err := h.RollbackResourceReleaseBinding(ctx, testNS, testResourceReleaseBindingName, 1, true, "", 0)
 		require.NoError(t, err)
 		m := result.(map[string]any)
 		assert.Equal(t, testResourceReleaseBindingName, m["binding"])
@@ -288,39 +326,50 @@ func TestRollbackAuditRecordsDryRun(t *testing.T) {
 		for _, svcErr := range []error{nil, failure} {
 			name := fmt.Sprintf("dryRun=%t err=%v", dryRun, svcErr)
 			result := sampleRollbackResult(dryRun)
+			generation := int64(0)
+			want := map[string]any{"dryRun": dryRun, "revision": int64(1)}
+			if !dryRun {
+				generation = 7
+				want["expectedBindingGeneration"] = int64(7)
+			}
 			if svcErr != nil {
 				result = nil
+			} else {
+				want["targetRevision"] = int64(1)
+				want["revertedFrom"] = int64(3)
 			}
 
 			t.Run("ReleaseBinding "+name, func(t *testing.T) {
 				svc := releasebindingmocks.NewMockService(t)
 				svc.EXPECT().RollbackReleaseBinding(mock.Anything, testNS, testReleaseBindingName,
-					bindingrevision.RollbackRequest{Revision: 1, DryRun: dryRun}).Return(result, svcErr)
+					bindingrevision.RollbackRequest{Revision: 1, DryRun: dryRun, ExpectedBindingGeneration: generation}).
+					Return(result, svcErr)
 				h := newTestHandler(withReleaseBindingService(svc))
 
 				ctx, data := audit.NewAuditContext(context.Background(),
 					&audit.Resource{Namespace: testNS, Name: testReleaseBindingName}, audit.RequestInfo{})
-				_, _ = h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, dryRun, "")
+				_, _ = h.RollbackReleaseBinding(ctx, testNS, testReleaseBindingName, 1, dryRun, "", generation)
 
 				require.NotNil(t, data.Resource)
 				assert.Equal(t, testNS, data.Resource.Namespace)
 				assert.Equal(t, testReleaseBindingName, data.Resource.Name)
-				assert.Equal(t, map[string]any{"dryRun": dryRun}, data.Resource.Metadata)
+				assert.Equal(t, want, data.Resource.Metadata)
 			})
 
 			t.Run("ResourceReleaseBinding "+name, func(t *testing.T) {
 				svc := resourcereleasebindingmocks.NewMockService(t)
 				svc.EXPECT().RollbackResourceReleaseBinding(mock.Anything, testNS, "db-dev",
-					bindingrevision.RollbackRequest{Revision: 1, DryRun: dryRun}).Return(result, svcErr)
+					bindingrevision.RollbackRequest{Revision: 1, DryRun: dryRun, ExpectedBindingGeneration: generation}).
+					Return(result, svcErr)
 				h := newTestHandler(withResourceReleaseBindingService(svc))
 
 				ctx, data := audit.NewAuditContext(context.Background(),
 					&audit.Resource{Namespace: testNS, Name: "db-dev"}, audit.RequestInfo{})
-				_, _ = h.RollbackResourceReleaseBinding(ctx, testNS, "db-dev", 1, dryRun, "")
+				_, _ = h.RollbackResourceReleaseBinding(ctx, testNS, "db-dev", 1, dryRun, "", generation)
 
 				require.NotNil(t, data.Resource)
 				assert.Equal(t, "db-dev", data.Resource.Name)
-				assert.Equal(t, map[string]any{"dryRun": dryRun}, data.Resource.Metadata)
+				assert.Equal(t, want, data.Resource.Metadata)
 			})
 		}
 	}
@@ -352,11 +401,15 @@ func TestRollbackReleaseBinding_AuditsARejectedCall(t *testing.T) {
 			h := newTestHandler(withReleaseBindingService(releasebindingmocks.NewMockService(t)))
 			actx, data := audit.NewAuditContext(context.Background(),
 				&audit.Resource{Namespace: testNS, Name: testReleaseBindingName}, audit.RequestInfo{})
-			_, err := h.RollbackReleaseBinding(actx, testNS, testReleaseBindingName, tt.revision, true, tt.message)
+			_, err := h.RollbackReleaseBinding(actx, testNS, testReleaseBindingName, tt.revision, true, tt.message, 0)
 			require.Error(t, err)
 			require.NotNil(t, data.Resource)
-			assert.Equal(t, map[string]any{"dryRun": true}, data.Resource.Metadata,
-				"a rejected call is marked with its dryRun; an invalid message is not recorded")
+			want := map[string]any{"dryRun": true}
+			if tt.revision > 0 {
+				want["revision"] = tt.revision
+			}
+			assert.Equal(t, want, data.Resource.Metadata,
+				"a rejected call is marked with its dryRun and a valid revision; an invalid message is not recorded")
 		})
 	}
 }

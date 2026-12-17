@@ -33,13 +33,16 @@ const rollbackProcedure = "Procedure — follow it every time: " +
 	"(2) Call this tool with dry_run=true (the default). Nothing is changed. " +
 	"(3) Report to the user: the target revision, the fields in 'changes', and every entry in 'warnings' " +
 	"verbatim, then ask the user to confirm. " +
-	"(4) Only after the user confirms, call again with the same revision and dry_run=false. " +
+	"(4) Only after the user confirms, call again with the same revision, dry_run=false and " +
+	"expected_binding_generation set to the bindingGeneration the dry run returned: the rollback is then " +
+	"applied only if the binding has not changed since the dry run. " +
 	"Never skip the dry run or the confirmation, and never set dry_run=false on the first call. " +
 	"The rollback restores the target's spec. No revision is created: " +
 	"the target revision becomes active again under its own name and number, the binding's " +
 	"status.currentRevision names it, and its health restarts at Progressing. " +
 	"Errors: not found (unknown binding or revision); conflict when the release the revision binds was " +
-	"deleted, the binding changed concurrently (re-run the dry run before retrying), or auto-deploy is " +
+	"deleted, the binding changed since the dry run or concurrently (tell the user, re-run the dry run, and " +
+	"ask them to confirm again before retrying), or auto-deploy is " +
 	"enabled for the binding's component or release line and the binding is in its first environment " +
 	"(auto-deploy would undo the rollback: tell the user to turn auto-deploy off for the component or " +
 	"release line the error names first), or the binding is managed by GitOps " +
@@ -109,7 +112,7 @@ func (t *Toolsets) RegisterRollbackReleaseBinding(s *mcp.Server, perms map[strin
 			"Use list_release_bindings to discover names."), []string{"namespace_name", "name", "revision"}),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args rollbackArgs) (*mcp.CallToolResult, any, error) {
 		result, err := t.DeploymentToolset.RollbackReleaseBinding(ctx, args.NamespaceName, args.Name,
-			args.Revision, args.dryRun(), args.Message)
+			args.Revision, args.dryRun(), args.Message, args.ExpectedBindingGeneration)
 		return handleToolResult(result, err)
 	})
 }
@@ -178,7 +181,7 @@ func (t *Toolsets) RegisterRollbackResourceReleaseBinding(s *mcp.Server, perms m
 			"Use list_resource_release_bindings to discover names."), []string{"namespace_name", "name", "revision"}),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args rollbackArgs) (*mcp.CallToolResult, any, error) {
 		result, err := t.DeploymentToolset.RollbackResourceReleaseBinding(ctx, args.NamespaceName, args.Name,
-			args.Revision, args.dryRun(), args.Message)
+			args.Revision, args.dryRun(), args.Message, args.ExpectedBindingGeneration)
 		return handleToolResult(result, err)
 	})
 }
@@ -190,6 +193,9 @@ type rollbackArgs struct {
 	Revision      int64  `json:"revision"`
 	DryRun        *bool  `json:"dry_run,omitempty"`
 	Message       string `json:"message,omitempty"`
+	// ExpectedBindingGeneration is the bindingGeneration the dry run returned;
+	// required to apply a rollback.
+	ExpectedBindingGeneration int64 `json:"expected_binding_generation,omitempty"`
 }
 
 // dryRun defaults to true: a rollback is only applied when dry_run is explicitly false.
@@ -217,6 +223,13 @@ func rollbackProperties(bindingDescription string) map[string]any {
 			"maxLength": 1024,
 			"description": "Optional reason for the rollback, in the user's words, e.g. \"payments failing since r4\". " +
 				"It goes on the binding's RevisionReactivated event and the audit log. Leave it out unless the user gave one.",
+		},
+		"expected_binding_generation": map[string]any{
+			"type":    "integer",
+			"minimum": 1,
+			"description": "Required with dry_run=false: the bindingGeneration the dry run returned. The rollback is " +
+				"refused, and nothing is changed, if the binding changed after the dry run (for example a new deploy). " +
+				"Ignored for a dry run.",
 		},
 	}
 }

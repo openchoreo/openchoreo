@@ -38,11 +38,11 @@ func TestRollback_GitOpsManagedThroughMCP(t *testing.T) {
 	})
 
 	for _, dryRun := range []bool{true, false} {
-		_, err := h.RollbackReleaseBinding(ctx, testNS, "api-development", 1, dryRun, "")
+		_, err := h.RollbackReleaseBinding(ctx, testNS, "api-development", 1, dryRun, "", 1)
 		require.ErrorIs(t, err, bindingrevision.ErrGitOpsManaged, "dryRun=%t", dryRun)
 		assert.ErrorContains(t, err, "Revert the binding's configuration in Git and let GitOps reconcile the change")
 
-		_, err = h.RollbackResourceReleaseBinding(ctx, testNS, "db-development", 1, dryRun, "")
+		_, err = h.RollbackResourceReleaseBinding(ctx, testNS, "db-development", 1, dryRun, "", 1)
 		require.ErrorIs(t, err, bindingrevision.ErrGitOpsManaged, "dryRun=%t", dryRun)
 	}
 

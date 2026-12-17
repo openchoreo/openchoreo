@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -53,13 +54,14 @@ func (h *MCPHandler) GetReleaseBindingRevision(
 
 func (h *MCPHandler) RollbackReleaseBinding(
 	ctx context.Context, namespaceName, bindingName string, revision int64, dryRun bool, message string,
+	expectedBindingGeneration int64,
 ) (any, error) {
 	// Every call is audited, dry runs (the default) included: dryRun tells a
 	// preview, which changes nothing, from an applied rollback. Set before the
 	// call is validated or run, so that a rejected, failed or denied call is
 	// marked too; the message is added once it is valid.
 	audit.SetResource(ctx, &audit.Resource{
-		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, ""),
+		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, revision, "", 0),
 	})
 	// The tools always name a revision: an implicit target (revision 0, the
 	// previously active revision) is not offered to agents.
@@ -70,14 +72,26 @@ func (h *MCPHandler) RollbackReleaseBinding(
 	if err != nil {
 		return nil, err
 	}
+	if err := checkExpectedGeneration(dryRun, expectedBindingGeneration); err != nil {
+		return nil, err
+	}
+	if dryRun {
+		// A dry run checks nothing against a previewed state: it is the preview.
+		expectedBindingGeneration = 0
+	}
 	audit.SetResource(ctx, &audit.Resource{
-		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, message),
+		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, revision, message, expectedBindingGeneration),
 	})
 	result, err := h.services.ReleaseBindingService.RollbackReleaseBinding(ctx, namespaceName, bindingName,
-		bindingrevision.RollbackRequest{Revision: revision, DryRun: dryRun, Message: message})
+		bindingrevision.RollbackRequest{Revision: revision, DryRun: dryRun, Message: message,
+			ExpectedBindingGeneration: expectedBindingGeneration})
 	if err != nil {
 		return nil, err
 	}
+	audit.SetResource(ctx, &audit.Resource{
+		Namespace: namespaceName, Name: bindingName,
+		Metadata: rollbackAuditResultMetadata(dryRun, revision, message, expectedBindingGeneration, result),
+	})
 	return rollbackResult(bindingName, result), nil
 }
 
@@ -126,13 +140,14 @@ func (h *MCPHandler) GetResourceReleaseBindingRevision(
 
 func (h *MCPHandler) RollbackResourceReleaseBinding(
 	ctx context.Context, namespaceName, bindingName string, revision int64, dryRun bool, message string,
+	expectedBindingGeneration int64,
 ) (any, error) {
 	// Every call is audited, dry runs (the default) included: dryRun tells a
 	// preview, which changes nothing, from an applied rollback. Set before the
 	// call is validated or run, so that a rejected, failed or denied call is
 	// marked too; the message is added once it is valid.
 	audit.SetResource(ctx, &audit.Resource{
-		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, ""),
+		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, revision, "", 0),
 	})
 	// The tools always name a revision: an implicit target (revision 0, the
 	// previously active revision) is not offered to agents.
@@ -143,14 +158,26 @@ func (h *MCPHandler) RollbackResourceReleaseBinding(
 	if err != nil {
 		return nil, err
 	}
+	if err := checkExpectedGeneration(dryRun, expectedBindingGeneration); err != nil {
+		return nil, err
+	}
+	if dryRun {
+		// A dry run checks nothing against a previewed state: it is the preview.
+		expectedBindingGeneration = 0
+	}
 	audit.SetResource(ctx, &audit.Resource{
-		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, message),
+		Namespace: namespaceName, Name: bindingName, Metadata: rollbackAuditMetadata(dryRun, revision, message, expectedBindingGeneration),
 	})
 	result, err := h.services.ResourceReleaseBindingService.RollbackResourceReleaseBinding(ctx, namespaceName,
-		bindingName, bindingrevision.RollbackRequest{Revision: revision, DryRun: dryRun, Message: message})
+		bindingName, bindingrevision.RollbackRequest{Revision: revision, DryRun: dryRun, Message: message,
+			ExpectedBindingGeneration: expectedBindingGeneration})
 	if err != nil {
 		return nil, err
 	}
+	audit.SetResource(ctx, &audit.Resource{
+		Namespace: namespaceName, Name: bindingName,
+		Metadata: rollbackAuditResultMetadata(dryRun, revision, message, expectedBindingGeneration, result),
+	})
 	return rollbackResult(bindingName, result), nil
 }
 
@@ -189,6 +216,21 @@ func revisionSummary(obj metav1.Object, number int64, cause openchoreov1alpha1.R
 	if status.HealthySince != nil {
 		m["healthySince"] = status.HealthySince.UTC().Format("2006-01-02T15:04:05Z")
 	}
+	if len(status.Activations) > 0 {
+		activations := make([]map[string]any, 0, len(status.Activations))
+		for _, a := range status.Activations {
+			entry := map[string]any{
+				"activatedAt":       a.ActivatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+				"bindingGeneration": a.BindingGeneration,
+			}
+			if a.ReplacedRevision > 0 {
+				entry["replacedRevision"] = a.ReplacedRevision
+			}
+			setIfNotEmpty(entry, "message", a.Message)
+			activations = append(activations, entry)
+		}
+		m["activations"] = activations
+	}
 	return m
 }
 
@@ -219,9 +261,13 @@ func rollbackResult(bindingName string, result *bindingrevision.RollbackResult) 
 	if result.RevertedFrom != nil {
 		m["revertedFrom"] = *result.RevertedFrom
 	}
+	if result.BindingGeneration != 0 {
+		m["bindingGeneration"] = result.BindingGeneration
+	}
 	if result.DryRun {
-		m["nextStep"] = "Nothing was changed. Show the user the changes and every warning, ask them to confirm, " +
-			"and only then call again with dry_run=false."
+		m["nextStep"] = fmt.Sprintf("Nothing was changed. Show the user the changes and every warning, ask them "+
+			"to confirm, and only then call again with dry_run=false and expected_binding_generation=%d.",
+			result.BindingGeneration)
 	}
 	return m
 }
@@ -243,12 +289,45 @@ func exactSpecToMap(spec any) map[string]any {
 	return m
 }
 
+// checkExpectedGeneration requires an applied rollback to name the binding
+// generation its dry run returned, so that an agent cannot apply a rollback it
+// has not previewed, nor one the binding has moved on from since.
+func checkExpectedGeneration(dryRun bool, expected int64) error {
+	if dryRun {
+		return nil
+	}
+	if expected < 1 {
+		return &services.ValidationError{Msg: "expected_binding_generation is required with dry_run=false: " +
+			"run the rollback with dry_run=true first and pass the bindingGeneration it returns"}
+	}
+	return nil
+}
+
 // rollbackAuditMetadata is the audit metadata of a rollback call: whether it was
-// a dry run, and its message when one is given.
-func rollbackAuditMetadata(dryRun bool, message string) map[string]any {
+// a dry run, the revision asked for, its message and the binding generation
+// it was limited to, when given.
+func rollbackAuditMetadata(dryRun bool, revision int64, message string, expectedBindingGeneration int64) map[string]any {
 	metadata := map[string]any{"dryRun": dryRun}
+	if revision > 0 {
+		metadata["revision"] = revision
+	}
 	if message != "" {
 		metadata["message"] = message
+	}
+	if expectedBindingGeneration > 0 {
+		metadata["expectedBindingGeneration"] = expectedBindingGeneration
+	}
+	return metadata
+}
+
+// rollbackAuditResultMetadata is rollbackAuditMetadata with what the rollback
+// did: the revision it restored and the one it replaced.
+func rollbackAuditResultMetadata(dryRun bool, revision int64, message string, expectedBindingGeneration int64,
+	result *bindingrevision.RollbackResult) map[string]any {
+	metadata := rollbackAuditMetadata(dryRun, revision, message, expectedBindingGeneration)
+	metadata["targetRevision"] = result.TargetRevision
+	if result.RevertedFrom != nil {
+		metadata["revertedFrom"] = *result.RevertedFrom
 	}
 	return metadata
 }

@@ -60,10 +60,11 @@ func deploymentBindingRevisionSpecs() []toolTestSpec {
 			toolset: "deployment",
 			// The description must carry the procedure: dry run first, prefer
 			// knownGood, report warnings and get confirmation.
-			descriptionKeywords: []string{"dry_run=true", "knownGood", "warnings", "confirm", "dry_run=false"},
-			descriptionMinLen:   200,
-			requiredParams:      []string{"namespace_name", "name", "revision"},
-			optionalParams:      []string{"dry_run", "message"},
+			descriptionKeywords: []string{"dry_run=true", "knownGood", "warnings", "confirm", "dry_run=false",
+				"expected_binding_generation"},
+			descriptionMinLen: 200,
+			requiredParams:    []string{"namespace_name", "name", "revision"},
+			optionalParams:    []string{"dry_run", "message", "expected_binding_generation"},
 			testArgs: map[string]any{
 				"namespace_name": testNamespaceName,
 				"name":           testReleaseBindingName,
@@ -118,17 +119,20 @@ func deploymentBindingRevisionSpecs() []toolTestSpec {
 			},
 		},
 		{
-			name:                "rollback_resource_release_binding",
-			toolset:             "deployment",
-			descriptionKeywords: []string{"dry_run=true", "knownGood", "warnings", "confirm", "dry_run=false"},
-			descriptionMinLen:   200,
-			requiredParams:      []string{"namespace_name", "name", "revision"},
-			optionalParams:      []string{"dry_run", "message"},
+			name:    "rollback_resource_release_binding",
+			toolset: "deployment",
+			descriptionKeywords: []string{"dry_run=true", "knownGood", "warnings", "confirm", "dry_run=false",
+				"expected_binding_generation"},
+			descriptionMinLen: 200,
+			requiredParams:    []string{"namespace_name", "name", "revision"},
+			optionalParams:    []string{"dry_run", "message", "expected_binding_generation"},
 			testArgs: map[string]any{
 				"namespace_name": testNamespaceName,
 				"name":           testResourceReleaseBindingName,
 				"revision":       1,
 				"dry_run":        false,
+
+				"expected_binding_generation": 9,
 			},
 			expectedMethod: "RollbackResourceReleaseBinding",
 			validateCall: func(t *testing.T, args []interface{}) {
@@ -137,6 +141,9 @@ func deploymentBindingRevisionSpecs() []toolTestSpec {
 				}
 				if args[3] != false {
 					t.Errorf("an explicit dry_run=false must reach the handler, got %v", args[3])
+				}
+				if args[5] != int64(9) {
+					t.Errorf("expected_binding_generation must reach the handler, got %v", args[5])
 				}
 			},
 		},
