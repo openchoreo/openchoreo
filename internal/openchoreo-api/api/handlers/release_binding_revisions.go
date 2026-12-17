@@ -120,6 +120,7 @@ func (h *Handler) RollbackReleaseBinding(
 		}
 	}
 
+	setRollbackAuditResult(ctx, request.NamespaceName, request.ReleaseBindingName, req, result)
 	return gen.RollbackReleaseBinding200JSONResponse(toRollbackResponse(result)), nil
 }
 

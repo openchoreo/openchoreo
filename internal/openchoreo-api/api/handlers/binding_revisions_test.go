@@ -10,12 +10,15 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
+	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/bindingrevision"
@@ -48,6 +51,8 @@ func TestClassifyRollbackError(t *testing.T) {
 			wantOutcome: rollbackConflict, wantCode: gen.AUTODEPLOYENABLED},
 		{name: "managed by GitOps", err: fmt.Errorf("%w: release binding x", bindingrevision.ErrGitOpsManaged),
 			wantOutcome: rollbackConflict, wantCode: gen.GITOPSMANAGED},
+		{name: "binding changed since the preview", err: fmt.Errorf("%w: generation 13, not 12", bindingrevision.ErrBindingChanged),
+			wantOutcome: rollbackConflict, wantCode: gen.BINDINGCHANGED},
 		{name: "validation", err: &services.ValidationError{Msg: "revision must be at least 1"}, wantOutcome: rollbackBadRequest},
 		{name: "anything else", err: errors.New("etcd is on fire"), wantOutcome: rollbackInternalError},
 	}
@@ -78,6 +83,7 @@ func TestToRollbackResponse(t *testing.T) {
 	assert.Equal(t, int64(6), resp.Revision)
 	assert.Equal(t, int64(3), resp.TargetRevision)
 	assert.Equal(t, ptr.To(int64(5)), resp.RevertedFrom)
+	assert.Nil(t, resp.BindingGeneration, "unset when the result has none")
 	assert.True(t, resp.DryRun)
 	assert.Equal(t, []gen.RollbackSpecChange{{Field: "releaseName", Current: "api-b", Target: "api-a"}}, resp.Changes)
 	assert.Equal(t, []gen.RollbackWarning{{Code: gen.ProjectCellDrift, Message: "cell moved"}}, resp.Warnings)
@@ -98,9 +104,16 @@ func TestRollbackAuditRecordsDryRun(t *testing.T) {
 	for _, dryRun := range []bool{true, false} {
 		for _, svcErr := range []error{nil, failure} {
 			name := fmt.Sprintf("dryRun=%t err=%v", dryRun, svcErr)
-			result := &bindingrevision.RollbackResult{RevisionName: binding + "-r1", Revision: 1, DryRun: dryRun}
+			result := &bindingrevision.RollbackResult{RevisionName: binding + "-r1", Revision: 1, TargetRevision: 1,
+				RevertedFrom: ptr.To(int64(4)), DryRun: dryRun}
+			// The request's revision and dryRun are recorded whatever happens;
+			// what the rollback did is added once it has run.
+			want := map[string]any{"dryRun": dryRun, "revision": int64(1)}
 			if svcErr != nil {
 				result = nil
+			} else {
+				want["targetRevision"] = int64(1)
+				want["revertedFrom"] = int64(4)
 			}
 			body := &gen.RollbackRequest{Revision: ptr.To(int64(1)), DryRun: ptr.To(dryRun)}
 
@@ -119,7 +132,7 @@ func TestRollbackAuditRecordsDryRun(t *testing.T) {
 				require.NotNil(t, data.Resource)
 				assert.Equal(t, ns, data.Resource.Namespace)
 				assert.Equal(t, binding, data.Resource.Name)
-				assert.Equal(t, map[string]any{"dryRun": dryRun}, data.Resource.Metadata)
+				assert.Equal(t, want, data.Resource.Metadata)
 			})
 
 			t.Run("ResourceReleaseBinding "+name, func(t *testing.T) {
@@ -136,7 +149,7 @@ func TestRollbackAuditRecordsDryRun(t *testing.T) {
 
 				require.NotNil(t, data.Resource)
 				assert.Equal(t, binding, data.Resource.Name)
-				assert.Equal(t, map[string]any{"dryRun": dryRun}, data.Resource.Metadata)
+				assert.Equal(t, want, data.Resource.Metadata)
 			})
 		}
 	}
@@ -289,6 +302,14 @@ func TestToRollbackRequest(t *testing.T) {
 
 	_, invalid = toRollbackRequest(&gen.RollbackRequest{Message: ptr.To(strings.Repeat("é", 1024))})
 	assert.Empty(t, invalid)
+
+	req, invalid = toRollbackRequest(&gen.RollbackRequest{Revision: ptr.To(int64(3)), ExpectedBindingGeneration: ptr.To(int64(12))})
+	assert.Empty(t, invalid)
+	assert.Equal(t, bindingrevision.RollbackRequest{Revision: 3, ExpectedBindingGeneration: 12}, req)
+	for _, g := range []int64{0, -1} {
+		_, invalid = toRollbackRequest(&gen.RollbackRequest{ExpectedBindingGeneration: ptr.To(g)})
+		assert.Equal(t, "expectedBindingGeneration must be at least 1, or omitted", invalid)
+	}
 }
 
 func TestRollbackAuditRecordsTheMessage(t *testing.T) {
@@ -296,7 +317,7 @@ func TestRollbackAuditRecordsTheMessage(t *testing.T) {
 	svc := releasebindingmocks.NewMockService(t)
 	svc.EXPECT().RollbackReleaseBinding(mock.Anything, ns, binding,
 		bindingrevision.RollbackRequest{Revision: 1, Message: "Payments failing"}).
-		Return(&bindingrevision.RollbackResult{RevisionName: binding + "-r1", Revision: 1}, nil)
+		Return(&bindingrevision.RollbackResult{RevisionName: binding + "-r1", Revision: 1, TargetRevision: 1}, nil)
 	h := &Handler{services: &handlerservices.Services{ReleaseBindingService: svc}, logger: slog.Default()}
 
 	ctx, data := audit.NewAuditContext(context.Background(),
@@ -305,7 +326,33 @@ func TestRollbackAuditRecordsTheMessage(t *testing.T) {
 		NamespaceName: ns, ReleaseBindingName: binding,
 		Body: &gen.RollbackRequest{Revision: ptr.To(int64(1)), Message: ptr.To("Payments failing")}})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]any{"dryRun": false, "message": "Payments failing"}, data.Resource.Metadata)
+	assert.Equal(t, map[string]any{"dryRun": false, "revision": int64(1), "message": "Payments failing",
+		"targetRevision": int64(1)}, data.Resource.Metadata)
+}
+
+// A rollback without a revision is audited with the revision the server chose
+// and the one it replaced, and one limited to a previewed binding generation
+// with that generation.
+func TestRollbackAuditRecordsTheTargetAndTheReplacedRevision(t *testing.T) {
+	const ns, binding = "test-ns", "api-dev"
+	svc := resourcereleasebindingmocks.NewMockService(t)
+	svc.EXPECT().RollbackResourceReleaseBinding(mock.Anything, ns, binding,
+		bindingrevision.RollbackRequest{ExpectedBindingGeneration: 12}).
+		Return(&bindingrevision.RollbackResult{RevisionName: binding + "-r2", Revision: 2, TargetRevision: 2,
+			RevertedFrom: ptr.To(int64(5)), BindingGeneration: 12}, nil)
+	h := &Handler{services: &handlerservices.Services{ResourceReleaseBindingService: svc}, logger: slog.Default()}
+
+	ctx, data := audit.NewAuditContext(context.Background(),
+		&audit.Resource{Namespace: ns, Name: binding}, audit.RequestInfo{})
+	resp, err := h.RollbackResourceReleaseBinding(ctx, gen.RollbackResourceReleaseBindingRequestObject{
+		NamespaceName: ns, ResourceReleaseBindingName: binding,
+		Body: &gen.RollbackRequest{ExpectedBindingGeneration: ptr.To(int64(12))}})
+	require.NoError(t, err)
+	ok, isOK := resp.(gen.RollbackResourceReleaseBinding200JSONResponse)
+	require.True(t, isOK, "got %T", resp)
+	assert.Equal(t, ptr.To(int64(12)), ok.BindingGeneration)
+	assert.Equal(t, map[string]any{"dryRun": false, "expectedBindingGeneration": int64(12),
+		"targetRevision": int64(2), "revertedFrom": int64(5)}, data.Resource.Metadata)
 }
 
 func TestRollbackWithoutRevision(t *testing.T) {
@@ -342,4 +389,27 @@ func TestRollbackWithoutRevision(t *testing.T) {
 		require.NoError(t, err)
 		assert.IsType(t, gen.RollbackResourceReleaseBinding400JSONResponse{}, resp)
 	})
+}
+
+// A revision's activations reach the API as the controller recorded them.
+func TestConvertRevisionKeepsActivations(t *testing.T) {
+	at := metav1.NewTime(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+	rev := openchoreov1alpha1.ReleaseBindingRevision{
+		Spec: openchoreov1alpha1.ReleaseBindingRevisionSpec{Revision: 2},
+		Status: openchoreov1alpha1.BindingRevisionStatus{Activations: []openchoreov1alpha1.RevisionActivation{
+			{ActivatedAt: at, BindingGeneration: 7, ReplacedRevision: 4, Message: "payments failing"},
+			{ActivatedAt: at, BindingGeneration: 2},
+		}},
+	}
+	got, err := convert[openchoreov1alpha1.ReleaseBindingRevision, gen.ReleaseBindingRevision](rev)
+	require.NoError(t, err)
+	require.NotNil(t, got.Status)
+	require.NotNil(t, got.Status.Activations)
+	acts := *got.Status.Activations
+	require.Len(t, acts, 2)
+	assert.Equal(t, int64(7), acts[0].BindingGeneration)
+	assert.Equal(t, ptr.To(int64(4)), acts[0].ReplacedRevision)
+	assert.Equal(t, ptr.To("payments failing"), acts[0].Message)
+	assert.True(t, acts[0].ActivatedAt.Equal(at.Time))
+	assert.Nil(t, acts[1].ReplacedRevision, "none replaced: omitted")
 }

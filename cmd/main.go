@@ -227,7 +227,7 @@ func setupControlPlaneControllers(
 			CELCostLimit:            celCostLimit,
 			RenderTimeout:           renderTimeout,
 			RevisionKnownGoodWindow: revisions.knownGoodWindow,
-			RevisionHistoryLimit:    revisions.historyLimit,
+			RevisionHistoryLimit:    revisions.resourceHistoryLimit,
 		},
 		// Endpoint family — templates (cluster-scoped before namespaced),
 		// then instance, immutable release snapshot, per-env binding.
@@ -249,7 +249,7 @@ func setupControlPlaneControllers(
 			RenderTimeout:           renderTimeout,
 			ReferencedConfigRollout: referencedConfigRollout,
 			RevisionKnownGoodWindow: revisions.knownGoodWindow,
-			RevisionHistoryLimit:    revisions.historyLimit,
+			RevisionHistoryLimit:    revisions.componentHistoryLimit,
 		},
 		&renderedrelease.Reconciler{
 			Client:              c,
@@ -432,10 +432,16 @@ func main() {
 	flag.DurationVar(&revisions.knownGoodWindow, "revision-known-good-window", revision.DefaultKnownGoodWindow,
 		"How long a binding revision must stay Healthy, while active, before it is marked known-good. "+
 			"0 marks it on its first Healthy observation. A revision that undeploys is never marked known-good.")
-	flag.IntVar(&revisions.historyLimit, "component-revision-history-limit", revision.DefaultHistoryLimit,
-		"Number of old revisions kept per ReleaseBinding, and per ResourceReleaseBinding too, to allow rollback; "+
+	flag.IntVar(&revisions.componentHistoryLimit, "component-revision-history-limit", revision.DefaultHistoryLimit,
+		"Number of old revisions kept per ReleaseBinding to allow rollback; "+
 			"the oldest are deleted first. The active revision is always kept and does not count. 0 keeps no old "+
 			"revision, so nothing can be rolled back. An Environment's spec.componentRevisionHistoryLimit "+
+			"overrides it for that environment, and a binding's spec.revisionHistoryLimit overrides both. "+
+			"Must not be negative.")
+	flag.IntVar(&revisions.resourceHistoryLimit, "resource-revision-history-limit", revision.DefaultHistoryLimit,
+		"Number of old revisions kept per ResourceReleaseBinding to allow rollback; "+
+			"the oldest are deleted first. The active revision is always kept and does not count. 0 keeps no old "+
+			"revision, so nothing can be rolled back. An Environment's spec.resourceRevisionHistoryLimit "+
 			"overrides it for that environment, and a binding's spec.revisionHistoryLimit overrides both. "+
 			"Must not be negative.")
 	opts := zap.Options{
@@ -741,8 +747,12 @@ func getEnvDuration(key string, defaultValue time.Duration) (time.Duration, erro
 type revisionSettings struct {
 	// knownGoodWindow is how long a revision must stay Healthy to become known-good.
 	knownGoodWindow time.Duration
-	// historyLimit is the number of old revisions kept per binding; 0 keeps none.
-	historyLimit int
+	// componentHistoryLimit is the number of old revisions kept per
+	// ReleaseBinding; 0 keeps none.
+	componentHistoryLimit int
+	// resourceHistoryLimit is the number of old revisions kept per
+	// ResourceReleaseBinding; 0 keeps none.
+	resourceHistoryLimit int
 }
 
 // validate rejects negative settings, which have no meaning.
@@ -750,8 +760,11 @@ func (s revisionSettings) validate() error {
 	if s.knownGoodWindow < 0 {
 		return fmt.Errorf("revision known-good window must not be negative: %s", s.knownGoodWindow)
 	}
-	if s.historyLimit < 0 {
-		return fmt.Errorf("revision history limit must not be negative: %d", s.historyLimit)
+	if s.componentHistoryLimit < 0 {
+		return fmt.Errorf("component revision history limit must not be negative: %d", s.componentHistoryLimit)
+	}
+	if s.resourceHistoryLimit < 0 {
+		return fmt.Errorf("resource revision history limit must not be negative: %d", s.resourceHistoryLimit)
 	}
 	return nil
 }

@@ -76,6 +76,7 @@ func rrbObjects(t *testing.T, withReleaseA bool) []client.Object {
 	t.Helper()
 	binding := testutil.NewResourceReleaseBinding(testNamespace, testProject, testResourceName, testEnvironment, testBindingName)
 	binding.UID = rrbUID
+	binding.Generation = 2
 	binding.Spec = rrbSpec(rrReleaseB)
 	r1 := rrbRevision(t, 1, rrbSpec(rrReleaseA), rrbT0)
 	r1.Status = openchoreov1alpha1.BindingRevisionStatus{Health: openchoreov1alpha1.RevisionHealthHealthy, KnownGood: true}
@@ -193,6 +194,33 @@ func TestRollbackResourceReleaseBinding(t *testing.T) {
 		require.ErrorIs(t, err, bindingrevision.ErrConcurrentModification)
 		assert.Equal(t, rrReleaseB, getRRB(t, c).Spec.ResourceRelease)
 	})
+}
+
+func TestRollbackResourceReleaseBinding_ExpectedBindingGeneration(t *testing.T) {
+	ctx := context.Background()
+	c := testutil.NewFakeClient(rrbObjects(t, true)...)
+	svc := NewService(c, testutil.TestLogger())
+	preview, err := svc.RollbackResourceReleaseBinding(ctx, testNamespace, testBindingName,
+		bindingrevision.RollbackRequest{Revision: 1, DryRun: true})
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), preview.BindingGeneration)
+
+	// A change after the preview, not yet recorded as a revision.
+	changed := getRRB(t, c)
+	changed.Spec.ResourceTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"size":"large"}`)}
+	changed.Generation++
+	require.NoError(t, c.Update(ctx, changed))
+	before := getRRB(t, c)
+
+	_, err = svc.RollbackResourceReleaseBinding(ctx, testNamespace, testBindingName,
+		bindingrevision.RollbackRequest{Revision: 1, ExpectedBindingGeneration: preview.BindingGeneration})
+	require.ErrorIs(t, err, bindingrevision.ErrBindingChanged)
+	assert.Equal(t, before.ResourceVersion, getRRB(t, c).ResourceVersion, "the change is not overwritten")
+
+	_, err = svc.RollbackResourceReleaseBinding(ctx, testNamespace, testBindingName,
+		bindingrevision.RollbackRequest{Revision: 1, ExpectedBindingGeneration: before.Generation})
+	require.NoError(t, err, "a rollback previewed against the current generation applies")
+	assert.Equal(t, rrReleaseA, getRRB(t, c).Spec.ResourceRelease)
 }
 
 func TestListResourceReleaseBindingRevisions(t *testing.T) {

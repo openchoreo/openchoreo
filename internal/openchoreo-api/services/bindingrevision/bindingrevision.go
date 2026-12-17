@@ -52,6 +52,10 @@ var (
 	// ErrGitOpsManaged is returned when a rollback is refused because a GitOps
 	// tool applies the binding from Git (see RejectGitOpsManaged).
 	ErrGitOpsManaged = errors.New("rollback blocked: the binding is managed by GitOps")
+	// ErrBindingChanged is returned when a rollback is applied only to a state of
+	// the binding (RollbackRequest.ExpectedBindingGeneration) the binding has
+	// since moved on from, such as by a deploy after the rollback was previewed.
+	ErrBindingChanged = errors.New("the binding changed since the rollback was previewed")
 )
 
 // Tracking metadata GitOps tools put on every object they apply. Any one of
@@ -209,6 +213,24 @@ type RollbackRequest struct {
 	// BindingUID, when set, is the UID of the binding the caller authorized.
 	// The rollback refuses a binding of the same name with another UID.
 	BindingUID types.UID
+	// ExpectedBindingGeneration, when set, is the binding metadata.generation
+	// the rollback was previewed against (RollbackResult.BindingGeneration).
+	// The rollback is refused with ErrBindingChanged when the binding is at
+	// another generation, so a change made after the preview -- every spec
+	// change raises the generation -- is never overwritten. The binding is
+	// written with the resourceVersion it was read at, so no change can come
+	// between the check and the write.
+	ExpectedBindingGeneration int64
+}
+
+// CheckExpectedGeneration returns ErrBindingChanged when expected is set and
+// the binding, of kind (e.g. "release binding"), is at another generation.
+func CheckExpectedGeneration(binding metav1.Object, kind string, expected int64) error {
+	if expected == 0 || binding.GetGeneration() == expected {
+		return nil
+	}
+	return fmt.Errorf("%w: %s %q is at generation %d, not %d. Preview the rollback again", ErrBindingChanged,
+		kind, binding.GetName(), binding.GetGeneration(), expected)
 }
 
 // NormalizeMessage returns a rollback message without surrounding whitespace,
@@ -236,9 +258,13 @@ type RollbackResult struct {
 	TargetRevision int64
 	// RevertedFrom is the revision that was active when the rollback was made.
 	RevertedFrom *int64
-	DryRun       bool
-	Changes      []SpecChange
-	Warnings     []Warning
+	// BindingGeneration is the binding metadata.generation the rollback was
+	// checked against; sent back as RollbackRequest.ExpectedBindingGeneration,
+	// it applies a previewed rollback only to the state that was previewed.
+	BindingGeneration int64
+	DryRun            bool
+	Changes           []SpecChange
+	Warnings          []Warning
 }
 
 // SpecChange is one top-level binding spec field a rollback changes. Current and

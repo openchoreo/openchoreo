@@ -64,8 +64,8 @@ type Reconciler struct {
 
 	// RevisionHistoryLimit is the number of old ResourceReleaseBindingRevisions kept
 	// per binding, for bindings whose spec sets no revisionHistoryLimit and whose
-	// Environment sets no componentRevisionHistoryLimit: the controller's
-	// --component-revision-history-limit, which applies to resource bindings too.
+	// Environment sets no resourceRevisionHistoryLimit: the controller's
+	// --resource-revision-history-limit.
 	// Zero keeps no old revision.
 	RevisionHistoryLimit int
 
@@ -235,7 +235,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		KnownGoodWindow: r.RevisionKnownGoodWindow,
 		// A binding that sets no spec.revisionHistoryLimit takes the
 		// Environment's limit, and when that is unset too, the controller's.
-		HistoryLimit: revision.EnvironmentHistoryLimit(environment, r.RevisionHistoryLimit),
+		HistoryLimit: revision.EnvironmentHistoryLimit(environment, revision.ResourceLimit, r.RevisionHistoryLimit),
 		Recorder:     r.Recorder,
 		APIReader:    r.APIReader,
 	})
@@ -630,12 +630,12 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&openchoreov1alpha1.ResourceRelease{},
 			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForResourceRelease)).
-		// An Environment's componentRevisionHistoryLimit applies to its bindings that set
+		// An Environment's resourceRevisionHistoryLimit applies to its bindings that set
 		// none, so a change to it trims their histories without waiting for
 		// their next reconcile.
 		Watches(&openchoreov1alpha1.Environment{},
 			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForEnvironment),
-			builder.WithPredicates(revision.EnvironmentHistoryLimitChanged())).
+			builder.WithPredicates(revision.EnvironmentHistoryLimitChanged(revision.ResourceLimit))).
 		Named("resourcereleasebinding").
 		Complete(r)
 }

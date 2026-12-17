@@ -8203,6 +8203,11 @@ components:
               value:
                 error: "No previous revision to roll back to: the previously active revision has been deleted: revision 2, active before revision 4; name the revision to roll back to"
                 code: NO_PREVIOUS_REVISION
+            bindingChanged:
+              summary: The binding changed after the state the rollback was previewed against
+              value:
+                error: "The binding changed since the rollback was previewed: release binding \"api-service-development\" is at generation 13, not 12, and revision 6 is active. Preview the rollback again"
+                code: BINDING_CHANGED
 
     RevisionDeleteConflict:
       description: >-
@@ -8307,6 +8312,7 @@ components:
             - NO_PREVIOUS_REVISION
             - AUTO_DEPLOY_ENABLED
             - GITOPS_MANAGED
+            - BINDING_CHANGED
           example: NOT_FOUND
         details:
           type: array
@@ -9103,9 +9109,19 @@ components:
           minimum: 0
           description: >-
             Number of old revisions kept, to allow rollback, for each ReleaseBinding in this
-            environment, and for each ResourceReleaseBinding too. The active revision is always kept
-            and does not count. 0 keeps no old revisions. A binding's own revisionHistoryLimit
-            overrides it. When unset, the controller's --component-revision-history-limit applies.
+            environment. The active revision is always kept and does not count. 0 keeps no old
+            revisions. A binding's own revisionHistoryLimit overrides it. When unset, the
+            controller's --component-revision-history-limit applies.
+          example: 10
+        resourceRevisionHistoryLimit:
+          type: integer
+          format: int32
+          minimum: 0
+          description: >-
+            Number of old revisions kept, to allow rollback, for each ResourceReleaseBinding in this
+            environment. The active revision is always kept and does not count. 0 keeps no old
+            revisions. A binding's own revisionHistoryLimit overrides it. When unset, the
+            controller's --resource-revision-history-limit applies.
           example: 10
 
     EnvironmentStatus:
@@ -12810,8 +12826,8 @@ components:
           description: >-
             Number of old revisions kept for this binding to allow rollback. The active revision is
             always kept and does not count. 0 keeps no old revisions, so the binding cannot be
-            rolled back. When unset, the Environment's componentRevisionHistoryLimit applies, then
-            the controller's --component-revision-history-limit. Changing it creates no revision, and a rollback
+            rolled back. When unset, the Environment's resourceRevisionHistoryLimit applies, then
+            the controller's --resource-revision-history-limit. Changing it creates no revision, and a rollback
             leaves it as it is.
           example: 10
 
@@ -14085,10 +14101,49 @@ components:
           type: string
           format: date-time
           description: When the revision last became Healthy; unset while it is not Healthy
+        activations:
+          type: array
+          maxItems: 10
+          description: >-
+            The times this revision became the binding's active revision, newest first: when it was
+            created, and each time the binding's spec returned to it later, as a rollback does. The
+            last 10 are kept. Recorded by the controller, so a revision made active again by editing
+            the binding directly is listed too.
+          items:
+            $ref: '#/components/schemas/RevisionActivation'
         conditions:
           type: array
           items:
             $ref: '#/components/schemas/Condition'
+
+    RevisionActivation:
+      type: object
+      description: One time a revision became its binding's active revision
+      required:
+        - activatedAt
+        - bindingGeneration
+      properties:
+        activatedAt:
+          type: string
+          format: date-time
+          description: When the controller made the revision active
+        bindingGeneration:
+          type: integer
+          format: int64
+          description: The binding's metadata.generation the revision became active at
+          example: 7
+        replacedRevision:
+          type: integer
+          format: int64
+          description: Number of the revision active before this one; omitted when none was
+          example: 4
+        message:
+          type: string
+          maxLength: 1024
+          description: >-
+            The reason given for the change that made the revision active, such as a rollback's
+            message
+          example: Payments failing since r4
 
     RollbackRequest:
       type: object
@@ -14121,6 +14176,18 @@ components:
             binding's RevisionReactivated event, and recorded in the audit log. A rollback
             creates no revision, so it is not stored on one.
           example: Payments failing since r4
+        expectedBindingGeneration:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            Apply the rollback only to this state of the binding: its metadata.generation, which
+            every spec change raises, as a dry run returned it in bindingGeneration. When the
+            binding has changed since, such as by a deploy after the preview, the rollback is
+            refused with 409 BINDING_CHANGED and nothing is changed. Checked in the same read the
+            write is conditioned on, so no change can come in between. Omit it to roll back
+            whatever the binding's current state.
+          example: 12
 
     DeleteBindingRevisionResponse:
       type: object
@@ -14190,6 +14257,14 @@ components:
           format: int64
           description: The revision that was active when the rollback was made
           example: 5
+        bindingGeneration:
+          type: integer
+          format: int64
+          description: >-
+            The binding's metadata.generation the rollback was checked against. Send it back as
+            expectedBindingGeneration to apply a previewed rollback only if the binding has not
+            changed since.
+          example: 12
         dryRun:
           type: boolean
           description: True when nothing was written

@@ -119,6 +119,9 @@ func (s *releaseBindingService) RollbackReleaseBinding(ctx context.Context, name
 	if err := bindingrevision.CheckBindingUID(binding, req.BindingUID, ErrReleaseBindingNotFound); err != nil {
 		return nil, err
 	}
+	if err := bindingrevision.CheckExpectedGeneration(binding, "release binding", req.ExpectedBindingGeneration); err != nil {
+		return nil, err
+	}
 
 	if err := s.refuseUnrollable(ctx, namespaceName, releaseBindingName, binding); err != nil {
 		return nil, err
@@ -194,11 +197,12 @@ func (s *releaseBindingService) RollbackReleaseBinding(ctx context.Context, name
 		RevisionName: target.Name,
 		RevisionDisplayName: revision.DisplayName(target.Spec.BindingSpec.Owner.ComponentName,
 			target.Spec.Revision),
-		Revision:       targetRevision,
-		TargetRevision: targetRevision,
-		RevertedFrom:   &revertedFrom,
-		DryRun:         req.DryRun,
-		Changes:        changes,
+		Revision:          targetRevision,
+		TargetRevision:    targetRevision,
+		RevertedFrom:      &revertedFrom,
+		BindingGeneration: binding.Generation,
+		DryRun:            req.DryRun,
+		Changes:           changes,
 	}
 
 	result.Warnings = bindingrevision.CommonWarnings(targetRevision, target.Status, noSpecChange,
