@@ -169,8 +169,8 @@ spec:
             name: ${parameters.volumeName}
             emptyDir: |
               ${environmentConfigs.sizeLimit != "" || environmentConfigs.medium != "" ? {
-                "sizeLimit": environmentConfigs.sizeLimit != "" ? environmentConfigs.sizeLimit : oc_omit(),
-                "medium": environmentConfigs.medium != "" ? environmentConfigs.medium : oc_omit()
+                "sizeLimit": environmentConfigs.sizeLimit != "" ? environmentConfigs.sizeLimit : riti_omit(),
+                "medium": environmentConfigs.medium != "" ? environmentConfigs.medium : riti_omit()
               } : {}}
 
     # Add volumeMounts to each specified container

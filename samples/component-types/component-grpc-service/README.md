@@ -44,11 +44,11 @@ path to attach a prefix to. So for multiple gRPC components to coexist on the sa
 without colliding (e.g. two components both serving `greeter.Greeter`), each endpoint needs
 its **own hostname**.
 
-This ComponentType builds a unique subdomain per endpoint with `oc_dns_label(...)` (a
+This ComponentType builds a unique subdomain per endpoint with `riti_dns_label(...)` (a
 DNS-safe, ≤63-character label derived from component / endpoint / environment / namespace):
 
 ```
-<oc_dns_label(component, endpoint, environment, namespace)>.openritiapis.localhost
+<riti_dns_label(component, endpoint, environment, namespace)>.openritiapis.localhost
 # e.g. demo-app-grpc-grpc-development-default-3b9d1d04.openritiapis.localhost
 ```
 

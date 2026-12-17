@@ -92,7 +92,7 @@ spec:
             requests:
               storage: ${environmentConfigs.size}
           storageClassName: |
-            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : oc_omit()}
+            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : riti_omit()}
 
   patches:
     # Attach the PVC to the pod as a named volume.
@@ -123,4 +123,4 @@ spec:
             mountPath: ${parameters.mountPath}
             readOnly: ${parameters.readOnly}
             subPath: |
-              ${has(parameters.subPath) ? parameters.subPath : oc_omit()}
+              ${has(parameters.subPath) ? parameters.subPath : riti_omit()}

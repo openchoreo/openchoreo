@@ -554,7 +554,7 @@ func TestRenderManifests(t *testing.T) {
 			"kind":       "Probe",
 			"spec": map[string]any{
 				"alwaysPresent": "yes",
-				"conditional":   "${parameters.show ? 'visible' : oc_omit()}",
+				"conditional":   "${parameters.show ? 'visible' : riti_omit()}",
 			},
 		}))
 		setParams(t, input, map[string]any{"show": false})
@@ -565,7 +565,7 @@ func TestRenderManifests(t *testing.T) {
 		spec := got.Entries[0].Object["spec"].(map[string]any)
 		require.Equal(t, "yes", spec["alwaysPresent"])
 		_, present := spec["conditional"]
-		require.False(t, present, "oc_omit() should remove the key from the rendered output")
+		require.False(t, present, "riti_omit() should remove the key from the rendered output")
 	})
 
 	t.Run("does_not_force_set_namespace", func(t *testing.T) {

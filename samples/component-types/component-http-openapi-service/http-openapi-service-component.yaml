@@ -65,9 +65,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   env: ${dependencies.toContainerEnvs()}
 
     - id: service
@@ -90,9 +90,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          name: ${riti_generate_name(metadata.componentName, endpoint.key)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
           # The gateway exposes a unique per-endpoint prefix (/<component>-<endpoint>) and
           # the rules below render one match per API operation, so the first match is a
           # specific operation rather than the base. Declare the invoke base path here so
@@ -135,15 +135,15 @@ spec:
         apiVersion: gateway.kgateway.dev/v1alpha1
         kind: TrafficPolicy
         metadata:
-          name: '${oc_generate_name(metadata.componentName, endpoint.key, "rewrite")}'
+          name: '${riti_generate_name(metadata.componentName, endpoint.key, "rewrite")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           # Target the HTTPRoute rendered above for this endpoint.
           targetRefs:
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
-              name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+              name: ${riti_generate_name(metadata.componentName, endpoint.key)}
           # Strip the unique gateway prefix and restore the endpoint's real basePath,
           # preserving everything after it (capture group \1 includes any path parameter
           # matched by the route's RegularExpression rules). A single rewrite covers every

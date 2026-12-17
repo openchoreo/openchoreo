@@ -132,16 +132,16 @@ spec:
                       ((has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '') ||
                        (has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '')))
                     ? {
-                        "cpu": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : oc_omit(),
-                        "memory": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory : oc_omit()
+                        "cpu": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : riti_omit(),
+                        "memory": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory : riti_omit()
                       }
-                    : oc_omit()}
+                    : riti_omit()}
                 maxAllowed: |
                   ${(has(parameters.maxAllowed) &&
                       ((has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '') ||
                        (has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '')))
                     ? {
-                        "cpu": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : oc_omit(),
-                        "memory": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory : oc_omit()
+                        "cpu": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : riti_omit(),
+                        "memory": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory : riti_omit()
                       }
-                    : oc_omit()}
+                    : riti_omit()}

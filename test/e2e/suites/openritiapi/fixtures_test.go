@@ -66,9 +66,9 @@ spec:
                 - name: main
                   image: "${workload.container.image}"
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
 `, namespace, name)
 }
 

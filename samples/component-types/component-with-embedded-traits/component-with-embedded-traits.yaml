@@ -290,9 +290,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   resources:
                     requests:
                       cpu: ${environmentConfigs.resources.requests.cpu}
@@ -324,9 +324,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint)}
+          name: ${riti_generate_name(metadata.componentName, endpoint)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -356,9 +356,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.componentName, endpoint, "internal")}'
+          name: '${riti_generate_name(metadata.componentName, endpoint, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "internal"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -426,7 +426,7 @@ spec:
               "secretKey": secret.name,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: secret-file-external
@@ -451,7 +451,7 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}
 
 ---
 # Component using the ComponentType with embedded traits

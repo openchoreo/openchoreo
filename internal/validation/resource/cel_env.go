@@ -110,7 +110,7 @@ func extendEnvWithApplied(env *cel.Env) (*cel.Env, error) {
 }
 
 // createBaseEnv creates the base CEL environment with the standard
-// template extensions (oc_omit and friends). Component-specific helpers
+// template extensions (riti_omit and friends). Component-specific helpers
 // (configurations.*, dependencies.*, connections.*) are deliberately absent —
 // those are component-render-time concerns and have no meaning for resource
 // templates.

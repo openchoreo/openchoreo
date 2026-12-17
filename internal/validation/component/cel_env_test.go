@@ -123,11 +123,11 @@ func TestBuildComponentCELEnv_CustomFunctions(t *testing.T) {
 
 	// Test OpenRiti custom functions
 	testCases := []string{
-		`oc_merge({}, {})`,
-		`oc_omit()`,
-		`oc_generate_name("prefix")`,
-		`oc_generate_name_limit(52, "prefix")`,
-		`oc_generate_name_limit(52, "prefix", "suffix")`,
+		`riti_merge({}, {})`,
+		`riti_omit()`,
+		`riti_generate_name("prefix")`,
+		`riti_generate_name_limit(52, "prefix")`,
+		`riti_generate_name_limit(52, "prefix", "suffix")`,
 	}
 
 	for _, expr := range testCases {

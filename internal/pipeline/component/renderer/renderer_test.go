@@ -663,7 +663,7 @@ template:
   kind: ConfigMap
   metadata:
     name: test
-    annotations: ${oc_omit()}
+    annotations: ${riti_omit()}
 `,
 			context: map[string]any{},
 			wantErr: false,

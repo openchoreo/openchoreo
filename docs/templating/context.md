@@ -234,7 +234,7 @@ includeWhen: ${has(dataplane.secretStore)}
 # Or use ternary for conditional values
 secretStoreRef:
   ${has(dataplane.secretStore) ? {"name":
-    dataplane.secretStore}: oc_omit()}
+    dataplane.secretStore}: riti_omit()}
 ```
 
 **Example usage:**
@@ -361,9 +361,9 @@ spec:
     apiVersion: gateway.networking.k8s.io/v1
     kind: HTTPRoute
     metadata:
-      name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+      name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
       namespace: ${metadata.namespace}
-      labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
+      labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
     spec:
       parentRefs:
         - name: ${gateway.ingress.external.name}
@@ -395,9 +395,9 @@ spec:
     apiVersion: gateway.networking.k8s.io/v1
     kind: HTTPRoute
     metadata:
-      name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
+      name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
       namespace: ${metadata.namespace}
-      labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
+      labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
     spec:
       parentRefs:
         - name: ${gateway.ingress.internal.name}
@@ -799,7 +799,7 @@ trait:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: ${oc_generate_name(metadata.name, trait.instanceName)}
+  name: ${riti_generate_name(metadata.name, trait.instanceName)}
   labels:
     trait: ${trait.name}
     instance: ${trait.instanceName}
@@ -968,7 +968,7 @@ resources:
       apiVersion: v1
       kind: Service
       metadata:
-        name: ${oc_generate_name(metadata.name, port.name)}
+        name: ${riti_generate_name(metadata.name, port.name)}
       spec:
         ports:
           - port: ${port.port}   # Access loop variable

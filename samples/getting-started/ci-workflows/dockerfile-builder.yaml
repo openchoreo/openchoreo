@@ -226,7 +226,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret

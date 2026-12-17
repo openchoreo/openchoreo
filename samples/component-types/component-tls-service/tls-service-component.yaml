@@ -67,9 +67,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   env: ${dependencies.toContainerEnvs()}
                   volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
               volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
@@ -94,9 +94,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: TLSRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          name: ${riti_generate_name(metadata.componentName, endpoint.key)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external", "openriti.dev/tls-mode": "passthrough"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external", "openriti.dev/tls-mode": "passthrough"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}

@@ -124,7 +124,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: config
-          annotations: ${oc_omit()}
+          annotations: ${riti_omit()}
 `,
 			context: map[string]any{},
 			wantResourcesYAML: `
@@ -154,7 +154,7 @@ spec:
           accessModes:
             - ReadWriteOnce
           storageClassName: |
-            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : oc_omit()}
+            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : riti_omit()}
 `,
 			context: map[string]any{
 				"environmentConfigs": map[string]any{

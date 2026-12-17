@@ -47,7 +47,7 @@ spec:
         kind: Namespace
         metadata:
           name: ${metadata.namespace}
-          labels: ${oc_merge(metadata.labels, environmentConfigs.namespaceLabels)}
+          labels: ${riti_merge(metadata.labels, environmentConfigs.namespaceLabels)}
           annotations: ${environmentConfigs.namespaceAnnotations}
 
 ---
@@ -273,7 +273,7 @@ spec:
           labels: ${metadata.labels}
         automountServiceAccountToken: false
         imagePullSecrets: |
-          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : riti_omit()}
 
     - id: deployment
       template:
@@ -298,9 +298,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   resources:
                     requests:
                       cpu: ${environmentConfigs.resources.requests.cpu}
@@ -383,7 +383,7 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}
 
 ---
 apiVersion: openriti.dev/v1alpha1
@@ -485,7 +485,7 @@ spec:
           labels: ${metadata.labels}
         automountServiceAccountToken: false
         imagePullSecrets: |
-          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : riti_omit()}
 
     - id: deployment
       template:
@@ -510,9 +510,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   resources:
                     requests:
                       cpu: ${environmentConfigs.resources.requests.cpu}
@@ -545,9 +545,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -589,9 +589,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -684,7 +684,7 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}
 
 ---
 apiVersion: openriti.dev/v1alpha1
@@ -774,7 +774,7 @@ spec:
           labels: ${metadata.labels}
         automountServiceAccountToken: false
         imagePullSecrets: |
-          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : riti_omit()}
 
     - id: deployment
       template:
@@ -799,9 +799,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   resources:
                     requests:
                       cpu: ${environmentConfigs.resources.requests.cpu}
@@ -835,9 +835,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -845,7 +845,7 @@ spec:
           hostnames: |
             ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, riti_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             - backendRefs:
                 - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
@@ -857,9 +857,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -867,7 +867,7 @@ spec:
           hostnames: |
             ${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, riti_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             - backendRefs:
                 - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
@@ -942,7 +942,7 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}
 
 ---
 apiVersion: openriti.dev/v1alpha1
@@ -1043,7 +1043,7 @@ spec:
           labels: ${metadata.labels}
         automountServiceAccountToken: false
         imagePullSecrets: |
-          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : riti_omit()}
 
     - id: cronjob
       template:
@@ -1056,7 +1056,7 @@ spec:
         spec:
           schedule: ${environmentConfigs.schedule}
           timeZone: |
-            ${has(parameters.timeZone) ? parameters.timeZone : oc_omit()}
+            ${has(parameters.timeZone) ? parameters.timeZone : riti_omit()}
           successfulJobsHistoryLimit: ${parameters.successfulJobsHistoryLimit}
           failedJobsHistoryLimit: ${parameters.failedJobsHistoryLimit}
           concurrencyPolicy: ${parameters.concurrencyPolicy}
@@ -1078,9 +1078,9 @@ spec:
                       image: ${workload.container.image}
                       imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                       command: |
-                        ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                        ${has(workload.container.command) ? workload.container.command : riti_omit()}
                       args: |
-                        ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                        ${has(workload.container.args) ? workload.container.args : riti_omit()}
                       resources:
                         requests:
                           cpu: ${environmentConfigs.resources.requests.cpu}
@@ -1163,7 +1163,7 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}
 
 ---
 apiVersion: openriti.dev/v1alpha1
@@ -1454,18 +1454,18 @@ spec:
                            "resources": {"requests": {"storage": environmentConfigs.storageSize}},
                            "storageClassName": environmentConfigs.storageClassName != ""
                              ? environmentConfigs.storageClassName
-                             : oc_omit()}}]
-              : oc_omit()}
+                             : riti_omit()}}]
+              : riti_omit()}
           # Delete the PVC when the StatefulSet itself is torn down (Resource
           # deleted), but keep it across ordinary pod restarts/rolling updates.
           persistentVolumeClaimRetentionPolicy: |
             ${environmentConfigs.persistenceEnabled
               ? {"whenDeleted": "Delete", "whenScaled": "Retain"}
-              : oc_omit()}
+              : riti_omit()}
           template:
             metadata:
               # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
-              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
+              labels: '${riti_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: postgres
@@ -1511,7 +1511,7 @@ spec:
                 # is supplied by volumeClaimTemplates above instead.
                 - |
                   ${environmentConfigs.persistenceEnabled
-                    ? oc_omit()
+                    ? riti_omit()
                     : {"name": "data", "emptyDir": {}}}
                 - name: init-scripts
                   configMap:
@@ -1535,7 +1535,7 @@ spec:
           template:
             metadata:
               # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
-              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
+              labels: '${riti_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 - name: adminer
@@ -1741,7 +1741,7 @@ spec:
           template:
             metadata:
               # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
-              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
+              labels: '${riti_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: valkey
@@ -1779,7 +1779,7 @@ spec:
           template:
             metadata:
               # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
-              labels: '${oc_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
+              labels: '${riti_merge(metadata.labels, {"app": metadata.name + "-admin"})}'
             spec:
               containers:
                 # Redis Commander upstream does not publish semver tags; only
@@ -1984,7 +1984,7 @@ spec:
           template:
             metadata:
               # Platform labels on the pods let the Resource's Logs, Events and Metrics tabs find them.
-              labels: '${oc_merge(metadata.labels, {"app": metadata.name})}'
+              labels: '${riti_merge(metadata.labels, {"app": metadata.name})}'
             spec:
               containers:
                 - name: nats
@@ -2227,7 +2227,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret
@@ -2447,7 +2447,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret
@@ -2669,7 +2669,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret
@@ -2926,7 +2926,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret
@@ -3668,7 +3668,7 @@ spec:
             requests:
               storage: ${environmentConfigs.size}
           storageClassName: |
-            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : oc_omit()}
+            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : riti_omit()}
 
   patches:
     # Attach the PVC to the pod as a named volume.
@@ -3699,7 +3699,7 @@ spec:
             mountPath: ${parameters.mountPath}
             readOnly: ${parameters.readOnly}
             subPath: |
-              ${has(parameters.subPath) ? parameters.subPath : oc_omit()}
+              ${has(parameters.subPath) ? parameters.subPath : riti_omit()}
 
 ---
 ---
@@ -3836,16 +3836,16 @@ spec:
                       ((has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '') ||
                        (has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '')))
                     ? {
-                        "cpu": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : oc_omit(),
-                        "memory": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory : oc_omit()
+                        "cpu": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : riti_omit(),
+                        "memory": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory : riti_omit()
                       }
-                    : oc_omit()}
+                    : riti_omit()}
                 maxAllowed: |
                   ${(has(parameters.maxAllowed) &&
                       ((has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '') ||
                        (has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '')))
                     ? {
-                        "cpu": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : oc_omit(),
-                        "memory": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory : oc_omit()
+                        "cpu": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : riti_omit(),
+                        "memory": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory : riti_omit()
                       }
-                    : oc_omit()}
+                    : riti_omit()}
