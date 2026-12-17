@@ -104,13 +104,15 @@ func (s *resourceReleaseBindingService) RollbackResourceReleaseBinding(ctx conte
 	if err := bindingrevision.CheckBindingUID(binding, req.BindingUID, ErrResourceReleaseBindingNotFound); err != nil {
 		return nil, err
 	}
-	if err := bindingrevision.CheckExpectedGeneration(binding, "resource release binding", req.ExpectedBindingGeneration); err != nil {
-		return nil, err
-	}
 
 	// A binding applied from Git would be restored from Git on the next sync:
 	// refuse, dry runs included, and change nothing.
 	if err := bindingrevision.RejectGitOpsManaged(binding, "resource release binding"); err != nil {
+		return nil, err
+	}
+	// After the refusal no preview can change: a binding a rollback can never
+	// hold is refused as such, however stale the preview.
+	if err := bindingrevision.CheckExpectedGeneration(binding, "resource release binding", req.ExpectedBindingGeneration); err != nil {
 		return nil, err
 	}
 
