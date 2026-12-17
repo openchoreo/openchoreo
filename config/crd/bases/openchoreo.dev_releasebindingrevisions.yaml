@@ -358,6 +358,52 @@ spec:
               ResourceReleaseBindingRevision. It is written by the controller and keeps changing
               after the revision is created.
             properties:
+              activations:
+                description: |-
+                  Activations records the times this revision became the binding's active
+                  revision, newest first: when it was created, and each time the binding's
+                  spec returned to it later, as a rollback does. Only the most recent
+                  MaxRevisionActivations are kept. The controller writes them, so a
+                  revision made active again by editing the binding directly is recorded
+                  as well as one made active through the API.
+                items:
+                  description: |-
+                    RevisionActivation records one time a revision became its binding's active
+                    revision.
+                  properties:
+                    activatedAt:
+                      description: ActivatedAt is when the controller made the revision
+                        active.
+                      format: date-time
+                      type: string
+                    bindingGeneration:
+                      description: |-
+                        BindingGeneration is the binding's metadata.generation the revision
+                        became active at.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    message:
+                      description: |-
+                        Message is the reason given for the change that made the revision
+                        active, taken from the binding's openchoreo.dev/change-message
+                        annotation: for a rollback, the rollback's message.
+                      maxLength: 1024
+                      type: string
+                    replacedRevision:
+                      description: |-
+                        ReplacedRevision is the number of the revision that was active before
+                        this one; omitted when none was.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                  required:
+                  - activatedAt
+                  - bindingGeneration
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-type: atomic
               active:
                 description: |-
                   Active is true for the revision recording the spec the binding last
