@@ -3694,6 +3694,11 @@ func (in *EnvironmentSpec) DeepCopyInto(out *EnvironmentSpec) {
 		*out = new(int32)
 		**out = **in
 	}
+	if in.ResourceRevisionHistoryLimit != nil {
+		in, out := &in.ResourceRevisionHistoryLimit, &out.ResourceRevisionHistoryLimit
+		*out = new(int32)
+		**out = **in
+	}
 	if in.Observe != nil {
 		in, out := &in.Observe, &out.Observe
 		*out = new(EnvironmentObserve)

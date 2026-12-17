@@ -342,6 +342,13 @@ var _ = Describe("ResourceReleaseBinding controller — revisions", func() {
 			GinkgoHelper()
 			env := &openchoreov1alpha1.Environment{}
 			Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: envName}, env)).To(Succeed())
+			env.Spec.ResourceRevisionHistoryLimit = limit
+			Expect(k8sClient.Update(ctx, env)).To(Succeed())
+		}
+		setEnvironmentComponentLimit := func(limit *int32) {
+			GinkgoHelper()
+			env := &openchoreov1alpha1.Environment{}
+			Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: envName}, env)).To(Succeed())
 			env.Spec.ComponentRevisionHistoryLimit = limit
 			Expect(k8sClient.Update(ctx, env)).To(Succeed())
 		}
@@ -367,6 +374,13 @@ var _ = Describe("ResourceReleaseBinding controller — revisions", func() {
 
 			Expect(revisionNumbers()).To(Equal([]int64{3}))
 			Expect(fetchBinding().Status.CurrentRevision).To(Equal(bindingName + "-r3"))
+		})
+
+		It("ignores the Environment's component limit, which applies to ReleaseBindings only", func() {
+			reconciler.RevisionHistoryLimit = 10
+			setEnvironmentComponentLimit(ptr.To(int32(0)))
+			threeRevisions()
+			Expect(revisionNumbers()).To(Equal([]int64{1, 2, 3}))
 		})
 
 		It("uses the Environment's limit when the binding sets none, and trims when it is lowered", func() {

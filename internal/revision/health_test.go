@@ -793,44 +793,75 @@ func TestResourceReleaseBindingSpecHash_IgnoresTheLimit(t *testing.T) {
 
 func TestEnvironmentHistoryLimit(t *testing.T) {
 	env := &openchoreov1alpha1.Environment{}
-	assert.Equal(t, 7, EnvironmentHistoryLimit(nil, 7), "no Environment: the controller's limit")
-	assert.Equal(t, 7, EnvironmentHistoryLimit(env, 7), "unset on the Environment: the controller's limit")
+	for _, limit := range []EnvironmentLimit{ComponentLimit, ResourceLimit} {
+		assert.Equal(t, 7, EnvironmentHistoryLimit(nil, limit, 7), "no Environment: the controller's limit")
+		assert.Equal(t, 7, EnvironmentHistoryLimit(env, limit, 7), "unset on the Environment: the controller's limit")
+	}
 
 	env.Spec.ComponentRevisionHistoryLimit = ptr.To(int32(3))
-	assert.Equal(t, 3, EnvironmentHistoryLimit(env, 7))
+	assert.Equal(t, 3, EnvironmentHistoryLimit(env, ComponentLimit, 7))
+	assert.Equal(t, 7, EnvironmentHistoryLimit(env, ResourceLimit, 7),
+		"the component limit does not apply to resource bindings")
+
+	env.Spec.ResourceRevisionHistoryLimit = ptr.To(int32(5))
+	assert.Equal(t, 3, EnvironmentHistoryLimit(env, ComponentLimit, 7),
+		"the resource limit does not apply to component bindings")
+	assert.Equal(t, 5, EnvironmentHistoryLimit(env, ResourceLimit, 7))
 
 	env.Spec.ComponentRevisionHistoryLimit = ptr.To(int32(0))
-	assert.Equal(t, 0, EnvironmentHistoryLimit(env, 7), "an explicit 0 is a limit, not unset")
+	env.Spec.ResourceRevisionHistoryLimit = ptr.To(int32(0))
+	assert.Equal(t, 0, EnvironmentHistoryLimit(env, ComponentLimit, 7), "an explicit 0 is a limit, not unset")
+	assert.Equal(t, 0, EnvironmentHistoryLimit(env, ResourceLimit, 7), "an explicit 0 is a limit, not unset")
 }
 
 func TestEnvironmentHistoryLimitChanged(t *testing.T) {
-	env := func(limit *int32) *openchoreov1alpha1.Environment {
-		e := &openchoreov1alpha1.Environment{}
-		e.Spec.ComponentRevisionHistoryLimit = limit
-		return e
-	}
-	p := EnvironmentHistoryLimitChanged()
-	tests := []struct {
-		name     string
-		old, new *int32
-		want     bool
+	for _, kind := range []struct {
+		name  string
+		limit EnvironmentLimit
+		set   func(*openchoreov1alpha1.EnvironmentSpec, *int32)
+		other func(*openchoreov1alpha1.EnvironmentSpec, *int32)
 	}{
-		{name: "unset to unset", want: false},
-		{name: "unset to set", new: ptr.To(int32(3)), want: true},
-		{name: "set to unset", old: ptr.To(int32(3)), want: true},
-		{name: "unset to zero", new: ptr.To(int32(0)), want: true},
-		{name: "same value", old: ptr.To(int32(3)), new: ptr.To(int32(3)), want: false},
-		{name: "different value", old: ptr.To(int32(3)), new: ptr.To(int32(4)), want: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, p.Update(event.UpdateEvent{ObjectOld: env(tt.old), ObjectNew: env(tt.new)}))
+		{"component", ComponentLimit,
+			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ComponentRevisionHistoryLimit = l },
+			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ResourceRevisionHistoryLimit = l }},
+		{"resource", ResourceLimit,
+			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ResourceRevisionHistoryLimit = l },
+			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ComponentRevisionHistoryLimit = l }},
+	} {
+		t.Run(kind.name, func(t *testing.T) {
+			env := func(limit *int32) *openchoreov1alpha1.Environment {
+				e := &openchoreov1alpha1.Environment{}
+				kind.set(&e.Spec, limit)
+				return e
+			}
+			p := EnvironmentHistoryLimitChanged(kind.limit)
+			tests := []struct {
+				name     string
+				old, new *int32
+				want     bool
+			}{
+				{name: "unset to unset", want: false},
+				{name: "unset to set", new: ptr.To(int32(3)), want: true},
+				{name: "set to unset", old: ptr.To(int32(3)), want: true},
+				{name: "unset to zero", new: ptr.To(int32(0)), want: true},
+				{name: "same value", old: ptr.To(int32(3)), new: ptr.To(int32(3)), want: false},
+				{name: "different value", old: ptr.To(int32(3)), new: ptr.To(int32(4)), want: true},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					assert.Equal(t, tt.want, p.Update(event.UpdateEvent{ObjectOld: env(tt.old), ObjectNew: env(tt.new)}))
+				})
+			}
+			otherChanged := env(nil)
+			kind.other(&otherChanged.Spec, ptr.To(int32(4)))
+			assert.False(t, p.Update(event.UpdateEvent{ObjectOld: env(nil), ObjectNew: otherChanged}),
+				"a change to the other kind's limit is not this kind's change")
+			assert.True(t, p.Create(event.CreateEvent{Object: env(ptr.To(int32(3)))}),
+				"an Environment created again can set a limit its bindings have not applied")
+			assert.False(t, p.Delete(event.DeleteEvent{Object: env(ptr.To(int32(3)))}))
+			assert.False(t, p.Update(event.UpdateEvent{ObjectOld: &openchoreov1alpha1.ReleaseBinding{}, ObjectNew: env(nil)}))
 		})
 	}
-	assert.True(t, p.Create(event.CreateEvent{Object: env(ptr.To(int32(3)))}),
-		"an Environment created again can set a limit its bindings have not applied")
-	assert.False(t, p.Delete(event.DeleteEvent{Object: env(ptr.To(int32(3)))}))
-	assert.False(t, p.Update(event.UpdateEvent{ObjectOld: &openchoreov1alpha1.ReleaseBinding{}, ObjectNew: env(nil)}))
 }
 
 // A revision whose number is not yet persisted in status.highestRevision is the
