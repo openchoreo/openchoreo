@@ -94,16 +94,19 @@ func TestConfirm(t *testing.T) {
 
 // fakeAPI records the rollback calls it receives.
 type fakeAPI struct {
-	calls   []bool   // the dryRun flag of each call
-	targets []*int64 // the revision each call named; nil asks for the previous one
-	preview *gen.RollbackResponse
-	result  *gen.RollbackResponse
-	err     error
+	calls    []bool   // the dryRun flag of each call
+	targets  []*int64 // the revision each call named; nil asks for the previous one
+	expected []int64  // the binding generation each call was limited to; 0 for none
+	preview  *gen.RollbackResponse
+	result   *gen.RollbackResponse
+	err      error
 }
 
-func (f *fakeAPI) rollback(_ context.Context, revision *int64, dryRun bool) (*gen.RollbackResponse, error) {
+func (f *fakeAPI) rollback(_ context.Context, revision *int64, dryRun bool,
+	expected int64) (*gen.RollbackResponse, error) {
 	f.calls = append(f.calls, dryRun)
 	f.targets = append(f.targets, revision)
+	f.expected = append(f.expected, expected)
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -125,7 +128,7 @@ func newFakeAPI() *fakeAPI {
 	changes := []gen.RollbackSpecChange{{Field: "releaseName", Current: "api-ccc", Target: "api-aaa"}}
 	resp := func(dryRun bool) *gen.RollbackResponse {
 		return &gen.RollbackResponse{RevisionName: "api-dev-r1", Revision: 1, TargetRevision: 1, RevertedFrom: ptr(int64(3)),
-			DryRun: dryRun, Changes: changes, Warnings: warnings}
+			BindingGeneration: ptr(int64(12)), DryRun: dryRun, Changes: changes, Warnings: warnings}
 	}
 	return &fakeAPI{preview: resp(true), result: resp(false)}
 }
@@ -334,14 +337,41 @@ func TestRunRollback_ImplicitWithoutTerminalNeedsYes(t *testing.T) {
 	assert.Equal(t, []bool{true}, api.calls, "nothing is applied")
 }
 
-func TestRunRollback_NotesAnActiveRevisionThatChangedAfterThePreview(t *testing.T) {
+// The confirmed rollback is applied only to the binding state the user saw:
+// it carries the generation the preview returned, so a deploy that lands even
+// after the second preview is refused by the server instead of overwritten.
+func TestRunRollback_AppliesOnlyToThePreviewedGeneration(t *testing.T) {
 	api := newFakeAPI()
-	api.result.RevertedFrom = ptr(int64(5))
 	confirmer, _ := answer(true, nil)
-	out, err := runImplicit(t, api, RollbackOptions{Confirm: confirmer})
+	_, err := runImplicit(t, api, RollbackOptions{Confirm: confirmer})
 	require.NoError(t, err)
-	assert.Contains(t, out, "Note: the active revision changed from 3 to 5 after the preview; "+
-		"the rollback went to revision 1 as confirmed.")
+	assert.Equal(t, []bool{true, true, false}, api.calls)
+	assert.Equal(t, []int64{0, 0, 12}, api.expected, "previews check nothing; the apply sends the previewed generation")
+}
+
+func TestRunRollback_ReportsABindingChangedJustBeforeTheApply(t *testing.T) {
+	first := newFakeAPI().preview
+	var sentGeneration int64
+	confirmer, _ := answer(true, nil)
+	err := RunRollback(context.Background(), RollbackOptions{Kind: testKind, Binding: testBindingName, Revision: 1,
+		Out: io.Discard, Confirm: confirmer},
+		func(_ context.Context, _ *int64, dryRun bool, expected int64) (*gen.RollbackResponse, error) {
+			if dryRun {
+				return first, nil
+			}
+			sentGeneration = expected
+			return nil, errors.New("The binding changed since the rollback was previewed: release binding " +
+				"\"api-dev\" is at generation 13, not 12. Preview the rollback again")
+		})
+	require.ErrorContains(t, err, "The binding changed since the rollback was previewed")
+	assert.Equal(t, int64(12), sentGeneration)
+}
+
+func TestRunRollback_YesSendsNoGeneration(t *testing.T) {
+	api := newFakeAPI()
+	_, err := run(t, api, RollbackOptions{Yes: true})
+	require.NoError(t, err)
+	assert.Equal(t, []int64{0}, api.expected, "--yes applies without a preview, so there is no state to hold it to")
 }
 
 func TestRunRollback_ExplicitRevisionIsSentAsGiven(t *testing.T) {
@@ -535,7 +565,7 @@ func TestRunDelete_NoTerminalNeedsYes(t *testing.T) {
 func sequence(previews ...*gen.RollbackResponse) (RollbackFunc, *bool) {
 	applied := false
 	next := 0
-	return func(_ context.Context, _ *int64, dryRun bool) (*gen.RollbackResponse, error) {
+	return func(_ context.Context, _ *int64, dryRun bool, _ int64) (*gen.RollbackResponse, error) {
 		if !dryRun {
 			applied = true
 			return previews[len(previews)-1], nil
@@ -560,6 +590,19 @@ func TestRunRollback_RefusesWhenTheActiveRevisionChangedAfterThePreview(t *testi
 	assert.False(t, *applied, "the confirmed rollback is not applied over a deploy the user did not see")
 }
 
+func TestRunRollback_RefusesWhenTheBindingChangedAfterThePreview(t *testing.T) {
+	first := newFakeAPI().preview
+	later := *first
+	later.BindingGeneration = ptr(int64(13)) // a deploy the controller has not recorded yet
+	rollback, applied := sequence(first, &later)
+	confirmer, _ := answer(true, nil)
+
+	err := RunRollback(context.Background(), RollbackOptions{Kind: testKind, Binding: testBindingName, Revision: 1,
+		Out: io.Discard, Confirm: confirmer}, rollback)
+	require.ErrorContains(t, err, "the binding changed (generation 12, now 13) since the preview; nothing was changed")
+	assert.False(t, *applied)
+}
+
 func TestRunRollback_RefusesOnAWarningThePreviewDidNotShow(t *testing.T) {
 	first := newFakeAPI().preview
 	later := *first
@@ -577,7 +620,11 @@ func TestRunRollback_RefusesOnAWarningThePreviewDidNotShow(t *testing.T) {
 
 func TestLiteral_EscapesControlCharacters(t *testing.T) {
 	assert.Equal(t, `fix \x1b[31mred\x1b[0m \u009b`, literal("fix \x1b[31mred\x1b[0m \u009b"))
-	assert.Equal(t, "two\nlines\tand tab", literal("two\nlines\tand tab"))
+	assert.Equal(t, `two\nlines\tand tab\r`, literal("two\nlines\tand tab\r"),
+		"a message cannot start a line that looks like occ output")
+	assert.Equal(t, `a\u2028b\u2029c`, literal("a\u2028b\u2029c"), "nor with a Unicode line separator")
+	assert.Equal(t, `safe\u202eevil\u200b`, literal("safe\u202eevil\u200b"), "format characters are escaped")
+	assert.Equal(t, "naïve 日本語 ✓", literal("naïve 日本語 ✓"), "printable text is kept as it is")
 	assert.Equal(t, `bell\x07`, shortMessage("bell\a"))
 }
 

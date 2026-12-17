@@ -519,8 +519,8 @@ func (r *ReleaseBinding) Rollback(params RollbackParams) error {
 		Yes:      params.Yes,
 		Out:      os.Stdout,
 		Confirm:  r.confirm,
-	}, func(ctx context.Context, revision *int64, dryRun bool) (*gen.RollbackResponse, error) {
+	}, func(ctx context.Context, revision *int64, dryRun bool, expectedGeneration int64) (*gen.RollbackResponse, error) {
 		return r.client.RollbackReleaseBinding(ctx, params.Namespace, params.ReleaseBindingName,
-			bindingrevision.RollbackRequest(revision, dryRun, params.Message))
+			bindingrevision.RollbackRequest(revision, dryRun, params.Message, expectedGeneration))
 	})
 }

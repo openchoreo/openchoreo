@@ -37,12 +37,12 @@ func TestWithChangeMessage(t *testing.T) {
 
 func TestRollbackRequest_SendsTheMessageOnlyWhenApplied(t *testing.T) {
 	rev := int64(2)
-	preview := RollbackRequest(&rev, true, "Payments failing")
+	preview := RollbackRequest(&rev, true, "Payments failing", 0)
 	assert.Nil(t, preview.Message, "a preview changes nothing to describe")
-	applied := RollbackRequest(&rev, false, "Payments failing")
+	applied := RollbackRequest(&rev, false, "Payments failing", 0)
 	require.NotNil(t, applied.Message)
 	assert.Equal(t, "Payments failing", *applied.Message)
-	assert.Nil(t, RollbackRequest(&rev, false, "").Message)
+	assert.Nil(t, RollbackRequest(&rev, false, "", 0).Message)
 }
 
 func TestPrintTable_ShowsAShortenedMessage(t *testing.T) {
@@ -55,4 +55,10 @@ func TestPrintTable_ShowsAShortenedMessage(t *testing.T) {
 	assert.Contains(t, lines[1], "Roll forward after the payments fix and more")
 	assert.True(t, strings.HasSuffix(lines[1], "…"), "cut to the table width: %q", lines[1])
 	assert.Equal(t, tableMessageLength, len([]rune(shortMessage(long))))
+}
+
+func TestRollbackRequest_ExpectedGeneration(t *testing.T) {
+	rev := int64(2)
+	assert.Nil(t, RollbackRequest(&rev, false, "", 0).ExpectedBindingGeneration, "0 sends none")
+	assert.Equal(t, ptr(int64(12)), RollbackRequest(&rev, false, "", 12).ExpectedBindingGeneration)
 }

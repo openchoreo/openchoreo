@@ -66,8 +66,8 @@ func FuzzParseRevisionName(f *testing.F) {
 	})
 }
 
-// literal promises a change message "cannot move the cursor, recolour or
-// rewrite the terminal". Check no control rune survives except \n and \t.
+// literal promises a change message is shown as text on one line: check no
+// control, format or line-separator rune survives.
 func FuzzLiteral(f *testing.F) {
 	f.Add("ok")
 	f.Add("\x1b[31mred\x1b[0m")
@@ -76,8 +76,8 @@ func FuzzLiteral(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s string) {
 		out := literal(s)
 		for _, r := range out {
-			if r != '\n' && r != '\t' && unicode.IsControl(r) {
-				t.Fatalf("literal(%q) keeps control rune %U", s, r)
+			if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
+				t.Fatalf("literal(%q) keeps rune %U", s, r)
 			}
 		}
 	})
@@ -91,9 +91,8 @@ func TestLiteralEscapesFormatCharacters(t *testing.T) {
 		out := literal("a" + string(r) + "b")
 		assert.NotContains(t, out, string(r), "literal keeps format character %U", r)
 	}
-	if out := literal("ok\nRolled back to r1 (fake line)"); strings.Contains(out, "\n") {
-		t.Logf("NOTE: literal keeps newlines, so a message can add lines that look like occ output")
-	}
+	out := literal("ok\nRolled back to r1 (fake line)")
+	assert.NotContains(t, out, "\n", "literal keeps a newline, so a message can add lines that look like occ output")
 }
 
 func TestPBT_ShortMessage(t *testing.T) {

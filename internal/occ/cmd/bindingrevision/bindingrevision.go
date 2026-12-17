@@ -278,18 +278,30 @@ func shortMessage(msg string) string {
 	return msg
 }
 
-// literal returns s with control characters written as escapes (\x1b,
-// \u009b), so a change message, which anyone who can deploy may write, is shown
-// as text and cannot move the cursor, recolour or rewrite the terminal.
+// literal returns s on one line, with every character that is not shown as
+// itself written as an escape, so a change message, which anyone who can deploy
+// may write, is shown as text:
+//
+//   - control characters (\x1b, \u009b) cannot move the cursor, recolour or
+//     rewrite the terminal;
+//   - newlines and tabs (\n, \t), and the Unicode line and paragraph separators
+//     (\u2028, \u2029), cannot start a line that looks like occ's own output;
+//   - format characters (unicode.Cf: bidi overrides and isolates such as
+//     \u202e and \u2066, zero-width characters such as \u200b) cannot reorder
+//     or hide the text around them.
 func literal(s string) string {
 	var b strings.Builder
 	for _, r := range s {
 		switch {
-		case r == '\n' || r == '\t':
-			b.WriteRune(r)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == '\r':
+			b.WriteString(`\r`)
 		case r < 0x80 && unicode.IsControl(r):
 			fmt.Fprintf(&b, "\\x%02x", r)
-		case unicode.IsControl(r):
+		case unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp):
 			fmt.Fprintf(&b, "\\u%04x", r)
 		default:
 			b.WriteRune(r)
@@ -394,8 +406,10 @@ func confirm(in io.Reader, out io.Writer, question string) (bool, error) {
 
 // RollbackFunc calls the rollback API, as a dry run or for real. A nil
 // revision asks the server for the revision that was active before the
-// current one.
-type RollbackFunc func(ctx context.Context, revision *int64, dryRun bool) (*gen.RollbackResponse, error)
+// current one. A non-zero expectedGeneration applies the rollback only if the
+// binding is still at that generation (the one a preview returned).
+type RollbackFunc func(ctx context.Context, revision *int64, dryRun bool,
+	expectedGeneration int64) (*gen.RollbackResponse, error)
 
 // CheckMessage refuses a change message longer than a revision keeps, so it is
 // never cut short without notice.
@@ -428,11 +442,16 @@ func WithChangeMessage(meta *gen.ObjectMeta, msg string) {
 }
 
 // RollbackRequest is the request body of one rollback call. The message is only
-// sent when the rollback is applied: a preview changes nothing to describe.
-func RollbackRequest(revision *int64, dryRun bool, message string) gen.RollbackRequest {
+// sent when the rollback is applied: a preview changes nothing to describe. A
+// non-zero expectedGeneration is sent with it, so the server applies the
+// rollback only to the binding state that was previewed.
+func RollbackRequest(revision *int64, dryRun bool, message string, expectedGeneration int64) gen.RollbackRequest {
 	req := gen.RollbackRequest{Revision: revision, DryRun: &dryRun}
 	if !dryRun && message != "" {
 		req.Message = &message
+	}
+	if expectedGeneration > 0 {
+		req.ExpectedBindingGeneration = &expectedGeneration
 	}
 	return req
 }
@@ -463,9 +482,11 @@ type RollbackOptions struct {
 // between. With --yes the server picks and applies it in one request.
 //
 // After the confirmation the rollback is previewed again, and it is applied
-// only when the active revision and the warnings are still the ones the user
-// confirmed; otherwise nothing is changed and the user is asked to run it again.
-// The server repeats every check when the rollback is applied.
+// only when the binding, its active revision and the warnings are still the
+// ones the user confirmed; otherwise nothing is changed and the user is asked
+// to run it again. The rollback is then applied with the binding generation the
+// user confirmed, so the server refuses it if the binding changes even after
+// that second preview (a deploy in between), and repeats every check.
 func RunRollback(ctx context.Context, opts RollbackOptions, rollback RollbackFunc) error {
 	if opts.Revision < 0 {
 		return fmt.Errorf("--revision must be at least 1, or omitted for the previously active revision")
@@ -479,7 +500,7 @@ func RunRollback(ctx context.Context, opts RollbackOptions, rollback RollbackFun
 	var preview *gen.RollbackResponse
 	if opts.DryRun || !opts.Yes {
 		var err error
-		if preview, err = rollback(ctx, target, true); err != nil {
+		if preview, err = rollback(ctx, target, true, 0); err != nil {
 			return err
 		}
 		printPlan(opts.Out, opts.Kind, opts.Binding, preview, implicit)
@@ -501,7 +522,7 @@ func RunRollback(ctx context.Context, opts RollbackOptions, rollback RollbackFun
 		// state they saw: a deploy since the preview, or a warning it did not
 		// show, needs a fresh confirmation.
 		target = &preview.TargetRevision
-		check, err := rollback(ctx, target, true)
+		check, err := rollback(ctx, target, true, 0)
 		if err != nil {
 			return err
 		}
@@ -511,7 +532,11 @@ func RunRollback(ctx context.Context, opts RollbackOptions, rollback RollbackFun
 		}
 	}
 
-	result, err := rollback(ctx, target, false)
+	var expected int64
+	if preview != nil && preview.BindingGeneration != nil {
+		expected = *preview.BindingGeneration
+	}
+	result, err := rollback(ctx, target, false, expected)
 	if err != nil {
 		return err
 	}
@@ -520,12 +545,6 @@ func RunRollback(ctx context.Context, opts RollbackOptions, rollback RollbackFun
 			fmt.Fprintf(opts.Out, "Rolling back to revision %d, the previously active revision.\n", result.TargetRevision)
 		}
 		printWarnings(opts.Out, result.Warnings)
-	}
-	if preview != nil && preview.RevertedFrom != nil && result.RevertedFrom != nil &&
-		*preview.RevertedFrom != *result.RevertedFrom {
-		fmt.Fprintf(opts.Out, "Note: the active revision changed from %d to %d after the preview; "+
-			"the rollback went to revision %d as confirmed.\n", *preview.RevertedFrom, *result.RevertedFrom,
-			result.TargetRevision)
 	}
 	if hasWarning(result.Warnings, gen.NoSpecChange) {
 		fmt.Fprintf(opts.Out, "The spec of %s %q already matches revision %d (%s); no spec changed.\n",
@@ -541,6 +560,11 @@ func RunRollback(ctx context.Context, opts RollbackOptions, rollback RollbackFun
 // confirmed, differs from what preview showed them in a way that needs a new
 // confirmation, or "" when it does not.
 func changedSincePreview(preview, check *gen.RollbackResponse) string {
+	if preview.BindingGeneration != nil && check.BindingGeneration != nil &&
+		*preview.BindingGeneration != *check.BindingGeneration {
+		return fmt.Sprintf("the binding changed (generation %d, now %d)", *preview.BindingGeneration,
+			*check.BindingGeneration)
+	}
 	if (preview.RevertedFrom == nil) != (check.RevertedFrom == nil) ||
 		(preview.RevertedFrom != nil && *preview.RevertedFrom != *check.RevertedFrom) {
 		from, to := "none", "none"

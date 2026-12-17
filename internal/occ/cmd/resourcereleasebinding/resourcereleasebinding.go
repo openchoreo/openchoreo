@@ -166,8 +166,8 @@ func (rrb *ResourceReleaseBinding) Rollback(params RollbackParams) error {
 		Yes:      params.Yes,
 		Out:      os.Stdout,
 		Confirm:  rrb.confirm,
-	}, func(ctx context.Context, revision *int64, dryRun bool) (*gen.RollbackResponse, error) {
+	}, func(ctx context.Context, revision *int64, dryRun bool, expectedGeneration int64) (*gen.RollbackResponse, error) {
 		return rrb.client.RollbackResourceReleaseBinding(ctx, params.Namespace, params.ResourceReleaseBindingName,
-			bindingrevision.RollbackRequest(revision, dryRun, params.Message))
+			bindingrevision.RollbackRequest(revision, dryRun, params.Message, expectedGeneration))
 	})
 }
