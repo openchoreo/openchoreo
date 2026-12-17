@@ -59,8 +59,8 @@ var _ = Describe("Component Webhook", func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("should reject a Component whose name contains dots (e.g. wso2-is-7.1.0)", func() {
-			obj.Name = "wso2-is-7.1.0"
+		It("should reject a Component whose name contains dots (e.g. identity-server-7.1.0)", func() {
+			obj.Name = "identity-server-7.1.0"
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("DNS-1035"))
@@ -142,9 +142,9 @@ var _ = Describe("Component Webhook", func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("should reject an update whose name contains dots (e.g. wso2-is-7.1.0)", func() {
+		It("should reject an update whose name contains dots (e.g. identity-server-7.1.0)", func() {
 			newObj := &openritidevv1alpha1.Component{}
-			newObj.Name = "wso2-is-7.1.0"
+			newObj.Name = "identity-server-7.1.0"
 			_, err := validator.ValidateUpdate(ctx, oldObj, newObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("DNS-1035"))

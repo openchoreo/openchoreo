@@ -1690,7 +1690,7 @@ func resolveGatewayEndpointByVisibility(
 	}
 
 	// If no ingress configured, we can't resolve an endpoint as we don't support egress gateways.
-	// TODO: (lahirude@wso2.com) Add support for egress gateway endpoints and update this logic accordingly.
+	// TODO: Add support for egress gateway endpoints and update this logic accordingly.
 	if spec.Ingress == nil {
 		return nil
 	}
