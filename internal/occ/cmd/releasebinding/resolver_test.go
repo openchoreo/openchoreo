@@ -25,8 +25,8 @@ func TestBuildBindingOutputDirResolver(t *testing.T) {
 		addComponent(t, idx, namespace, "my-comp", "my-proj", "/repo/projects/my-proj/components/my-comp/component.yaml")
 		addBinding(t, idx, namespace, "my-comp-dev", "my-proj", "my-comp", "dev", "/repo/projects/my-proj/components/my-comp/bindings/my-comp-dev.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, "/repo/projects/my-proj/components/my-comp/bindings", resolver("my-proj", "my-comp"))
 	})
@@ -42,8 +42,8 @@ func TestBuildBindingOutputDirResolver(t *testing.T) {
 
 		addComponent(t, idx, namespace, "my-comp", "my-proj", compFile)
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, filepath.Join(compDir, "release-bindings"), resolver("my-proj", "my-comp"))
 	})
@@ -60,16 +60,16 @@ func TestBuildBindingOutputDirResolver(t *testing.T) {
 
 		addComponent(t, idx, namespace, "my-comp", "my-proj", compFile)
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, filepath.Join(compDir, "release-bindings"), resolver("my-proj", "my-comp"))
 	})
 
 	t.Run("component not found: returns empty string", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Empty(t, resolver("nonexistent-proj", "nonexistent-comp"))
 	})

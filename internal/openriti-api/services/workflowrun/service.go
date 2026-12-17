@@ -30,7 +30,7 @@ import (
 	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
 	"github.com/openriti-platform/openriti/internal/controller"
 	argoproj "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/models"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services"
 	releaselinepkg "github.com/openriti-platform/openriti/internal/releaseline"
@@ -98,9 +98,9 @@ func (s *workflowRunService) CreateWorkflowRun(ctx context.Context, namespaceNam
 	}
 
 	if err := services.ValidateReleaseLineOwner(ctx, s.k8sClient, namespaceName,
-		wfRun.Labels[ocLabels.LabelKeyProjectName],
-		wfRun.Labels[ocLabels.LabelKeyComponentName],
-		wfRun.Labels[ocLabels.LabelKeyReleaseLine]); err != nil {
+		wfRun.Labels[openritilabels.LabelKeyProjectName],
+		wfRun.Labels[openritilabels.LabelKeyComponentName],
+		wfRun.Labels[openritilabels.LabelKeyReleaseLine]); err != nil {
 		return nil, err
 	}
 
@@ -162,7 +162,7 @@ func (s *workflowRunService) UpdateWorkflowRun(ctx context.Context, namespaceNam
 		// of being treated as clearing it, so callers that aren't aware of ownership labels
 		// (or that predate WorkflowRuns always carrying them) can still update other fields.
 		// A request that explicitly supplies a different value is rejected.
-		for _, key := range []string{ocLabels.LabelKeyProjectName, ocLabels.LabelKeyComponentName} {
+		for _, key := range []string{openritilabels.LabelKeyProjectName, openritilabels.LabelKeyComponentName} {
 			existingValue := existing.Labels[key]
 			incomingValue, present := wfRun.Labels[key]
 			if !present {
@@ -228,12 +228,12 @@ func (s *workflowRunService) ListWorkflowRuns(ctx context.Context, namespaceName
 	var filters []services.ItemFilter[openritiv1alpha1.WorkflowRun]
 	if projectName != "" {
 		filters = append(filters, func(wr openritiv1alpha1.WorkflowRun) bool {
-			return wr.Labels[ocLabels.LabelKeyProjectName] == projectName
+			return wr.Labels[openritilabels.LabelKeyProjectName] == projectName
 		})
 	}
 	if componentName != "" {
 		filters = append(filters, func(wr openritiv1alpha1.WorkflowRun) bool {
-			return wr.Labels[ocLabels.LabelKeyComponentName] == componentName
+			return wr.Labels[openritilabels.LabelKeyComponentName] == componentName
 		})
 	}
 	if workflowName != "" {
@@ -977,11 +977,11 @@ func (s *workflowRunService) TriggerWorkflow(ctx context.Context, namespaceName,
 	}
 
 	runLabels := map[string]string{
-		ocLabels.LabelKeyProjectName:   projectName,
-		ocLabels.LabelKeyComponentName: componentName,
+		openritilabels.LabelKeyProjectName:   projectName,
+		openritilabels.LabelKeyComponentName: componentName,
 	}
 	if releaseLine != "" {
-		runLabels[ocLabels.LabelKeyReleaseLine] = releaseLine
+		runLabels[openritilabels.LabelKeyReleaseLine] = releaseLine
 	}
 
 	// Create the WorkflowRun CR

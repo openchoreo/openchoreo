@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services/testutil"
 )
@@ -192,15 +192,15 @@ func TestUpdateWorkflowRun(t *testing.T) {
 	t.Run("rejects changing the project/component ownership labels", func(t *testing.T) {
 		existing := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		existing.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-a",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-a",
 		}
 		svc := newService(t, existing)
 
 		update := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		update.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-b",
-			ocLabels.LabelKeyComponentName: "comp-b",
+			openritilabels.LabelKeyProjectName:   "proj-b",
+			openritilabels.LabelKeyComponentName: "comp-b",
 		}
 
 		_, err := svc.UpdateWorkflowRun(ctx, testNamespace, update)
@@ -209,15 +209,15 @@ func TestUpdateWorkflowRun(t *testing.T) {
 
 		stored := &openritiv1alpha1.WorkflowRun{}
 		require.NoError(t, svc.(*workflowRunService).k8sClient.Get(ctx, client.ObjectKey{Name: testRunName, Namespace: testNamespace}, stored))
-		assert.Equal(t, "proj-a", stored.Labels[ocLabels.LabelKeyProjectName])
-		assert.Equal(t, "comp-a", stored.Labels[ocLabels.LabelKeyComponentName])
+		assert.Equal(t, "proj-a", stored.Labels[openritilabels.LabelKeyProjectName])
+		assert.Equal(t, "comp-a", stored.Labels[openritilabels.LabelKeyComponentName])
 	})
 
 	t.Run("reuses stored ownership labels when the request omits them entirely", func(t *testing.T) {
 		existing := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		existing.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-a",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-a",
 		}
 		svc := newService(t, existing)
 
@@ -227,29 +227,29 @@ func TestUpdateWorkflowRun(t *testing.T) {
 
 		result, err := svc.UpdateWorkflowRun(ctx, testNamespace, update)
 		require.NoError(t, err)
-		assert.Equal(t, "proj-a", result.Labels[ocLabels.LabelKeyProjectName])
-		assert.Equal(t, "comp-a", result.Labels[ocLabels.LabelKeyComponentName])
+		assert.Equal(t, "proj-a", result.Labels[openritilabels.LabelKeyProjectName])
+		assert.Equal(t, "comp-a", result.Labels[openritilabels.LabelKeyComponentName])
 		assert.Equal(t, "updated", result.Annotations["note"])
 	})
 
 	t.Run("reuses stored ownership label when the request omits only one of them", func(t *testing.T) {
 		existing := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		existing.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-a",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-a",
 		}
 		svc := newService(t, existing)
 
 		update := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		update.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName: "proj-a",
+			openritilabels.LabelKeyProjectName: "proj-a",
 			// component label omitted
 		}
 
 		result, err := svc.UpdateWorkflowRun(ctx, testNamespace, update)
 		require.NoError(t, err)
-		assert.Equal(t, "proj-a", result.Labels[ocLabels.LabelKeyProjectName])
-		assert.Equal(t, "comp-a", result.Labels[ocLabels.LabelKeyComponentName])
+		assert.Equal(t, "proj-a", result.Labels[openritilabels.LabelKeyProjectName])
+		assert.Equal(t, "comp-a", result.Labels[openritilabels.LabelKeyComponentName])
 	})
 
 	t.Run("rejects adding ownership labels to a previously-standalone run", func(t *testing.T) {
@@ -259,8 +259,8 @@ func TestUpdateWorkflowRun(t *testing.T) {
 
 		update := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		update.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-a",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-a",
 		}
 
 		_, err := svc.UpdateWorkflowRun(ctx, testNamespace, update)
@@ -269,30 +269,30 @@ func TestUpdateWorkflowRun(t *testing.T) {
 
 		stored := &openritiv1alpha1.WorkflowRun{}
 		require.NoError(t, svc.(*workflowRunService).k8sClient.Get(ctx, client.ObjectKey{Name: testRunName, Namespace: testNamespace}, stored))
-		assert.Empty(t, stored.Labels[ocLabels.LabelKeyProjectName])
-		assert.Empty(t, stored.Labels[ocLabels.LabelKeyComponentName])
+		assert.Empty(t, stored.Labels[openritilabels.LabelKeyProjectName])
+		assert.Empty(t, stored.Labels[openritilabels.LabelKeyComponentName])
 	})
 
 	t.Run("positive control: matching labels with other field changes succeeds", func(t *testing.T) {
 		existing := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		existing.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-a",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-a",
 		}
 		svc := newService(t, existing)
 
 		update := testutil.NewWorkflowRun(testNamespace, testWorkflowName, testRunName)
 		update.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-a",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-a",
 		}
 		update.Annotations = map[string]string{"note": "updated"}
 
 		result, err := svc.UpdateWorkflowRun(ctx, testNamespace, update)
 		require.NoError(t, err)
 		assert.Equal(t, "updated", result.Annotations["note"])
-		assert.Equal(t, "proj-a", result.Labels[ocLabels.LabelKeyProjectName])
-		assert.Equal(t, "comp-a", result.Labels[ocLabels.LabelKeyComponentName])
+		assert.Equal(t, "proj-a", result.Labels[openritilabels.LabelKeyProjectName])
+		assert.Equal(t, "comp-a", result.Labels[openritilabels.LabelKeyComponentName])
 	})
 }
 
@@ -333,9 +333,9 @@ func TestListWorkflowRuns(t *testing.T) {
 
 	t.Run("filter by project name", func(t *testing.T) {
 		r1 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-proj1")
-		r1.Labels = map[string]string{ocLabels.LabelKeyProjectName: "proj-a"}
+		r1.Labels = map[string]string{openritilabels.LabelKeyProjectName: "proj-a"}
 		r2 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-proj2")
-		r2.Labels = map[string]string{ocLabels.LabelKeyProjectName: "proj-b"}
+		r2.Labels = map[string]string{openritilabels.LabelKeyProjectName: "proj-b"}
 		svc := newService(t, r1, r2)
 
 		result, err := svc.ListWorkflowRuns(ctx, testNamespace, "proj-a", "", "", services.ListOptions{})
@@ -346,9 +346,9 @@ func TestListWorkflowRuns(t *testing.T) {
 
 	t.Run("filter by component name", func(t *testing.T) {
 		r1 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-comp1")
-		r1.Labels = map[string]string{ocLabels.LabelKeyComponentName: "comp-a"}
+		r1.Labels = map[string]string{openritilabels.LabelKeyComponentName: "comp-a"}
 		r2 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-comp2")
-		r2.Labels = map[string]string{ocLabels.LabelKeyComponentName: "comp-b"}
+		r2.Labels = map[string]string{openritilabels.LabelKeyComponentName: "comp-b"}
 		svc := newService(t, r1, r2)
 
 		result, err := svc.ListWorkflowRuns(ctx, testNamespace, "", "comp-a", "", services.ListOptions{})
@@ -949,18 +949,18 @@ func TestListWorkflowRunsCombinedFilters(t *testing.T) {
 	t.Run("filter by project and component together", func(t *testing.T) {
 		r1 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-match")
 		r1.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-x",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-x",
 		}
 		r2 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-proj-only")
 		r2.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-y",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-y",
 		}
 		r3 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-comp-only")
 		r3.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-b",
-			ocLabels.LabelKeyComponentName: "comp-x",
+			openritilabels.LabelKeyProjectName:   "proj-b",
+			openritilabels.LabelKeyComponentName: "comp-x",
 		}
 		svc := newService(t, r1, r2, r3)
 
@@ -973,13 +973,13 @@ func TestListWorkflowRunsCombinedFilters(t *testing.T) {
 	t.Run("filter by project component and workflow name", func(t *testing.T) {
 		r1 := testutil.NewWorkflowRun(testNamespace, "wf-alpha", "run-all-match")
 		r1.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-x",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-x",
 		}
 		r2 := testutil.NewWorkflowRun(testNamespace, "wf-beta", "run-wrong-wf")
 		r2.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-x",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-x",
 		}
 		svc := newService(t, r1, r2)
 
@@ -992,8 +992,8 @@ func TestListWorkflowRunsCombinedFilters(t *testing.T) {
 	t.Run("combined filters with no matches returns empty", func(t *testing.T) {
 		r1 := testutil.NewWorkflowRun(testNamespace, testWorkflowName, "run-nomatch")
 		r1.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   "proj-a",
-			ocLabels.LabelKeyComponentName: "comp-x",
+			openritilabels.LabelKeyProjectName:   "proj-a",
+			openritilabels.LabelKeyComponentName: "comp-x",
 		}
 		svc := newService(t, r1)
 

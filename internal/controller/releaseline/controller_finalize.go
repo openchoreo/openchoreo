@@ -15,7 +15,7 @@ import (
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	"github.com/openriti-platform/openriti/internal/controller"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 )
 
 // ReleaseLineFinalizer makes deleting a ReleaseLine remove the line's ReleaseBindings,
@@ -94,9 +94,9 @@ func (r *Reconciler) deleteOwned(ctx context.Context, line *openritiv1alpha1.Rel
 	// A line's builds would otherwise keep running, and be listed under a line recreated with its name.
 	var runs openritiv1alpha1.WorkflowRunList
 	if err := r.List(ctx, &runs, client.InNamespace(line.Namespace), client.MatchingLabels{
-		ocLabels.LabelKeyProjectName:   owner.ProjectName,
-		ocLabels.LabelKeyComponentName: owner.ComponentName,
-		ocLabels.LabelKeyReleaseLine:   line.Name,
+		openritilabels.LabelKeyProjectName:   owner.ProjectName,
+		openritilabels.LabelKeyComponentName: owner.ComponentName,
+		openritilabels.LabelKeyReleaseLine:   line.Name,
 	}); err != nil {
 		return 0, fmt.Errorf("failed to list WorkflowRuns: %w", err)
 	}

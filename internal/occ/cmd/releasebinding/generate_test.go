@@ -409,8 +409,8 @@ func generateMatchingRelease(t *testing.T, repoDir, namespace, project, componen
 	pi, err := cache.LoadOrBuild(repoDir)
 	require.NoError(t, err)
 
-	ocIndex := fsmode.WrapIndex(pi.Index)
-	gen := generator.NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(pi.Index)
+	gen := generator.NewReleaseGenerator(fsIndex)
 	release, err := gen.GenerateRelease(generator.ReleaseOptions{
 		ComponentName: component,
 		ProjectName:   project,

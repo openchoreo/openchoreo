@@ -16,7 +16,7 @@ import (
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	"github.com/openriti-platform/openriti/internal/controller"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
@@ -213,8 +213,8 @@ func (r *Reconciler) hasOwnedWorkflowRuns(ctx context.Context, comp *openritiv1a
 	if err := r.List(ctx, workflowRunList,
 		client.InNamespace(comp.Namespace),
 		client.MatchingLabels{
-			ocLabels.LabelKeyProjectName:   comp.Spec.Owner.ProjectName,
-			ocLabels.LabelKeyComponentName: comp.Name,
+			openritilabels.LabelKeyProjectName:   comp.Spec.Owner.ProjectName,
+			openritilabels.LabelKeyComponentName: comp.Name,
 		}); err != nil {
 		return false, fmt.Errorf("failed to list workflow runs: %w", err)
 	}

@@ -211,7 +211,7 @@ func TestRemoteKeyFormat_SecretKey(t *testing.T) {
 		{RemoteKeyFormat{Prefix: "secret", Separator: "/"}, corev1.SecretTypeDockerConfigJson, "secret/team/registry/creds"},
 		{RemoteKeyFormat{Prefix: "secret", Separator: "/"}, corev1.SecretTypeTLS, "secret/team/tls/creds"},
 		{RemoteKeyFormat{Prefix: "", Separator: "/"}, corev1.SecretTypeOpaque, "team/generic/creds"},
-		{RemoteKeyFormat{Prefix: "oc/secrets", Separator: "-"}, corev1.SecretTypeOpaque, "oc-secrets-team-generic-creds"},
+		{RemoteKeyFormat{Prefix: "openriti/secrets", Separator: "-"}, corev1.SecretTypeOpaque, "openriti-secrets-team-generic-creds"},
 	}
 	for _, tt := range tests {
 		if got := tt.format.secretKey("team", tt.secretType, "creds"); got != tt.want {

@@ -1479,7 +1479,7 @@ func TestRemoteKeyForPrefixes(t *testing.T) {
 		{"default prefix", config.DefaultRemoteKeyPrefix, "secret/ns1/generic/my-secret"},
 		{"empty prefix drops segment", "", "ns1/generic/my-secret"},
 		{"custom prefix", "openriti", "openriti/ns1/generic/my-secret"},
-		{"nested prefix", "oc/secrets", "oc/secrets/ns1/generic/my-secret"},
+		{"nested prefix", "openriti/secrets", "openriti/secrets/ns1/generic/my-secret"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1503,7 +1503,7 @@ func TestRemoteKeyForDashSeparator(t *testing.T) {
 	}{
 		{"default prefix", config.DefaultRemoteKeyPrefix, corev1.SecretTypeOpaque, "secret-ns1-generic-my-secret"},
 		{"empty prefix drops segment", "", corev1.SecretTypeOpaque, "ns1-generic-my-secret"},
-		{"nested prefix", "oc/secrets", corev1.SecretTypeOpaque, "oc-secrets-ns1-generic-my-secret"},
+		{"nested prefix", "openriti/secrets", corev1.SecretTypeOpaque, "openriti-secrets-ns1-generic-my-secret"},
 		{"basic-auth", config.DefaultRemoteKeyPrefix, corev1.SecretTypeBasicAuth, "secret-ns1-basic-auth-my-secret"},
 		{"dockerconfigjson", config.DefaultRemoteKeyPrefix, corev1.SecretTypeDockerConfigJson, "secret-ns1-registry-my-secret"},
 	}
@@ -1522,8 +1522,8 @@ func TestRemoteKeyForDashSeparator(t *testing.T) {
 func TestRemoteKeyForOtherSeparators(t *testing.T) {
 	for _, sep := range []string{"_", ".", "+", "=", "@"} {
 		t.Run(sep, func(t *testing.T) {
-			format := remoteKeyFormat{prefix: "oc/secrets", separator: sep}
-			want := "oc" + sep + "secrets" + sep + "ns1" + sep + "generic" + sep + "my-secret"
+			format := remoteKeyFormat{prefix: "openriti/secrets", separator: sep}
+			want := "openriti" + sep + "secrets" + sep + "ns1" + sep + "generic" + sep + "my-secret"
 			if got := remoteKeyFor(format, testNamespace, corev1.SecretTypeOpaque, testSecretName); got != want {
 				t.Errorf("got %q, want %q", got, want)
 			}

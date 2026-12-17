@@ -478,7 +478,7 @@ All spec fields are **immutable** after creation (enforced via `XValidation:rule
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `workloadType` | string | Yes | Immutable. One of: deployment, statefulset, cronjob, job, proxy |
-| `parameters` | SchemaSection | No | Developer-configurable fields (ocSchema or openAPIV3Schema) |
+| `parameters` | SchemaSection | No | Developer-configurable fields (openAPIV3Schema) |
 | `environmentConfigs` | SchemaSection | No | Per-environment override schema |
 | `traits[]` | ComponentTypeTrait[] | No | Pre-configured embedded traits with parameter/environmentConfig bindings |
 | `allowedTraits[]` | TraitRef[] | No | Additional traits developers can attach |
@@ -522,9 +522,7 @@ the matched endpoints, otherwise both the type's route and the Endpoint's route 
 | `var` | string | No | Loop variable name |
 | `template` | RawExtension | Yes | K8s resource with `${...}` CEL template expressions |
 
-**SchemaSection** supports two mutually exclusive formats:
-- `ocSchema` — OpenRiti shorthand format (e.g., `replicas: "integer | default=1"`)
-- `openAPIV3Schema` — Standard OpenAPI v3 JSON Schema
+**SchemaSection** holds an `openAPIV3Schema`: a standard OpenAPI v3 JSON Schema.
 
 **Cluster-scoped variant** (`ClusterComponentType`) only references `ClusterTrait`, `ClusterWorkflow` and `ClusterEndpointType`.
 

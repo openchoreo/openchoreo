@@ -72,7 +72,7 @@ func TestNormalizedRemoteKeyPrefix(t *testing.T) {
 		{"/secret", "secret"},
 		{"secret/", "secret"},
 		{"/secret/", "secret"},
-		{"oc/secrets", "oc/secrets"},
+		{"openriti/secrets", "openriti/secrets"},
 		// Interior slash runs must collapse too, not just the surrounding ones,
 		// otherwise the joined key carries an empty segment.
 		{"team//prod", "team/prod"},

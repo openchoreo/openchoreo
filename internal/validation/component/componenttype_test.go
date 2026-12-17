@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	"github.com/openriti-platform/openriti/api/v1alpha1"
-	ocschema "github.com/openriti-platform/openriti/internal/schema"
+	openritischema "github.com/openriti-platform/openriti/internal/schema"
 )
 
 func TestValidateClusterComponentTypeResourcesWithSchema(t *testing.T) {
@@ -165,7 +165,7 @@ func TestValidateClusterComponentTypeResourcesWithSchema_WithTypedSchema(t *test
 }
 
 func TestValidateResourcesWithSchema_OneOfInEnvironmentConfigs(t *testing.T) {
-	envConfigsSchema, err := ocschema.OpenAPIV3ToStructural(map[string]any{
+	envConfigsSchema, err := openritischema.OpenAPIV3ToStructural(map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"corsAllowedOrigins": map[string]any{

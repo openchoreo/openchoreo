@@ -25,7 +25,7 @@ import (
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	"github.com/openriti-platform/openriti/internal/controller"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 )
 
 // ── test helpers ──────────────────────────────────────────────────────────────
@@ -1108,8 +1108,8 @@ var _ = Describe("Component Controller — Finalization", func() {
 					Name:      workflowRunName,
 					Namespace: itNamespace,
 					Labels: map[string]string{
-						ocLabels.LabelKeyProjectName:   projectName,
-						ocLabels.LabelKeyComponentName: compName,
+						openritilabels.LabelKeyProjectName:   projectName,
+						openritilabels.LabelKeyComponentName: compName,
 					},
 				},
 				Spec: openritiv1alpha1.WorkflowRunSpec{

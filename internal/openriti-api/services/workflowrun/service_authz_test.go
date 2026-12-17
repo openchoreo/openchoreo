@@ -16,7 +16,7 @@ import (
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	authz "github.com/openriti-platform/openriti/internal/authz/core"
 	authzmocks "github.com/openriti-platform/openriti/internal/authz/core/mocks"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/models"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services/component"
@@ -66,8 +66,8 @@ func newWorkflowRun(name, project, component string) *openritiv1alpha1.WorkflowR
 	run := testutil.NewWorkflowRun(testNamespace, testWorkflowName, name)
 	if project != "" || component != "" {
 		run.Labels = map[string]string{
-			ocLabels.LabelKeyProjectName:   project,
-			ocLabels.LabelKeyComponentName: component,
+			openritilabels.LabelKeyProjectName:   project,
+			openritilabels.LabelKeyComponentName: component,
 		}
 	}
 	return run
@@ -80,8 +80,8 @@ func newWorkflowRun(name, project, component string) *openritiv1alpha1.WorkflowR
 func TestConstructHierarchyForAuthzCheck(t *testing.T) {
 	t.Run("with project and component labels", func(t *testing.T) {
 		labels := map[string]string{
-			ocLabels.LabelKeyProjectName:   "my-project",
-			ocLabels.LabelKeyComponentName: "my-comp",
+			openritilabels.LabelKeyProjectName:   "my-project",
+			openritilabels.LabelKeyComponentName: "my-comp",
 		}
 		h := workflowrun.ExportConstructHierarchy("ns-1", labels)
 		assert.Equal(t, "ns-1", h.Namespace)
@@ -91,7 +91,7 @@ func TestConstructHierarchyForAuthzCheck(t *testing.T) {
 
 	t.Run("with only project label falls back to namespace", func(t *testing.T) {
 		labels := map[string]string{
-			ocLabels.LabelKeyProjectName: "my-project",
+			openritilabels.LabelKeyProjectName: "my-project",
 		}
 		h := workflowrun.ExportConstructHierarchy("ns-1", labels)
 		assert.Equal(t, "ns-1", h.Namespace)
@@ -101,7 +101,7 @@ func TestConstructHierarchyForAuthzCheck(t *testing.T) {
 
 	t.Run("with only component label falls back to namespace", func(t *testing.T) {
 		labels := map[string]string{
-			ocLabels.LabelKeyComponentName: "my-comp",
+			openritilabels.LabelKeyComponentName: "my-comp",
 		}
 		h := workflowrun.ExportConstructHierarchy("ns-1", labels)
 		assert.Equal(t, "ns-1", h.Namespace)
@@ -363,7 +363,7 @@ func TestGetWorkflowRun_Authz(t *testing.T) {
 		mockPDP := authzmocks.NewMockPDP(t)
 
 		lineRun := newWorkflowRun(testRunName, testProjectName, testComponentName)
-		lineRun.Labels[ocLabels.LabelKeyReleaseLine] = testReleaseLine
+		lineRun.Labels[openritilabels.LabelKeyReleaseLine] = testReleaseLine
 		mockSvc.EXPECT().GetWorkflowRun(mock.Anything, testNamespace, testRunName).Return(lineRun, nil)
 		mockPDP.EXPECT().Evaluate(mock.Anything, mock.MatchedBy(func(req *authz.EvaluateRequest) bool {
 			return req.Context.Resource.ReleaseLine == testReleaseLine
@@ -568,7 +568,7 @@ func TestGetWorkflowRunLogs_Authz(t *testing.T) {
 
 	t.Run("checks logs:view on the component of a component build", func(t *testing.T) {
 		build := newWorkflowRun(testRunName, testProjectName, testComponentName)
-		build.Labels[ocLabels.LabelKeyReleaseLine] = testReleaseLine
+		build.Labels[openritilabels.LabelKeyReleaseLine] = testReleaseLine
 		logsViewCheck(t, build, authz.ResourceHierarchy{
 			Namespace: testNamespace, Project: testProjectName, Component: testComponentName,
 		})
@@ -576,7 +576,7 @@ func TestGetWorkflowRunLogs_Authz(t *testing.T) {
 
 	t.Run("checks logs:view on the namespace of any other run", func(t *testing.T) {
 		standalone := newWorkflowRun(testRunName, "", "")
-		standalone.Labels = map[string]string{ocLabels.LabelKeyReleaseLine: testReleaseLine}
+		standalone.Labels = map[string]string{openritilabels.LabelKeyReleaseLine: testReleaseLine}
 		logsViewCheck(t, standalone, authz.ResourceHierarchy{Namespace: testNamespace})
 	})
 }
@@ -674,7 +674,7 @@ func TestGetWorkflowRunEvents_Authz(t *testing.T) {
 
 	t.Run("checks events:view on the component of a component build", func(t *testing.T) {
 		build := newWorkflowRun(testRunName, testProjectName, testComponentName)
-		build.Labels[ocLabels.LabelKeyReleaseLine] = testReleaseLine
+		build.Labels[openritilabels.LabelKeyReleaseLine] = testReleaseLine
 		eventsViewCheck(t, build, authz.ResourceHierarchy{
 			Namespace: testNamespace, Project: testProjectName, Component: testComponentName,
 		})
@@ -682,7 +682,7 @@ func TestGetWorkflowRunEvents_Authz(t *testing.T) {
 
 	t.Run("checks events:view on the namespace of any other run", func(t *testing.T) {
 		standalone := newWorkflowRun(testRunName, "", "")
-		standalone.Labels = map[string]string{ocLabels.LabelKeyReleaseLine: testReleaseLine}
+		standalone.Labels = map[string]string{openritilabels.LabelKeyReleaseLine: testReleaseLine}
 		eventsViewCheck(t, standalone, authz.ResourceHierarchy{Namespace: testNamespace})
 	})
 }
@@ -935,8 +935,8 @@ func TestUpdateWorkflowRun_AuthzUsesStoredOwnership(t *testing.T) {
 
 		reread := &openritiv1alpha1.WorkflowRun{}
 		require.NoError(t, fakeClient.Get(context.Background(), client.ObjectKey{Name: testRunName, Namespace: testNamespace}, reread))
-		assert.Equal(t, "proj-b", reread.Labels[ocLabels.LabelKeyProjectName])
-		assert.Equal(t, "comp-b", reread.Labels[ocLabels.LabelKeyComponentName])
+		assert.Equal(t, "proj-b", reread.Labels[openritilabels.LabelKeyProjectName])
+		assert.Equal(t, "comp-b", reread.Labels[openritilabels.LabelKeyComponentName])
 		assert.NotContains(t, reread.Annotations, "caller")
 	})
 }

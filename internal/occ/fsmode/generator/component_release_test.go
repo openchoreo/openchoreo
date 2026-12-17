@@ -195,8 +195,8 @@ func TestGenerateRelease_ManifestShape(t *testing.T) {
 		map[string]any{"creates": []any{map[string]any{"template": map[string]any{"apiVersion": "v1", "kind": "ConfigMap"}}}},
 		"/repo/platform/traits/logging.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -652,8 +652,8 @@ func TestGenerateRelease_ClusterComponentTypeValidationsPreserved(t *testing.T) 
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -695,8 +695,8 @@ func TestGenerateRelease_ClusterComponentType(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -752,8 +752,8 @@ func TestGenerateRelease_ClusterTrait(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -820,8 +820,8 @@ func TestGenerateRelease_MissingClusterTraitErrors(t *testing.T) {
 
 	// Note: ClusterTrait "global-ingress" is NOT added to the index
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -854,8 +854,8 @@ func TestGenerateRelease_MissingClusterComponentTypeErrors(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -887,8 +887,8 @@ func TestGenerateRelease_UnsupportedComponentTypeKindErrors(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -934,8 +934,8 @@ func TestGenerateRelease_WorkloadEndpointsIncluded(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/document-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1018,8 +1018,8 @@ func TestGenerateRelease_WorkloadConnectionsIncluded(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/document-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1062,8 +1062,8 @@ func TestGenerateRelease_ProjectNameMismatch(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/projects/actual-project/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1100,8 +1100,8 @@ func TestGenerateRelease_UnsupportedTraitKindErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1140,8 +1140,8 @@ func TestGenerateRelease_WithComponentParameters(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/wl.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1185,8 +1185,8 @@ func TestGenerateRelease_DuplicateTraitsDeduped(t *testing.T) {
 	addWorkload(t, idx, "default", "my-svc-workload", "myproj", "my-svc",
 		map[string]any{"container": map[string]any{"image": "img:v1"}}, "/repo/wl.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1231,8 +1231,8 @@ func TestGenerateRelease_WorkloadWithoutEndpoints(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/worker-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1316,8 +1316,8 @@ func TestGenerateRelease_FullComponentTypeSpecPreserved(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1389,8 +1389,8 @@ func TestGenerateRelease_TraitNotInAllowedTraitsErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1442,8 +1442,8 @@ func TestGenerateRelease_DuplicateTraitInstanceNameErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1488,8 +1488,8 @@ func TestGenerateRelease_MissingEmbeddedTraitErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1533,8 +1533,8 @@ func TestGenerateRelease_WorkloadDependencyResourcesPreserved(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/document-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1621,8 +1621,8 @@ func TestGenerateRelease_ByteCompatCommonCase(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,

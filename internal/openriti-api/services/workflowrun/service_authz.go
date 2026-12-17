@@ -15,7 +15,7 @@ import (
 	authz "github.com/openriti-platform/openriti/internal/authz/core"
 	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
 	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/models"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services/component"
@@ -59,8 +59,8 @@ func formatWorkflowAttr(namespace string, kind openritiv1alpha1.WorkflowRefKind,
 // constructHierarchyForAuthzCheck builds a ResourceHierarchy from workflow run labels.
 // If both project and component labels are present, it returns a component-level hierarchy; otherwise it falls back to namespace-level.
 func constructHierarchyForAuthzCheck(namespaceName string, labels map[string]string) authz.ResourceHierarchy {
-	project := labels[ocLabels.LabelKeyProjectName]
-	component := labels[ocLabels.LabelKeyComponentName]
+	project := labels[openritilabels.LabelKeyProjectName]
+	component := labels[openritilabels.LabelKeyComponentName]
 	if project != "" && component != "" {
 		return authz.ResourceHierarchy{
 			Namespace: namespaceName,
@@ -80,7 +80,7 @@ func (s *workflowRunServiceWithAuthz) CreateWorkflowRun(ctx context.Context, nam
 		Context: authz.Context{
 			Resource: authz.ResourceAttribute{
 				Workflow:    formatWorkflowAttr(namespaceName, wfRun.Spec.Workflow.Kind, wfRun.Spec.Workflow.Name),
-				ReleaseLine: wfRun.Labels[ocLabels.LabelKeyReleaseLine],
+				ReleaseLine: wfRun.Labels[openritilabels.LabelKeyReleaseLine],
 			},
 		},
 	}); err != nil {
@@ -107,7 +107,7 @@ func (s *workflowRunServiceWithAuthz) UpdateWorkflowRun(ctx context.Context, nam
 		Context: authz.Context{
 			Resource: authz.ResourceAttribute{
 				Workflow:    formatWorkflowAttr(namespaceName, existing.Spec.Workflow.Kind, existing.Spec.Workflow.Name),
-				ReleaseLine: existing.Labels[ocLabels.LabelKeyReleaseLine],
+				ReleaseLine: existing.Labels[openritilabels.LabelKeyReleaseLine],
 			},
 		},
 	}); err != nil {
@@ -127,7 +127,7 @@ func (s *workflowRunServiceWithAuthz) ListWorkflowRuns(ctx context.Context, name
 				ResourceType: resourceTypeWorkflowRun,
 				ResourceID:   wr.Name,
 				Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, wr.Labels),
-				Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}},
+				Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[openritilabels.LabelKeyReleaseLine]}},
 			}
 		},
 	)
@@ -143,7 +143,7 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRun(ctx context.Context, namesp
 		ResourceType: resourceTypeWorkflowRun,
 		ResourceID:   runName,
 		Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, wr.Labels),
-		Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}},
+		Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[openritilabels.LabelKeyReleaseLine]}},
 	}); err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (s *workflowRunServiceWithAuthz) DeleteWorkflowRun(ctx context.Context, nam
 		Context: authz.Context{
 			Resource: authz.ResourceAttribute{
 				Workflow:    formatWorkflowAttr(namespaceName, wr.Spec.Workflow.Kind, wr.Spec.Workflow.Name),
-				ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine],
+				ReleaseLine: wr.Labels[openritilabels.LabelKeyReleaseLine],
 			},
 		},
 	}); err != nil {
@@ -187,7 +187,7 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunLogs(ctx context.Context, na
 		return nil, err
 	}
 	hierarchy := constructHierarchyForAuthzCheck(namespaceName, wr.Labels)
-	authzCtx := authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}}
+	authzCtx := authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[openritilabels.LabelKeyReleaseLine]}}
 	if err := s.authz.Check(ctx, services.CheckRequest{
 		Action:       authz.ActionViewWorkflowRun,
 		ResourceType: resourceTypeWorkflowRun,
@@ -224,7 +224,7 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunEvents(ctx context.Context, 
 		return nil, err
 	}
 	hierarchy := constructHierarchyForAuthzCheck(namespaceName, wr.Labels)
-	authzCtx := authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}}
+	authzCtx := authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[openritilabels.LabelKeyReleaseLine]}}
 	if err := s.authz.Check(ctx, services.CheckRequest{
 		Action:       authz.ActionViewWorkflowRun,
 		ResourceType: resourceTypeWorkflowRun,
@@ -259,7 +259,7 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunStatus(ctx context.Context, 
 		ResourceType: resourceTypeWorkflowRun,
 		ResourceID:   runName,
 		Hierarchy:    constructHierarchyForAuthzCheck(namespaceName, wr.Labels),
-		Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[ocLabels.LabelKeyReleaseLine]}},
+		Context:      authz.Context{Resource: authz.ResourceAttribute{ReleaseLine: wr.Labels[openritilabels.LabelKeyReleaseLine]}},
 	}); err != nil {
 		return nil, err
 	}

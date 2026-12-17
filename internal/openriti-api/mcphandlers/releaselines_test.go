@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services"
 	componentsvc "github.com/openriti-platform/openriti/internal/openriti-api/services/component"
@@ -79,8 +79,8 @@ func TestTriggerWorkflowRun_ReleaseLine(t *testing.T) {
 			CreateWorkflowRun(mock.Anything, testNS, mock.MatchedBy(func(wr *openritiv1alpha1.WorkflowRun) bool {
 				var params map[string]map[string]any
 				_ = json.Unmarshal(wr.Spec.Workflow.Parameters.Raw, &params)
-				return wr.Labels[ocLabels.LabelKeyReleaseLine] == testLine &&
-					wr.Labels[ocLabels.LabelKeyComponentName] == testComponent &&
+				return wr.Labels[openritilabels.LabelKeyReleaseLine] == testLine &&
+					wr.Labels[openritilabels.LabelKeyComponentName] == testComponent &&
 					params["repository"]["branch"] == "next" &&
 					params["repository"]["url"] == "https://example.com/repo"
 			})).

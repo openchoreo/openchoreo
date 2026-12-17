@@ -136,7 +136,7 @@ func (cr *ComponentRelease) Generate(params GenerateParams) error {
 	}
 
 	// Wrap generic index with OpenRiti-specific functionality
-	ocIndex := fsmode.WrapIndex(persistentIndex.Index)
+	fsIndex := fsmode.WrapIndex(persistentIndex.Index)
 
 	// 3. Load release config (optional - when absent, output dirs are inferred from index)
 	releaseConfig, err := cr.loadReleaseConfig(repoPath, false)
@@ -145,7 +145,7 @@ func (cr *ComponentRelease) Generate(params GenerateParams) error {
 	}
 
 	// 4. Create generator
-	gen := generator.NewReleaseGenerator(ocIndex)
+	gen := generator.NewReleaseGenerator(fsIndex)
 
 	// 5. Determine base directory and custom output path
 	// baseDir is where the writer will use for default path resolution
@@ -154,7 +154,7 @@ func (cr *ComponentRelease) Generate(params GenerateParams) error {
 	customOutputPath := params.OutputPath
 
 	// 6. Build output directory resolver for when no release-config.yaml exists
-	resolver := buildOutputDirResolver(ocIndex, namespace)
+	resolver := buildOutputDirResolver(fsIndex, namespace)
 
 	// 8. Generate releases based on scope
 	if params.All {

@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/services/testutil"
 )
 
@@ -80,7 +80,7 @@ func TestTriggerWorkflow_ReleaseLine(t *testing.T) {
 		require.NoError(t, err)
 
 		run := fetchRun(t, result.Name)
-		assert.Equal(t, "lines-next", run.Labels[ocLabels.LabelKeyReleaseLine])
+		assert.Equal(t, "lines-next", run.Labels[openritilabels.LabelKeyReleaseLine])
 		var params map[string]any
 		require.NoError(t, json.Unmarshal(run.Spec.Workflow.Parameters.Raw, &params))
 		assert.Equal(t, map[string]any{
@@ -94,7 +94,7 @@ func TestTriggerWorkflow_ReleaseLine(t *testing.T) {
 		require.NoError(t, err)
 
 		run := fetchRun(t, result.Name)
-		assert.Equal(t, "lines-main", run.Labels[ocLabels.LabelKeyReleaseLine])
+		assert.Equal(t, "lines-main", run.Labels[openritilabels.LabelKeyReleaseLine])
 		assert.JSONEq(t, `{"repository":{"url":"https://github.com/example/repo","revision":{"branch":"main"}}}`,
 			string(run.Spec.Workflow.Parameters.Raw))
 	})
@@ -105,7 +105,7 @@ func TestTriggerWorkflow_ReleaseLine(t *testing.T) {
 			require.NoError(t, err)
 
 			run := fetchRun(t, result.Name)
-			assert.NotContains(t, run.Labels, ocLabels.LabelKeyReleaseLine)
+			assert.NotContains(t, run.Labels, openritilabels.LabelKeyReleaseLine)
 			assert.JSONEq(t, `{"repository":{"url":"https://github.com/example/repo","revision":{"branch":"main"}}}`,
 				string(run.Spec.Workflow.Parameters.Raw))
 		})

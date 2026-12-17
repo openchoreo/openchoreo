@@ -15,7 +15,7 @@ import (
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	"github.com/openriti-platform/openriti/internal/controller"
-	ocLabels "github.com/openriti-platform/openriti/internal/labels"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 	clustercomponenttypesvc "github.com/openriti-platform/openriti/internal/openriti-api/services/clustercomponenttype"
 	componentsvc "github.com/openriti-platform/openriti/internal/openriti-api/services/component"
@@ -748,8 +748,8 @@ func (h *MCPHandler) TriggerWorkflowRun(
 	// Start with the component's existing parameters, with the line's overrides merged on top
 	parameters := component.Spec.Workflow.Parameters
 	labels := map[string]string{
-		ocLabels.LabelKeyProjectName:   projectName,
-		ocLabels.LabelKeyComponentName: componentName,
+		openritilabels.LabelKeyProjectName:   projectName,
+		openritilabels.LabelKeyComponentName: componentName,
 	}
 	if releaseLine != "" {
 		line, err := h.services.ReleaseLineService.GetReleaseLine(ctx, namespaceName, componentName, releaseLine)
@@ -761,7 +761,7 @@ func (h *MCPHandler) TriggerWorkflowRun(
 				return nil, fmt.Errorf("failed to apply workflow parameters of release line %s: %w", releaseLine, err)
 			}
 		}
-		labels[ocLabels.LabelKeyReleaseLine] = releaseLine
+		labels[openritilabels.LabelKeyReleaseLine] = releaseLine
 	}
 
 	// If a commit is provided, inject it into the parameters

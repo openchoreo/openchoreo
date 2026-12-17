@@ -20,11 +20,11 @@ import (
 	"github.com/openriti-platform/openriti/internal/eventforwarder/dispatcher"
 )
 
-// ocControlPlaneLabelSelector matches namespaces marked as OpenRiti
+// controlPlaneLabelSelector matches namespaces marked as OpenRiti
 // Organizations (control-plane namespaces). The OC API server itself
 // uses the same label to distinguish OC-managed namespaces from system
 // namespaces (kube-system, etc.) and unrelated namespaces.
-const ocControlPlaneLabelSelector = "openriti.dev/control-plane=true"
+const controlPlaneLabelSelector = "openriti.dev/control-plane=true"
 
 // namespaceGVR identifies the cluster-scoped Kubernetes Namespace
 // resource. Watched separately from the OC custom resources because
@@ -172,7 +172,7 @@ func (f *Forwarder) Start(ctx context.Context, onReady func()) error {
 	nsFactory := dynamicinformer.NewFilteredDynamicSharedInformerFactory(
 		f.client, 0, metav1.NamespaceAll,
 		func(opts *metav1.ListOptions) {
-			opts.LabelSelector = ocControlPlaneLabelSelector
+			opts.LabelSelector = controlPlaneLabelSelector
 		},
 	)
 	nsInformer := nsFactory.ForResource(namespaceGVR).Informer()
@@ -190,7 +190,7 @@ func (f *Forwarder) Start(ctx context.Context, onReady func()) error {
 	if err != nil {
 		return fmt.Errorf("adding event handler for %s: %w", namespaceGVR.Resource, err)
 	}
-	f.logger.Info("Watching Namespaces", "labelSelector", ocControlPlaneLabelSelector)
+	f.logger.Info("Watching Namespaces", "labelSelector", controlPlaneLabelSelector)
 
 	crdFactory.Start(ctx.Done())
 	nsFactory.Start(ctx.Done())

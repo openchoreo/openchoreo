@@ -131,7 +131,7 @@ func (r *ReleaseBinding) Generate(params GenerateParams) error {
 		return fmt.Errorf("failed to build index: %w", err)
 	}
 
-	ocIndex := fsmode.WrapIndex(persistentIndex.Index)
+	fsIndex := fsmode.WrapIndex(persistentIndex.Index)
 
 	// 3. Get namespace from context
 	namespace := ctx.Namespace
@@ -146,12 +146,12 @@ func (r *ReleaseBinding) Generate(params GenerateParams) error {
 	}
 
 	// 5. Derive pipeline from project if not specified
-	if err := deriveUsePipeline(ocIndex, namespace, &params); err != nil {
+	if err := deriveUsePipeline(fsIndex, namespace, &params); err != nil {
 		return err
 	}
 
 	// Get and validate deployment pipeline
-	pipelineEntry, ok := ocIndex.GetDeploymentPipeline(params.UsePipeline)
+	pipelineEntry, ok := fsIndex.GetDeploymentPipeline(params.UsePipeline)
 	if !ok {
 		return fmt.Errorf("deployment pipeline %q not found", params.UsePipeline)
 	}
@@ -176,11 +176,11 @@ func (r *ReleaseBinding) Generate(params GenerateParams) error {
 	}
 
 	// 7. Create generator
-	gen := generator.NewBindingGenerator(ocIndex)
+	gen := generator.NewBindingGenerator(fsIndex)
 	baseDir := repoPath
 
 	// 8. Build output directory resolver for when no release-config.yaml exists
-	resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+	resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 	// 9. Generate bindings based on scope
 	if params.All {
@@ -422,13 +422,13 @@ func (r *ReleaseBinding) writeResults(result *generator.BulkBindingResult, baseD
 
 // deriveUsePipeline resolves params.UsePipeline from the project's deploymentPipelineRef
 // when UsePipeline is not explicitly set.
-func deriveUsePipeline(ocIndex *fsmode.Index, namespace string, params *GenerateParams) error {
+func deriveUsePipeline(fsIndex *fsmode.Index, namespace string, params *GenerateParams) error {
 	if params.UsePipeline == "" && params.All {
 		return fmt.Errorf("--use-pipeline is required when using --all")
 	}
 
 	if params.UsePipeline == "" && params.ProjectName != "" {
-		projectEntry, ok := ocIndex.GetProject(namespace, params.ProjectName)
+		projectEntry, ok := fsIndex.GetProject(namespace, params.ProjectName)
 		if !ok {
 			return fmt.Errorf("project %q not found in namespace %q", params.ProjectName, namespace)
 		}

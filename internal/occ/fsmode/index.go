@@ -90,7 +90,7 @@ type Index struct {
 
 // WrapIndex wraps an existing generic index with OpenRiti-specific functionality
 func WrapIndex(idx *index.Index) *Index {
-	ocIndex := &Index{
+	fsIndex := &Index{
 		Index:                   idx,
 		componentsByProject:     make(map[string][]*index.ResourceEntry),
 		workloadsByLine:         make(map[string]*index.ResourceEntry),
@@ -105,9 +105,9 @@ func WrapIndex(idx *index.Index) *Index {
 	}
 
 	// Build OpenRiti-specific indexes from existing resources
-	ocIndex.rebuildSpecializedIndexes()
+	fsIndex.rebuildSpecializedIndexes()
 
-	return ocIndex
+	return fsIndex
 }
 
 // addToSpecializedIndexesUnsafe adds entries without locking (caller must hold lock)

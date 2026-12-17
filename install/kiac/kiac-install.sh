@@ -96,13 +96,13 @@ fail() { echo "ERROR: $1" >&2; exit 1; }
 # OpenRiti charts target Helm 3.12+. If the system helm is v4 (or missing),
 # transparently use a pinned Helm 3 in a cache dir. Sandbox plugins either way.
 resolve_helm() {
-  export HELM_PLUGINS="${TMPDIR:-/tmp}/kiac-oc/helm-plugins"; mkdir -p "$HELM_PLUGINS"
+  export HELM_PLUGINS="${TMPDIR:-/tmp}/kiac-openriti/helm-plugins"; mkdir -p "$HELM_PLUGINS"
   local major=""
   if command -v helm >/dev/null 2>&1; then
     major="$(helm version --template '{{.Version}}' 2>/dev/null | sed 's/^v//' | cut -d. -f1 || true)"
     [[ "$major" == "3" ]] && { HELM="helm"; return; }
   fi
-  local dir="${TMPDIR:-/tmp}/kiac-oc"; mkdir -p "$dir"
+  local dir="${TMPDIR:-/tmp}/kiac-openriti"; mkdir -p "$dir"
   if [[ ! -x "$dir/helm" ]]; then
     info "system helm is v${major:-none}; fetching pinned Helm ${HELM3_FALLBACK}"
     curl -fsSL "https://get.helm.sh/helm-${HELM3_FALLBACK}-darwin-arm64.tar.gz" \
