@@ -239,37 +239,42 @@ func (pc *ProxyClient) FindAlternativeResource(ctx context.Context, requested sc
 	return pc.findNamedResourceMapping(ctx, requested)
 }
 
-func (pc *ProxyClient) findNamedResourceMapping(ctx context.Context, requested schema.GroupVersionKind) (APIResourceMapping, bool, error) {
+// discoverNamedVersions returns nil, nil only for a recognized absent group.
+func (pc *ProxyClient) discoverNamedVersions(ctx context.Context, requested schema.GroupVersionKind) ([]string, error) {
 	statusCode, body, err := pc.getDiscoveryDocument(ctx, "/apis/"+requested.Group)
 	if err != nil {
-		return APIResourceMapping{}, false, err
+		return nil, err
 	}
 	if statusCode == http.StatusNotFound {
 		if isKubernetesNotFoundStatus(body) {
-			return APIResourceMapping{}, false, nil
+			return nil, nil
 		}
 		definitelyAbsent, ambiguous := classifyDiscoveryNotFound(body)
 		if definitelyAbsent {
-			return APIResourceMapping{}, false, nil
+			return nil, nil
 		}
 		if ambiguous != "" {
-			return APIResourceMapping{}, false, fmt.Errorf("ambiguous API group discovery 404: %s", ambiguous)
+			return nil, fmt.Errorf("ambiguous API group discovery 404: %s", ambiguous)
 		}
 	}
 	if statusCode != http.StatusOK {
-		return APIResourceMapping{}, false, fmt.Errorf("API group discovery for %q returned HTTP %d: %s", requested.Group, statusCode, body)
+		return nil, fmt.Errorf("API group discovery for %q returned HTTP %d: %s", requested.Group, statusCode, body)
 	}
 
 	var apiGroup metav1.APIGroup
 	if err := json.Unmarshal(body, &apiGroup); err != nil {
-		return APIResourceMapping{}, false, fmt.Errorf("failed to decode API group discovery for %q: %w", requested.Group, err)
+		return nil, fmt.Errorf("failed to decode API group discovery for %q: %w", requested.Group, err)
 	}
 	if apiGroup.Name != requested.Group {
-		return APIResourceMapping{}, false, fmt.Errorf("API group discovery for %q returned group %q", requested.Group, apiGroup.Name)
+		return nil, fmt.Errorf("API group discovery for %q returned group %q", requested.Group, apiGroup.Name)
 	}
 
-	orderedVersions, err := orderedNamedVersions(apiGroup, requested)
-	if err != nil {
+	return orderedNamedVersions(apiGroup, requested)
+}
+
+func (pc *ProxyClient) findNamedResourceMapping(ctx context.Context, requested schema.GroupVersionKind) (APIResourceMapping, bool, error) {
+	orderedVersions, err := pc.discoverNamedVersions(ctx, requested)
+	if err != nil || orderedVersions == nil {
 		return APIResourceMapping{}, false, err
 	}
 
@@ -286,33 +291,47 @@ func (pc *ProxyClient) findNamedResourceMapping(ctx context.Context, requested s
 	if len(staleVersions) > 0 {
 		return APIResourceMapping{}, false, fmt.Errorf("advertised API version %s/%s became unavailable during discovery; retry", requested.Group, strings.Join(staleVersions, ", "))
 	}
+
+	// Another kind can keep a version available after the requested kind moves.
+	// Recheck the group once before accepting a negative scan. This detects
+	// version set changes, but cannot make the resource reads atomic.
+	refreshed, err := pc.discoverNamedVersions(ctx, requested)
+	if err != nil || refreshed == nil {
+		return APIResourceMapping{}, false, err
+	}
+	// Priority only affects probe order. Both lists are already deduplicated.
+	slices.Sort(orderedVersions)
+	slices.Sort(refreshed)
+	if !slices.Equal(orderedVersions, refreshed) {
+		return APIResourceMapping{}, false, fmt.Errorf("advertised API versions for %q changed during discovery from %v to %v; retry", requested.Group, orderedVersions, refreshed)
+	}
 	return APIResourceMapping{}, false, nil
 }
 
 func orderedNamedVersions(apiGroup metav1.APIGroup, requested schema.GroupVersionKind) ([]string, error) {
-	versions := make([]string, 0, len(apiGroup.Versions)+1)
-	appendVersion := func(groupVersion string) error {
-		if groupVersion == "" {
-			return nil
-		}
+	parseVersion := func(version metav1.GroupVersionForDiscovery) (string, error) {
+		groupVersion := version.GroupVersion
 		parsed, err := schema.ParseGroupVersion(groupVersion)
 		if err != nil {
-			return fmt.Errorf("invalid discovered group version %q: %w", groupVersion, err)
+			return "", fmt.Errorf("invalid discovered group version %q: %w", groupVersion, err)
+		}
+		if parsed.Version == "" || (version.Version != "" && version.Version != parsed.Version) {
+			return "", fmt.Errorf("invalid discovered group version %q for version %q", groupVersion, version.Version)
 		}
 		if parsed.Group != requested.Group {
-			return fmt.Errorf("discovered group version %q belongs to group %q, want %q", groupVersion, parsed.Group, requested.Group)
+			return "", fmt.Errorf("discovered group version %q belongs to group %q, want %q", groupVersion, parsed.Group, requested.Group)
 		}
-		if !slices.Contains(versions, parsed.Version) {
-			versions = append(versions, parsed.Version)
-		}
-		return nil
+		return parsed.Version, nil
 	}
-	if err := appendVersion(apiGroup.PreferredVersion.GroupVersion); err != nil {
-		return nil, err
-	}
+
+	versions := make([]string, 0, len(apiGroup.Versions))
 	for _, version := range apiGroup.Versions {
-		if err := appendVersion(version.GroupVersion); err != nil {
+		name, err := parseVersion(version)
+		if err != nil {
 			return nil, err
+		}
+		if !slices.Contains(versions, name) {
+			versions = append(versions, name)
 		}
 	}
 	if len(versions) == 0 {
@@ -320,12 +339,15 @@ func orderedNamedVersions(apiGroup metav1.APIGroup, requested schema.GroupVersio
 	}
 
 	preferredVersion := ""
-	if apiGroup.PreferredVersion.GroupVersion != "" {
-		preferredParsed, err := schema.ParseGroupVersion(apiGroup.PreferredVersion.GroupVersion)
+	if apiGroup.PreferredVersion != (metav1.GroupVersionForDiscovery{}) {
+		preferred, err := parseVersion(apiGroup.PreferredVersion)
 		if err != nil {
-			return nil, fmt.Errorf("invalid preferred group version %q: %w", apiGroup.PreferredVersion.GroupVersion, err)
+			return nil, err
 		}
-		preferredVersion = preferredParsed.Version
+		if !slices.Contains(versions, preferred) {
+			return nil, fmt.Errorf("API group %q did not advertise its preferred version %q", requested.Group, preferred)
+		}
+		preferredVersion = preferred
 	}
 	ordered := make([]string, 0, len(versions))
 	if slices.Contains(versions, requested.Version) {

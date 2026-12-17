@@ -1338,6 +1338,23 @@ func TestProxyClientAlternativeResourceDiscoveryFallsBackAcrossVersions(t *testi
 		"preferredVersion":{"groupVersion":"people.example.com/v3","version":"v3"},
 		"versions":[{"groupVersion":"people.example.com/v3","version":"v3"}]
 	}`}
+	equivalentGroup := probe{groupPath, http.StatusOK, `{
+		"name":"people.example.com",
+		"preferredVersion":{"groupVersion":"people.example.com/v2","version":"v2"},
+		"versions":[{"groupVersion":"people.example.com/v3","version":"v3"},
+		            {"groupVersion":"people.example.com/v2","version":"v2"},
+		            {"groupVersion":"people.example.com/v10","version":"v10"}]
+	}`}
+	incompleteGroup := probe{groupPath, http.StatusOK, `{
+		"name":"people.example.com",
+		"versions":[{"groupVersion":"people.example.com/v3","version":"v3"},{"version":"v4"}]
+	}`}
+	stalePreference := probe{groupPath, http.StatusOK, `{
+		"name":"people.example.com",
+		"preferredVersion":{"groupVersion":"people.example.com/v3","version":"v3"},
+		"versions":[{"groupVersion":"people.example.com/v2","version":"v2"},
+		            {"groupVersion":"people.example.com/v10","version":"v10"}]
+	}`}
 
 	type attempt struct {
 		probes      []probe
@@ -1368,7 +1385,7 @@ func TestProxyClientAlternativeResourceDiscoveryFallsBackAcrossVersions(t *testi
 		},
 		{
 			"no version serves the kind", "v1",
-			[]attempt{{probes: []probe{group, noPerson("v3"), noPerson("v10"), noPerson("v2")}}},
+			[]attempt{{probes: []probe{group, noPerson("v3"), noPerson("v10"), noPerson("v2"), group}}},
 		},
 		{
 			"preferred version NotFound with a usable fallback", "v1",
@@ -1389,8 +1406,51 @@ func TestProxyClientAlternativeResourceDiscoveryFallsBackAcrossVersions(t *testi
 			"authoritative discovery establishes genuine absence on a later pass", "v1",
 			[]attempt{
 				{probes: []probe{group, notFound, noPerson("v10"), noPerson("v2")}, wantErr: staleV3},
-				{probes: []probe{authoritativeAbsenceGroup, noPerson("v3")}},
+				{probes: []probe{authoritativeAbsenceGroup, noPerson("v3"), authoritativeAbsenceGroup}},
 			},
+		},
+		{
+			"order, duplicates and preferred version can change without changing the set", "v1",
+			[]attempt{{probes: []probe{group, noPerson("v3"), noPerson("v10"), noPerson("v2"), equivalentGroup}}},
+		},
+		{
+			"group disappears during refresh", "v1",
+			[]attempt{{probes: []probe{authoritativeAbsenceGroup, noPerson("v3"), {groupPath, http.StatusNotFound, notFound.body}}}},
+		},
+		{
+			"ambiguous group refresh cannot establish absence", "v1",
+			[]attempt{{
+				probes:  []probe{authoritativeAbsenceGroup, noPerson("v3"), {groupPath, http.StatusNotFound, ambiguous.body}},
+				wantErr: "ambiguous API group discovery 404",
+			}},
+		},
+		{
+			"failed group refresh cannot establish absence", "v1",
+			[]attempt{{
+				probes:  []probe{authoritativeAbsenceGroup, noPerson("v3"), {groupPath, http.StatusServiceUnavailable, "unavailable"}},
+				wantErr: "HTTP 503",
+			}},
+		},
+		{
+			"malformed group refresh cannot establish absence", "v1",
+			[]attempt{{
+				probes:  []probe{authoritativeAbsenceGroup, noPerson("v3"), {groupPath, http.StatusOK, `{"name":`}},
+				wantErr: "failed to decode API group discovery",
+			}},
+		},
+		{
+			"incomplete version entry cannot be ignored during refresh", "v1",
+			[]attempt{{
+				probes:  []probe{authoritativeAbsenceGroup, noPerson("v3"), incompleteGroup},
+				wantErr: `invalid discovered group version "" for version "v4"`,
+			}},
+		},
+		{
+			"stale preference cannot hide a removed version", "v1",
+			[]attempt{{
+				probes:  []probe{group, noPerson("v3"), noPerson("v10"), noPerson("v2"), stalePreference},
+				wantErr: `did not advertise its preferred version "v3"`,
+			}},
 		},
 	}
 	for _, tt := range tests {
@@ -1437,6 +1497,57 @@ func TestProxyClientAlternativeResourceDiscoveryFallsBackAcrossVersions(t *testi
 			}
 		})
 	}
+}
+
+func TestProxyClientAlternativeResourceDiscoveryRetriesAfterKindMoves(t *testing.T) {
+	const groupPath = "/api/proxy/dataplane/test-plane/test-ns/test-cr/k8s/apis/widgets.example.com"
+	const updatedGroup = `{
+		"name":"widgets.example.com",
+		"preferredVersion":{"groupVersion":"widgets.example.com/v3","version":"v3"},
+		"versions":[{"groupVersion":"widgets.example.com/v2","version":"v2"},
+		            {"groupVersion":"widgets.example.com/v3","version":"v3"}]
+	}`
+	probes := []struct{ path, body string }{
+		{groupPath, `{
+			"name":"widgets.example.com",
+			"preferredVersion":{"groupVersion":"widgets.example.com/v2","version":"v2"},
+			"versions":[{"groupVersion":"widgets.example.com/v2","version":"v2"}]
+		}`},
+		// Widget moved to v3, but Team keeps the v2 endpoint available.
+		{groupPath + "/v2", `{"groupVersion":"widgets.example.com/v2","resources":[{"name":"teams","kind":"Team"}]}`},
+		{groupPath, updatedGroup},
+		// The next reconciliation should stop at the preferred v3 mapping.
+		{groupPath, updatedGroup},
+		{groupPath + "/v3", `{"groupVersion":"widgets.example.com/v3","resources":[{"name":"widgets","kind":"Widget","namespaced":true}]}`},
+	}
+	pc := newTestProxyClient(t, nil)
+	calls := 0
+	pc.httpClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		require.Less(t, calls, len(probes), "unexpected discovery request %s", req.URL.RequestURI())
+		p := probes[calls]
+		calls++
+		require.Equal(t, http.MethodGet, req.Method)
+		require.Equal(t, p.path, req.URL.RequestURI())
+		return fakeResponse(http.StatusOK, p.body), nil
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	requested := schema.GroupVersionKind{Group: "widgets.example.com", Version: "v1", Kind: "Widget"}
+	mapping, found, err := pc.FindAlternativeResource(ctx, requested)
+	require.Equal(t, 3, calls)
+	require.ErrorContains(t, err, `advertised API versions for "widgets.example.com" changed during discovery from [v2] to [v2 v3]`)
+	assert.False(t, found)
+	assert.Zero(t, mapping)
+
+	mapping, found, err = pc.FindAlternativeResource(ctx, requested)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, len(probes), calls)
+	v3 := schema.GroupVersion{Group: requested.Group, Version: "v3"}
+	assert.Equal(t, APIResourceMapping{
+		GVK: v3.WithKind("Widget"), GVR: v3.WithResource("widgets"), Namespaced: true,
+	}, mapping)
 }
 
 func TestProxyClientAlternativeResourceDiscoveryKeepsServedVersion(t *testing.T) {
