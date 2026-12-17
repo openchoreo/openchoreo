@@ -512,7 +512,7 @@ func episodeSuffix(episode int32) string {
 // duplicate -- and what lets a lost marker be rebuilt by looking the Event up
 // again. Emission and recovery share it so the two cannot drift apart.
 func deliveryEventName(dc *deliveryContext, reason, nameSuffix string) string {
-	name := fmt.Sprintf("oc-delivery-%s-%s", shortHash(dc.rolloutID),
+	name := fmt.Sprintf("riti-delivery-%s-%s", shortHash(dc.rolloutID),
 		strings.ToLower(strings.TrimPrefix(reason, "Deployment")))
 	if nameSuffix != "" {
 		name = fmt.Sprintf("%s-%s", name, nameSuffix)

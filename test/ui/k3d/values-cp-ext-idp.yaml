@@ -70,5 +70,5 @@ openritiApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: sub
-                value: ChtvcGVuY2hvcmVvLWJhY2tzdGFnZS1jbGllbnQ
+                value: ChlvcGVucml0aS1iYWNrc3RhZ2UtY2xpZW50
               effect: allow
