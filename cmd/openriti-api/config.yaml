@@ -5,11 +5,11 @@
 #   2. Config file
 #   3. Built-in defaults
 #
-# Environment variable format: OC_API__<SECTION>__<FIELD>
+# Environment variable format: OPENRITI_API__<SECTION>__<FIELD>
 # Examples:
-#   OC_API__SERVER__PORT=9090
-#   OC_API__LOGGING__LEVEL=debug
-#   OC_API__SECURITY__ENABLED=true
+#   OPENRITI_API__SERVER__PORT=9090
+#   OPENRITI_API__LOGGING__LEVEL=debug
+#   OPENRITI_API__SECURITY__ENABLED=true
 
 server:
   # Address to bind the HTTP server to.

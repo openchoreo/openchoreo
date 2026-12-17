@@ -21,8 +21,8 @@ import (
 )
 
 // EnvPrefix is the environment-variable prefix. Nesting uses a double underscore:
-// OC_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr.
-const EnvPrefix = "OC_REMOTE_AGENT"
+// OPENRITI_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr.
+const EnvPrefix = "OPENRITI_REMOTE_AGENT"
 
 // namespaceEnv is the downward-API variable the control plane injects into every
 // provisioned remote-agent Pod. It seeds agent.namespace as the lowest-priority default,
@@ -175,7 +175,7 @@ var flagMappings = map[string]string{
 // NewLoader creates a configuration loader with all sources loaded.
 // Loading priority (highest to lowest):
 //  1. CLI flags (only if explicitly set)
-//  2. Environment variables (OC_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr)
+//  2. Environment variables (OPENRITI_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr)
 //  3. Config file (YAML)
 //  4. Struct defaults
 //

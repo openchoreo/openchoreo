@@ -66,14 +66,14 @@ var flagMappings = map[string]string{
 // NewLoader creates a configuration loader with all sources loaded.
 // Loading priority (highest to lowest):
 //  1. CLI flags (only if explicitly set)
-//  2. Environment variables (OC_API__SERVER__PORT -> server.port)
+//  2. Environment variables (OPENRITI_API__SERVER__PORT -> server.port)
 //  3. Config file (YAML)
 //  4. Struct defaults
 //
 // If configPath is empty, no config file is loaded.
 // If flags is nil, no flag overrides are applied.
 func NewLoader(configPath string, flags *pflag.FlagSet) (*coreconfig.Loader, error) {
-	loader := coreconfig.NewLoader("OC_API")
+	loader := coreconfig.NewLoader("OPENRITI_API")
 
 	if err := loader.LoadWithDefaults(Defaults(), configPath); err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)

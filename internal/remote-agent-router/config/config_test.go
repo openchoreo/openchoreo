@@ -72,8 +72,8 @@ logging:
   level: warn
 `), 0o600))
 
-	t.Setenv("OC_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR", ":7443")
-	t.Setenv("OC_REMOTE_AGENT_ROUTER__LOGGING__LEVEL", "debug")
+	t.Setenv("OPENRITI_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR", ":7443")
+	t.Setenv("OPENRITI_REMOTE_AGENT_ROUTER__LOGGING__LEVEL", "debug")
 
 	cfg := load(t, path, testFlags(t, "--log-level=error"))
 

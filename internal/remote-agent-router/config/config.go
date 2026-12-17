@@ -19,8 +19,8 @@ import (
 )
 
 // EnvPrefix is the environment-variable prefix. Nesting uses a double underscore:
-// OC_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr.
-const EnvPrefix = "OC_REMOTE_AGENT_ROUTER"
+// OPENRITI_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr.
+const EnvPrefix = "OPENRITI_REMOTE_AGENT_ROUTER"
 
 // Config is the top-level configuration for remote-agent-router.
 type Config struct {
@@ -92,7 +92,7 @@ var flagMappings = map[string]string{
 // NewLoader creates a configuration loader with all sources loaded.
 // Loading priority (highest to lowest):
 //  1. CLI flags (only if explicitly set)
-//  2. Environment variables (OC_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr)
+//  2. Environment variables (OPENRITI_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr)
 //  3. Config file (YAML)
 //  4. Struct defaults
 //

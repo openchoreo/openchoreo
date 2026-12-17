@@ -100,9 +100,9 @@ func loadRulesAsConfig(t *testing.T, rules []any) (*coreconfig.Loader, config.Co
 		t.Fatalf("failed to write the test config: %v", err)
 	}
 
-	// The env prefix is deliberately not the production one, so a stray OC_API__*
+	// The env prefix is deliberately not the production one, so a stray OPENRITI_API__*
 	// in the environment cannot make drifted values look correct.
-	loader := coreconfig.NewLoader("OC_API_HELMVALUES_TEST")
+	loader := coreconfig.NewLoader("OPENRITI_API_HELMVALUES_TEST")
 	if err := loader.LoadWithDefaults(nil, path); err != nil {
 		t.Fatalf("failed to load the chart rules: %v", err)
 	}
@@ -236,7 +236,7 @@ func renderAPIConfigMapRules(t *testing.T, extraArgs ...string) config.ResourceT
 
 	// No Go defaults underneath, so a resource_tree section that stopped being
 	// rendered shows up as an empty rule list rather than as the defaults.
-	loader := coreconfig.NewLoader("OC_API_CONFIGMAP_TEST")
+	loader := coreconfig.NewLoader("OPENRITI_API_CONFIGMAP_TEST")
 	if err := loader.LoadWithDefaults(nil, path); err != nil {
 		t.Fatalf("failed to load the rendered config: %v", err)
 	}
@@ -539,7 +539,7 @@ func TestHelmConfigMap_TimeoutLadderSurvivesRendering(t *testing.T) {
 
 	// The Go defaults are underneath, exactly as in the running server, so what
 	// this asserts is the effective deadline after the file layer is applied.
-	loader := coreconfig.NewLoader("OC_API_TIMEOUTS_TEST")
+	loader := coreconfig.NewLoader("OPENRITI_API_TIMEOUTS_TEST")
 	if err := loader.LoadWithDefaults(config.Defaults(), path); err != nil {
 		t.Fatalf("failed to load the rendered config: %v", err)
 	}

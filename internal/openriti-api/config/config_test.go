@@ -41,11 +41,11 @@ func TestNewLoader_ShippedConfigDisablesAudit(t *testing.T) {
 
 // loadConfig loads the built-in defaults, then configPath on top, the same way
 // openriti-api does at startup. The env prefix is deliberately not the
-// production one so a stray OC_API__* in the environment cannot change results.
+// production one so a stray OPENRITI_API__* in the environment cannot change results.
 func loadConfig(t *testing.T, configPath string) (*coreconfig.Loader, Config) {
 	t.Helper()
 
-	loader := coreconfig.NewLoader("OC_API_CONFIG_TEST")
+	loader := coreconfig.NewLoader("OPENRITI_API_CONFIG_TEST")
 	if err := loader.LoadWithDefaults(Defaults(), configPath); err != nil {
 		t.Fatalf("failed to load %s: %v", configPath, err)
 	}
