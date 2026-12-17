@@ -8,7 +8,7 @@ HELM_CHART_VERSION ?= 0.0.0-latest-dev
 HELM_CHARTS_OUTPUT_DIR := $(PROJECT_BIN_DIR)/dist/charts
 HELM_OCI_REGISTRY ?= oci://ghcr.io/openchoreo/helm-charts
 
-# Define the controller image that is used in the Choreo helm chart.
+# Define the controller image that is used in the OpenRiti helm charts.
 # This value should be equal to the controller image define in `DOCKER_BUILD_IMAGES` in docker.mk
 HELM_CONTROLLER_IMAGE := $(IMAGE_REPO_PREFIX)/controller
 HELM_CONTROLLER_IMAGE_PULL_POLICY ?= Always
@@ -20,7 +20,7 @@ OBSERVABILITY_PLANE_CRDS := \
 ##@ Helm
 
 # Define the generation targets for the helm charts that are required for the helm package and push.
-# Ex: make helm-generate.cilium, make helm-generate.choreo
+# Ex: make helm-generate.openriti-control-plane
 .PHONY: helm-generate.%
 helm-generate.%: yq helm-schema ## Generate helm chart for the specified chart name.
 	@if [ -z "$(filter $*,$(HELM_CHART_NAMES))" ]; then \

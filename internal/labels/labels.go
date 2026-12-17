@@ -3,7 +3,7 @@
 
 package labels
 
-// This file contains the all the labels that are used to store Choreo specific the metadata in the Kubernetes objects.
+// This file contains the all the labels that are used to store OpenRiti-specific metadata in the Kubernetes objects.
 
 const (
 	// LabelKeyNamespaceName identifies the OpenRiti namespace for resources.

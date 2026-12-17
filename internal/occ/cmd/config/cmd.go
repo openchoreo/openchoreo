@@ -15,8 +15,8 @@ import (
 func NewConfigCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Manage Choreo configuration contexts",
-		Long:  "Manage Choreo configuration contexts, control planes, and credentials.",
+		Short: "Manage OpenRiti configuration contexts",
+		Long:  "Manage OpenRiti configuration contexts, control planes, and credentials.",
 	}
 	cmd.AddCommand(
 		newContextCmd(),

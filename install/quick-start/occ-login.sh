@@ -30,7 +30,6 @@ if [ -z "$API_URL" ]; then
   exit 1
 fi
 
-CHOREO_API_ENDPOINT="http://${API_URL}:8080"
 
 # Discover Thunder URL from HTTPRoute
 THUNDER_URL=$(kubectl get httproute -n thunder thunder-httproute -o jsonpath='{.spec.hostnames[0]}' 2>/dev/null || echo "")

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	choreoapis "github.com/openriti-platform/openriti/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	legacytypes "github.com/openriti-platform/openriti/internal/observer/types"
 	"github.com/openriti-platform/openriti/internal/releaseline"
 )
@@ -85,7 +85,7 @@ func TestTriggerFinOpsAnalysis_ReleaseLine(t *testing.T) {
 			}))
 			defer ts.Close()
 
-			rule := &choreoapis.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			rule.Spec.Condition.Window = metav1.Duration{Duration: 24 * time.Hour}
 			rule.Spec.Condition.Threshold = 10
 

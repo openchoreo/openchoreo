@@ -170,7 +170,7 @@ PR titles must follow this format and are validated by the `lint-pr.yml` CI work
 |--------------|---------------------------------------|
 | `api`        | `cmd/openriti-api`, `api/v1alpha1/` |
 | `controller` | `internal/controller/*`               |
-| `cli`        | `cmd/choreoctl`, `cmd/occ`            |
+| `cli`        | `cmd/occ`                             |
 | `helm`       | `install/helm/*`                      |
 | `deps`       | `go.mod`, dependencies                |
 

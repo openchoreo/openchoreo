@@ -17,7 +17,7 @@ import (
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-// This file contains the helper functions to get the Choreo specific parent objects from the Kubernetes objects.
+// This file contains the helper functions to get the OpenRiti-specific parent objects from the Kubernetes objects.
 
 // HierarchyNotFoundError is an error type that is used to indicate that a parent object in the hierarchy is not found.
 type HierarchyNotFoundError struct {

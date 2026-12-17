@@ -1,7 +1,5 @@
 # This makefile contains all the make targets related Kubernetes development.
 
-KUBE_DEV_DEPLOY_NAMESPACE ?= choreo-system
-
 ##@ Kubernetes Development
 
 .PHONY: manifests
@@ -33,19 +31,3 @@ test-e2e: manifests generate fmt vet ## Run the e2e tests. Expected an isolated 
 	}
 	go test ./test/e2e/ -v -ginkgo.v
 	go test ./test/e2e/suites/... -v -ginkgo.v
-
-.PHONY: dev-deploy
-dev-deploy: ## Deploy the OpenRiti developer version to a k3d cluster configured in ~/.kube/config (Single Cluster Mode)
-	@$(MAKE) helm-package
-	helm upgrade --install cilium $(HELM_CHARTS_OUTPUT_DIR)/cilium-$(HELM_CHART_VERSION).tgz \
-		--namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)" --create-namespace --timeout 30m
-	helm upgrade --install openriti-control-plane $(HELM_CHARTS_OUTPUT_DIR)/openriti-control-plane-$(HELM_CHART_VERSION).tgz \
-    	--namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)" --create-namespace --timeout 30m
-	helm upgrade --install openriti-data-plane $(HELM_CHARTS_OUTPUT_DIR)/openriti-data-plane-$(HELM_CHART_VERSION).tgz \
-		--namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)" --create-namespace --timeout 30m --set certmanager.enabled=false
-
-.PHONY: dev-undeploy
-dev-undeploy: ## Undeploy the OpenRiti developer version from a k3d cluster configured in ~/.kube/config
-	helm uninstall cilium --namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)"
-	helm uninstall openriti-control-plane --namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)"
-	helm uninstall openriti-data-plane --namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)"

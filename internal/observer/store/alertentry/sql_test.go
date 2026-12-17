@@ -38,7 +38,7 @@ func TestSQLiteInitializeAndWriteAlertEntry(t *testing.T) {
 		AlertRuleCRName:      "payment-error-rule",
 		AlertRuleCRNamespace: "openriti-observability-plane",
 		AlertValue:           "18",
-		NamespaceName:        "choreo-prod",
+		NamespaceName:        "openriti-prod",
 		ComponentName:        "payments",
 		EnvironmentName:      "prod",
 		ProjectName:          "commerce",

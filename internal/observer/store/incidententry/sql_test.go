@@ -40,7 +40,7 @@ func TestSQLiteInitializeAndWriteIncidentEntry(t *testing.T) {
 		TriggerAiCostAnalysis: false,
 		TriggeredAt:           "2026-03-07T10:20:30Z",
 		Description:           "High error rate observed",
-		NamespaceName:         "choreo-prod",
+		NamespaceName:         "openriti-prod",
 		ComponentName:         "payments",
 		EnvironmentName:       "prod",
 		ProjectName:           "commerce",

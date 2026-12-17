@@ -27,7 +27,7 @@ func TestBuildComponentContext(t *testing.T) {
 		{
 			name: "basic component with parameters",
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -39,7 +39,7 @@ spec:
     image: myapp:v1
 `,
 			componentTypeYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -55,7 +55,7 @@ spec:
           type: string
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-binding
@@ -116,7 +116,7 @@ metadata:
 		{
 			name: "component with environment overrides",
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -127,7 +127,7 @@ spec:
     cpu: "100m"
 `,
 			componentTypeYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -148,7 +148,7 @@ spec:
           default: 1
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-component-prod
@@ -217,7 +217,7 @@ spec:
 		{
 			name: "component with workload",
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -226,7 +226,7 @@ spec:
   parameters: {}
 `,
 			componentTypeYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -235,7 +235,7 @@ spec:
     openAPIV3Schema: {}
 `,
 			workloadYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: test-workload
@@ -244,7 +244,7 @@ spec:
     image: myapp:latest
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-binding
@@ -417,7 +417,7 @@ func TestBuildTraitContext(t *testing.T) {
 		{
 			name: "basic trait with parameters",
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: mysql-trait
@@ -430,7 +430,7 @@ spec:
           type: string
 `,
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -449,7 +449,7 @@ parameters:
   database: mydb
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-binding
@@ -515,7 +515,7 @@ metadata:
 		{
 			name: "trait with environment overrides",
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: mysql-trait
@@ -535,7 +535,7 @@ spec:
           default: small
 `,
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -550,7 +550,7 @@ parameters:
   size: small
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-component-prod

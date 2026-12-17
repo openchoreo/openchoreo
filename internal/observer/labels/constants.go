@@ -1,7 +1,7 @@
 // Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package labels provides constant definitions for Kubernetes labels used across the Choreo logging system.
+// Package labels provides constant definitions for Kubernetes labels used across the OpenRiti logging system.
 // This centralizes label definitions to eliminate magic strings and improve maintainability.
 package labels
 
@@ -113,7 +113,7 @@ var (
 	OSTarget        = KubernetesLabelsPrefix + "." + ReplaceDots(Target)
 )
 
-// RequiredLabels are the required labels that must be present on all Choreo components for proper log filtering
+// RequiredLabels are the required labels that must be present on all OpenRiti components for proper log filtering
 var RequiredLabels = []string{
 	ComponentID,
 	EnvironmentID,

@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// This file contains the all the annotations that are used to store Choreo specific the metadata in the Kubernetes objects.
+// This file contains the all the annotations that are used to store OpenRiti-specific metadata in the Kubernetes objects.
 
 const (
 	AnnotationKeyDisplayName = "openriti.dev/display-name"

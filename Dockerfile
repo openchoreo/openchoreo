@@ -6,7 +6,7 @@ ARG TARGETOS
 ARG TARGETARCH
 
 LABEL org.opencontainers.image.source="https://github.com/openriti-platform/openriti"
-LABEL org.opencontainers.image.description="Kubernetes Controller for Choreo"
+LABEL org.opencontainers.image.description="Kubernetes Controller for OpenRiti"
 LABEL org.opencontainers.image.license="Apache-2.0"
 
 WORKDIR /

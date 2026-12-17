@@ -33,6 +33,5 @@ const (
 	LabelValueRuntimeTarget = "runtime"
 	LabelValueGatewayTarget = "gateway"
 
-	LabelValueManagedBy = "choreo-deployment-controller"
-	LabelValueBelongTo  = "user-workloads"
+	LabelValueBelongTo = "user-workloads"
 )

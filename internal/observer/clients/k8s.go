@@ -13,7 +13,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	choreoapis "github.com/openriti-platform/openriti/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func NewK8sClient() (client.Client, error) {
@@ -26,7 +26,7 @@ func NewK8sClient() (client.Client, error) {
 	scheme := runtime.NewScheme()
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(corev1.AddToScheme(scheme))
-	utilruntime.Must(choreoapis.AddToScheme(scheme))
+	utilruntime.Must(openritiv1alpha1.AddToScheme(scheme))
 
 	return client.New(config, client.Options{Scheme: scheme})
 }

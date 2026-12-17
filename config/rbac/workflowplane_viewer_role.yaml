@@ -1,4 +1,4 @@
-# This rule is not used by the project choreo itself.
+# This rule is not used by the project openriti itself.
 # It is provided to allow the cluster admin to help manage permissions for users.
 #
 # Grants read-only access to openriti.dev resources.

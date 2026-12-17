@@ -2,7 +2,7 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a simple Go REST service in Choreo from the source code.
+This sample demonstrates how to deploy a simple Go REST service in OpenRiti from the source code.
 The service exposes one REST endpoint.
 
 Exposed REST endpoints:
