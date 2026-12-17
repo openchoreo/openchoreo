@@ -8206,7 +8206,7 @@ components:
             bindingChanged:
               summary: The binding changed after the state the rollback was previewed against
               value:
-                error: "The binding changed since the rollback was previewed: release binding \"api-service-development\" is at generation 13, not 12, and revision 6 is active. Preview the rollback again"
+                error: "The binding changed since the rollback was previewed: release binding \"api-service-development\" is at generation 13, not 12. Preview the rollback again"
                 code: BINDING_CHANGED
 
     RevisionDeleteConflict:
