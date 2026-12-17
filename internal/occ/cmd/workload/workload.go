@@ -19,7 +19,6 @@ import (
 	"github.com/openriti-platform/openriti/internal/occ/fsmode"
 	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
 	"github.com/openriti-platform/openriti/internal/occ/fsmode/typed"
-	"github.com/openriti-platform/openriti/internal/occ/resources"
 	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 	"github.com/openriti-platform/openriti/internal/occ/resources/kinds"
 	synth "github.com/openriti-platform/openriti/internal/occ/resources/workload"
@@ -30,14 +29,12 @@ import (
 
 // Workload implements workload operations.
 type Workload struct {
-	config resources.CRDConfig
 	client client.Interface
 }
 
-// New creates a new Workload with the default config.
+// New creates a new Workload.
 func New(c client.Interface) *Workload {
 	return &Workload{
-		config: resources.WorkloadV1Config,
 		client: c,
 	}
 }
@@ -71,7 +68,7 @@ func (w *Workload) Create(params CreateParams) error {
 }
 
 func (w *Workload) createAPIServerMode(params synth.CreateWorkloadParams) error {
-	workloadRes, err := kinds.NewWorkloadResource(w.config, params.NamespaceName)
+	workloadRes, err := kinds.NewWorkloadResource(params.NamespaceName)
 	if err != nil {
 		return fmt.Errorf("failed to create Workload resource: %w", err)
 	}
@@ -133,7 +130,7 @@ func (w *Workload) createFileSystemMode(params CreateParams, synthParams synth.C
 	}
 
 	if workloadCR == nil {
-		workloadRes, err := kinds.NewWorkloadResource(w.config, params.NamespaceName)
+		workloadRes, err := kinds.NewWorkloadResource(params.NamespaceName)
 		if err != nil {
 			return fmt.Errorf("failed to create Workload resource: %w", err)
 		}

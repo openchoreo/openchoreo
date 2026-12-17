@@ -17,11 +17,9 @@ type WorkloadResource struct {
 	*resources.ResourceBase
 }
 
-// NewWorkloadResource constructs a WorkloadResource with CRDConfig and optionally sets namespace.
-func NewWorkloadResource(cfg resources.CRDConfig, namespace string) (*WorkloadResource, error) {
-	options := []resources.ResourceBaseOption{
-		resources.WithResourceConfig(cfg),
-	}
+// NewWorkloadResource constructs a WorkloadResource and optionally sets namespace.
+func NewWorkloadResource(namespace string) (*WorkloadResource, error) {
+	var options []resources.ResourceBaseOption
 
 	if namespace != "" {
 		options = append(options, resources.WithResourceNamespace(namespace))

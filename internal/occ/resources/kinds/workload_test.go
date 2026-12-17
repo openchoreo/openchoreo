@@ -12,28 +12,25 @@ import (
 	"github.com/stretchr/testify/require"
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
-	"github.com/openriti-platform/openriti/internal/occ/resources"
 	synth "github.com/openriti-platform/openriti/internal/occ/resources/workload"
 )
 
 func TestNewWorkloadResource(t *testing.T) {
 	t.Run("with namespace", func(t *testing.T) {
-		wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+		wr, err := NewWorkloadResource("my-ns")
 		require.NoError(t, err)
 		require.NotNil(t, wr)
 		assert.Equal(t, "my-ns", wr.GetNamespace())
-		assert.Equal(t, resources.WorkloadV1Config, wr.GetConfig())
 	})
 	t.Run("without namespace", func(t *testing.T) {
-		wr, err := NewWorkloadResource(resources.WorkloadV1Config, "")
+		wr, err := NewWorkloadResource("")
 		require.NoError(t, err)
 		require.NotNil(t, wr)
 		assert.Empty(t, wr.GetNamespace())
-		assert.Equal(t, resources.WorkloadV1Config, wr.GetConfig())
 	})
 }
 func TestGenerateWorkloadCR_Validation(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	tests := []struct {
 		name    string
@@ -86,7 +83,7 @@ func TestGenerateWorkloadCR_Validation(t *testing.T) {
 	}
 }
 func TestGenerateWorkloadCR_BasicSuccess(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	params := synth.CreateWorkloadParams{
 		NamespaceName: "my-ns",
@@ -116,7 +113,7 @@ func TestGenerateWorkloadCR_BasicSuccess(t *testing.T) {
 	assert.Nil(t, workloadCR.Spec.Dependencies)
 }
 func TestGenerateWorkloadCR_WithDescriptorFile(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	// Create a temp descriptor file with endpoints
 	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
@@ -156,7 +153,7 @@ endpoints:
 	assert.Equal(t, openritiv1alpha1.EndpointVisibilityProject, ep.Visibility[0]) //nolint:staticcheck // deprecated field still supported for backward compatibility
 }
 func TestGenerateWorkloadCR_WithResourceDependencies(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
 metadata:
@@ -207,7 +204,7 @@ dependencies:
 	assert.Empty(t, workloadCR.Spec.Dependencies.Endpoints)
 }
 func TestCreateWorkload_OutputToFile(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	tmpDir := t.TempDir()
 	outPath := filepath.Join(tmpDir, "out.yaml")
@@ -234,7 +231,7 @@ func TestCreateWorkload_OutputToFile(t *testing.T) {
 	assert.Contains(t, yamlStr, "image: nginx:latest")
 }
 func TestCreateWorkload_OutputToStdout(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	// Redirect stdout to capture the output
 	oldStdout := os.Stdout
@@ -261,7 +258,7 @@ func TestCreateWorkload_OutputToStdout(t *testing.T) {
 	assert.Contains(t, output, "image: busybox:1.36")
 }
 func TestCreateWorkload_WithDescriptorFile(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	// Create a temp descriptor file
 	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
@@ -293,7 +290,7 @@ endpoints:
 	assert.Contains(t, yamlStr, "image: myimg:v1")
 }
 func TestCreateWorkload_WithResourceDependencies(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
 metadata:
@@ -331,7 +328,7 @@ dependencies:
 	assert.Contains(t, yamlStr, "caCert: /etc/ssl/db-ca.crt")
 }
 func TestCreateWorkload_Validation(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	err = wr.CreateWorkload(synth.CreateWorkloadParams{
 		// Missing all required fields

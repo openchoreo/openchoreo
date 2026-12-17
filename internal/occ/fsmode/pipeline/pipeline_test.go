@@ -15,7 +15,7 @@ import (
 func makePipelineUnstructured(name string, paths []map[string]interface{}) *unstructured.Unstructured {
 	obj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
-			"apiVersion": "core.choreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "DeploymentPipeline",
 			"metadata": map[string]interface{}{
 				"name": name,

@@ -121,7 +121,7 @@ func TestPipeline_Render(t *testing.T) {
 			name:         "simple component without traits",
 			wantMetadata: &RenderMetadata{ResourceCount: 1, BaseResourceCount: 1, TraitCount: 0, TraitResourceCount: 0, Warnings: []string{}},
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -173,7 +173,7 @@ spec:
 		{
 			name: "component with includeWhen",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -240,7 +240,7 @@ spec:
 		{
 			name: "component with forEach",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -308,7 +308,7 @@ spec:
 			wantMetadata:     &RenderMetadata{ResourceCount: 2, BaseResourceCount: 1, TraitCount: 1, TraitResourceCount: 1, Warnings: []string{}},
 			wantTargetPlanes: []string{v1alpha1.TargetPlaneDataPlane, v1alpha1.TargetPlaneObservabilityPlane},
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -389,7 +389,7 @@ spec:
 			name:         "component with trait patches",
 			wantMetadata: &RenderMetadata{ResourceCount: 1, BaseResourceCount: 1, TraitCount: 1, TraitResourceCount: 0, Warnings: []string{}},
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -461,7 +461,7 @@ spec:
 		{
 			name: "embedded trait creates new resources",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -557,7 +557,7 @@ spec:
 		{
 			name: "embedded trait patches base resources",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -628,7 +628,7 @@ spec:
 		{
 			name: "both embedded and component-level traits",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -741,7 +741,7 @@ spec:
 		{
 			name: "embedded trait with CEL bindings resolved from component parameters",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev

@@ -138,7 +138,7 @@ func testRenderedRelease(rb *openritiv1alpha1.ReleaseBinding, targetPlane string
 			Namespace: testNamespace,
 			OwnerReferences: []metav1.OwnerReference{
 				{
-					APIVersion: "core.choreo.dev/v1alpha1",
+					APIVersion: openritiv1alpha1.GroupVersion.String(),
 					Kind:       "ReleaseBinding",
 					Name:       rb.Name,
 					UID:        rb.UID,
