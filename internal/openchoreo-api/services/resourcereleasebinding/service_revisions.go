@@ -104,6 +104,9 @@ func (s *resourceReleaseBindingService) RollbackResourceReleaseBinding(ctx conte
 	if err := bindingrevision.CheckBindingUID(binding, req.BindingUID, ErrResourceReleaseBindingNotFound); err != nil {
 		return nil, err
 	}
+	if err := bindingrevision.CheckExpectedGeneration(binding, "resource release binding", req.ExpectedBindingGeneration); err != nil {
+		return nil, err
+	}
 
 	// A binding applied from Git would be restored from Git on the next sync:
 	// refuse, dry runs included, and change nothing.
@@ -180,11 +183,12 @@ func (s *resourceReleaseBindingService) RollbackResourceReleaseBinding(ctx conte
 		RevisionName: target.Name,
 		RevisionDisplayName: revision.DisplayName(target.Spec.BindingSpec.Owner.ResourceName,
 			target.Spec.Revision),
-		Revision:       targetRevision,
-		TargetRevision: targetRevision,
-		RevertedFrom:   &revertedFrom,
-		DryRun:         req.DryRun,
-		Changes:        changes,
+		Revision:          targetRevision,
+		TargetRevision:    targetRevision,
+		RevertedFrom:      &revertedFrom,
+		BindingGeneration: binding.Generation,
+		DryRun:            req.DryRun,
+		Changes:           changes,
 	}
 
 	result.Warnings = bindingrevision.CommonWarnings(targetRevision, target.Status, noSpecChange,

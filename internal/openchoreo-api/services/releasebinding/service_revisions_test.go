@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -99,6 +100,7 @@ func newFixture(t *testing.T) *fixture {
 	current := specFor(releaseC, "3")
 	binding := testutil.NewReleaseBinding(testNamespace, testProjectName, testComponentName, testEnvironmentName, testRBName)
 	binding.UID = rbUID
+	binding.Generation = 3 // one per recorded spec, as the apiserver counts them
 	binding.Spec = current
 
 	r1 := newRevision(t, testRBName, rbUID, 1, specFor(releaseA, ""), t0)
@@ -233,6 +235,56 @@ func TestRollbackReleaseBinding_ActiveIsTheMostRecentlyActivated(t *testing.T) {
 	assert.Equal(t, testRBName+"-r3", result.RevisionName)
 	assert.NotContains(t, warningCodes(result.Warnings), bindingrevision.WarningUnrecordedChange,
 		"the binding's spec is the one r1 records")
+}
+
+func TestRollbackReleaseBinding_ExpectedBindingGeneration(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("a dry run reports the generation it was checked against", func(t *testing.T) {
+		c := newFixture(t).client()
+		result, err := NewService(c, testutil.TestLogger()).RollbackReleaseBinding(ctx, testNamespace, testRBName,
+			bindingrevision.RollbackRequest{Revision: 1, DryRun: true})
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), result.BindingGeneration)
+	})
+
+	t.Run("applied when the binding is still at the previewed generation", func(t *testing.T) {
+		c := newFixture(t).client()
+		svc := NewService(c, testutil.TestLogger())
+		preview, err := svc.RollbackReleaseBinding(ctx, testNamespace, testRBName,
+			bindingrevision.RollbackRequest{Revision: 1, DryRun: true})
+		require.NoError(t, err)
+		_, err = svc.RollbackReleaseBinding(ctx, testNamespace, testRBName,
+			bindingrevision.RollbackRequest{Revision: 1, ExpectedBindingGeneration: preview.BindingGeneration})
+		require.NoError(t, err)
+		assert.Equal(t, specFor(releaseA, ""), getRB(t, c).Spec)
+	})
+
+	t.Run("refused, writing nothing, when a deploy changed the binding after the preview", func(t *testing.T) {
+		c := newFixture(t).client()
+		svc := NewService(c, testutil.TestLogger())
+		preview, err := svc.RollbackReleaseBinding(ctx, testNamespace, testRBName,
+			bindingrevision.RollbackRequest{Revision: 1, DryRun: true})
+		require.NoError(t, err)
+
+		// A deploy lands after the preview: the controller has not recorded a
+		// revision for it yet, so the active revision still reads the same.
+		deployed := getRB(t, c)
+		deployed.Spec.ReleaseName = releaseB
+		deployed.Generation++
+		require.NoError(t, c.Update(ctx, deployed))
+		before := getRB(t, c)
+		revsBefore := revisionVersions(t, c)
+
+		_, err = svc.RollbackReleaseBinding(ctx, testNamespace, testRBName,
+			bindingrevision.RollbackRequest{Revision: 1, ExpectedBindingGeneration: preview.BindingGeneration})
+		require.ErrorIs(t, err, bindingrevision.ErrBindingChanged)
+		assert.ErrorContains(t, err, fmt.Sprintf("is at generation %d, not %d", before.Generation, preview.BindingGeneration))
+		after := getRB(t, c)
+		assert.Equal(t, before.ResourceVersion, after.ResourceVersion, "the deploy is not overwritten")
+		assert.Equal(t, releaseB, after.Spec.ReleaseName)
+		assert.Equal(t, revsBefore, revisionVersions(t, c))
+	})
 }
 
 func TestRollbackReleaseBinding_DryRunChangesNothing(t *testing.T) {

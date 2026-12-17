@@ -48,6 +48,8 @@ func classifyRollbackError(err, bindingNotFound error) (rollbackOutcome, gen.Err
 		return rollbackConflict, gen.ErrorResponse{Code: gen.AUTODEPLOYENABLED, Error: sentence(err.Error())}, ""
 	case errors.Is(err, bindingrevision.ErrGitOpsManaged):
 		return rollbackConflict, gen.ErrorResponse{Code: gen.GITOPSMANAGED, Error: sentence(err.Error())}, ""
+	case errors.Is(err, bindingrevision.ErrBindingChanged):
+		return rollbackConflict, gen.ErrorResponse{Code: gen.BINDINGCHANGED, Error: sentence(err.Error())}, ""
 	}
 	if validationErr, ok := errors.AsType[*services.ValidationError](err); ok {
 		return rollbackBadRequest, gen.ErrorResponse{}, validationErr.Msg
@@ -80,6 +82,12 @@ func toRollbackRequest(body *gen.RollbackRequest) (bindingrevision.RollbackReque
 		}
 		req.Message = msg
 	}
+	if body.ExpectedBindingGeneration != nil {
+		if *body.ExpectedBindingGeneration < 1 {
+			return req, "expectedBindingGeneration must be at least 1, or omitted"
+		}
+		req.ExpectedBindingGeneration = *body.ExpectedBindingGeneration
+	}
 	return req, ""
 }
 
@@ -97,6 +105,9 @@ func toRollbackResponse(result *bindingrevision.RollbackResult) gen.RollbackResp
 	if result.RevisionDisplayName != "" {
 		resp.RevisionDisplayName = &result.RevisionDisplayName
 	}
+	if result.BindingGeneration != 0 {
+		resp.BindingGeneration = &result.BindingGeneration
+	}
 	for _, c := range result.Changes {
 		resp.Changes = append(resp.Changes, gen.RollbackSpecChange{Field: c.Field, Current: c.Current, Target: c.Target})
 	}
@@ -112,13 +123,39 @@ func toRollbackResponse(result *bindingrevision.RollbackResult) gen.RollbackResp
 // dryRun to tell a preview, which changes nothing, from an applied change. It
 // is set before the service runs so that a failed or denied call is marked too.
 // setRollbackAuditResource is setDryRunAuditResource for a rollback, which also
-// records the rollback's message when one is given.
+// records the revision asked for, the rollback's message and the binding
+// generation it was limited to, when given. Once the rollback has run,
+// setRollbackAuditResult adds what it did.
 func setRollbackAuditResource(ctx context.Context, namespace, binding string, req bindingrevision.RollbackRequest) {
+	audit.SetResource(ctx, &audit.Resource{Namespace: namespace, Name: binding, Metadata: rollbackAuditMetadata(req)})
+}
+
+// setRollbackAuditResult records on a rollback's audit record the revision it
+// restored (targetRevision) and the revision that was active before it
+// (revertedFrom), so the record says where the binding went from and to even
+// when the request named no revision.
+func setRollbackAuditResult(ctx context.Context, namespace, binding string, req bindingrevision.RollbackRequest,
+	result *bindingrevision.RollbackResult) {
+	metadata := rollbackAuditMetadata(req)
+	metadata["targetRevision"] = result.TargetRevision
+	if result.RevertedFrom != nil {
+		metadata["revertedFrom"] = *result.RevertedFrom
+	}
+	audit.SetResource(ctx, &audit.Resource{Namespace: namespace, Name: binding, Metadata: metadata})
+}
+
+func rollbackAuditMetadata(req bindingrevision.RollbackRequest) map[string]any {
 	metadata := map[string]any{"dryRun": req.DryRun}
+	if req.Revision != 0 {
+		metadata["revision"] = req.Revision
+	}
 	if req.Message != "" {
 		metadata["message"] = req.Message
 	}
-	audit.SetResource(ctx, &audit.Resource{Namespace: namespace, Name: binding, Metadata: metadata})
+	if req.ExpectedBindingGeneration != 0 {
+		metadata["expectedBindingGeneration"] = req.ExpectedBindingGeneration
+	}
+	return metadata
 }
 
 func setDryRunAuditResource(ctx context.Context, namespace, name string, dryRun bool) {

@@ -269,6 +269,7 @@ const (
 const (
 	AUTODEPLOYENABLED      ErrorResponseCode = "AUTO_DEPLOY_ENABLED"
 	BADREQUEST             ErrorResponseCode = "BAD_REQUEST"
+	BINDINGCHANGED         ErrorResponseCode = "BINDING_CHANGED"
 	CONCURRENTMODIFICATION ErrorResponseCode = "CONCURRENT_MODIFICATION"
 	CONFLICT               ErrorResponseCode = "CONFLICT"
 	FORBIDDEN              ErrorResponseCode = "FORBIDDEN"
@@ -800,6 +801,9 @@ type AuthzScope struct {
 
 // BindingRevisionStatus Observed state of a binding revision. Only the active revision follows the binding's health; a revision that stops being active keeps the health it last had.
 type BindingRevisionStatus struct {
+	// Activations The times this revision became the binding's active revision, newest first: when it was created, and each time the binding's spec returned to it later, as a rollback does. The last 10 are kept. Recorded by the controller, so a revision made active again by editing the binding directly is listed too.
+	Activations *[]RevisionActivation `json:"activations,omitempty"`
+
 	// Active True for the revision recording the spec the binding last recorded, the one it is rolling out or running. Set before the rollout; health reports whether the rollout succeeded. A spec the controller cannot record yet, such as one pinning a release that does not exist, leaves the previous revision active.
 	Active     *bool                        `json:"active,omitempty"`
 	Conditions *[]Condition                 `json:"conditions,omitempty"`
@@ -2735,7 +2739,7 @@ type EnvironmentList struct {
 
 // EnvironmentSpec Desired state of an Environment
 type EnvironmentSpec struct {
-	// ComponentRevisionHistoryLimit Number of old revisions kept, to allow rollback, for each ReleaseBinding in this environment, and for each ResourceReleaseBinding too. The active revision is always kept and does not count. 0 keeps no old revisions. A binding's own revisionHistoryLimit overrides it. When unset, the controller's --component-revision-history-limit applies.
+	// ComponentRevisionHistoryLimit Number of old revisions kept, to allow rollback, for each ReleaseBinding in this environment. The active revision is always kept and does not count. 0 keeps no old revisions. A binding's own revisionHistoryLimit overrides it. When unset, the controller's --component-revision-history-limit applies.
 	ComponentRevisionHistoryLimit *int32 `json:"componentRevisionHistoryLimit,omitempty"`
 
 	// DataPlaneRef Reference to the DataPlane or ClusterDataPlane for this environment.
@@ -2754,6 +2758,9 @@ type EnvironmentSpec struct {
 
 	// IsProduction Whether this is a production environment
 	IsProduction *bool `json:"isProduction,omitempty"`
+
+	// ResourceRevisionHistoryLimit Number of old revisions kept, to allow rollback, for each ResourceReleaseBinding in this environment. The active revision is always kept and does not count. 0 keeps no old revisions. A binding's own revisionHistoryLimit overrides it. When unset, the controller's --resource-revision-history-limit applies.
+	ResourceRevisionHistoryLimit *int32 `json:"resourceRevisionHistoryLimit,omitempty"`
 }
 
 // EnvironmentSpecDataPlaneRefKind Kind of data plane (DataPlane or ClusterDataPlane)
@@ -4520,7 +4527,7 @@ type ResourceReleaseBindingSpec struct {
 	// RetainPolicy Per-env override for retention. Falls back to ResourceType.spec.retainPolicy when unset.
 	RetainPolicy *ResourceReleaseBindingSpecRetainPolicy `json:"retainPolicy,omitempty"`
 
-	// RevisionHistoryLimit Number of old revisions kept for this binding to allow rollback. The active revision is always kept and does not count. 0 keeps no old revisions, so the binding cannot be rolled back. When unset, the Environment's componentRevisionHistoryLimit applies, then the controller's --component-revision-history-limit. Changing it creates no revision, and a rollback leaves it as it is.
+	// RevisionHistoryLimit Number of old revisions kept for this binding to allow rollback. The active revision is always kept and does not count. 0 keeps no old revisions, so the binding cannot be rolled back. When unset, the Environment's resourceRevisionHistoryLimit applies, then the controller's --resource-revision-history-limit. Changing it creates no revision, and a rollback leaves it as it is.
 	RevisionHistoryLimit *int32 `json:"revisionHistoryLimit,omitempty"`
 }
 
@@ -4685,6 +4692,21 @@ type ResourceTypeSpec struct {
 // ResourceTypeSpecRetainPolicy Default retention for ResourceReleaseBindings of this type. Per-env override available on the binding.
 type ResourceTypeSpecRetainPolicy string
 
+// RevisionActivation One time a revision became its binding's active revision
+type RevisionActivation struct {
+	// ActivatedAt When the controller made the revision active
+	ActivatedAt time.Time `json:"activatedAt"`
+
+	// BindingGeneration The binding's metadata.generation the revision became active at
+	BindingGeneration int64 `json:"bindingGeneration"`
+
+	// Message The reason given for the change that made the revision active, such as a rollback's message
+	Message *string `json:"message,omitempty"`
+
+	// ReplacedRevision Number of the revision active before this one; omitted when none was
+	ReplacedRevision *int64 `json:"replacedRevision,omitempty"`
+}
+
 // RevisionCause Why a binding revision was created
 type RevisionCause string
 
@@ -4692,6 +4714,9 @@ type RevisionCause string
 type RollbackRequest struct {
 	// DryRun Run every check and return the response without writing anything
 	DryRun *bool `json:"dryRun,omitempty"`
+
+	// ExpectedBindingGeneration Apply the rollback only to this state of the binding: its metadata.generation, which every spec change raises, as a dry run returned it in bindingGeneration. When the binding has changed since, such as by a deploy after the preview, the rollback is refused with 409 BINDING_CHANGED and nothing is changed. Checked in the same read the write is conditioned on, so no change can come in between. Omit it to roll back whatever the binding's current state.
+	ExpectedBindingGeneration *int64 `json:"expectedBindingGeneration,omitempty"`
 
 	// Message Optional reason for the rollback. It is written to the binding's openchoreo.dev/change-message annotation with the restored spec, shown on the binding's RevisionReactivated event, and recorded in the audit log. A rollback creates no revision, so it is not stored on one.
 	Message *string `json:"message,omitempty"`
@@ -4702,6 +4727,9 @@ type RollbackRequest struct {
 
 // RollbackResponse Result of a rollback, or of its dry run
 type RollbackResponse struct {
+	// BindingGeneration The binding's metadata.generation the rollback was checked against. Send it back as expectedBindingGeneration to apply a previewed rollback only if the binding has not changed since.
+	BindingGeneration *int64 `json:"bindingGeneration,omitempty"`
+
 	// Changes The binding spec fields the rollback changes, with their current and restored values. Empty when the target spec equals the current one.
 	Changes []RollbackSpecChange `json:"changes"`
 
