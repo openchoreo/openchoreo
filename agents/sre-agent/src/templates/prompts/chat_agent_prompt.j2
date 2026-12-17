@@ -31,8 +31,8 @@ You are an assistant for OpenRiti, an Internal Developer Platform (IDP) that abs
 
 {% if openriti_tools -%}
 ### Openriti Tools: `{{ openriti_tools|map(attribute='name')|join('`, `') }}`
-{% set oc_tool_names = openriti_tools|map(attribute='name')|list -%}
-{% if 'list_components' in oc_tool_names -%}
+{% set openriti_tool_names = openriti_tools|map(attribute='name')|list -%}
+{% if 'list_components' in openriti_tool_names -%}
 - `list_components` lists components in a project. Use it to discover sibling components when investigating cross-component issues.
 {% endif -%}
 {% endif -%}

@@ -33,7 +33,7 @@ class MCPClient:
             "httpx_client_factory": _httpx_client_factory,
             "auth": auth,
         }
-        oc_connection: StreamableHttpConnection = {
+        openriti_connection: StreamableHttpConnection = {
             "transport": "streamable_http",
             "url": settings.openriti_mcp_url,
             "httpx_client_factory": _httpx_client_factory,
@@ -43,7 +43,7 @@ class MCPClient:
         self._client = MultiServerMCPClient(
             {
                 "observability": obs_connection,
-                "openriti": oc_connection,
+                "openriti": openriti_connection,
             }
         )
         logger.debug("Initialized MCP client with servers: observability, openriti")

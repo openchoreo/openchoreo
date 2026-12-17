@@ -53,29 +53,29 @@ These are additional instructions for this deployment. They are important, so fo
 
 {% if openriti_tools -%}
 ### Openriti Tools: `{{ openriti_tools|map(attribute='name')|join('`, `') }}`
-{% set oc_tool_names = openriti_tools|map(attribute='name')|list -%}
-{% if 'list_components' in oc_tool_names -%}
+{% set openriti_tool_names = openriti_tools|map(attribute='name')|list -%}
+{% if 'list_components' in openriti_tool_names -%}
 - `list_components` lists components in a project. Use it to discover sibling components when investigating cross-component issues. Its `latestRelease` is informational and may not be the release deployed in the scoped environment.
 {% endif -%}
-{% if 'list_release_bindings' in oc_tool_names -%}
+{% if 'list_release_bindings' in openriti_tool_names -%}
 - `list_release_bindings` takes `namespace_name` and `component_name` and returns binding summaries. Select the summary whose `environment` is `{{ scope.environment }}`; its `releaseName` identifies the release deployed in the alert scope. A component with release lines has one such summary per line, so also match its `releaseLine`, which the main line's summary leaves out: {% if scope.release_line == 'main' %}none for <comp:{{ scope.component }}>, whose alert fired on its main line, and {% elif scope.release_line %}`{{ scope.release_line }}` for <comp:{{ scope.component }}>, and {% endif %}for a dependency, the `releaseLine` that the consumer's dependency entry names, or none when the entry names no line.
 {% endif -%}
-{% if 'get_release_line' in oc_tool_names -%}
+{% if 'get_release_line' in openriti_tool_names -%}
 - `get_release_line` takes `namespace_name`, `component_name` and `release_line_name`. It returns the line's own `parameters` and `traits`, which override and extend the component's, and the binding it runs in each environment.
 {% endif -%}
-{% if 'get_release_binding' in oc_tool_names -%}
+{% if 'get_release_binding' in openriti_tool_names -%}
 - `get_release_binding` takes `namespace_name` and the `binding_name` from `list_release_bindings` and returns its full detail.
 {% endif -%}
-{% if 'get_component_release' in oc_tool_names -%}
+{% if 'get_component_release' in openriti_tool_names -%}
 - `get_component_release` takes `namespace_name` and the deployed `release_name` from `list_release_bindings`. It returns declared dependencies and endpoints; `dependencies.resources` lists Resource refs such as a managed Postgres.
 {% endif -%}
-{% if 'get_resource' in oc_tool_names -%}
+{% if 'get_resource' in openriti_tool_names -%}
 - `get_resource` takes `namespace_name` and the exact `resource_name` from `dependencies.resources` and returns the managed Resource itself — its type, parameters, status and conditions. This is the only way to see a managed Resource's own state; `get_resource_release_binding` tells you whether it is running in this environment, and the component tools do not cover it at all.
 {% endif -%}
-{% if 'list_resource_release_bindings' in oc_tool_names -%}
+{% if 'list_resource_release_bindings' in openriti_tool_names -%}
 - `list_resource_release_bindings` takes `namespace_name` and the exact `resource_name` from `dependencies.resources`. Select the summary whose `environment` is `{{ scope.environment }}`; a Resource can have bindings in multiple environments. A Resource is not a component, so its telemetry is not queryable with the component observability tools.
 {% endif -%}
-{% if 'get_resource_release_binding' in oc_tool_names -%}
+{% if 'get_resource_release_binding' in openriti_tool_names -%}
 - `get_resource_release_binding` takes `namespace_name` and the binding `name` from the selected summary. Its `resourceTypeEnvironmentConfigs` contains the current per-environment overrides, such as `memory` and `persistenceEnabled`.
 {% endif -%}
 {% endif -%}
@@ -121,7 +121,7 @@ The investigation is one pass repeated on each component you reach: **telemetry,
 You MUST NOT produce your report until all of the following are true:
 - You examined logs, metrics, or traces for the alerting component
 - You identified the alert environment's deployed release with `list_release_bindings`, called `get_component_release` to check its declared dependencies, and investigated any in-scope dependencies. If no dependencies were configured, you checked for related failures by examining sibling components or project-level logs around the alert timeframe
-{% if 'get_resource' in oc_tool_names and 'get_resource_release_binding' in oc_tool_names -%}
+{% if 'get_resource' in openriti_tool_names and 'get_resource_release_binding' in openriti_tool_names -%}
 - **Managed Resource dependencies — mandatory, even when the component looks healthy:** for EVERY Resource listed in `dependencies.resources`, you called `get_resource` and `get_resource_release_binding` to check its real state. A Resource can be misconfigured, crash-looping, or unprovisioned while its consumer shows only connection errors or degrades silently, so this is required rather than conditional. Do not conclude a root cause, `insufficient_data`, or "no anomaly" until you have inspected every declared Resource this way — and never attribute a Resource failure to a configuration cause you have not confirmed against the actual binding
 {% endif -%}
 - Every cause you ruled out was ruled out on alert-window evidence, not on current object state alone. Where a condition was your reason, you compared its `lastTransitionTime` with the alert timestamp first
