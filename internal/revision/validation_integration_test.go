@@ -4,6 +4,8 @@
 package revision
 
 import (
+	"time"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -259,6 +261,38 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 		Expect(final.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthDegraded))
 		Expect(final.Status.Active).To(BeFalse())
 		Expect(final.Status.KnownGood).To(BeTrue())
+	})
+
+	It("should persist status.activations, newest first, through the status subresource", func() {
+		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
+
+		at := metav1.NewTime(time.Now().Truncate(time.Second))
+		fetched.Status.Activations = []openchoreov1alpha1.RevisionActivation{
+			{ActivatedAt: at, BindingGeneration: 7, ReplacedRevision: 4, Message: "payments failing since r4"},
+			{ActivatedAt: at, BindingGeneration: 2},
+		}
+		Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
+
+		after := &openchoreov1alpha1.ReleaseBindingRevision{}
+		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
+		Expect(after.Status.Activations).To(HaveLen(2))
+		Expect(after.Status.Activations[0].ReplacedRevision).To(Equal(int64(4)))
+		Expect(after.Status.Activations[0].Message).To(Equal("payments failing since r4"))
+		Expect(after.Status.Activations[1].ReplacedRevision).To(BeZero())
+	})
+
+	It("should reject more than MaxRevisionActivations activations", func() {
+		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
+
+		at := metav1.NewTime(time.Now().Truncate(time.Second))
+		for i := range openchoreov1alpha1.MaxRevisionActivations + 1 {
+			fetched.Status.Activations = append(fetched.Status.Activations,
+				openchoreov1alpha1.RevisionActivation{ActivatedAt: at, BindingGeneration: int64(i + 1)})
+		}
+		err := k8sClient.Status().Update(ctx, fetched)
+		Expect(apierrors.IsInvalid(err)).To(BeTrue(), "got %v", err)
 	})
 
 	It("should ignore spec changes sent through the status subresource", func() {
