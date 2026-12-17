@@ -260,6 +260,32 @@ func StatusRow(row Row, status *gen.BindingRevisionStatus) Row {
 	return row
 }
 
+// PrintActivations writes, under the row get prints, each time the revision
+// became active, newest first: when, at which binding generation, the revision
+// it replaced, and the message that came with the change, such as a rollback's
+// reason. owner names revisions as DisplayName does. Nothing is written when
+// none is recorded; get -o yaml shows them in full.
+func PrintActivations(w io.Writer, owner string, status *gen.BindingRevisionStatus) error {
+	if status == nil || status.Activations == nil || len(*status.Activations) == 0 {
+		return nil
+	}
+	fmt.Fprintln(w, "\nActivations:")
+	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
+	fmt.Fprintln(tw, "AGE\tGENERATION\tREPLACED\tMESSAGE")
+	for _, a := range *status.Activations {
+		replaced := "-"
+		if a.ReplacedRevision != nil && *a.ReplacedRevision > 0 {
+			replaced = DisplayName(owner, *a.ReplacedRevision)
+		}
+		message := ""
+		if a.Message != nil {
+			message = shortMessage(*a.Message)
+		}
+		fmt.Fprintf(tw, "%s\t%d\t%s\t%s\n", utils.FormatAge(a.ActivatedAt), a.BindingGeneration, replaced, message)
+	}
+	return tw.Flush()
+}
+
 // revisionColumns are the columns every revision table ends with; revisionCells
 // returns a row's values for them.
 const revisionColumns = "NAME\tCAUSE\tHEALTH\tACTIVE\tKNOWN-GOOD\tAGE\tMESSAGE"

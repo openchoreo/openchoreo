@@ -132,7 +132,10 @@ func (r *ReleaseBindingRevision) Get(params GetParams) error {
 		if params.Output == bindingrevision.OutputYAML {
 			return bindingrevision.PrintYAML(os.Stdout, revs[i])
 		}
-		return bindingrevision.PrintTable(os.Stdout, []bindingrevision.Row{toRow(&revs[i])})
+		if err := bindingrevision.PrintTable(os.Stdout, []bindingrevision.Row{toRow(&revs[i])}); err != nil {
+			return err
+		}
+		return bindingrevision.PrintActivations(os.Stdout, revs[i].Spec.BindingSpec.Owner.ComponentName, revs[i].Status)
 	}
 	return fmt.Errorf("revision %d of release binding %q not found", params.Revision, params.Binding)
 }

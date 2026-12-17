@@ -66,7 +66,8 @@ func newRevisionGetCmd(f client.NewClientFunc) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "get BINDING_NAME REVISION",
 		Short: "Get a revision of a resource release binding",
-		Long: `Get one revision of a resource release binding, as a table row or in full as YAML.
+		Long: `Get one revision of a resource release binding, as a table row followed by each time it became active
+(when, the revision it replaced, and the reason given), or in full as YAML.
 
 REVISION is the revision number (3), r3, or the revision's name.
 

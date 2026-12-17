@@ -40,6 +40,39 @@ func TestPrintTable(t *testing.T) {
 	assert.Equal(t, []string{"api-bbb-r2", "Deploy", "Healthy", "false", "true", "2h"}, strings.Fields(lines[2]))
 }
 
+func TestPrintActivations(t *testing.T) {
+	recent, older := time.Now().Add(-2*time.Minute), time.Now().Add(-3*time.Hour)
+	var out bytes.Buffer
+	require.NoError(t, PrintActivations(&out, "revtest", &gen.BindingRevisionStatus{
+		Activations: &[]gen.RevisionActivation{
+			{ActivatedAt: recent, BindingGeneration: 13, ReplacedRevision: ptr[int64](5),
+				Message: ptr("r5 broke \u202elogin\nsee #42")},
+			{ActivatedAt: older, BindingGeneration: 9},
+		},
+	}))
+
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	require.Len(t, lines, 4, out.String())
+	assert.Equal(t, "Activations:", lines[0])
+	assert.Equal(t, []string{"AGE", "GENERATION", "REPLACED", "MESSAGE"}, strings.Fields(lines[1]))
+	// The message is shown on one line with format characters escaped, as in
+	// the revision table.
+	assert.Equal(t, []string{"2m", "13", "revtest-r5", "r5", "broke", `\u202elogin`, "see", "#42"},
+		strings.Fields(lines[2]))
+	// The first activation of a binding replaced nothing and may carry no message.
+	assert.Equal(t, []string{"3h", "9", "-"}, strings.Fields(lines[3]))
+}
+
+func TestPrintActivations_NoneRecorded(t *testing.T) {
+	for name, status := range map[string]*gen.BindingRevisionStatus{
+		"no status": nil, "unset": {}, "empty": {Activations: &[]gen.RevisionActivation{}},
+	} {
+		var out bytes.Buffer
+		require.NoError(t, PrintActivations(&out, "revtest", status), name)
+		assert.Empty(t, out.String(), name)
+	}
+}
+
 func TestPrintTable_Empty(t *testing.T) {
 	var out bytes.Buffer
 	require.NoError(t, PrintTable(&out, nil))
