@@ -38,6 +38,36 @@ type ReleaseBindingRevisionSpec struct {
 	BindingSpec ReleaseBindingSpec `json:"bindingSpec"`
 }
 
+// MaxRevisionActivations is the number of activations a revision's status keeps.
+const MaxRevisionActivations = 10
+
+// RevisionActivation records one time a revision became its binding's active
+// revision.
+type RevisionActivation struct {
+	// ActivatedAt is when the controller made the revision active.
+	// +kubebuilder:validation:Required
+	ActivatedAt metav1.Time `json:"activatedAt"`
+
+	// BindingGeneration is the binding's metadata.generation the revision
+	// became active at.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Minimum=0
+	BindingGeneration int64 `json:"bindingGeneration"`
+
+	// ReplacedRevision is the number of the revision that was active before
+	// this one; omitted when none was.
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	ReplacedRevision int64 `json:"replacedRevision,omitempty"`
+
+	// Message is the reason given for the change that made the revision
+	// active, taken from the binding's openchoreo.dev/change-message
+	// annotation: for a rollback, the rollback's message.
+	// +optional
+	// +kubebuilder:validation:MaxLength=1024
+	Message string `json:"message,omitempty"`
+}
+
 // BindingRevisionStatus defines the observed state of a ReleaseBindingRevision or
 // ResourceReleaseBindingRevision. It is written by the controller and keeps changing
 // after the revision is created.
@@ -72,6 +102,17 @@ type BindingRevisionStatus struct {
 	// HealthySince is when this revision last became healthy.
 	// +optional
 	HealthySince *metav1.Time `json:"healthySince,omitempty"`
+
+	// Activations records the times this revision became the binding's active
+	// revision, newest first: when it was created, and each time the binding's
+	// spec returned to it later, as a rollback does. Only the most recent
+	// MaxRevisionActivations are kept. The controller writes them, so a
+	// revision made active again by editing the binding directly is recorded
+	// as well as one made active through the API.
+	// +optional
+	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=10
+	Activations []RevisionActivation `json:"activations,omitempty"`
 
 	// Conditions represent the latest available observations of the revision's state.
 	// +optional

@@ -123,6 +123,11 @@ func (s *releaseBindingService) RollbackReleaseBinding(ctx context.Context, name
 	if err := s.refuseUnrollable(ctx, namespaceName, releaseBindingName, binding); err != nil {
 		return nil, err
 	}
+	// After the refusals that no preview can change: a binding a rollback can
+	// never hold is refused as such, however stale the preview.
+	if err := bindingrevision.CheckExpectedGeneration(binding, "release binding", req.ExpectedBindingGeneration); err != nil {
+		return nil, err
+	}
 
 	revs, err := s.bindingRevisions(ctx, binding)
 	if err != nil {
@@ -194,11 +199,12 @@ func (s *releaseBindingService) RollbackReleaseBinding(ctx context.Context, name
 		RevisionName: target.Name,
 		RevisionDisplayName: revision.DisplayName(target.Spec.BindingSpec.Owner.ComponentName,
 			target.Spec.Revision),
-		Revision:       targetRevision,
-		TargetRevision: targetRevision,
-		RevertedFrom:   &revertedFrom,
-		DryRun:         req.DryRun,
-		Changes:        changes,
+		Revision:          targetRevision,
+		TargetRevision:    targetRevision,
+		RevertedFrom:      &revertedFrom,
+		BindingGeneration: binding.Generation,
+		DryRun:            req.DryRun,
+		Changes:           changes,
 	}
 
 	result.Warnings = bindingrevision.CommonWarnings(targetRevision, target.Status, noSpecChange,

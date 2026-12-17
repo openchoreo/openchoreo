@@ -21,14 +21,21 @@ type EnvironmentSpec struct {
 	Gateway      GatewaySpec   `json:"gateway,omitempty"`
 
 	// ComponentRevisionHistoryLimit is the number of old revisions kept, to
-	// allow rollback, for each ReleaseBinding in this environment, and for each
-	// ResourceReleaseBinding too. The active revision is always kept and does
-	// not count. 0 keeps no old revisions. A binding's own
-	// spec.revisionHistoryLimit overrides it. When unset, the controller's
-	// --component-revision-history-limit applies.
+	// allow rollback, for each ReleaseBinding in this environment. The active
+	// revision is always kept and does not count. 0 keeps no old revisions. A
+	// binding's own spec.revisionHistoryLimit overrides it. When unset, the
+	// controller's --component-revision-history-limit applies.
 	// +kubebuilder:validation:Minimum=0
 	// +optional
 	ComponentRevisionHistoryLimit *int32 `json:"componentRevisionHistoryLimit,omitempty"`
+	// ResourceRevisionHistoryLimit is the number of old revisions kept, to
+	// allow rollback, for each ResourceReleaseBinding in this environment. The
+	// active revision is always kept and does not count. 0 keeps no old
+	// revisions. A binding's own spec.revisionHistoryLimit overrides it. When
+	// unset, the controller's --resource-revision-history-limit applies.
+	// +kubebuilder:validation:Minimum=0
+	// +optional
+	ResourceRevisionHistoryLimit *int32 `json:"resourceRevisionHistoryLimit,omitempty"`
 	// Observe controls which data-plane namespaces bindings in observe mode can
 	// read in this environment.
 	// +optional

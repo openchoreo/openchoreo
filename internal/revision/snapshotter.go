@@ -260,7 +260,8 @@ func (s *Snapshotter[B, R]) Record(ctx context.Context, binding B) (Result, erro
 
 	// A revision made active again starts a new health window, even if its
 	// status still reads active because deactivating it failed earlier.
-	statusErr := s.projectStatus(ctx, revs, result.Number, result.Reactivated)
+	statusErr := s.projectStatus(ctx, revs, result.Number, result.Reactivated,
+		s.activation(binding, revs, result.Number, previous))
 	if result.Reactivated {
 		// The revision is marked as the binding's current one only once its
 		// status is written. Until then, the binding still reads as moving to
@@ -399,7 +400,7 @@ func (s *Snapshotter[B, R]) Deactivate(ctx context.Context, binding B) error {
 	if err != nil {
 		return err
 	}
-	return s.projectStatus(ctx, revs, 0, false)
+	return s.projectStatus(ctx, revs, 0, false, nil)
 }
 
 // listForRecord returns the binding's revisions for Record, the binding's spec
@@ -747,7 +748,8 @@ func (s *Snapshotter[B, R]) clearChangeAnnotations(ctx context.Context, binding 
 // revision, never the old and the new together. When a deactivation fails, the
 // active one is not written and the error is returned, so a retry completes the
 // deactivation first.
-func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active int64, restart bool) error {
+func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active int64, restart bool,
+	activation *openchoreov1alpha1.RevisionActivation) error {
 	var errs []error
 	project := func(rev R, want bool) {
 		err := s.updateStatus(ctx, rev, func(status *openchoreov1alpha1.BindingRevisionStatus) bool {
@@ -760,6 +762,9 @@ func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active 
 				status.Health = openchoreov1alpha1.RevisionHealthProgressing
 				status.ObservedAt = &now
 				status.HealthySince = nil
+				if activation != nil {
+					status.Activations = recordActivation(status.Activations, *activation, now)
+				}
 			}
 			status.Active = want
 			return true
@@ -782,6 +787,47 @@ func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active 
 		}
 	}
 	return kerrors.NewAggregate(errs)
+}
+
+// activation describes the revision numbered active becoming the binding's
+// active revision: at the binding's generation, with the binding's change
+// message, replacing the revision that was running. That is the one whose
+// status reads active, or else previous, the binding's current revision.
+func (s *Snapshotter[B, R]) activation(binding B, revs []R, active, previous int64) *openchoreov1alpha1.RevisionActivation {
+	replaced := previous
+	if running, ok := s.statusActive(revs); ok && s.Adapter.Number(running) != active {
+		replaced = s.Adapter.Number(running)
+	}
+	if replaced == active {
+		replaced = 0
+	}
+	return &openchoreov1alpha1.RevisionActivation{
+		BindingGeneration: binding.GetGeneration(),
+		ReplacedRevision:  replaced,
+		Message:           ChangeMessage(binding.GetAnnotations()),
+	}
+}
+
+// recordActivation returns activations with a, made at now, added first and
+// only the newest MaxRevisionActivations kept. An activation at the binding
+// generation of the newest one already recorded is a retry of it -- a
+// reactivation whose status was written but whose activation annotations were
+// not -- and is not added again.
+func recordActivation(activations []openchoreov1alpha1.RevisionActivation, a openchoreov1alpha1.RevisionActivation,
+	now metav1.Time) []openchoreov1alpha1.RevisionActivation {
+	if len(activations) > 0 && activations[0].BindingGeneration == a.BindingGeneration {
+		return activations
+	}
+	a.ActivatedAt = now
+	out := make([]openchoreov1alpha1.RevisionActivation, 0, min(len(activations)+1, openchoreov1alpha1.MaxRevisionActivations))
+	out = append(out, a)
+	for _, prev := range activations {
+		if len(out) == openchoreov1alpha1.MaxRevisionActivations {
+			break
+		}
+		out = append(out, prev)
+	}
+	return out
 }
 
 // updateStatus applies mutate to the revision's status and writes it through

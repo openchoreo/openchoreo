@@ -370,7 +370,7 @@ func (r *Reconciler) recordRevision(
 func (r *Reconciler) revisionSnapshotter(environment *openchoreov1alpha1.Environment) *revision.Snapshotter[*openchoreov1alpha1.ReleaseBinding, *openchoreov1alpha1.ReleaseBindingRevision] {
 	return revision.NewReleaseBindingSnapshotter(r.Client, r.Scheme, revision.Options{
 		KnownGoodWindow: r.RevisionKnownGoodWindow,
-		HistoryLimit:    revision.EnvironmentHistoryLimit(environment, r.RevisionHistoryLimit),
+		HistoryLimit:    revision.EnvironmentHistoryLimit(environment, revision.ComponentLimit, r.RevisionHistoryLimit),
 		Recorder:        r.Recorder,
 		APIReader:       r.APIReader,
 	})
@@ -1983,7 +1983,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// their next reconcile.
 		Watches(&openchoreov1alpha1.Environment{},
 			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForEnvironment),
-			builder.WithPredicates(revision.EnvironmentHistoryLimitChanged())).
+			builder.WithPredicates(revision.EnvironmentHistoryLimitChanged(revision.ComponentLimit))).
 		Watches(&openchoreov1alpha1.ProjectReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForProjectReleaseBinding),
 			builder.WithPredicates(projectReleaseBindingObserveChangedPredicate())).
