@@ -1732,3 +1732,66 @@ func TestReleaseBindingSnapshotter_ObserveChangesOnAManageBindingRecordNothing(t
 	assert.Equal(t, int64(1), res.Number)
 	assert.Len(t, listRBRs(t, c), 1)
 }
+
+func TestReleaseBindingSnapshotter_RecordsEachActivation(t *testing.T) {
+	ctx := context.Background()
+	s, binding, c, _ := reactivationFixture(t)
+	withMessage := func(msg string, mutate func(*openchoreov1alpha1.ReleaseBindingSpec)) {
+		if binding.Annotations == nil {
+			binding.Annotations = map[string]string{}
+		}
+		binding.Annotations[openchoreov1alpha1.AnnotationKeyChangeMessage] = msg
+		bump(binding, mutate)
+		_, err := s.Record(ctx, binding)
+		require.NoError(t, err)
+	}
+
+	r1 := getRBR(t, c, "frontend-development-r1")
+	require.Len(t, r1.Status.Activations, 1, "r1 became active once, when it was created")
+	assert.Equal(t, int64(1), r1.Status.Activations[0].BindingGeneration)
+	assert.Zero(t, r1.Status.Activations[0].ReplacedRevision, "no revision was active before r1")
+	assert.False(t, r1.Status.Activations[0].ActivatedAt.IsZero())
+	r2 := getRBR(t, c, "frontend-development-r2")
+	require.Len(t, r2.Status.Activations, 1)
+	assert.Equal(t, int64(1), r2.Status.Activations[0].ReplacedRevision)
+
+	// r2 breaks: roll back to r1. Then r3 breaks: roll back to r1 again.
+	withMessage("payments failing since r2", func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+		spec.ReleaseName = firstRelease
+	})
+	withMessage("", newOverride)
+	withMessage("r3 override broke checkout", func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+		spec.ComponentTypeEnvironmentConfigs = nil
+	})
+
+	r1 = getRBR(t, c, "frontend-development-r1")
+	require.Len(t, r1.Status.Activations, 3, "both rollbacks to r1 are kept, newest first")
+	assert.Equal(t, int64(5), r1.Status.Activations[0].BindingGeneration)
+	assert.Equal(t, int64(3), r1.Status.Activations[0].ReplacedRevision)
+	assert.Equal(t, "r3 override broke checkout", r1.Status.Activations[0].Message)
+	assert.Equal(t, int64(3), r1.Status.Activations[1].BindingGeneration)
+	assert.Equal(t, int64(2), r1.Status.Activations[1].ReplacedRevision)
+	assert.Equal(t, "payments failing since r2", r1.Status.Activations[1].Message)
+	assert.Equal(t, int64(1), r1.Status.Activations[2].BindingGeneration)
+
+	// Reconciling the same binding again records nothing more.
+	_, err := s.Record(ctx, binding)
+	require.NoError(t, err)
+	assert.Len(t, getRBR(t, c, "frontend-development-r1").Status.Activations, 3)
+}
+
+func TestRecordActivation(t *testing.T) {
+	at := metav1.NewTime(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	var list []openchoreov1alpha1.RevisionActivation
+	for g := int64(1); g <= openchoreov1alpha1.MaxRevisionActivations+3; g++ {
+		list = recordActivation(list, openchoreov1alpha1.RevisionActivation{BindingGeneration: g}, at)
+	}
+	require.Len(t, list, openchoreov1alpha1.MaxRevisionActivations, "only the newest are kept")
+	assert.Equal(t, int64(openchoreov1alpha1.MaxRevisionActivations+3), list[0].BindingGeneration)
+	assert.Equal(t, int64(4), list[len(list)-1].BindingGeneration)
+	assert.Equal(t, at, list[0].ActivatedAt)
+
+	again := recordActivation(list, openchoreov1alpha1.RevisionActivation{
+		BindingGeneration: list[0].BindingGeneration, Message: "retry"}, at)
+	assert.Equal(t, list, again, "a retry at the same binding generation is not recorded twice")
+}
