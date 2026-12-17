@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  QS_IMAGE: ${{ vars.QS_IMAGE || 'ghcr.io/openchoreo/quick-start' }}
+  QS_IMAGE: ${{ vars.QS_IMAGE || 'ghcr.io/openriti-platform/quick-start' }}
   QS_CONTAINER: openchoreo-quick-start
 
 jobs:
@@ -100,7 +100,7 @@ jobs:
             --network=host \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -e OPENCHOREO_VERSION="${{ steps.mode.outputs.version }}" \
-            -e OPENCHOREO_HELM_REPO="oci://ghcr.io/openchoreo/helm-charts" \
+            -e OPENCHOREO_HELM_REPO="oci://ghcr.io/openriti-platform/helm-charts" \
             -e OPENCHOREO_MODULES_HELM_REPO="oci://ghcr.io/openchoreo/helm-charts" \
             -e OPENCHOREO_IMAGE_REGISTRY="ghcr.io" \
             "${QS_IMAGE}:${{ steps.mode.outputs.version }}"
