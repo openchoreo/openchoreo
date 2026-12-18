@@ -184,6 +184,24 @@ func testReconcilerWithDPClient(dpClient client.Client, _, _ string) *Reconciler
 // leaves it on a plane: carrying the tracking labels that listLiveResourcesByGVKs
 // selects on, and the managedFields entry its server-side apply records. A fake
 // client only hands managedFields back when built WithReturnManagedFields.
+// recordApplied writes status.resources the way a release that applied objs has it. The
+// controller looks for live objects only in the namespaces a release records.
+func recordApplied(release *openchoreov1alpha1.RenderedRelease, objs ...*unstructured.Unstructured) {
+	GinkgoHelper()
+	for _, obj := range objs {
+		gvk := obj.GroupVersionKind()
+		release.Status.Resources = append(release.Status.Resources, openchoreov1alpha1.RenderedManifestStatus{
+			ID:        obj.GetLabels()[labels.LabelKeyRenderedReleaseResourceID],
+			Group:     gvk.Group,
+			Version:   gvk.Version,
+			Kind:      gvk.Kind,
+			Name:      obj.GetName(),
+			Namespace: obj.GetNamespace(),
+		})
+	}
+	Expect(k8sClient.Status().Update(ctx, release)).To(Succeed())
+}
+
 func makeLabeledUnstructured(apiVersion, kind, namespace, name, resourceID string, release *openchoreov1alpha1.RenderedRelease) *unstructured.Unstructured {
 	obj := &unstructured.Unstructured{}
 	obj.SetAPIVersion(apiVersion)
@@ -777,9 +795,8 @@ var _ = Describe("RenderedRelease Controller", func() {
 			fetched.Status.Conditions = []metav1.Condition{
 				NewRenderedReleaseCleanupFailedCondition(fetched.Generation, fmt.Errorf("plane unreachable")),
 			}
-			Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
-
 			liveConfigMap := makeLabeledUnstructured("v1", "ConfigMap", "dp-ns", "recover-config", "res-cm-1", fetched)
+			recordApplied(fetched, liveConfigMap)
 			dpClient := fake.NewClientBuilder().WithObjects(liveConfigMap).WithReturnManagedFields().Build()
 			r := testReconcilerWithDPClient(dpClient, planeID, cdpName)
 
@@ -915,6 +932,7 @@ var _ = Describe("RenderedRelease Controller", func() {
 
 			By("Creating a fake data-plane client with a live ConfigMap that has tracking labels")
 			liveConfigMap := makeLabeledUnstructured("v1", "ConfigMap", "dp-ns", "my-config", "res-cm-1", fetched)
+			recordApplied(fetched, liveConfigMap)
 			dpClient := fake.NewClientBuilder().
 				WithObjects(liveConfigMap).
 				WithReturnManagedFields().
@@ -994,6 +1012,7 @@ var _ = Describe("RenderedRelease Controller", func() {
 			By("Seeding the data plane with an applied ConfigMap and an ESO-created Secret carrying the same labels")
 			applied := makeLabeledUnstructured("v1", "ConfigMap", "dp-ns", "my-config", "res-cm-1", fetched)
 			copied := makeLabelCopiedUnstructured("v1", "Secret", "dp-ns", "app-secrets", "es", fetched)
+			recordApplied(fetched, applied)
 			dpClient := fake.NewClientBuilder().
 				WithObjects(applied, copied).
 				WithReturnManagedFields().
@@ -2004,9 +2023,13 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		_ = k8sClient.Delete(ctx, obj)
 	}
 
+	// A release looks for its objects only in the namespaces it renders into.
 	makeRelease := func(uid string) *openchoreov1alpha1.RenderedRelease {
 		r := &openchoreov1alpha1.RenderedRelease{}
 		r.UID = types.UID(uid)
+		r.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{
+			{Version: "v1", Kind: "ConfigMap", Namespace: testNS, Name: "any"},
+		}
 		return r
 	}
 
