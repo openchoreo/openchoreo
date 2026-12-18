@@ -392,6 +392,54 @@ func TestHelmValues_NoBuiltInRulesKey(t *testing.T) {
 	}
 }
 
+// TestHelmValues_NoAuthServerBaseUrlKey pins the removal of a value no
+// template ever read. The field described a base URL "used for OAuth
+// metadata", but nothing under install/helm/openchoreo-control-plane/templates
+// consumed it (#5736); re-adding the key without a consumer would again
+// accept it and silently drop it.
+func TestHelmValues_NoAuthServerBaseUrlKey(t *testing.T) {
+	raw, err := os.ReadFile(helmValuesPath)
+	if err != nil {
+		t.Fatalf("failed to read %s: %v", helmValuesPath, err)
+	}
+
+	var values struct {
+		Security map[string]any `yaml:"security"`
+	}
+	if err := yaml.Unmarshal(raw, &values); err != nil {
+		t.Fatalf("failed to parse %s: %v", helmValuesPath, err)
+	}
+
+	if _, found := values.Security["authServerBaseUrl"]; found {
+		t.Errorf("%s must not carry security.authServerBaseUrl; no template reads it", helmValuesPath)
+	}
+}
+
+// TestHelmSchema_RejectsAuthServerBaseUrl pins the schema side of the same
+// removal: with the values-side key gone, security's additionalProperties:
+// false must reject an operator who still sets it, rather than accepting and
+// silently dropping it as before.
+func TestHelmSchema_RejectsAuthServerBaseUrl(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Skip("helm is not installed; skipping the schema check")
+	}
+
+	args := append([]string{
+		"template", "openchoreo", controlPlaneChart,
+		"--namespace", "openchoreo-control-plane",
+		"--set", "security.authServerBaseUrl=http://authserver-marker.example",
+	}, helmGuardOverrides...)
+
+	out, err := exec.CommandContext(t.Context(), helm, args...).CombinedOutput()
+	if err == nil {
+		t.Fatalf("security.authServerBaseUrl must be rejected by the schema, got a successful render:\n%s", out)
+	}
+	if !strings.Contains(string(out), "authServerBaseUrl") {
+		t.Errorf("the rejection must name authServerBaseUrl, got:\n%s", out)
+	}
+}
+
 // renderDoctoredChart copies the control-plane chart to a temp directory, lets
 // mutate damage the copy's built-in rules file, and returns helm's combined
 // output and error. The real chart's file is correct by construction, so the

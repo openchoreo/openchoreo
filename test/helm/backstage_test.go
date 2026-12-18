@@ -5,7 +5,9 @@ package helm
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -152,6 +154,103 @@ func TestBackstageDeployment_StartupProbeNull(t *testing.T) {
 	}
 	if c.LivenessProbe == nil || c.ReadinessProbe == nil {
 		t.Error("the liveness and readiness probes must still be rendered")
+	}
+}
+
+// TestControlPlaneChart_AuthRedirectUrlsAndAuthServerBaseUrlAreRendered pins
+// that backstage.auth.redirectUrls and security.authServerBaseUrl cannot be
+// set and silently dropped (#5736). Either outcome below is acceptable: the
+// chart wires the value into some rendered manifest, or the schema rejects
+// the now-removed key outright by name. What it must not do is accept the
+// setting and render as if nothing had been set — that is the bug. The two
+// tests that follow pin the chosen fix (removal) precisely; this one is kept
+// because it is the test that first reproduced the bug.
+func TestControlPlaneChart_AuthRedirectUrlsAndAuthServerBaseUrlAreRendered(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Skip("helm is not installed; skipping the rendered auth settings check")
+	}
+
+	const redirectMarker = "http://redirect-marker.example"
+	const authServerMarker = "http://authserver-marker.example"
+
+	args := append([]string{
+		"template", "openchoreo", controlPlaneChart,
+		"--namespace", "openchoreo-control-plane",
+		"--set", "backstage.auth.redirectUrls[0]=" + redirectMarker,
+		"--set", "security.authServerBaseUrl=" + authServerMarker,
+	}, backstageGuardOverrides...)
+
+	cmd := exec.CommandContext(t.Context(), helm, args...)
+	rendered, err := cmd.CombinedOutput()
+	if err != nil {
+		if strings.Contains(string(rendered), "redirectUrls") || strings.Contains(string(rendered), "authServerBaseUrl") {
+			// The schema now rejects the removed key by name instead of
+			// silently accepting and dropping it, which is the fix for #5736.
+			return
+		}
+		t.Fatalf("failed to render %s: %v\n%s", controlPlaneChart, err, rendered)
+	}
+
+	if !bytes.Contains(rendered, []byte(redirectMarker)) {
+		t.Errorf("backstage.auth.redirectUrls=[%s] must reach some rendered manifest, "+
+			"but %s does not appear anywhere in the rendered output", redirectMarker, redirectMarker)
+	}
+	if !bytes.Contains(rendered, []byte(authServerMarker)) {
+		t.Errorf("security.authServerBaseUrl=%s must reach some rendered manifest, "+
+			"but %s does not appear anywhere in the rendered output", authServerMarker, authServerMarker)
+	}
+}
+
+// TestBackstageValues_NoAuthRedirectUrlsKey pins the removal of a value no
+// template ever read. The docs told operators to set
+// backstage.auth.redirectUrls when wiring up an identity provider, but
+// nothing under install/helm/openchoreo-control-plane/templates consumed it
+// (#5736); the redirect URI Backstage actually sends is derived from
+// backstage.baseUrl instead. Re-adding the key without a consumer would again
+// accept it and silently drop it.
+func TestBackstageValues_NoAuthRedirectUrlsKey(t *testing.T) {
+	raw, err := os.ReadFile(helmValuesPath)
+	if err != nil {
+		t.Fatalf("failed to read %s: %v", helmValuesPath, err)
+	}
+
+	var values struct {
+		Backstage struct {
+			Auth map[string]any `yaml:"auth"`
+		} `yaml:"backstage"`
+	}
+	if err := yaml.Unmarshal(raw, &values); err != nil {
+		t.Fatalf("failed to parse %s: %v", helmValuesPath, err)
+	}
+
+	if _, found := values.Backstage.Auth["redirectUrls"]; found {
+		t.Errorf("%s must not carry backstage.auth.redirectUrls; no template reads it", helmValuesPath)
+	}
+}
+
+// TestBackstageSchema_RejectsAuthRedirectUrls pins the schema side of the
+// same removal: with the values-side key gone, backstage.auth's
+// additionalProperties: false must reject an operator who still sets it,
+// rather than accepting and silently dropping it as before.
+func TestBackstageSchema_RejectsAuthRedirectUrls(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Skip("helm is not installed; skipping the schema check")
+	}
+
+	args := append([]string{
+		"template", "openchoreo", controlPlaneChart,
+		"--namespace", "openchoreo-control-plane",
+		"--set", "backstage.auth.redirectUrls[0]=http://redirect-marker.example",
+	}, backstageGuardOverrides...)
+
+	out, err := exec.CommandContext(t.Context(), helm, args...).CombinedOutput()
+	if err == nil {
+		t.Fatalf("backstage.auth.redirectUrls must be rejected by the schema, got a successful render:\n%s", out)
+	}
+	if !strings.Contains(string(out), "redirectUrls") {
+		t.Errorf("the rejection must name redirectUrls, got:\n%s", out)
 	}
 }
 
