@@ -33,6 +33,17 @@ func NewResourceReleaseBindingSnapshotter(c client.Client, scheme *runtime.Schem
 	}
 }
 
+// NewProjectReleaseBindingSnapshotter returns a Snapshotter that records
+// ProjectReleaseBindings as ProjectReleaseBindingRevisions.
+func NewProjectReleaseBindingSnapshotter(c client.Client, scheme *runtime.Scheme, opts Options) *Snapshotter[*openchoreov1alpha1.ProjectReleaseBinding, *openchoreov1alpha1.ProjectReleaseBindingRevision] {
+	return &Snapshotter[*openchoreov1alpha1.ProjectReleaseBinding, *openchoreov1alpha1.ProjectReleaseBindingRevision]{
+		Client:  c,
+		Scheme:  scheme,
+		Adapter: projectReleaseBindingAdapter{},
+		Options: opts,
+	}
+}
+
 // ─────────────────────────────────────────────────────────────
 // ReleaseBinding
 // ─────────────────────────────────────────────────────────────
@@ -282,6 +293,124 @@ func (resourceReleaseBindingAdapter) Build(binding *openchoreov1alpha1.ResourceR
 func (resourceReleaseBindingAdapter) Cause(binding *openchoreov1alpha1.ResourceReleaseBinding,
 	latest *openchoreov1alpha1.ResourceReleaseBindingRevision, hasLatest bool) openchoreov1alpha1.RevisionCause {
 	if !hasLatest || latest.Spec.BindingSpec.ResourceRelease != binding.Spec.ResourceRelease {
+		return openchoreov1alpha1.RevisionCauseDeploy
+	}
+	return openchoreov1alpha1.RevisionCauseOverride
+}
+
+// ─────────────────────────────────────────────────────────────
+// ProjectReleaseBinding
+// ─────────────────────────────────────────────────────────────
+
+type projectReleaseBindingAdapter struct{}
+
+var _ Adapter[*openchoreov1alpha1.ProjectReleaseBinding, *openchoreov1alpha1.ProjectReleaseBindingRevision] = projectReleaseBindingAdapter{}
+
+func (projectReleaseBindingAdapter) NewRevisionList() client.ObjectList {
+	return &openchoreov1alpha1.ProjectReleaseBindingRevisionList{}
+}
+
+func (projectReleaseBindingAdapter) Items(list client.ObjectList) []*openchoreov1alpha1.ProjectReleaseBindingRevision {
+	l := list.(*openchoreov1alpha1.ProjectReleaseBindingRevisionList)
+	items := make([]*openchoreov1alpha1.ProjectReleaseBindingRevision, len(l.Items))
+	for i := range l.Items {
+		items[i] = &l.Items[i]
+	}
+	return items
+}
+
+func (projectReleaseBindingAdapter) Number(rev *openchoreov1alpha1.ProjectReleaseBindingRevision) int64 {
+	return rev.Spec.Revision
+}
+
+func (projectReleaseBindingAdapter) HighestRevision(binding *openchoreov1alpha1.ProjectReleaseBinding) int64 {
+	return binding.Status.HighestRevision
+}
+
+func (projectReleaseBindingAdapter) CurrentRevision(binding *openchoreov1alpha1.ProjectReleaseBinding) string {
+	return binding.Status.CurrentRevision
+}
+
+func (projectReleaseBindingAdapter) SnapshotHash(rev *openchoreov1alpha1.ProjectReleaseBindingRevision) string {
+	return rev.Spec.SnapshotHash
+}
+
+func (projectReleaseBindingAdapter) RecordedCause(rev *openchoreov1alpha1.ProjectReleaseBindingRevision) openchoreov1alpha1.RevisionCause {
+	return rev.Spec.Cause
+}
+
+func (projectReleaseBindingAdapter) Status(rev *openchoreov1alpha1.ProjectReleaseBindingRevision) *openchoreov1alpha1.BindingRevisionStatus {
+	return &rev.Status
+}
+
+// KnownGoodEligible is always true: ProjectReleaseBindings cannot undeploy.
+func (projectReleaseBindingAdapter) KnownGoodEligible(*openchoreov1alpha1.ProjectReleaseBindingRevision) bool {
+	return true
+}
+
+// HashInput is the recorded part of the binding spec; see releaseBindingAdapter.HashInput.
+func (projectReleaseBindingAdapter) HashInput(binding *openchoreov1alpha1.ProjectReleaseBinding) any {
+	return projectReleaseBindingHashInput(&binding.Spec)
+}
+
+// projectReleaseBindingHashInput is the recorded spec without spec.observe,
+// which configures Observe mode only: revisions are recorded in Manage mode,
+// where a change to it deploys nothing. spec.mode is immutable, so it never
+// changes between two revisions of a binding.
+func projectReleaseBindingHashInput(spec *openchoreov1alpha1.ProjectReleaseBindingSpec) any {
+	recorded := ProjectReleaseBindingRecordedSpec(spec)
+	if !recorded.IsObserve() {
+		recorded.Observe = nil
+	}
+	return recorded
+}
+
+// ProjectReleaseBindingRecordedSpec returns the part of spec a revision
+// records; see ReleaseBindingRecordedSpec.
+func ProjectReleaseBindingRecordedSpec(spec *openchoreov1alpha1.ProjectReleaseBindingSpec) *openchoreov1alpha1.ProjectReleaseBindingSpec {
+	recorded := spec.DeepCopy()
+	recorded.RevisionHistoryLimit = nil
+	return recorded
+}
+
+func (projectReleaseBindingAdapter) HistoryLimit(binding *openchoreov1alpha1.ProjectReleaseBinding) *int32 {
+	return binding.Spec.RevisionHistoryLimit
+}
+
+// ProjectReleaseBindingSpecHash returns the snapshotHash a
+// ProjectReleaseBindingRevision of spec would carry.
+func ProjectReleaseBindingSpecHash(spec *openchoreov1alpha1.ProjectReleaseBindingSpec) (string, error) {
+	return CanonicalHash(projectReleaseBindingHashInput(spec))
+}
+
+func (projectReleaseBindingAdapter) Labels(binding *openchoreov1alpha1.ProjectReleaseBinding) map[string]string {
+	return map[string]string{
+		LabelKeyProjectReleaseBinding:  LabelValue(binding.Name),
+		labels.LabelKeyProjectName:     LabelValue(binding.Spec.Owner.ProjectName),
+		labels.LabelKeyEnvironmentName: LabelValue(binding.Spec.Environment),
+	}
+}
+
+func (projectReleaseBindingAdapter) Build(binding *openchoreov1alpha1.ProjectReleaseBinding, number int64,
+	cause openchoreov1alpha1.RevisionCause, hash string) *openchoreov1alpha1.ProjectReleaseBindingRevision {
+	return &openchoreov1alpha1.ProjectReleaseBindingRevision{
+		Spec: openchoreov1alpha1.ProjectReleaseBindingRevisionSpec{
+			Revision:     number,
+			Cause:        cause,
+			SnapshotHash: hash,
+			Message:      ChangeMessage(binding.Annotations),
+			BindingSpec:  *ProjectReleaseBindingRecordedSpec(&binding.Spec),
+		},
+	}
+}
+
+// Cause classifies a ProjectReleaseBinding spec change. ProjectReleaseBindings
+// have no state field, so the only spec-derived causes are Deploy (the first
+// revision, or the pinned projectRelease changed) and Override (only
+// environmentConfigs changed).
+func (projectReleaseBindingAdapter) Cause(binding *openchoreov1alpha1.ProjectReleaseBinding,
+	latest *openchoreov1alpha1.ProjectReleaseBindingRevision, hasLatest bool) openchoreov1alpha1.RevisionCause {
+	if !hasLatest || latest.Spec.BindingSpec.ProjectRelease != binding.Spec.ProjectRelease {
 		return openchoreov1alpha1.RevisionCauseDeploy
 	}
 	return openchoreov1alpha1.RevisionCauseOverride

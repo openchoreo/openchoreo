@@ -58,6 +58,23 @@ func resourceReleaseBindingRevision() *openchoreov1alpha1.ResourceReleaseBinding
 	}
 }
 
+func projectReleaseBindingRevision() *openchoreov1alpha1.ProjectReleaseBindingRevision {
+	return &openchoreov1alpha1.ProjectReleaseBindingRevision{
+		ObjectMeta: metav1.ObjectMeta{GenerateName: "prbr-", Namespace: "default"},
+		Spec: openchoreov1alpha1.ProjectReleaseBindingRevisionSpec{
+			Revision:     1,
+			Cause:        openchoreov1alpha1.RevisionCauseDeploy,
+			SnapshotHash: "hash-1",
+			BindingSpec: openchoreov1alpha1.ProjectReleaseBindingSpec{
+				Owner:              openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "proj"},
+				Environment:        "dev",
+				ProjectRelease:     "proj-abc123",
+				EnvironmentConfigs: &runtime.RawExtension{Raw: []byte(`{"quota":{"cpu":"2"}}`)},
+			},
+		},
+	}
+}
+
 // releaseBindingRevisionWebhook is the ReleaseBindingRevision validating
 // webhook's name, as config/webhook/manifests.yaml registers it. The apiserver
 // names the webhook that denied a request in its error.
@@ -214,6 +231,32 @@ var _ = Describe("binding revision webhook", func() {
 		})
 	})
 
+	Context("ProjectReleaseBindingRevision updates", func() {
+		g := NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ProjectReleaseBindingRevision").GroupKind())
+
+		It("rejects an environmentConfigs key replaced by another", func() {
+			oldRev := projectReleaseBindingRevision()
+			newRev := oldRev.DeepCopy()
+			newRev.Spec.BindingSpec.EnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"limits":{"cpu":"2"}}`)}
+			expectDenied(g.Handle(ctx, update(oldRev, newRev)))
+		})
+
+		It("rejects a different pinned release", func() {
+			oldRev := projectReleaseBindingRevision()
+			newRev := oldRev.DeepCopy()
+			newRev.Spec.BindingSpec.ProjectRelease = "proj-def456"
+			expectDenied(g.Handle(ctx, update(oldRev, newRev)))
+		})
+
+		It("accepts metadata and status changes", func() {
+			oldRev := projectReleaseBindingRevision()
+			newRev := oldRev.DeepCopy()
+			newRev.Labels = map[string]string{"openchoreo.dev/project-release-binding": "proj-dev"}
+			newRev.Status.Active = true
+			Expect(g.Handle(ctx, update(oldRev, newRev)).Allowed).To(BeTrue())
+		})
+	})
+
 	// Against a real apiserver with the webhook registered: the key
 	// replacement the CRD's CEL rule lets through is rejected.
 	Context("installed on an apiserver", func() {
@@ -287,6 +330,24 @@ var _ = Describe("binding revision webhook", func() {
 			stored := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rev), stored)).To(Succeed())
 			Expect(string(stored.Spec.BindingSpec.ResourceTypeEnvironmentConfigs.Raw)).To(MatchJSON(`{"size":"small"}`))
+		})
+
+		// Whichever of the CEL rule and the webhook refuses it first, the
+		// apiserver must not store a changed project revision spec.
+		It("refuses an environmentConfigs key replacement in a ProjectReleaseBindingRevision", func() {
+			rev := projectReleaseBindingRevision()
+			Expect(k8sClient.Create(ctx, rev)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, rev) })
+
+			updated := rev.DeepCopy()
+			updated.Spec.BindingSpec.EnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"limits":{"cpu":"2"}}`)}
+			err := k8sClient.Update(ctx, updated)
+			Expect(apierrors.IsInvalid(err)).To(BeTrue(), "expected an Invalid error, got %v", err)
+			Expect(err.Error()).To(ContainSubstring(ImmutableSpecMessage))
+
+			stored := &openchoreov1alpha1.ProjectReleaseBindingRevision{}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rev), stored)).To(Succeed())
+			Expect(string(stored.Spec.BindingSpec.EnvironmentConfigs.Raw)).To(MatchJSON(`{"quota":{"cpu":"2"}}`))
 		})
 	})
 })

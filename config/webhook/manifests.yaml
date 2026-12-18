@@ -416,6 +416,25 @@ webhooks:
     service:
       name: webhook-service
       namespace: system
+      path: /validate-openchoreo-dev-v1alpha1-projectreleasebindingrevision
+  failurePolicy: Fail
+  name: vprojectreleasebindingrevision-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openchoreo.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - UPDATE
+    resources:
+    - projectreleasebindingrevisions
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
       path: /validate-openchoreo-dev-v1alpha1-releasebinding
   failurePolicy: Fail
   name: vreleasebinding-v1alpha1.kb.io

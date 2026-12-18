@@ -36,6 +36,14 @@ type EnvironmentSpec struct {
 	// +kubebuilder:validation:Minimum=0
 	// +optional
 	ResourceRevisionHistoryLimit *int32 `json:"resourceRevisionHistoryLimit,omitempty"`
+	// ProjectRevisionHistoryLimit is the number of old revisions kept, to
+	// allow rollback, for each ProjectReleaseBinding in this environment. The
+	// active revision is always kept and does not count. 0 keeps no old
+	// revisions. A binding's own spec.revisionHistoryLimit overrides it. When
+	// unset, the controller's --project-revision-history-limit applies.
+	// +kubebuilder:validation:Minimum=0
+	// +optional
+	ProjectRevisionHistoryLimit *int32 `json:"projectRevisionHistoryLimit,omitempty"`
 	// Observe controls which data-plane namespaces bindings in observe mode can
 	// read in this environment.
 	// +optional
