@@ -1,4 +1,4 @@
-{{- if .Values.openchoreoApi.enabled }}
+{{- if and .Values.openchoreoApi.enabled .Values.openchoreoApi.rbac.create }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

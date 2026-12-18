@@ -1575,6 +1575,21 @@
           "title": "priorityClass",
           "type": "object"
         },
+        "rbac": {
+          "additionalProperties": false,
+          "description": "RBAC configuration for the cluster-gateway",
+          "properties": {
+            "create": {
+              "default": true,
+              "description": "Create the cluster-gateway ClusterRole, Role and their bindings. Set to false to manage RBAC yourself;\nthe service account then needs the rules in templates/cluster-gateway/ bound to it.\n",
+              "title": "create",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "rbac",
+          "type": "object"
+        },
         "readinessProbe": {
           "additionalProperties": false,
           "description": "Readiness probe timing. /ready reports 503 while draining and until the mesh registry has converged, so the probe needs to react quickly in both directions - a slow probe keeps a draining pod in Service endpoints and admits a fresh pod before it can route.",
@@ -2573,6 +2588,21 @@
           "title": "priorityClass",
           "type": "object"
         },
+        "rbac": {
+          "additionalProperties": false,
+          "description": "RBAC configuration for the controller-manager",
+          "properties": {
+            "create": {
+              "default": true,
+              "description": "Create the controller-manager ClusterRole, leader-election Role and their bindings. Set to false to manage RBAC yourself;\nthe service account then needs the rules in templates/controller-manager/ bound to it.\n",
+              "title": "create",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "rbac",
+          "type": "object"
+        },
         "replicas": {
           "default": 1,
           "description": "Number of controller-manager replicas",
@@ -2997,6 +3027,21 @@
             "runAsUser"
           ],
           "title": "podSecurityContext",
+          "type": "object"
+        },
+        "rbac": {
+          "additionalProperties": false,
+          "description": "RBAC configuration for the event-forwarder",
+          "properties": {
+            "create": {
+              "default": true,
+              "description": "Create the event-forwarder ClusterRole and ClusterRoleBinding. Set to false to manage RBAC yourself;\nthe service account then needs the rules in templates/event-forwarder/ bound to it.\n",
+              "title": "create",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "rbac",
           "type": "object"
         },
         "resources": {
@@ -4903,6 +4948,21 @@
           },
           "required": [],
           "title": "priorityClass",
+          "type": "object"
+        },
+        "rbac": {
+          "additionalProperties": false,
+          "description": "RBAC configuration for the openchoreo-api",
+          "properties": {
+            "create": {
+              "default": true,
+              "description": "Create the openchoreo-api ClusterRole and ClusterRoleBinding. Set to false to manage RBAC yourself;\nthe service account then needs the rules in templates/openchoreo-api/ bound to it.\n",
+              "title": "create",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "rbac",
           "type": "object"
         },
         "replicas": {
