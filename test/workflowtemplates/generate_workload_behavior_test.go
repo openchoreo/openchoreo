@@ -101,8 +101,8 @@ func workloadJQStubScript(t *testing.T) string {
 func TestGenerateWorkload_ConfigurableOAuthRequest(t *testing.T) {
 	for _, file := range []string{"generate-workload.yaml", "generate-workload-k3d.yaml"} {
 		for _, tc := range []struct{ name, url, host, scope string }{
-			{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost", ""},
-			{"external-idp", "https://idp.example.test/realms/openchoreo/protocol/openid-connect/token", "", "publish workloads"},
+			{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost", ""},
+			{"external-idp", "https://idp.example.test/realms/openriti/protocol/openid-connect/token", "", "publish workloads"},
 			{"custom-host", "https://gateway.example.test/oauth2/token", "idp.example.test", "publish workloads"},
 		} {
 			t.Run(file+"/"+tc.name, func(t *testing.T) {

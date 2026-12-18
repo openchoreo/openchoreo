@@ -1345,7 +1345,7 @@ install_default_resources() {
                 fi
                 if ! patch=$(printf '%s' "$wf_json" | jq -ces \
                     --arg url "http://host.k3d.internal:8080/oauth2/token" \
-                    --arg host "thunder.openchoreo.localhost" '
+                    --arg host "thunder.openriti.localhost" '
                   if length != 1 or (.[0] | type) != "object" then
                     error("expected a single ClusterWorkflow JSON object")
                   else

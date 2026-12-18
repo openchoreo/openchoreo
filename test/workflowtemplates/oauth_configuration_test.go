@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowtemplates
@@ -21,9 +21,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	sigsyaml "sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	workflowpipeline "github.com/openchoreo/openchoreo/internal/pipeline/workflow"
-	workflowvalidation "github.com/openchoreo/openchoreo/internal/webhook/workflow"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	workflowpipeline "github.com/openriti-platform/openriti/internal/pipeline/workflow"
+	workflowvalidation "github.com/openriti-platform/openriti/internal/webhook/workflow"
 )
 
 // Render the shipped builders with attempted developer overrides, then follow the
@@ -56,8 +56,8 @@ func TestCIWorkflows_PlatformOAuthConfiguration(t *testing.T) {
 				host string
 			}{
 				{"standard", "https://host.k3d.internal:8080/oauth2/token", ""},
-				{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"},
-				{"external-idp", "https://idp.example.test/realms/openchoreo/protocol/openid-connect/token", ""},
+				{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost"},
+				{"external-idp", "https://idp.example.test/realms/openriti/protocol/openid-connect/token", ""},
 			} {
 				t.Run(config.name, func(t *testing.T) {
 					wf := &v1alpha1.Workflow{Spec: v1alpha1.WorkflowSpec{
@@ -92,7 +92,7 @@ func TestCIWorkflows_PlatformOAuthConfiguration(t *testing.T) {
 						}},
 						Context: workflowpipeline.WorkflowContext{
 							NamespaceName: "default", WorkflowRunName: "test-run",
-							Labels: map[string]string{"openchoreo.dev/project": "default", "openchoreo.dev/component": "test"},
+							Labels: map[string]string{"openriti.dev/project": "default", "openriti.dev/component": "test"},
 						},
 					})
 					require.NoError(t, err)
@@ -485,10 +485,10 @@ esac
 				// on the second pass (after the first pass updated it to local k3d routing).
 				initialURL, initialHost := "https://host.k3d.internal:8080/oauth2/token", ""
 				if mode == "repeated-patch" && i >= len(ciWorkflowContracts) {
-					initialURL, initialHost = "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"
+					initialURL, initialHost = "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost"
 				}
 				patched := verifyOAuthPatchResult(t, liveJSON, []byte(patchJSON),
-					"http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost",
+					"http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost",
 					initialURL, initialHost,
 					mode == "missing-value-field" && i < len(ciWorkflowContracts))
 				if mode == "repeated-patch" && i < len(ciWorkflowContracts) {
@@ -607,12 +607,12 @@ func TestOAuthConfiguration_ServerMetadataContaminationPrevention(t *testing.T) 
 	require.NoError(t, err)
 	matches := regexp.MustCompile(`(?s)jq -ces[^\n]*\n(?:[^\n]*\n)*?.*?'(.*?)'\)\s*\n`).FindAllSubmatch(installerText, -1)
 	require.Len(t, matches, 1)
-	patchCmd := exec.Command(jq, "-ces", "--arg", "url", "http://host.k3d.internal:8080/oauth2/token", "--arg", "host", "thunder.openchoreo.localhost", string(matches[0][1]))
+	patchCmd := exec.Command(jq, "-ces", "--arg", "url", "http://host.k3d.internal:8080/oauth2/token", "--arg", "host", "thunder.openriti.localhost", string(matches[0][1]))
 	patchCmd.Stdin = strings.NewReader(string(liveJSON))
 	patchOut, err := patchCmd.Output()
 	require.NoError(t, err)
 	verifyOAuthPatchResult(t, liveJSON, patchOut,
-		"http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost",
+		"http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost",
 		"https://host.k3d.internal:8080/oauth2/token", "", false)
 }
 
@@ -628,33 +628,33 @@ func TestDocumentedOAuthPatchCommands(t *testing.T) {
 		{
 			doc:     "../../install/k3d/single-cluster/README.md",
 			targets: []string{"dockerfile-builder.yaml", "ballerina-buildpack-builder.yaml", "gcp-buildpacks-builder.yaml", "paketo-buildpacks-builder.yaml"},
-			configs: []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"}},
+			configs: []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost"}},
 		},
 		{
 			doc:      "../../install/k3d/multi-cluster/README.md",
 			targets:  []string{"dockerfile-builder.yaml", "ballerina-buildpack-builder.yaml", "gcp-buildpacks-builder.yaml", "paketo-buildpacks-builder.yaml"},
-			configs:  []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"}},
-			mustText: []string{"kubectl --context k3d-openchoreo-cp get clusterworkflow", "kubectl --context k3d-openchoreo-cp patch clusterworkflow"},
+			configs:  []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost"}},
+			mustText: []string{"kubectl --context k3d-openriti-cp get clusterworkflow", "kubectl --context k3d-openriti-cp patch clusterworkflow"},
 		},
 		{
 			doc:      "../../install/k3d/build-cache/README.md",
 			targets:  []string{"dockerfile-builder.yaml", "ballerina-buildpack-builder.yaml", "gcp-buildpacks-builder.yaml", "paketo-buildpacks-builder.yaml"},
-			configs:  []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"}},
+			configs:  []struct{ name, url, host string }{{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost"}},
 			mustText: []string{"kubectl patch clusterworkflow"},
 		},
 		{
 			doc:     "../../samples/workflows/custom-steps/linter/README.md",
 			targets: []string{"../../samples/workflows/custom-steps/linter/dockerfile-builder-linter.yaml"},
 			configs: []struct{ name, url, host string }{
-				{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openchoreo.localhost"},
+				{"k3d", "http://host.k3d.internal:8080/oauth2/token", "thunder.openriti.localhost"},
 				{"standard-thunder", "https://thunder.cp.example.test/oauth2/token", ""},
-				{"external-idp", "https://idp.example.test/realms/openchoreo/protocol/openid-connect/token", ""},
+				{"external-idp", "https://idp.example.test/realms/openriti/protocol/openid-connect/token", ""},
 			},
 			mustText: []string{
 				"does **not** inherit",
 				"https://thunder.<control-plane-base-domain>/oauth2/token",
 				"http://host.k3d.internal:8080/oauth2/token",
-				"https://idp.example.com/realms/openchoreo/protocol/openid-connect/token",
+				"https://idp.example.com/realms/openriti/protocol/openid-connect/token",
 				"kubectl patch clusterworkflow dockerfile-builder-linter --type=json",
 			},
 		},
@@ -725,7 +725,7 @@ func TestDocumentedOAuthPatchCommands(t *testing.T) {
 // The parent shell must survive while the configuration subshell returns failure.
 func TestDocumentedOAuthFailurePropagation(t *testing.T) {
 	paths := []string{"../../install/k3d/single-cluster/README.md", "../../install/k3d/multi-cluster/README.md", "../../install/k3d/build-cache/README.md", "../../samples/workflows/custom-steps/linter/README.md"}
-	if doc := os.Getenv("OPENCHOREO_OAUTH_DOC"); doc != "" {
+	if doc := os.Getenv("OPENRITI_OAUTH_DOC"); doc != "" {
 		paths = append(paths, filepath.SplitList(doc)...)
 	}
 	data, err := os.ReadFile(filepath.Join(ciWorkflowsDir, "dockerfile-builder.yaml"))

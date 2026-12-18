@@ -54,8 +54,8 @@ Before triggering builds, platform engineers must configure both `oauth-token-ur
 | Installation | `oauth-token-url` | `oauth-host-header` |
 | --- | --- | --- |
 | Standard ThunderID | `https://thunder.<control-plane-base-domain>/oauth2/token` | `""` |
-| Local k3d | `http://host.k3d.internal:8080/oauth2/token` | `thunder.openchoreo.localhost` |
-| External IdP | Provider's HTTPS token endpoint (for example, `https://idp.example.com/realms/openchoreo/protocol/openid-connect/token`) | `""`, unless a platform-managed gateway requires a different `Host` header |
+| Local k3d | `http://host.k3d.internal:8080/oauth2/token` | `thunder.openriti.localhost` |
+| External IdP | Provider's HTTPS token endpoint (for example, `https://idp.example.com/realms/openriti/protocol/openid-connect/token`) | `""`, unless a platform-managed gateway requires a different `Host` header |
 
 An empty `oauth-host-header` omits the `Host` override so the token request uses the host from `oauth-token-url`. Set a non-empty `oauth-host-header` only when a local k3d gateway or platform-managed reverse proxy requires virtual-host routing.
 
@@ -65,18 +65,18 @@ Apply the `ClusterWorkflow`:
 kubectl apply -f dockerfile-builder-linter.yaml
 ```
 
-Then patch `oauth-token-url` and `oauth-host-header` on the control plane (requires `jq`; in a multi-cluster k3d setup add `--context k3d-openchoreo-cp` to both `kubectl` commands). Replace `TOKEN_URL` and `OAUTH_HOST_HEADER` with the values for your environment from the table above (local k3d shown):
+Then patch `oauth-token-url` and `oauth-host-header` on the control plane (requires `jq`; in a multi-cluster k3d setup add `--context k3d-openriti-cp` to both `kubectl` commands). Replace `TOKEN_URL` and `OAUTH_HOST_HEADER` with the values for your environment from the table above (local k3d shown):
 
 ```bash
 # Stop this configuration block on failure without exiting the interactive shell.
 (
 TOKEN_URL="http://host.k3d.internal:8080/oauth2/token"
-OAUTH_HOST_HEADER="thunder.openchoreo.localhost"
+OAUTH_HOST_HEADER="thunder.openriti.localhost"
 # Standard ThunderID example:
 #   TOKEN_URL="https://thunder.<control-plane-base-domain>/oauth2/token"
 #   OAUTH_HOST_HEADER=""
 # External IdP example:
-#   TOKEN_URL="https://idp.example.com/realms/openchoreo/protocol/openid-connect/token"
+#   TOKEN_URL="https://idp.example.com/realms/openriti/protocol/openid-connect/token"
 #   OAUTH_HOST_HEADER=""
 
 wf_json=$(kubectl get clusterworkflow dockerfile-builder-linter -o json) || { echo "ERROR: Failed to get ClusterWorkflow dockerfile-builder-linter" >&2; exit 1; }

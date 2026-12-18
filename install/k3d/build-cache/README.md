@@ -384,8 +384,8 @@ kubectl annotate clusterworkflow \
 
 Then apply the original manifests. These commands assume single-cluster k3d.
 For multi-cluster k3d, apply the four `workflow-templates/` manifests with
-`kubectl --context k3d-openchoreo-wp`, and the four `ci-workflows/` manifests
-with `kubectl --context k3d-openchoreo-cp`. The OAuth routing loop below also
+`kubectl --context k3d-openriti-wp`, and the four `ci-workflows/` manifests
+with `kubectl --context k3d-openriti-cp`. The OAuth routing loop below also
 targets the control plane.
 
 ```bash
@@ -404,7 +404,7 @@ For local k3d, restore the platform-owned OAuth routing after applying the build
 (requires `jq`). This uses a targeted JSON Patch so server-managed metadata does
 not enter `kubectl.kubernetes.io/last-applied-configuration`. Use the
 control-plane context for both `kubectl` commands below; in a multi-cluster
-setup add `--context k3d-openchoreo-cp` to each `kubectl` invocation. Standard
+setup add `--context k3d-openriti-cp` to each `kubectl` invocation. Standard
 and external installations should instead apply their configured HTTPS IdP
 endpoint and Host header via the same patch or their own manifests.
 
@@ -415,7 +415,7 @@ for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-bui
   wf_json=$(kubectl get clusterworkflow "$builder" -o json) || { echo "ERROR: Failed to get ClusterWorkflow $builder" >&2; exit 1; }
   patch=$(printf '%s' "$wf_json" | jq -ces \
     --arg url "http://host.k3d.internal:8080/oauth2/token" \
-    --arg host "thunder.openchoreo.localhost" '
+    --arg host "thunder.openriti.localhost" '
     if length != 1 or (.[0] | type) != "object" then
       error("expected a single ClusterWorkflow JSON object")
     else

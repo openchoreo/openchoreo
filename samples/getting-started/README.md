@@ -158,7 +158,7 @@ client's token request could disclose its client secret.
 | Installation | Token URL | OAuth Host header |
 | --- | --- | --- |
 | Standard ThunderID | `https://thunder.<control-plane-base-domain>/oauth2/token` | `""` |
-| Local k3d | `http://host.k3d.internal:8080/oauth2/token` | `thunder.openchoreo.localhost` |
+| Local k3d | `http://host.k3d.internal:8080/oauth2/token` | `thunder.openriti.localhost` |
 | External IdP | Provider's HTTPS token endpoint | `""`, unless gateway routing needs an override |
 
 The standard sample retains `https://host.k3d.internal:8080/oauth2/token` as its
@@ -171,7 +171,7 @@ Apply updated ClusterWorkflows before updating the generate-workload template:
 the token URL no longer has a template default. Existing custom workflows must
 pass it explicitly. Preserve your platform settings when reapplying samples.
 Endpoint configuration does not change client-secret handling; secret-store
-integration is tracked separately in [#5782](https://github.com/openchoreo/openchoreo/pull/5782).
+integration is tracked separately in [#5782](https://github.com/openriti-platform/openriti/pull/5782).
 The existing development secret is not a production credential. See
 [Workload Publishing Credentials](https://openchoreo.dev/docs/platform-engineer-guide/workflows/workflow-workload-configuration/)
 for client provisioning and authorization.
