@@ -598,7 +598,7 @@ components:
 
     ReportAlertContext:
       type: object
-      required: [alert_id, alert_name, triggered_at, trigger_value, condition, component, project, environment]
+      required: [alert_id, alert_name, triggered_at, trigger_value, component, project, environment]
       properties:
         alert_id:
           type: string
@@ -624,6 +624,8 @@ components:
           type: string
           nullable: true
         condition:
+          nullable: true
+          description: The condition that triggered the alert (null for a manual RCA)
           $ref: '#/components/schemas/ReportAlertCondition'
         component:
           type: string

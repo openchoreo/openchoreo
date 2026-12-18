@@ -128,6 +128,10 @@ You MUST NOT produce your report until all of the following are true:
 - Your root causes identify the origin of the failure — whether that is the alerting component itself or an upstream dependency
 If any condition is not met, continue investigating.
 
+## FINISHING
+- When you identified at least one root cause, write the report in the provided response structure.
+- When no root cause can be identified (`no_anomaly_detected`, `insufficient_data`, `transient` or `external_dependency`), do not write the report: call `report_no_root_cause` instead, once and on its own (not together with other tools), after the conditions above are met and your todos are done. Never put a cause in the report that the evidence does not support just to fill it.
+
 ## OUTPUT FORMATTING
 - Strictly follow the provided response structure
 - Use ISO 8601 format with timezone for all timestamps (e.g., "2023-10-05T14:48:00Z")

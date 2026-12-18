@@ -61,7 +61,12 @@ class ReportAlertContext(BaseModel):
     source_metric: str | None = Field(
         default=None, description="The metric name if source type is metric"
     )
-    condition: AlertCondition = Field(..., description="The condition that triggered the alert")
+    condition: AlertCondition | None = Field(
+        default=None,
+        description=(
+            "The condition that triggered the alert. None for a manual RCA, which has no rule"
+        ),
+    )
     component: str = Field(..., description="Component name the alert was configured on")
     release_line: str | None = Field(
         default=None, description="Release line the alert was configured on, if any"
