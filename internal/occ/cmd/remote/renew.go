@@ -64,6 +64,8 @@ type remoteUnit struct {
 
 	// renewStopped is set once the renewal loop returns for good.
 	renewStopped bool
+	// renewal is the renewal loop's latest outcome.
+	renewal renewalState
 	// kick asks the renewal loop to renew now. Buffered so a nudge never blocks.
 	kick chan struct{}
 
@@ -189,6 +191,26 @@ func (u *remoteUnit) stopRenewing() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.renewStopped = true
+}
+
+// giveUpRenewing marks the renewal loop as finished because the control plane refused,
+// with the reason.
+func (u *remoteUnit) giveUpRenewing(reason string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.renewStopped = true
+	u.renewal = renewalState{state: renewalStopped, err: reason}
+}
+
+// noteRenewal records the renewal loop's latest outcome and how long it waits before
+// the next attempt.
+func (u *remoteUnit) noteRenewal(state string, wait time.Duration, err error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.renewal = renewalState{state: state, nextAt: u.wallClock().Add(wait)}
+	if err != nil {
+		u.renewal.err = err.Error()
+	}
 }
 
 // waitFor blocks until d has elapsed on the wall clock, waking every waitTick to
@@ -425,6 +447,7 @@ func (u *remoteUnit) renew(ctx context.Context, resolver Resolver) {
 	req.SkipSecrets = true
 
 	wait := u.nextInterval()
+	u.noteRenewal(renewalScheduled, wait, nil)
 	failures := 0
 	for {
 		if !u.waitFor(ctx, wait, failures == 0) {
@@ -441,13 +464,15 @@ func (u *remoteUnit) renew(ctx context.Context, resolver Resolver) {
 			}
 			var statusErr *resolveStatusError
 			if errors.As(err, &statusErr) && statusErr.terminal() {
+				reason := terminalReason(statusErr)
 				fmt.Fprintf(u.out, "  ! session ended for %s/%s: %s\n",
-					u.req.Project, u.req.Component, terminalReason(statusErr))
-				u.stopRenewing()
+					u.req.Project, u.req.Component, reason)
+				u.giveUpRenewing(reason)
 				return
 			}
 			failures++
 			wait = u.retryInterval(failures)
+			u.noteRenewal(renewalRetrying, wait, err)
 			fmt.Fprintf(u.out, "  ! could not renew the session for %s/%s: %v\n%s\n",
 				u.req.Project, u.req.Component, err, u.renewalDeadlineNote(wait))
 			continue
@@ -458,6 +483,7 @@ func (u *remoteUnit) renew(ctx context.Context, resolver Resolver) {
 			// the agent refuses. Keep the capability we have and retry.
 			failures++
 			wait = u.retryInterval(failures)
+			u.noteRenewal(renewalRetrying, wait, errNoCapability)
 			fmt.Fprintf(u.out, "  ! renewal for %s/%s returned no capability\n%s\n",
 				u.req.Project, u.req.Component, u.renewalDeadlineNote(wait))
 			continue
@@ -468,11 +494,24 @@ func (u *remoteUnit) renew(ctx context.Context, resolver Resolver) {
 		if unreached := u.adopt(ctx, resp); unreached > 0 {
 			failures++
 			wait = u.retryInterval(failures)
+			u.noteRenewal(renewalRetrying, wait, unreachedError(unreached))
 			continue
 		}
 		failures = 0
 		wait = u.nextInterval()
+		u.noteRenewal(renewalScheduled, wait, nil)
 	}
+}
+
+// errNoCapability is a renewal that answered without a capability.
+var errNoCapability = errors.New("the renewal returned no capability")
+
+// unreachedError is a renewal that left n remote-agents without a tunnel.
+func unreachedError(n int) error {
+	if n == 1 {
+		return errors.New("could not connect a remote-agent after the renewal")
+	}
+	return fmt.Errorf("could not connect %d remote-agents after the renewal", n)
 }
 
 // retryInterval backs off after a failed renewal, bounded so a recovered control plane

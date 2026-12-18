@@ -62,6 +62,9 @@ type Remote struct {
 	// confirmSecrets asks whether --print-env may print the named fetched values in
 	// full; overridable in tests.
 	confirmSecrets func(out io.Writer, names []string) bool
+	// statusInterval is how often --status-file is brought up to date; statusInterval
+	// when zero. Overridable in tests.
+	statusInterval time.Duration
 }
 
 // New builds a Remote with production defaults.
@@ -193,28 +196,25 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 	// This cleanup runs on every return path — including the ctx-cancelled one that
 	// Ctrl-C takes — so credentials written to disk do not outlive the tunnels that
 	// fetched them.
-	defer func() {
-		if s.envFile != "" {
-			removeEnvFile(s.envFile, s.envFileID)
+	defer s.close()
+	if p.StatusFile != "" {
+		s.status = &statusFile{path: p.StatusFile, out: out}
+		if err := s.status.update(startingStatus(p), time.Now()); err != nil {
+			return err
 		}
-		for _, ln := range s.listeners {
-			_ = ln.Close()
-		}
-		// Units first, so a tunnel closed here is not taken for a lost one and redialed.
-		for _, u := range s.units {
-			u.close()
-		}
-		for _, tn := range s.tunnels {
-			_ = tn.Close()
-		}
-		s.files.cleanup()
-	}()
+	}
 
 	failures := 0
 	var firstErr error
 	var firstID workloadIdentity
 	for _, f := range found {
+		before := len(s.units)
 		werr := d.connectWorkload(ctx, p, f, byIdentity, s, out)
+		entry := workloadEntry{id: f.id, path: f.path, err: werr}
+		if len(s.units) > before {
+			entry.unit = s.units[before]
+		}
+		s.workloads = append(s.workloads, entry)
 		if werr == nil {
 			continue
 		}
@@ -261,8 +261,16 @@ func (d *Remote) Connect(ctx context.Context, p ConnectParams, out io.Writer) er
 // overwrite or an address it cannot listen on costs no session.
 func preflight(p ConnectParams, out io.Writer) error {
 	if p.EnvFile != "" {
-		if err := checkEnvFile(p.EnvFile); err != nil {
+		if err := checkOwnedFile(envFileFlag, p.EnvFile); err != nil {
 			return err
+		}
+	}
+	if p.StatusFile != "" {
+		if err := checkOwnedFile(statusFileFlag, p.StatusFile); err != nil {
+			return err
+		}
+		if p.EnvFile != "" && samePath(p.EnvFile, p.StatusFile) {
+			return fmt.Errorf("%s and %s must name different files", envFileFlag, statusFileFlag)
 		}
 	}
 	if p.Bind != "" {
@@ -285,6 +293,17 @@ func (d *Remote) serve(ctx context.Context, p ConnectParams, s *session, out io.
 			return err
 		}
 		fmt.Fprintf(out, "Wrote the bindings to %s; it is removed when the session ends.\n", p.EnvFile)
+	}
+	// After the env file, so a reader that sees the session ready finds the bindings.
+	if s.status != nil {
+		every := d.statusInterval
+		if every <= 0 {
+			every = statusInterval
+		}
+		stop := s.status.watch(every, func(now time.Time) statusDoc { return s.statusDoc(p, now) })
+		// Stopped before the renewals, so ending them does not show up as a failure.
+		defer stop()
+		fmt.Fprintf(out, "Keeping the session's status in %s; it is removed when the session ends.\n", p.StatusFile)
 	}
 	if p.PrintEnv {
 		if err := d.printBindings(p, s, out); err != nil {
@@ -317,7 +336,7 @@ func (s *session) writeEnvFile(p ConnectParams) error {
 	if err != nil {
 		return err
 	}
-	written, err := writeEnvFile(p.EnvFile, data)
+	written, err := writeOwnedFile(envFileFlag, p.EnvFile, data)
 	if err != nil {
 		return err
 	}
@@ -379,10 +398,14 @@ type session struct {
 	units []*remoteUnit
 	// targets is one entry per local listener of a fully connected workload.
 	targets []openTarget
+	// workloads is every workload the session tried to connect, in discovery order.
+	workloads []workloadEntry
 	// envFile is the --env-file this session wrote, removed when it ends unless the file
 	// is no longer envFileID.
 	envFile   string
 	envFileID os.FileInfo
+	// status is the --status-file, nil without one.
+	status *statusFile
 }
 
 // openTarget is a remote target served by a local listener, with the bindings it
@@ -391,6 +414,39 @@ type openTarget struct {
 	key      string
 	port     int
 	rendered map[string]string
+	// unit serves the target's connections.
+	unit *remoteUnit
+}
+
+// close ends the session: the files it wrote are removed and its listeners and tunnels
+// closed.
+func (s *session) close() {
+	if s.status != nil {
+		s.status.remove()
+	}
+	if s.envFile != "" {
+		removeOwnedFile(s.envFile, s.envFileID)
+	}
+	for _, ln := range s.listeners {
+		_ = ln.Close()
+	}
+	// Units first, so a tunnel closed here is not taken for a lost one and redialed.
+	for _, u := range s.units {
+		u.close()
+	}
+	for _, tn := range s.tunnels {
+		_ = tn.Close()
+	}
+	s.files.cleanup()
+}
+
+// workloadEntry is how connecting one workload went.
+type workloadEntry struct {
+	id   workloadIdentity
+	path string
+	// unit is nil for a workload with no remote dependencies, or one that failed.
+	unit *remoteUnit
+	err  error
 }
 
 // connectWorkload wires one workload's dependencies into s. A failure here is confined
@@ -489,7 +545,7 @@ func (d *Remote) connectRemote(ctx context.Context, p ConnectParams, f discovere
 
 			rendered := remoteconnect.RenderEnv(t, host, port)
 			mergeOverrides(staged, out, rendered)
-			opened = append(opened, openTarget{key: t.Key, port: port, rendered: rendered})
+			opened = append(opened, openTarget{key: t.Key, port: port, rendered: rendered, unit: unit})
 			if t.Resource != nil && t.Resource.RemoteAddr != "" {
 				localAddrs[t.Resource.Ref] = append(localAddrs[t.Resource.Ref],
 					newAddrSwap(t.Resource.RemoteAddr, host, strconv.Itoa(port)))
