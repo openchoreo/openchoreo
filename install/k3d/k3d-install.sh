@@ -59,6 +59,9 @@ Options:
   -h, --help              Show this help
 
 Environment:
+  OPENRITI_MAINTENANCE_WINDOW Set to true only after pausing all build submission
+                                sources when rerunning on an existing cluster.
+                                Keep them paused until routing is verified.
   OPENRITI_HELM_REPO          OpenRiti chart repository or local chart directory
                                 (default: oci://cr.openriti.dev/openriti-platform/helm-charts)
   OPENRITI_MODULES_HELM_REPO  Observability module chart repository
@@ -164,8 +167,22 @@ require_tools() {
     docker info >/dev/null 2>&1 || fail "docker daemon is not reachable"
 }
 
+require_drained_cluster() {
+    [[ "${OPENRITI_MAINTENANCE_WINDOW:-}" == "true" ]] || fail "existing cluster: pause all build submission sources, drain WorkflowRuns, then rerun with OPENRITI_MAINTENANCE_WINDOW=true; keep submissions paused until OAuth routing is verified (install/k3d/README.md)"
+    local crd runs
+    crd=$($KUBECTL get crd workflowruns.openriti.dev --ignore-not-found -o name) || fail "cannot check WorkflowRun CRD"
+    if [[ -n "$crd" ]]; then
+        runs=$($KUBECTL get workflowruns -A -o json) || fail "cannot list WorkflowRuns"
+        printf '%s' "$runs" | jq -e '
+          (.items | type) == "array" and
+          all(.items[]; any(.status.conditions[]?; .type == "WorkflowCompleted" and .status == "True"))
+        ' >/dev/null || fail "drain all nonterminal WorkflowRuns, including render-retrying runs, before rerunning the installer"
+    fi
+}
+
 create_cluster() {
     if k3d cluster list 2>/dev/null | grep -q "^${CLUSTER_NAME} "; then
+        require_drained_cluster
         info "cluster '${CLUSTER_NAME}' already exists, skipping creation"
     else
         step "Creating k3d cluster '${CLUSTER_NAME}'"

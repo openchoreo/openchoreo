@@ -366,7 +366,14 @@ Builds continue to work normally after Zot is removed. The `optional: true` Conf
 
 Before changing these resources, pause build submissions from all sources,
 including webhooks, automation, the console, and CLI users. Wait for queued and
-running WorkflowRuns that use these builders to finish. Keep submissions paused
+running WorkflowRuns that use these builders to finish. Include all nonterminal
+runs, even those without a `status.runReference`: a `WorkflowCompleted=False`
+condition with reason `WorkflowRenderingFailed` is retried automatically and can
+submit later. List WorkflowRuns across namespaces (`kubectl get workflowruns -A -o yaml`
+on the control plane), identify affected builders via `spec.workflow`, correct
+their rendering errors and wait for completion, or delete unwanted runs. Do not
+begin restoration while any affected run lacks `WorkflowCompleted=True`.
+Keep submissions paused
 through the manifest applies, OAuth routing updates, and verification below:
 the original builder manifests temporarily restore the standard HTTPS token URL
 and empty Host header, which do not provide the local k3d ThunderID route.
@@ -407,6 +414,29 @@ kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/re
 kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml
 kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml
 kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml
+```
+
+Remove the cache schema explicitly after applying the builders. Removing the
+last-applied annotation above also removes the baseline client-side apply needs
+to delete this field. This guarded patch is safe to rerun and stops on read,
+JSON parsing, or patch errors (requires `jq`; use the control-plane context):
+
+```bash
+(
+for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+  builder_json=$(kubectl get clusterworkflow "$builder" -o json) || { echo "ERROR: Failed to get $builder" >&2; exit 1; }
+  cache_patch=$(printf '%s' "$builder_json" | jq -c -e -s '
+    if length != 1 or (.[0] | type) != "object" then
+      error("expected a single ClusterWorkflow JSON object")
+    elif (.[0].spec.parameters.openAPIV3Schema.properties // {} | has("cache")) then
+      [{"op":"remove","path":"/spec/parameters/openAPIV3Schema/properties/cache"}]
+    else [] end
+  ') || { echo "ERROR: Failed to construct cache cleanup for $builder" >&2; exit 1; }
+  if [ "$cache_patch" != "[]" ]; then
+    kubectl patch clusterworkflow "$builder" --type=json -p "$cache_patch" || { echo "ERROR: Failed to remove cache schema from $builder" >&2; exit 1; }
+  fi
+done
+)
 ```
 
 For local k3d, restore the platform-owned OAuth routing after applying the builders

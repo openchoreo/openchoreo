@@ -785,3 +785,93 @@ exit "$result"
 		})
 	}
 }
+
+func TestK3dInstaller_MaintenanceGuard(t *testing.T) {
+	data, err := os.ReadFile("../../install/k3d/k3d-install.sh")
+	require.NoError(t, err)
+	_, body, ok := strings.Cut(string(data), "require_drained_cluster() {\n")
+	require.True(t, ok)
+	body, _, ok = strings.Cut(body, "\n}")
+	require.True(t, ok)
+	for _, tc := range []struct {
+		name, window, runs string
+		want               int
+	}{
+		{"no-acknowledgement", "false", `{"items":[]}`, 1},
+		{"empty", "true", `{"items":[]}`, 0},
+		{"completed", "true", `{"items":[{"status":{"conditions":[{"type":"WorkflowCompleted","status":"True"}]}}]}`, 0},
+		{"queued", "true", `{"items":[{}]}`, 1},
+		{"render-retrying", "true", `{"items":[{"status":{"conditions":[{"type":"WorkflowCompleted","status":"False","reason":"WorkflowRenderingFailed"}]}}]}`, 1},
+		{"malformed", "true", `{`, 1},
+		{"missing-items", "true", `{}`, 1},
+		{"list-failure", "true", `{"items":[]}`, 1},
+		{"crd-failure", "true", `{"items":[]}`, 1},
+		{"no-crd", "true", `{"items":[]}`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wrapper := "exec bash <<'BASH'\nset -euo pipefail\nfail() { echo \"$*\" >&2; exit 1; }\nKUBECTL=kubectl\nrequire_drained_cluster() {\n" + body + "\n}\nrequire_drained_cluster\nBASH\n"
+			res := runScriptWithEnv(t, wrapper, []envVar{{Name: "OPENRITI_MAINTENANCE_WINDOW", Value: tc.window}, {Name: "RUNS", Value: tc.runs}, {Name: "MODE", Value: tc.name}}, map[string]string{"kubectl": `#!/bin/sh
+if [ "$2" = crd ]; then
+ [ "$MODE" != crd-failure ] || exit 1
+ [ "$MODE" != no-crd ] || exit 0
+ echo crd/workflowruns.openriti.dev
+else
+ [ "$MODE" != list-failure ] || exit 1
+ printf '%s' "$RUNS"
+fi
+`}, nil, nil)
+			requireScriptExitCode(t, res, tc.want, "existing-cluster maintenance guard")
+		})
+	}
+}
+
+func TestBuildCacheRestore_SchemaCleanup(t *testing.T) {
+	data, err := os.ReadFile("../../install/k3d/build-cache/README.md")
+	require.NoError(t, err)
+	var block string
+	for _, match := range regexp.MustCompile("(?s)```bash\\n(.*?)```").FindAllStringSubmatch(string(data), -1) {
+		if strings.Contains(match[1], "builder_json=") {
+			block = match[1]
+		}
+	}
+	require.NotEmpty(t, block)
+	for _, mode := range []string{"present", "absent", "get-failure", "invalid-json", "patch-failure"} {
+		t.Run(mode, func(t *testing.T) {
+			res := runScriptWithEnv(t, block, []envVar{{Name: "MODE", Value: mode}}, map[string]string{"kubectl": `#!/bin/sh
+case "$1" in
+ get)
+  [ "$MODE" != get-failure ] || exit 1
+  if [ "$MODE" = invalid-json ]; then echo '{'; exit 0; fi
+  if [ "$MODE" = absent ]; then echo '{"spec":{"parameters":{"openAPIV3Schema":{"properties":{"other":{"type":"string"}}}}}}'
+  else echo '{"spec":{"parameters":{"openAPIV3Schema":{"properties":{"cache":{"type":"object"},"other":{"type":"string"}}}}}}'; fi
+  ;;
+ patch)
+  [ "$MODE" != patch-failure ] || exit 1
+  printf '%s\n' "$6" >> "$CALLS"
+  ;;
+ *) exit 2 ;;
+esac
+`}, nil, nil)
+			if mode == "present" || mode == "absent" {
+				requireScriptSuccess(t, res, "cache schema cleanup")
+			} else {
+				requireScriptExitCode(t, res, 1, "cleanup must stop on failure")
+				return
+			}
+			if mode == "present" {
+				calls, err := os.ReadFile(filepath.Join(res.root, "calls.log"))
+				require.NoError(t, err)
+				lines := strings.Split(strings.TrimSpace(string(calls)), "\n")
+				require.Len(t, lines, 4)
+				for _, line := range lines {
+					var patch []map[string]any
+					require.NoError(t, json.Unmarshal([]byte(line), &patch))
+					require.Equal(t, []map[string]any{{"op": "remove", "path": "/spec/parameters/openAPIV3Schema/properties/cache"}}, patch)
+				}
+			} else {
+				_, err := os.Stat(filepath.Join(res.root, "calls.log"))
+				require.ErrorIs(t, err, os.ErrNotExist)
+			}
+		})
+	}
+}
