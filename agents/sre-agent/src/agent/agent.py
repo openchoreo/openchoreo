@@ -21,7 +21,15 @@ from common.auth.bearer import BearerTokenAuth
 from src.agent.middleware import (
     LoggingMiddleware,
     OutputTransformerMiddleware,
+    RCAFinishMiddleware,
     ToolErrorHandlerMiddleware,
+)
+from src.agent.rca_output import (
+    NO_ROOT_CAUSE,
+    InvalidRCAOutput,
+    build_alert_context,
+    correction_request,
+    to_rca_report,
 )
 from src.agent.stream_parser import ChatResponseParser
 from src.agent.tool_registry import (
@@ -31,12 +39,13 @@ from src.agent.tool_registry import (
     TOOLS,
 )
 from src.auth import get_oauth2_auth
-from src.clients import MCPClient, get_model, get_report_backend
+from src.clients import MCPClient, get_model, get_report_backend, uses_openai_strict_output
 from src.config import settings
 from src.extensions import apply_extensions
 from src.helpers import AlertScope
 from src.logging_config import request_id_context
 from src.models import ChatResponse, RCAReport
+from src.models.rca_llm_schema import found_report_schema
 from src.models.rca_report import RootCauseIdentified
 from src.models.remediation_result import RemediationResult
 from src.templates import render
@@ -52,14 +61,21 @@ class Agent:
         template: str,
         tools: set[str],
         middleware: list[type],
-        response_format: type[BaseModel],
+        response_format: type[BaseModel] | dict[str, Any],
         recursion_limit: int,
         use_summarization: bool = False,
+        strict_output: bool = False,
+        local_tools: list[BaseTool] | None = None,
     ):
         self.name = name
         self.template = template
         self.tools = tools
+        # A model class, or a JSON schema dict (then structured_response is a dict).
         self.response_format = response_format
+        # Ask the provider to enforce the schema (OpenAI strict mode); None keeps its default.
+        self.strict_output = strict_output or None
+        # Tools defined in this service rather than served over MCP.
+        self.local_tools = local_tools or []
         self.recursion_limit = recursion_limit
         self.model = get_model()
         self._middleware_classes = middleware
@@ -87,7 +103,7 @@ class Agent:
                 )
 
         extensions = await apply_extensions(self.name)
-        tools = tools + extensions.tools
+        tools = tools + extensions.tools + self.local_tools
 
         logger.debug("Total tools: %d — %s", len(tools), [t.name for t in tools])
 
@@ -111,7 +127,7 @@ class Agent:
             tools=tools,
             system_prompt=render(self.template, template_context),
             middleware=middleware,
-            response_format=ProviderStrategy(self.response_format),
+            response_format=ProviderStrategy(self.response_format, strict=self.strict_output),
         )
 
         runnable_config: RunnableConfig = {"recursion_limit": self.recursion_limit}
@@ -121,6 +137,9 @@ class Agent:
         logger.info("Created agent with %d tools: %s", len(tools), [t.name for t in tools])
         return agent.with_config(runnable_config), logging_mw
 
+
+# Strict structured output only where the API supports it (direct OpenAI).
+_RCA_STRICT_OUTPUT = uses_openai_strict_output()
 
 RCA_AGENT = Agent(
     name="rca",
@@ -141,12 +160,18 @@ RCA_AGENT = Agent(
         TOOLS.GET_RESOURCE_RELEASE_BINDING,
     },
     middleware=[
+        # First, so that a correction is a model call of its own for LoggingMiddleware.
+        RCAFinishMiddleware,
         LoggingMiddleware,
         ToolErrorHandlerMiddleware,
         OutputTransformerMiddleware,
         TodoListMiddleware,
     ],
-    response_format=RCAReport,
+    # The structured output is the found report; "no root cause" is the NO_ROOT_CAUSE tool.
+    # run_analysis turns either into an RCAReport (see src.models.rca_llm_schema).
+    response_format=found_report_schema(strict=_RCA_STRICT_OUTPUT),
+    strict_output=_RCA_STRICT_OUTPUT,
+    local_tools=[NO_ROOT_CAUSE],
     recursion_limit=200,
     use_summarization=True,
 )
@@ -303,6 +328,7 @@ async def run_analysis(
         logger.info("Analysis task started")
 
         try:
+            alert_context = build_alert_context(alert, scope)
             usage_callback = UsageMetadataCallbackHandler()
 
             rca_agent, rca_logging = await RCA_AGENT.create(
@@ -328,7 +354,19 @@ async def run_analysis(
                 timeout=settings.analysis_timeout_seconds,
             )
 
-            rca_report: RCAReport = rca_result["structured_response"]
+            try:
+                rca_report: RCAReport = to_rca_report(rca_result, alert_context)
+            except InvalidRCAOutput as e:
+                # Once: continue the same conversation with the error, so the model can fix
+                # its answer without redoing the investigation.
+                logger.warning("RCA answer invalid, asking the model to correct it: %s", e)
+                correction = {"role": "user", "content": correction_request(e)}
+                messages = [*rca_result["messages"], correction]
+                rca_result = await asyncio.wait_for(
+                    rca_agent.ainvoke({"messages": messages}),
+                    timeout=settings.analysis_timeout_seconds,
+                )
+                rca_report = to_rca_report(rca_result, alert_context)
             if rca_logging and (summary := rca_logging.tool_call_summary()):
                 logger.debug("RCA tool calls: %s", summary)
             logger.info("RCA completed: usage=%s", usage_callback.usage_metadata)

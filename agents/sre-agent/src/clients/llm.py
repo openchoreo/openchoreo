@@ -27,6 +27,20 @@ def _has_base_url_override(kwargs: dict[str, Any]) -> bool:
     )
 
 
+def _is_direct_openai(model_name: str, kwargs: dict[str, Any]) -> bool:
+    # An OpenAI model with no base URL, so the traffic goes to OpenAI itself.
+    return _is_openai_model(model_name) and not _has_base_url_override(kwargs)
+
+
+def uses_openai_strict_output(model_name: str = settings.rca_model_name) -> bool:
+    """Whether structured output can be requested in OpenAI strict mode.
+
+    Only for direct OpenAI, the same traffic get_model() sends to the Responses API: a base_url
+    may point at a gateway or an OpenAI-compatible server that does not support strict schemas.
+    """
+    return _is_direct_openai(model_name, {"base_url": settings.rca_llm_base_url})
+
+
 @lru_cache
 def get_model(
     model_name: str = settings.rca_model_name,
@@ -40,10 +54,6 @@ def get_model(
     if settings.rca_llm_base_url and "base_url" not in kwargs:
         kwargs["base_url"] = settings.rca_llm_base_url
     # Force /v1/responses for direct OpenAI traffic only; a base_url override may point elsewhere.
-    if (
-        not _has_base_url_override(kwargs)
-        and _is_openai_model(model_name)
-        and "use_responses_api" not in kwargs
-    ):
+    if _is_direct_openai(model_name, kwargs) and "use_responses_api" not in kwargs:
         kwargs["use_responses_api"] = True
     return init_chat_model(model=model_name, api_key=get_llm_api_key(settings, api_key), **kwargs)

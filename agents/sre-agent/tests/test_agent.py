@@ -18,7 +18,13 @@ from src.agent.middleware import LoggingMiddleware
 from src.agent.tool_registry import TOOLS
 from src.helpers import AlertScope
 from src.models import RCAReport
-from tests.factories import make_rca_report, make_remediation_result
+from tests.factories import (
+    make_alert,
+    make_found_answer,
+    make_no_root_cause_args,
+    make_rca_run,
+    make_remediation_result,
+)
 
 AUTH = httpx.BasicAuth("user", "pass")
 SCOPE = AlertScope(
@@ -88,6 +94,55 @@ async def test_create_filters_mcp_tools():
     fake_agent.with_config.assert_called_once_with({"recursion_limit": 42})
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("strict_output", "expected"), [(False, None), (True, True)])
+async def test_create_passes_strict_output_to_provider_strategy(strict_output, expected):
+    captured = {}
+
+    def fake_create_agent(**kwargs):
+        captured.update(kwargs)
+        return MagicMock()
+
+    agent_obj = _make_agent(tools=set(), strict_output=strict_output)
+    with (
+        patch("src.agent.agent.create_agent", fake_create_agent),
+        patch("src.agent.agent.render", lambda *a, **k: "PROMPT"),
+    ):
+        await agent_obj.create(auth=AUTH)
+
+    assert captured["response_format"].schema_spec.strict is expected
+
+
+def test_rca_agent_asks_for_the_found_report_and_offers_the_no_root_cause_tool():
+    assert isinstance(RCA_AGENT.response_format, dict)
+    assert set(RCA_AGENT.response_format["properties"]) == {
+        "summary",
+        "result",
+        "investigation_path",
+    }
+    assert [t.name for t in RCA_AGENT.local_tools] == ["report_no_root_cause"]
+
+
+@pytest.mark.asyncio
+async def test_create_adds_local_tools():
+    captured = {}
+
+    def fake_create_agent(**kwargs):
+        captured.update(kwargs)
+        return MagicMock()
+
+    local = MagicMock()
+    local.name = "local_tool"
+    agent_obj = _make_agent(tools=set(), local_tools=[local])
+    with (
+        patch("src.agent.agent.create_agent", fake_create_agent),
+        patch("src.agent.agent.render", lambda *a, **k: "PROMPT"),
+    ):
+        await agent_obj.create(auth=AUTH)
+
+    assert local in captured["tools"]
+
+
 def test_analysis_agents_use_native_binding_tools():
     expected = {
         TOOLS.LIST_RELEASE_BINDINGS,
@@ -137,9 +192,13 @@ async def test_create_attaches_usage_callback():
 # ------------------------------------------------------------ run_analysis
 
 
-def _patched_run(rca_report, backend, *, remed_result=None, remed_enabled=False):
+def _patched_run(rca_results, backend, *, remed_result=None, remed_enabled=False):
+    """rca_results: one RCA run result, or a list for consecutive ainvoke calls."""
     fake_rca = MagicMock()
-    fake_rca.ainvoke = AsyncMock(return_value={"structured_response": rca_report})
+    if isinstance(rca_results, list):
+        fake_rca.ainvoke = AsyncMock(side_effect=rca_results)
+    else:
+        fake_rca.ainvoke = AsyncMock(return_value=rca_results)
     fake_remed = MagicMock()
     fake_remed.ainvoke = AsyncMock(
         return_value={"structured_response": remed_result or make_remediation_result()}
@@ -160,10 +219,10 @@ def _patched_run(rca_report, backend, *, remed_result=None, remed_enabled=False)
 async def test_run_analysis_completes_and_upserts():
     backend = MagicMock()
     backend.upsert_rca_report = AsyncMock(return_value={"result": "created"})
-    patches = _patched_run(make_rca_report(), backend)
+    patches = _patched_run(make_rca_run(make_found_answer()), backend)
 
     with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
-        await run_analysis(report_id="r1", alert_id="a1", alert={"x": 1}, scope=SCOPE)
+        await run_analysis(report_id="r1", alert_id="a1", alert=make_alert(), scope=SCOPE)
 
     backend.upsert_rca_report.assert_awaited_once()
     kw = backend.upsert_rca_report.await_args.kwargs
@@ -171,6 +230,60 @@ async def test_run_analysis_completes_and_upserts():
     assert kw["report_id"] == "r1"
     assert kw["project_uid"] == "proj-uid"
     assert kw["report"]["summary"]
+    # alert_context is built from the alert, not by the model
+    assert kw["report"]["alert_context"]["alert_id"] == "alert-1"
+    assert kw["report"]["alert_context"]["trigger_value"] == 95.5
+    assert kw["report"]["result"]["type"] == "root_cause_identified"
+
+
+@pytest.mark.asyncio
+async def test_run_analysis_saves_no_root_cause_from_the_tool_call():
+    backend = MagicMock()
+    backend.upsert_rca_report = AsyncMock(return_value={"result": "created"})
+    patches = _patched_run(make_rca_run(no_root_cause=make_no_root_cause_args()), backend)
+
+    with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+        await run_analysis(report_id="r1", alert_id="a1", alert=make_alert(), scope=SCOPE)
+
+    kw = backend.upsert_rca_report.await_args.kwargs
+    assert kw["status"] == "completed"
+    assert kw["report"]["result"]["type"] == "no_root_cause_identified"
+    assert kw["report"]["result"]["outcome"] == "transient"
+    assert kw["report"]["alert_context"]["alert_id"] == "alert-1"
+
+
+@pytest.mark.asyncio
+async def test_run_analysis_asks_once_for_a_correction():
+    backend = MagicMock()
+    backend.upsert_rca_report = AsyncMock(return_value={"result": "created"})
+    # A run can end with invalid report_no_root_cause arguments (the tool is return_direct).
+    first = make_rca_run(no_root_cause=make_no_root_cause_args(outcome="not-an-outcome"))
+    patches = _patched_run([first, make_rca_run(make_found_answer())], backend)
+
+    with patches[0] as create, patches[1], patches[2], patches[3], patches[4], patches[5]:
+        await run_analysis(report_id="r1", alert_id="a1", alert=make_alert(), scope=SCOPE)
+        fake_rca = create.return_value[0]
+
+    assert fake_rca.ainvoke.await_count == 2
+    retry_messages = fake_rca.ainvoke.await_args_list[1].args[0]["messages"]
+    assert retry_messages[: len(first["messages"])] == first["messages"]
+    assert "could not be saved" in retry_messages[-1]["content"]
+    assert backend.upsert_rca_report.await_args.kwargs["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_run_analysis_marks_failed_when_the_correction_is_invalid_too():
+    backend = MagicMock()
+    backend.upsert_rca_report = AsyncMock()
+    invalid = make_rca_run(no_root_cause=make_no_root_cause_args(outcome="not-an-outcome"))
+    patches = _patched_run([invalid, invalid], backend)
+
+    with patches[0] as create, patches[1], patches[2], patches[3], patches[4], patches[5]:
+        await run_analysis(report_id="r1", alert_id="a1", alert=make_alert(), scope=SCOPE)
+        fake_rca = create.return_value[0]
+
+    assert fake_rca.ainvoke.await_count == 2
+    assert backend.upsert_rca_report.await_args.kwargs["status"] == "failed"
 
 
 @pytest.mark.asyncio
@@ -218,10 +331,12 @@ async def test_run_analysis_enriches_with_remediation_when_enabled():
     backend = MagicMock()
     backend.upsert_rca_report = AsyncMock(return_value={"result": "created"})
     remed = make_remediation_result()
-    patches = _patched_run(make_rca_report(), backend, remed_result=remed, remed_enabled=True)
+    patches = _patched_run(
+        make_rca_run(make_found_answer()), backend, remed_result=remed, remed_enabled=True
+    )
 
     with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
-        await run_analysis(report_id="r1", alert_id="a1", alert={}, scope=SCOPE)
+        await run_analysis(report_id="r1", alert_id="a1", alert=make_alert(), scope=SCOPE)
 
     saved = backend.upsert_rca_report.await_args.kwargs["report"]
     actions = saved["result"]["recommendations"]["recommended_actions"]

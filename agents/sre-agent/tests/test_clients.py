@@ -51,6 +51,25 @@ def test_get_model_passes_a_token_provider_with_azure_auth(monkeypatch):
     assert calls == ["provider:https://cognitiveservices.azure.com/.default"]
 
 
+@pytest.mark.parametrize(
+    ("model", "base_url", "env_base_url", "expected"),
+    [
+        ("openai:gpt-4o-mini", "", None, True),
+        ("gpt-4o-mini", "", None, True),  # no prefix means OpenAI
+        ("anthropic:claude-sonnet-5-5", "", None, False),
+        ("openai:gpt-4o-mini", "http://gateway:8080/v1", None, False),
+        ("openai:gpt-4o-mini", "", "http://proxy/v1", False),
+    ],
+)
+def test_uses_openai_strict_output(monkeypatch, model, base_url, env_base_url, expected):
+    monkeypatch.setattr(llm.settings, "rca_llm_base_url", base_url)
+    monkeypatch.delenv("OPENAI_API_BASE", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    if env_base_url:
+        monkeypatch.setenv("OPENAI_BASE_URL", env_base_url)
+    assert llm.uses_openai_strict_output(model) is expected
+
+
 def test_sync_auth_flow_sets_bearer_header():
     out = next(BearerTokenAuth("tok").sync_auth_flow(httpx.Request("GET", "http://x")))
     assert out.headers["Authorization"] == "Bearer tok"
