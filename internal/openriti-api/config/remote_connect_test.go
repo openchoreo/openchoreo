@@ -20,7 +20,7 @@ func validRemoteConnect() RemoteConnectConfig {
 	c := RemoteConnectDefaults()
 	c.Enabled = true
 	c.SigningKeyPath = "/etc/remote-connect/signing.pem"
-	c.AgentImage = "ghcr.io/openchoreo/remote-agent:v1"
+	c.AgentImage = "ghcr.io/openriti-platform/remote-agent:v1"
 	c.AuthorizeURL = "https://api.example.com/api/v1/remote-connect:authorize"
 	c.EntrypointAddress = "router.example.com:8443"
 	return c

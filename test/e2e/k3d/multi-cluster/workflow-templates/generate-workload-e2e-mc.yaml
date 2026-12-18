@@ -38,7 +38,7 @@ spec:
           - name: api-server-host-header
             default: "api.e2e-mc-cp.local"
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.3
+        image: ghcr.io/openriti-platform/podman-runner:v1.3
         env:
           - name: IMAGE
             value: '{{inputs.parameters.image}}'
@@ -126,7 +126,7 @@ spec:
               echo ">> Generating workload CR from workload descriptor"
               podman run --rm --network=none \
               -v "$DESCRIPTOR_PATH:/app:rw" -w /app \
-              ghcr.io/openchoreo/openriti-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
+              ghcr.io/openriti-platform/openriti-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
                 workload create \
                 --namespace "${NAMESPACE_NAME}" \
                 --project "${PROJECT_NAME}" \
@@ -139,7 +139,7 @@ spec:
               echo ">> Generating default workload CR"
               podman run --rm --network=none \
               -v "$DESCRIPTOR_PATH:/app:rw" -w /app \
-              ghcr.io/openchoreo/openriti-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
+              ghcr.io/openriti-platform/openriti-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
                 workload create \
                 --namespace "${NAMESPACE_NAME}" \
                 --project "${PROJECT_NAME}" \

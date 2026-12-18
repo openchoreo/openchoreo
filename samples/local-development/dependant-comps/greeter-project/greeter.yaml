@@ -60,7 +60,7 @@ spec:
       # namespace-visible so web-app (a different project) can depend on it
       visibility: [namespace]
   container:
-    image: "cr.openriti.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     command:
       - ./go-greeter
     args:

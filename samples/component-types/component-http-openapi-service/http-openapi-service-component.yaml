@@ -247,7 +247,7 @@ spec:
                     description: successful operation
 
   container:
-    image: "cr.openriti.dev/openchoreo/samples/reading-list:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/reading-list:latest"
 
 ---
 apiVersion: openriti.dev/v1alpha1

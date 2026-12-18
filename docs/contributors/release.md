@@ -112,7 +112,7 @@ Run it with `--help` to list the charts and files.
 
   All six are required whenever the orchestrator creates a release branch,
   and each version must already be published to
-  `oci://ghcr.io/openchoreo/helm-charts`. The branch job commits the pins to
+  `oci://ghcr.io/openriti-platform/helm-charts`. The branch job commits the pins to
   the new branch, so the e2e gate on branch creation tests those exact
   versions.
 

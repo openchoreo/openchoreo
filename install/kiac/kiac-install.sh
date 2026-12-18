@@ -40,7 +40,7 @@ CONTROL_PLANE_NS="openriti-control-plane"
 DATA_PLANE_NS="openriti-data-plane"
 THUNDER_NS="thunder"
 OPENBAO_NS="openbao"
-HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 LB_IP=""
 WITH_PORTAL=true
 

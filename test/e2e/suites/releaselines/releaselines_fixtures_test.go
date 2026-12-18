@@ -39,7 +39,7 @@ const (
 
 	healthTrait   = "health"
 	scalerTrait   = "scaler"
-	greeterImage  = "ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
+	greeterImage  = "ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
 	greeterPort   = 9090
 	greeterPath   = "/greeter/greet"
 	testerLabel   = "app=rl-tester"

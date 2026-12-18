@@ -30,8 +30,8 @@ WP_VALUES=""
 OP_VALUES=""
 OPENRITI_CHART_VERSION=""
 PARALLEL_PULLS=4
-HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
-MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 USE_LOCAL_CHARTS=false
 CP_CHART=""
 DP_CHART=""
@@ -161,7 +161,7 @@ Examples:
 
   # Mix of OCI and custom chart paths
   $0 --cluster openriti \\
-    --control-plane --cp-chart oci://cr.openriti.dev/openchoreo/helm-charts/openriti-control-plane \\
+    --control-plane --cp-chart oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-control-plane \\
     --data-plane --dp-chart /path/to/custom/data-plane
 
   # With extra images

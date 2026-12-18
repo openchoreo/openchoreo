@@ -62,9 +62,9 @@ spec:
         runAsGroup: 65532
         fsGroup: 65532
       containers:
-      {{- $observerImage := dict "repository" "cr.openriti.dev/openchoreo/observer" }}
+      {{- $observerImage := dict "repository" "cr.openriti.dev/openriti-platform/observer" }}
       {{- if .Values.observer.image }}
-      {{- $observerImage = dict "repository" (.Values.observer.image.repository | default "cr.openriti.dev/openchoreo/observer") "tag" (.Values.observer.image.tag | default "") }}
+      {{- $observerImage = dict "repository" (.Values.observer.image.repository | default "cr.openriti.dev/openriti-platform/observer") "tag" (.Values.observer.image.tag | default "") }}
       {{- end }}
       - name: observer
         image: "{{ include "openriti-observability-plane.image" (dict "context" . "image" $observerImage) }}"

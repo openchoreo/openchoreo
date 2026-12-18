@@ -15,8 +15,8 @@ OBSERVABILITY_NS="openriti-observability-plane"
 THUNDER_NS="thunder"
 
 # Helm repository
-HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
-MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 
 # Cert-manager configuration
 CERT_MANAGER_VERSION="v1.19.4"

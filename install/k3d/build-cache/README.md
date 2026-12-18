@@ -472,7 +472,7 @@ Examples:
 ```text
 mirror/docker.io/paketobuildpacks/builder-jammy-full
 mirror/gcr.io/buildpacks/builder
-mirror/ghcr.io/openchoreo/buildpack/ballerina
+mirror/ghcr.io/openriti-platform/buildpack/ballerina
 mirror/quay.io/example/image
 ```
 

@@ -141,7 +141,7 @@ func TestLogsAdapter_GetPlatformLogs_MapsResponse(t *testing.T) {
 			"containerName":   "manager",
 			"podIp":           "10.42.0.17",
 			"nodeName":        "k3d-openriti-server-0",
-			"containerImage":  "ghcr.io/openchoreo/controller:latest",
+			"containerImage":  "ghcr.io/openriti-platform/controller:latest",
 			"labels":          map[string]string{"openriti.dev/plane": "controlplane"},
 		}},
 		"total":  1,
@@ -169,7 +169,7 @@ func TestLogsAdapter_GetPlatformLogs_MapsResponse(t *testing.T) {
 		ContainerName:   "manager",
 		PodIP:           "10.42.0.17",
 		NodeName:        "k3d-openriti-server-0",
-		ContainerImage:  "ghcr.io/openchoreo/controller:latest",
+		ContainerImage:  "ghcr.io/openriti-platform/controller:latest",
 		Labels:          map[string]string{"openriti.dev/plane": "controlplane"},
 	}, result.Logs[0])
 }

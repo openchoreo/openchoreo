@@ -12,10 +12,10 @@ const PROJECT_NAME = `ui-abac-${ts}`;
 const COMPONENT_NAME = `abac-comp-${ts}`;
 const BINDING_NAME = `abac-env-${ts}`;
 // Pinned digest, same as full-lifecycle: serves HTTP on 9090 when started
-// with `--port 9090` (ghcr.io/openchoreo/sample-greeter:latest does not
+// with `--port 9090` (ghcr.io/openriti-platform/sample-greeter:latest does not
 // exist).
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 
 // PE-seeded scaffolding: project + roles/bindings exercising the
 // resource.environment ABAC predicate for the abac-developers group:

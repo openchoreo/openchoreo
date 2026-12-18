@@ -703,7 +703,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/openriti-ui",
+              "default": "cr.openriti.dev/openriti-platform/openriti-ui",
               "description": "Docker image repository",
               "title": "repository",
               "type": "string"
@@ -1386,7 +1386,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/cluster-gateway",
+              "default": "cr.openriti.dev/openriti-platform/cluster-gateway",
               "description": "Docker image repository",
               "title": "repository",
               "type": "string"
@@ -2228,7 +2228,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/controller",
+              "default": "cr.openriti.dev/openriti-platform/controller",
               "description": "Docker image repository",
               "title": "repository",
               "type": "string"
@@ -2944,7 +2944,7 @@
               "type": "string"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/event-forwarder",
+              "default": "cr.openriti.dev/openriti-platform/event-forwarder",
               "title": "repository",
               "type": "string"
             },
@@ -3780,7 +3780,7 @@
                       "title": "pullPolicy"
                     },
                     "repository": {
-                      "default": "cr.openriti.dev/openchoreo/remote-agent",
+                      "default": "cr.openriti.dev/openriti-platform/remote-agent",
                       "description": "Remote-agent image repository",
                       "title": "repository",
                       "type": "string"
@@ -4660,7 +4660,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/openriti-api",
+              "default": "cr.openriti.dev/openriti-platform/openriti-api",
               "description": "Docker image repository",
               "title": "repository",
               "type": "string"
@@ -5199,7 +5199,7 @@
               "type": "string"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/portal-assistant",
+              "default": "cr.openriti.dev/openriti-platform/portal-assistant",
               "title": "repository",
               "type": "string"
             },

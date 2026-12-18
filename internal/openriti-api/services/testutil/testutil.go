@@ -642,7 +642,7 @@ func defaultResourceTypeSpec() openritiv1alpha1.ResourceTypeSpec {
 func defaultWorkloadTemplateSpec() openritiv1alpha1.WorkloadTemplateSpec {
 	return openritiv1alpha1.WorkloadTemplateSpec{
 		Container: openritiv1alpha1.Container{
-			Image: "ghcr.io/openchoreo/test:latest",
+			Image: "ghcr.io/openriti-platform/test:latest",
 		},
 	}
 }

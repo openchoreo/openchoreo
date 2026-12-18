@@ -7,7 +7,7 @@ DOCKER := docker
 BUILDER_NAME ?= "open-riti-builder"
 
 # Define general image details
-IMAGE_REPO_PREFIX ?= ghcr.io/openchoreo
+IMAGE_REPO_PREFIX ?= ghcr.io/openriti-platform
 TAG ?= latest-dev
 
 # Current platform for image build

@@ -14,7 +14,7 @@ import { CatalogTablePO } from '../../po/catalogTable';
 // the readiness contract is known: it serves HTTP on 9090 when started with
 // `--port 9090`.
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 const ENDPOINT_PORT = 9090;
 
 // Components and ReleaseBindings are namespaced resources that live in the

@@ -12,7 +12,7 @@ const COMPONENT_NAME = `dev-comp-${ts}`;
 const COMPONENT_TYPE_NAME = `zz-ct-dev-${ts}`;
 // Same pinned greeter sample the lifecycle spec + e2e Ginkgo suites use.
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 // Components live in the project's namespace (`default`), linked by
 // spec.owner.projectName — not a namespace named after the project.
 const NS = 'default';

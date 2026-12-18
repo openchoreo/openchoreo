@@ -508,7 +508,7 @@ spec:
       visibility: [external]
 
   container:
-    image: "cr.openriti.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"

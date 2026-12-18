@@ -667,7 +667,7 @@ Install the OpenSearch logs module
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --kube-context k3d-openriti-op \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -683,7 +683,7 @@ Enable Fluent Bit in the data plane cluster:
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --kube-context k3d-openriti-dp \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -703,7 +703,7 @@ If the workflow plane is installed, enable Fluent Bit there too:
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --kube-context k3d-openriti-wp \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -723,7 +723,7 @@ Enable Kubernetes events collector in the data plane cluster:
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-events-otel-collector \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
   --kube-context k3d-openriti-dp \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -768,7 +768,7 @@ If the workflow plane is installed, enable events collector there too:
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-events-otel-collector \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
   --kube-context k3d-openriti-wp \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -815,7 +815,7 @@ Install the tracing receiver in the observability plane cluster. Since the logs 
 
 ```bash
 helm upgrade --install observability-traces-opensearch \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
   --kube-context k3d-openriti-op \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -830,7 +830,7 @@ Install the tracing exporter in the data plane cluster:
 
 ```bash
 helm upgrade --install observability-tracing-opensearch \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
   --kube-context k3d-openriti-dp \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -851,7 +851,7 @@ Install the metrics receiver in the observability plane cluster:
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-metrics-prometheus \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
   --kube-context k3d-openriti-op \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -864,7 +864,7 @@ Install the metrics exporter in the data plane cluster:
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openriti.dev/openchoreo/helm-charts/observability-metrics-prometheus \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
   --kube-context k3d-openriti-dp \
   --create-namespace \
   --namespace openriti-observability-plane \
@@ -882,7 +882,7 @@ Run the following command to install OpenCost and its adapter in the observabili
 
 ```bash
 helm upgrade --install finops-opencost \
-  oci://ghcr.io/openchoreo/helm-charts/finops-opencost \
+  oci://ghcr.io/openriti-platform/helm-charts/finops-opencost \
   --kube-context k3d-openriti-op \
   --create-namespace \
   --namespace openriti-observability-plane \

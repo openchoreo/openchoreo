@@ -67,10 +67,10 @@ newline-fix: ## Add missing trailing newlines to all Git-tracked text files
 	echo "✓ Fixed $$fixed_count files"
 
 CHART_IMAGE_PREFIX := $(OPENRITI_PUBLIC_REGISTRY)
-LEGACY_CHART_IMAGE_PREFIX := ghcr.io/openchoreo
+LEGACY_CHART_IMAGE_PREFIX := ghcr.io/openriti-platform
 
 .PHONY: chart-image-registry-check
-chart-image-registry-check: ## Check that Helm chart image defaults use cr.openriti.dev instead of ghcr.io/openchoreo
+chart-image-registry-check: ## Check that Helm chart image defaults use cr.openriti.dev instead of ghcr.io/openriti-platform
 	@matches=$$(grep -rnF "$(LEGACY_CHART_IMAGE_PREFIX)/" $(PROJECT_DIR)/install/helm || true); \
 	if [ -n "$$matches" ]; then \
 		echo "Chart image defaults must use $(CHART_IMAGE_PREFIX)/<image>, not $(LEGACY_CHART_IMAGE_PREFIX)/<image>:"; \

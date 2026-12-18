@@ -8,7 +8,7 @@ import { CatalogTablePO } from '../../po/catalogTable';
 const ts = Date.now().toString(36);
 const PROJECT_NAME = `ui-catsync-${ts}`;
 const COMPONENT_NAME = `kubectl-component-${ts}`;
-const PRE_BUILT_IMAGE = 'ghcr.io/openchoreo/sample-greeter:latest';
+const PRE_BUILT_IMAGE = 'ghcr.io/openriti-platform/sample-greeter:latest';
 
 // Both the Project and its Components live in the same OpenRiti API
 // namespace (`default` here). The OpenRiti catalog provider lists

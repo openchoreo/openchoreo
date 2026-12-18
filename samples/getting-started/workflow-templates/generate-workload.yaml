@@ -20,7 +20,7 @@ spec:
           - name: source-authored-at
             default: ""
           - name: openriti-cli-image
-            default: "cr.openriti.dev/openchoreo/openriti-cli:latest-dev"
+            default: "cr.openriti.dev/openriti-platform/openriti-cli:latest-dev"
           # --- IDP / OAuth Configuration ---
           # Update these when changing your identity provider or its public URL.
           - name: oauth-token-url
@@ -51,7 +51,7 @@ spec:
             - name: tools
               mountPath: /tools
       container:
-        image: cr.openriti.dev/openchoreo/podman-runner:v1.3
+        image: cr.openriti.dev/openriti-platform/podman-runner:v1.3
         env:
           - name: IMAGE
             value: '{{inputs.parameters.image}}'

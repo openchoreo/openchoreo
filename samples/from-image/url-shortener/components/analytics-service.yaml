@@ -39,7 +39,7 @@ spec:
         envBindings:
           url: POSTGRES_DSN
   container:
-    image: cr.openriti.dev/openchoreo/samples/snip-analytics-service:latest
+    image: cr.openriti.dev/openriti-platform/samples/snip-analytics-service:latest
     env:
       - key: PORT
         value: "8081"

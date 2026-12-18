@@ -58,7 +58,7 @@ spec:
         envBindings:
           address: ANALYTICS_SERVICE_URL
   container:
-    image: cr.openriti.dev/openchoreo/samples/snip-frontend:latest
+    image: cr.openriti.dev/openriti-platform/samples/snip-frontend:latest
     env:
       - key: PORT
         value: "3000"

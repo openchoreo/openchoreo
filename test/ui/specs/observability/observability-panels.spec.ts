@@ -118,7 +118,7 @@ spec:
       type: TCP
       port: 5432
   container:
-    image: ghcr.io/openchoreo/samples/snip-postgres:latest
+    image: ghcr.io/openriti-platform/samples/snip-postgres:latest
     env:
       - key: POSTGRES_USER
         value: "postgres"
@@ -201,7 +201,7 @@ spec:
         envBindings:
           address: REDIS_ADDR
   container:
-    image: ghcr.io/openchoreo/samples/snip-api-service:latest
+    image: ghcr.io/openriti-platform/samples/snip-api-service:latest
     env:
       - key: PORT
         value: "8080"

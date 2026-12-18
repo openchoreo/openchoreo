@@ -102,7 +102,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/cluster-agent",
+              "default": "cr.openriti.dev/openriti-platform/cluster-agent",
               "description": "Cluster agent image repository",
               "title": "repository",
               "type": "string"
@@ -930,7 +930,7 @@
               "type": "string"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/remote-agent-router",
+              "default": "cr.openriti.dev/openriti-platform/remote-agent-router",
               "description": "Remote-connect SNI router image repository",
               "title": "repository",
               "type": "string"

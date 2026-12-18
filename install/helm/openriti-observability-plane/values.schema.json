@@ -36,7 +36,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/cluster-agent",
+              "default": "cr.openriti.dev/openriti-platform/cluster-agent",
               "description": "Container image repository for the cluster agent",
               "title": "repository",
               "type": "string"
@@ -560,7 +560,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/controller",
+              "default": "cr.openriti.dev/openriti-platform/controller",
               "description": "Container image repository for the controller manager",
               "title": "repository",
               "type": "string"
@@ -911,7 +911,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/finops-agent",
+              "default": "cr.openriti.dev/openriti-platform/finops-agent",
               "description": "Container image repository",
               "title": "repository",
               "type": "string"
@@ -1735,7 +1735,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/observer",
+              "default": "cr.openriti.dev/openriti-platform/observer",
               "description": "Container image repository for the Observer",
               "title": "repository",
               "type": "string"
@@ -2224,7 +2224,7 @@
               "title": "pullPolicy"
             },
             "repository": {
-              "default": "cr.openriti.dev/openchoreo/sre-agent",
+              "default": "cr.openriti.dev/openriti-platform/sre-agent",
               "description": "Container image repository",
               "title": "repository",
               "type": "string"

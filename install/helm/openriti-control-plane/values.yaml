@@ -261,9 +261,9 @@ controllerManager:
     # @schema
     # type: string
     # description: Docker image repository
-    # default: cr.openriti.dev/openchoreo/controller
+    # default: cr.openriti.dev/openriti-platform/controller
     # @schema
-    repository: cr.openriti.dev/openchoreo/controller
+    repository: cr.openriti.dev/openriti-platform/controller
     # @schema
     # type: string
     # description: Image tag. If empty, uses Chart.AppVersion
@@ -998,9 +998,9 @@ openritiApi:
     # @schema
     # type: string
     # description: Docker image repository
-    # default: cr.openriti.dev/openchoreo/openriti-api
+    # default: cr.openriti.dev/openriti-platform/openriti-api
     # @schema
-    repository: cr.openriti.dev/openchoreo/openriti-api
+    repository: cr.openriti.dev/openriti-platform/openriti-api
     # @schema
     # type: string
     # description: Image tag. If empty, uses Chart.AppVersion
@@ -2173,9 +2173,9 @@ openritiApi:
         # @schema
         # type: string
         # description: Remote-agent image repository
-        # default: cr.openriti.dev/openchoreo/remote-agent
+        # default: cr.openriti.dev/openriti-platform/remote-agent
         # @schema
-        repository: cr.openriti.dev/openchoreo/remote-agent
+        repository: cr.openriti.dev/openriti-platform/remote-agent
 
         # @schema
         # type: string
@@ -2930,9 +2930,9 @@ backstage:
     # @schema
     # type: string
     # description: Docker image repository
-    # default: cr.openriti.dev/openchoreo/openriti-ui
+    # default: cr.openriti.dev/openriti-platform/openriti-ui
     # @schema
-    repository: cr.openriti.dev/openchoreo/openriti-ui
+    repository: cr.openriti.dev/openriti-platform/openriti-ui
     # @schema
     # type: string
     # description: Image tag. If empty, uses Chart.AppVersion
@@ -4009,9 +4009,9 @@ clusterGateway:
     # @schema
     # type: string
     # description: Docker image repository
-    # default: cr.openriti.dev/openchoreo/cluster-gateway
+    # default: cr.openriti.dev/openriti-platform/cluster-gateway
     # @schema
-    repository: cr.openriti.dev/openchoreo/cluster-gateway
+    repository: cr.openriti.dev/openriti-platform/cluster-gateway
     # @schema
     # type: string
     # description: Image tag. If empty, uses Chart.AppVersion
@@ -4635,7 +4635,7 @@ eventForwarder:
   name: event-forwarder
 
   image:
-    repository: cr.openriti.dev/openchoreo/event-forwarder
+    repository: cr.openriti.dev/openriti-platform/event-forwarder
     tag: ""
     pullPolicy: IfNotPresent
 
@@ -4760,7 +4760,7 @@ portalAssistant:
   name: portal-assistant
 
   image:
-    repository: cr.openriti.dev/openchoreo/portal-assistant
+    repository: cr.openriti.dev/openriti-platform/portal-assistant
     tag: ""
     pullPolicy: IfNotPresent
 

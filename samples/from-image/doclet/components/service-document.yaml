@@ -40,4 +40,4 @@ spec:
         envBindings:
           url: DOCLET_NATS_URL
   container:
-    image: cr.openriti.dev/openchoreo/samples/doclet-document:latest
+    image: cr.openriti.dev/openriti-platform/samples/doclet-document:latest

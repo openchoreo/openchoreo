@@ -60,4 +60,4 @@ spec:
       visibility: [namespace]
   container:
     # public gRPC server exposing greeter.Greeter/SayHello on :9090
-    image: "cr.openriti.dev/openchoreo/samples/hello-world-grpc:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/hello-world-grpc:latest"

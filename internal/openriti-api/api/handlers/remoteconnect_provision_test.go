@@ -85,7 +85,7 @@ func provScheme(t *testing.T) *runtime.Scheme {
 
 func TestEnsureAgentProvisionsClusterIPWithSNI(t *testing.T) {
 	cfg := config.RemoteConnectConfig{
-		AgentImage:        "ghcr.io/openchoreo/remote-agent:test",
+		AgentImage:        "ghcr.io/openriti-platform/remote-agent:test",
 		AgentListenPort:   8443,
 		EntrypointAddress: "remoteconnect.example.com:8443",
 		SNISuffix:         "remote-connect",

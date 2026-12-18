@@ -11,7 +11,7 @@ client using the cache) are served from local disk.
 
 ```mermaid
 flowchart LR
-    A[k3d node] -->|pull ghcr.io/openchoreo/controller| B[ghcr-cache :5601]
+    A[k3d node] -->|pull ghcr.io/openriti-platform/controller| B[ghcr-cache :5601]
     B -->|HIT| C[Serve from local disk]
     B -->|MISS| D[Fetch from ghcr.io]
     D --> E[Cache locally]

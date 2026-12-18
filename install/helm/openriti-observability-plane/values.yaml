@@ -128,9 +128,9 @@ controllerManager:
     # @schema
     # type: string
     # description: Container image repository for the controller manager
-    # default: cr.openriti.dev/openchoreo/controller
+    # default: cr.openriti.dev/openriti-platform/controller
     # @schema
-    repository: cr.openriti.dev/openchoreo/controller
+    repository: cr.openriti.dev/openriti-platform/controller
 
     # @schema
     # type: string
@@ -791,9 +791,9 @@ observer:
     # @schema
     # type: string
     # description: Container image repository for the Observer
-    # default: cr.openriti.dev/openchoreo/observer
+    # default: cr.openriti.dev/openriti-platform/observer
     # @schema
-    repository: cr.openriti.dev/openchoreo/observer
+    repository: cr.openriti.dev/openriti-platform/observer
     # @schema
     # type: string
     # description: Container image tag (defaults to Chart.AppVersion if empty)
@@ -973,9 +973,9 @@ clusterAgent:
     # @schema
     # type: string
     # description: Container image repository for the cluster agent
-    # default: cr.openriti.dev/openchoreo/cluster-agent
+    # default: cr.openriti.dev/openriti-platform/cluster-agent
     # @schema
-    repository: cr.openriti.dev/openchoreo/cluster-agent
+    repository: cr.openriti.dev/openriti-platform/cluster-agent
     # @schema
     # type: string
     # description: Container image tag (defaults to Chart.AppVersion if empty)
@@ -1669,9 +1669,9 @@ rca:
     # @schema
     # type: string
     # description: Container image repository
-    # default: cr.openriti.dev/openchoreo/sre-agent
+    # default: cr.openriti.dev/openriti-platform/sre-agent
     # @schema
-    repository: cr.openriti.dev/openchoreo/sre-agent
+    repository: cr.openriti.dev/openriti-platform/sre-agent
     # @schema
     # type: string
     # description: Container image tag (defaults to Chart.AppVersion if empty)
@@ -2005,9 +2005,9 @@ finOpsAgent:
     # @schema
     # type: string
     # description: Container image repository
-    # default: cr.openriti.dev/openchoreo/finops-agent
+    # default: cr.openriti.dev/openriti-platform/finops-agent
     # @schema
-    repository: cr.openriti.dev/openchoreo/finops-agent
+    repository: cr.openriti.dev/openriti-platform/finops-agent
     # @schema
     # type: string
     # description: Container image tag (defaults to Chart.AppVersion if empty)

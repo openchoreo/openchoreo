@@ -42,4 +42,4 @@ spec:
         envBindings:
           address: COLLAB_SERVICE_URL
   container:
-    image: cr.openriti.dev/openchoreo/samples/doclet-frontend:latest
+    image: cr.openriti.dev/openriti-platform/samples/doclet-frontend:latest

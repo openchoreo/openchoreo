@@ -71,7 +71,7 @@ Defines a component that:
 
 Represents the build output with:
 
-- Container image: `cr.openriti.dev/openchoreo/samples/greeter-service:latest`
+- Container image: `cr.openriti.dev/openriti-platform/samples/greeter-service:latest`
 - Configured to run on port 9090
 
 ### ReleaseBinding

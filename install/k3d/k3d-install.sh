@@ -24,8 +24,8 @@ EVENTS_OTEL_COLLECTOR_VERSION="0.0.0-latest-dev"
 
 # -- config --
 CLUSTER_NAME="${CLUSTER_NAME:-openriti}"
-HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
-MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 CONTROL_PLANE_NS="openriti-control-plane"
 DATA_PLANE_NS="openriti-data-plane"
 WORKFLOW_PLANE_NS="openriti-workflow-plane"
@@ -60,9 +60,9 @@ Options:
 
 Environment:
   OPENRITI_HELM_REPO          OpenRiti chart repository or local chart directory
-                                (default: oci://cr.openriti.dev/openchoreo/helm-charts)
+                                (default: oci://cr.openriti.dev/openriti-platform/helm-charts)
   OPENRITI_MODULES_HELM_REPO  Observability module chart repository
-                                (default: oci://cr.openriti.dev/openchoreo/helm-charts)
+                                (default: oci://cr.openriti.dev/openriti-platform/helm-charts)
 EOF
 }
 
