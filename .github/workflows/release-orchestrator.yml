@@ -353,6 +353,7 @@ jobs:
           EVENTS_OTEL_COLLECTOR_VERSION: ${{ github.event.inputs.events_otel_collector_version }}
           LOGS_OPENOBSERVE_VERSION: ${{ github.event.inputs.logs_openobserve_version }}
           FINOPS_OPENCOST_VERSION: ${{ github.event.inputs.finops_opencost_version }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.release-version }}
         run: |
           BRANCH="${{ needs.validate.outputs.release-branch }}"
 
@@ -384,6 +385,15 @@ jobs:
           git add -u
           if ! git diff --cached --quiet; then
             git commit -s -m "chore: pin observability module versions for ${BRANCH}"
+          fi
+
+          # Pin the images samples and the k3d install reference by tag (latest-dev on main)
+          # to this release, so a release install does not run development images.
+          hack/pin-release-images.sh --version "${RELEASE_VERSION}"
+          hack/pin-release-images.sh --check
+          git add -u
+          if ! git diff --cached --quiet; then
+            git commit -s -m "chore: pin release images to v${RELEASE_VERSION} for ${BRANCH}"
           fi
 
           git push origin "${BRANCH}"
