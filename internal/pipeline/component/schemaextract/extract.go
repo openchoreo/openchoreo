@@ -17,6 +17,8 @@ import (
 	"sort"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/openchoreo/openchoreo/api/v1alpha1"
 )
 
@@ -47,8 +49,8 @@ type SchemaType string
 const (
 	SchemaTypeOpenAPI  SchemaType = "openapi"
 	SchemaTypeProto    SchemaType = "proto"
-	SchemaTypeGraphQL  SchemaType = "graphql"  // reserved; no extractor registered yet
-	SchemaTypeAsyncAPI SchemaType = "asyncapi" // reserved; no extractor registered yet
+	SchemaTypeGraphQL  SchemaType = "graphql" // reserved; no extractor registered yet
+	SchemaTypeAsyncAPI SchemaType = "asyncapi"
 )
 
 // inferenceByEndpointType maps an endpoint protocol to its default schema format.
@@ -60,8 +62,43 @@ var inferenceByEndpointType = map[v1alpha1.EndpointProtocol]SchemaType{
 
 // registry maps a canonical schema type to its extractor.
 var registry = map[SchemaType]Extractor{
-	SchemaTypeOpenAPI: openAPIExtractor{},
-	SchemaTypeProto:   protoExtractor{},
+	SchemaTypeOpenAPI:  openAPIExtractor{},
+	SchemaTypeProto:    protoExtractor{},
+	SchemaTypeAsyncAPI: asyncAPIExtractor{},
+}
+
+// asyncAPIExtractor turns an AsyncAPI document's channels into one resource per
+// publish/subscribe operation, so AsyncAPI endpoints expose their channel paths
+// alongside HTTP and gRPC routes.
+type asyncAPIExtractor struct{}
+
+// Extract walks the AsyncAPI channels map and emits a resource for every
+// publish/subscribe operation it declares. Channels without either operation
+// are skipped; a document without a channels mapping yields an empty result.
+func (asyncAPIExtractor) Extract(content string) ([]EndpointResource, error) {
+	var doc struct {
+		Channels map[string]struct {
+			Publish   *yaml.Node `yaml:"publish"`
+			Subscribe *yaml.Node `yaml:"subscribe"`
+		} `yaml:"channels"`
+	}
+	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
+		return nil, fmt.Errorf("parse asyncapi document: %w", err)
+	}
+	if len(doc.Channels) == 0 {
+		return empty(), nil
+	}
+
+	res := make([]EndpointResource, 0, len(doc.Channels))
+	for channel, ops := range doc.Channels {
+		if ops.Publish != nil {
+			res = append(res, EndpointResource{Kind: "AsyncAPI", Method: "publish", Path: channel})
+		}
+		if ops.Subscribe != nil {
+			res = append(res, EndpointResource{Kind: "AsyncAPI", Method: "subscribe", Path: channel})
+		}
+	}
+	return res, nil
 }
 
 // Extract returns the routes extracted from an endpoint's schema. It never fails
@@ -89,7 +126,7 @@ func Extract(epType v1alpha1.EndpointProtocol, schema *v1alpha1.Schema) ([]Endpo
 
 	ex, ok := registry[st]
 	if !ok {
-		// e.g. an explicitly declared graphql/asyncapi schema (deferred): surface a
+		// e.g. an explicitly declared graphql schema (deferred): surface a
 		// warning but degrade to catch-all.
 		return empty(), fmt.Errorf("no extractor registered for schema type %q", st)
 	}
