@@ -364,6 +364,19 @@ Builds continue to work normally after Zot is removed. The `optional: true` Conf
 
 ### 5.3 Restore Original Workflow Templates and CI Workflows
 
+Before changing these resources, pause build submissions from all sources,
+including webhooks, automation, the console, and CLI users. Wait for queued and
+running WorkflowRuns that use these builders to finish. Keep submissions paused
+through the manifest applies, OAuth routing updates, and verification below:
+the original builder manifests temporarily restore the standard HTTPS token URL
+and empty Host header, which do not provide the local k3d ThunderID route.
+
+The cleanup and apply commands below assume single-cluster k3d. For multi-cluster
+k3d, add `--context k3d-openriti-wp` to the `clusterworkflowtemplate` annotation
+cleanup and the four `workflow-templates/` applies. Add
+`--context k3d-openriti-cp` to the `clusterworkflow` annotation cleanup, the four
+`ci-workflows/` applies, and all OAuth routing and verification commands.
+
 If the live objects were previously patched from `kubectl get -o yaml`, their `kubectl.kubernetes.io/last-applied-configuration` annotations might contain server-owned metadata such as `resourceVersion`. Remove those annotations before restoring with client-side apply:
 
 ```bash
@@ -382,11 +395,7 @@ kubectl annotate clusterworkflow \
   kubectl.kubernetes.io/last-applied-configuration-
 ```
 
-Then apply the original manifests. These commands assume single-cluster k3d.
-For multi-cluster k3d, apply the four `workflow-templates/` manifests with
-`kubectl --context k3d-openriti-wp`, and the four `ci-workflows/` manifests
-with `kubectl --context k3d-openriti-cp`. The OAuth routing loop below also
-targets the control plane.
+Then apply the original manifests, using the cluster contexts described above.
 
 ```bash
 kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/containerfile-build.yaml
@@ -442,6 +451,28 @@ for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-bui
 done
 )
 ```
+
+Before resuming submissions, inspect each of the four live ClusterWorkflows:
+
+```bash
+kubectl get clusterworkflow dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder \
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{range .spec.runTemplate.spec.arguments.parameters[?(@.name=="oauth-token-url")]}{.name}{"="}{.value}{"\n"}{end}{range .spec.runTemplate.spec.arguments.parameters[?(@.name=="oauth-host-header")]}{.name}{"="}{.value}{"\n"}{end}{end}'
+```
+
+For local k3d, every builder must show `oauth-token-url=http://host.k3d.internal:8080/oauth2/token`
+and `oauth-host-header=thunder.openriti.localhost`. For other installations,
+verify both values against the platform's intended IdP configuration. If the
+optional linter builder is installed, configure and verify its routing separately
+as described in [the linter guide](../../../samples/workflows/custom-steps/linter/README.md).
+Resume submissions only after all affected builders have the intended routing
+and the workflow plane can reach and trust the token endpoint. If any restore
+step fails or is interrupted, keep submissions paused and complete the restore
+and verification before reopening them.
+
+If a build was submitted during the restore, inspect its rendered OAuth arguments
+and result. Updating the ClusterWorkflow does not repair an already rendered run;
+submit a fresh run after routing is corrected if necessary, and check for images
+the earlier run may have pushed before failing to update its Workload.
 
 ## How It Works
 
