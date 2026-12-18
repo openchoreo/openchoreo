@@ -15,6 +15,11 @@ const (
 	ErrorCodeV1LogsReleaseLineNotSupported = "OBS-V1-L-06"
 	// Not internal errors: the logs adapter cannot query the logs of a Resource.
 	ErrorCodeV1LogsResourceScopeNotSupported = "OBS-V1-L-07"
+	// Not internal errors: the logs adapter cannot filter by regexPhrase.
+	ErrorCodeV1LogsRegexPhraseNotSupported = "OBS-V1-L-08"
+	// Not internal errors: regexPhrase is invalid, unportable, or rejected by the logs backend.
+	// Logs adapters return it in their 400 for a pattern their backend can't run.
+	ErrorCodeV1LogsInvalidRegexPhrase = "OBS-V1-L-09"
 
 	// Events API (v1) internal server error codes.
 	ErrorCodeV1EventsInternalGeneric = "OBS-V1-E-01"

@@ -42,6 +42,7 @@ import (
 type apiResponse struct {
 	status int
 	body   any
+	header http.Header
 }
 
 // jsonResponse builds a success response carrying the service's own value.
@@ -56,6 +57,11 @@ func errorResponse(status int, title gen.ErrorResponseTitle, errorCode, message 
 }
 
 func (resp apiResponse) write(w http.ResponseWriter) error {
+	for name, values := range resp.header {
+		for _, value := range values {
+			w.Header().Add(name, value)
+		}
+	}
 	return httputil.WriteJSON(w, resp.status, resp.body)
 }
 

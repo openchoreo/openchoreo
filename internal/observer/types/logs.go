@@ -71,6 +71,7 @@ type LogsQueryRequest struct {
 
 	// Optional filters
 	SearchPhrase string   `json:"searchPhrase,omitempty"`
+	RegexPhrase  string   `json:"regexPhrase,omitempty"`
 	LogLevels    []string `json:"logLevels,omitempty"`
 
 	// Pagination and sorting
@@ -209,4 +210,7 @@ type LogsQueryResponse struct {
 	Logs   []LogEntry `json:"logs"`
 	Total  int        `json:"total"`
 	TookMs int        `json:"tookMs"`
+	// RegexPhraseApplied is true when the logs adapter confirmed regexPhrase support.
+	// The handler returns it as a response header.
+	RegexPhraseApplied bool `json:"-"`
 }

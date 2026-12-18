@@ -28,6 +28,16 @@ func ReleaseLineApplied(header http.Header) bool {
 	return header.Get(ReleaseLineAppliedHeader) == "true"
 }
 
+// RegexPhraseAppliedHeader is the response header with which an adapter confirms that it applied
+// regexPhrase. Adapters without regexPhrase support omit it, and their result isn't filtered by
+// the pattern.
+const RegexPhraseAppliedHeader = "OpenChoreo-Regex-Phrase-Applied"
+
+// RegexPhraseApplied reports whether an adapter response confirms it filtered by regexPhrase.
+func RegexPhraseApplied(header http.Header) bool {
+	return header.Get(RegexPhraseAppliedHeader) == "true"
+}
+
 // ComponentApplicationLogsParams holds parameters for component application log queries
 type ComponentApplicationLogsParams struct {
 	ComponentID   string    `json:"componentId"`
@@ -37,6 +47,7 @@ type ComponentApplicationLogsParams struct {
 	StartTime     time.Time `json:"startTime"`
 	EndTime       time.Time `json:"endTime"`
 	SearchPhrase  string    `json:"searchPhrase"`
+	RegexPhrase   string    `json:"regexPhrase,omitempty"`
 	LogLevels     []string  `json:"logLevels"`
 	Versions      []string  `json:"versions"`
 	VersionIDs    []string  `json:"versionIds"`
@@ -57,6 +68,7 @@ type ResourceLogsParams struct {
 	StartTime     time.Time `json:"startTime"`
 	EndTime       time.Time `json:"endTime"`
 	SearchPhrase  string    `json:"searchPhrase"`
+	RegexPhrase   string    `json:"regexPhrase,omitempty"`
 	LogLevels     []string  `json:"logLevels"`
 	Limit         int       `json:"limit"`
 	SortOrder     string    `json:"sortOrder"`
@@ -70,6 +82,7 @@ type WorkflowLogsParams struct {
 	StartTime       time.Time `json:"startTime"`
 	EndTime         time.Time `json:"endTime"`
 	SearchPhrase    string    `json:"searchPhrase"`
+	RegexPhrase     string    `json:"regexPhrase,omitempty"`
 	LogLevels       []string  `json:"logLevels"`
 	Limit           int       `json:"limit"`
 	SortOrder       string    `json:"sortOrder"`
@@ -123,6 +136,8 @@ type ComponentApplicationLogsResult struct {
 	Took       int        `json:"took"`
 	// ReleaseLineApplied is true when the adapter applied the release line part of the scope.
 	ReleaseLineApplied bool `json:"releaseLineApplied,omitempty"`
+	// RegexPhraseApplied is true when the adapter applied regexPhrase.
+	RegexPhraseApplied bool `json:"regexPhraseApplied,omitempty"`
 }
 
 // ResourceLogsResult represents the result of a Resource log query
@@ -130,6 +145,8 @@ type ResourceLogsResult struct {
 	Logs       []LogEntry `json:"logs"`
 	TotalCount int        `json:"totalCount"`
 	Took       int        `json:"took"`
+	// RegexPhraseApplied is true when the adapter applied regexPhrase.
+	RegexPhraseApplied bool `json:"regexPhraseApplied,omitempty"`
 }
 
 // WorkflowLogsResult represents the result of a workflow log query
@@ -137,6 +154,8 @@ type WorkflowLogsResult struct {
 	Logs       []WorkflowLogEntry `json:"logs"`
 	TotalCount int                `json:"totalCount"`
 	Took       int                `json:"took"`
+	// RegexPhraseApplied is true when the adapter applied regexPhrase.
+	RegexPhraseApplied bool `json:"regexPhraseApplied,omitempty"`
 }
 
 // PlatformLogsParams holds parameters for platform log queries.
