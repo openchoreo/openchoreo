@@ -4,6 +4,7 @@
 package resourcereleasebinding
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -29,6 +30,13 @@ const (
 	costLimitSentinel  = "cel expression cost limit exceeded"
 	costBudgetSentinel = "template render cost budget exceeded"
 )
+
+// interruptibleExpr runs a comprehension long enough for the engine's periodic interrupt
+// check to see an expired deadline, and cheap enough to stay under the cost limit. A
+// render with no comprehension can finish before a 1ns deadline expires, because where
+// back-to-back clock reads return the same value (Windows), context.WithTimeout arms a
+// timer instead of returning an already-expired context.
+const interruptibleExpr = "n${size(lists.range(5000).map(i, i + 1))}"
 
 // A CEL cost breach must be visible on the object rather than only in the logs: these
 // specs pin that a breach surfaces on the right condition axis — Synced for manifests,
@@ -203,7 +211,9 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		env := makeEnv("deadline-manifests")
 		createRelease(newRelease("deadline-manifests-release", openchoreov1alpha1.ResourceTypeSpec{
 			Resources: []openchoreov1alpha1.ResourceTypeManifest{
-				{ID: "claim", Template: cheapTemplate("deadline-claim")},
+				{ID: "claim", Template: &runtime.RawExtension{Raw: []byte(
+					`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"deadline-claim"},` +
+						`"data":{"probe":"` + interruptibleExpr + `"}}`)}},
 			},
 		}))
 		binding := makeBinding("deadline-manifests-binding", "deadline-manifests-release", env.Name)
@@ -214,6 +224,7 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
+		Expect(cond.Message).To(ContainSubstring(context.DeadlineExceeded.Error()))
 	})
 
 	It("reports a breach in output resolution on the OutputsResolved condition", func() {
