@@ -82,6 +82,7 @@ func Middleware(config Config) func(http.Handler) http.Handler {
 			refreshInterval: config.JWKSRefreshInterval,
 			httpClient:      config.HTTPClient,
 			logger:          config.Logger,
+			refreshCooldown: jwksRefreshCooldown,
 		}
 
 		// Start background refresh goroutine
@@ -121,12 +122,7 @@ func Middleware(config Config) func(http.Handler) http.Handler {
 						return nil, errors.New("token missing 'kid' header")
 					}
 
-					// Refresh cache if needed
-					if err := cache.refresh(); err != nil {
-						config.Logger.Warn("Failed to refresh JWKS cache", "error", err)
-					}
-
-					return cache.getKey(kid, alg)
+					return cache.lookupKey(kid, alg)
 				}
 
 				// Fall back to static signing key

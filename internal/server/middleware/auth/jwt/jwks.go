@@ -39,15 +39,27 @@ type cachedJWK struct {
 	PublicKey *rsa.PublicKey
 }
 
+// jwksRefreshCooldown is the shortest gap between two JWKS fetches.
+// Without it, a down provider or tokens with unknown kids would trigger a fetch on every request.
+const jwksRefreshCooldown = 10 * time.Second
+
+// errKeyNotFound means the token's kid is not in the cached JWKS.
+var errKeyNotFound = errors.New("not found in JWKS")
+
 // jwksCache holds the cached JWKS and related metadata
 type jwksCache struct {
-	mu              sync.RWMutex
+	mu              sync.RWMutex // guards keys
 	keys            map[string]*cachedJWK
-	lastRefresh     time.Time
 	jwksURL         string
 	refreshInterval time.Duration
 	httpClient      *http.Client
 	logger          *slog.Logger
+
+	// refreshMu lets only one fetch run at a time. It is separate from mu
+	// so requests can still read keys while a slow fetch is in progress.
+	refreshMu       sync.Mutex
+	lastAttempt     time.Time // when we last tried to fetch, even if it failed
+	refreshCooldown time.Duration
 }
 
 // getKey retrieves a public key from the cache by key ID and validates the algorithm
@@ -57,7 +69,7 @@ func (c *jwksCache) getKey(kid string, tokenAlg string) (*rsa.PublicKey, error) 
 
 	cached, exists := c.keys[kid]
 	if !exists {
-		return nil, fmt.Errorf("key with kid '%s' not found in JWKS", kid)
+		return nil, fmt.Errorf("key with kid '%s' %w", kid, errKeyNotFound)
 	}
 
 	// Validate algorithm if the JWK contains an alg parameter
@@ -68,15 +80,30 @@ func (c *jwksCache) getKey(kid string, tokenAlg string) (*rsa.PublicKey, error) 
 	return cached.PublicKey, nil
 }
 
-// refresh fetches the JWKS from the URL and updates the cache
-func (c *jwksCache) refresh() error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// lookupKey returns the public key for kid. If the kid is unknown, the provider
+// may have just rotated in a new signing key, so it fetches the JWKS again and retries once.
+func (c *jwksCache) lookupKey(kid string, tokenAlg string) (*rsa.PublicKey, error) {
+	key, err := c.getKey(kid, tokenAlg)
+	if !errors.Is(err, errKeyNotFound) {
+		return key, err
+	}
 
-	// Check if we need to refresh
-	if time.Since(c.lastRefresh) < c.refreshInterval {
+	if err := c.refresh(); err != nil {
+		c.logger.Warn("Failed to refresh JWKS cache", "error", err)
+	}
+	return c.getKey(kid, tokenAlg)
+}
+
+// refresh fetches the JWKS from the URL and updates the cache.
+// It does nothing if a fetch was tried within the cooldown, whether that fetch worked or not.
+func (c *jwksCache) refresh() error {
+	c.refreshMu.Lock()
+	defer c.refreshMu.Unlock()
+
+	if time.Since(c.lastAttempt) < c.refreshCooldown {
 		return nil
 	}
+	c.lastAttempt = time.Now()
 
 	c.logger.Debug("Refreshing JWKS", "url", c.jwksURL)
 
@@ -119,8 +146,9 @@ func (c *jwksCache) refresh() error {
 		return errors.New("no valid RSA keys found in JWKS")
 	}
 
+	c.mu.Lock()
 	c.keys = newKeys
-	c.lastRefresh = time.Now()
+	c.mu.Unlock()
 	c.logger.Info("JWKS refreshed successfully", "key_count", len(newKeys))
 
 	return nil
