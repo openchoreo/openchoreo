@@ -13,6 +13,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -2020,6 +2021,95 @@ func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	}
 	if got := live[0].GroupVersionKind(); got != configMapGVK {
 		t.Errorf("live GVK = %v, want %v", got, configMapGVK)
+	}
+}
+
+// TestListLiveResourcesByGVKsForbidden pins which kinds may be skipped when the plane agent
+// cannot list them: a kind the release never applied successfully (not in status.resources and
+// not well-known) is skipped, so a kind the agent cannot apply either does not block cleanup;
+// a Forbidden for a kind in status.resources or a well-known kind still fails the list, since
+// the gateway also answers 403 when the agent itself is not authorized.
+func TestListLiveResourcesByGVKsForbidden(t *testing.T) {
+	ctx := context.Background()
+	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
+	resourceQuotaGVK := schema.GroupVersionKind{Version: "v1", Kind: "ResourceQuota"}
+	obsAlertRuleGVK := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"}
+
+	forbidden := func() error {
+		return apierrors.NewForbidden(schema.GroupResource{Resource: "resourcequotas"}, "",
+			fmt.Errorf("resourcequotas is forbidden: User cannot list resource"))
+	}
+
+	tests := []struct {
+		name        string
+		targetPlane string
+		gvk         schema.GroupVersionKind
+		inStatus    bool
+		listErr     error
+		wantErr     bool
+	}{
+		{name: "kind never applied successfully is skipped", gvk: resourceQuotaGVK, listErr: forbidden()},
+		{name: "kind in status.resources still fails", gvk: resourceQuotaGVK, inStatus: true, listErr: forbidden(), wantErr: true},
+		{name: "well-known kind still fails", gvk: configMapGVK, listErr: forbidden(), wantErr: true},
+		{name: "observability-plane well-known kind still fails", targetPlane: targetPlaneObservabilityPlane, gvk: obsAlertRuleGVK, listErr: forbidden(), wantErr: true},
+		{name: "non-Forbidden error for a never-applied kind still fails", gvk: resourceQuotaGVK, listErr: apierrors.NewInternalError(fmt.Errorf("boom")), wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			release := &openchoreov1alpha1.RenderedRelease{
+				ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-forbidden", Name: "rr"},
+				Spec:       openchoreov1alpha1.RenderedReleaseSpec{TargetPlane: tc.targetPlane},
+			}
+			// A pass records the kinds it renders in status.appliedKinds before applying, so a
+			// kind whose apply the agent forbade sits there without ever reaching
+			// status.resources.
+			release.Status.AppliedKinds = []openchoreov1alpha1.AppliedKind{
+				{Group: tc.gvk.Group, Version: tc.gvk.Version, Kind: tc.gvk.Kind},
+			}
+			if tc.inStatus {
+				release.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{
+					{ID: "quota", Group: tc.gvk.Group, Version: tc.gvk.Version, Kind: tc.gvk.Kind, Name: "quota"},
+				}
+			}
+
+			cm := &unstructured.Unstructured{}
+			cm.SetGroupVersionKind(configMapGVK)
+			cm.SetNamespace("dp-ns")
+			cm.SetName("app-config")
+			cm.SetLabels(map[string]string{
+				labels.LabelKeyManagedBy:          ControllerName,
+				labels.LabelKeyRenderedReleaseUID: string(release.UID),
+			})
+
+			planeClient := fake.NewClientBuilder().WithObjects(cm).WithInterceptorFuncs(interceptor.Funcs{
+				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+					if ul, ok := list.(*unstructured.UnstructuredList); ok &&
+						ul.GroupVersionKind().Kind == tc.gvk.Kind+"List" {
+						return tc.listErr
+					}
+					return c.List(ctx, list, opts...)
+				},
+			}).Build()
+
+			gvks := []schema.GroupVersionKind{tc.gvk}
+			if tc.gvk != configMapGVK {
+				gvks = append(gvks, configMapGVK)
+			}
+			live, err := (&Reconciler{}).listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error for %v, got live=%v", tc.gvk, live)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("listLiveResourcesByGVKs: %v", err)
+			}
+			if len(live) != 1 || live[0].GroupVersionKind() != configMapGVK {
+				t.Errorf("live = %v, want only the ConfigMap listed past the skipped kind", live)
+			}
+		})
 	}
 }
 

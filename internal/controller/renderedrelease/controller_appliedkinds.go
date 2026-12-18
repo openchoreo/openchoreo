@@ -111,3 +111,24 @@ func cleanupGVKs(release *openchoreov1alpha1.RenderedRelease, desired []*unstruc
 	}
 	return gvks.UnsortedList()
 }
+
+// requiredListGVKs returns the kinds whose listing must succeed for cleanup to be trusted: the
+// well-known kinds of the release's plane, which its agent can list, and the kinds in
+// status.resources, which were applied successfully. A Forbidden listing any other kind - one
+// known only from spec.resources or status.appliedKinds, which a pass records before it applies
+// anything - is skipped by listLiveResourcesByGVKs: such a kind may never have been applied,
+// because the agent cannot apply it either, and searching it must neither block the finalizer
+// nor fail every pass until the kind is forgotten. A Forbidden for a required kind still fails
+// the pass, since the gateway also answers 403 when the agent itself is not authorized, in
+// which case no cleanup can be trusted.
+func requiredListGVKs(release *openchoreov1alpha1.RenderedRelease) sets.Set[schema.GroupVersionKind] {
+	wellKnownGVKs := wellKnownDataPlaneGVKs
+	if release.Spec.TargetPlane == targetPlaneObservabilityPlane {
+		wellKnownGVKs = wellKnownObservabilityPlaneGVKs
+	}
+	required := sets.New(wellKnownGVKs...)
+	for _, rs := range release.Status.Resources {
+		required.Insert(schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind})
+	}
+	return required
+}

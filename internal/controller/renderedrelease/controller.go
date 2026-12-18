@@ -727,6 +727,7 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 // listLiveResourcesByGVKs queries specific resource types with label selector
 func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
 	var allLiveResources []*unstructured.Unstructured
+	required := requiredListGVKs(release)
 
 	// Query each GVK with our label selector
 	for _, gvk := range gvks {
@@ -763,6 +764,11 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 			// 404 on this path, so there are no objects of this kind, such as after the release
 			// deleted the CRD that served it.
 			if apierrors.IsNotFound(err) {
+				continue
+			}
+			if apierrors.IsForbidden(err) && !required.Has(gvk) {
+				log.FromContext(ctx).Info("Skipping kind the plane agent cannot list, which this release never applied",
+					"release", release.Name, "gvk", gvk.String(), "reason", err.Error())
 				continue
 			}
 			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
