@@ -1272,6 +1272,12 @@ openchoreoApi:
         # @schema
         bootstrap:
           # @schema
+          # type: boolean
+          # description: Enable authorization bootstrap hooks during installation and upgrades. Turning off bootstrap does not turn off authorization. The administrator must manually create the required system roles and bindings, including backstage-catalog-reader, workload-publisher, observer-resource-reader, and RCA and FinOps agent roles. The dashboard portal, workload publishing and agents cannot function correctly until the required roles and bindings are applied. The bootstrap roles and mapping settings are ignored when bootstrap is disabled.
+          # default: true
+          # @schema
+          enabled: true
+          # @schema
           # type: string
           # description: Container image for the authz bootstrap job. Only needs to run `kubectl apply`, so any kubectl image works; override for airgapped/mirrored registries.
           # default: registry.k8s.io/kubectl:v1.37.3
