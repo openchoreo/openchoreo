@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,13 +12,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-func notificationChannel(ns, name, environment string, marked, deleting bool) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
-	ch := &openchoreov1alpha1.ObservabilityAlertsNotificationChannel{
+func notificationChannel(ns, name, environment string, marked, deleting bool) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
+	ch := &openritiv1alpha1.ObservabilityAlertsNotificationChannel{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec: openchoreov1alpha1.ObservabilityAlertsNotificationChannelSpec{
+		Spec: openritiv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 			Environment:  environment,
 			IsEnvDefault: marked,
 		},
@@ -34,7 +34,7 @@ func notificationChannel(ns, name, environment string, marked, deleting bool) *o
 // the environment's default re-render the bindings.
 func TestNotificationChannelDefaultChangedPredicate(t *testing.T) {
 	p := notificationChannelDefaultChangedPredicate()
-	ch := func(marked, deleting bool) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
+	ch := func(marked, deleting bool) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
 		return notificationChannel("org", "ch", "dev", marked, deleting)
 	}
 
@@ -46,7 +46,7 @@ func TestNotificationChannelDefaultChangedPredicate(t *testing.T) {
 
 	cases := []struct {
 		name     string
-		old, new *openchoreov1alpha1.ObservabilityAlertsNotificationChannel
+		old, new *openritiv1alpha1.ObservabilityAlertsNotificationChannel
 		want     bool
 	}{
 		{"marked", ch(false, false), ch(true, false), true},

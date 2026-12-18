@@ -19,33 +19,33 @@ spec:
             default: ""
           - name: source-authored-at
             default: ""
-          - name: openchoreo-cli-image
-            default: "cr.openchoreo.dev/openchoreo/openchoreo-cli:latest-dev"
+          - name: openriti-cli-image
+            default: "cr.openriti.dev/openriti-platform/openriti-cli:latest-dev"
           # --- IDP / OAuth Configuration ---
           # Update these when changing your identity provider or its public URL.
           - name: oauth-token-url
             default: "http://host.k3d.internal:8080/oauth2/token"
           - name: oauth-host-header
-            default: "thunder.openchoreo.localhost"
+            default: "thunder.openriti.localhost"
           - name: oauth-client-id
-            default: "openchoreo-workload-publisher-client"
+            default: "openriti-workload-publisher-client"
           # TODO: Mount the client secret from a Kubernetes secret instead of using a default value.
           - name: oauth-client-secret
-            default: "openchoreo-workload-publisher-secret"
+            default: "openriti-workload-publisher-secret"
           - name: oauth-scope
             default: ""
-          # --- OpenChoreo API Server Configuration ---
+          # --- OpenRiti API Server Configuration ---
           # Update these when the API server URL or host changes.
           - name: api-server-url
             default: "http://host.k3d.internal:8080"
           - name: api-server-host-header
-            default: "api.openchoreo.localhost"
+            default: "api.openriti.localhost"
       volumes:
         - name: tools
           emptyDir: {}
       initContainers:
         - name: copy-occ
-          image: "{{inputs.parameters.openchoreo-cli-image}}"
+          image: "{{inputs.parameters.openriti-cli-image}}"
           command: [sh, -c, "mkdir -p /tools/bin && cp /usr/local/bin/occ /tools/bin/occ"]
           securityContext:
             runAsUser: 1000
@@ -55,7 +55,7 @@ spec:
             - name: tools
               mountPath: /tools
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
+        image: cr.openriti.dev/openriti-platform/podman-runner:v1.3
         env:
           - name: IMAGE
             value: '{{inputs.parameters.image}}'
@@ -101,10 +101,10 @@ spec:
             set -e
 
             export PATH="/tools/bin:${PATH}"
-            export HOME="/tmp/openchoreo"
+            export HOME="/tmp/openriti"
             mkdir -p "${HOME}"
 
-            WORK_DIR="/tmp/openchoreo-workload"
+            WORK_DIR="/tmp/openriti-workload"
             mkdir -p "${WORK_DIR}"
             DESCRIPTOR_PATH="/mnt/vol/source${APP_PATH:+/${APP_PATH#/}}"
             OUTPUT_PATH="${WORK_DIR}/workload-cr.yaml"
@@ -312,12 +312,12 @@ spec:
 
             if [ "${WORKLOAD_FROM_SOURCE}" = "true" ]; then
               jq --rawfile wl "${WORKLOAD_JSON}" \
-                '.metadata.annotations["openchoreo.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openchoreo.dev/workload-from-source"] = "true"' \
+                '.metadata.annotations["openriti.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openriti.dev/workload-from-source"] = "true"' \
                 "${WORK_DIR}/workflowrun-get.json" \
                 > "${WORK_DIR}/workflowrun-updated.json"
             else
               jq --rawfile wl "${WORKLOAD_JSON}" \
-                '.metadata.annotations["openchoreo.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openchoreo.dev/workload-from-source"] = "false"' \
+                '.metadata.annotations["openriti.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openriti.dev/workload-from-source"] = "false"' \
                 "${WORK_DIR}/workflowrun-get.json" \
                 > "${WORK_DIR}/workflowrun-updated.json"
             fi

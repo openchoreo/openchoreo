@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustercomponenttype
@@ -15,9 +15,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/validation/component"
-	"github.com/openchoreo/openchoreo/internal/validation/schemautil"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/validation/component"
+	"github.com/openriti-platform/openriti/internal/validation/schemautil"
 )
 
 // nolint:unused
@@ -26,12 +26,12 @@ var clustercomponenttypelog = logf.Log.WithName("clustercomponenttype-resource")
 
 // SetupClusterComponentTypeWebhookWithManager registers the webhook for ClusterComponentType in the manager.
 func SetupClusterComponentTypeWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ClusterComponentType{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ClusterComponentType{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-clustercomponenttype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=clustercomponenttypes,verbs=create;update,versions=v1alpha1,name=vclustercomponenttype-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-clustercomponenttype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=clustercomponenttypes,verbs=create;update,versions=v1alpha1,name=vclustercomponenttype-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates ClusterComponentType resources
 // +kubebuilder:object:generate=false
@@ -41,7 +41,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type ClusterComponentType.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	clustercomponenttype, ok := obj.(*openchoreodevv1alpha1.ClusterComponentType)
+	clustercomponenttype, ok := obj.(*openritidevv1alpha1.ClusterComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterComponentType object but got %T", obj)
 	}
@@ -58,12 +58,12 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 
 // ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type ClusterComponentType.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	_, ok := oldObj.(*openchoreodevv1alpha1.ClusterComponentType)
+	_, ok := oldObj.(*openritidevv1alpha1.ClusterComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterComponentType object for the oldObj but got %T", oldObj)
 	}
 
-	newClusterComponentType, ok := newObj.(*openchoreodevv1alpha1.ClusterComponentType)
+	newClusterComponentType, ok := newObj.(*openritidevv1alpha1.ClusterComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterComponentType object for the newObj but got %T", newObj)
 	}
@@ -82,7 +82,7 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 
 // ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type ClusterComponentType.
 func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	clustercomponenttype, ok := obj.(*openchoreodevv1alpha1.ClusterComponentType)
+	clustercomponenttype, ok := obj.(*openritidevv1alpha1.ClusterComponentType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterComponentType object but got %T", obj)
 	}
@@ -93,7 +93,7 @@ func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admis
 }
 
 // validateClusterComponentType performs all validation for a ClusterComponentType.
-func validateClusterComponentType(cct *openchoreodevv1alpha1.ClusterComponentType) field.ErrorList {
+func validateClusterComponentType(cct *openritidevv1alpha1.ClusterComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 
 	// Extract and validate schemas, getting structural schemas for CEL validation
@@ -133,7 +133,7 @@ func validateClusterComponentType(cct *openchoreodevv1alpha1.ClusterComponentTyp
 
 // validateEmbeddedTraits validates the embedded traits in a ClusterComponentType.
 // ClusterComponentType can only reference ClusterTrait (not namespace-scoped Trait).
-func validateEmbeddedTraits(cct *openchoreodevv1alpha1.ClusterComponentType) field.ErrorList {
+func validateEmbeddedTraits(cct *openritidevv1alpha1.ClusterComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 	traitsPath := field.NewPath("spec", "traits")
 
@@ -142,7 +142,7 @@ func validateEmbeddedTraits(cct *openchoreodevv1alpha1.ClusterComponentType) fie
 		traitPath := traitsPath.Index(i)
 
 		// Validate kind is ClusterTrait (schema enforces this, but validate explicitly for safety)
-		if trait.Kind != openchoreodevv1alpha1.ClusterTraitRefKindClusterTrait {
+		if trait.Kind != openritidevv1alpha1.ClusterTraitRefKindClusterTrait {
 			allErrs = append(allErrs, field.Invalid(
 				traitPath.Child("kind"),
 				string(trait.Kind),
@@ -175,7 +175,7 @@ func validateEmbeddedTraits(cct *openchoreodevv1alpha1.ClusterComponentType) fie
 
 // validateAllowedTraits validates the allowedTraits list in a ClusterComponentType.
 // AllowedTraits uses []ClusterTraitRef (kind is always ClusterTrait).
-func validateAllowedTraits(cct *openchoreodevv1alpha1.ClusterComponentType) field.ErrorList {
+func validateAllowedTraits(cct *openritidevv1alpha1.ClusterComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 	allowedPath := field.NewPath("spec", "allowedTraits")
 
@@ -216,7 +216,7 @@ func validateAllowedTraits(cct *openchoreodevv1alpha1.ClusterComponentType) fiel
 
 // validateAllowedWorkflows validates the allowedWorkflows list in a ClusterComponentType.
 // ClusterComponentType can only reference ClusterWorkflow (not namespace-scoped Workflow).
-func validateAllowedWorkflows(cct *openchoreodevv1alpha1.ClusterComponentType) field.ErrorList {
+func validateAllowedWorkflows(cct *openritidevv1alpha1.ClusterComponentType) field.ErrorList {
 	allErrs := field.ErrorList{}
 	allowedPath := field.NewPath("spec", "allowedWorkflows")
 
@@ -241,7 +241,7 @@ func validateAllowedWorkflows(cct *openchoreodevv1alpha1.ClusterComponentType) f
 }
 
 // validateResourceStructure validates resource templates and ensures workloadType matches a resource kind
-func validateResourceStructure(cct *openchoreodevv1alpha1.ClusterComponentType) field.ErrorList {
+func validateResourceStructure(cct *openritidevv1alpha1.ClusterComponentType) field.ErrorList {
 	return component.ValidateWorkloadResources(
 		cct.Spec.WorkloadType,
 		cct.Spec.Resources,

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -17,14 +17,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
 	// ResourceReleaseBindingFinalizer gates cleanup of the underlying
 	// RenderedRelease on the binding's effective retainPolicy.
-	ResourceReleaseBindingFinalizer = "openchoreo.dev/resourcereleasebinding-cleanup"
+	ResourceReleaseBindingFinalizer = "openriti.dev/resourcereleasebinding-cleanup"
 
 	// requeueWaitForChild is how long we wait between reconciles while the
 	// owned RenderedRelease is being torn down. Mirrors the Resource
@@ -35,7 +35,7 @@ const (
 // ensureFinalizer adds the resourcereleasebinding-cleanup finalizer when
 // missing. The first return value indicates whether the finalizer was just
 // added (caller should requeue to pick up the change).
-func (r *Reconciler) ensureFinalizer(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, binding *openritiv1alpha1.ResourceReleaseBinding) (bool, error) {
 	if !binding.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -60,7 +60,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, binding *openchoreov1a
 //  4. Cascade-delete the owned RenderedRelease and requeue while it still
 //     exists.
 //  5. Once the RR is gone, remove the finalizer; K8s GCs the binding.
-func (r *Reconciler) finalize(ctx context.Context, old, binding *openchoreov1alpha1.ResourceReleaseBinding) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, binding *openritiv1alpha1.ResourceReleaseBinding) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("binding", binding.Name)
 
 	if !controllerutil.ContainsFinalizer(binding, ResourceReleaseBindingFinalizer) {
@@ -82,7 +82,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, binding *openchoreov1alp
 		if err != nil {
 			return ctrl.Result{}, fmt.Errorf("resolve effective retainPolicy: %w", err)
 		}
-		if retain == openchoreov1alpha1.ResourceRetainPolicyRetain {
+		if retain == openritiv1alpha1.ResourceRetainPolicyRetain {
 			if controller.MarkTrueCondition(binding, ConditionFinalizing, ReasonRetainHold,
 				"retainPolicy=Retain; finalizer held until cleared manually") {
 				return controller.UpdateStatusConditionsAndReturn(ctx, r.Client, old, binding)
@@ -113,9 +113,9 @@ func (r *Reconciler) finalize(ctx context.Context, old, binding *openchoreov1alp
 // controls it, and nil when there is none or another object controls a release
 // with that name.
 func (r *Reconciler) controlledRelease(ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding) (*openchoreov1alpha1.RenderedRelease, error) {
+	binding *openritiv1alpha1.ResourceReleaseBinding) (*openritiv1alpha1.RenderedRelease, error) {
 	name := makeRenderedReleaseName(binding)
-	rr := &openchoreov1alpha1.RenderedRelease{}
+	rr := &openritiv1alpha1.RenderedRelease{}
 	if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: binding.Namespace}, rr); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
@@ -134,11 +134,11 @@ func (r *Reconciler) controlledRelease(ctx context.Context,
 // nothing to keep. A binding in Manage mode holds without a release, as
 // before. status.appliedKinds counts too: it lists kinds whose objects
 // status.resources may miss, such as those of a pass that failed partway.
-func retainMayApply(binding *openchoreov1alpha1.ResourceReleaseBinding, rr *openchoreov1alpha1.RenderedRelease) bool {
+func retainMayApply(binding *openritiv1alpha1.ResourceReleaseBinding, rr *openritiv1alpha1.RenderedRelease) bool {
 	if rr == nil {
 		return !binding.Spec.IsObserve()
 	}
-	return rr.Spec.Mode != openchoreov1alpha1.RenderedReleaseModeObserve ||
+	return rr.Spec.Mode != openritiv1alpha1.RenderedReleaseModeObserve ||
 		len(rr.Status.Resources) > 0 || len(rr.Status.AppliedKinds) > 0
 }
 
@@ -153,23 +153,23 @@ func retainMayApply(binding *openchoreov1alpha1.ResourceReleaseBinding, rr *open
 // returns an error so the caller can requeue without acting; treating it
 // as Delete would cascade DP-side resources the PE may have intended to
 // retain.
-func (r *Reconciler) effectiveRetainPolicy(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) (openchoreov1alpha1.ResourceRetainPolicy, error) {
+func (r *Reconciler) effectiveRetainPolicy(ctx context.Context, binding *openritiv1alpha1.ResourceReleaseBinding) (openritiv1alpha1.ResourceRetainPolicy, error) {
 	if binding.Spec.RetainPolicy != "" {
 		return binding.Spec.RetainPolicy, nil
 	}
 	if binding.Spec.ResourceRelease == "" {
-		return openchoreov1alpha1.ResourceRetainPolicyDelete, nil
+		return openritiv1alpha1.ResourceRetainPolicyDelete, nil
 	}
-	rr := &openchoreov1alpha1.ResourceRelease{}
+	rr := &openritiv1alpha1.ResourceRelease{}
 	err := r.Get(ctx, client.ObjectKey{Name: binding.Spec.ResourceRelease, Namespace: binding.Namespace}, rr)
 	switch {
 	case err == nil:
 		if rr.Spec.ResourceType.Spec.RetainPolicy != "" {
 			return rr.Spec.ResourceType.Spec.RetainPolicy, nil
 		}
-		return openchoreov1alpha1.ResourceRetainPolicyDelete, nil
+		return openritiv1alpha1.ResourceRetainPolicyDelete, nil
 	case apierrors.IsNotFound(err):
-		return openchoreov1alpha1.ResourceRetainPolicyDelete, nil
+		return openritiv1alpha1.ResourceRetainPolicyDelete, nil
 	default:
 		return "", fmt.Errorf("get ResourceRelease %q: %w", binding.Spec.ResourceRelease, err)
 	}

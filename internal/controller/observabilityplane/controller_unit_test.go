@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityplane
@@ -11,10 +11,10 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 func TestNewObservabilityPlaneCreatedCondition(t *testing.T) {
@@ -71,14 +71,14 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 	r := &Reconciler{}
 
 	t.Run("returns false when no conditions set", func(t *testing.T) {
-		op := &openchoreov1alpha1.ObservabilityPlane{}
+		op := &openritiv1alpha1.ObservabilityPlane{}
 		if r.shouldIgnoreReconcile(op) {
 			t.Error("expected false when no conditions are set")
 		}
 	})
 
 	t.Run("returns true when Created condition is set", func(t *testing.T) {
-		op := &openchoreov1alpha1.ObservabilityPlane{}
+		op := &openritiv1alpha1.ObservabilityPlane{}
 		op.Status.Conditions = []metav1.Condition{
 			NewObservabilityPlaneCreatedCondition(1),
 		}
@@ -88,7 +88,7 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 	})
 
 	t.Run("returns false when unrelated condition is set", func(t *testing.T) {
-		op := &openchoreov1alpha1.ObservabilityPlane{}
+		op := &openritiv1alpha1.ObservabilityPlane{}
 		op.Status.Conditions = []metav1.Condition{
 			{
 				Type:               "SomeOtherCondition",
@@ -105,7 +105,7 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 
 func TestPopulateAgentConnectionStatus_NilGateway(t *testing.T) {
 	r := &Reconciler{GatewayClient: nil}
-	op := &openchoreov1alpha1.ObservabilityPlane{}
+	op := &openritiv1alpha1.ObservabilityPlane{}
 
 	err := r.populateAgentConnectionStatus(context.Background(), op)
 	if err != nil {
@@ -117,7 +117,7 @@ func TestPopulateAgentConnectionStatus_NilGateway(t *testing.T) {
 }
 
 func TestObservabilityPlaneCleanupFinalizerValue(t *testing.T) {
-	const want = "openchoreo.dev/observabilityplane-cleanup"
+	const want = "openriti.dev/observabilityplane-cleanup"
 	if ObservabilityPlaneCleanupFinalizer != want {
 		t.Errorf("ObservabilityPlaneCleanupFinalizer: got %q, want %q", ObservabilityPlaneCleanupFinalizer, want)
 	}
@@ -168,7 +168,7 @@ func TestPopulateAgentConnectionStatus_RenotifiesOnMissingGrant(t *testing.T) {
 			defer shutdown()
 
 			r := &Reconciler{GatewayClient: gwClient}
-			op := &openchoreov1alpha1.ObservabilityPlane{
+			op := &openritiv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "op-1", Namespace: "default"},
 			}
 			if err := r.populateAgentConnectionStatus(context.Background(), op); err != nil {
@@ -212,10 +212,10 @@ func TestPopulateAgentConnectionStatus_LastHeartbeatTime(t *testing.T) {
 			defer shutdown()
 
 			r := &Reconciler{GatewayClient: gwClient}
-			plane := &openchoreov1alpha1.ObservabilityPlane{
+			plane := &openritiv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "plane-1", Namespace: "default"},
 			}
-			plane.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{
+			plane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
 				Connected:         true,
 				LastHeartbeatTime: &metav1.Time{Time: recorded},
 			}

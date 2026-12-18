@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package planenamespace names, labels and cleans up the plane namespaces that
@@ -17,7 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // Kind is a family of plane namespaces, one per control plane namespace.
@@ -28,7 +28,7 @@ type Kind struct {
 
 var (
 	// KV holds the K8s Secrets and PushSecrets the Secret API provisions.
-	KV = Kind{prefix: "openchoreo-kv-", marker: labels.LabelKeyKVNamespace}
+	KV = Kind{prefix: "openriti-kv-", marker: labels.LabelKeyKVNamespace}
 	// Workflow runs workflows and holds git secrets.
 	Workflow = Kind{prefix: "workflows-", marker: labels.LabelKeyWorkflowNamespace}
 

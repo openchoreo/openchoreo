@@ -215,7 +215,7 @@ postRenderValidations:
 - **`message` is a literal string.** CEL `${...}` interpolation is *not* applied to `message`. The failing `forEach` item is already identified in the aggregated error (e.g. `... (forEach route=web)`), so you don't need to embed it yourself.
 - **`where` + default `mustMatch`.** With the default `mustMatch: true`, a `where` filter that narrows to zero resources is a hard failure (`no resource matched target`). If you mean "validate only when the resource is present," set `mustMatch: false` explicitly.
 - **Empty `forEach` passes vacuously.** If the `forEach` list evaluates to empty, the validation passes without running any check — even with `mustMatch: true`. An empty or mistyped source list silently skips the validation.
-- **Runs before OpenChoreo post-processing.** Post-render validations evaluate before OpenChoreo injects its own labels, annotations, and owner references, so rules can assert only on what the traits themselves rendered — not on platform-managed metadata.
+- **Runs before OpenRiti post-processing.** Post-render validations evaluate before OpenRiti injects its own labels, annotations, and owner references, so rules can assert only on what the traits themselves rendered — not on platform-managed metadata.
 
 ## ComponentType Pre-render and Post-render Validations
 

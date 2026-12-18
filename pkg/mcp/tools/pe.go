@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -9,8 +9,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 type promotionPathInputTarget struct {
@@ -25,10 +25,10 @@ type promotionPathInput struct {
 func buildAnnotations(displayName, description string) map[string]string {
 	annotations := map[string]string{}
 	if displayName != "" {
-		annotations["openchoreo.dev/display-name"] = displayName
+		annotations["openriti.dev/display-name"] = displayName
 	}
 	if description != "" {
-		annotations["openchoreo.dev/description"] = description
+		annotations["openriti.dev/description"] = description
 	}
 	return annotations
 }
@@ -143,10 +143,10 @@ func (t *Toolsets) RegisterCreateEnvironment(s *mcp.Server, perms map[string]Too
 	}) (*mcp.CallToolResult, any, error) {
 		annotations := map[string]string{}
 		if args.DisplayName != "" {
-			annotations["openchoreo.dev/display-name"] = args.DisplayName
+			annotations["openriti.dev/display-name"] = args.DisplayName
 		}
 		if args.Description != "" {
-			annotations["openchoreo.dev/description"] = args.Description
+			annotations["openriti.dev/description"] = args.Description
 		}
 
 		envReq := &gen.CreateEnvironmentJSONRequestBody{
@@ -202,10 +202,10 @@ func (t *Toolsets) RegisterUpdateEnvironment(s *mcp.Server, perms map[string]Too
 	}) (*mcp.CallToolResult, any, error) {
 		annotations := map[string]string{}
 		if args.DisplayName != "" {
-			annotations["openchoreo.dev/display-name"] = args.DisplayName
+			annotations["openriti.dev/display-name"] = args.DisplayName
 		}
 		if args.Description != "" {
-			annotations["openchoreo.dev/description"] = args.Description
+			annotations["openriti.dev/description"] = args.Description
 		}
 
 		envReq := &gen.UpdateEnvironmentJSONRequestBody{

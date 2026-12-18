@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -18,9 +18,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/config"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
@@ -70,7 +70,7 @@ var _ = Describe("ResourceReleaseBinding controller — watches", func() {
 
 	syncedReason := func(key client.ObjectKey) func() string {
 		return func() string {
-			b := &openchoreov1alpha1.ResourceReleaseBinding{}
+			b := &openritiv1alpha1.ResourceReleaseBinding{}
 			if err := k8sClient.Get(ctx, key, b); err != nil {
 				return ""
 			}
@@ -84,7 +84,7 @@ var _ = Describe("ResourceReleaseBinding controller — watches", func() {
 	// deleteBinding drops the finalizer first: the controller is already stopped when
 	// cleanup runs, so nothing else would remove it.
 	deleteBinding := func(key client.ObjectKey) {
-		b := &openchoreov1alpha1.ResourceReleaseBinding{}
+		b := &openritiv1alpha1.ResourceReleaseBinding{}
 		if err := k8sClient.Get(ctx, key, b); err != nil {
 			return
 		}
@@ -102,7 +102,7 @@ var _ = Describe("ResourceReleaseBinding controller — watches", func() {
 	// delete them with the binding, and a leftover would break specs that count the
 	// RenderedReleases in the namespace.
 	deleteRenderedReleases := func(resource string) {
-		_ = k8sClient.DeleteAllOf(ctx, &openchoreov1alpha1.RenderedRelease{},
+		_ = k8sClient.DeleteAllOf(ctx, &openritiv1alpha1.RenderedRelease{},
 			client.InNamespace("default"),
 			client.MatchingLabels{labels.LabelKeyResourceName: resource})
 	}
@@ -118,41 +118,41 @@ var _ = Describe("ResourceReleaseBinding controller — watches", func() {
 		)
 		key := client.ObjectKey{Namespace: "default", Name: rbName}
 		DeferCleanup(deleteBinding, key)
-		DeferCleanup(deleteObj, &openchoreov1alpha1.ResourceRelease{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: relName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: dpName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: envName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.Resource{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: resName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: projName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.ResourceRelease{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: relName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: dpName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: envName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.Resource{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: resName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: projName}})
 		DeferCleanup(deleteRenderedReleases, resName)
 		startController()
 
 		By("Creating the binding and everything it needs except its Environment")
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.Project{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.Project{
 			ObjectMeta: metav1.ObjectMeta{Name: projName, Namespace: "default"},
-			Spec: openchoreov1alpha1.ProjectSpec{
-				DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-				Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+			Spec: openritiv1alpha1.ProjectSpec{
+				DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+				Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 			},
 		})).To(Succeed())
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.Resource{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.Resource{
 			ObjectMeta: metav1.ObjectMeta{Name: resName, Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceSpec{
-				Owner: openchoreov1alpha1.ResourceOwner{ProjectName: projName},
-				Type: openchoreov1alpha1.ResourceTypeRef{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+			Spec: openritiv1alpha1.ResourceSpec{
+				Owner: openritiv1alpha1.ResourceOwner{ProjectName: projName},
+				Type: openritiv1alpha1.ResourceTypeRef{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
 				},
 			},
 		})).To(Succeed())
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.ResourceRelease{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: relName, Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{ProjectName: projName, ResourceName: resName},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{ProjectName: projName, ResourceName: resName},
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
-					Spec: openchoreov1alpha1.ResourceTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTypeManifest{{
+					Spec: openritiv1alpha1.ResourceTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTypeManifest{{
 							ID: "claim",
 							Template: &runtime.RawExtension{
 								Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"x"}}`),
@@ -162,17 +162,17 @@ var _ = Describe("ResourceReleaseBinding controller — watches", func() {
 				},
 			},
 		})).To(Succeed())
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.DataPlane{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: dpName, Namespace: "default"},
 		})).To(Succeed())
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.ResourceReleaseBinding{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       rbName,
 				Namespace:  "default",
 				Finalizers: []string{ResourceReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:           openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: projName, ResourceName: resName},
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:           openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: projName, ResourceName: resName},
 				Environment:     envName,
 				ResourceRelease: relName,
 			},
@@ -183,11 +183,11 @@ var _ = Describe("ResourceReleaseBinding controller — watches", func() {
 		By("Creating the Environment; the Environment watch must wake the binding")
 		// NotFound exits schedule no requeue, so only the watch can move the binding on.
 		// Every other dependency exists, so the binding renders and reaches ReleaseSynced.
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.Environment{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: envName, Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dpName,
 				},
 			},

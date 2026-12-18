@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Command auditgen generates a service's definitions.gen.go: one
@@ -12,7 +12,7 @@
 // Operations in a service's exclusion list are exempt rather than audited —
 // see each service's own audit/exemptions.go for why.
 //
-//	go run ./tools/auditgen -service openchoreo-api
+//	go run ./tools/auditgen -service openriti-api
 //	go run ./tools/auditgen -service observer
 package main
 
@@ -24,7 +24,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/tools/internal/auditgen"
+	"github.com/openriti-platform/openriti/tools/internal/auditgen"
 )
 
 func main() {

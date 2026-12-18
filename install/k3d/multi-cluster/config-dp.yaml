@@ -1,7 +1,7 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: openchoreo-dp
+  name: openriti-dp
 image: rancher/k3s:v1.37.2-k3s1
 servers: 1
 agents: 0

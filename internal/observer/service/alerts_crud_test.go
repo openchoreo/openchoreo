@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	"github.com/openriti-platform/openriti/internal/observer/config"
 )
 
 const (

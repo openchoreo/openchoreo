@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test as base, type BrowserContext, type Page } from '@playwright/test';
@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 
 // Polyfill injected before any page script. Backstage uses
 // window.crypto.randomUUID(), which is gated by "secure context" (HTTPS or
-// localhost). The e2e portal serves over plain HTTP at openchoreo.e2e-cp.local
+// localhost). The e2e portal serves over plain HTTP at openriti.e2e-cp.local
 // so the upstream code throws; we replace it with a v4-shaped stub built on
 // crypto.getRandomValues (always available). Not cryptographically meaningful
 // — Backstage only uses these as cache / DOM keys.
@@ -48,17 +48,17 @@ export interface RoleCreds {
 
 export const ROLES: Record<Role, RoleCreds> = {
   pe: {
-    username: 'platform-engineer@openchoreo.dev',
+    username: 'platform-engineer@openriti.dev',
     password: 'PE@123',
     group: 'platform-engineers',
   },
   dev: {
-    username: 'developer@openchoreo.dev',
+    username: 'developer@openriti.dev',
     password: 'Dev@123',
     group: 'developers',
   },
   abac: {
-    username: 'abac-dev@openchoreo.dev',
+    username: 'abac-dev@openriti.dev',
     password: 'Abac@123',
     group: 'abac-developers',
   },
@@ -84,7 +84,7 @@ export async function signIn(
   await page.goto('/');
 
   // Backstage's pre-login layout shows one or more Sign In buttons (one per
-  // provider). Click the first one — there is only the OpenChoreo provider
+  // provider). Click the first one — there is only the OpenRiti provider
   // configured in this install.
   await page.getByRole('button', { name: 'Sign In', exact: true }).first().click();
 

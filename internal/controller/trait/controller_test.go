@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package trait
@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("Trait Controller", func() {
@@ -26,13 +26,13 @@ var _ = Describe("Trait Controller", func() {
 			Name:      resourceName,
 			Namespace: "default", // TODO(user):Modify as needed
 		}
-		trait := &openchoreodevv1alpha1.Trait{}
+		trait := &openritidevv1alpha1.Trait{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind Trait")
 			err := k8sClient.Get(ctx, typeNamespacedName, trait)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreodevv1alpha1.Trait{
+				resource := &openritidevv1alpha1.Trait{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
@@ -45,7 +45,7 @@ var _ = Describe("Trait Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &openchoreodevv1alpha1.Trait{}
+			resource := &openritidevv1alpha1.Trait{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

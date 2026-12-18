@@ -361,9 +361,9 @@ jobs:
           # Update sample URLs to point to the release branch instead of main.
           find samples/ \( -name "*.md" -o -name "*.yaml" \) \
             -exec sed -i \
-              -e 's|/openchoreo/openchoreo/main/|/openchoreo/openchoreo/'"${BRANCH}"'/|g' \
+              -e 's|/openriti/openriti/main/|/openriti/openriti/'"${BRANCH}"'/|g' \
               -e 's|/refs/heads/main/|/refs/heads/'"${BRANCH}"'/|g' \
-              -e 's|/openchoreo/openchoreo/blob/main/|/openchoreo/openchoreo/blob/'"${BRANCH}"'/|g' {} +
+              -e 's|/openriti/openriti/blob/main/|/openriti/openriti/blob/'"${BRANCH}"'/|g' {} +
 
           git add -u
           if ! git diff --cached --quiet; then
@@ -476,9 +476,9 @@ jobs:
         env:
           RELEASE_BRANCH: ${{ needs.validate.outputs.release-branch }}
         run: |
-          # openchoreo-ui (Backstage) images are tagged with the backstage-plugins
+          # openriti-ui (Backstage) images are tagged with the backstage-plugins
           # commit short SHA. Resolve the backstage-plugins branch that mirrors the
-          # openchoreo release branch; fall back to latest-dev when absent
+          # openriti release branch; fall back to latest-dev when absent
           # (e.g. prereleases, which cut no mirror branch).
           BS_REPO="https://github.com/${{ github.repository_owner }}/backstage-plugins.git"
           # Run git ls-remote without a pipe so its exit status isn't masked by

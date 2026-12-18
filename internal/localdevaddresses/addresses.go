@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package localdevaddresses parses the openchoreo.dev/local-dev-addresses annotation,
+// Package localdevaddresses parses the openriti.dev/local-dev-addresses annotation,
 // which declares the addresses of a (Cluster)ResourceType that occ remote can tunnel.
 package localdevaddresses
 
@@ -13,7 +13,7 @@ import (
 )
 
 // AnnotationKey is set on a (Cluster)ResourceType and stamped onto its ResourceRelease.
-const AnnotationKey = "openchoreo.dev/local-dev-addresses"
+const AnnotationKey = "openriti.dev/local-dev-addresses"
 
 // MaxAddresses bounds the addresses one resource type may declare; each costs a tunnel.
 const MaxAddresses = 10

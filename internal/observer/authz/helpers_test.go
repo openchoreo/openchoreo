@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	coremocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	coremocks "github.com/openriti-platform/openriti/internal/authz/core/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // noopLogger returns a logger that discards all output, suitable for tests.

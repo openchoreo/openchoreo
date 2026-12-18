@@ -7,7 +7,7 @@
 #   - mirrors render as RequestMirror filters on the default rule;
 #   - a path match is joined to the Endpoint's path prefix;
 #   - each rule rewrites the path prefix to its backend's base path.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: http-progressive
@@ -62,7 +62,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.endpointName, vis)}
+          name: ${riti_generate_name(metadata.endpointName, vis)}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -86,7 +86,7 @@ spec:
                     : {"type": "PathPrefix", "value": parameters.pathPrefix},
                   "headers": size(m.conditions) > 0
                     ? m.conditions.map(h, {"type": h.type, "name": h.name, "value": h.value})
-                    : oc_omit()
+                    : riti_omit()
                 }),
                 "filters": [size(r.matches) > 0 && has(r.matches[0].path) && r.matches[0].path.type == "Exact"
                     ? {"type": "URLRewrite", "urlRewrite": {"path": {"type": "ReplaceFullPath",

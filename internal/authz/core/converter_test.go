@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 func TestGetAuthzSubjectContext(t *testing.T) {

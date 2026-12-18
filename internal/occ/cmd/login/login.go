@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package login
@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/browser"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/browser"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
 )
 
 type AuthImpl struct{}

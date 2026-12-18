@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service"
 )
 
 // TestTheAuthzWrapperTurnsTheEnvironmentLookupOn pins that the service main.go

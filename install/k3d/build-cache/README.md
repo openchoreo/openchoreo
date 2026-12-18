@@ -1,8 +1,8 @@
 # Build Caching with Zot
 
-This guide shows how to configure build caching in the OpenChoreo workflow plane using [Zot](https://zotregistry.dev/), a lightweight OCI registry.
+This guide shows how to configure build caching in the OpenRiti workflow plane using [Zot](https://zotregistry.dev/), a lightweight OCI registry.
 
-OpenChoreo source builds pull several images during every build: builder images, run images, lifecycle images, and Dockerfile base images. Builds can also recreate the same dependency and image layers repeatedly. A cluster-internal cache reduces repeated network pulls and improves build times, especially in local, CI, and shared development environments.
+OpenRiti source builds pull several images during every build: builder images, run images, lifecycle images, and Dockerfile base images. Builds can also recreate the same dependency and image layers repeatedly. A cluster-internal cache reduces repeated network pulls and improves build times, especially in local, CI, and shared development environments.
 
 This guide configures two independent cache paths:
 
@@ -11,7 +11,7 @@ This guide configures two independent cache paths:
 
 By the end, your workflow plane will have:
 
-- A Zot registry running inside the `openchoreo-workflow-plane` namespace
+- A Zot registry running inside the `openriti-workflow-plane` namespace
 - Transparent image mirroring through Podman `registries.conf`
 - Layer caching for Podman Dockerfile builds
 - Layer caching for Pack CLI buildpack builds
@@ -30,7 +30,7 @@ By the end, your workflow plane will have:
 
 Zot runs as an internal ClusterIP service. Build pods use it for both upstream image mirroring and layer cache storage.
 
-Install Zot using its official Helm chart and the OpenChoreo build-cache values file. The chart creates:
+Install Zot using its official Helm chart and the OpenRiti build-cache values file. The chart creates:
 
 - A `build-cache` Service on port `5100`
 - A single-replica Zot StatefulSet
@@ -48,8 +48,8 @@ helm repo update project-zot
 
 ```bash
 helm install build-cache project-zot/zot \
-  -n openchoreo-workflow-plane --create-namespace \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/install/k3d/build-cache/values-zot.yaml
+  -n openriti-workflow-plane --create-namespace \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/install/k3d/build-cache/values-zot.yaml
 ```
 
 To customize the image tag, storage size, storage class, retention policies, or mirrored registries, download the values file, edit your copy, and pass it with `-f`.
@@ -57,7 +57,7 @@ To customize the image tag, storage size, storage class, retention policies, or 
 The registry listens inside the cluster at:
 
 ```text
-build-cache.openchoreo-workflow-plane.svc.cluster.local:5100
+build-cache.openriti-workflow-plane.svc.cluster.local:5100
 ```
 
 :::note
@@ -75,13 +75,13 @@ For Docker Hub, use `onDemand: true` only. Avoid polled mirroring because Docker
 ### 1.3 Verify Zot
 
 ```bash
-kubectl -n openchoreo-workflow-plane rollout status statefulset/build-cache
+kubectl -n openriti-workflow-plane rollout status statefulset/build-cache
 ```
 
 Port-forward the registry and check the OCI registry API:
 
 ```bash
-kubectl -n openchoreo-workflow-plane port-forward svc/build-cache 5100:5100 &
+kubectl -n openriti-workflow-plane port-forward svc/build-cache 5100:5100 &
 sleep 2
 curl -v http://localhost:5100/v2/
 kill %1
@@ -97,7 +97,7 @@ Patch the in-cluster `ClusterWorkflowTemplate` resources so they:
 2. Mount an optional `registries-conf` ConfigMap for transparent image mirroring.
 
 ```bash
-BASE=https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/install/k3d/build-cache/workflow-templates
+BASE=https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/install/k3d/build-cache/workflow-templates
 
 for tmpl in containerfile-build paketo-buildpacks-build gcp-buildpacks-build ballerina-buildpack-build; do
   kubectl apply -f "$BASE/$tmpl.yaml"
@@ -139,7 +139,7 @@ done
 
 ## Step 3: Update the CI Workflow YAMLs
 
-Patch the existing `OpenChoreo ClusterWorkflow` resources so Component authors can configure cache behavior with a structured `cache` parameter.
+Patch the existing `OpenRiti ClusterWorkflow` resources so Component authors can configure cache behavior with a structured `cache` parameter.
 
 This step does three things:
 
@@ -153,31 +153,31 @@ This step does three things:
 CACHE_DESC="Build cache configuration. mirror.enabled controls upstream image pull-through caching via a mounted registries.conf. layers.mode controls layer cache behavior: disabled, reuse, or rebuild."
 
 REGISTRIES_CONF='[[registry]]
-location = "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100"
+location = "build-cache.openriti-workflow-plane.svc.cluster.local:5100"
 insecure = true
 
 [[registry]]
 location = "docker.io"
 [[registry.mirror]]
-location = "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100/mirror/docker.io"
+location = "build-cache.openriti-workflow-plane.svc.cluster.local:5100/mirror/docker.io"
 insecure = true
 
 [[registry]]
 location = "gcr.io"
 [[registry.mirror]]
-location = "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100/mirror/gcr.io"
+location = "build-cache.openriti-workflow-plane.svc.cluster.local:5100/mirror/gcr.io"
 insecure = true
 
 [[registry]]
 location = "ghcr.io"
 [[registry.mirror]]
-location = "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100/mirror/ghcr.io"
+location = "build-cache.openriti-workflow-plane.svc.cluster.local:5100/mirror/ghcr.io"
 insecure = true
 
 [[registry]]
 location = "quay.io"
 [[registry.mirror]]
-location = "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100/mirror/quay.io"
+location = "build-cache.openriti-workflow-plane.svc.cluster.local:5100/mirror/quay.io"
 insecure = true'
 
 for workflow in dockerfile-builder paketo-buildpacks-builder gcp-buildpacks-builder ballerina-buildpack-builder; do
@@ -229,7 +229,7 @@ for workflow in dockerfile-builder paketo-buildpacks-builder gcp-buildpacks-buil
       .spec.runTemplate.spec.arguments.parameters |=
         [.[] | select(.name != "build-cache" and .name != "cache-layers-mode")] +
         [
-          {"name": "build-cache", "value": "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100"},
+          {"name": "build-cache", "value": "build-cache.openriti-workflow-plane.svc.cluster.local:5100"},
           {"name": "cache-layers-mode", "value": "${parameters.cache.layers.mode}"}
         ] |
 
@@ -351,13 +351,13 @@ parameters:
 ### 5.2 Remove Zot
 
 ```bash
-helm uninstall build-cache -n openchoreo-workflow-plane
+helm uninstall build-cache -n openriti-workflow-plane
 ```
 
 Helm leaves the StatefulSet PVC behind by design. Delete it if you want to reclaim storage:
 
 ```bash
-kubectl delete pvc build-cache-pvc-build-cache-0 -n openchoreo-workflow-plane
+kubectl delete pvc build-cache-pvc-build-cache-0 -n openriti-workflow-plane
 ```
 
 Builds continue to work normally after Zot is removed. The `optional: true` ConfigMap mount means build pods start without the mirror configuration, and the cache probe falls back when Zot is unreachable.
@@ -385,15 +385,15 @@ kubectl annotate clusterworkflow \
 Then apply the original manifests:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/workflow-templates/containerfile-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/workflow-templates/paketo-buildpacks-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/workflow-templates/gcp-buildpacks-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/workflow-templates/ballerina-buildpack-build.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/containerfile-build.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/paketo-buildpacks-build.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/gcp-buildpacks-build.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/ballerina-buildpack-build.yaml
 
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/dockerfile-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/dockerfile-builder.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml
 ```
 
 ## How It Works
@@ -447,7 +447,7 @@ Mirroring uses a mounted `registries.conf` ConfigMap with `[[registry.mirror]]` 
 location = "docker.io"
 
 [[registry.mirror]]
-location = "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100/mirror/docker.io"
+location = "build-cache.openriti-workflow-plane.svc.cluster.local:5100/mirror/docker.io"
 insecure = true
 ```
 
@@ -472,7 +472,7 @@ Examples:
 ```text
 mirror/docker.io/paketobuildpacks/builder-jammy-full
 mirror/gcr.io/buildpacks/builder
-mirror/ghcr.io/openchoreo/buildpack/ballerina
+mirror/ghcr.io/openriti-platform/buildpack/ballerina
 mirror/quay.io/example/image
 ```
 
@@ -504,7 +504,7 @@ volumeMounts:
 
 ```yaml
 - name: build-cache
-  default: "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100"
+  default: "build-cache.openriti-workflow-plane.svc.cluster.local:5100"
 - name: cache-layers-mode
   default: "reuse"
 ```

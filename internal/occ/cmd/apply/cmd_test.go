@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package apply
@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 // newClientFactory wraps client.NewClient into a NewClientFunc.
@@ -117,7 +117,7 @@ func TestNewApplyCmd_RunE_CreateNamespace(t *testing.T) {
 	dir := t.TempDir()
 	yamlFile := filepath.Join(dir, "ns.yaml")
 	require.NoError(t, os.WriteFile(yamlFile, []byte(`kind: Namespace
-apiVersion: core.openchoreo.dev/v1alpha1
+apiVersion: core.openriti.dev/v1alpha1
 metadata:
   name: cmd-ns
 `), 0600))

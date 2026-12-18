@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/context"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/context"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 // TestPipeline_Render_DefaultServiceTypeLinesDoNotCollide renders the default service
@@ -59,7 +59,7 @@ spec:
 
 	render := func(line string) []map[string]any {
 		t.Helper()
-		selectors := map[string]string{"openchoreo.dev/component-uid": "comp-uid", "openchoreo.dev/release-line": line}
+		selectors := map[string]string{"openriti.dev/component-uid": "comp-uid", "openriti.dev/release-line": line}
 		output, err := NewPipeline().Render(t.Context(), &RenderInput{
 			ComponentType: &v1alpha1.ComponentType{Spec: ctSpec},
 			Component:     &v1alpha1.Component{},

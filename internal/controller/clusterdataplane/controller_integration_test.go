@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterdataplane
@@ -16,8 +16,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // testReconciler returns a Reconciler configured for tests (no gateway or client manager).
@@ -31,15 +31,15 @@ func testReconciler() *Reconciler {
 
 // newClusterDataPlane creates a ClusterDataPlane object with the required spec fields.
 // ClusterDataPlane is cluster-scoped so no namespace is needed.
-func newClusterDataPlane(name string) *openchoreov1alpha1.ClusterDataPlane {
-	return &openchoreov1alpha1.ClusterDataPlane{
+func newClusterDataPlane(name string) *openritiv1alpha1.ClusterDataPlane {
+	return &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "test-plane-" + name,
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
 					Value: "test-ca-cert",
 				},
 			},
@@ -48,7 +48,7 @@ func newClusterDataPlane(name string) *openchoreov1alpha1.ClusterDataPlane {
 }
 
 // newClusterDataPlaneWithFinalizer creates a ClusterDataPlane with the cleanup finalizer pre-set.
-func newClusterDataPlaneWithFinalizer(name string) *openchoreov1alpha1.ClusterDataPlane {
+func newClusterDataPlaneWithFinalizer(name string) *openritiv1alpha1.ClusterDataPlane {
 	cdp := newClusterDataPlane(name)
 	cdp.Finalizers = []string{ClusterDataPlaneCleanupFinalizer}
 	return cdp
@@ -57,7 +57,7 @@ func newClusterDataPlaneWithFinalizer(name string) *openchoreov1alpha1.ClusterDa
 // forceDeleteCDP strips the cleanup finalizer from a ClusterDataPlane and deletes it,
 // ensuring cleanup even if a test fails mid-way.
 func forceDeleteCDP(ctx context.Context, nn types.NamespacedName) {
-	cdp := &openchoreov1alpha1.ClusterDataPlane{}
+	cdp := &openritiv1alpha1.ClusterDataPlane{}
 	if err := k8sClient.Get(ctx, nn, cdp); err != nil {
 		return
 	}
@@ -103,7 +103,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(result.Requeue).To(BeFalse())
 			Expect(result.RequeueAfter).To(BeZero())
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fresh, ClusterDataPlaneCleanupFinalizer)).To(BeTrue())
 		})
@@ -129,7 +129,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
 			Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(cond).NotTo(BeNil())
@@ -142,7 +142,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 		})
@@ -195,7 +195,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(cond).NotTo(BeNil())
@@ -217,7 +217,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 		})
 
 		It("should remove finalizer and delete ClusterDataPlane on deletion reconcile", func() {
-			cdp := &openchoreov1alpha1.ClusterDataPlane{}
+			cdp := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, cdp)).To(Succeed())
 
@@ -227,7 +227,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 
 			// ClusterDataPlane should be fully deleted (finalizer removed → API server garbage collects)
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.ClusterDataPlane{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.ClusterDataPlane{})
 				return apierrors.IsNotFound(err)
 			}, "10s", "500ms").Should(BeTrue())
 		})
@@ -272,17 +272,17 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Re-fetch and verify status was persisted
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.Conditions).NotTo(BeEmpty())
 			Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 		})
 
 		It("should persist manually updated AgentConnection status fields", func() {
-			cdp := &openchoreov1alpha1.ClusterDataPlane{}
+			cdp := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
 
-			cdp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{
+			cdp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
 				Connected:       true,
 				ConnectedAgents: 2,
 				Message:         "2 agents connected (HA mode)",
@@ -290,7 +290,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(k8sClient.Status().Update(ctx, cdp)).To(Succeed())
 
 			// Re-fetch and verify
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection).NotTo(BeNil())
 			Expect(fresh.Status.AgentConnection.Connected).To(BeTrue())
@@ -299,17 +299,17 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 		})
 
 		It("should persist single-agent AgentConnection status fields", func() {
-			cdp := &openchoreov1alpha1.ClusterDataPlane{}
+			cdp := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
 
-			cdp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{
+			cdp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
 				Connected:       true,
 				ConnectedAgents: 1,
 				Message:         "1 agent connected",
 			}
 			Expect(k8sClient.Status().Update(ctx, cdp)).To(Succeed())
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection.ConnectedAgents).To(BeEquivalentTo(1))
 			Expect(fresh.Status.AgentConnection.Message).To(Equal("1 agent connected"))
@@ -332,7 +332,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(BeZero())
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fresh, ClusterDataPlaneCleanupFinalizer)).To(BeTrue())
 
@@ -357,7 +357,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			Expect(k8sClient.Delete(ctx, fresh)).To(Succeed())
 
 			Eventually(func() bool {
-				updatedCDP := &openchoreov1alpha1.ClusterDataPlane{}
+				updatedCDP := &openritiv1alpha1.ClusterDataPlane{}
 				err := k8sClient.Get(ctx, nn, updatedCDP)
 				if err != nil {
 					return false
@@ -371,7 +371,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 
 			By("Verifying the ClusterDataPlane is fully deleted")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.ClusterDataPlane{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.ClusterDataPlane{})
 				return apierrors.IsNotFound(err)
 			}, "10s", "500ms").Should(BeTrue())
 		})
@@ -397,7 +397,7 @@ var _ = Describe("ClusterDataPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			condAfterFirst := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(condAfterFirst).NotTo(BeNil())

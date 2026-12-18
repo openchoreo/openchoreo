@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 func ptr[T any](v T) *T { return &v }

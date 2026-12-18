@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package output
@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	synth "github.com/openchoreo/openchoreo/internal/occ/resources/workload"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	synth "github.com/openriti-platform/openriti/internal/occ/resources/workload"
 )
 
 // WorkloadWriteParams contains parameters for writing a workload in file-system mode
@@ -19,9 +19,9 @@ type WorkloadWriteParams struct {
 	RepoPath      string
 	ProjectName   string
 	ComponentName string
-	ReleaseLine   string                       // Empty for the component's main line
-	OutputPath    string                       // If specified, always use this path
-	WorkloadCR    *openchoreov1alpha1.Workload // The generated workload CR
+	ReleaseLine   string                     // Empty for the component's main line
+	OutputPath    string                     // If specified, always use this path
+	WorkloadCR    *openritiv1alpha1.Workload // The generated workload CR
 	DryRun        bool
 }
 

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterdataplane
@@ -14,10 +14,10 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 func cdpReconcilerWithGateway(gwClient *gw.Client) *Reconciler {
@@ -55,7 +55,7 @@ var _ = Describe("ClusterDataPlane Controller — gateway paths", func() {
 			// After gateway notification, status poll is intentionally skipped to avoid
 			// catching agents mid-reconnect (HA flapping). AgentConnection will be
 			// populated on the next periodic requeue.
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection).To(BeNil())
 		})
@@ -72,7 +72,7 @@ var _ = Describe("ClusterDataPlane Controller — gateway paths", func() {
 			Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
 			Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
 
-			fresh := &openchoreov1alpha1.ClusterDataPlane{}
+			fresh := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(cond).NotTo(BeNil()) // persisted: Status().Update always runs
@@ -109,7 +109,7 @@ var _ = Describe("ClusterDataPlane Controller — spec change after create (shou
 		Expect(err).NotTo(HaveOccurred())
 		Expect(*calls).To(Equal(1))
 
-		fresh := &openchoreov1alpha1.ClusterDataPlane{}
+		fresh := &openritiv1alpha1.ClusterDataPlane{}
 		Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 		Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 	})

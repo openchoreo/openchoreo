@@ -2,53 +2,53 @@
 # since it depends on service name and namespace that are out of this kustomize package.
 # It should be run by config/default
 resources:
-  - bases/openchoreo.dev_projects.yaml
-  - bases/openchoreo.dev_environments.yaml
-  - bases/openchoreo.dev_dataplanes.yaml
-  - bases/openchoreo.dev_deploymentpipelines.yaml
-  - bases/openchoreo.dev_components.yaml
-  - bases/openchoreo.dev_componenttypes.yaml
-  - bases/openchoreo.dev_resources.yaml
-  - bases/openchoreo.dev_resourcetypes.yaml
-  - bases/openchoreo.dev_traits.yaml
+  - bases/openriti.dev_projects.yaml
+  - bases/openriti.dev_environments.yaml
+  - bases/openriti.dev_dataplanes.yaml
+  - bases/openriti.dev_deploymentpipelines.yaml
+  - bases/openriti.dev_components.yaml
+  - bases/openriti.dev_componenttypes.yaml
+  - bases/openriti.dev_resources.yaml
+  - bases/openriti.dev_resourcetypes.yaml
+  - bases/openriti.dev_traits.yaml
 
 
-  - bases/openchoreo.dev_workloads.yaml
+  - bases/openriti.dev_workloads.yaml
 
-  - bases/openchoreo.dev_renderedreleases.yaml
+  - bases/openriti.dev_renderedreleases.yaml
 
-  - bases/openchoreo.dev_workflowplanes.yaml
-  - bases/openchoreo.dev_workflows.yaml
-  - bases/openchoreo.dev_workflowruns.yaml
-  - bases/openchoreo.dev_secretreferences.yaml
-  - bases/openchoreo.dev_componentreleases.yaml
-  - bases/openchoreo.dev_resourcereleases.yaml
-  - bases/openchoreo.dev_releasebindings.yaml
-  - bases/openchoreo.dev_releaselines.yaml
-  - bases/openchoreo.dev_resourcereleasebindings.yaml
-  - bases/openchoreo.dev_observabilityplanes.yaml
-  - bases/openchoreo.dev_observabilityalertsnotificationchannels.yaml
-  - bases/openchoreo.dev_observabilityalertrules.yaml
-  - bases/openchoreo.dev_authzroles.yaml
-  - bases/openchoreo.dev_authzrolebindings.yaml
-  - bases/openchoreo.dev_clusterauthzroles.yaml
-  - bases/openchoreo.dev_clusterauthzrolebindings.yaml
-  - bases/openchoreo.dev_clusterworkflowplanes.yaml
-  - bases/openchoreo.dev_clusterdataplanes.yaml
-  - bases/openchoreo.dev_clusterobservabilityplanes.yaml
-  - bases/openchoreo.dev_clustercomponenttypes.yaml
-  - bases/openchoreo.dev_clusterresourcetypes.yaml
-  - bases/openchoreo.dev_clustertraits.yaml
-  - bases/openchoreo.dev_clusterworkflows.yaml
-  - bases/openchoreo.dev_projecttypes.yaml
-  - bases/openchoreo.dev_clusterprojecttypes.yaml
-  - bases/openchoreo.dev_projectreleases.yaml
-  - bases/openchoreo.dev_projectreleasebindings.yaml
-  - bases/openchoreo.dev_endpointtypes.yaml
-  - bases/openchoreo.dev_clusterendpointtypes.yaml
-  - bases/openchoreo.dev_endpoints.yaml
-  - bases/openchoreo.dev_endpointreleases.yaml
-  - bases/openchoreo.dev_endpointreleasebindings.yaml
+  - bases/openriti.dev_workflowplanes.yaml
+  - bases/openriti.dev_workflows.yaml
+  - bases/openriti.dev_workflowruns.yaml
+  - bases/openriti.dev_secretreferences.yaml
+  - bases/openriti.dev_componentreleases.yaml
+  - bases/openriti.dev_resourcereleases.yaml
+  - bases/openriti.dev_releasebindings.yaml
+  - bases/openriti.dev_releaselines.yaml
+  - bases/openriti.dev_resourcereleasebindings.yaml
+  - bases/openriti.dev_observabilityplanes.yaml
+  - bases/openriti.dev_observabilityalertsnotificationchannels.yaml
+  - bases/openriti.dev_observabilityalertrules.yaml
+  - bases/openriti.dev_authzroles.yaml
+  - bases/openriti.dev_authzrolebindings.yaml
+  - bases/openriti.dev_clusterauthzroles.yaml
+  - bases/openriti.dev_clusterauthzrolebindings.yaml
+  - bases/openriti.dev_clusterworkflowplanes.yaml
+  - bases/openriti.dev_clusterdataplanes.yaml
+  - bases/openriti.dev_clusterobservabilityplanes.yaml
+  - bases/openriti.dev_clustercomponenttypes.yaml
+  - bases/openriti.dev_clusterresourcetypes.yaml
+  - bases/openriti.dev_clustertraits.yaml
+  - bases/openriti.dev_clusterworkflows.yaml
+  - bases/openriti.dev_projecttypes.yaml
+  - bases/openriti.dev_clusterprojecttypes.yaml
+  - bases/openriti.dev_projectreleases.yaml
+  - bases/openriti.dev_projectreleasebindings.yaml
+  - bases/openriti.dev_endpointtypes.yaml
+  - bases/openriti.dev_clusterendpointtypes.yaml
+  - bases/openriti.dev_endpoints.yaml
+  - bases/openriti.dev_endpointreleases.yaml
+  - bases/openriti.dev_endpointreleasebindings.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 # patches:

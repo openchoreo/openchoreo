@@ -1,6 +1,6 @@
 # Self-hosted language model on CPU (Ollama)
 
-This sample runs a small language model inside the data plane, on plain CPU nodes, and makes it available to workloads as an OpenChoreo Resource.
+This sample runs a small language model inside the data plane, on plain CPU nodes, and makes it available to workloads as an OpenRiti Resource.
 The `ollama-cpu` ClusterResourceType deploys [Ollama](https://ollama.com), pulls the model you choose, and serves it through Ollama's OpenAI-compatible API. Workloads consume it with the same environment variables they would use for a hosted provider such as OpenAI, so application code does not need to know where the model runs.
 
 ```
@@ -62,7 +62,7 @@ Raise `memory` if you raise `contextLength` a lot or the pod is OOMKilled.
 
 ## Prerequisites
 
-- An OpenChoreo cluster with the [getting-started](../../getting-started) resources applied (the `default` project and the `development` environment).
+- An OpenRiti cluster with the [getting-started](../../getting-started) resources applied (the `default` project and the `development` environment).
 - About 1 GiB of free memory on a data plane node for the default model.
 - Internet access from the data plane to Docker Hub (the `ollama/ollama` image) and to `ollama.com` (the model download).
 
@@ -71,9 +71,9 @@ Raise `memory` if you raise `contextLength` a lot or the pod is OOMKilled.
 Apply the type, the Resource, and its development binding:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/llm/ollama-cpu/type.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/llm/ollama-cpu/resource.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/llm/ollama-cpu/binding-development.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/ollama-cpu/type.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/ollama-cpu/resource.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/ollama-cpu/binding-development.yaml
 ```
 
 ## 2. Promote to the development environment
@@ -125,7 +125,7 @@ curl -s http://localhost:11434/v1/chat/completions \
 Bind the outputs to environment variables in the workload:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 spec:
   dependencies:

@@ -28,10 +28,10 @@ CP_SET_ARGS=()
 DP_VALUES=""
 WP_VALUES=""
 OP_VALUES=""
-OPENCHOREO_CHART_VERSION=""
+OPENRITI_CHART_VERSION=""
 PARALLEL_PULLS=4
-HELM_REPO="${OPENCHOREO_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
-MODULES_HELM_REPO="${OPENCHOREO_MODULES_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 USE_LOCAL_CHARTS=false
 CP_CHART=""
 DP_CHART=""
@@ -105,8 +105,8 @@ Optional:
   --version VERSION           Helm chart version for OCI registry (default: empty, pulls latest)
                               Only used when --local-charts is NOT specified
   --parallel N                Number of parallel docker pulls (default: 4)
-  --helm-repo URL             OCI Helm repository URL (default: ${HELM_REPO}, override with OPENCHOREO_HELM_REPO)
-                              Observability module charts: ${MODULES_HELM_REPO} (override with OPENCHOREO_MODULES_HELM_REPO)
+  --helm-repo URL             OCI Helm repository URL (default: ${HELM_REPO}, override with OPENRITI_HELM_REPO)
+                              Observability module charts: ${MODULES_HELM_REPO} (override with OPENRITI_MODULES_HELM_REPO)
   --local-charts              Use local chart paths instead of OCI registry
   --cp-chart PATH/URL         Custom Control Plane chart path or OCI URL
   --dp-chart PATH/URL         Custom Data Plane chart path or OCI URL
@@ -146,26 +146,26 @@ Prerequisite / Third-Party Dependencies:
 
 Examples:
   # Local development with local charts
-  $0 --cluster openchoreo-dev --local-charts --control-plane --data-plane
+  $0 --cluster openriti-dev --local-charts --control-plane --data-plane
 
   # Using OCI registry charts with specific version
-  $0 --cluster openchoreo-prod --control-plane --data-plane --version 0.1.0
+  $0 --cluster openriti-prod --control-plane --data-plane --version 0.1.0
 
   # Using OCI registry charts (pulls latest)
-  $0 --cluster openchoreo-prod --control-plane --data-plane
+  $0 --cluster openriti-prod --control-plane --data-plane
 
   # Quick-start with local charts and custom values
-  $0 --cluster openchoreo-quick-start --local-charts \\
+  $0 --cluster openriti-quick-start --local-charts \\
     --control-plane --cp-values install/quick-start/.values-cp.yaml \\
     --data-plane --dp-values install/quick-start/.values-dp.yaml
 
   # Mix of OCI and custom chart paths
-  $0 --cluster openchoreo \\
-    --control-plane --cp-chart oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-control-plane \\
+  $0 --cluster openriti \\
+    --control-plane --cp-chart oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-control-plane \\
     --data-plane --dp-chart /path/to/custom/data-plane
 
   # With extra images
-  $0 --cluster openchoreo-dev --local-charts --control-plane \\
+  $0 --cluster openriti-dev --local-charts --control-plane \\
     --extra-images "curlimages/curl:8.4.0,envoyproxy/envoy:distroless-v1.35.6"
 EOF
 }
@@ -214,7 +214,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --version)
-            OPENCHOREO_CHART_VERSION="$2"
+            OPENRITI_CHART_VERSION="$2"
             shift 2
             ;;
         --parallel)
@@ -411,10 +411,10 @@ resolve_chart_location() {
 
     # Default to OCI registry
     # Omit --version flag if empty to let Helm pull the latest version automatically
-    if [[ -z "$OPENCHOREO_CHART_VERSION" ]]; then
+    if [[ -z "$OPENRITI_CHART_VERSION" ]]; then
         echo "${HELM_REPO}/${chart_name}"
     else
-        echo "${HELM_REPO}/${chart_name} --version ${OPENCHOREO_CHART_VERSION}"
+        echo "${HELM_REPO}/${chart_name} --version ${OPENRITI_CHART_VERSION}"
     fi
 }
 
@@ -528,11 +528,11 @@ collect_images() {
     if [[ "$INCLUDE_CONTROL_PLANE" == "true" ]]; then
         log_info "Collecting Control Plane images..." >&2
         local cp_chart
-        cp_chart=$(resolve_chart_location "openchoreo-control-plane" "$CP_CHART")
+        cp_chart=$(resolve_chart_location "openriti-control-plane" "$CP_CHART")
         local cp_images=()
         while IFS= read -r line; do
             cp_images+=("$line")
-        done < <(get_helm_chart_images "$cp_chart" "${CP_VALUES}" "openchoreo-cp" \
+        done < <(get_helm_chart_images "$cp_chart" "${CP_VALUES}" "openriti-cp" \
             ${CP_SET_ARGS[@]+"${CP_SET_ARGS[@]}"})
         if [[ ${#cp_images[@]} -eq 0 ]]; then
             log_warning "No images found for Control Plane (helm template may have failed)" >&2
@@ -544,11 +544,11 @@ collect_images() {
     if [[ "$INCLUDE_DATA_PLANE" == "true" ]]; then
         log_info "Collecting Data Plane images..." >&2
         local dp_chart
-        dp_chart=$(resolve_chart_location "openchoreo-data-plane" "$DP_CHART")
+        dp_chart=$(resolve_chart_location "openriti-data-plane" "$DP_CHART")
         local dp_images=()
         while IFS= read -r line; do
             dp_images+=("$line")
-        done < <(get_helm_chart_images "$dp_chart" "${DP_VALUES}" "openchoreo-dp")
+        done < <(get_helm_chart_images "$dp_chart" "${DP_VALUES}" "openriti-dp")
         if [[ ${#dp_images[@]} -eq 0 ]]; then
             log_warning "No images found for Data Plane (helm template may have failed)" >&2
         fi
@@ -559,11 +559,11 @@ collect_images() {
     if [[ "$INCLUDE_WORKFLOW_PLANE" == "true" ]]; then
         log_info "Collecting Workflow Plane images..." >&2
         local wp_chart
-        wp_chart=$(resolve_chart_location "openchoreo-workflow-plane" "$WP_CHART")
+        wp_chart=$(resolve_chart_location "openriti-workflow-plane" "$WP_CHART")
         local wp_images=()
         while IFS= read -r line; do
             wp_images+=("$line")
-        done < <(get_helm_chart_images "$wp_chart" "${WP_VALUES}" "openchoreo-wp")
+        done < <(get_helm_chart_images "$wp_chart" "${WP_VALUES}" "openriti-wp")
         if [[ ${#wp_images[@]} -eq 0 ]]; then
             log_warning "No images found for Workflow Plane (helm template may have failed)" >&2
         fi
@@ -587,11 +587,11 @@ collect_images() {
     if [[ "$INCLUDE_OBSERVABILITY_PLANE" == "true" ]]; then
         log_info "Collecting Observability Plane images..." >&2
         local op_chart
-        op_chart=$(resolve_chart_location "openchoreo-observability-plane" "$OP_CHART")
+        op_chart=$(resolve_chart_location "openriti-observability-plane" "$OP_CHART")
         local op_images=()
         while IFS= read -r line; do
             op_images+=("$line")
-        done < <(get_helm_chart_images "$op_chart" "${OP_VALUES}" "openchoreo-op")
+        done < <(get_helm_chart_images "$op_chart" "${OP_VALUES}" "openriti-op")
         if [[ ${#op_images[@]} -eq 0 ]]; then
             log_warning "No images found for Observability Plane (helm template may have failed)" >&2
         fi

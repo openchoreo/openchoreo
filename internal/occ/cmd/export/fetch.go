@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -13,10 +13,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/pagination"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 // resourcePage holds typed list items and pagination.

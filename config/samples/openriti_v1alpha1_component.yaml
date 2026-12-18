@@ -1,0 +1,9 @@
+apiVersion: openriti.dev/v1alpha1
+kind: Component
+metadata:
+  labels:
+    app.kubernetes.io/name: openriti
+    app.kubernetes.io/managed-by: kustomize
+  name: component-sample
+spec:
+  # TODO(user): Add fields here

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -16,8 +16,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/config"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // settleTime is how long a spec waits, after a binding reaches a NotFound reason, for the
@@ -64,7 +64,7 @@ var _ = Describe("ReleaseBinding controller watches", func() {
 
 	syncedReason := func(name string) func() string {
 		return func() string {
-			rb := &openchoreov1alpha1.ReleaseBinding{}
+			rb := &openritiv1alpha1.ReleaseBinding{}
 			if err := k8sClient.Get(ctx, client.ObjectKey{Namespace: ns, Name: name}, rb); err != nil {
 				return ""
 			}
@@ -87,8 +87,8 @@ var _ = Describe("ReleaseBinding controller watches", func() {
 			dpName  = "dp-watch-env-missing"
 		)
 		DeferCleanup(forceDelete, rbName)
-		DeferCleanup(deleteObj, &openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}})
 		startController()
 
 		By("Creating the binding before its Environment")
@@ -112,9 +112,9 @@ var _ = Describe("ReleaseBinding controller watches", func() {
 			envName = "env-watch-default-dp"
 		)
 		DeferCleanup(forceDelete, rbName)
-		DeferCleanup(deleteObj, &openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}})
-		DeferCleanup(deleteObj, &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: controller.DefaultPlaneName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}})
+		DeferCleanup(deleteObj, &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: controller.DefaultPlaneName}})
 		startController()
 
 		By("Creating an Environment with no dataPlaneRef while no default data plane exists")

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/jwt"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/jwt"
 )
 
 // This file holds the helpers every surface adapter (REST's Middleware,
@@ -165,7 +165,7 @@ func RequestIDFromHeader(h http.Header) string {
 // source_ip is a hint, not forensic evidence. X-Forwarded-For is read
 // leftmost-first, which is the client-supplied end of the chain, so a client
 // can choose its own recorded source_ip. A proxy that appends — the common
-// case, including the gateway shipped with OpenChoreo — does not prevent
+// case, including the gateway shipped with OpenRiti — does not prevent
 // that; only one that strips or overwrites both headers does.
 //
 // Left this way deliberately. Reading the chain right-to-left would instead

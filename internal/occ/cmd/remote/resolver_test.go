@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -14,9 +14,9 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 // writeResolverCredential stores one credential whose access token is unusable, so any
@@ -135,9 +135,9 @@ func TestCallTokenRefreshesAnEmptyAccessToken(t *testing.T) {
 		switch r.URL.Path {
 		case "/.well-known/oauth-protected-resource":
 			body = map[string]any{
-				"authorization_servers":       []string{cpURL},
-				"openchoreo_clients":          []map[string]any{{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}}},
-				"openchoreo_security_enabled": true,
+				"authorization_servers":     []string{cpURL},
+				"openriti_clients":          []map[string]any{{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}}},
+				"openriti_security_enabled": true,
 			}
 		case "/.well-known/openid-configuration":
 			body = map[string]any{"authorization_endpoint": cpURL + "/authorize", "token_endpoint": cpURL + "/token"}

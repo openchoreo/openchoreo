@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package extractor
@@ -29,9 +29,9 @@ const (
 //
 // Example:
 //
-//	apiKey: "string | oc:sensitive=true oc:generated=true"
-//	userId: "string | oc:indexed=true"
-var allowedUnknownMarkerPrefixes = []string{"oc:"}
+//	apiKey: "string | riti:sensitive=true riti:generated=true"
+//	userId: "string | riti:indexed=true"
+var allowedUnknownMarkerPrefixes = []string{"riti:"}
 
 // Options configures schema extraction behavior.
 type Options struct {
@@ -296,7 +296,7 @@ func (c *converter) buildFieldSchema(raw any) (*apiextensions.JSONSchemaProps, e
 //   - Defaults: "default=dev" or "default={}" for objects
 //   - Enums: "enum=dev,staging,prod"
 //   - Documentation: "description='Port number' example=8080"
-//   - Custom annotations: "oc_sensitive=true" (with oc_ prefix)
+//   - Custom annotations: "riti:sensitive=true" (with riti: prefix)
 //
 // Note: The "required" marker is not allowed. Fields are required unless they have a default.
 //
@@ -440,7 +440,7 @@ func (c *converter) schemaFromCustomType(typeName string) (*apiextensions.JSONSc
 
 // applyConstraints parses constraint tokens and updates the schema in place.
 // The "required" marker is not allowed - use defaults to make fields optional.
-// Unknown markers cause errors unless they have an "oc_" prefix (reserved for annotations).
+// Unknown markers cause errors unless they have a "riti:" prefix (reserved for annotations).
 func (c *converter) applyConstraints(schema *apiextensions.JSONSchemaProps, constraintExpr, schemaType string) error {
 	if strings.TrimSpace(constraintExpr) == "" {
 		return nil

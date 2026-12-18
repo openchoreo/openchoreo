@@ -1,11 +1,11 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 openapi: 3.0.3
 info:
-  title: OpenChoreo Observer API
+  title: OpenRiti Observer API
   description: |
-    The OpenChoreo Observer API provides endpoints for querying logs,
+    The OpenRiti Observer API provides endpoints for querying logs,
     traces, and metrics from namespaces for components, projects, and environments,
     as well as logs from workflows.
     It integrates with separate observability modules to fetch the actual data via
@@ -16,7 +16,7 @@ info:
     Bearer token except `/health`.
   version: 1.0.0
   contact:
-    name: OpenChoreo Team
+    name: OpenRiti Team
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -438,8 +438,8 @@ paths:
         Multi-value filters OR within a parameter and AND across parameters.
 
         `labels` selects on the pod labels each record carries - for example
-        `labels=openchoreo.dev/plane%3Dcontrolplane` narrows the search for logs
-        from OpenChoreo control plane components. Being a label selector, its commas
+        `labels=openriti.dev/plane%3Dcontrolplane` narrows the search for logs
+        from OpenRiti control plane components. Being a label selector, its commas
         mean AND rather than OR.
       operationId: getPlatformLogs
       parameters:
@@ -1493,7 +1493,7 @@ components:
         items:
           type: string
           maxLength: 253
-        example: ["openchoreo-control-plane"]
+        example: ["openriti-control-plane"]
     PlatformLogsPodName:
       name: podName
       in: query
@@ -1532,11 +1532,11 @@ components:
         Kubernetes label selector over the pod labels on each record. Comma means AND
         here, matching `kubectl -l`. Equality-based selectors only (`key=value`); set-based
         operators are not supported. This is how plane attribution is expressed, for
-        example `openchoreo.dev/plane=controlplane,app.kubernetes.io/name=openbao`.
+        example `openriti.dev/plane=controlplane,app.kubernetes.io/name=openbao`.
       schema:
         type: string
         maxLength: 256
-        example: openchoreo.dev/plane=controlplane
+        example: openriti.dev/plane=controlplane
     PlatformLogsLogLevels:
       name: logLevels
       in: query
@@ -1741,27 +1741,27 @@ components:
       properties:
         componentName:
           type: string
-          description: The OpenChoreo component name that generated the log
+          description: The OpenRiti component name that generated the log
         projectName:
           type: string
-          description: The OpenChoreo project name that generated the log
+          description: The OpenRiti project name that generated the log
         environmentName:
           type: string
-          description: The OpenChoreo environment name that generated the log
+          description: The OpenRiti environment name that generated the log
         namespaceName:
           type: string
-          description: The OpenChoreo namespace name that generated the log
+          description: The OpenRiti namespace name that generated the log
         componentUid:
           type: string
-          description: The OpenChoreo component UID that generated the log
+          description: The OpenRiti component UID that generated the log
           format: uuid
         projectUid:
           type: string
-          description: The OpenChoreo project UID that generated the log
+          description: The OpenRiti project UID that generated the log
           format: uuid
         environmentUid:
           type: string
-          description: The OpenChoreo environment UID that generated the log
+          description: The OpenRiti environment UID that generated the log
           format: uuid
         releaseLineName:
           type: string
@@ -1772,10 +1772,10 @@ components:
           format: uuid
         resourceName:
           type: string
-          description: The OpenChoreo Resource name that generated the log. Present for resource-scoped queries.
+          description: The OpenRiti Resource name that generated the log. Present for resource-scoped queries.
         resourceUid:
           type: string
-          description: The OpenChoreo Resource UID that generated the log. Present for resource-scoped queries.
+          description: The OpenRiti Resource UID that generated the log. Present for resource-scoped queries.
         containerName:
           type: string
           description: The container name that generated the log
@@ -2111,7 +2111,7 @@ components:
           description: Emitting services.
           items:
             type: string
-          example: ["openchoreo-api"]
+          example: ["openriti-api"]
         surface:
           type: array
           uniqueItems: true
@@ -2239,7 +2239,7 @@ components:
       type: object
       description: |
         Filters on the record's `resource` group — the target of the action and the
-        point in OpenChoreo's tree the decision was authorized at. Named and nested as
+        point in OpenRiti's tree the decision was authorized at. Named and nested as
         the record is.
 
         These are filters, not scopes: see `AuditLogsQueryRequest`.
@@ -2256,7 +2256,7 @@ components:
           type: array
           uniqueItems: true
           maxItems: 20
-          description: OpenChoreo namespaces.
+          description: OpenRiti namespaces.
           items:
             type: string
           example: ["default"]
@@ -2560,7 +2560,7 @@ components:
         producer:
           type: string
           description: Emitting service.
-          example: openchoreo-api
+          example: openriti-api
         surface:
           type: string
           description: |
@@ -2698,7 +2698,7 @@ components:
     AuditLogResource:
       type: object
       description: |
-        The target resource, and the point in OpenChoreo's tree the decision was
+        The target resource, and the point in OpenRiti's tree the decision was
         authorized at. Absent on a rejection that resolved no operation.
       properties:
         type:
@@ -2912,34 +2912,34 @@ components:
           properties:
             componentName:
               type: string
-              description: The OpenChoreo component name the event is associated with
+              description: The OpenRiti component name the event is associated with
             projectName:
               type: string
-              description: The OpenChoreo project name the event is associated with
+              description: The OpenRiti project name the event is associated with
             environmentName:
               type: string
-              description: The OpenChoreo environment name the event is associated with
+              description: The OpenRiti environment name the event is associated with
             namespaceName:
               type: string
-              description: The OpenChoreo namespace name the event is associated with
+              description: The OpenRiti namespace name the event is associated with
             componentUid:
               type: string
-              description: The OpenChoreo component UID the event is associated with
+              description: The OpenRiti component UID the event is associated with
               format: uuid
             projectUid:
               type: string
-              description: The OpenChoreo project UID the event is associated with
+              description: The OpenRiti project UID the event is associated with
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID the event is associated with
+              description: The OpenRiti environment UID the event is associated with
               format: uuid
             resourceName:
               type: string
-              description: The OpenChoreo Resource name the event is associated with. Present for resource-scoped queries.
+              description: The OpenRiti Resource name the event is associated with. Present for resource-scoped queries.
             resourceUid:
               type: string
-              description: The OpenChoreo Resource UID the event is associated with. Present for resource-scoped queries.
+              description: The OpenRiti Resource UID the event is associated with. Present for resource-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -3176,7 +3176,7 @@ components:
           type: string
           format: uuid
           description: |
-            OpenChoreo component UID. Populated from the metrics backend; useful
+            OpenRiti component UID. Populated from the metrics backend; useful
             for stable matching when the human-readable name is unavailable.
         service:
           type: string
@@ -3193,7 +3193,7 @@ components:
         projectUid:
           type: string
           format: uuid
-          description: OpenChoreo project UID.
+          description: OpenRiti project UID.
         namespace:
           type: string
           description: Namespace the node lives in.
@@ -3272,7 +3272,7 @@ components:
         The runtime topology response. Nodes and edges contain only entities for
         which traffic was observed during the requested time window. Static topology
         (workload dependency graph) is NOT included in this response; it must be
-        fetched separately from the OpenChoreo API.
+        fetched separately from the OpenRiti API.
       properties:
         nodes:
           type: array
@@ -3496,7 +3496,7 @@ components:
           $ref: "#/components/schemas/ComponentSearchScope"
       required: [startTime, endTime, searchScope]
 
-    # The OpenChoreo resource an alert or incident belongs to. Referenced from
+    # The OpenRiti resource an alert or incident belongs to. Referenced from
     # AlertMetadata, Incident and IncidentPutResponse, which each carried their
     # own copy of this object.
     ResourceLabels:
@@ -4003,7 +4003,7 @@ components:
       type: object
       description: |
         OAuth 2.0 protected resource metadata as defined in RFC 9728.
-        `openchoreo_security_enabled` is an OpenChoreo extension, permitted by
+        `openriti_security_enabled` is an OpenRiti extension, permitted by
         RFC 9728 §2.
       required:
         - resource_name
@@ -4015,11 +4015,11 @@ components:
         resource_name:
           type: string
           description: Human-readable name of the protected resource
-          example: OpenChoreo Observer MCP Server
+          example: OpenRiti Observer MCP Server
         resource:
           type: string
           description: URL of the protected resource
-          example: https://observer.openchoreo.dev/mcp
+          example: https://observer.openriti.dev/mcp
         authorization_servers:
           type: array
           description: List of authorization server URLs
@@ -4037,7 +4037,7 @@ components:
           description: Supported OAuth scopes
           items:
             type: string
-        openchoreo_security_enabled:
+        openriti_security_enabled:
           type: boolean
           description: Whether authentication is enforced on this server
 

@@ -5,7 +5,7 @@ includeAllFields: true
 includeFieldDescriptions: true
 includeStructuralComments: true
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service

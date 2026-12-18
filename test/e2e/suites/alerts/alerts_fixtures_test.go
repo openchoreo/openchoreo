@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -13,13 +13,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 const (
 	clusterDataPlane   = "e2e-shared"
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 
 	projectName = "alerts-proj"
@@ -31,7 +31,7 @@ const (
 	releaseBindingSuffix   = "-" + envDev
 	servicePort            = 9090
 	notificationChannel    = "webhook-notification-channel-development"
-	imageGreeter           = "ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
+	imageGreeter           = "ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
 	curlImage              = "curlimages/curl:8.10.1"
 	curlPodLabel           = "app=alerts-tester"
 	curlContainer          = "tester"
@@ -62,7 +62,7 @@ func cpNamespaceYAML() string {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/control-plane": "true",
+				"openriti.dev/control-plane": "true",
 			},
 		},
 	}
@@ -70,17 +70,17 @@ func cpNamespaceYAML() string {
 }
 
 func platformResourcesYAML() string {
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "default",
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": "default"},
+			Labels:    map[string]string{"openriti.dev/name": "default"},
 		},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-				SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: envDev},
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{{
+				SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: envDev},
+				TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 					{Name: envStaging},
 				},
 			}},
@@ -88,48 +88,48 @@ func platformResourcesYAML() string {
 	}
 	envs := make([]any, 0, 2)
 	for _, name := range []string{envDev, envStaging} {
-		envs = append(envs, &openchoreov1alpha1.Environment{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		envs = append(envs, &openritiv1alpha1.Environment{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: cpNs,
-				Labels:    map[string]string{"openchoreo.dev/name": name},
+				Labels:    map[string]string{"openriti.dev/name": name},
 			},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 			},
 		})
 	}
-	proj := &openchoreov1alpha1.Project{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+	proj := &openritiv1alpha1.Project{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      projectName,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": projectName},
+			Labels:    map[string]string{"openriti.dev/name": projectName},
 		},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
 		},
 	}
 	// ProjectReleaseBinding deploys the project to the development environment,
 	// creating its cell (DP) namespace. spec.projectRelease is left unset; the
 	// Project controller seeds it once the first ProjectRelease is cut.
-	binding := &openchoreov1alpha1.ProjectReleaseBinding{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+	binding := &openritiv1alpha1.ProjectReleaseBinding{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      projectName + "-" + envDev,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/project":     projectName,
-				"openchoreo.dev/environment": envDev,
+				"openriti.dev/project":     projectName,
+				"openriti.dev/environment": envDev,
 			},
 		},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
+		Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
 			Environment: envDev,
 		},
 	}
@@ -144,7 +144,7 @@ func platformResourcesYAML() string {
 // so the URL stays stable across spec runs.
 func notificationChannelYAML() string {
 	body := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "ObservabilityAlertsNotificationChannel",
 		"metadata": map[string]any{
 			"name":      notificationChannel,
@@ -200,12 +200,12 @@ func alertComponentYAML(componentName string, rules ...alertRuleFixture) string 
 		}
 	}
 	comp := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "Component",
 		"metadata": map[string]any{
 			"name":      componentName,
 			"namespace": cpNs,
-			"labels":    map[string]string{"openchoreo.dev/name": componentName},
+			"labels":    map[string]string{"openriti.dev/name": componentName},
 		},
 		"spec": map[string]any{
 			"owner": map[string]any{"projectName": projectName},
@@ -218,12 +218,12 @@ func alertComponentYAML(componentName string, rules ...alertRuleFixture) string 
 		},
 	}
 	wl := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "Workload",
 		"metadata": map[string]any{
 			"name":      componentName,
 			"namespace": cpNs,
-			"labels":    map[string]string{"openchoreo.dev/name": componentName},
+			"labels":    map[string]string{"openriti.dev/name": componentName},
 		},
 		"spec": map[string]any{
 			"owner": map[string]any{
@@ -244,7 +244,7 @@ func alertComponentYAML(componentName string, rules ...alertRuleFixture) string 
 		},
 	}
 	rb := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "ReleaseBinding",
 		"metadata": map[string]any{
 			"name":      componentName + releaseBindingSuffix,
@@ -314,9 +314,9 @@ func curlPodYAML(dpNamespace string) string {
 			Name:      "alerts-tester",
 			Namespace: dpNamespace,
 			Labels: map[string]string{
-				"app":                       "alerts-tester",
-				"openchoreo.dev/project":    projectName,
-				"openchoreo.dev/managed-by": "e2e-alerts",
+				"app":                     "alerts-tester",
+				"openriti.dev/project":    projectName,
+				"openriti.dev/managed-by": "e2e-alerts",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{

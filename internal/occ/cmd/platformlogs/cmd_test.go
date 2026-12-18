@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package platformlogs
@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
 )
 
 func mockFactory(mc *mocks.MockInterface) client.NewClientFunc {
@@ -33,7 +33,7 @@ func TestNewClusterPlaneLogsCmd_Use(t *testing.T) {
 	cmd := NewClusterPlaneLogsCmd(errFactory("unused"))
 	assert.Equal(t, "logs [CLUSTER_OBSERVABILITY_PLANE_NAME]", cmd.Use)
 	assert.Equal(t, "logs", cmd.Name())
-	// The plane resource is cluster-scoped, so there is no OpenChoreo namespace to give.
+	// The plane resource is cluster-scoped, so there is no OpenRiti namespace to give.
 	assert.Nil(t, cmd.Flags().Lookup("namespace"))
 }
 
@@ -111,10 +111,10 @@ func TestLogsParams(t *testing.T) {
 	cmd := NewClusterPlaneLogsCmd(errFactory("unused"))
 	for flag, value := range map[string]string{
 		"cluster":       "clusterX,clusterY",
-		"pod-namespace": "openchoreo-control-plane",
+		"pod-namespace": "openriti-control-plane",
 		"pod":           "controller-manager-abc",
 		"container":     "manager",
-		"selector":      "openchoreo.dev/plane=controlplane",
+		"selector":      "openriti.dev/plane=controlplane",
 		"level":         "ERROR,WARN",
 		"search":        "reconcile failed",
 		"output":        outputJSON,
@@ -127,10 +127,10 @@ func TestLogsParams(t *testing.T) {
 
 	params := logsParams(cmd)
 	assert.Equal(t, []string{"clusterX", "clusterY"}, params.Clusters)
-	assert.Equal(t, []string{"openchoreo-control-plane"}, params.PodNamespaces)
+	assert.Equal(t, []string{"openriti-control-plane"}, params.PodNamespaces)
 	assert.Equal(t, []string{"controller-manager-abc"}, params.Pods)
 	assert.Equal(t, []string{"manager"}, params.Containers)
-	assert.Equal(t, "openchoreo.dev/plane=controlplane", params.Selector)
+	assert.Equal(t, "openriti.dev/plane=controlplane", params.Selector)
 	assert.Equal(t, []string{"ERROR", "WARN"}, params.Levels)
 	assert.Equal(t, "reconcile failed", params.Search)
 	assert.Equal(t, outputJSON, params.Output)

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -13,8 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/localdevaddresses"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/localdevaddresses"
 )
 
 // rawTemplate marshals a Go map into a runtime.RawExtension for use as a
@@ -444,7 +444,7 @@ func TestValidateLocalDevAddressesAnnotation(t *testing.T) {
 	t.Run("absent_annotation_is_valid", func(t *testing.T) {
 		require.Empty(t, ValidateLocalDevAddressesAnnotation(nil, outputs, annotationsPath))
 		require.Empty(t, ValidateLocalDevAddressesAnnotation(
-			map[string]string{"openchoreo.dev/description": "unrelated"}, outputs, annotationsPath))
+			map[string]string{"openriti.dev/description": "unrelated"}, outputs, annotationsPath))
 	})
 
 	// A typo in an output name would otherwise surface as a dependency with no address,
@@ -452,7 +452,7 @@ func TestValidateLocalDevAddressesAnnotation(t *testing.T) {
 	t.Run("rejects_undeclared_host_output", func(t *testing.T) {
 		errs := validate("database=outputs.nope:outputs.port")
 		require.Len(t, errs, 1)
-		require.Equal(t, "metadata.annotations[openchoreo.dev/local-dev-addresses]", errs[0].Field)
+		require.Equal(t, "metadata.annotations[openriti.dev/local-dev-addresses]", errs[0].Field)
 		require.Contains(t, errs[0].Detail, `host output "nope" is not declared`)
 	})
 
@@ -466,7 +466,7 @@ func TestValidateLocalDevAddressesAnnotation(t *testing.T) {
 	t.Run("rejects_shared_port_output", func(t *testing.T) {
 		errs := validate("writer=outputs.host:outputs.port,reader=outputs.host:outputs.port")
 		require.Len(t, errs, 1)
-		require.Equal(t, "metadata.annotations[openchoreo.dev/local-dev-addresses]", errs[0].Field)
+		require.Equal(t, "metadata.annotations[openriti.dev/local-dev-addresses]", errs[0].Field)
 		require.Contains(t, errs[0].Detail, `already used by address "writer"`)
 	})
 
@@ -476,7 +476,7 @@ func TestValidateLocalDevAddressesAnnotation(t *testing.T) {
 		for _, value := range []string{"database", "database=outputs.host", "database=host:port", "database=outputs.host:outputs.port,"} {
 			errs := validate(value)
 			require.Len(t, errs, 1, "value %q", value)
-			require.Equal(t, "metadata.annotations[openchoreo.dev/local-dev-addresses]", errs[0].Field)
+			require.Equal(t, "metadata.annotations[openriti.dev/local-dev-addresses]", errs[0].Field)
 		}
 	})
 

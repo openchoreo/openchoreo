@@ -1,0 +1,160 @@
+{{- if .Values.openritiApi.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+data:
+  config.yaml: |
+    server:
+      bind_address: {{ .Values.openritiApi.config.server.bind_address | quote }}
+      port: {{ .Values.openritiApi.config.server.port }}
+      public_url: {{ .Values.openritiApi.config.server.publicUrl | quote }}
+      timeouts:
+        {{- toYaml .Values.openritiApi.config.server.timeouts | nindent 8 }}
+      tls:
+        {{- toYaml .Values.openritiApi.config.server.tls | nindent 8 }}
+      middleware: {}
+
+    security:
+      enabled: {{ .Values.security.enabled }}
+      authentication:
+        jwt:
+          audiences:
+            {{- if .Values.security.jwt.audience }}
+            - {{ .Values.security.jwt.audience | quote }}
+            {{- else }}
+            []
+            {{- end }}
+          clock_skew: {{ .Values.openritiApi.config.security.authentication.jwt.clock_skew | quote }}
+          jwks:
+            refresh_interval: {{ .Values.openritiApi.config.security.authentication.jwt.jwks.refresh_interval | quote }}
+            skip_tls_verify: {{ .Values.openritiApi.config.security.authentication.jwt.jwks.skip_tls_verify }}
+      subjects:
+        {{- toYaml .Values.openritiApi.config.security.subjects | nindent 8 }}
+      authorization:
+        enabled: {{ .Values.security.authz.enabled }}
+        cache:
+          {{- toYaml .Values.openritiApi.config.security.authorization.cache | nindent 10 }}
+        resync_interval: {{ .Values.openritiApi.config.security.authorization.resync_interval | quote }}
+
+    identity:
+      oidc:
+        issuer: {{ .Values.security.oidc.issuer | quote }}
+        jwks_url: {{ .Values.security.oidc.jwksUrl | quote }}
+        authorization_endpoint: {{ .Values.security.oidc.authorizationUrl | quote }}
+        token_endpoint: {{ .Values.security.oidc.tokenUrl | quote }}
+      clients:
+        {{- range .Values.security.oidc.externalClients }}
+        {{ .name }}:
+          client_id: {{ .client_id | quote }}
+          scopes:
+            {{- toYaml .scopes | nindent 12 }}
+        {{- end }}
+      mcp_oauth_scopes:
+        {{- toYaml .Values.security.oidc.mcpOAuthScopes | nindent 8 }}
+
+    mcp:
+      enabled: {{ .Values.openritiApi.config.mcp.enabled }}
+      toolsets:
+        {{- toYaml .Values.openritiApi.config.mcp.toolsets | nindent 8 }}
+
+    audit:
+      enabled: {{ .Values.openritiApi.config.audit.enabled }}
+      observability_plane_ref:
+        kind: {{ .Values.openritiApi.config.audit.observabilityPlaneRef.kind | quote }}
+        name: {{ .Values.openritiApi.config.audit.observabilityPlaneRef.name | quote }}
+        namespace: {{ .Values.openritiApi.config.audit.observabilityPlaneRef.namespace | quote }}
+      defaults:
+        {{- toYaml .Values.openritiApi.config.audit.defaults | nindent 8 }}
+      policies:
+        {{- toYaml .Values.openritiApi.config.audit.policies | nindent 8 }}
+      actor:
+        id_claim: {{ .Values.openritiApi.config.audit.actor.idClaim | quote }}
+
+{{- /*
+Built-in traversal rules come from the chart file
+files/resource-tree-builtin-rules.yaml rather than from values, so no --set or
+-f can edit them. Operator rules from openritiApi.config.resourceTree.rules
+are appended after them. The API server replaces its compiled-in rules whenever
+config supplies any, so this rendered list is the complete rule set.
+
+The trailing `default list` is load-bearing: concat returns a nil slice when
+both inputs are empty, which would render as null rather than [].
+
+All three guards are required. fromYamlArray never fails a render: it returns an
+empty list for missing, empty, `null` and `[]` input, and a one-element list
+holding the parse error as a string for a map or scalar. A raw-emptiness check
+alone therefore lets a `null` or `[]` file through as zero rules.
+*/}}
+{{- $resourceTree := .Values.openritiApi.config.resourceTree }}
+{{- $builtInRules := list }}
+{{- if not $resourceTree.disableBuiltInRules }}
+{{- $rawBuiltInRules := .Files.Get "files/resource-tree-builtin-rules.yaml" }}
+{{- if not $rawBuiltInRules }}
+{{- fail "files/resource-tree-builtin-rules.yaml is missing or empty; the built-in resource tree rules cannot be rendered" }}
+{{- end }}
+{{- $builtInRules = fromYamlArray $rawBuiltInRules }}
+{{- if not $builtInRules }}
+{{- fail "files/resource-tree-builtin-rules.yaml parsed to an empty rule list; rendering it would switch child discovery off for the whole install" }}
+{{- end }}
+{{- range $rule := $builtInRules }}
+{{- if ne (kindOf $rule) "map" }}
+{{- fail (printf "files/resource-tree-builtin-rules.yaml is not a list of rules: %v" $rule) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+    resource_tree:
+      # Built-in rules from files/resource-tree-builtin-rules.yaml, then openritiApi.config.resourceTree.rules.
+      rules:
+        {{- toYaml (concat $builtInRules ($resourceTree.rules | default list) | default list) | nindent 8 }}
+
+    secret_management:
+      enabled: {{ .Values.features.secretManagement.enabled }}
+      remote_key_prefix: {{ .Values.features.secretManagement.remoteKeyPrefix | quote }}
+      remote_key_separator: {{ .Values.features.secretManagement.remoteKeySeparator | quote }}
+
+    cluster_gateway:
+      enabled: {{ if hasKey .Values.openritiApi.clusterGateway "enabled" }}{{ .Values.openritiApi.clusterGateway.enabled }}{{ else }}true{{ end }}
+      url: {{ .Values.openritiApi.clusterGateway.url | quote }}
+      tls:
+        ca_cert_path: {{ .Values.openritiApi.clusterGateway.tls.caPath | quote }}
+        {{- if .Values.clusterGateway.internalMtls.enabled }}
+        client_cert_path: {{ .Values.openritiApi.clusterGateway.tls.clientCertPath | quote }}
+        client_key_path: {{ .Values.openritiApi.clusterGateway.tls.clientKeyPath | quote }}
+        {{- end }}
+        insecure: {{ .Values.openritiApi.clusterGateway.tls.insecure }}
+
+    {{- with .Values.openritiApi.config.remoteConnect }}
+    {{- if .enabled }}
+    remote_connect:
+      enabled: true
+      signing_key_path: {{ .signingKeyPath | quote }}
+      key_id: {{ .keyId | quote }}
+      issuer: {{ .issuer | quote }}
+      ttl_seconds: {{ .ttlSeconds }}
+      secret_ttl_seconds: {{ .secretTtlSeconds }}
+      max_session_seconds: {{ .maxSessionSeconds }}
+      secrets_enabled: {{ .secretsEnabled }}
+      agent_image: "{{ include "openriti-control-plane.image" (dict "context" $ "image" .agentImage) }}"
+      agent_image_pull_policy: {{ .agentImage.pullPolicy | quote }}
+      agent_listen_port: {{ .agentListenPort }}
+      agent_max_sessions: {{ .agentMaxSessions }}
+      agent_authorize_rate: {{ .agentAuthorizeRate }}
+      agent_authorize_burst: {{ .agentAuthorizeBurst }}
+      entrypoint_address: {{ .entrypointAddress | quote }}
+      sni_suffix: {{ .sniSuffix | quote }}
+      authorize_url: {{ .authorizeUrl | quote }}
+      authorize_insecure: {{ .authorizeInsecure }}
+      reaper_interval_seconds: {{ .reaperIntervalSeconds }}
+      reaper_ttl_seconds: {{ .reaperTtlSeconds }}
+    {{- end }}
+    {{- end }}
+
+    logging:
+      {{- toYaml .Values.openritiApi.config.logging | nindent 6 }}
+{{- end }}

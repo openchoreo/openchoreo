@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -11,11 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const filterFixtureJSON = `{
-  "apiVersion":"openchoreo.dev/v1alpha1",
+  "apiVersion":"openriti.dev/v1alpha1",
   "kind":"Component",
   "metadata":{
     "name":"backend","namespace":"acme",
@@ -26,8 +26,8 @@ const filterFixtureJSON = `{
     "labels":{"team":"payments"},
     "annotations":{
       "kubectl.kubernetes.io/last-applied-configuration":"previous apply data",
-      "openchoreo.dev/restartedAt":"2026-11-17T08:00:00Z",
-      "openchoreo.dev/description":"Payments backend",
+      "openriti.dev/restartedAt":"2026-11-17T08:00:00Z",
+      "openriti.dev/description":"Payments backend",
       "meta.helm.sh/release-name":"existing-release",
       "meta.helm.sh/release-namespace":"existing-namespace",
       "argocd.argoproj.io/tracking-id":"existing-application",
@@ -42,7 +42,7 @@ const filterFixtureJSON = `{
       "bigNumber":9007199254740993,"fraction":0.1234567890123456789,
       "status":"application-state","uid":"business-id",
       "metadata":{"uid":"nested-business-id","creationTimestamp":"user-value"},
-      "annotations":{"openchoreo.dev/restartedAt":"keep-nested-value"},
+      "annotations":{"openriti.dev/restartedAt":"keep-nested-value"},
       "enabled":false,"replicas":0,"emptyText":"","nothing":null,"emptyList":[]
     }
   },
@@ -68,7 +68,7 @@ func TestFilter_ApprovedPolicyAndNumberPreservation(t *testing.T) {
 	assert.JSONEq(t, `{
       "name":"backend","namespace":"acme","labels":{"team":"payments"},
       "annotations":{
-        "openchoreo.dev/description":"Payments backend",
+        "openriti.dev/description":"Payments backend",
         "meta.helm.sh/release-name":"existing-release",
         "meta.helm.sh/release-namespace":"existing-namespace",
         "argocd.argoproj.io/tracking-id":"existing-application",
@@ -146,16 +146,16 @@ func TestFilter_DeletionMarkers(t *testing.T) {
 }
 
 func TestFilter_AnnotationContainersAndNamespaceLabels(t *testing.T) {
-	for _, annotations := range []string{"", `,"annotations":null`, `,"annotations":{}`, `,"annotations":{"openchoreo.dev/restartedAt":"old"}`} {
+	for _, annotations := range []string{"", `,"annotations":null`, `,"annotations":{}`, `,"annotations":{"openriti.dev/restartedAt":"old"}`} {
 		resource := Resource{
 			Kind: namespaceKind, Name: testExportNamespace,
-			Object: json.RawMessage(`{"metadata":{"name":"acme","labels":{"openchoreo.dev/control-plane":"true"}` + annotations + `}}`),
+			Object: json.RawMessage(`{"metadata":{"name":"acme","labels":{"openriti.dev/control-plane":"true"}` + annotations + `}}`),
 		}
 		filtered, err := Filter(context.Background(), []Resource{resource})
 		require.NoError(t, err)
 		require.Len(t, filtered, 1)
 		metadata := filtered[0].Object.(resourceDocument)["metadata"].(map[string]any)
-		assert.Equal(t, map[string]any{"openchoreo.dev/control-plane": "true"}, metadata["labels"])
+		assert.Equal(t, map[string]any{"openriti.dev/control-plane": "true"}, metadata["labels"])
 		annotations, _ := metadata["annotations"].(map[string]any)
 		assert.NotContains(t, annotations, restartedAtAnnotation)
 	}
@@ -225,9 +225,9 @@ func TestFilter_EquivalentDocumentsProduceIdenticalFiles(t *testing.T) {
 	first.Object = json.RawMessage(`{
 		"spec":{"parameters":{"z":true,"a":"123"},"owner":{"projectName":"store"}},
 		"metadata":{"namespace":"acme","name":"sample"},
-		"kind":"Component","apiVersion":"openchoreo.dev/v1alpha1"}`)
+		"kind":"Component","apiVersion":"openriti.dev/v1alpha1"}`)
 	second.Object = json.RawMessage(`{
-		"apiVersion":"openchoreo.dev/v1alpha1","kind":"Component",
+		"apiVersion":"openriti.dev/v1alpha1","kind":"Component",
 		"metadata":{"name":"sample","namespace":"acme"},
 		"spec":{"owner":{"projectName":"store"},"parameters":{"a":"123","z":true}}}`)
 	exports := make([][]SerializedFile, 0, 2)

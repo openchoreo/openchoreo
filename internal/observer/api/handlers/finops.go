@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -8,9 +8,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service"
 )
 
 // GetComponentCosts handles

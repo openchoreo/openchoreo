@@ -1,6 +1,6 @@
-# OpenChoreo Perch Agent
+# OpenRiti Perch Agent
 
-A read-only control-plane copilot service that consumes the openchoreo MCP server and answers user questions over a streaming NDJSON chat endpoint. Mutating tools are filtered out of the catalog and hard-refused by `WriteGuardMiddleware`; the agent can only inspect state, not change it.
+A read-only control-plane copilot service that consumes the openriti MCP server and answers user questions over a streaming NDJSON chat endpoint. Mutating tools are filtered out of the catalog and hard-refused by `WriteGuardMiddleware`; the agent can only inspect state, not change it.
 
 ## Status
 
@@ -25,14 +25,14 @@ Required env vars:
 - `PERCH_MODEL_NAME` — e.g. `openai:gpt-5`
 - `PERCH_LLM_API_KEY`
 - `JWT_JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE` — point at your IDP
-- `OPENCHOREO_API_URL` — defaults to the in-cluster URL
+- `OPENRITI_API_URL` — defaults to the in-cluster URL
 
 See `src/config.py` for the full list.
 
 ## Check authoring (optional)
 
 Check authoring chats use the check tools that Backstage's `mcp-actions` backend serves
-(see `docs/scoring-compliance/check-authoring-mcp.md` in openchoreo/backstage-plugins).
+(see `docs/scoring-compliance/check-authoring-mcp.md` in openriti/backstage-plugins).
 
 - `BACKSTAGE_MCP_URL` — e.g. `http://backstage:7007/api/mcp-actions/v1/check-authoring`. Empty turns check authoring's tools off.
 - `PORTAL_ASSISTANT_ACTION_SECRET` — signs confirm cards; at least 32 bytes. Set the same value on every

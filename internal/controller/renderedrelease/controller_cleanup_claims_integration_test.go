@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -15,14 +15,14 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 	const (
-		manage  = openchoreov1alpha1.RenderedReleaseModeManage
-		observe = openchoreov1alpha1.RenderedReleaseModeObserve
+		manage  = openritiv1alpha1.RenderedReleaseModeManage
+		observe = openritiv1alpha1.RenderedReleaseModeObserve
 	)
 	var f *releaseFixture
 
@@ -66,7 +66,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 		Expect(f.live(obj).GetResourceVersion()).To(Equal(obj.GetResourceVersion()))
 	}
 	released := func() bool {
-		return apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{}))
+		return apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openritiv1alpha1.RenderedRelease{}))
 	}
 	isGiveBack := func(r *planeRequest) bool { return r.contentType == string(types.JSONPatchType) }
 
@@ -74,11 +74,11 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 	ways := []struct {
 		name        string
 		targetPlane string
-		changes     []func(*openchoreov1alpha1.RenderedReleaseSpec)
+		changes     []func(*openritiv1alpha1.RenderedReleaseSpec)
 		finalizes   bool
 	}{
-		{name: "the template drops it", changes: []func(*openchoreov1alpha1.RenderedReleaseSpec){rendering()}},
-		{name: "the release moves to Observe, with its resources still listed", changes: []func(*openchoreov1alpha1.RenderedReleaseSpec){inMode(observe)}},
+		{name: "the template drops it", changes: []func(*openritiv1alpha1.RenderedReleaseSpec){rendering()}},
+		{name: "the release moves to Observe, with its resources still listed", changes: []func(*openritiv1alpha1.RenderedReleaseSpec){inMode(observe)}},
 		{name: "the release is deleted", finalizes: true},
 		{name: "the release is deleted on the observability plane", targetPlane: targetPlaneObservabilityPlane, finalizes: true},
 	}
@@ -90,7 +90,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 			}
 			leave := func(claims ...*unstructured.Unstructured) {
 				GinkgoHelper()
-				f.change(append([]func(*openchoreov1alpha1.RenderedReleaseSpec){claiming(claims...)}, way.changes...)...)
+				f.change(append([]func(*openritiv1alpha1.RenderedReleaseSpec){claiming(claims...)}, way.changes...)...)
 				if way.finalizes {
 					f.deleteRelease()
 				}
@@ -178,14 +178,14 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 	}
 
 	Describe("a claimed object that isn't rendered", func() {
-		for i, mode := range []openchoreov1alpha1.RenderedReleaseMode{manage, observe} {
+		for i, mode := range []openritiv1alpha1.RenderedReleaseMode{manage, observe} {
 			start := func(name string) *unstructured.Unstructured {
 				GinkgoHelper()
 				f = newReleaseFixture(fmt.Sprintf("claims-%s-%d", name, i), "")
 				DeferCleanup(func() { _ = k8sClient.Delete(ctx, f.object("a")) })
 				return f.object("a")
 			}
-			expectOnlyRead := func(health openchoreov1alpha1.HealthStatus) {
+			expectOnlyRead := func(health openritiv1alpha1.HealthStatus) {
 				GinkgoHelper()
 				Expect(f.writes()).To(BeEmpty())
 				observed := fetchRelease(f.name).Status.ObservedResources
@@ -197,7 +197,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 				a := start("missing")
 				f.change(inMode(mode), claiming(a))
 				f.mustPass()
-				expectOnlyRead(openchoreov1alpha1.HealthStatusUnknown)
+				expectOnlyRead(openritiv1alpha1.HealthStatusUnknown)
 			})
 
 			It(fmt.Sprintf("in %s mode: is only read when it is outside", mode), func() {
@@ -205,7 +205,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 				Expect(k8sClient.Create(ctx, a, client.FieldOwner("helm"))).To(Succeed())
 				f.change(inMode(mode), claiming(a))
 				f.mustPass()
-				expectOnlyRead(openchoreov1alpha1.HealthStatusHealthy)
+				expectOnlyRead(openritiv1alpha1.HealthStatusHealthy)
 				expectUnchanged(a)
 			})
 
@@ -220,7 +220,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 				Expect(k8sClient.Patch(ctx, a, client.Apply, client.ForceOwnership, client.FieldOwner(ControllerName))).To(Succeed())
 				f.change(inMode(mode), claiming(f.object("a")))
 				f.mustPass()
-				expectOnlyRead(openchoreov1alpha1.HealthStatusHealthy)
+				expectOnlyRead(openritiv1alpha1.HealthStatusHealthy)
 				expectUnchanged(a)
 			})
 
@@ -233,7 +233,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 
 				By("The next pass only reads it")
 				f.mustPass()
-				expectOnlyRead(openchoreov1alpha1.HealthStatusHealthy)
+				expectOnlyRead(openritiv1alpha1.HealthStatusHealthy)
 			})
 
 			It(fmt.Sprintf("in %s mode: is given back when an earlier release of this name applied it", mode), func() {
@@ -322,7 +322,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 
 		It("of a kind that is not listed, by reading the claim", func() {
 			f = newReleaseFixture("match-unlisted", "")
-			widget := unstructuredObj("test.openchoreo.dev/v1", "Widget", f.own, "w")
+			widget := unstructuredObj("test.openriti.dev/v1", "Widget", f.own, "w")
 			widget.Object["spec"] = map[string]any{"size": "small"}
 			applied := applyFirst(widget)[0]
 			release := fetchRelease(f.name)
@@ -348,10 +348,10 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 
 	Describe("an object renamed under its ID", func() {
 		// renamed renders an object named b under the ID a.
-		renamed := func() func(*openchoreov1alpha1.RenderedReleaseSpec) {
+		renamed := func() func(*openritiv1alpha1.RenderedReleaseSpec) {
 			GinkgoHelper()
 			render := rendering(f.object("b"))
-			return func(spec *openchoreov1alpha1.RenderedReleaseSpec) {
+			return func(spec *openritiv1alpha1.RenderedReleaseSpec) {
 				render(spec)
 				spec.Resources[0].ID = "a"
 			}
@@ -380,7 +380,7 @@ var _ = Describe("RenderedRelease cleanup of claimed objects", func() {
 		a := applyFirst(f.object("a"))[0]
 		label(a)
 		render := rendering(f.object("a"))
-		f.change(func(spec *openchoreov1alpha1.RenderedReleaseSpec) {
+		f.change(func(spec *openritiv1alpha1.RenderedReleaseSpec) {
 			render(spec)
 			spec.Resources[0].ID = "new-id"
 		})

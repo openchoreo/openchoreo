@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package notifications
@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // SendAlertNotification sends an alert notification via the configured notification channel.
@@ -103,7 +103,7 @@ func prepareEmailContent(
 	}
 
 	// Build subject using template if available, otherwise use default
-	subject := fmt.Sprintf("OpenChoreo alert triggered: %s", alertDetails.AlertName)
+	subject := fmt.Sprintf("OpenRiti alert triggered: %s", alertDetails.AlertName)
 	if emailConfig.SubjectTemplate != "" {
 		subject = RenderPlaintextTemplate(ctx, emailConfig.SubjectTemplate, celInputs, logger)
 	}

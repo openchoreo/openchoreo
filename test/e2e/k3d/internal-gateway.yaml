@@ -4,12 +4,12 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: gateway-internal
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 spec:
   gatewayClassName: kgateway
   infrastructure:
     labels:
-      openchoreo.dev/system-component: gateway
+      openriti.dev/system-component: gateway
   listeners:
     - name: http
       protocol: HTTP

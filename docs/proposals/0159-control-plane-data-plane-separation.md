@@ -14,13 +14,13 @@
 Approved
 
 **Related Issues/PRs**:
-https://github.com/openchoreo/openchoreo/issues/159
+https://github.com/openriti-platform/openriti/issues/159
 
 ---
 
 ## Summary
 
-This proposal addresses the architectural separation of OpenChoreo's Control Plane (CP) and Data Plane (DP) to enable
+This proposal addresses the architectural separation of OpenRiti's Control Plane (CP) and Data Plane (DP) to enable
 multi-cluster deployments. Currently, both CP and DP reside within the same Kubernetes cluster, limiting deployment
 flexibility. This proposal introduces multiple approaches for secure, efficient communication between a centralized
 Control Plane and multiple distributed Data Planes across different Kubernetes clusters.
@@ -34,7 +34,7 @@ clusters—either self-managed or provided by different cloud vendors. The curre
 in the same cluster, cannot support these multi-cluster deployments.
 
 Solving this problem will introduce a key feature required for an Internal Developer Platform (IDP), adding substantial
-value to OpenChoreo and its users by enabling:
+value to OpenRiti and its users by enabling:
 
 - Geographic distribution of workloads
 - Multi-cloud deployments
@@ -123,7 +123,7 @@ A more scalable option using an agent-based communication model where:
 
 This approach uses a secondary GitHub repository for generated Kubernetes YAML manifests:
 
-1. Users store OpenChoreo abstractions in one repository
+1. Users store OpenRiti abstractions in one repository
 2. CP generates Kubernetes YAMLs and stores them in a secondary repository
 3. FluxCD in the Data Plane periodically retrieves and applies these resources
 
@@ -148,7 +148,7 @@ If adopting Solution 1.2 or Solution 2, we need an agent-based communication mod
 
 #### Option 1: Custom Implementation
 
-Build our own WebSocket/gRPC-based agent system tailored to OpenChoreo's needs.
+Build our own WebSocket/gRPC-based agent system tailored to OpenRiti's needs.
 
 #### Option 2: ClusterNet
 
@@ -192,7 +192,7 @@ The direct access implementation serves as the foundation, with agent-based comm
 
 ## Implementation Plan
 
-Issue: https://github.com/openchoreo/openchoreo/issues/188
+Issue: https://github.com/openriti-platform/openriti/issues/188
 
 1. **Phase 1**: Implement direct access for local development
 2. **Phase 2**: Integrate Open Cluster Management for agent-based communication

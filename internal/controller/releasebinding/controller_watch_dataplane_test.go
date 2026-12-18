@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -16,17 +16,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-func dataPlaneObj(generation int64, annotations map[string]string) *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{
+func dataPlaneObj(generation int64, annotations map[string]string) *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Generation: generation, Annotations: annotations},
 	}
 }
 
 // TestDataPlaneRenderInputsChangedPredicate locks the contract that a data plane re-renders
-// dependent bindings on a spec change or an openchoreo.dev/-prefixed annotation change, but
+// dependent bindings on a spec change or an openriti.dev/-prefixed annotation change, but
 // not on status-only churn or third-party annotations (GitOps stamps, kubectl metadata).
 func TestDataPlaneRenderInputsChangedPredicate(t *testing.T) {
 	p := dataPlaneRenderInputsChangedPredicate()
@@ -35,20 +35,20 @@ func TestDataPlaneRenderInputsChangedPredicate(t *testing.T) {
 	assert.False(t, p.Delete(event.DeleteEvent{Object: dataPlaneObj(1, nil)}), "delete should be ignored")
 	assert.False(t, p.Generic(event.GenericEvent{Object: dataPlaneObj(1, nil)}), "generic should be ignored")
 
-	const oc = "openchoreo.dev/scaling"
+	const scalingAnnotation = "openriti.dev/scaling"
 	cases := []struct {
 		name         string
-		oldDP, newDP *openchoreov1alpha1.DataPlane
+		oldDP, newDP *openritiv1alpha1.DataPlane
 		want         bool
 	}{
-		{"openchoreo_annotation_added", dataPlaneObj(1, nil), dataPlaneObj(1, map[string]string{oc: "knative"}), true},
-		{"openchoreo_annotation_value_changed", dataPlaneObj(1, map[string]string{oc: "knative"}), dataPlaneObj(1, map[string]string{oc: "keda"}), true},
-		{"openchoreo_annotation_removed", dataPlaneObj(1, map[string]string{oc: "knative"}), dataPlaneObj(1, nil), true},
-		{"spec_generation_changed", dataPlaneObj(1, map[string]string{oc: "knative"}), dataPlaneObj(2, map[string]string{oc: "knative"}), true},
+		{"openriti_annotation_added", dataPlaneObj(1, nil), dataPlaneObj(1, map[string]string{scalingAnnotation: "knative"}), true},
+		{"openriti_annotation_value_changed", dataPlaneObj(1, map[string]string{scalingAnnotation: "knative"}), dataPlaneObj(1, map[string]string{scalingAnnotation: "keda"}), true},
+		{"openriti_annotation_removed", dataPlaneObj(1, map[string]string{scalingAnnotation: "knative"}), dataPlaneObj(1, nil), true},
+		{"spec_generation_changed", dataPlaneObj(1, map[string]string{scalingAnnotation: "knative"}), dataPlaneObj(2, map[string]string{scalingAnnotation: "knative"}), true},
 		{"third_party_annotation_added", dataPlaneObj(1, nil), dataPlaneObj(1, map[string]string{"fluxcd.io/sync": "ts"}), false},
 		{"last_applied_config_added", dataPlaneObj(1, nil), dataPlaneObj(1, map[string]string{"kubectl.kubernetes.io/last-applied-configuration": "{}"}), false},
-		{"third_party_changes_openchoreo_stable", dataPlaneObj(1, map[string]string{oc: "knative", "fluxcd.io/sync": "a"}), dataPlaneObj(1, map[string]string{oc: "knative", "fluxcd.io/sync": "b"}), false},
-		{"no_op_same_gen_and_annotations", dataPlaneObj(1, map[string]string{oc: "knative"}), dataPlaneObj(1, map[string]string{oc: "knative"}), false},
+		{"third_party_changes_openriti_stable", dataPlaneObj(1, map[string]string{scalingAnnotation: "knative", "fluxcd.io/sync": "a"}), dataPlaneObj(1, map[string]string{scalingAnnotation: "knative", "fluxcd.io/sync": "b"}), false},
+		{"no_op_same_gen_and_annotations", dataPlaneObj(1, map[string]string{scalingAnnotation: "knative"}), dataPlaneObj(1, map[string]string{scalingAnnotation: "knative"}), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -61,29 +61,29 @@ func TestDataPlaneRenderInputsChangedPredicate(t *testing.T) {
 func watchTestScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(s))
+	require.NoError(t, openritiv1alpha1.AddToScheme(s))
 	return s
 }
 
-func envRef(ns, name string, kind openchoreov1alpha1.DataPlaneRefKind, dpName string) *openchoreov1alpha1.Environment {
-	return &openchoreov1alpha1.Environment{
+func envRef(ns, name string, kind openritiv1alpha1.DataPlaneRefKind, dpName string) *openritiv1alpha1.Environment {
+	return &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec: openchoreov1alpha1.EnvironmentSpec{
-			DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{Kind: kind, Name: dpName},
+		Spec: openritiv1alpha1.EnvironmentSpec{
+			DataPlaneRef: &openritiv1alpha1.DataPlaneRef{Kind: kind, Name: dpName},
 		},
 	}
 }
 
 // envNoRef builds an Environment with no dataPlaneRef, which resolves through the
 // "default" DataPlane / ClusterDataPlane fallback.
-func envNoRef(ns, name string) *openchoreov1alpha1.Environment {
-	return &openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name}}
+func envNoRef(ns, name string) *openritiv1alpha1.Environment {
+	return &openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name}}
 }
 
-func bindingFor(ns, name, environment string) *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func bindingFor(ns, name, environment string) *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec:       openchoreov1alpha1.ReleaseBindingSpec{Environment: environment},
+		Spec:       openritiv1alpha1.ReleaseBindingSpec{Environment: environment},
 	}
 }
 
@@ -106,9 +106,9 @@ func newReconcilerWith(t *testing.T, objs ...client.Object) *Reconciler {
 func TestFindReleaseBindingsForDataPlane(t *testing.T) {
 	ctx := context.Background()
 	r := newReconcilerWith(t,
-		envRef("org", "env-a", openchoreov1alpha1.DataPlaneRefKindDataPlane, "dp-a"),
-		envRef("org", "env-b", openchoreov1alpha1.DataPlaneRefKindDataPlane, "dp-b"),
-		envRef("org", "env-cdp", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, "dp-a"), // kind mismatch
+		envRef("org", "env-a", openritiv1alpha1.DataPlaneRefKindDataPlane, "dp-a"),
+		envRef("org", "env-b", openritiv1alpha1.DataPlaneRefKindDataPlane, "dp-b"),
+		envRef("org", "env-cdp", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, "dp-a"), // kind mismatch
 		bindingFor("org", "rb-a", "env-a"),
 		bindingFor("org", "rb-b", "env-b"),
 		bindingFor("org", "rb-cdp", "env-cdp"),
@@ -116,22 +116,22 @@ func TestFindReleaseBindingsForDataPlane(t *testing.T) {
 
 	t.Run("matches_only_bindings_for_that_dataplane", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForDataPlane(ctx,
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "dp-a"}})
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "dp-a"}})
 		assert.ElementsMatch(t, []string{"rb-a"}, requestNames(reqs))
 	})
 
 	t.Run("no_referencing_environment_yields_nothing", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForDataPlane(ctx,
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "dp-none"}})
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "dp-none"}})
 		assert.Empty(t, reqs)
 	})
 
 	t.Run("environment_without_binding_yields_nothing", func(t *testing.T) {
 		r2 := newReconcilerWith(t,
-			envRef("org", "env-only", openchoreov1alpha1.DataPlaneRefKindDataPlane, "dp-x"),
+			envRef("org", "env-only", openritiv1alpha1.DataPlaneRefKindDataPlane, "dp-x"),
 		)
 		reqs := r2.findReleaseBindingsForDataPlane(ctx,
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "dp-x"}})
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: "dp-x"}})
 		assert.Empty(t, reqs)
 	})
 }
@@ -142,16 +142,16 @@ func TestFindReleaseBindingsForDataPlane(t *testing.T) {
 func TestFindReleaseBindingsForClusterDataPlane(t *testing.T) {
 	ctx := context.Background()
 	r := newReconcilerWith(t,
-		envRef("org1", "env-1", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, "cdp"),
-		envRef("org2", "env-2", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, "cdp"),
-		envRef("org1", "env-ns", openchoreov1alpha1.DataPlaneRefKindDataPlane, "cdp"), // kind mismatch
+		envRef("org1", "env-1", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, "cdp"),
+		envRef("org2", "env-2", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, "cdp"),
+		envRef("org1", "env-ns", openritiv1alpha1.DataPlaneRefKindDataPlane, "cdp"), // kind mismatch
 		bindingFor("org1", "rb-1", "env-1"),
 		bindingFor("org2", "rb-2", "env-2"),
 		bindingFor("org1", "rb-ns", "env-ns"),
 	)
 
 	reqs := r.findReleaseBindingsForClusterDataPlane(ctx,
-		&openchoreov1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "cdp"}})
+		&openritiv1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "cdp"}})
 	assert.ElementsMatch(t, []string{"rb-1", "rb-2"}, requestNames(reqs))
 }
 
@@ -163,7 +163,7 @@ func TestFindReleaseBindingsForDataPlane_DefaultFallback(t *testing.T) {
 	r := newReconcilerWith(t,
 		envNoRef("org1", "env-fallback"),
 		envNoRef("org2", "env-fallback-2"),
-		envRef("org1", "env-explicit", openchoreov1alpha1.DataPlaneRefKindDataPlane, "dp-x"),
+		envRef("org1", "env-explicit", openritiv1alpha1.DataPlaneRefKindDataPlane, "dp-x"),
 		bindingFor("org1", "rb-fallback", "env-fallback"),
 		bindingFor("org2", "rb-fallback-2", "env-fallback-2"),
 		bindingFor("org1", "rb-explicit", "env-explicit"),
@@ -171,19 +171,19 @@ func TestFindReleaseBindingsForDataPlane_DefaultFallback(t *testing.T) {
 
 	t.Run("namespaced_default_dataplane_matches_fallback_env_in_its_namespace", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForDataPlane(ctx,
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org1", Name: "default"}})
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org1", Name: "default"}})
 		assert.ElementsMatch(t, []string{"rb-fallback"}, requestNames(reqs))
 	})
 
 	t.Run("default_clusterdataplane_matches_fallback_envs_everywhere", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForClusterDataPlane(ctx,
-			&openchoreov1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}})
+			&openritiv1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}})
 		assert.ElementsMatch(t, []string{"rb-fallback", "rb-fallback-2"}, requestNames(reqs))
 	})
 
 	t.Run("non_default_plane_does_not_match_fallback_env", func(t *testing.T) {
 		reqs := r.findReleaseBindingsForDataPlane(ctx,
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org1", Name: "dp-x"}})
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: "org1", Name: "dp-x"}})
 		assert.ElementsMatch(t, []string{"rb-explicit"}, requestNames(reqs))
 	})
 }

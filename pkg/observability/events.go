@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observability
@@ -56,7 +56,7 @@ type EventEntry struct {
 	Message   string    `json:"message"`
 	Type      string    `json:"type"`
 	Reason    string    `json:"reason"`
-	// OpenChoreo resource metadata
+	// OpenRiti resource metadata
 	ComponentID     string `json:"componentId,omitempty"`
 	ComponentName   string `json:"componentName,omitempty"`
 	EnvironmentID   string `json:"environmentId,omitempty"`

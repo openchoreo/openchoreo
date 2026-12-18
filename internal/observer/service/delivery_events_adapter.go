@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/aggregator"
-	"github.com/openchoreo/openchoreo/internal/observer/api/logsadapterclientgen"
+	"github.com/openriti-platform/openriti/internal/observer/aggregator"
+	"github.com/openriti-platform/openriti/internal/observer/api/logsadapterclientgen"
 )
 
 const (

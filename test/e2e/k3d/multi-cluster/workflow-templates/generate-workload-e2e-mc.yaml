@@ -1,10 +1,10 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Multi-cluster e2e variant of generate-workload-e2e.yaml.
 #
 # The single-cluster e2e template uses host.k3d.internal:28080 for the CP
-# gateway (OAuth + openchoreo-api). The multi-cluster e2e setup exposes the
+# gateway (OAuth + openriti-api). The multi-cluster e2e setup exposes the
 # CP cluster's kgateway on host port 38080 (see config-cp.yaml), so this
 # variant points OAuth and API endpoints at host.k3d.internal:38080 with the
 # appropriate Host headers for e2e-mc-cp.local routing.
@@ -28,9 +28,9 @@ spec:
           - name: oauth-host-header
             default: "thunder.e2e-mc-cp.local"
           - name: oauth-client-id
-            default: "openchoreo-workload-publisher-client"
+            default: "openriti-workload-publisher-client"
           - name: oauth-client-secret
-            default: "openchoreo-workload-publisher-secret"
+            default: "openriti-workload-publisher-secret"
           - name: oauth-scope
             default: ""
           - name: api-server-url
@@ -38,7 +38,7 @@ spec:
           - name: api-server-host-header
             default: "api.e2e-mc-cp.local"
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.3
+        image: ghcr.io/openriti-platform/podman-runner:v1.3
         env:
           - name: IMAGE
             value: '{{inputs.parameters.image}}'
@@ -126,7 +126,7 @@ spec:
               echo ">> Generating workload CR from workload descriptor"
               podman run --rm --network=none \
               -v "$DESCRIPTOR_PATH:/app:rw" -w /app \
-              ghcr.io/openchoreo/openchoreo-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
+              ghcr.io/openriti-platform/openriti-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
                 workload create \
                 --namespace "${NAMESPACE_NAME}" \
                 --project "${PROJECT_NAME}" \
@@ -139,7 +139,7 @@ spec:
               echo ">> Generating default workload CR"
               podman run --rm --network=none \
               -v "$DESCRIPTOR_PATH:/app:rw" -w /app \
-              ghcr.io/openchoreo/openchoreo-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
+              ghcr.io/openriti-platform/openriti-cli@sha256:9d5e9a52205b3a9998a2af18b93aae31c2668d3832c8138f6d6875c4743b7f96 \
                 workload create \
                 --namespace "${NAMESPACE_NAME}" \
                 --project "${PROJECT_NAME}" \
@@ -283,7 +283,7 @@ spec:
                 -v /mnt/vol:/data:rw \
                 ghcr.io/jqlang/jq:1.7.1 \
                 --rawfile wl /data/workload-cr.json \
-                '.metadata.annotations["openchoreo.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openchoreo.dev/workload-from-source"] = "true"' \
+                '.metadata.annotations["openriti.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openriti.dev/workload-from-source"] = "true"' \
                 /data/workflowrun-get.json \
                 > /mnt/vol/workflowrun-updated.json
             else
@@ -291,7 +291,7 @@ spec:
                 -v /mnt/vol:/data:rw \
                 ghcr.io/jqlang/jq:1.7.1 \
                 --rawfile wl /data/workload-cr.json \
-                '.metadata.annotations["openchoreo.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openchoreo.dev/workload-from-source"] = "false"' \
+                '.metadata.annotations["openriti.dev/workload"] = ($wl | rtrimstr("\n")) | .metadata.annotations["openriti.dev/workload-from-source"] = "false"' \
                 /data/workflowrun-get.json \
                 > /mnt/vol/workflowrun-updated.json
             fi

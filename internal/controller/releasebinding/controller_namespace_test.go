@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,11 +13,11 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/projectreleasebinding"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/projectreleasebinding"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleaseBinding", func() {
@@ -54,13 +54,13 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 
 	// makeComponent creates a Component, its ComponentRelease and a managed
 	// ReleaseBinding for it, and returns the binding.
-	makeComponent := func(name string) *openchoreov1alpha1.ReleaseBinding {
+	makeComponent := func(name string) *openritiv1alpha1.ReleaseBinding {
 		comp := componentFixture(name, project)
 		Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, comp) })
 
 		cr := crFixture(name+"-release", project, name)
-		cr.Spec.ComponentType.Spec.Resources = []openchoreov1alpha1.ResourceTemplate{
+		cr.Spec.ComponentType.Spec.Resources = []openritiv1alpha1.ResourceTemplate{
 			{ID: "deployment", Template: namespacedTemplate},
 		}
 		Expect(k8sClient.Create(ctx, cr)).To(Succeed())
@@ -78,17 +78,17 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 
 	// makePRB creates a ProjectReleaseBinding for the project and environment.
 	// A non-empty reported is written to its status.namespace.
-	makePRB := func(name string, mode openchoreov1alpha1.BindingMode, reported string) {
-		prb := &openchoreov1alpha1.ProjectReleaseBinding{
+	makePRB := func(name string, mode openritiv1alpha1.BindingMode, reported string) {
+		prb := &openritiv1alpha1.ProjectReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: project},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: project},
 				Environment: env,
 				Mode:        mode,
 			},
 		}
-		if mode == openchoreov1alpha1.BindingModeObserve {
-			prb.Spec.Observe = &openchoreov1alpha1.ProjectReleaseBindingObserve{Namespace: "team-ns"}
+		if mode == openritiv1alpha1.BindingModeObserve {
+			prb.Spec.Observe = &openritiv1alpha1.ProjectReleaseBindingObserve{Namespace: "team-ns"}
 		}
 		Expect(k8sClient.Create(ctx, prb)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, prb) })
@@ -98,8 +98,8 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 		}
 	}
 
-	releaseOf := func(rb *openchoreov1alpha1.ReleaseBinding, suffix string) (*openchoreov1alpha1.RenderedRelease, error) {
-		rr := &openchoreov1alpha1.RenderedRelease{}
+	releaseOf := func(rb *openritiv1alpha1.ReleaseBinding, suffix string) (*openritiv1alpha1.RenderedRelease, error) {
+		rr := &openritiv1alpha1.RenderedRelease{}
 		err := k8sClient.Get(ctx, types.NamespacedName{
 			Namespace: ns,
 			Name:      releaseline.RenderedReleaseName(rb.Spec.Owner.ComponentName, "", env) + suffix,
@@ -108,7 +108,7 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 	}
 
 	// renderedNamespace returns the namespace of the release's one Deployment.
-	renderedNamespace := func(rb *openchoreov1alpha1.ReleaseBinding) string {
+	renderedNamespace := func(rb *openritiv1alpha1.ReleaseBinding) string {
 		GinkgoHelper()
 		rr, err := releaseOf(rb, "")
 		Expect(err).NotTo(HaveOccurred())
@@ -123,7 +123,7 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 		return ""
 	}
 
-	expectHeld := func(rb *openchoreov1alpha1.ReleaseBinding, reason string) {
+	expectHeld := func(rb *openritiv1alpha1.ReleaseBinding, reason string) {
 		GinkgoHelper()
 		got := fetchRB(rb.Name)
 		for _, condType := range []controller.ConditionType{ConditionReleaseSynced, ConditionResourcesReady} {
@@ -145,21 +145,21 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 	})
 
 	It("renders into the namespace a managed ProjectReleaseBinding reports", func() {
-		makePRB("ns-managed", openchoreov1alpha1.BindingModeManage, "team-runtime")
+		makePRB("ns-managed", openritiv1alpha1.BindingModeManage, "team-runtime")
 		rb := makeComponent("ns-managed")
 		mustReconcile(testReconcilerWithPipeline(), reconcileRequest(rb.Name))
 		Expect(renderedNamespace(rb)).To(Equal("team-runtime"))
 	})
 
 	It("waits while a managed ProjectReleaseBinding has not reported its namespace", func() {
-		makePRB("ns-pending", openchoreov1alpha1.BindingModeManage, "")
+		makePRB("ns-pending", openritiv1alpha1.BindingModeManage, "")
 		rb := makeComponent("ns-pending")
 		mustReconcile(testReconcilerWithPipeline(), reconcileRequest(rb.Name))
 		expectHeld(rb, string(projectreleasebinding.ReasonProjectNamespacePending))
 	})
 
 	It("renders nothing under an observed ProjectReleaseBinding", func() {
-		makePRB("ns-observed", openchoreov1alpha1.BindingModeObserve, "team-ns")
+		makePRB("ns-observed", openritiv1alpha1.BindingModeObserve, "team-ns")
 		rb := makeComponent("ns-observed")
 		mustReconcile(testReconcilerWithPipeline(), reconcileRequest(rb.Name))
 		expectHeld(rb, string(projectreleasebinding.ReasonProjectObserved))
@@ -172,7 +172,7 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 		before, err := releaseOf(rb, "")
 		Expect(err).NotTo(HaveOccurred())
 
-		makePRB("ns-existing", openchoreov1alpha1.BindingModeObserve, "team-ns")
+		makePRB("ns-existing", openritiv1alpha1.BindingModeObserve, "team-ns")
 		mustReconcile(r, reconcileRequest(rb.Name))
 
 		after, err := releaseOf(rb, "")
@@ -190,9 +190,9 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 		_, err := releaseOf(rb, "")
 		Expect(err).NotTo(HaveOccurred())
 
-		makePRB("ns-undeploy", openchoreov1alpha1.BindingModeObserve, "team-ns")
+		makePRB("ns-undeploy", openritiv1alpha1.BindingModeObserve, "team-ns")
 		current := fetchRB(rb.Name)
-		current.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+		current.Spec.State = openritiv1alpha1.ReleaseStateUndeploy
 		Expect(k8sClient.Update(ctx, current)).To(Succeed())
 		mustReconcile(r, reconcileRequest(rb.Name))
 
@@ -204,8 +204,8 @@ var _ = Describe("ReleaseBinding controller — namespace from the ProjectReleas
 	})
 
 	It("reports a conflict with several ProjectReleaseBindings", func() {
-		makePRB("ns-several-a", openchoreov1alpha1.BindingModeManage, "team-runtime")
-		makePRB("ns-several-b", openchoreov1alpha1.BindingModeManage, "team-runtime")
+		makePRB("ns-several-a", openritiv1alpha1.BindingModeManage, "team-runtime")
+		makePRB("ns-several-b", openritiv1alpha1.BindingModeManage, "team-runtime")
 		rb := makeComponent("ns-several")
 		mustReconcile(testReconcilerWithPipeline(), reconcileRequest(rb.Name))
 		expectHeld(rb, string(projectreleasebinding.ReasonProjectReleaseBindingConflict))

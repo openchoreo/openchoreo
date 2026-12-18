@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -12,12 +12,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
 	clusterDataPlane   = "e2e-shared"
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 	projectName        = "proj1"
 	environmentName    = "development"
@@ -46,7 +46,7 @@ func cpNamespaceYAML() string {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/control-plane": "true",
+				"openriti.dev/control-plane": "true",
 			},
 		},
 	}
@@ -55,87 +55,87 @@ func cpNamespaceYAML() string {
 
 func platformResourcesYAML() string {
 	docs := []any{
-		&openchoreov1alpha1.DeploymentPipeline{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+		&openritiv1alpha1.DeploymentPipeline{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "default",
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/name": "default",
+					"openriti.dev/name": "default",
 				},
 			},
-			Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-				PromotionPaths: []openchoreov1alpha1.PromotionPath{
+			Spec: openritiv1alpha1.DeploymentPipelineSpec{
+				PromotionPaths: []openritiv1alpha1.PromotionPath{
 					{
-						SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: environmentName},
-						TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{Name: "staging"}},
+						SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: environmentName},
+						TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{Name: "staging"}},
 					},
 				},
 			},
 		},
-		&openchoreov1alpha1.Environment{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		&openritiv1alpha1.Environment{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      environmentName,
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/name": environmentName,
+					"openriti.dev/name": environmentName,
 				},
 			},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 				IsProduction: false,
 			},
 		},
-		&openchoreov1alpha1.Environment{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		&openritiv1alpha1.Environment{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "staging",
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/name": "staging",
+					"openriti.dev/name": "staging",
 				},
 			},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 				IsProduction: false,
 			},
 		},
-		&openchoreov1alpha1.Project{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+		&openritiv1alpha1.Project{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      projectName,
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/name": projectName,
+					"openriti.dev/name": projectName,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectSpec{
-				DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-				Type:                  openchoreov1alpha1.ProjectTypeRef{Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
+			Spec: openritiv1alpha1.ProjectSpec{
+				DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+				Type:                  openritiv1alpha1.ProjectTypeRef{Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
 			},
 		},
 		// ProjectReleaseBinding deploys the project to the development environment,
 		// creating its cell (DP) namespace. spec.projectRelease is left unset; the
 		// Project controller seeds it once the first ProjectRelease is cut.
-		&openchoreov1alpha1.ProjectReleaseBinding{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+		&openritiv1alpha1.ProjectReleaseBinding{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      projectName + "-" + environmentName,
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/project":     projectName,
-					"openchoreo.dev/environment": environmentName,
+					"openriti.dev/project":     projectName,
+					"openriti.dev/environment": environmentName,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
 				Environment: environmentName,
 			},
 		},
@@ -144,23 +144,23 @@ func platformResourcesYAML() string {
 }
 
 func secretReferenceYAML(name, namespace, secretKey, remoteKey string) string {
-	sr := &openchoreov1alpha1.SecretReference{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "SecretReference"},
+	sr := &openritiv1alpha1.SecretReference{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "SecretReference"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: namespace,
 			Labels: map[string]string{
-				"openchoreo.dev/name": name,
+				"openriti.dev/name": name,
 			},
 		},
-		Spec: openchoreov1alpha1.SecretReferenceSpec{
-			Template: openchoreov1alpha1.SecretTemplate{
+		Spec: openritiv1alpha1.SecretReferenceSpec{
+			Template: openritiv1alpha1.SecretTemplate{
 				Type: "Opaque",
 			},
-			Data: []openchoreov1alpha1.SecretDataSource{
+			Data: []openritiv1alpha1.SecretDataSource{
 				{
 					SecretKey: secretKey,
-					RemoteRef: openchoreov1alpha1.RemoteReference{
+					RemoteRef: openritiv1alpha1.RemoteReference{
 						Key: remoteKey,
 					},
 				},
@@ -171,61 +171,61 @@ func secretReferenceYAML(name, namespace, secretKey, remoteKey string) string {
 }
 
 func componentAndWorkloadYAML() string {
-	comp := &openchoreov1alpha1.Component{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+	comp := &openritiv1alpha1.Component{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      componentName,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/name": componentName,
+				"openriti.dev/name": componentName,
 			},
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: projectName},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: projectName},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: "deployment/worker",
 			},
 			AutoDeploy: true,
 		},
 	}
 
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
+	workload := &openritiv1alpha1.Workload{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Workload"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      componentName,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/name": componentName,
+				"openriti.dev/name": componentName,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   projectName,
 				ComponentName: componentName,
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image:   "busybox:1.36",
 					Command: []string{"sh", "-c"},
 					Args:    []string{"sleep 3600"},
-					Env: []openchoreov1alpha1.EnvVar{
+					Env: []openritiv1alpha1.EnvVar{
 						{
 							Key: "APP_USERNAME",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{
 									Name: "env-secret",
 									Key:  "APP_USERNAME",
 								},
 							},
 						},
 					},
-					Files: []openchoreov1alpha1.FileVar{
+					Files: []openritiv1alpha1.FileVar{
 						{
 							Key:       "password.txt",
 							MountPath: "/etc/secrets",
-							ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-								SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{
+							ValueFrom: &openritiv1alpha1.EnvVarValueFrom{
+								SecretKeyRef: &openritiv1alpha1.SecretKeyRef{
 									Name: "file-secret",
 									Key:  "password.txt",
 								},

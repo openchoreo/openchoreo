@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -28,7 +28,7 @@ export interface DeployOptions {
 
 // Component creation is a 4-step Backstage Scaffolder wizard reached by
 // browsing /create -> "Component" card -> per-ComponentType template (there is
-// no fixed create-openchoreo-component template URL). The steps are:
+// no fixed create-openriti-component template URL). The steps are:
 //   1. Component Metadata  (Namespace/Project pickers + name)
 //   2. Build & Deploy      (Deployment Source cards + image)
 //   3. Details             (nothing required)  -> "Review"

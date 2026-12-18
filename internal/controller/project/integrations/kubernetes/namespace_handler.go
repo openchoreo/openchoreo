@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -11,10 +11,10 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/dataplane"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/dataplane"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 type namespaceHandler struct {
@@ -91,7 +91,7 @@ func (h *namespaceHandler) Delete(ctx context.Context, deployCtx *dataplane.Proj
 
 // MakeNamespaceNames generates Kubernetes namespace names for each environment in the project
 // NamespaceName has the format dp-<namespace-name>-<project-name>-<environment-name>-<hash>
-func MakeNamespaceNames(environmentNames []string, project openchoreov1alpha1.Project) []string {
+func MakeNamespaceNames(environmentNames []string, project openritiv1alpha1.Project) []string {
 	namespaceNames := make([]string, 0, len(environmentNames))
 
 	namespaceName := controller.GetNamespaceName(&project)

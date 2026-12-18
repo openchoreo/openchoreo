@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -160,7 +160,7 @@ test.describe('pe-ops: YAML editor CRUD for PE CRDs', () => {
       }>(row.kind, row.name, row.namespace);
       expect(created.kind).toBe(row.crdKind);
       expect(
-        created.metadata.annotations?.['openchoreo.dev/description'],
+        created.metadata.annotations?.['openriti.dev/description'],
       ).toBe(createDesc);
 
       // ── UPDATE via Definition Tab ──
@@ -187,7 +187,7 @@ test.describe('pe-ops: YAML editor CRUD for PE CRDs', () => {
             const obj = kGetJSONScoped<{
               metadata: { annotations?: Record<string, string> };
             }>(row.kind, row.name, row.namespace);
-            return obj.metadata.annotations?.['openchoreo.dev/description'];
+            return obj.metadata.annotations?.['openriti.dev/description'];
           },
           { timeout: 60_000 },
         )

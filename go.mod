@@ -1,4 +1,4 @@
-module github.com/openchoreo/openchoreo
+module github.com/openriti-platform/openriti
 
 go 1.27.4
 

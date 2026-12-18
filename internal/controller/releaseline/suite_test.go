@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -20,9 +20,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/component"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/component"
 )
 
 var (
@@ -50,20 +50,20 @@ var _ = BeforeSuite(func() {
 	cfg, err := testEnv.Start()
 	Expect(err).NotTo(HaveOccurred())
 
-	Expect(openchoreov1alpha1.AddToScheme(scheme.Scheme)).To(Succeed())
+	Expect(openritiv1alpha1.AddToScheme(scheme.Scheme)).To(Succeed())
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:  scheme.Scheme,
 		Metrics: metricsserver.Options{BindAddress: "0"},
 		Client: client.Options{Cache: &client.CacheOptions{
-			DisableFor: []client.Object{&openchoreov1alpha1.Component{}, &openchoreov1alpha1.ReleaseLine{}},
+			DisableFor: []client.Object{&openritiv1alpha1.Component{}, &openritiv1alpha1.ReleaseLine{}},
 		}},
 	})
 	Expect(err).NotTo(HaveOccurred())
 
 	Expect(controller.SetupSharedIndexes(ctx, mgr)).To(Succeed())
 	Expect(component.SetupIndexes(ctx, mgr)).To(Succeed())
-	Expect(mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseLine{}, traitsIndex, indexTraits)).To(Succeed())
+	Expect(mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseLine{}, traitsIndex, indexTraits)).To(Succeed())
 
 	go func() {
 		defer GinkgoRecover()

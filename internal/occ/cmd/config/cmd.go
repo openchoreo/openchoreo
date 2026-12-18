@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -8,15 +8,15 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
 )
 
 func NewConfigCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Manage Choreo configuration contexts",
-		Long:  "Manage Choreo configuration contexts, control planes, and credentials.",
+		Short: "Manage OpenRiti configuration contexts",
+		Long:  "Manage OpenRiti configuration contexts, control planes, and credentials.",
 	}
 	cmd.AddCommand(
 		newContextCmd(),

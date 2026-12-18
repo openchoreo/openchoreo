@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -10,9 +10,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 // EventsService provides Kubernetes event query functionality.
@@ -237,7 +237,7 @@ func (s *EventsService) queryWorkflowEvents(
 }
 
 // convertComponentEventsToResponse converts component-scoped adapter events into the
-// API response type, including the OpenChoreo resource metadata block.
+// API response type, including the OpenRiti resource metadata block.
 func convertComponentEventsToResponse(in []observability.EventEntry, total, took int) *types.EventsQueryResponse {
 	events := make([]types.EventEntry, 0, len(in))
 	for _, e := range in {

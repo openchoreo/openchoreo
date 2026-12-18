@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -17,10 +17,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	componentpipeline "github.com/openchoreo/openchoreo/internal/pipeline/component"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/labels"
+	componentpipeline "github.com/openriti-platform/openriti/internal/pipeline/component"
 )
 
 // ─── Minimal Templates ───────────────────────────────────────────────────────
@@ -47,14 +47,14 @@ var minimalTemplate = &runtime.RawExtension{
 // rbFixture returns a ReleaseBinding.  When withFinalizer is true the
 // finalizer is pre-seeded so that the first Reconcile skips straight to
 // business logic instead of just adding the finalizer and returning early.
-func rbFixture(name, project, component, envName, releaseName string, withFinalizer bool) *openchoreov1alpha1.ReleaseBinding {
-	rb := &openchoreov1alpha1.ReleaseBinding{
+func rbFixture(name, project, component, envName, releaseName string, withFinalizer bool) *openritiv1alpha1.ReleaseBinding {
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
 		},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
@@ -72,30 +72,30 @@ func rbFixture(name, project, component, envName, releaseName string, withFinali
 // project/component.  The ResourceTemplate carries minimalTemplate (required
 // by CRD validation) and the Workload carries a minimal container spec (the
 // XValidation rule requires exactly one of container/containers to be set).
-func crFixture(name, project, component string) *openchoreov1alpha1.ComponentRelease {
-	return &openchoreov1alpha1.ComponentRelease{
+func crFixture(name, project, component string) *openritiv1alpha1.ComponentRelease {
+	return &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
 		},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
-			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+			ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+				Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 				Name: "deployment/test-type",
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					Resources: []openchoreov1alpha1.ResourceTemplate{
+					Resources: []openritiv1alpha1.ResourceTemplate{
 						{ID: "deployment", Template: minimalTemplate},
 					},
 				},
 			},
 			// WorkloadTemplateSpec requires exactly one of container or containers.
-			Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{Image: "nginx:latest"},
+			Workload: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{Image: "nginx:latest"},
 			},
 		},
 	}
@@ -104,16 +104,16 @@ func crFixture(name, project, component string) *openchoreov1alpha1.ComponentRel
 // envFixture returns a minimal Environment.  When dpName is non-empty the
 // Environment carries an explicit DataPlaneRef; otherwise the controller
 // defaults to a DataPlane named "default" in the same namespace.
-func envFixture(name, dpName string) *openchoreov1alpha1.Environment {
-	env := &openchoreov1alpha1.Environment{
+func envFixture(name, dpName string) *openritiv1alpha1.Environment {
+	env := &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
 		},
 	}
 	if dpName != "" {
-		env.Spec.DataPlaneRef = &openchoreov1alpha1.DataPlaneRef{
-			Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+		env.Spec.DataPlaneRef = &openritiv1alpha1.DataPlaneRef{
+			Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 			Name: dpName,
 		}
 	}
@@ -121,8 +121,8 @@ func envFixture(name, dpName string) *openchoreov1alpha1.Environment {
 }
 
 // dpFixture returns a minimal DataPlane.
-func dpFixture(name string) *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{
+func dpFixture(name string) *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
@@ -132,17 +132,17 @@ func dpFixture(name string) *openchoreov1alpha1.DataPlane {
 
 // componentFixture returns a minimal Component.
 // ComponentType.Name must match '^(deployment|statefulset|cronjob|job|proxy)/...' (CRD validation).
-func componentFixture(name, project string) *openchoreov1alpha1.Component {
-	return &openchoreov1alpha1.Component{
+func componentFixture(name, project string) *openritiv1alpha1.Component {
+	return &openritiv1alpha1.Component{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{
 				ProjectName: project,
 			},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
 				Name: "deployment/my-service",
 			},
 		},
@@ -150,25 +150,25 @@ func componentFixture(name, project string) *openchoreov1alpha1.Component {
 }
 
 // projectFixture returns a minimal Project.
-func projectFixture(name string) *openchoreov1alpha1.Project {
-	return &openchoreov1alpha1.Project{
+func projectFixture(name string) *openritiv1alpha1.Project {
+	return &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
 		},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 				Name: "default",
 			},
-			Type: openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+			Type: openritiv1alpha1.ProjectTypeRef{Name: "default"},
 		},
 	}
 }
 
 // releaseFixture returns a Release pre-labeled so that hasOwnedReleases
 // will match it for the given ReleaseBinding owner fields.
-func releaseFixture(name, project, component, envName string, extraFinalizers ...string) *openchoreov1alpha1.RenderedRelease {
-	rel := &openchoreov1alpha1.RenderedRelease{
+func releaseFixture(name, project, component, envName string, extraFinalizers ...string) *openritiv1alpha1.RenderedRelease {
+	rel := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
@@ -178,13 +178,13 @@ func releaseFixture(name, project, component, envName string, extraFinalizers ..
 				labels.LabelKeyEnvironmentName: envName,
 			},
 		},
-		Spec: openchoreov1alpha1.RenderedReleaseSpec{
-			Owner: openchoreov1alpha1.RenderedReleaseOwner{
+		Spec: openritiv1alpha1.RenderedReleaseSpec{
+			Owner: openritiv1alpha1.RenderedReleaseOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
 			EnvironmentName: envName,
-			TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+			TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 		},
 	}
 	if len(extraFinalizers) > 0 {
@@ -230,22 +230,22 @@ func mustReconcile(r *Reconciler, req reconcile.Request) reconcile.Result {
 }
 
 // fetchRB re-reads a ReleaseBinding from the API server.
-func fetchRB(name string) *openchoreov1alpha1.ReleaseBinding {
+func fetchRB(name string) *openritiv1alpha1.ReleaseBinding {
 	GinkgoHelper()
-	rb := &openchoreov1alpha1.ReleaseBinding{}
+	rb := &openritiv1alpha1.ReleaseBinding{}
 	Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, rb)).To(Succeed())
 	return rb
 }
 
 // conditionFor finds a status condition by type; returns nil if absent.
-func conditionFor(rb *openchoreov1alpha1.ReleaseBinding, condType string) *metav1.Condition {
+func conditionFor(rb *openritiv1alpha1.ReleaseBinding, condType string) *metav1.Condition {
 	return apimeta.FindStatusCondition(rb.Status.Conditions, condType)
 }
 
 // forceDelete strips all finalizers from a ReleaseBinding in the default test namespace
 // and then deletes it. Call this in AfterEach to guarantee cleanup even when a finalizer is present.
 func forceDelete(name string) {
-	rb := &openchoreov1alpha1.ReleaseBinding{}
+	rb := &openritiv1alpha1.ReleaseBinding{}
 	if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, rb); err != nil {
 		return // already gone
 	}
@@ -256,7 +256,7 @@ func forceDelete(name string) {
 
 // forceDeleteRelease strips all finalizers from a Release and then deletes it.
 func forceDeleteRelease(name string) {
-	rel := &openchoreov1alpha1.RenderedRelease{}
+	rel := &openritiv1alpha1.RenderedRelease{}
 	if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, rel); err != nil {
 		return
 	}
@@ -367,7 +367,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
 		})
@@ -406,7 +406,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
 		})
@@ -446,10 +446,10 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
 		})
@@ -493,13 +493,13 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
 		})
@@ -545,16 +545,16 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
 		})
@@ -607,19 +607,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -645,7 +645,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 				"first reconcile should request a requeue after creating the Release")
 
 			By("Verifying the dataplane Release object was created with the expected name")
-			createdRelease := &openchoreov1alpha1.RenderedRelease{}
+			createdRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				createdRelease,
@@ -698,19 +698,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -727,7 +727,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating the ReleaseBinding with State=Undeploy")
 			rb := rbFixture(rbName, project, compName, envName, crName, true)
-			rb.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+			rb.Spec.State = openritiv1alpha1.ReleaseStateUndeploy
 			Expect(k8sClient.Create(ctx, rb)).To(Succeed())
 
 			By("Reconciling — no Release exists, should mark as undeployed immediately")
@@ -767,19 +767,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(releaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -796,7 +796,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating the ReleaseBinding with State=Undeploy")
 			rb := rbFixture(rbName, project, compName, envName, crName, true)
-			rb.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+			rb.Spec.State = openritiv1alpha1.ReleaseStateUndeploy
 			Expect(k8sClient.Create(ctx, rb)).To(Succeed())
 
 			By("Pre-creating a Release with the matching labels so handleUndeploy finds it")
@@ -809,7 +809,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Verifying the Release is marked for deletion")
 			Eventually(func() bool {
-				existing := &openchoreov1alpha1.RenderedRelease{}
+				existing := &openritiv1alpha1.RenderedRelease{}
 				if err := k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: releaseName},
 					existing,
@@ -837,7 +837,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: releaseName},
-					&openchoreov1alpha1.RenderedRelease{},
+					&openritiv1alpha1.RenderedRelease{},
 				)
 				return apierrors.IsNotFound(err)
 			}, timeout, interval).Should(BeTrue(), "Release should be deleted")
@@ -878,7 +878,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Verifying the object is marked for deletion but still present")
 			Eventually(func() bool {
-				updated := &openchoreov1alpha1.ReleaseBinding{}
+				updated := &openritiv1alpha1.ReleaseBinding{}
 				if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rbName}, updated); err != nil {
 					return false
 				}
@@ -903,7 +903,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: rbName},
-					&openchoreov1alpha1.ReleaseBinding{},
+					&openritiv1alpha1.ReleaseBinding{},
 				)
 				return apierrors.IsNotFound(err)
 			}, timeout, interval).Should(BeTrue(),
@@ -950,13 +950,13 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Eventually(func(g Gomega) {
 				_, err := r.Reconcile(ctx, req)
 				g.Expect(err).NotTo(HaveOccurred())
-				err = k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rbName}, &openchoreov1alpha1.ReleaseBinding{})
+				err = k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rbName}, &openritiv1alpha1.ReleaseBinding{})
 				g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
 			}, timeout, interval).Should(Succeed())
 
-			err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: defaultRelease}, &openchoreov1alpha1.RenderedRelease{})
+			err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: defaultRelease}, &openritiv1alpha1.RenderedRelease{})
 			Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the binding's own Release is deleted")
-			next := &openchoreov1alpha1.RenderedRelease{}
+			next := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: nextRelease}, next)).To(Succeed())
 			Expect(next.DeletionTimestamp.IsZero()).To(BeTrue(), "another line's Release is left alone")
 		})
@@ -964,7 +964,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 	Context("Finalization blocked by an owned Release that has its own finalizer", func() {
 		const (
-			blockFinalizer = "test.openchoreo.dev/block-deletion"
+			blockFinalizer = "test.openriti.dev/block-deletion"
 			project        = "blocked-proj"
 			compName       = "blocked-comp"
 			envName        = "blocked-env"
@@ -994,7 +994,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Verifying ReleaseBinding is marked for deletion")
 			Eventually(func() bool {
-				updated := &openchoreov1alpha1.ReleaseBinding{}
+				updated := &openritiv1alpha1.ReleaseBinding{}
 				if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rbName}, updated); err != nil {
 					return false
 				}
@@ -1015,7 +1015,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Verifying the Release is marked for deletion but blocked by its finalizer")
 			Eventually(func(g Gomega) {
-				blockedRelease := &openchoreov1alpha1.RenderedRelease{}
+				blockedRelease := &openritiv1alpha1.RenderedRelease{}
 				g.Expect(k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: releaseName},
 					blockedRelease,
@@ -1036,7 +1036,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 				result := mustReconcile(r, req)
 				Expect(result.RequeueAfter).To(BeNumerically(">", 0))
 
-				current := &openchoreov1alpha1.ReleaseBinding{}
+				current := &openritiv1alpha1.ReleaseBinding{}
 				Expect(k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: rbName},
 					current,
@@ -1045,7 +1045,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			}
 
 			By("Simulating the external process removing the Release's blocking finalizer")
-			blockedRelease := &openchoreov1alpha1.RenderedRelease{}
+			blockedRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: releaseName},
 				blockedRelease,
@@ -1057,7 +1057,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: releaseName},
-					&openchoreov1alpha1.RenderedRelease{},
+					&openritiv1alpha1.RenderedRelease{},
 				)
 				return apierrors.IsNotFound(err)
 			}, timeout, interval).Should(BeTrue())
@@ -1067,7 +1067,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 				_, _ = r.Reconcile(ctx, req)
 				err := k8sClient.Get(ctx,
 					types.NamespacedName{Namespace: ns, Name: rbName},
-					&openchoreov1alpha1.ReleaseBinding{},
+					&openritiv1alpha1.ReleaseBinding{},
 				)
 				return apierrors.IsNotFound(err)
 			}, timeout, interval).Should(BeTrue(),
@@ -1092,19 +1092,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(releaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1122,19 +1122,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			By("Pre-creating a Release with the expected name but NO owner reference")
 			// The Release has no ownerReferences → HasOwnerReference will return false
 			// → controller returns "not owned by this ReleaseBinding" error
-			Expect(k8sClient.Create(ctx, &openchoreov1alpha1.RenderedRelease{
+			Expect(k8sClient.Create(ctx, &openritiv1alpha1.RenderedRelease{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      releaseName,
 					Namespace: ns,
 					// Deliberately NO owner reference set
 				},
-				Spec: openchoreov1alpha1.RenderedReleaseSpec{
-					Owner: openchoreov1alpha1.RenderedReleaseOwner{
+				Spec: openritiv1alpha1.RenderedReleaseSpec{
+					Owner: openritiv1alpha1.RenderedReleaseOwner{
 						ProjectName:   project,
 						ComponentName: compName,
 					},
 					EnvironmentName: envName,
-					TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+					TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 				},
 			})).To(Succeed())
 
@@ -1175,19 +1175,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1211,7 +1211,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(result.Requeue).To(BeTrue())
 
 			// Read back the Release to get its generation.
-			rel := &openchoreov1alpha1.RenderedRelease{}
+			rel := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				rel,
@@ -1224,7 +1224,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			gen := createDepsAndRelease(r)
 
 			By("Setting ConditionResourcesApplied=False on the Release with matching ObservedGeneration")
-			rel := &openchoreov1alpha1.RenderedRelease{}
+			rel := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				rel,
@@ -1260,7 +1260,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			gen := createDepsAndRelease(r)
 
 			By("Setting ConditionResourcesApplied=False with a stale (older) ObservedGeneration")
-			rel := &openchoreov1alpha1.RenderedRelease{}
+			rel := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				rel,
@@ -1309,20 +1309,20 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			dataPlaneUID := types.UID("dataplane-uid-abc")
 			dataPlaneName := "test-dataplane"
 
-			componentRelease := &openchoreov1alpha1.ComponentRelease{
+			componentRelease := &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-release",
 					Namespace: namespaceName,
 				},
-				Spec: openchoreov1alpha1.ComponentReleaseSpec{
-					Owner: openchoreov1alpha1.ComponentReleaseOwner{
+				Spec: openritiv1alpha1.ComponentReleaseSpec{
+					Owner: openritiv1alpha1.ComponentReleaseOwner{
 						ProjectName:   projectName,
 						ComponentName: componentName,
 					},
 				},
 			}
 
-			component := &openchoreov1alpha1.Component{
+			component := &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      componentName,
 					Namespace: namespaceName,
@@ -1330,7 +1330,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 				},
 			}
 
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projectName,
 					Namespace: namespaceName,
@@ -1338,14 +1338,14 @@ var _ = Describe("ReleaseBinding Controller", func() {
 				},
 			}
 
-			dataPlane := &openchoreov1alpha1.DataPlane{
+			dataPlane := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: dataPlaneName,
 					UID:  dataPlaneUID,
 				},
 			}
 
-			environment := &openchoreov1alpha1.Environment{
+			environment := &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      environmentName,
 					Namespace: namespaceName,
@@ -1405,19 +1405,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1427,15 +1427,15 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating a ComponentRelease with a validation rule that will fail")
 			cr := crFixture(crName, project, compName)
-			cr.Spec.ComponentType.Spec.Parameters = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.Parameters = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			cr.Spec.ComponentType.Spec.Validations = []openchoreov1alpha1.ValidationRule{
+			cr.Spec.ComponentType.Spec.Validations = []openritiv1alpha1.ValidationRule{
 				{Rule: "${parameters.replicas > 5}", Message: "replicas must be greater than 5"},
 			}
-			cr.Spec.ComponentProfile = &openchoreov1alpha1.ComponentProfile{
+			cr.Spec.ComponentProfile = &openritiv1alpha1.ComponentProfile{
 				Parameters: &runtime.RawExtension{
 					Raw: []byte(`{"replicas":2}`),
 				},
@@ -1473,7 +1473,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(readyCond.Reason).To(Equal(string(ReasonRenderingFailed)))
 
 			By("Verifying no RenderedRelease was created")
-			releaseList := &openchoreov1alpha1.RenderedReleaseList{}
+			releaseList := &openritiv1alpha1.RenderedReleaseList{}
 			Expect(k8sClient.List(ctx, releaseList, client.InNamespace(ns))).To(Succeed())
 			for _, rel := range releaseList.Items {
 				Expect(rel.Labels[labels.LabelKeyComponentName]).NotTo(Equal(compName),
@@ -1495,19 +1495,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 		AfterEach(func() {
 			forceDelete(rbName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1517,20 +1517,20 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating a ComponentRelease with a trait that has a failing validation rule")
 			cr := crFixture(crName, project, compName)
-			cr.Spec.Traits = []openchoreov1alpha1.ComponentReleaseTrait{
+			cr.Spec.Traits = []openritiv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreov1alpha1.TraitRefKindTrait,
+					Kind: openritiv1alpha1.TraitRefKindTrait,
 					Name: "storage",
-					Spec: openchoreov1alpha1.TraitSpec{
-						Parameters: &openchoreov1alpha1.SchemaSection{
+					Spec: openritiv1alpha1.TraitSpec{
+						Parameters: &openritiv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"sizeGB":{"type":"integer","default":1}}}`),
 							},
 						},
-						Validations: []openchoreov1alpha1.ValidationRule{
+						Validations: []openritiv1alpha1.ValidationRule{
 							{Rule: "${parameters.sizeGB >= 10}", Message: "storage size must be at least 10GB"},
 						},
-						Creates: []openchoreov1alpha1.TraitCreate{
+						Creates: []openritiv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"storage-cfg"}}`),
@@ -1540,10 +1540,10 @@ var _ = Describe("ReleaseBinding Controller", func() {
 					},
 				},
 			}
-			cr.Spec.ComponentProfile = &openchoreov1alpha1.ComponentProfile{
-				Traits: []openchoreov1alpha1.ComponentProfileTrait{
+			cr.Spec.ComponentProfile = &openritiv1alpha1.ComponentProfile{
+				Traits: []openritiv1alpha1.ComponentProfileTrait{
 					{
-						Kind:         openchoreov1alpha1.TraitRefKindTrait,
+						Kind:         openritiv1alpha1.TraitRefKindTrait,
 						Name:         "storage",
 						InstanceName: "vol1",
 						Parameters: &runtime.RawExtension{
@@ -1585,7 +1585,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(readyCond.Reason).To(Equal(string(ReasonRenderingFailed)))
 
 			By("Verifying no RenderedRelease was created")
-			releaseList := &openchoreov1alpha1.RenderedReleaseList{}
+			releaseList := &openritiv1alpha1.RenderedReleaseList{}
 			Expect(k8sClient.List(ctx, releaseList, client.InNamespace(ns))).To(Succeed())
 			for _, rel := range releaseList.Items {
 				Expect(rel.Labels[labels.LabelKeyComponentName]).NotTo(Equal(compName),
@@ -1609,19 +1609,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1631,23 +1631,23 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating a ComponentRelease with a validation rule referencing environmentConfigs")
 			cr := crFixture(crName, project, compName)
-			cr.Spec.ComponentType.Spec.Parameters = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.Parameters = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			cr.Spec.ComponentType.Spec.EnvironmentConfigs = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.EnvironmentConfigs = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"maxReplicas":{"type":"integer","default":10}}}`),
 				},
 			}
-			cr.Spec.ComponentType.Spec.Validations = []openchoreov1alpha1.ValidationRule{
+			cr.Spec.ComponentType.Spec.Validations = []openritiv1alpha1.ValidationRule{
 				{
 					Rule:    "${environmentConfigs.maxReplicas >= parameters.replicas}",
 					Message: "maxReplicas must be >= replicas",
 				},
 			}
-			cr.Spec.ComponentProfile = &openchoreov1alpha1.ComponentProfile{
+			cr.Spec.ComponentProfile = &openritiv1alpha1.ComponentProfile{
 				Parameters: &runtime.RawExtension{
 					Raw: []byte(`{"replicas":3}`),
 				},
@@ -1678,7 +1678,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 
 			By("Verifying the RenderedRelease was created")
-			createdRelease := &openchoreov1alpha1.RenderedRelease{}
+			createdRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				createdRelease,
@@ -1712,7 +1712,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(readyCond.Reason).To(Equal(string(ReasonRenderingFailed)))
 
 			By("Verifying the existing RenderedRelease still exists and is unchanged")
-			survivingRelease := &openchoreov1alpha1.RenderedRelease{}
+			survivingRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				survivingRelease,
@@ -1755,19 +1755,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1777,23 +1777,23 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating a ComponentRelease with a post-render validation against the rendered Deployment")
 			cr := crFixture(crName, project, compName)
-			cr.Spec.ComponentType.Spec.Resources = []openchoreov1alpha1.ResourceTemplate{
+			cr.Spec.ComponentType.Spec.Resources = []openritiv1alpha1.ResourceTemplate{
 				{ID: "deployment", Template: replicaDeployment},
 			}
-			cr.Spec.ComponentType.Spec.Parameters = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.Parameters = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			cr.Spec.ComponentType.Spec.EnvironmentConfigs = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.EnvironmentConfigs = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"maxReplicas":{"type":"integer","default":10}}}`),
 				},
 			}
-			cr.Spec.ComponentType.Spec.PostRenderValidations = []openchoreov1alpha1.PostRenderValidation{
+			cr.Spec.ComponentType.Spec.PostRenderValidations = []openritiv1alpha1.PostRenderValidation{
 				{
-					Target: openchoreov1alpha1.PostRenderTarget{
-						PatchTarget: openchoreov1alpha1.PatchTarget{
+					Target: openritiv1alpha1.PostRenderTarget{
+						PatchTarget: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
@@ -1803,7 +1803,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 					Message: "post-render: replicas exceed maxReplicas",
 				},
 			}
-			cr.Spec.ComponentProfile = &openchoreov1alpha1.ComponentProfile{
+			cr.Spec.ComponentProfile = &openritiv1alpha1.ComponentProfile{
 				Parameters: &runtime.RawExtension{
 					Raw: []byte(`{"replicas":3}`),
 				},
@@ -1834,7 +1834,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 
 			By("Verifying the RenderedRelease was created")
-			createdRelease := &openchoreov1alpha1.RenderedRelease{}
+			createdRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				createdRelease,
@@ -1868,7 +1868,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(readyCond.Reason).To(Equal(string(ReasonRenderingFailed)))
 
 			By("Verifying the existing RenderedRelease still exists and is unchanged")
-			survivingRelease := &openchoreov1alpha1.RenderedRelease{}
+			survivingRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				survivingRelease,
@@ -1912,19 +1912,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -1934,20 +1934,20 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating a ComponentRelease whose template references parameters.replicas and environmentConfigs.image")
 			cr := crFixture(crName, project, compName)
-			cr.Spec.ComponentType.Spec.Resources = []openchoreov1alpha1.ResourceTemplate{
+			cr.Spec.ComponentType.Spec.Resources = []openritiv1alpha1.ResourceTemplate{
 				{ID: "deployment", Template: templatedDeployment},
 			}
-			cr.Spec.ComponentType.Spec.Parameters = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.Parameters = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			cr.Spec.ComponentType.Spec.EnvironmentConfigs = &openchoreov1alpha1.SchemaSection{
+			cr.Spec.ComponentType.Spec.EnvironmentConfigs = &openritiv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"image":{"type":"string","default":"nginx:latest"}}}`),
 				},
 			}
-			cr.Spec.ComponentProfile = &openchoreov1alpha1.ComponentProfile{
+			cr.Spec.ComponentProfile = &openritiv1alpha1.ComponentProfile{
 				Parameters: &runtime.RawExtension{
 					Raw: []byte(`{"replicas":3}`),
 				},
@@ -1972,7 +1972,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(result.Requeue).To(BeTrue())
 
 			By("Fetching the RenderedRelease and locating the rendered Deployment")
-			createdRelease := &openchoreov1alpha1.RenderedRelease{}
+			createdRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				createdRelease,
@@ -2031,19 +2031,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -2055,9 +2055,9 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			cr := crFixture(crName, project, compName)
 			// Embed the trait instance on the ComponentType (PE-defined, the
 			// 'component-with-embedded-traits' sample shape).
-			cr.Spec.ComponentType.Spec.Traits = []openchoreov1alpha1.ComponentTypeTrait{
+			cr.Spec.ComponentType.Spec.Traits = []openritiv1alpha1.ComponentTypeTrait{
 				{
-					Kind:         openchoreov1alpha1.TraitRefKindTrait,
+					Kind:         openritiv1alpha1.TraitRefKindTrait,
 					Name:         "hpa-trait",
 					InstanceName: "autoscaler",
 					Parameters: &runtime.RawExtension{
@@ -2067,17 +2067,17 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			}
 			// Freeze the trait's spec on the ComponentRelease so the Pipeline
 			// can resolve hpa-trait's Creates[] templates.
-			cr.Spec.Traits = []openchoreov1alpha1.ComponentReleaseTrait{
+			cr.Spec.Traits = []openritiv1alpha1.ComponentReleaseTrait{
 				{
-					Kind: openchoreov1alpha1.TraitRefKindTrait,
+					Kind: openritiv1alpha1.TraitRefKindTrait,
 					Name: "hpa-trait",
-					Spec: openchoreov1alpha1.TraitSpec{
-						Parameters: &openchoreov1alpha1.SchemaSection{
+					Spec: openritiv1alpha1.TraitSpec{
+						Parameters: &openritiv1alpha1.SchemaSection{
 							OpenAPIV3Schema: &runtime.RawExtension{
 								Raw: []byte(`{"type":"object","properties":{"minReplicas":{"type":"integer"},"maxReplicas":{"type":"integer"}}}`),
 							},
 						},
-						Creates: []openchoreov1alpha1.TraitCreate{
+						Creates: []openritiv1alpha1.TraitCreate{
 							{
 								Template: &runtime.RawExtension{
 									Raw: []byte(`{` +
@@ -2113,7 +2113,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(result.Requeue).To(BeTrue())
 
 			By("Fetching the RenderedRelease and asserting both resources are present")
-			createdRelease := &openchoreov1alpha1.RenderedRelease{}
+			createdRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				createdRelease,
@@ -2203,19 +2203,19 @@ var _ = Describe("ReleaseBinding Controller", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(expectedReleaseName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project},
 			})
 		})
@@ -2225,7 +2225,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 
 			By("Creating a ComponentRelease whose template uses ${configurations.*} helpers and forEach ConfigMaps")
 			cr := crFixture(crName, project, compName)
-			cr.Spec.ComponentType.Spec.Resources = []openchoreov1alpha1.ResourceTemplate{
+			cr.Spec.ComponentType.Spec.Resources = []openritiv1alpha1.ResourceTemplate{
 				{ID: "deployment", Template: configsDeployment},
 				{
 					ID:       "env-config",
@@ -2242,13 +2242,13 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			}
 			// Workload carries one literal env var and one literal file —
 			// both go through the configs (non-secret) extraction path.
-			cr.Spec.Workload = openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+			cr.Spec.Workload = openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "nginx:latest",
-					Env: []openchoreov1alpha1.EnvVar{
+					Env: []openritiv1alpha1.EnvVar{
 						{Key: "LOG_LEVEL", Value: "info"},
 					},
-					Files: []openchoreov1alpha1.FileVar{
+					Files: []openritiv1alpha1.FileVar{
 						{Key: "application.toml", MountPath: "/conf", Value: "schema_generation:\n  enable: true\n"},
 					},
 				},
@@ -2271,7 +2271,7 @@ var _ = Describe("ReleaseBinding Controller", func() {
 			Expect(result.Requeue).To(BeTrue())
 
 			By("Fetching the RenderedRelease and partitioning resources by kind")
-			createdRelease := &openchoreov1alpha1.RenderedRelease{}
+			createdRelease := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: expectedReleaseName},
 				createdRelease,

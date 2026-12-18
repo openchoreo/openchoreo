@@ -1,6 +1,6 @@
 name: Publish podman-runner
 
-# Run by hand from the Actions tab. podman-runner has its own version numbers, separate from OpenChoreo releases.
+# Run by hand from the Actions tab. podman-runner has its own version numbers, separate from OpenRiti releases.
 on:
   workflow_dispatch:
     inputs:

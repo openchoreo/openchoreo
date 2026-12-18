@@ -1,5 +1,5 @@
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: persistent-volume-claim
@@ -7,7 +7,7 @@ spec:
   parameters:
     openAPIV3Schema:
       type: object
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - containerName
           - mountPath
@@ -28,7 +28,7 @@ spec:
           type: string
           title: Sub path
           description: "Optional path within the volume to mount instead of its root."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:placeholder: "Mounts the volume root when empty"
         accessMode:
           type: string
@@ -50,7 +50,7 @@ spec:
   environmentConfigs:
     openAPIV3Schema:
       type: object
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - enabled
           - size
@@ -60,7 +60,7 @@ spec:
           type: boolean
           default: true
           description: "Controls whether persistent storage is provisioned in this environment. When disabled, no PersistentVolumeClaim is created and the volume is not mounted."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:widget: radio
         size:
           type: string
@@ -69,7 +69,7 @@ spec:
         storageClass:
           type: string
           description: "Optional storage class for the volume. When unset, the cluster's default storage class is used."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:placeholder: "Defaults to the cluster's default storage class"
 
   validations:
@@ -92,7 +92,7 @@ spec:
             requests:
               storage: ${environmentConfigs.size}
           storageClassName: |
-            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : oc_omit()}
+            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : riti_omit()}
 
   patches:
     # Attach the PVC to the pod as a named volume.
@@ -123,4 +123,4 @@ spec:
             mountPath: ${parameters.mountPath}
             readOnly: ${parameters.readOnly}
             subPath: |
-              ${has(parameters.subPath) ? parameters.subPath : oc_omit()}
+              ${has(parameters.subPath) ? parameters.subPath : riti_omit()}

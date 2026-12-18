@@ -2,7 +2,7 @@
 # this directory. Owned by the `default` project so any workload in that
 # project can depend on it. Change baseURL and model to use another
 # OpenAI-compatible server.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: external-llm

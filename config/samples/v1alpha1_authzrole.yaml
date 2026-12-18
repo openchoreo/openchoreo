@@ -1,8 +1,8 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: AuthzRole
 metadata:
   labels:
-    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/name: openriti
   name: developer
   namespace: acme-org
 spec:

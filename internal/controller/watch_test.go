@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 type mockIndexer struct {
@@ -47,14 +47,14 @@ func TestResourceOwnerProjectNameIndexer(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		resource *openchoreov1alpha1.Resource
+		resource *openritiv1alpha1.Resource
 		expected []string
 	}{
 		{
 			name: "with project name",
-			resource: &openchoreov1alpha1.Resource{
-				Spec: openchoreov1alpha1.ResourceSpec{
-					Owner: openchoreov1alpha1.ResourceOwner{
+			resource: &openritiv1alpha1.Resource{
+				Spec: openritiv1alpha1.ResourceSpec{
+					Owner: openritiv1alpha1.ResourceOwner{
 						ProjectName: "test-project",
 					},
 				},
@@ -63,9 +63,9 @@ func TestResourceOwnerProjectNameIndexer(t *testing.T) {
 		},
 		{
 			name: "without project name",
-			resource: &openchoreov1alpha1.Resource{
-				Spec: openchoreov1alpha1.ResourceSpec{
-					Owner: openchoreov1alpha1.ResourceOwner{},
+			resource: &openritiv1alpha1.Resource{
+				Spec: openritiv1alpha1.ResourceSpec{
+					Owner: openritiv1alpha1.ResourceOwner{},
 				},
 			},
 			expected: nil,
@@ -82,9 +82,9 @@ func TestResourceOwnerProjectNameIndexer(t *testing.T) {
 
 func TestIndexResourceReleaseBindingOwnerEnv(t *testing.T) {
 	t.Run("returns_composite_key_when_all_fields_set", func(t *testing.T) {
-		rrb := &openchoreov1alpha1.ResourceReleaseBinding{
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+		rrb := &openritiv1alpha1.ResourceReleaseBinding{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "proj1",
 					ResourceName: "orders-db",
 				},
@@ -98,32 +98,32 @@ func TestIndexResourceReleaseBindingOwnerEnv(t *testing.T) {
 
 	cases := []struct {
 		name string
-		spec openchoreov1alpha1.ResourceReleaseBindingSpec
+		spec openritiv1alpha1.ResourceReleaseBindingSpec
 	}{
 		{
 			name: "empty_project_returns_nil",
-			spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ResourceReleaseBindingOwner{ResourceName: "db"},
+			spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ResourceReleaseBindingOwner{ResourceName: "db"},
 				Environment: "prod",
 			},
 		},
 		{
 			name: "empty_resource_returns_nil",
-			spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "p"},
+			spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "p"},
 				Environment: "prod",
 			},
 		},
 		{
 			name: "empty_environment_returns_nil",
-			spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "p", ResourceName: "db"},
+			spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "p", ResourceName: "db"},
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rrb := &openchoreov1alpha1.ResourceReleaseBinding{Spec: tc.spec}
+			rrb := &openritiv1alpha1.ResourceReleaseBinding{Spec: tc.spec}
 			got := IndexResourceReleaseBindingOwnerEnv(rrb)
 			assert.Nil(t, got, "expected nil index key when a required field is empty")
 		})
@@ -141,9 +141,9 @@ func TestIndexProjectReleaseBindingOwner(t *testing.T) {
 	require.NotNil(t, idxFunc)
 
 	t.Run("with_owner_project_name", func(t *testing.T) {
-		prb := &openchoreov1alpha1.ProjectReleaseBinding{
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "my-project"},
+		prb := &openritiv1alpha1.ProjectReleaseBinding{
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: "my-project"},
 				Environment: "development",
 			},
 		}
@@ -153,8 +153,8 @@ func TestIndexProjectReleaseBindingOwner(t *testing.T) {
 	})
 
 	t.Run("empty_owner_returns_nil", func(t *testing.T) {
-		prb := &openchoreov1alpha1.ProjectReleaseBinding{
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
+		prb := &openritiv1alpha1.ProjectReleaseBinding{
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
 				Environment: "development",
 			},
 		}
@@ -171,9 +171,9 @@ func TestIndexProjectReleaseOwner(t *testing.T) {
 	require.NotNil(t, idxFunc)
 
 	t.Run("with_owner_project_name", func(t *testing.T) {
-		pr := &openchoreov1alpha1.ProjectRelease{
-			Spec: openchoreov1alpha1.ProjectReleaseSpec{
-				Owner: openchoreov1alpha1.ProjectReleaseOwner{ProjectName: "my-project"},
+		pr := &openritiv1alpha1.ProjectRelease{
+			Spec: openritiv1alpha1.ProjectReleaseSpec{
+				Owner: openritiv1alpha1.ProjectReleaseOwner{ProjectName: "my-project"},
 			},
 		}
 		got := idxFunc(pr)
@@ -182,7 +182,7 @@ func TestIndexProjectReleaseOwner(t *testing.T) {
 	})
 
 	t.Run("empty_owner_returns_nil", func(t *testing.T) {
-		pr := &openchoreov1alpha1.ProjectRelease{}
+		pr := &openritiv1alpha1.ProjectRelease{}
 		assert.Nil(t, idxFunc(pr))
 	})
 }
@@ -195,9 +195,9 @@ func TestIndexReleaseBindingOwnerEnv(t *testing.T) {
 	require.NotNil(t, idxFunc)
 
 	t.Run("returns_composite_key_when_all_fields_set", func(t *testing.T) {
-		rb := &openchoreov1alpha1.ReleaseBinding{
-			Spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "shop", ComponentName: "greeter"},
+		rb := &openritiv1alpha1.ReleaseBinding{
+			Spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: "shop", ComponentName: "greeter"},
 				Environment: "dev",
 			},
 		}
@@ -208,32 +208,32 @@ func TestIndexReleaseBindingOwnerEnv(t *testing.T) {
 
 	cases := []struct {
 		name string
-		spec openchoreov1alpha1.ReleaseBindingSpec
+		spec openritiv1alpha1.ReleaseBindingSpec
 	}{
 		{
 			name: "empty_project_returns_nil",
-			spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ReleaseBindingOwner{ComponentName: "greeter"},
+			spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ReleaseBindingOwner{ComponentName: "greeter"},
 				Environment: "dev",
 			},
 		},
 		{
 			name: "empty_component_returns_nil",
-			spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "shop"},
+			spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: "shop"},
 				Environment: "dev",
 			},
 		},
 		{
 			name: "empty_environment_returns_nil",
-			spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "shop", ComponentName: "greeter"},
+			spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner: openritiv1alpha1.ReleaseBindingOwner{ProjectName: "shop", ComponentName: "greeter"},
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Nil(t, idxFunc(&openchoreov1alpha1.ReleaseBinding{Spec: tc.spec}),
+			assert.Nil(t, idxFunc(&openritiv1alpha1.ReleaseBinding{Spec: tc.spec}),
 				"expected nil index key when a required field is empty")
 		})
 	}
@@ -247,9 +247,9 @@ func TestIndexEndpointReleaseOwner(t *testing.T) {
 	require.NotNil(t, idxFunc)
 
 	t.Run("with_owner_endpoint_name", func(t *testing.T) {
-		er := &openchoreov1alpha1.EndpointRelease{
-			Spec: openchoreov1alpha1.EndpointReleaseSpec{
-				Owner: openchoreov1alpha1.EndpointReleaseOwner{ProjectName: "shop", EndpointName: "greeter-api"},
+		er := &openritiv1alpha1.EndpointRelease{
+			Spec: openritiv1alpha1.EndpointReleaseSpec{
+				Owner: openritiv1alpha1.EndpointReleaseOwner{ProjectName: "shop", EndpointName: "greeter-api"},
 			},
 		}
 		got := idxFunc(er)
@@ -258,7 +258,7 @@ func TestIndexEndpointReleaseOwner(t *testing.T) {
 	})
 
 	t.Run("empty_owner_returns_nil", func(t *testing.T) {
-		assert.Nil(t, idxFunc(&openchoreov1alpha1.EndpointRelease{}))
+		assert.Nil(t, idxFunc(&openritiv1alpha1.EndpointRelease{}))
 	})
 }
 
@@ -270,9 +270,9 @@ func TestIndexEndpointReleaseBindingOwner(t *testing.T) {
 	require.NotNil(t, idxFunc)
 
 	t.Run("with_owner_endpoint_name", func(t *testing.T) {
-		erb := &openchoreov1alpha1.EndpointReleaseBinding{
-			Spec: openchoreov1alpha1.EndpointReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.EndpointReleaseBindingOwner{ProjectName: "shop", EndpointName: "greeter-api"},
+		erb := &openritiv1alpha1.EndpointReleaseBinding{
+			Spec: openritiv1alpha1.EndpointReleaseBindingSpec{
+				Owner:       openritiv1alpha1.EndpointReleaseBindingOwner{ProjectName: "shop", EndpointName: "greeter-api"},
 				Environment: "dev",
 			},
 		}
@@ -282,8 +282,8 @@ func TestIndexEndpointReleaseBindingOwner(t *testing.T) {
 	})
 
 	t.Run("empty_owner_returns_nil", func(t *testing.T) {
-		assert.Nil(t, idxFunc(&openchoreov1alpha1.EndpointReleaseBinding{
-			Spec: openchoreov1alpha1.EndpointReleaseBindingSpec{Environment: "dev"},
+		assert.Nil(t, idxFunc(&openritiv1alpha1.EndpointReleaseBinding{
+			Spec: openritiv1alpha1.EndpointReleaseBindingSpec{Environment: "dev"},
 		}))
 	})
 }

@@ -1,10 +1,10 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
 
 import (
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // defaultRuleName names the rule that splits requests across the backends by
@@ -29,16 +29,16 @@ const defaultRuleName = "default"
 // entry says why, and the rest of the routing is unaffected, so a release can
 // be promoted ahead of its preview component.
 func BuildRules(
-	refs []openchoreov1alpha1.EndpointBackendRef,
+	refs []openritiv1alpha1.EndpointBackendRef,
 	backends []Backend,
-	matches map[string]*openchoreov1alpha1.EndpointMatch,
-	statuses []openchoreov1alpha1.ResolvedEndpointBackend,
+	matches map[string]*openritiv1alpha1.EndpointMatch,
+	statuses []openritiv1alpha1.ResolvedEndpointBackend,
 ) []Rule {
 	byName := make(map[string]Backend, len(backends))
 	for _, b := range backends {
 		byName[b.Name] = b
 	}
-	mirrorOf := make(map[string]*openchoreov1alpha1.EndpointMirror, len(statuses))
+	mirrorOf := make(map[string]*openritiv1alpha1.EndpointMirror, len(statuses))
 	for _, s := range statuses {
 		mirrorOf[s.Name] = s.Mirror
 	}
@@ -74,7 +74,7 @@ func BuildRules(
 
 // convertMatch copies a backend's match into the render context, normalized
 // so every type renders it the same way.
-func convertMatch(m *openchoreov1alpha1.EndpointMatch) Match {
+func convertMatch(m *openritiv1alpha1.EndpointMatch) Match {
 	var path *PathMatch
 	if m.Path != nil {
 		path = &PathMatch{Type: string(m.Path.Type), Value: m.Path.Value}

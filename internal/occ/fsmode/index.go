@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package fsmode
@@ -8,12 +8,12 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/typed"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/typed"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
-// OwnerRef represents OpenChoreo-specific owner reference information
+// OwnerRef represents OpenRiti-specific owner reference information
 type OwnerRef struct {
 	ProjectName   string
 	ComponentName string
@@ -70,12 +70,12 @@ func lineKey(projectName, componentName, releaseLine string) string {
 	return projectName + "/" + componentName + "/" + releaseLine
 }
 
-// Index wraps the generic index with OpenChoreo-specific functionality
+// Index wraps the generic index with OpenRiti-specific functionality
 type Index struct {
 	*index.Index
 	mu sync.RWMutex
 
-	// OpenChoreo-specific indexes
+	// OpenRiti-specific indexes
 	componentsByProject     map[string][]*index.ResourceEntry // projectName -> components
 	workloadsByLine         map[string]*index.ResourceEntry   // "project/component/line" -> workload
 	componentTypes          map[string]*index.ResourceEntry   // typeName -> componentType
@@ -88,9 +88,9 @@ type Index struct {
 	deploymentPipelines     map[string]*index.ResourceEntry   // pipelineName -> pipeline
 }
 
-// WrapIndex wraps an existing generic index with OpenChoreo-specific functionality
+// WrapIndex wraps an existing generic index with OpenRiti-specific functionality
 func WrapIndex(idx *index.Index) *Index {
-	ocIndex := &Index{
+	fsIndex := &Index{
 		Index:                   idx,
 		componentsByProject:     make(map[string][]*index.ResourceEntry),
 		workloadsByLine:         make(map[string]*index.ResourceEntry),
@@ -104,10 +104,10 @@ func WrapIndex(idx *index.Index) *Index {
 		deploymentPipelines:     make(map[string]*index.ResourceEntry),
 	}
 
-	// Build OpenChoreo-specific indexes from existing resources
-	ocIndex.rebuildSpecializedIndexes()
+	// Build OpenRiti-specific indexes from existing resources
+	fsIndex.rebuildSpecializedIndexes()
 
-	return ocIndex
+	return fsIndex
 }
 
 // addToSpecializedIndexesUnsafe adds entries without locking (caller must hold lock)
@@ -191,7 +191,7 @@ func (idx *Index) addToSpecializedIndexesUnsafe(entry *index.ResourceEntry) {
 	}
 }
 
-// rebuildSpecializedIndexes rebuilds OpenChoreo-specific indexes from generic index
+// rebuildSpecializedIndexes rebuilds OpenRiti-specific indexes from generic index
 func (idx *Index) rebuildSpecializedIndexes() {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ class Settings(CommonSettings):
 
     observability_mcp_server_url: str = "http://observer:8080/mcp"
     opencost_mcp_server_url: str = (
-        "http://opencost.openchoreo-observability-plane.svc.cluster.local:8081"
+        "http://opencost.openriti-observability-plane.svc.cluster.local:8081"
     )
 
 

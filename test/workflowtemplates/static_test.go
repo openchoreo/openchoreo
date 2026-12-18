@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowtemplates
@@ -335,7 +335,7 @@ func TestBuildpackTemplates_Specifics(t *testing.T) {
 func TestPublishImage_Cloud(t *testing.T) {
 	s := scriptForTemplate(t, "publish-image.yaml", "publish-image")
 	requireContains(t, s,
-		"ttl.sh/openchoreo-builds",
+		"ttl.sh/openriti-builds",
 		"--tls-verify=true",
 		"podman load -i /mnt/vol/app-image.tar",
 		"podman tag",
@@ -386,9 +386,9 @@ func TestGenerateWorkload_SharedContract(t *testing.T) {
 				`RESPONSE=$(curl`,
 				`-X POST "${API_URL}/api/v1/namespaces/${NAMESPACE_NAME}/workloads"`,
 				`-d @"${WORKLOAD_JSON}"`,
-				"-eq 409",                 // conflict handling
-				".spec.container.image",   // image-only merge on auto-generated
-				"openchoreo.dev/workload", // WorkflowRun annotation
+				"-eq 409",               // conflict handling
+				".spec.container.image", // image-only merge on auto-generated
+				"openriti.dev/workload", // WorkflowRun annotation
 				"workload-from-source",
 				"readlink -f",
 				"resolves outside the repository",

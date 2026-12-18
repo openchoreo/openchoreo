@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package output
@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/config"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/config"
 )
 
 func makeReleaseObj(name, project, component string) *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "ComponentRelease",
 			"metadata":   map[string]any{"name": name},
 			"spec": map[string]any{
@@ -35,7 +35,7 @@ func makeReleaseObj(name, project, component string) *unstructured.Unstructured 
 func makeBindingObj(name, project, component string) *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "ReleaseBinding",
 			"metadata":   map[string]any{"name": name},
 			"spec": map[string]any{
@@ -97,7 +97,7 @@ func TestResolveOutputPath(t *testing.T) {
 
 	t.Run("priority 1: config override", func(t *testing.T) {
 		cfg := &config.ReleaseConfig{
-			APIVersion: "openchoreo.dev/v1alpha1",
+			APIVersion: "openriti.dev/v1alpha1",
 			Kind:       "ReleaseConfig",
 			ComponentReleaseDefaults: &config.ComponentReleaseDefaults{
 				Projects: map[string]config.ProjectReleaseConfig{

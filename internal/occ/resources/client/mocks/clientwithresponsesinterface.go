@@ -6,7 +6,7 @@ import (
 	context "context"
 	io "io"
 
-	gen "github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	gen "github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 
 	mock "github.com/stretchr/testify/mock"
 )

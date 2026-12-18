@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package remoteagent implements the OpenChoreo remote-agent: a per-project+env
+// Package remoteagent implements the OpenRiti remote-agent: a per-project+env
 // data-plane component that terminates TLS + yamux tunnels from `occ remote`, and for
 // each stream calls the control plane's authorize endpoint to turn the session
 // capability + target key into a concrete host:port, then dials it and pipes bytes.
@@ -30,7 +30,7 @@ type Config struct {
 	TLSKeyPath  string
 
 	// AuthorizeURL is the control plane's authorize endpoint the agent calls per
-	// stream (e.g. "https://api.openchoreo.example/api/v1/remote-connect:authorize").
+	// stream (e.g. "https://api.openriti.example/api/v1/remote-connect:authorize").
 	AuthorizeURL string
 	// AuthorizeCABundlePath, when set, pins the CA the agent trusts when calling the
 	// control plane over TLS. Empty uses the system roots.

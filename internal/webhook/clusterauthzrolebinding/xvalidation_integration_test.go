@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterauthzrolebinding
@@ -8,19 +8,19 @@ import (
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
-	bindingWithScope := func(name string, scope openchoreodevv1alpha1.ClusterTargetScope) *openchoreodevv1alpha1.ClusterAuthzRoleBinding {
-		return &openchoreodevv1alpha1.ClusterAuthzRoleBinding{
+	bindingWithScope := func(name string, scope openritidevv1alpha1.ClusterTargetScope) *openritidevv1alpha1.ClusterAuthzRoleBinding {
+		return &openritidevv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec: openchoreodevv1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreodevv1alpha1.EntitlementClaim{Claim: "groups", Value: "platform-engineers"},
-				RoleMappings: []openchoreodevv1alpha1.ClusterRoleMapping{
+			Spec: openritidevv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritidevv1alpha1.EntitlementClaim{Claim: "groups", Value: "platform-engineers"},
+				RoleMappings: []openritidevv1alpha1.ClusterRoleMapping{
 					{
-						RoleRef: openchoreodevv1alpha1.RoleRef{
-							Kind: openchoreodevv1alpha1.RoleRefKindClusterAuthzRole,
+						RoleRef: openritidevv1alpha1.RoleRef{
+							Kind: openritidevv1alpha1.RoleRefKindClusterAuthzRole,
 							Name: "viewer",
 						},
 						Scope: scope,
@@ -32,7 +32,7 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 
 	Context("Create", func() {
 		It("rejects scope.resource without scope.project", func() {
-			obj := bindingWithScope("xv-resource-no-project", openchoreodevv1alpha1.ClusterTargetScope{
+			obj := bindingWithScope("xv-resource-no-project", openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Resource:  "r1",
 			})
@@ -42,7 +42,7 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 		})
 
 		It("rejects scope.component and scope.resource together", func() {
-			obj := bindingWithScope("xv-component-and-resource", openchoreodevv1alpha1.ClusterTargetScope{
+			obj := bindingWithScope("xv-component-and-resource", openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Project:   "p1",
 				Component: "c1",
@@ -54,7 +54,7 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 		})
 
 		It("admits scope.resource with scope.project", func() {
-			obj := bindingWithScope("xv-resource-with-project", openchoreodevv1alpha1.ClusterTargetScope{
+			obj := bindingWithScope("xv-resource-with-project", openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Project:   "p1",
 				Resource:  "r1",
@@ -64,7 +64,7 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 		})
 
 		It("admits scope.component with scope.project", func() {
-			obj := bindingWithScope("xv-component-with-project", openchoreodevv1alpha1.ClusterTargetScope{
+			obj := bindingWithScope("xv-component-with-project", openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Project:   "p1",
 				Component: "c1",
@@ -76,14 +76,14 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 
 	Context("Update", func() {
 		It("rejects updating to scope.resource without scope.project", func() {
-			obj := bindingWithScope("xv-update-resource-no-project", openchoreodevv1alpha1.ClusterTargetScope{
+			obj := bindingWithScope("xv-update-resource-no-project", openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Project:   "p1",
 			})
 			Expect(k8sClient.Create(ctx, obj)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
 
-			obj.Spec.RoleMappings[0].Scope = openchoreodevv1alpha1.ClusterTargetScope{
+			obj.Spec.RoleMappings[0].Scope = openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Resource:  "r1",
 			}
@@ -93,7 +93,7 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 		})
 
 		It("rejects updating to scope.component and scope.resource together", func() {
-			obj := bindingWithScope("xv-update-component-and-resource", openchoreodevv1alpha1.ClusterTargetScope{
+			obj := bindingWithScope("xv-update-component-and-resource", openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Project:   "p1",
 				Resource:  "r1",
@@ -101,7 +101,7 @@ var _ = Describe("ClusterAuthzRoleBinding RoleMapping XValidation", func() {
 			Expect(k8sClient.Create(ctx, obj)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
 
-			obj.Spec.RoleMappings[0].Scope = openchoreodevv1alpha1.ClusterTargetScope{
+			obj.Spec.RoleMappings[0].Scope = openritidevv1alpha1.ClusterTargetScope{
 				Namespace: "ns1",
 				Project:   "p1",
 				Component: "c1",

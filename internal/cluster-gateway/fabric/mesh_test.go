@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package fabric
@@ -29,7 +29,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // staticDiscovery lets tests push peer sets by hand.
@@ -859,7 +859,7 @@ func writeMeshCertFiles(t *testing.T) (certPath, keyPath, caPath string) {
 	leafTmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(2),
 		Subject:      pkix.Name{CommonName: "cluster-gateway-mesh"},
-		DNSNames:     []string{"cluster-gateway-mesh.openchoreo-control-plane.svc"},
+		DNSNames:     []string{"cluster-gateway-mesh.openriti-control-plane.svc"},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
@@ -899,7 +899,7 @@ func TestMesh_BuildTLSConfigsRequiresMutualVerification(t *testing.T) {
 		CertFile:   certPath,
 		KeyFile:    keyPath,
 		CAFile:     caPath,
-		ServerName: "cluster-gateway-mesh.openchoreo-control-plane.svc",
+		ServerName: "cluster-gateway-mesh.openriti-control-plane.svc",
 	}, NewRegistry(testLogger()), newStaticDiscovery(), nil, testLogger())
 
 	serverTLS, err := m.buildTLSConfigs()
@@ -932,7 +932,7 @@ func TestMesh_BuildTLSConfigsRequiresMutualVerification(t *testing.T) {
 	if m.clientTLS.MinVersion != tls.VersionTLS13 {
 		t.Fatalf("client MinVersion = %x, want TLS 1.3", m.clientTLS.MinVersion)
 	}
-	if m.clientTLS.ServerName != "cluster-gateway-mesh.openchoreo-control-plane.svc" {
+	if m.clientTLS.ServerName != "cluster-gateway-mesh.openriti-control-plane.svc" {
 		t.Fatalf("ServerName = %q, want the mesh Service name", m.clientTLS.ServerName)
 	}
 }
@@ -989,7 +989,7 @@ func TestMesh_TLSConfigsRequireTLS13(t *testing.T) {
 		CertFile:   certPath,
 		KeyFile:    keyPath,
 		CAFile:     caPath,
-		ServerName: "cluster-gateway-mesh.openchoreo-control-plane.svc",
+		ServerName: "cluster-gateway-mesh.openriti-control-plane.svc",
 	}, NewRegistry(testLogger()), newStaticDiscovery(), nil, testLogger())
 
 	serverTLS, err := m.buildTLSConfigs()

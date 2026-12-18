@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -10,13 +10,13 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var _ = Describe("Platform Health", Ordered, Label("tier1"), func() {
 	const (
-		cpNamespace = "openchoreo-control-plane"
-		dpNamespace = "openchoreo-data-plane"
+		cpNamespace = "openriti-control-plane"
+		dpNamespace = "openriti-data-plane"
 		defaultNS   = "default"
 	)
 
@@ -41,22 +41,22 @@ var _ = Describe("Platform Health", Ordered, Label("tier1"), func() {
 
 	Context("CRDs", func() {
 		crds := []string{
-			"projects.openchoreo.dev",
-			"components.openchoreo.dev",
-			"componenttypes.openchoreo.dev",
-			"clustercomponenttypes.openchoreo.dev",
-			"traits.openchoreo.dev",
-			"clustertraits.openchoreo.dev",
-			"environments.openchoreo.dev",
-			"dataplanes.openchoreo.dev",
-			"clusterdataplanes.openchoreo.dev",
-			"deploymentpipelines.openchoreo.dev",
-			"componentreleases.openchoreo.dev",
-			"releasebindings.openchoreo.dev",
-			"renderedreleases.openchoreo.dev",
-			"workloads.openchoreo.dev",
-			"workflows.openchoreo.dev",
-			"clusterworkflows.openchoreo.dev",
+			"projects.openriti.dev",
+			"components.openriti.dev",
+			"componenttypes.openriti.dev",
+			"clustercomponenttypes.openriti.dev",
+			"traits.openriti.dev",
+			"clustertraits.openriti.dev",
+			"environments.openriti.dev",
+			"dataplanes.openriti.dev",
+			"clusterdataplanes.openriti.dev",
+			"deploymentpipelines.openriti.dev",
+			"componentreleases.openriti.dev",
+			"releasebindings.openriti.dev",
+			"renderedreleases.openriti.dev",
+			"workloads.openriti.dev",
+			"workflows.openriti.dev",
+			"clusterworkflows.openriti.dev",
 		}
 
 		for _, crd := range crds {

@@ -7,7 +7,7 @@
 # default data plane runs it, so each request is split once: by the gateway or
 # by the caller's sidecar. Callers that reach internal visibility through the
 # internal gateway need http-progressive instead.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: istio-http
@@ -58,7 +58,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.endpointName, "external")}
+          name: ${riti_generate_name(metadata.endpointName, "external")}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -81,7 +81,7 @@ spec:
                     : {"type": "PathPrefix", "value": ("/" + metadata.endpointName + (parameters.pathPrefix == "/" ? "" : (parameters.pathPrefix.endsWith("/") ? parameters.pathPrefix.substring(0, size(parameters.pathPrefix) - 1) : parameters.pathPrefix)))},
                   "headers": size(m.conditions) > 0
                     ? m.conditions.map(h, {"type": h.type, "name": h.name, "value": h.value})
-                    : oc_omit()
+                    : riti_omit()
                 }),
                 "filters": [size(r.matches) > 0 && has(r.matches[0].path) && r.matches[0].path.type == "Exact"
                     ? {"type": "URLRewrite", "urlRewrite": {"path": {"type": "ReplaceFullPath",
@@ -107,7 +107,7 @@ spec:
         apiVersion: networking.istio.io/v1
         kind: VirtualService
         metadata:
-          name: ${oc_generate_name(metadata.endpointName, "mesh", svc.split("/")[1])}
+          name: ${riti_generate_name(metadata.endpointName, "mesh", svc.split("/")[1])}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -121,15 +121,15 @@ spec:
                 "match": size(r.matches) > 0
                   ? r.matches.map(m, backends.filter(b, b.namespace + "/" + b.serviceName == svc).map(b, b.port).distinct().map(port, {
                       "port": port,
-                      "uri": has(m.path) ? {"regex": (r.backends[0].basePath == "/" ? m.path.regex : (r.backends[0].basePath.endsWith("/") ? r.backends[0].basePath.substring(0, size(r.backends[0].basePath) - 1) : r.backends[0].basePath).replace("\\", "\\\\").replace(".", "\\.").replace("+", "\\+").replace("*", "\\*").replace("?", "\\?").replace("(", "\\(").replace(")", "\\)").replace("|", "\\|").replace("[", "\\[").replace("]", "\\]").replace("{", "\\{").replace("}", "\\}").replace("^", "\\^").replace("$", "\\$") + (m.path.regex == "/.*" ? "(/.*)?" : m.path.regex))} : oc_omit(),
+                      "uri": has(m.path) ? {"regex": (r.backends[0].basePath == "/" ? m.path.regex : (r.backends[0].basePath.endsWith("/") ? r.backends[0].basePath.substring(0, size(r.backends[0].basePath) - 1) : r.backends[0].basePath).replace("\\", "\\\\").replace(".", "\\.").replace("+", "\\+").replace("*", "\\*").replace("?", "\\?").replace("(", "\\(").replace(")", "\\)").replace("|", "\\|").replace("[", "\\[").replace("]", "\\]").replace("{", "\\{").replace("}", "\\}").replace("^", "\\^").replace("$", "\\$") + (m.path.regex == "/.*" ? "(/.*)?" : m.path.regex))} : riti_omit(),
                       "authority": m.conditions.exists(h, h.name == "host")
                         ? m.conditions.filter(h, h.name == "host")
                             .map(h, h.type == "Exact" ? {"exact": h.value} : {"regex": h.value})[0]
-                        : oc_omit(),
+                        : riti_omit(),
                       "headers": m.conditions.exists(h, h.name != "host")
                         ? m.conditions.filter(h, h.name != "host").transformMapEntry(i, h,
                             {h.name: h.type == "Exact" ? {"exact": h.value} : {"regex": h.value}})
-                        : oc_omit()
+                        : riti_omit()
                     })).flatten()
                   : backends.filter(b, b.namespace + "/" + b.serviceName == svc).map(b, b.port).distinct().map(port, {"port": port}),
                 "route": r.backends.filter(b, b.weight > 0).map(b, {
@@ -141,5 +141,5 @@ spec:
                       "destination": {"host": mi.backend.serviceName + "." + mi.backend.namespace + ".svc.cluster.local",
                                       "port": {"number": mi.backend.port}},
                       "percentage": {"value": double(mi.percent)}})
-                  : oc_omit()
+                  : riti_omit()
               })}

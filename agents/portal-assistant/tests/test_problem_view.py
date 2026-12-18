@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for reading a failed check tool for the problem card."""
@@ -76,7 +76,7 @@ def test_an_unknown_error_is_shown_without_secrets_or_internal_addresses():
     view = problem_view(
         ToolError(
             "tech-insights__dry-run-check",
-            "Fetch failed for http://backstage.openchoreo.svc:7007/api "
+            "Fetch failed for http://backstage.openriti.svc:7007/api "
             "with Bearer eyJhbGciOi.abc from 10.0.0.5:8080",
         )
     )

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -23,17 +23,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // ─────────────────────────────────────────────────────────────
 // helpers
 // ─────────────────────────────────────────────────────────────
 
-func observedRes(id, apiVersion, kind, namespace, name string) openchoreov1alpha1.ObservedResource {
-	return openchoreov1alpha1.ObservedResource{ID: id, APIVersion: apiVersion, Kind: kind, Namespace: namespace, Name: name}
+func observedRes(id, apiVersion, kind, namespace, name string) openritiv1alpha1.ObservedResource {
+	return openritiv1alpha1.ObservedResource{ID: id, APIVersion: apiVersion, Kind: kind, Namespace: namespace, Name: name}
 }
 
 // readOnlyPlaneClient builds a fake plane client holding objs that fails the test
@@ -111,10 +111,10 @@ func (m planeMapper) RESTMapping(gk schema.GroupKind, versions ...string) (*apim
 // ─────────────────────────────────────────────────────────────
 
 func TestManageMode(t *testing.T) {
-	cases := map[openchoreov1alpha1.RenderedReleaseMode]openchoreov1alpha1.RenderedReleaseMode{
+	cases := map[openritiv1alpha1.RenderedReleaseMode]openritiv1alpha1.RenderedReleaseMode{
 		"": "",
-		openchoreov1alpha1.RenderedReleaseModeManage:  openchoreov1alpha1.RenderedReleaseModeManage,
-		openchoreov1alpha1.RenderedReleaseModeObserve: openchoreov1alpha1.RenderedReleaseModeManage,
+		openritiv1alpha1.RenderedReleaseModeManage:  openritiv1alpha1.RenderedReleaseModeManage,
+		openritiv1alpha1.RenderedReleaseModeObserve: openritiv1alpha1.RenderedReleaseModeManage,
 	}
 	for stored, want := range cases {
 		if got := ManageMode(stored); got != want {
@@ -125,7 +125,7 @@ func TestManageMode(t *testing.T) {
 
 func TestResolveObservedResources(t *testing.T) {
 	t.Run("keeps ids as written, in spec order, with apiVersion parsed", func(t *testing.T) {
-		entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+		entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 			observedRes("api", "apps/v1", "Deployment", "prod", "api"),
 			observedRes("api-svc", "v1", "Service", "prod", "api"),
 			observedRes("ns", "v1", "Namespace", "", "prod"),
@@ -166,7 +166,7 @@ func TestReadObservedResources(t *testing.T) {
 	// Errors a real plane returns for the entries named "forbidden", "nomatch",
 	// "unserved" and "broken"; everything else comes from the store.
 	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: "example.com", Resource: "widgets"}, "forbidden",
-		errors.New(`User "system:serviceaccount:openchoreo-data-plane:cluster-agent" cannot get resource`))
+		errors.New(`User "system:serviceaccount:openriti-data-plane:cluster-agent" cannot get resource`))
 	unserved := &apierrors.StatusError{ErrStatus: metav1.Status{
 		Status: metav1.StatusFailure, Reason: metav1.StatusReasonNotFound, Code: 404,
 		Message: "the server could not find the requested resource", Details: &metav1.StatusDetails{},
@@ -186,7 +186,7 @@ func TestReadObservedResources(t *testing.T) {
 	}
 	planeClient := readOnlyPlaneClient(t, getErr, deploy, settings)
 
-	entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+	entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 		observedRes("api", "apps/v1", "Deployment", "prod", "api"),
 		observedRes("settings", "v1", "ConfigMap", "prod", "settings"),
 		observedRes("gone", "v1", "Service", "prod", "gone"),
@@ -195,7 +195,7 @@ func TestReadObservedResources(t *testing.T) {
 		observedRes("unserved", "example.com/v1", "Doohickey", "prod", "unserved"),
 		observedRes("broken", "v1", "ConfigMap", "prod", "broken"),
 	})
-	result := r.readObservedResources(ctx, planeClient, &openchoreov1alpha1.RenderedRelease{}, entries)
+	result := r.readObservedResources(ctx, planeClient, &openritiv1alpha1.RenderedRelease{}, entries)
 
 	if len(result.statuses) != len(entries) {
 		t.Fatalf("got %d statuses, want one per entry (%d)", len(result.statuses), len(entries))
@@ -208,7 +208,7 @@ func TestReadObservedResources(t *testing.T) {
 
 	t.Run("a Deployment is judged by the Deployment check", func(t *testing.T) {
 		s := result.statuses[0]
-		if s.HealthStatus != openchoreov1alpha1.HealthStatusHealthy {
+		if s.HealthStatus != openritiv1alpha1.HealthStatusHealthy {
 			t.Errorf("health = %q, want Healthy", s.HealthStatus)
 		}
 		if s.Group != "apps" || s.Version != "v1" || s.Kind != "Deployment" || s.Namespace != "prod" || s.Name != "api" {
@@ -223,7 +223,7 @@ func TestReadObservedResources(t *testing.T) {
 	})
 
 	t.Run("a kind without a check is Healthy when it exists", func(t *testing.T) {
-		if got := result.statuses[1].HealthStatus; got != openchoreov1alpha1.HealthStatusHealthy {
+		if got := result.statuses[1].HealthStatus; got != openritiv1alpha1.HealthStatusHealthy {
 			t.Errorf("health = %q, want Healthy", got)
 		}
 	})
@@ -255,7 +255,7 @@ func TestReadObservedResources(t *testing.T) {
 				t.Errorf("failures[%d] detail = %q, want %q", i, f.detail, want.detail)
 			}
 			s := result.statuses[i+2]
-			if s.HealthStatus != openchoreov1alpha1.HealthStatusUnknown || s.Status != nil || s.LastObservedTime != nil {
+			if s.HealthStatus != openritiv1alpha1.HealthStatusUnknown || s.Status != nil || s.LastObservedTime != nil {
 				t.Errorf("status for %s = %+v, want Unknown with no status or time", want.id, s)
 			}
 		}
@@ -298,11 +298,11 @@ func TestReadObservedResourcesSkipsClusterScopedKindsInANamespace(t *testing.T) 
 			},
 		}).Build()
 
-	entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+	entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 		observedRes("claimed", "v1", "Namespace", "payments", "orders"),
 		observedRes("own", "v1", "Namespace", "", "orders"),
 	})
-	result := r.readObservedResources(ctx, planeClient, &openchoreov1alpha1.RenderedRelease{}, entries)
+	result := r.readObservedResources(ctx, planeClient, &openritiv1alpha1.RenderedRelease{}, entries)
 
 	if readInNamespace {
 		t.Error("a cluster-scoped kind was read for an entry that names a namespace")
@@ -311,10 +311,10 @@ func TestReadObservedResourcesSkipsClusterScopedKindsInANamespace(t *testing.T) 
 		result.failures[0].reason != ReasonObservedKindNotFound {
 		t.Fatalf("want one KindNotFound failure for the claimed entry, got %+v", result.failures)
 	}
-	if got := result.statuses[0].HealthStatus; got != openchoreov1alpha1.HealthStatusUnknown {
+	if got := result.statuses[0].HealthStatus; got != openritiv1alpha1.HealthStatusUnknown {
 		t.Errorf("claimed entry health = %q, want Unknown", got)
 	}
-	if got := result.statuses[1].HealthStatus; got != openchoreov1alpha1.HealthStatusHealthy {
+	if got := result.statuses[1].HealthStatus; got != openritiv1alpha1.HealthStatusHealthy {
 		t.Errorf("entry without a namespace health = %q, want Healthy", got)
 	}
 }
@@ -346,9 +346,9 @@ func TestReadObservedResourcesStopsWhenTheScopeIsUnknown(t *testing.T) {
 					},
 				}).Build()
 
-			entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+			entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 				observedRes("widget", "example.com/v1", "Widget", "payments", "orders")})
-			result := r.readObservedResources(ctx, planeClient, &openchoreov1alpha1.RenderedRelease{}, entries)
+			result := r.readObservedResources(ctx, planeClient, &openritiv1alpha1.RenderedRelease{}, entries)
 
 			if read {
 				t.Error("the object was read although its scope is unknown")
@@ -361,7 +361,7 @@ func TestReadObservedResourcesStopsWhenTheScopeIsUnknown(t *testing.T) {
 					t.Errorf("detail = %q, want it to contain %q", result.failures[0].detail, want)
 				}
 			}
-			if got := result.statuses[0].HealthStatus; got != openchoreov1alpha1.HealthStatusUnknown {
+			if got := result.statuses[0].HealthStatus; got != openritiv1alpha1.HealthStatusUnknown {
 				t.Errorf("health = %q, want Unknown", got)
 			}
 		})
@@ -376,11 +376,11 @@ func TestReadObservedResourcesJudgesHealthByServedKind(t *testing.T) {
 	rollingOut := healthyDeployment(3, 2)
 
 	t.Run("the kind the server returns wins over the entry's spelling", func(t *testing.T) {
-		entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+		entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 			observedRes("api", "apps/v1", "DEPLOYMENT", "prod", "api")})
-		result := r.readObservedResources(ctx, planeServing(rollingOut), &openchoreov1alpha1.RenderedRelease{}, entries)
+		result := r.readObservedResources(ctx, planeServing(rollingOut), &openritiv1alpha1.RenderedRelease{}, entries)
 		s := result.statuses[0]
-		if s.HealthStatus != openchoreov1alpha1.HealthStatusProgressing {
+		if s.HealthStatus != openritiv1alpha1.HealthStatusProgressing {
 			t.Errorf("health = %q, want Progressing from the Deployment check", s.HealthStatus)
 		}
 		if s.Kind != "DEPLOYMENT" {
@@ -392,10 +392,10 @@ func TestReadObservedResourcesJudgesHealthByServedKind(t *testing.T) {
 		kindless := rollingOut.DeepCopy()
 		delete(kindless.Object, "kind")
 		delete(kindless.Object, "apiVersion")
-		entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+		entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 			observedRes("api", "apps/v1", "Deployment", "prod", "api")})
-		result := r.readObservedResources(ctx, planeServing(kindless), &openchoreov1alpha1.RenderedRelease{}, entries)
-		if got := result.statuses[0].HealthStatus; got != openchoreov1alpha1.HealthStatusProgressing {
+		result := r.readObservedResources(ctx, planeServing(kindless), &openritiv1alpha1.RenderedRelease{}, entries)
+		if got := result.statuses[0].HealthStatus; got != openritiv1alpha1.HealthStatusProgressing {
 			t.Errorf("health = %q, want Progressing from the Deployment check", got)
 		}
 	})
@@ -407,12 +407,12 @@ func TestReadObservedResourcesKeepsLastObservationOnPassingErrors(t *testing.T) 
 	deploy := healthyDeployment(2, 2)
 	deploy.SetNamespace("prod")
 	deploy.SetName("api")
-	entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+	entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 		observedRes("api", "apps/v1", "Deployment", "prod", "api")})
 
-	first := r.readObservedResources(ctx, readOnlyPlaneClient(t, nil, deploy), &openchoreov1alpha1.RenderedRelease{}, entries)
+	first := r.readObservedResources(ctx, readOnlyPlaneClient(t, nil, deploy), &openritiv1alpha1.RenderedRelease{}, entries)
 	earlier := metav1.NewTime(time.Now().Add(-time.Hour).Truncate(time.Second))
-	old := &openchoreov1alpha1.RenderedRelease{}
+	old := &openritiv1alpha1.RenderedRelease{}
 	old.Status.ObservedResources = first.statuses
 	old.Status.ObservedResources[0].LastObservedTime = &earlier
 
@@ -425,7 +425,7 @@ func TestReadObservedResourcesKeepsLastObservationOnPassingErrors(t *testing.T) 
 			t.Fatalf("failures = %+v, want one ReadFailed", result.failures)
 		}
 		s := result.statuses[0]
-		if s.HealthStatus != openchoreov1alpha1.HealthStatusHealthy || s.Status == nil {
+		if s.HealthStatus != openritiv1alpha1.HealthStatusHealthy || s.Status == nil {
 			t.Errorf("status = %+v, want the previous Healthy entry with its status", s)
 		}
 		if s.LastObservedTime == nil || !s.LastObservedTime.Equal(&earlier) {
@@ -439,7 +439,7 @@ func TestReadObservedResourcesKeepsLastObservationOnPassingErrors(t *testing.T) 
 			t.Fatalf("failures = %+v, want one ResourceNotFound", result.failures)
 		}
 		s := result.statuses[0]
-		if s.HealthStatus != openchoreov1alpha1.HealthStatusUnknown || s.Status != nil || s.LastObservedTime != nil {
+		if s.HealthStatus != openritiv1alpha1.HealthStatusUnknown || s.Status != nil || s.LastObservedTime != nil {
 			t.Errorf("status = %+v, want Unknown with no status or time", s)
 		}
 	})
@@ -452,12 +452,12 @@ func TestReadObservedResourcesKeepsLastObservedTime(t *testing.T) {
 	deploy.SetNamespace("prod")
 	deploy.SetName("api")
 	planeClient := readOnlyPlaneClient(t, nil, deploy)
-	entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+	entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 		observedRes("api", "apps/v1", "Deployment", "prod", "api")})
 
-	first := r.readObservedResources(ctx, planeClient, &openchoreov1alpha1.RenderedRelease{}, entries)
+	first := r.readObservedResources(ctx, planeClient, &openritiv1alpha1.RenderedRelease{}, entries)
 	earlier := metav1.NewTime(time.Now().Add(-time.Hour).Truncate(time.Second))
-	old := &openchoreov1alpha1.RenderedRelease{}
+	old := &openritiv1alpha1.RenderedRelease{}
 	old.Status.ObservedResources = first.statuses
 	old.Status.ObservedResources[0].LastObservedTime = &earlier
 
@@ -470,7 +470,7 @@ func TestReadObservedResourcesKeepsLastObservedTime(t *testing.T) {
 
 	t.Run("a changed health moves it", func(t *testing.T) {
 		changed := old.DeepCopy()
-		changed.Status.ObservedResources[0].HealthStatus = openchoreov1alpha1.HealthStatusProgressing
+		changed.Status.ObservedResources[0].HealthStatus = openritiv1alpha1.HealthStatusProgressing
 		again := r.readObservedResources(ctx, planeClient, changed, entries)
 		if got := again.statuses[0].LastObservedTime; got == nil || got.Equal(&earlier) {
 			t.Errorf("LastObservedTime = %v, want a new time", got)
@@ -535,7 +535,7 @@ func TestReadObservedResourcesThroughProxyClient(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewProxyClient: %v", err)
 	}
-	entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+	entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 		observedRes("api", "apps/v1", "Deployment", "prod", "api"),
 		observedRes("gone", "apps/v1", "Deployment", "prod", "gone"),
 		observedRes("old-version", "apps/v1beta1", "Deployment", "prod", "api"),
@@ -543,9 +543,9 @@ func TestReadObservedResourcesThroughProxyClient(t *testing.T) {
 		observedRes("vpa", "autoscaling.k8s.io/v1", "VerticalPodAutoscaler", "prod", "api"),
 		observedRes("storageclass", "storage.k8s.io/v1", "StorageClass", "", "local-path"),
 	})
-	result := (&Reconciler{}).readObservedResources(context.Background(), plane, &openchoreov1alpha1.RenderedRelease{}, entries)
+	result := (&Reconciler{}).readObservedResources(context.Background(), plane, &openritiv1alpha1.RenderedRelease{}, entries)
 
-	if got := result.statuses[0].HealthStatus; got != openchoreov1alpha1.HealthStatusProgressing {
+	if got := result.statuses[0].HealthStatus; got != openritiv1alpha1.HealthStatusProgressing {
 		t.Errorf("api health = %q, want Progressing from the Deployment check", got)
 	}
 	failures := make(map[string]observedReadFailure, len(result.failures))
@@ -596,15 +596,15 @@ func TestNamesObject(t *testing.T) {
 // ─────────────────────────────────────────────────────────────
 
 func TestSetObservedConditions(t *testing.T) {
-	entries := resolveObservedResources([]openchoreov1alpha1.ObservedResource{
+	entries := resolveObservedResources([]openritiv1alpha1.ObservedResource{
 		observedRes("api", "apps/v1", "Deployment", "prod", "api"),
 		observedRes("db", "apps/v1", "StatefulSet", "prod", "db"),
 		observedRes("cfg", "v1", "ConfigMap", "prod", "cfg"),
 	})
-	release := func() *openchoreov1alpha1.RenderedRelease {
-		return &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Generation: 5}}
+	release := func() *openritiv1alpha1.RenderedRelease {
+		return &openritiv1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Generation: 5}}
 	}
-	cond := func(rr *openchoreov1alpha1.RenderedRelease, ct controller.ConditionType) *metav1.Condition {
+	cond := func(rr *openritiv1alpha1.RenderedRelease, ct controller.ConditionType) *metav1.Condition {
 		return apimeta.FindStatusCondition(rr.Status.Conditions, string(ct))
 	}
 
@@ -653,7 +653,7 @@ func TestSetObservedConditions(t *testing.T) {
 	})
 
 	t.Run("a long list of failures is capped", func(t *testing.T) {
-		many := make([]openchoreov1alpha1.ObservedResource, 15)
+		many := make([]openritiv1alpha1.ObservedResource, 15)
 		for i := range many {
 			name := fmt.Sprintf("cm-%d", i)
 			many[i] = observedRes(name, "v1", "ConfigMap", "prod", name)
@@ -689,12 +689,12 @@ func TestSetObservedConditions(t *testing.T) {
 // ─────────────────────────────────────────────────────────────
 
 func TestEffectiveMode(t *testing.T) {
-	rr := &openchoreov1alpha1.RenderedRelease{}
-	if got := effectiveMode(rr); got != openchoreov1alpha1.RenderedReleaseModeManage {
+	rr := &openritiv1alpha1.RenderedRelease{}
+	if got := effectiveMode(rr); got != openritiv1alpha1.RenderedReleaseModeManage {
 		t.Errorf("unset mode = %q, want Manage", got)
 	}
-	rr.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
-	if got := effectiveMode(rr); got != openchoreov1alpha1.RenderedReleaseModeObserve {
+	rr.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
+	if got := effectiveMode(rr); got != openritiv1alpha1.RenderedReleaseModeObserve {
 		t.Errorf("mode = %q, want Observe", got)
 	}
 }

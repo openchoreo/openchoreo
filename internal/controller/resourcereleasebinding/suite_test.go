@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -20,7 +20,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // These tests use Ginkgo (BDD-style Go testing framework). Refer to
@@ -63,7 +63,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	err = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -76,21 +76,21 @@ var _ = BeforeSuite(func() {
 	// to. The reconciler fetches both for their UIDs (mirroring the
 	// releasebinding precedent). Tests targeting the NotFound paths
 	// deliberately use different owner names so they bypass these.
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-project", Namespace: "default"},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 		},
 	}
 	Expect(k8sClient.Create(ctx, project)).To(Succeed())
 
-	resource := &openchoreov1alpha1.Resource{
+	resource := &openritiv1alpha1.Resource{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-resource", Namespace: "default"},
-		Spec: openchoreov1alpha1.ResourceSpec{
-			Owner: openchoreov1alpha1.ResourceOwner{ProjectName: "test-project"},
-			Type: openchoreov1alpha1.ResourceTypeRef{
-				Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+		Spec: openritiv1alpha1.ResourceSpec{
+			Owner: openritiv1alpha1.ResourceOwner{ProjectName: "test-project"},
+			Type: openritiv1alpha1.ResourceTypeRef{
+				Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 				Name: "mysql",
 			},
 		},

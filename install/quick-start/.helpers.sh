@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Helper functions for OpenChoreo installation
-# These functions provide idempotent operations for setting up OpenChoreo
+# Helper functions for OpenRiti installation
+# These functions provide idempotent operations for setting up OpenRiti
 
 set -euo pipefail
 
@@ -16,11 +16,11 @@ if [[ "$(id -u)" -eq 0 ]]; then
     echo "  You appear to be running as root (uid=0). This usually happens when" >&2
     echo "  entering the container via 'docker exec' without specifying the user." >&2
     echo "" >&2
-    echo "  Please switch to the openchoreo user:" >&2
-    echo "    su - openchoreo" >&2
+    echo "  Please switch to the openriti user:" >&2
+    echo "    su - openriti" >&2
     echo "" >&2
     echo "  Or re-enter the container correctly:" >&2
-    echo "    docker exec -it -u openchoreo <container> bash -l" >&2
+    echo "    docker exec -it -u openriti <container> bash -l" >&2
     echo "" >&2
     exit 1
 fi
@@ -33,9 +33,9 @@ BLUE='\033[0;34m'
 RESET='\033[0m'
 
 # Version configuration
-# OPENCHOREO_VERSION is used for image tags (default: latest)
-# OPENCHOREO_CHART_VERSION is derived from OPENCHOREO_VERSION
-OPENCHOREO_VERSION="${OPENCHOREO_VERSION:-latest}"
+# OPENRITI_VERSION is used for image tags (default: latest)
+# OPENRITI_CHART_VERSION is derived from OPENRITI_VERSION
+OPENRITI_VERSION="${OPENRITI_VERSION:-latest}"
 
 # Dev mode configuration
 DEV_MODE="${DEV_MODE:-false}"
@@ -82,32 +82,32 @@ run_command() {
 }
 
 # Function to derive chart version from image version
-# This must be called AFTER OPENCHOREO_VERSION is set by the caller
+# This must be called AFTER OPENRITI_VERSION is set by the caller
 # Sets:
-#   OPENCHOREO_CHART_VERSION - the helm chart version to install
+#   OPENRITI_CHART_VERSION - the helm chart version to install
 #   BACKSTAGE_VERSION - the backstage image tag (latest-dev for commit SHAs since backstage is in a separate repo)
 derive_chart_version() {
-    if [[ "$OPENCHOREO_VERSION" == "latest" ]]; then
+    if [[ "$OPENRITI_VERSION" == "latest" ]]; then
         # Production latest: don't specify chart version (helm pulls latest)
-        OPENCHOREO_CHART_VERSION=""
-        BACKSTAGE_VERSION="$OPENCHOREO_VERSION"
-    elif [[ "$OPENCHOREO_VERSION" == "latest-dev" ]]; then
+        OPENRITI_CHART_VERSION=""
+        BACKSTAGE_VERSION="$OPENRITI_VERSION"
+    elif [[ "$OPENRITI_VERSION" == "latest-dev" ]]; then
         # Development builds: use special dev chart version
-        OPENCHOREO_CHART_VERSION="0.0.0-latest-dev"
-        BACKSTAGE_VERSION="$OPENCHOREO_VERSION"
-    elif [[ "$OPENCHOREO_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+        OPENRITI_CHART_VERSION="0.0.0-latest-dev"
+        BACKSTAGE_VERSION="$OPENRITI_VERSION"
+    elif [[ "$OPENRITI_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
         # Release version with 'v' prefix: strip 'v' for chart version
-        OPENCHOREO_CHART_VERSION="${OPENCHOREO_VERSION#v}"
-        BACKSTAGE_VERSION="$OPENCHOREO_VERSION"
-    elif [[ "$OPENCHOREO_VERSION" =~ ^[0-9a-f]{8}$ ]]; then
+        OPENRITI_CHART_VERSION="${OPENRITI_VERSION#v}"
+        BACKSTAGE_VERSION="$OPENRITI_VERSION"
+    elif [[ "$OPENRITI_VERSION" =~ ^[0-9a-f]{8}$ ]]; then
         # Commit SHA (8 hex chars): prefix with 0.0.0-
-        OPENCHOREO_CHART_VERSION="0.0.0-${OPENCHOREO_VERSION}"
+        OPENRITI_CHART_VERSION="0.0.0-${OPENRITI_VERSION}"
         # Backstage is in a separate repo with different commits, use latest-dev
         BACKSTAGE_VERSION="latest-dev"
     else
         # Assume it's already a valid chart version (e.g., "1.2.3")
-        OPENCHOREO_CHART_VERSION="$OPENCHOREO_VERSION"
-        BACKSTAGE_VERSION="$OPENCHOREO_VERSION"
+        OPENRITI_CHART_VERSION="$OPENRITI_VERSION"
+        BACKSTAGE_VERSION="$OPENRITI_VERSION"
     fi
 }
 
@@ -146,21 +146,21 @@ create_k3d_cluster() {
         return 1
     fi
 
-    # With a registry override, also mirror cr.openchoreo.dev to it so images the
+    # With a registry override, also mirror cr.openriti.dev to it so images the
     # override does not reach (community modules, workflow templates) follow it
-    if [[ -n "${OPENCHOREO_IMAGE_REGISTRY:-}" && "$OPENCHOREO_IMAGE_REGISTRY" != */* ]]; then
+    if [[ -n "${OPENRITI_IMAGE_REGISTRY:-}" && "$OPENRITI_IMAGE_REGISTRY" != */* ]]; then
         local mirrored_config
         mirrored_config="$(mktemp)"
-        awk -v reg="$OPENCHOREO_IMAGE_REGISTRY" '
+        awk -v reg="$OPENRITI_IMAGE_REGISTRY" '
             { print }
             /^    mirrors:$/ {
-                print "      \"cr.openchoreo.dev\":"
+                print "      \"cr.openriti.dev\":"
                 print "        endpoint:"
                 print "          - https://" reg
             }
         ' "$k3d_config" > "$mirrored_config"
         k3d_config="$mirrored_config"
-        log_info "Mirroring cr.openchoreo.dev to $OPENCHOREO_IMAGE_REGISTRY"
+        log_info "Mirroring cr.openriti.dev to $OPENRITI_IMAGE_REGISTRY"
     fi
 
     # Detect if running in Colima and disable k3d's DNS fix if needed
@@ -461,7 +461,7 @@ install_helm_chart() {
 
     # Determine chart reference based on dev mode and chart type
     # Third-party charts (containing "/") are used as-is (e.g., "twuni/docker-registry")
-    # OpenChoreo charts are prefixed with HELM_REPO (e.g., "openchoreo-control-plane")
+    # OpenRiti charts are prefixed with HELM_REPO (e.g., "openriti-control-plane")
     local chart_ref
     local is_third_party=false
     if [[ "$chart_name" == *"/"* ]]; then
@@ -492,14 +492,14 @@ install_helm_chart() {
         helm_args+=("--wait")
     fi
 
-    # Only add version for OpenChoreo charts, not third-party charts
-    if [[ -n "$OPENCHOREO_CHART_VERSION" && "$DEV_MODE" != "true" && "$is_third_party" != "true" ]]; then
-        helm_args+=("--version" "$OPENCHOREO_CHART_VERSION")
+    # Only add version for OpenRiti charts, not third-party charts
+    if [[ -n "$OPENRITI_CHART_VERSION" && "$DEV_MODE" != "true" && "$is_third_party" != "true" ]]; then
+        helm_args+=("--version" "$OPENRITI_CHART_VERSION")
     fi
 
     # Optional registry override for first-party images (e.g. ghcr.io)
-    if [[ -n "${OPENCHOREO_IMAGE_REGISTRY:-}" && "$is_third_party" != "true" ]]; then
-        helm_args+=("--set-string" "global.imageRegistry=$OPENCHOREO_IMAGE_REGISTRY")
+    if [[ -n "${OPENRITI_IMAGE_REGISTRY:-}" && "$is_third_party" != "true" ]]; then
+        helm_args+=("--set-string" "global.imageRegistry=$OPENRITI_IMAGE_REGISTRY")
     fi
 
     helm_args+=("${additional_args[@]}")
@@ -624,7 +624,7 @@ install_thunder() {
     local thunder_dir="$SCRIPT_DIR/../k3d/common"
     if [[ ! -f "$thunder_dir/values-thunder.yaml" ]]; then
         # Inside container
-        thunder_dir="/home/openchoreo/install/k3d/common"
+        thunder_dir="/home/openriti/install/k3d/common"
     fi
 
     # The portal's ThunderID application is a separate values file, layered only
@@ -642,13 +642,13 @@ install_thunder() {
     log_success "ThunderID installed"
 }
 
-# Apply CoreDNS custom config for *.openchoreo.localhost resolution
+# Apply CoreDNS custom config for *.openriti.localhost resolution
 apply_coredns_config() {
     log_info "Applying CoreDNS custom config..."
 
     local coredns_config="$SCRIPT_DIR/../k3d/common/coredns-custom.yaml"
     if [[ ! -f "$coredns_config" ]]; then
-        coredns_config="/home/openchoreo/install/k3d/common/coredns-custom.yaml"
+        coredns_config="/home/openriti/install/k3d/common/coredns-custom.yaml"
     fi
 
     kubectl apply -f "$coredns_config" >/dev/null
@@ -725,7 +725,7 @@ install_openbao() {
     # installer (install/k3d/k3d-install.sh).
     local openbao_values="$SCRIPT_DIR/../k3d/common/values-openbao.yaml"
     if [[ ! -f "$openbao_values" ]]; then
-        openbao_values="/home/openchoreo/install/k3d/common/values-openbao.yaml"
+        openbao_values="/home/openriti/install/k3d/common/values-openbao.yaml"
     fi
 
     install_helm_chart "openbao" "oci://ghcr.io/openbao/charts/openbao" "$openbao_ns" "true" "true" "true" "600" \
@@ -765,7 +765,7 @@ spec:
       auth:
         kubernetes:
           mountPath: "kubernetes"
-          role: "openchoreo-secret-writer-role"
+          role: "openriti-secret-writer-role"
           serviceAccountRef:
             name: "external-secrets-openbao"
             namespace: "${openbao_ns}"
@@ -794,7 +794,7 @@ create_dataplane_resource() {
     agent_ca=$(kubectl get secret cluster-agent-tls -n "$DATA_PLANE_NS" -o jsonpath='{.data.ca\.crt}' | base64 -d)
 
     kubectl apply -f - >/dev/null <<DPEOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterDataPlane
 metadata:
   name: default
@@ -810,11 +810,11 @@ $(echo "$agent_ca" | sed 's/^/        /')
     ingress:
       external:
         http:
-          host: openchoreoapis.localhost
+          host: openritiapis.localhost
           listenerName: http
           port: 19080
         name: gateway-default
-        namespace: openchoreo-data-plane
+        namespace: openriti-data-plane
 DPEOF
 
     log_success "ClusterDataPlane resource created"
@@ -840,7 +840,7 @@ create_workflowplane_resource() {
     agent_ca=$(kubectl get secret cluster-agent-tls -n "$WORKFLOW_PLANE_NS" -o jsonpath='{.data.ca\.crt}' | base64 -d)
 
     kubectl apply -f - >/dev/null <<BPEOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflowPlane
 metadata:
   name: default
@@ -878,7 +878,7 @@ create_observabilityplane_resource() {
     agent_ca=$(kubectl get secret cluster-agent-tls -n "$OBSERVABILITY_NS" -o jsonpath='{.data.ca\.crt}' | base64 -d)
 
     kubectl apply -f - >/dev/null <<OPEOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterObservabilityPlane
 metadata:
   name: default
@@ -888,7 +888,7 @@ spec:
     clientCA:
       value: |
 $(echo "$agent_ca" | sed 's/^/        /')
-  observerURL: http://observer.openchoreo.localhost:11080
+  observerURL: http://observer.openriti.localhost:11080
   secretStoreRef:
     name: default
 OPEOF
@@ -946,15 +946,15 @@ ESEOF
     log_success "Backstage ExternalSecret created and synced"
 }
 
-# Install OpenChoreo Control Plane
+# Install OpenRiti Control Plane
 install_control_plane() {
-    log_info "Installing OpenChoreo Control Plane..."
+    log_info "Installing OpenRiti Control Plane..."
     local audit_args=()
     if [[ "$ENABLE_OBSERVABILITY" == "true" ]]; then
         audit_args=(
-            "--set" "openchoreoApi.config.audit.enabled=true"
-            "--set" "openchoreoApi.config.audit.observabilityPlaneRef.kind=ClusterObservabilityPlane"
-            "--set" "openchoreoApi.config.audit.observabilityPlaneRef.name=default"
+            "--set" "openritiApi.config.audit.enabled=true"
+            "--set" "openritiApi.config.audit.observabilityPlaneRef.kind=ClusterObservabilityPlane"
+            "--set" "openritiApi.config.audit.observabilityPlaneRef.name=default"
         )
     fi
     local portal_args=()
@@ -969,10 +969,10 @@ install_control_plane() {
     fi
     # Disable --wait for control plane to avoid deadlock with webhook cert hooks
     # But keep monitoring enabled to track pod status
-    install_helm_chart "openchoreo-control-plane" "openchoreo-control-plane" "$CONTROL_PLANE_NS" "true" "false" "true" "1800" \
+    install_helm_chart "openriti-control-plane" "openriti-control-plane" "$CONTROL_PLANE_NS" "true" "false" "true" "1800" \
         "--values" "$SCRIPT_DIR/.values-cp.yaml" \
-        "--set-string" "controllerManager.image.tag=$OPENCHOREO_VERSION" \
-        "--set-string" "openchoreoApi.image.tag=$OPENCHOREO_VERSION" \
+        "--set-string" "controllerManager.image.tag=$OPENRITI_VERSION" \
+        "--set-string" "openritiApi.image.tag=$OPENRITI_VERSION" \
         ${portal_args[@]+"${portal_args[@]}"} \
         ${audit_args[@]+"${audit_args[@]}"}
 
@@ -1027,19 +1027,19 @@ extract_cluster_gateway_ca() {
     log_success "cluster-gateway-ca ConfigMap populated"
 }
 
-# Install OpenChoreo Data Plane
+# Install OpenRiti Data Plane
 install_data_plane() {
-    log_info "Installing OpenChoreo Data Plane..."
-    install_helm_chart "openchoreo-data-plane" "openchoreo-data-plane" "$DATA_PLANE_NS" "true" "true" "true" "1800" \
+    log_info "Installing OpenRiti Data Plane..."
+    install_helm_chart "openriti-data-plane" "openriti-data-plane" "$DATA_PLANE_NS" "true" "true" "true" "1800" \
         "--values" "$SCRIPT_DIR/.values-dp.yaml"
 }
 
 # Configure the dataplane and workflowplane with observabilityplane reference
 configure_observabilityplane_reference() {
-    log_info "Configuring OpenChoreo Data Plane with observabilityplane reference..."
+    log_info "Configuring OpenRiti Data Plane with observabilityplane reference..."
     kubectl patch clusterdataplane default --type merge -p '{"spec":{"observabilityPlaneRef":{"kind":"ClusterObservabilityPlane","name":"default"}}}' >/dev/null
     if [[ "$ENABLE_WORKFLOW_PLANE" == "true" ]]; then
-        log_info "Configuring OpenChoreo Cluster Workflow Plane with observabilityplane reference..."
+        log_info "Configuring OpenRiti Cluster Workflow Plane with observabilityplane reference..."
         kubectl patch clusterworkflowplane default --type merge -p '{"spec":{"observabilityPlaneRef":{"kind":"ClusterObservabilityPlane","name":"default"}}}' >/dev/null
     fi
 }
@@ -1058,10 +1058,10 @@ install_registry() {
         "--values" "$SCRIPT_DIR/.values-registry.yaml"
 }
 
-# Install OpenChoreo Cluster Workflow Plane (optional)
+# Install OpenRiti Cluster Workflow Plane (optional)
 install_workflow_plane() {
-    log_info "Installing OpenChoreo Cluster Workflow Plane..."
-    install_helm_chart "openchoreo-workflow-plane" "openchoreo-workflow-plane" "$WORKFLOW_PLANE_NS" "true" "true" "true" "1800" \
+    log_info "Installing OpenRiti Cluster Workflow Plane..."
+    install_helm_chart "openriti-workflow-plane" "openriti-workflow-plane" "$WORKFLOW_PLANE_NS" "true" "true" "true" "1800" \
         "--values" "$SCRIPT_DIR/.values-wp.yaml"
 }
 
@@ -1167,21 +1167,21 @@ ESEOF
     log_success "Observability plane ExternalSecrets created and synced"
 }
 
-# Install OpenChoreo Observability Plane (optional)
+# Install OpenRiti Observability Plane (optional)
 install_observability_plane() {
-    log_info "Installing OpenChoreo Observability Plane..."
+    log_info "Installing OpenRiti Observability Plane..."
 
     # Generate machine-id for fluent-bit
     log_info "Generating machine-id for observability..."
     docker exec "k3d-${CLUSTER_NAME}-server-0" sh -c "cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
 
-    install_helm_chart "openchoreo-observability-plane" "openchoreo-observability-plane" "$OBSERVABILITY_NS" "true" "true" "true" "1800" \
+    install_helm_chart "openriti-observability-plane" "openriti-observability-plane" "$OBSERVABILITY_NS" "true" "true" "true" "1800" \
         "--values" "$SCRIPT_DIR/.values-op.yaml" \
-        "--set-string" "observer.image.tag=$OPENCHOREO_VERSION" \
+        "--set-string" "observer.image.tag=$OPENRITI_VERSION" \
         "--set" "observer.audit.enabled=true"
 
     # Install logs and metrics observability modules
-    # See https://github.com/openchoreo/community-modules for more details
+    # See https://github.com/openriti-platform/community-modules for more details
     local modules_repo="$MODULES_HELM_REPO"
 
     log_info "Installing observability modules..."
@@ -1211,7 +1211,7 @@ install_observability_plane() {
     # (no default StorageClass, or an exhausted one) would otherwise pass as a clean
     # install and only surface later as missing metrics.
     local sts i
-    for sts in prometheus-openchoreo-observability alertmanager-openchoreo-observability; do
+    for sts in prometheus-openriti-observability alertmanager-openriti-observability; do
         for i in $(seq 1 30); do
             kubectl get statefulset "$sts" -n "$OBSERVABILITY_NS" >/dev/null 2>&1 && break
             if [ "$i" -eq 30 ]; then
@@ -1273,7 +1273,7 @@ install_workflow_templates() {
 
     local templates_dir="${SCRIPT_DIR}/../samples/getting-started"
     if [[ ! -d "$templates_dir" ]]; then
-        templates_dir="/home/openchoreo/samples/getting-started"
+        templates_dir="/home/openriti/samples/getting-started"
     fi
 
     if [[ ! -d "$templates_dir" ]]; then
@@ -1302,15 +1302,15 @@ install_workflow_templates() {
     log_success "ClusterWorkflowTemplates installed"
 }
 
-# Install default OpenChoreo resources (Project, Environments, ComponentTypes, etc.)
+# Install default OpenRiti resources (Project, Environments, ComponentTypes, etc.)
 install_default_resources() {
-    log_info "Installing default OpenChoreo resources..."
+    log_info "Installing default OpenRiti resources..."
 
     local resources_file="${SCRIPT_DIR}/../samples/getting-started/all.yaml"
 
     if [[ ! -f "$resources_file" ]]; then
         # Try alternative path inside container
-        resources_file="/home/openchoreo/samples/getting-started/all.yaml"
+        resources_file="/home/openriti/samples/getting-started/all.yaml"
     fi
 
     if [[ ! -f "$resources_file" ]]; then
@@ -1319,10 +1319,10 @@ install_default_resources() {
     fi
 
     # Wait for CRDs to be available
-    log_info "Waiting for OpenChoreo CRDs to be ready..."
+    log_info "Waiting for OpenRiti CRDs to be ready..."
     local max_attempts=30
     local attempt=0
-    while ! kubectl get crd projects.openchoreo.dev >/dev/null 2>&1; do
+    while ! kubectl get crd projects.openriti.dev >/dev/null 2>&1; do
         attempt=$((attempt + 1))
         if [[ $attempt -ge $max_attempts ]]; then
             log_warning "Timed out waiting for CRDs, skipping default resources"
@@ -1355,7 +1355,7 @@ install_default_resources() {
 label_default_namespace() {
     log_info "Labeling default namespace..."
 
-    if kubectl label namespace default openchoreo.dev/control-plane=true --overwrite >/dev/null 2>&1; then
+    if kubectl label namespace default openriti.dev/control-plane=true --overwrite >/dev/null 2>&1; then
         log_success "Default namespace labeled successfully"
     else
         log_warning "Failed to label default namespace"
@@ -1370,8 +1370,8 @@ print_installation_config() {
     if [[ "$DEV_MODE" == "true" ]]; then
         log_info "  Mode: DEV (using local images and helm charts)"
     else
-        log_info "  Image version: $OPENCHOREO_VERSION"
-        log_info "  Chart version: ${OPENCHOREO_CHART_VERSION:-<latest from registry>}"
+        log_info "  Image version: $OPENRITI_VERSION"
+        log_info "  Chart version: ${OPENRITI_CHART_VERSION:-<latest from registry>}"
     fi
     log_info "  Enable Workflow Plane: ${ENABLE_WORKFLOW_PLANE:-false}"
     log_info "  Enable Observability: ${ENABLE_OBSERVABILITY:-false}"
@@ -1571,11 +1571,11 @@ preload_images() {
     # (mirrors the fallback paths used by install_thunder/install_openbao)
     local thunder_values="$SCRIPT_DIR/../k3d/common/values-thunder.yaml"
     if [[ ! -f "$thunder_values" ]]; then
-        thunder_values="/home/openchoreo/install/k3d/common/values-thunder.yaml"
+        thunder_values="/home/openriti/install/k3d/common/values-thunder.yaml"
     fi
     local openbao_values="$SCRIPT_DIR/../k3d/common/values-openbao.yaml"
     if [[ ! -f "$openbao_values" ]]; then
-        openbao_values="/home/openchoreo/install/k3d/common/values-openbao.yaml"
+        openbao_values="/home/openriti/install/k3d/common/values-openbao.yaml"
     fi
 
     # Build arguments for preload script
@@ -1613,10 +1613,10 @@ preload_images() {
         log_info "Using local Helm charts (DEV_MODE enabled)"
     fi
 
-    # Add --version flag only if OPENCHOREO_CHART_VERSION is not empty
+    # Add --version flag only if OPENRITI_CHART_VERSION is not empty
     # Skip version in dev mode since we're using local charts
-    if [[ -n "$OPENCHOREO_CHART_VERSION" && "$DEV_MODE" != "true" ]]; then
-        preload_args+=("--version" "$OPENCHOREO_CHART_VERSION")
+    if [[ -n "$OPENRITI_CHART_VERSION" && "$DEV_MODE" != "true" ]]; then
+        preload_args+=("--version" "$OPENRITI_CHART_VERSION")
     fi
 
     # Add workflow plane if enabled

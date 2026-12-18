@@ -5,14 +5,14 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: openchoreo-e2e-mc-cp
+  name: openriti-e2e-mc-cp
 image: rancher/k3s:v1.37.2-k3s1
 servers: 1
 agents: 0
 kubeAPI:
   hostPort: "36550"
 ports:
-  # HTTP — OpenChoreo API + Thunder via kgateway
+  # HTTP — OpenRiti API + Thunder via kgateway
   - port: 38080:8080
     nodeFilters:
       - loadbalancer
@@ -37,10 +37,10 @@ options:
       - arg: "--disable=gateway-api-crd"
         nodeFilters:
           - server:*
-# Pull cr.openchoreo.dev images (modules, workflow templates) from ghcr.io directly
+# Pull cr.openriti.dev images (modules, workflow templates) from ghcr.io directly
 registries:
   config: |
     mirrors:
-      "cr.openchoreo.dev":
+      "cr.openriti.dev":
         endpoint:
           - https://ghcr.io

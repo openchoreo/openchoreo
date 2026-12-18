@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: patient-management-service
@@ -18,26 +18,26 @@ spec:
     name: ballerina-buildpack-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/service-ballerina-patient-management"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: patient-management-service-build-01
   labels:
-    openchoreo.dev/project: "default"
-    openchoreo.dev/component: "patient-management-service"
+    openriti.dev/project: "default"
+    openriti.dev/component: "patient-management-service"
 spec:
   workflow:
     kind: ClusterWorkflow
     name: ballerina-buildpack-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/service-ballerina-patient-management"

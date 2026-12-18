@@ -1,4 +1,4 @@
-# Modular architecture for OpenChoreo
+# Modular architecture for OpenRiti
 
 **author**:
 @lakwarus
@@ -15,17 +15,17 @@ Draft
 2025-09-29
 
 **issue**: 
-[Issue #0482 – openchoreo/openchoreo](https://github.com/openchoreo/openchoreo/discussions/482)
+[Issue #0482 – openriti-platform/openriti](https://github.com/openriti-platform/openriti/discussions/482)
 
 ---
 
 # Summary
 
-This proposal introduces a **modular architecture for OpenChoreo**, enabling adopters to start with a **secure, production-ready Kubernetes foundation** and incrementally add modules as their needs grow.  
+This proposal introduces a **modular architecture for OpenRiti**, enabling adopters to start with a **secure, production-ready Kubernetes foundation** and incrementally add modules as their needs grow.  
 
 The design provides two entry points:
-- **OpenChoreo Secure Core (Cilium Edition):** Full Zero Trust security, traffic encryption, and support for all add-on modules.  
-- **OpenChoreo Secure Core (Generic CNI Edition):** Basic Kubernetes networking with limited add-on support, providing a lower-friction entry with a natural upgrade path to the Cilium Edition.  
+- **OpenRiti Secure Core (Cilium Edition):** Full Zero Trust security, traffic encryption, and support for all add-on modules.  
+- **OpenRiti Secure Core (Generic CNI Edition):** Basic Kubernetes networking with limited add-on support, providing a lower-friction entry with a natural upgrade path to the Cilium Edition.  
 
 This modular approach lowers adoption friction, supports production use cases from day one, and creates a **land-and-expand path** toward a full Internal Developer Platform (IDP).
 
@@ -41,7 +41,7 @@ With earlier approaches (e.g., monolithic designs), challenges arose:
 - Complex architecture → slow feature delivery and high infra cost.  
 - Adoption required multiple teams to align, leading to long, difficult cycles.  
 
-A modular OpenChoreo addresses these issues by:
+A modular OpenRiti addresses these issues by:
 - Delivering a **default Secure Core** that is immediately valuable.  
 - Allowing adopters to **add modules incrementally**, instead of an “all-or-nothing” platform.  
 - Creating a **clear upgrade path** from initial adoption → enterprise-grade platform without replatforming.  
@@ -61,7 +61,7 @@ A modular OpenChoreo addresses these issues by:
 # Non-Goals
 
 - Targeting **individual hobbyist developers**.  
-- Replacing existing CI/CD pipelines; instead, OpenChoreo integrates with them.  
+- Replacing existing CI/CD pipelines; instead, OpenRiti integrates with them.  
 
 ---
 
@@ -82,7 +82,7 @@ A modular OpenChoreo addresses these issues by:
 
 # Design
 
-## OpenChoreo Secure Core (Default Platform)
+## OpenRiti Secure Core (Default Platform)
 
 ### Description
 - Zero Trust–enabled Kubernetes baseline.  
@@ -101,7 +101,7 @@ A modular OpenChoreo addresses these issues by:
 
 ### Topology
 - Single cluster, single environment by default.  
-- OpenChoreo CRDs support **multi-environment definitions** within the same cluster.  
+- OpenRiti CRDs support **multi-environment definitions** within the same cluster.  
 - No built-in GitOps (external GitOps can be plugged in).  
 - No CI/CD, Observability, or API Gateway in the base.  
 
@@ -141,19 +141,19 @@ A modular OpenChoreo addresses these issues by:
 
 - **Abstraction:**  
   - *Vanilla K8s:* Infrastructure-level primitives (pods, YAML).  
-  - *OpenChoreo Secure Core:* Enterprise-ready abstractions (Org, Project, Component, Environment).  
+  - *OpenRiti Secure Core:* Enterprise-ready abstractions (Org, Project, Component, Environment).  
 
 - **Zero Trust Security:**  
   - *Vanilla K8s:* Must configure manually.  
-  - *OpenChoreo Secure Core:* Built-in Zero Trust (Cilium Edition).  
+  - *OpenRiti Secure Core:* Built-in Zero Trust (Cilium Edition).  
 
 - **Multi-Environment Support:**  
   - *Vanilla K8s:* Namespaces + pipelines.  
-  - *OpenChoreo Secure Core:* CRDs for structured environments.  
+  - *OpenRiti Secure Core:* CRDs for structured environments.  
 
 - **Enterprise Support:**  
   - *Vanilla K8s + Cilium:* DIY or expensive vendor contracts.  
-  - *OpenChoreo Secure Core:* Community-supported OSS (with commercial support available separately).  
+  - *OpenRiti Secure Core:* Community-supported OSS (with commercial support available separately).  
 
 ---
 
@@ -161,17 +161,17 @@ A modular OpenChoreo addresses these issues by:
 
 | **Module** | **Name** | **Description** | **Cilium Edition** | **Generic Edition** |
 |------------|----------|-----------------|---------------------|----------------------|
-| CD | OpenChoreo CD Plane | GitOps-driven Continuous Delivery (Argo CD). | ✅ | ✅ |
-| CI | OpenChoreo Workflow Plane | CI pipelines, build packs, container scans. | ✅ | ✅ |
-| Observability | OpenChoreo Observe Plane | Logs, metrics, tracing, cell diagrams. | ✅ Full | ⚠️ Basic only |
-| API Gateway | OpenChoreo API Gateway Plane | External & internal API management. | ✅ | ✅ |
-| Automation | OpenChoreo Automate Plane | General-purpose pipelines. | ✅ | ✅ |
-| Elasticity | OpenChoreo Elastic Plane | Autoscaling & scale-to-zero (KEDA). | ✅ | ✅ |
-| Governance | OpenChoreo Guard Plane | Compliance, egress control, approvals. | ✅ | ❌ |
-| Registry | OpenChoreo Registry Plane | Embedded/external registry (Harbor). | ✅ | ✅ |
-| Vault | OpenChoreo Vault Plane | Secret management (Vault/OpenBao). | ✅ | ✅ |
-| AI Gateway | OpenChoreo AI Gateway Plane | Secure LLM/AI inference APIs. | ✅ | ✅ |
-| AI Intelligence | OpenChoreo Intelligence Plane | AI-powered ops/dev workflows. | ✅ | ✅ |
+| CD | OpenRiti CD Plane | GitOps-driven Continuous Delivery (Argo CD). | ✅ | ✅ |
+| CI | OpenRiti Workflow Plane | CI pipelines, build packs, container scans. | ✅ | ✅ |
+| Observability | OpenRiti Observe Plane | Logs, metrics, tracing, cell diagrams. | ✅ Full | ⚠️ Basic only |
+| API Gateway | OpenRiti API Gateway Plane | External & internal API management. | ✅ | ✅ |
+| Automation | OpenRiti Automate Plane | General-purpose pipelines. | ✅ | ✅ |
+| Elasticity | OpenRiti Elastic Plane | Autoscaling & scale-to-zero (KEDA). | ✅ | ✅ |
+| Governance | OpenRiti Guard Plane | Compliance, egress control, approvals. | ✅ | ❌ |
+| Registry | OpenRiti Registry Plane | Embedded/external registry (Harbor). | ✅ | ✅ |
+| Vault | OpenRiti Vault Plane | Secret management (Vault/OpenBao). | ✅ | ✅ |
+| AI Gateway | OpenRiti AI Gateway Plane | Secure LLM/AI inference APIs. | ✅ | ✅ |
+| AI Intelligence | OpenRiti Intelligence Plane | AI-powered ops/dev workflows. | ✅ | ✅ |
 
 ---
 
@@ -205,5 +205,5 @@ A modular OpenChoreo addresses these issues by:
 
 # Next Steps
 - Gather community feedback on modular design.  
-- Align roadmap with **OpenChoreo 1.0 release**.  
+- Align roadmap with **OpenRiti 1.0 release**.  
 - Define packaging for Secure Core + optional modules.  

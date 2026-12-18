@@ -1,45 +1,45 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: development
   namespace: default
   annotations:
-    openchoreo.dev/display-name: Development
-    openchoreo.dev/description: Development
+    openriti.dev/display-name: Development
+    openriti.dev/description: Development
   labels:
-    openchoreo.dev/name: development
+    openriti.dev/name: development
 spec:
   dataPlaneRef:
     kind: ClusterDataPlane
     name: default
   isProduction: false
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: staging
   namespace: default
   annotations:
-    openchoreo.dev/display-name: Staging
-    openchoreo.dev/description: Staging
+    openriti.dev/display-name: Staging
+    openriti.dev/description: Staging
   labels:
-    openchoreo.dev/name: staging
+    openriti.dev/name: staging
 spec:
   dataPlaneRef:
     kind: ClusterDataPlane
     name: default
   isProduction: false
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: production
   namespace: default
   annotations:
-    openchoreo.dev/display-name: Production
-    openchoreo.dev/description: Production
+    openriti.dev/display-name: Production
+    openriti.dev/description: Production
   labels:
-    openchoreo.dev/name: production
+    openriti.dev/name: production
 spec:
   dataPlaneRef:
     kind: ClusterDataPlane

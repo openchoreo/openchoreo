@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -13,8 +13,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // cleanup is what happens to the live objects a release owns and no longer renders.
@@ -32,7 +32,7 @@ type cleanup struct {
 // The claims count as they are in the spec, whether or not the objects could be read. An
 // object is looked at once, though it is listed once per API version the controller knows
 // for its kind.
-func planCleanup(release *openchoreov1alpha1.RenderedRelease, rendered renderedSet, live []*unstructured.Unstructured) cleanup {
+func planCleanup(release *openritiv1alpha1.RenderedRelease, rendered renderedSet, live []*unstructured.Unstructured) cleanup {
 	claimed := sets.New[objectIdentity]()
 	for _, claim := range resolveObservedResources(release.Spec.ObservedResources) {
 		claimed.Insert(claim.identity())

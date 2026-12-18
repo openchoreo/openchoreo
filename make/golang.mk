@@ -14,7 +14,7 @@ GO_TARGET_PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows
 GO_BUILD_BINARIES := \
 	manager:$(PROJECT_DIR)/cmd/main.go \
 	occ:$(PROJECT_DIR)/cmd/occ/main.go \
-	openchoreo-api:$(PROJECT_DIR)/cmd/openchoreo-api/main.go \
+	openriti-api:$(PROJECT_DIR)/cmd/openriti-api/main.go \
 	observer:$(PROJECT_DIR)/cmd/observer/main.go \
 	event-forwarder:$(PROJECT_DIR)/cmd/event-forwarder/main.go \
 	cluster-gateway:$(PROJECT_DIR)/cmd/cluster-gateway \
@@ -26,7 +26,7 @@ GO_BUILD_BINARY_NAMES := $(foreach b,$(GO_BUILD_BINARIES),$(word 1,$(subst :, ,$
 
 GO_BUILD_OUTPUT_DIR := $(PROJECT_BIN_DIR)/dist
 
-GO_VERSION_PACKAGE := github.com/openchoreo/openchoreo/internal/version
+GO_VERSION_PACKAGE := github.com/openriti-platform/openriti/internal/version
 
 # Define link flags for the Go build
 GO_LDFLAGS_COMMON ?= -s -w
@@ -189,12 +189,12 @@ go.mod.lint: go.mod.tidy ## Lint go.mod file.
 
 .PHONY: openapi-codegen
 openapi-codegen: oapi-codegen ## Generate Go server and client code from OpenAPI spec.
-	@$(call log, "Generating OpenChoreo API OpenAPI models")
-	$(OAPI_CODEGEN) -config internal/openchoreo-api/api/cfg-models.yaml openapi/openchoreo-api.yaml
-	@$(call log, "Generating OpenChoreo API OpenAPI server interface")
-	$(OAPI_CODEGEN) -config internal/openchoreo-api/api/cfg-server.yaml openapi/openchoreo-api.yaml
-	@$(call log, "Generating OpenChoreo API OpenAPI client")
-	$(OAPI_CODEGEN) -config internal/openchoreo-api/api/cfg-client.yaml openapi/openchoreo-api.yaml
+	@$(call log, "Generating OpenRiti API OpenAPI models")
+	$(OAPI_CODEGEN) -config internal/openriti-api/api/cfg-models.yaml openapi/openriti-api.yaml
+	@$(call log, "Generating OpenRiti API OpenAPI server interface")
+	$(OAPI_CODEGEN) -config internal/openriti-api/api/cfg-server.yaml openapi/openriti-api.yaml
+	@$(call log, "Generating OpenRiti API OpenAPI client")
+	$(OAPI_CODEGEN) -config internal/openriti-api/api/cfg-client.yaml openapi/openriti-api.yaml
 	@$(call log, "Generating Observer OpenAPI models")
 	$(OAPI_CODEGEN) -config internal/observer/api/cfg-models.yaml openapi/observer-api.yaml
 	@$(call log, "Generating Observer OpenAPI server interface")
@@ -211,7 +211,7 @@ openapi-codegen: oapi-codegen ## Generate Go server and client code from OpenAPI
 # AUDIT_SERVICES are the API servers tools/auditgen knows how to generate for
 # — one -service value each, matching its registry (tools/auditgen/services.go).
 # Adding a third service is an entry here plus one in that registry.
-AUDIT_SERVICES ?= openchoreo-api observer
+AUDIT_SERVICES ?= openriti-api observer
 
 .PHONY: audit-gen
 audit-gen: openapi-codegen ## Regenerate every service's audit definitions table from its OpenAPI spec.
@@ -223,5 +223,5 @@ audit-gen: openapi-codegen ## Regenerate every service's audit definitions table
 
 .PHONY: mockery-gen
 mockery-gen: mockery ## Regenerate mockery mocks.
-	@$(call log, "Generating openchoreo-api service mocks")
+	@$(call log, "Generating openriti-api service mocks")
 	$(MOCKERY) --config .mockery.yaml

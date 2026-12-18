@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -12,7 +12,7 @@ import (
 
 const (
 	lastAppliedAnnotation = "kubectl.kubernetes.io/last-applied-configuration"
-	restartedAtAnnotation = "openchoreo.dev/restartedAt"
+	restartedAtAnnotation = "openriti.dev/restartedAt"
 )
 
 // resourceDocument holds a JSON object decoded once with exact numeric literals.

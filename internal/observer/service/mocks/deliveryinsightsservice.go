@@ -5,7 +5,7 @@ package mocks
 import (
 	context "context"
 
-	gen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
+	gen "github.com/openriti-platform/openriti/internal/observer/api/gen"
 	mock "github.com/stretchr/testify/mock"
 )
 

@@ -7,7 +7,7 @@
 # A/B cookie group (a regular expression on the Cookie header), instead of
 # rendering a route the mesh may ignore. Callers call a backend's Service
 # directly, so a path match is joined to its base path.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: gamma-httproute
@@ -39,7 +39,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.endpointName, "mesh")}
+          name: ${riti_generate_name(metadata.endpointName, "mesh")}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -49,12 +49,12 @@ spec:
             ${rules.map(r, {
                 "matches": size(r.matches) > 0
                   ? r.matches.map(m, {
-                      "path": has(m.path) ? {"type": m.path.type, "value": (r.backends[0].basePath.endsWith("/") ? r.backends[0].basePath.substring(0, size(r.backends[0].basePath) - 1) : r.backends[0].basePath) + m.path.value} : oc_omit(),
+                      "path": has(m.path) ? {"type": m.path.type, "value": (r.backends[0].basePath.endsWith("/") ? r.backends[0].basePath.substring(0, size(r.backends[0].basePath) - 1) : r.backends[0].basePath) + m.path.value} : riti_omit(),
                       "headers": size(m.conditions) > 0
                         ? m.conditions.map(h, {"type": h.type, "name": h.name, "value": h.value})
-                        : oc_omit()
+                        : riti_omit()
                     })
-                  : oc_omit(),
+                  : riti_omit(),
                 "backendRefs": r.backends.filter(b, b.weight > 0)
                   .map(b, {"name": b.serviceName, "port": b.port, "weight": b.weight})
               })}

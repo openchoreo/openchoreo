@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -305,7 +305,7 @@ func TestScorecardsActionsRegistered(t *testing.T) {
 }
 
 type chartValues struct {
-	OpenchoreoAPI struct {
+	OpenritiAPI struct {
 		Config struct {
 			Security struct {
 				Authorization struct {
@@ -318,11 +318,11 @@ type chartValues struct {
 				} `yaml:"authorization"`
 			} `yaml:"security"`
 		} `yaml:"config"`
-	} `yaml:"openchoreoApi"`
+	} `yaml:"openritiApi"`
 }
 
 func TestBootstrapRoles_ActionValidity(t *testing.T) {
-	valuesPath := filepath.Join("..", "..", "..", "install", "helm", "openchoreo-control-plane", "values.yaml")
+	valuesPath := filepath.Join("..", "..", "..", "install", "helm", "openriti-control-plane", "values.yaml")
 	data, err := os.ReadFile(valuesPath)
 	require.NoError(t, err, "failed to read control plane values.yaml")
 
@@ -330,7 +330,7 @@ func TestBootstrapRoles_ActionValidity(t *testing.T) {
 	err = yaml.Unmarshal(data, &values)
 	require.NoError(t, err, "failed to parse control plane values.yaml")
 
-	roles := values.OpenchoreoAPI.Config.Security.Authorization.Bootstrap.Roles
+	roles := values.OpenritiAPI.Config.Security.Authorization.Bootstrap.Roles
 	require.NotEmpty(t, roles, "bootstrap.roles in values.yaml must not be empty")
 
 	validActions := make(map[string]bool)

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sort"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // BuildInput holds the resolved resources needed to assemble a ComponentReleaseSpec.
@@ -15,16 +15,16 @@ import (
 // Callers handle fetching, ClusterTrait→TraitSpec conversion, and deduplication.
 // BuildSpec merges both maps into a single Traits field on the ComponentReleaseSpec.
 type BuildInput struct {
-	Component     *openchoreov1alpha1.Component
-	ComponentType openchoreov1alpha1.ComponentReleaseComponentType
-	Traits        map[string]openchoreov1alpha1.TraitSpec
-	ClusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec
-	Workload      *openchoreov1alpha1.WorkloadTemplateSpec
+	Component     *openritiv1alpha1.Component
+	ComponentType openritiv1alpha1.ComponentReleaseComponentType
+	Traits        map[string]openritiv1alpha1.TraitSpec
+	ClusterTraits map[string]openritiv1alpha1.ClusterTraitSpec
+	Workload      *openritiv1alpha1.WorkloadTemplateSpec
 }
 
 // BuildSpec assembles a ComponentReleaseSpec from resolved resources.
 // Both the controller and API service use this to ensure consistent spec construction.
-func BuildSpec(input BuildInput) (*openchoreov1alpha1.ComponentReleaseSpec, error) {
+func BuildSpec(input BuildInput) (*openritiv1alpha1.ComponentReleaseSpec, error) {
 	if input.Component == nil {
 		return nil, fmt.Errorf("component cannot be nil")
 	}
@@ -52,11 +52,11 @@ func BuildSpec(input BuildInput) (*openchoreov1alpha1.ComponentReleaseSpec, erro
 
 	ct := input.ComponentType
 	if ct.Kind == "" {
-		ct.Kind = openchoreov1alpha1.ComponentTypeRefKindComponentType
+		ct.Kind = openritiv1alpha1.ComponentTypeRefKindComponentType
 	}
 
-	return &openchoreov1alpha1.ComponentReleaseSpec{
-		Owner: openchoreov1alpha1.ComponentReleaseOwner{
+	return &openritiv1alpha1.ComponentReleaseSpec{
+		Owner: openritiv1alpha1.ComponentReleaseOwner{
 			ProjectName:   input.Component.Spec.Owner.ProjectName,
 			ComponentName: input.Component.Name,
 		},
@@ -68,8 +68,8 @@ func BuildSpec(input BuildInput) (*openchoreov1alpha1.ComponentReleaseSpec, erro
 }
 
 // hasTraitByKind checks whether the named trait exists in the correct map based on its kind.
-func hasTraitByKind(input BuildInput, kind openchoreov1alpha1.TraitRefKind, name string) bool {
-	if kind == openchoreov1alpha1.TraitRefKindClusterTrait {
+func hasTraitByKind(input BuildInput, kind openritiv1alpha1.TraitRefKind, name string) bool {
+	if kind == openritiv1alpha1.TraitRefKindClusterTrait {
 		_, ok := input.ClusterTraits[name]
 		return ok
 	}
@@ -81,24 +81,24 @@ func hasTraitByKind(input BuildInput, kind openchoreov1alpha1.TraitRefKind, name
 // Each entry preserves its Kind (Trait or ClusterTrait) so that a namespace-scoped Trait
 // and a cluster-scoped ClusterTrait with the same name can coexist as separate entries.
 // Returns nil if both inputs are empty.
-func mergeTraits(traits map[string]openchoreov1alpha1.TraitSpec, clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec) []openchoreov1alpha1.ComponentReleaseTrait {
+func mergeTraits(traits map[string]openritiv1alpha1.TraitSpec, clusterTraits map[string]openritiv1alpha1.ClusterTraitSpec) []openritiv1alpha1.ComponentReleaseTrait {
 	total := len(traits) + len(clusterTraits)
 	if total == 0 {
 		return nil
 	}
-	merged := make([]openchoreov1alpha1.ComponentReleaseTrait, 0, total)
+	merged := make([]openritiv1alpha1.ComponentReleaseTrait, 0, total)
 	for name, spec := range traits {
-		merged = append(merged, openchoreov1alpha1.ComponentReleaseTrait{
-			Kind: openchoreov1alpha1.TraitRefKindTrait,
+		merged = append(merged, openritiv1alpha1.ComponentReleaseTrait{
+			Kind: openritiv1alpha1.TraitRefKindTrait,
 			Name: name,
 			Spec: spec,
 		})
 	}
 	for name, spec := range clusterTraits {
-		merged = append(merged, openchoreov1alpha1.ComponentReleaseTrait{
-			Kind: openchoreov1alpha1.TraitRefKindClusterTrait,
+		merged = append(merged, openritiv1alpha1.ComponentReleaseTrait{
+			Kind: openritiv1alpha1.TraitRefKindClusterTrait,
 			Name: name,
-			Spec: openchoreov1alpha1.TraitSpec(spec),
+			Spec: openritiv1alpha1.TraitSpec(spec),
 		})
 	}
 	// Sort by (Kind, Name) so the frozen order is stable: mergeTraits ranges over maps,
@@ -115,35 +115,35 @@ func mergeTraits(traits map[string]openchoreov1alpha1.TraitSpec, clusterTraits m
 
 // FindTraitSpec searches the release traits slice for an entry matching kind and name,
 // returning a copy of its Spec. Returns an empty TraitSpec and false if not found.
-func FindTraitSpec(traits []openchoreov1alpha1.ComponentReleaseTrait, kind openchoreov1alpha1.TraitRefKind, name string) (openchoreov1alpha1.TraitSpec, bool) {
+func FindTraitSpec(traits []openritiv1alpha1.ComponentReleaseTrait, kind openritiv1alpha1.TraitRefKind, name string) (openritiv1alpha1.TraitSpec, bool) {
 	for i := range traits {
 		if traits[i].Kind == kind && traits[i].Name == name {
 			return traits[i].Spec, true
 		}
 	}
-	return openchoreov1alpha1.TraitSpec{}, false
+	return openritiv1alpha1.TraitSpec{}, false
 }
 
 // buildComponentProfile extracts the ComponentProfile from the Component.
 // Returns nil if the component has no parameters and no traits.
-func buildComponentProfile(comp *openchoreov1alpha1.Component) *openchoreov1alpha1.ComponentProfile {
+func buildComponentProfile(comp *openritiv1alpha1.Component) *openritiv1alpha1.ComponentProfile {
 	if comp.Spec.Parameters == nil && len(comp.Spec.Traits) == 0 {
 		return nil
 	}
-	profileTraits := make([]openchoreov1alpha1.ComponentProfileTrait, 0, len(comp.Spec.Traits))
+	profileTraits := make([]openritiv1alpha1.ComponentProfileTrait, 0, len(comp.Spec.Traits))
 	for _, ct := range comp.Spec.Traits {
 		kind := ct.Kind
 		if kind == "" {
-			kind = openchoreov1alpha1.TraitRefKindTrait
+			kind = openritiv1alpha1.TraitRefKindTrait
 		}
-		profileTraits = append(profileTraits, openchoreov1alpha1.ComponentProfileTrait{
+		profileTraits = append(profileTraits, openritiv1alpha1.ComponentProfileTrait{
 			Kind:         kind,
 			Name:         ct.Name,
 			InstanceName: ct.InstanceName,
 			Parameters:   ct.Parameters,
 		})
 	}
-	return &openchoreov1alpha1.ComponentProfile{
+	return &openritiv1alpha1.ComponentProfile{
 		Parameters: comp.Spec.Parameters,
 		Traits:     profileTraits,
 	}

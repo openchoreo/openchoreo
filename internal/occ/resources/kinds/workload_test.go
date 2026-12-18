@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kinds
@@ -11,29 +11,26 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/resources"
-	synth "github.com/openchoreo/openchoreo/internal/occ/resources/workload"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	synth "github.com/openriti-platform/openriti/internal/occ/resources/workload"
 )
 
 func TestNewWorkloadResource(t *testing.T) {
 	t.Run("with namespace", func(t *testing.T) {
-		wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+		wr, err := NewWorkloadResource("my-ns")
 		require.NoError(t, err)
 		require.NotNil(t, wr)
 		assert.Equal(t, "my-ns", wr.GetNamespace())
-		assert.Equal(t, resources.WorkloadV1Config, wr.GetConfig())
 	})
 	t.Run("without namespace", func(t *testing.T) {
-		wr, err := NewWorkloadResource(resources.WorkloadV1Config, "")
+		wr, err := NewWorkloadResource("")
 		require.NoError(t, err)
 		require.NotNil(t, wr)
 		assert.Empty(t, wr.GetNamespace())
-		assert.Equal(t, resources.WorkloadV1Config, wr.GetConfig())
 	})
 }
 func TestGenerateWorkloadCR_Validation(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	tests := []struct {
 		name    string
@@ -86,7 +83,7 @@ func TestGenerateWorkloadCR_Validation(t *testing.T) {
 	}
 }
 func TestGenerateWorkloadCR_BasicSuccess(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	params := synth.CreateWorkloadParams{
 		NamespaceName: "my-ns",
@@ -98,7 +95,7 @@ func TestGenerateWorkloadCR_BasicSuccess(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, workloadCR)
 	// Assert TypeMeta
-	assert.Equal(t, "openchoreo.dev/v1alpha1", workloadCR.APIVersion)
+	assert.Equal(t, "openriti.dev/v1alpha1", workloadCR.APIVersion)
 	assert.Equal(t, "Workload", workloadCR.Kind)
 	// Assert ObjectMeta
 	assert.Equal(t, "my-comp-workload", workloadCR.Name)
@@ -116,10 +113,10 @@ func TestGenerateWorkloadCR_BasicSuccess(t *testing.T) {
 	assert.Nil(t, workloadCR.Spec.Dependencies)
 }
 func TestGenerateWorkloadCR_WithDescriptorFile(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	// Create a temp descriptor file with endpoints
-	descriptorYAML := `apiVersion: openchoreo.dev/v1alpha1
+	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: test-workload
 endpoints:
@@ -149,16 +146,16 @@ endpoints:
 	// Verify endpoint was populated from the descriptor
 	require.Contains(t, workloadCR.Spec.Endpoints, "http-ep")
 	ep := workloadCR.Spec.Endpoints["http-ep"]
-	assert.Equal(t, openchoreov1alpha1.EndpointProtocolHTTP, ep.EffectiveProtocol())
+	assert.Equal(t, openritiv1alpha1.EndpointProtocolHTTP, ep.EffectiveProtocol())
 	assert.Equal(t, int32(8080), ep.Port)
 	assert.Equal(t, "/api", ep.BasePath)
-	require.Len(t, ep.Visibility, 1)                                                //nolint:staticcheck // deprecated field still supported for backward compatibility
-	assert.Equal(t, openchoreov1alpha1.EndpointVisibilityProject, ep.Visibility[0]) //nolint:staticcheck // deprecated field still supported for backward compatibility
+	require.Len(t, ep.Visibility, 1)                                              //nolint:staticcheck // deprecated field still supported for backward compatibility
+	assert.Equal(t, openritiv1alpha1.EndpointVisibilityProject, ep.Visibility[0]) //nolint:staticcheck // deprecated field still supported for backward compatibility
 }
 func TestGenerateWorkloadCR_WithResourceDependencies(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
-	descriptorYAML := `apiVersion: openchoreo.dev/v1alpha1
+	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: test-workload
 dependencies:
@@ -207,7 +204,7 @@ dependencies:
 	assert.Empty(t, workloadCR.Spec.Dependencies.Endpoints)
 }
 func TestCreateWorkload_OutputToFile(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	tmpDir := t.TempDir()
 	outPath := filepath.Join(tmpDir, "out.yaml")
@@ -225,7 +222,7 @@ func TestCreateWorkload_OutputToFile(t *testing.T) {
 	data, err := os.ReadFile(outPath)
 	require.NoError(t, err)
 	yamlStr := string(data)
-	assert.Contains(t, yamlStr, "apiVersion: openchoreo.dev/v1alpha1")
+	assert.Contains(t, yamlStr, "apiVersion: openriti.dev/v1alpha1")
 	assert.Contains(t, yamlStr, "kind: Workload")
 	assert.Contains(t, yamlStr, "name: my-comp-workload")
 	assert.Contains(t, yamlStr, "namespace: my-ns")
@@ -234,7 +231,7 @@ func TestCreateWorkload_OutputToFile(t *testing.T) {
 	assert.Contains(t, yamlStr, "image: nginx:latest")
 }
 func TestCreateWorkload_OutputToStdout(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	// Redirect stdout to capture the output
 	oldStdout := os.Stdout
@@ -256,15 +253,15 @@ func TestCreateWorkload_OutputToStdout(t *testing.T) {
 	n, _ := r.Read(buf)
 	output := string(buf[:n])
 	require.NoError(t, createErr)
-	assert.Contains(t, output, "apiVersion: openchoreo.dev/v1alpha1")
+	assert.Contains(t, output, "apiVersion: openriti.dev/v1alpha1")
 	assert.Contains(t, output, "kind: Workload")
 	assert.Contains(t, output, "image: busybox:1.36")
 }
 func TestCreateWorkload_WithDescriptorFile(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	// Create a temp descriptor file
-	descriptorYAML := `apiVersion: openchoreo.dev/v1alpha1
+	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: test-workload
 endpoints:
@@ -293,9 +290,9 @@ endpoints:
 	assert.Contains(t, yamlStr, "image: myimg:v1")
 }
 func TestCreateWorkload_WithResourceDependencies(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
-	descriptorYAML := `apiVersion: openchoreo.dev/v1alpha1
+	descriptorYAML := `apiVersion: openriti.dev/v1alpha1
 metadata:
   name: test-workload
 dependencies:
@@ -331,7 +328,7 @@ dependencies:
 	assert.Contains(t, yamlStr, "caCert: /etc/ssl/db-ca.crt")
 }
 func TestCreateWorkload_Validation(t *testing.T) {
-	wr, err := NewWorkloadResource(resources.WorkloadV1Config, "my-ns")
+	wr, err := NewWorkloadResource("my-ns")
 	require.NoError(t, err)
 	err = wr.CreateWorkload(synth.CreateWorkloadParams{
 		// Missing all required fields

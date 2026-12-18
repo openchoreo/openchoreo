@@ -39,7 +39,7 @@ resource "azurerm_mssql_server" "this" {
   administrator_login_password = var.admin_password
 
   tags = {
-    ManagedBy = "openchoreo-workflow"
+    ManagedBy = "openriti-workflow"
   }
 }
 
@@ -70,6 +70,6 @@ resource "azurerm_mssql_database" "this" {
   sku_name  = var.db_sku
 
   tags = {
-    ManagedBy = "openchoreo-workflow"
+    ManagedBy = "openriti-workflow"
   }
 }

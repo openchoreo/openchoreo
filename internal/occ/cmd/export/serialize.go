@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -633,7 +633,7 @@ func isManagedManifest(name string, data []byte) bool {
 	if err := json.Unmarshal(data, &identity); err != nil {
 		return false
 	}
-	version := "openchoreo.dev/v1alpha1"
+	version := "openriti.dev/v1alpha1"
 	if identity.Kind == namespaceKind {
 		version = "v1"
 	}

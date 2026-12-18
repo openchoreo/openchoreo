@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package eventforwarder
@@ -17,14 +17,14 @@ import (
 	"k8s.io/client-go/dynamic/dynamicinformer"
 	"k8s.io/client-go/tools/cache"
 
-	"github.com/openchoreo/openchoreo/internal/eventforwarder/dispatcher"
+	"github.com/openriti-platform/openriti/internal/eventforwarder/dispatcher"
 )
 
-// ocControlPlaneLabelSelector matches namespaces marked as OpenChoreo
+// controlPlaneLabelSelector matches namespaces marked as OpenRiti
 // Organizations (control-plane namespaces). The OC API server itself
 // uses the same label to distinguish OC-managed namespaces from system
 // namespaces (kube-system, etc.) and unrelated namespaces.
-const ocControlPlaneLabelSelector = "openchoreo.dev/control-plane=true"
+const controlPlaneLabelSelector = "openriti.dev/control-plane=true"
 
 // namespaceGVR identifies the cluster-scoped Kubernetes Namespace
 // resource. Watched separately from the OC custom resources because
@@ -45,7 +45,7 @@ const debounceWindow = 1 * time.Second
 // resources over time would accumulate keys forever.
 const debounceCleanupInterval = 5 * time.Minute
 
-// Forwarder watches OpenChoreo Kubernetes resources and forwards
+// Forwarder watches OpenRiti Kubernetes resources and forwards
 // change-notification webhooks to configured subscribers (typically the
 // Backstage events plugin). It uses Kubernetes informers internally —
 // the K8s "watch" terminology refers to the informer mechanism, while
@@ -80,7 +80,7 @@ func New(client dynamic.Interface, d *dispatcher.Dispatcher, logger *slog.Logger
 
 // gvrList returns the GroupVersionResources to watch.
 func gvrList() []schema.GroupVersionResource {
-	group := "openchoreo.dev"
+	group := "openriti.dev"
 	version := "v1alpha1"
 
 	resources := []string{
@@ -125,7 +125,7 @@ func gvrList() []schema.GroupVersionResource {
 	return gvrs
 }
 
-// Start begins watching all OpenChoreo resources (and OC-labeled core
+// Start begins watching all OpenRiti resources (and OC-labeled core
 // Namespaces) and blocks until the context is canceled.
 //
 // `onReady`, if non-nil, is invoked exactly once after every informer
@@ -172,7 +172,7 @@ func (f *Forwarder) Start(ctx context.Context, onReady func()) error {
 	nsFactory := dynamicinformer.NewFilteredDynamicSharedInformerFactory(
 		f.client, 0, metav1.NamespaceAll,
 		func(opts *metav1.ListOptions) {
-			opts.LabelSelector = ocControlPlaneLabelSelector
+			opts.LabelSelector = controlPlaneLabelSelector
 		},
 	)
 	nsInformer := nsFactory.ForResource(namespaceGVR).Informer()
@@ -190,7 +190,7 @@ func (f *Forwarder) Start(ctx context.Context, onReady func()) error {
 	if err != nil {
 		return fmt.Errorf("adding event handler for %s: %w", namespaceGVR.Resource, err)
 	}
-	f.logger.Info("Watching Namespaces", "labelSelector", ocControlPlaneLabelSelector)
+	f.logger.Info("Watching Namespaces", "labelSelector", controlPlaneLabelSelector)
 
 	crdFactory.Start(ctx.Done())
 	nsFactory.Start(ctx.Done())

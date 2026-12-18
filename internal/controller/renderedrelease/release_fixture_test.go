@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 // releaseFixture is a release and its project's own namespace on the plane, reconciled
@@ -75,7 +75,7 @@ func (f *releaseFixture) passIn(passCtx context.Context) (reconcile.Result, erro
 	f.sent = f.proxy.requests()[seen:]
 	Expect(deleteViolations(f.sent, claims...)).To(BeEmpty())
 	Expect(giveBackViolations(f.sent)).To(BeEmpty())
-	release := &openchoreov1alpha1.RenderedRelease{}
+	release := &openritiv1alpha1.RenderedRelease{}
 	if getErr := k8sClient.Get(ctx, f.key(), release); getErr == nil {
 		Expect(applyViolations(release, refusedBy(release, err), f.sent)).To(BeEmpty())
 	} else {
@@ -92,7 +92,7 @@ func (f *releaseFixture) mustPass() reconcile.Result {
 }
 
 // change changes the release's spec.
-func (f *releaseFixture) change(changes ...func(*openchoreov1alpha1.RenderedReleaseSpec)) {
+func (f *releaseFixture) change(changes ...func(*openritiv1alpha1.RenderedReleaseSpec)) {
 	GinkgoHelper()
 	release := fetchRelease(f.name)
 	for _, change := range changes {
@@ -108,31 +108,31 @@ func (f *releaseFixture) render(objs ...*unstructured.Unstructured) {
 }
 
 // rendering changes what a release renders. Each object's ID is its name.
-func rendering(objs ...*unstructured.Unstructured) func(*openchoreov1alpha1.RenderedReleaseSpec) {
+func rendering(objs ...*unstructured.Unstructured) func(*openritiv1alpha1.RenderedReleaseSpec) {
 	GinkgoHelper()
-	manifests := make([]openchoreov1alpha1.RenderedManifest, 0, len(objs))
+	manifests := make([]openritiv1alpha1.RenderedManifest, 0, len(objs))
 	for _, obj := range objs {
 		raw, err := obj.MarshalJSON()
 		Expect(err).NotTo(HaveOccurred())
-		manifests = append(manifests, openchoreov1alpha1.RenderedManifest{ID: obj.GetName(), Object: &runtime.RawExtension{Raw: raw}})
+		manifests = append(manifests, openritiv1alpha1.RenderedManifest{ID: obj.GetName(), Object: &runtime.RawExtension{Raw: raw}})
 	}
-	return func(spec *openchoreov1alpha1.RenderedReleaseSpec) { spec.Resources = manifests }
+	return func(spec *openritiv1alpha1.RenderedReleaseSpec) { spec.Resources = manifests }
 }
 
 // claiming changes what a release claims. Each claim's ID is the object's name.
-func claiming(objs ...*unstructured.Unstructured) func(*openchoreov1alpha1.RenderedReleaseSpec) {
-	claims := make([]openchoreov1alpha1.ObservedResource, 0, len(objs))
+func claiming(objs ...*unstructured.Unstructured) func(*openritiv1alpha1.RenderedReleaseSpec) {
+	claims := make([]openritiv1alpha1.ObservedResource, 0, len(objs))
 	for _, obj := range objs {
-		claims = append(claims, openchoreov1alpha1.ObservedResource{
+		claims = append(claims, openritiv1alpha1.ObservedResource{
 			ID: obj.GetName(), APIVersion: obj.GetAPIVersion(), Kind: obj.GetKind(), Namespace: obj.GetNamespace(), Name: obj.GetName(),
 		})
 	}
-	return func(spec *openchoreov1alpha1.RenderedReleaseSpec) { spec.ObservedResources = claims }
+	return func(spec *openritiv1alpha1.RenderedReleaseSpec) { spec.ObservedResources = claims }
 }
 
 // inMode changes a release's mode.
-func inMode(mode openchoreov1alpha1.RenderedReleaseMode) func(*openchoreov1alpha1.RenderedReleaseSpec) {
-	return func(spec *openchoreov1alpha1.RenderedReleaseSpec) { spec.Mode = mode }
+func inMode(mode openritiv1alpha1.RenderedReleaseMode) func(*openritiv1alpha1.RenderedReleaseSpec) {
+	return func(spec *openritiv1alpha1.RenderedReleaseSpec) { spec.Mode = mode }
 }
 
 // deleteRelease deletes the release and runs the pass that marks it as finalizing.
@@ -180,7 +180,7 @@ func (f *releaseFixture) object(name string) *unstructured.Unstructured {
 			"condition": map[string]any{"window": "5m", "interval": "1m", "operator": "gt", "threshold": int64(1)},
 			"actions":   map[string]any{"notifications": map[string]any{"channels": []any{"default"}}},
 		}}}
-		obj.SetAPIVersion("openchoreo.dev/v1alpha1")
+		obj.SetAPIVersion("openriti.dev/v1alpha1")
 		obj.SetKind("ObservabilityAlertRule")
 	}
 	obj.SetNamespace(f.own)

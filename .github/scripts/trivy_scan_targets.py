@@ -2,7 +2,7 @@
 """Pick the release images for the periodic Trivy scan.
 
 Follows the support policy
-(https://openchoreo.dev/docs/releases/release-and-support-process):
+(https://openriti.dev/docs/releases/release-and-support-process):
 
 - The newest image of each of the latest three GA minors: vX.Y.Z, or a later
   vX.Y.Z-hotfix.N. A hotfix is a pre-release of the next patch, so in semver

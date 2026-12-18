@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -7,10 +7,10 @@ import (
 	"context"
 	"log/slog"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // logsServiceWithAuthz wraps a LogsQuerier and adds authorization checks.

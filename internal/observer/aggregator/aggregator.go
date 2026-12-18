@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package aggregator implements the DORA aggregator: a background worker in the
@@ -36,8 +36,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/openchoreo/openchoreo/internal/observer/store/deliveryinsights"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
+	"github.com/openriti-platform/openriti/internal/observer/store/deliveryinsights"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
 )
 
 const (

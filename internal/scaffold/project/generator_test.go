@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -68,7 +68,7 @@ func TestGenerate_ProjectOnly(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, 1, countDocs(t, out))
-	assert.Contains(t, out, "apiVersion: openchoreo.dev/v1alpha1")
+	assert.Contains(t, out, "apiVersion: openriti.dev/v1alpha1")
 	assert.Contains(t, out, "kind: Project")
 	assert.Contains(t, out, "name: online-store")
 	assert.Contains(t, out, "namespace: acme")

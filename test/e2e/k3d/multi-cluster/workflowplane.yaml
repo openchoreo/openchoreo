@@ -1,10 +1,10 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # WorkflowPlane CR for the multi-cluster e2e setup.
 # Applied to the CP cluster. The clusterAgent.clientCA.value is injected at
 # apply time by e2e_register_plane_cross_cluster in make/e2e.mk.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowPlane
 metadata:
   name: default

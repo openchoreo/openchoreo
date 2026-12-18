@@ -5,7 +5,7 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: openchoreo-e2e-mc-wp
+  name: openriti-e2e-mc-wp
 image: rancher/k3s:v1.37.2-k3s1
 servers: 1
 agents: 0
@@ -33,10 +33,10 @@ options:
       - arg: "--disable=gateway-api-crd"
         nodeFilters:
           - server:*
-# Pull cr.openchoreo.dev images (modules, workflow templates) from ghcr.io directly
+# Pull cr.openriti.dev images (modules, workflow templates) from ghcr.io directly
 registries:
   config: |
     mirrors:
-      "cr.openchoreo.dev":
+      "cr.openriti.dev":
         endpoint:
           - https://ghcr.io

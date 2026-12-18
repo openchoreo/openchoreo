@@ -1,10 +1,10 @@
-# OpenChoreo Governance
+# OpenRiti Governance
 
-This document describes the governance model for the OpenChoreo project. OpenChoreo is a Cloud Native Computing Foundation (CNCF) Sandbox project and follows CNCF project governance principles and the CNCF Code of Conduct.
+This document describes the governance model for the OpenRiti project. OpenRiti is a Cloud Native Computing Foundation (CNCF) Sandbox project and follows CNCF project governance principles and the CNCF Code of Conduct.
 
 ## Mission
 
-OpenChoreo is an open-source, Kubernetes-native Developer Platform focused on providing clear architectural and development abstractions that reduce developer cognitive load while preserving strong governance, extensibility, and operational clarity for platform teams.
+OpenRiti is an open-source, Kubernetes-native Developer Platform focused on providing clear architectural and development abstractions that reduce developer cognitive load while preserving strong governance, extensibility, and operational clarity for platform teams.
 
 The project aims to:
 
@@ -14,19 +14,19 @@ The project aims to:
 
 ## CNCF Alignment
 
-OpenChoreo is a CNCF Sandbox project and operates in alignment with:
+OpenRiti is a CNCF Sandbox project and operates in alignment with:
 
 - CNCF Code of Conduct
 - CNCF Trademark Guidelines
 - CNCF Project Lifecycle and Governance guidelines
 
-While OpenChoreo was initially created by contributors from WSO2, it is a vendor-neutral open source project. Governance decisions are made collectively by the maintainer group and are not controlled by any single organization.
+While OpenRiti was initially created by contributors from WSO2, it is a vendor-neutral open source project. Governance decisions are made collectively by the maintainer group and are not controlled by any single organization.
 
 ## Roles and Responsibilities
 
 ### Maintainers
 
-Maintainers have write access to the OpenChoreo GitHub repositories and are responsible for the overall health, direction, and sustainability of the project. A list of current maintainers is maintained in the [MAINTAINERS.md](./MAINTAINERS.md) file.
+Maintainers have write access to the OpenRiti GitHub repositories and are responsible for the overall health, direction, and sustainability of the project. A list of current maintainers is maintained in the [MAINTAINERS.md](./MAINTAINERS.md) file.
 
 Maintainer responsibilities include:
 
@@ -54,7 +54,7 @@ No formal approval is required to become a contributor.
 
 ## Decision Making
 
-OpenChoreo follows a consensus-driven decision-making model inspired by other CNCF projects.
+OpenRiti follows a consensus-driven decision-making model inspired by other CNCF projects.
 
 ### Lazy Consensus
 
@@ -82,7 +82,7 @@ Working Groups (WGs) are time-bounded groups formed to address a specific archit
 Any maintainer may propose a working group by opening a pull request that adds a `CHARTER.md` to `working-groups/<wg-name>/.` The charter must define the WG's objective, scope, deliverables, timeline, and proposed lead. At least one maintainer approval is required to merge.
 
 ### Working Group Lead, Co-Lead(s), Core Members and Community Contributors
-Each WG must have a lead who is a current maintainer or active contributor with demonstrated familiarity with the problem domain. The lead chairs meetings, drives the agenda, owns deliverables, and reports progress to the maintainer group at the monthly community call. Co-Lead(s) support the WG Lead and covers in their absence. Appointed by the WG Lead with agreement from core members. Core Members are maintainers and active contributors who commit to attending meetings and contributing to at least one deliverable. Community Contributors can be anyone from the wider OpenChoreo or CNCF community who participates in discussions or provides feedback. No formal commitment required.
+Each WG must have a lead who is a current maintainer or active contributor with demonstrated familiarity with the problem domain. The lead chairs meetings, drives the agenda, owns deliverables, and reports progress to the maintainer group at the monthly community call. Co-Lead(s) support the WG Lead and covers in their absence. Appointed by the WG Lead with agreement from core members. Core Members are maintainers and active contributors who commit to attending meetings and contributing to at least one deliverable. Community Contributors can be anyone from the wider OpenRiti or CNCF community who participates in discussions or provides feedback. No formal commitment required.
 
 ### Decision Making
 Working groups use lazy consensus (3 business days) for day-to-day decisions. Decisions that modify a public API contract or cross-plane interface also require approval from at least one maintainer outside the WG. That member cannot be part of the WG, such as WG lead, co-lead(s), or core members. 
@@ -133,7 +133,7 @@ Closed meetings may be held to address security issues or Code of Conduct matter
 
 ## Code of Conduct
 
-OpenChoreo adopts the CNCF Code of Conduct. All participants are expected to adhere to it in all project spaces.
+OpenRiti adopts the CNCF Code of Conduct. All participants are expected to adhere to it in all project spaces.
 
 ## Security
 

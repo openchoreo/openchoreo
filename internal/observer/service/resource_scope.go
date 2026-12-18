@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -10,7 +10,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // ErrResourceScopeNotSupported indicates the adapter cannot query the signals of a Resource.

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -68,7 +68,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	err = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -83,14 +83,14 @@ var _ = BeforeSuite(func() {
 		},
 		Cache: cache.Options{
 			ByObject: map[client.Object]cache.ByObject{
-				&openchoreov1alpha1.Environment{}: {},
+				&openritiv1alpha1.Environment{}: {},
 			},
 			DefaultNamespaces: map[string]cache.Config{},
 		},
 		Client: client.Options{
 			Cache: &client.CacheOptions{
 				DisableFor: []client.Object{
-					&openchoreov1alpha1.DataPlane{},
+					&openritiv1alpha1.DataPlane{},
 				},
 			},
 		},
@@ -99,9 +99,9 @@ var _ = BeforeSuite(func() {
 
 	// Register the field index used by deleteEnvironmentsAndWait to find
 	// Environments that reference a specific DataPlane by name.
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Environment{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Environment{},
 		dataplaneRefIndexKey, func(obj client.Object) []string {
-			environment, ok := obj.(*openchoreov1alpha1.Environment)
+			environment, ok := obj.(*openritiv1alpha1.Environment)
 			if !ok {
 				return nil
 			}
@@ -109,7 +109,7 @@ var _ = BeforeSuite(func() {
 			if ref == nil {
 				return []string{controller.DefaultPlaneName}
 			}
-			if ref.Kind == openchoreov1alpha1.DataPlaneRefKindClusterDataPlane {
+			if ref.Kind == openritiv1alpha1.DataPlaneRefKindClusterDataPlane {
 				return nil
 			}
 			return []string{ref.Name}

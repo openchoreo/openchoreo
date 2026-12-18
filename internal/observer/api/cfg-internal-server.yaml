@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # oapi-codegen configuration for generating the Observer *internal* API server
@@ -33,4 +33,4 @@ compatibility:
 # shared schemas are not regenerated here. The key must match the $ref string
 # literally, including the leading "./".
 import-mapping:
-  ./observer-api.yaml: github.com/openchoreo/openchoreo/internal/observer/api/gen
+  ./observer-api.yaml: github.com/openriti-platform/openriti/internal/observer/api/gen

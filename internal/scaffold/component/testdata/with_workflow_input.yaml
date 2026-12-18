@@ -5,7 +5,7 @@ includeWorkflow: true
 includeFieldDescriptions: true
 includeStructuralComments: true
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: web-app
@@ -20,7 +20,7 @@ spec:
         port:
           type: integer
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workflow
 metadata:
   name: docker-build

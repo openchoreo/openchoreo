@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -13,11 +13,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	resourcepipeline "github.com/openchoreo/openchoreo/internal/pipeline/resource"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
+	resourcepipeline "github.com/openriti-platform/openriti/internal/pipeline/resource"
 )
 
 // Resolve-and-validate covers the chain that runs before any rendering:
@@ -47,15 +47,15 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 	// finalizer is pre-set so a single Reconcile call exercises the validation
 	// chain instead of returning early after adding it. Tests focused on the
 	// finalizer-add path build their own object without it.
-	newBinding := func(name, releaseName, env string) *openchoreov1alpha1.ResourceReleaseBinding {
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+	newBinding := func(name, releaseName, env string) *openritiv1alpha1.ResourceReleaseBinding {
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       name,
 				Namespace:  "default",
 				Finalizers: []string{ResourceReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
@@ -68,13 +68,13 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 
 	// reconcileBinding runs the controller against the supplied binding and
 	// returns the freshly-fetched live object so tests can assert on status.
-	reconcileBinding := func(b *openchoreov1alpha1.ResourceReleaseBinding) *openchoreov1alpha1.ResourceReleaseBinding {
+	reconcileBinding := func(b *openritiv1alpha1.ResourceReleaseBinding) *openritiv1alpha1.ResourceReleaseBinding {
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{
 			NamespacedName: client.ObjectKeyFromObject(b),
 		})
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		return updated
 	}
@@ -82,22 +82,22 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 
 	// snapshotForOwner builds an immutable ResourceRelease pinned to the given
 	// owner. Used by tests downstream of the resourceRelease lookup.
-	snapshotForOwner := func(name, projectName, resourceName string) *openchoreov1alpha1.ResourceRelease {
-		return &openchoreov1alpha1.ResourceRelease{
+	snapshotForOwner := func(name, projectName, resourceName string) *openritiv1alpha1.ResourceRelease {
+		return &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{
 					ProjectName:  projectName,
 					ResourceName: resourceName,
 				},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
-					Spec: openchoreov1alpha1.ResourceTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTypeManifest{
+					Spec: openritiv1alpha1.ResourceTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTypeManifest{
 							{
 								ID: "claim",
 								Template: &runtime.RawExtension{
@@ -198,17 +198,17 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
 
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "resmissing-dp", Namespace: "default"},
 		}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: "resmissing-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dp.Name,
 				},
 			},
@@ -237,12 +237,12 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 
 		// Project doesn't exist; we still need a Resource that points back
 		// at the same project the binding claims, so owner alignment passes.
-		proxyResource := &openchoreov1alpha1.Resource{
+		proxyResource := &openritiv1alpha1.Resource{
 			ObjectMeta: metav1.ObjectMeta{Name: "projmissing-resource", Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceSpec{
-				Owner: openchoreov1alpha1.ResourceOwner{ProjectName: "missing-project"},
-				Type: openchoreov1alpha1.ResourceTypeRef{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+			Spec: openritiv1alpha1.ResourceSpec{
+				Owner: openritiv1alpha1.ResourceOwner{ProjectName: "missing-project"},
+				Type: openritiv1alpha1.ResourceTypeRef{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
 				},
 			},
@@ -250,17 +250,17 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 		Expect(k8sClient.Create(ctx, proxyResource)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, proxyResource) })
 
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "projmissing-dp", Namespace: "default"},
 		}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: "projmissing-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dp.Name,
 				},
 			},
@@ -289,11 +289,11 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 			_ = k8sClient.Delete(ctx, release)
 		})
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: "dpmissing-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: "missing-dp",
 				},
 			},
@@ -320,13 +320,13 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 	It("adds the resourcereleasebinding-cleanup finalizer on first reconcile", func() {
 		// Build the binding without the pre-set finalizer so the first
 		// reconcile exercises the add path.
-		b := &openchoreov1alpha1.ResourceReleaseBinding{
+		b := &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "fin-add-binding",
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
@@ -343,7 +343,7 @@ var _ = Describe("ResourceReleaseBinding controller — resolve and validate", f
 		})
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		Expect(updated.Finalizers).To(ContainElement(ResourceReleaseBindingFinalizer))
 	})
@@ -384,21 +384,21 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 	// {test-project, test-resource} owner with the supplied resources[]
 	// entries. Tests in this Describe never need to vary the owner; the
 	// ownership-conflict test (2.5) creates a separate squatter directly.
-	snapshotWithEntries := func(name string, entries []openchoreov1alpha1.ResourceTypeManifest) *openchoreov1alpha1.ResourceRelease {
-		return &openchoreov1alpha1.ResourceRelease{
+	snapshotWithEntries := func(name string, entries []openritiv1alpha1.ResourceTypeManifest) *openritiv1alpha1.ResourceRelease {
+		return &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
-					Spec: openchoreov1alpha1.ResourceTypeSpec{
+					Spec: openritiv1alpha1.ResourceTypeSpec{
 						Resources: entries,
 					},
 				},
@@ -408,15 +408,15 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 	// makeBinding builds a binding with the cleanup finalizer pre-set so a
 	// single Reconcile call exercises the whole chain.
-	makeBinding := func(name, releaseName, env string) *openchoreov1alpha1.ResourceReleaseBinding {
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+	makeBinding := func(name, releaseName, env string) *openritiv1alpha1.ResourceReleaseBinding {
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       name,
 				Namespace:  "default",
 				Finalizers: []string{ResourceReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
@@ -428,18 +428,18 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 	// makeEnvAndDP creates an Environment and DataPlane in the namespace; the
 	// returned cleanup must be deferred by the caller.
-	makeEnvAndDP := func(prefix string) *openchoreov1alpha1.Environment {
-		dp := &openchoreov1alpha1.DataPlane{
+	makeEnvAndDP := func(prefix string) *openritiv1alpha1.Environment {
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-dp", Namespace: "default"},
 		}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dp.Name,
 				},
 			},
@@ -449,19 +449,19 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		return env
 	}
 
-	reconcileBinding := func(b *openchoreov1alpha1.ResourceReleaseBinding) *openchoreov1alpha1.ResourceReleaseBinding {
+	reconcileBinding := func(b *openritiv1alpha1.ResourceReleaseBinding) *openritiv1alpha1.ResourceReleaseBinding {
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{
 			NamespacedName: client.ObjectKeyFromObject(b),
 		})
 		Expect(err).NotTo(HaveOccurred())
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		return updated
 	}
 
 	It("creates a RenderedRelease owned by the binding and marks Synced=True, Reason=ReleaseCreated", func() {
 		release := snapshotWithEntries("emit-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("emit-claim")},
 			},
 		)
@@ -474,7 +474,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(k8sClient.Create(ctx, b)).To(Succeed())
 		DeferCleanup(func() {
 			// Best-effort cleanup of the emitted RenderedRelease.
-			rrList := &openchoreov1alpha1.RenderedReleaseList{}
+			rrList := &openritiv1alpha1.RenderedReleaseList{}
 			_ = k8sClient.List(ctx, rrList, client.InNamespace("default"))
 			for i := range rrList.Items {
 				_ = k8sClient.Delete(ctx, &rrList.Items[i])
@@ -491,17 +491,17 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(cond.Reason).To(Equal(string(ReasonReleaseCreated)))
 
 		By("creating a RenderedRelease with the right shape")
-		rrList := &openchoreov1alpha1.RenderedReleaseList{}
+		rrList := &openritiv1alpha1.RenderedReleaseList{}
 		Expect(k8sClient.List(ctx, rrList, client.InNamespace("default"))).To(Succeed())
 		Expect(rrList.Items).To(HaveLen(1), "expected one RenderedRelease emitted by this binding")
 
 		rr := &rrList.Items[0]
-		Expect(rr.Spec.Owner).To(Equal(openchoreov1alpha1.RenderedReleaseOwner{
+		Expect(rr.Spec.Owner).To(Equal(openritiv1alpha1.RenderedReleaseOwner{
 			ProjectName:  "test-project",
 			ResourceName: "test-resource",
 		}))
 		Expect(rr.Spec.EnvironmentName).To(Equal(env.Name))
-		Expect(rr.Spec.TargetPlane).To(Equal(openchoreov1alpha1.TargetPlaneDataPlane))
+		Expect(rr.Spec.TargetPlane).To(Equal(openritiv1alpha1.TargetPlaneDataPlane))
 		Expect(rr.Spec.Resources).To(HaveLen(1))
 		Expect(rr.Spec.Resources[0].ID).To(Equal("claim"))
 
@@ -513,7 +513,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 	It("filters entries whose includeWhen evaluates false and preserves order of the rest", func() {
 		release := snapshotWithEntries("filter-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("filter-claim")},
 				{ID: "tls-cert", IncludeWhen: "${1==2}", Template: configMapTemplate("filter-tls")},
 				{ID: "alerts", Template: configMapTemplate("filter-alerts")},
@@ -527,7 +527,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		b := makeBinding("filter-binding", release.Name, env.Name)
 		Expect(k8sClient.Create(ctx, b)).To(Succeed())
 		DeferCleanup(func() {
-			rrList := &openchoreov1alpha1.RenderedReleaseList{}
+			rrList := &openritiv1alpha1.RenderedReleaseList{}
 			_ = k8sClient.List(ctx, rrList, client.InNamespace("default"))
 			for i := range rrList.Items {
 				_ = k8sClient.Delete(ctx, &rrList.Items[i])
@@ -537,7 +537,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 		_ = reconcileBinding(b)
 
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: dpkubernetes.GenerateK8sName("r_test-resource", env.Name), Namespace: "default"}, rr)).To(Succeed())
 
 		Expect(rr.Spec.Resources).To(HaveLen(2), "the tls-cert entry must be filtered out")
@@ -548,7 +548,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 	It("re-renders the RenderedRelease when spec.resourceRelease is advanced to a new release", func() {
 		oldRelease := snapshotWithEntries("pin-old-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("pin-old-claim")},
 			},
 		)
@@ -556,7 +556,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, oldRelease) })
 
 		newRelease := snapshotWithEntries("pin-new-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("pin-new-claim")},
 			},
 		)
@@ -568,7 +568,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		b := makeBinding("pin-binding", oldRelease.Name, env.Name)
 		Expect(k8sClient.Create(ctx, b)).To(Succeed())
 		DeferCleanup(func() {
-			rrList := &openchoreov1alpha1.RenderedReleaseList{}
+			rrList := &openritiv1alpha1.RenderedReleaseList{}
 			_ = k8sClient.List(ctx, rrList, client.InNamespace("default"))
 			for i := range rrList.Items {
 				_ = k8sClient.Delete(ctx, &rrList.Items[i])
@@ -578,7 +578,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 		current := reconcileBinding(b)
 
-		rrAfterCreate := &openchoreov1alpha1.RenderedRelease{}
+		rrAfterCreate := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: dpkubernetes.GenerateK8sName("r_test-resource", env.Name), Namespace: "default"}, rrAfterCreate)).To(Succeed())
 		Expect(rrAfterCreate.Spec.Resources).To(HaveLen(1))
 		Expect(string(rrAfterCreate.Spec.Resources[0].Object.Raw)).To(ContainSubstring("pin-old-claim"))
@@ -595,14 +595,14 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(cond.Reason).To(Equal(string(ReasonReleaseCreated)),
 			"create-or-update lumps Created and Updated under ReleaseCreated; ReleaseSynced is reserved for OperationResultNone")
 
-		rrAfterUpdate := &openchoreov1alpha1.RenderedRelease{}
+		rrAfterUpdate := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rrAfterCreate), rrAfterUpdate)).To(Succeed())
 		Expect(string(rrAfterUpdate.Spec.Resources[0].Object.Raw)).To(ContainSubstring("pin-new-claim"))
 	})
 
 	It("sets Synced=False, Reason=ReleaseOwnershipConflict when an unrelated RenderedRelease occupies the target name", func() {
 		release := snapshotWithEntries("conflict-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("conflict-claim")},
 			},
 		)
@@ -614,13 +614,13 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		// Pre-create a RenderedRelease at the target name (test-resource-{env})
 		// owned by an unrelated controller (a sibling ResourceReleaseBinding
 		// here serves as a stand-in for "some other parent").
-		squatter := &openchoreov1alpha1.ResourceReleaseBinding{
+		squatter := &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "conflict-squatter",
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "other-project",
 					ResourceName: "other-resource",
 				},
@@ -630,18 +630,18 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(k8sClient.Create(ctx, squatter)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, squatter) })
 
-		preexisting := &openchoreov1alpha1.RenderedRelease{
+		preexisting := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      dpkubernetes.GenerateK8sName("r_test-resource", env.Name),
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Owner: openchoreov1alpha1.RenderedReleaseOwner{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Owner: openritiv1alpha1.RenderedReleaseOwner{
 					ProjectName:  "other-project",
 					ResourceName: "other-resource",
 				},
 				EnvironmentName: env.Name,
-				TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+				TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 			},
 		}
 		Expect(controllerutil.SetControllerReference(squatter, preexisting, k8sClient.Scheme())).To(Succeed())
@@ -660,7 +660,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(cond.Reason).To(Equal(string(ReasonReleaseOwnershipConflict)))
 
 		By("not modifying the pre-existing RenderedRelease")
-		after := &openchoreov1alpha1.RenderedRelease{}
+		after := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(preexisting), after)).To(Succeed())
 		Expect(after.Spec.Owner.ResourceName).To(Equal("other-resource"))
 	})
@@ -669,7 +669,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		// Templates may not reference applied.<id> during rendering; the
 		// pipeline aborts with a CEL evaluation error.
 		release := snapshotWithEntries("renderfail-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{
 					ID: "claim",
 					Template: &runtime.RawExtension{
@@ -695,14 +695,14 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
 
 		By("not creating a RenderedRelease when render fails")
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: dpkubernetes.GenerateK8sName("r_test-resource", env.Name), Namespace: "default"}, rr)
 		Expect(err).To(HaveOccurred(), "expected NotFound for the RenderedRelease")
 	})
 
 	It("is idempotent — second reconcile leaves the RenderedRelease untouched and reports Synced=ReleaseSynced", func() {
 		release := snapshotWithEntries("idemp-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("idemp-claim")},
 			},
 		)
@@ -714,7 +714,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		b := makeBinding("idemp-binding", release.Name, env.Name)
 		Expect(k8sClient.Create(ctx, b)).To(Succeed())
 		DeferCleanup(func() {
-			rrList := &openchoreov1alpha1.RenderedReleaseList{}
+			rrList := &openritiv1alpha1.RenderedReleaseList{}
 			_ = k8sClient.List(ctx, rrList, client.InNamespace("default"))
 			for i := range rrList.Items {
 				_ = k8sClient.Delete(ctx, &rrList.Items[i])
@@ -728,7 +728,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(firstCond).NotTo(BeNil())
 		Expect(firstCond.Reason).To(Equal(string(ReasonReleaseCreated)))
 
-		rrFirst := &openchoreov1alpha1.RenderedRelease{}
+		rrFirst := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: dpkubernetes.GenerateK8sName("r_test-resource", env.Name), Namespace: "default"}, rrFirst)).To(Succeed())
 		firstResourceVersion := rrFirst.ResourceVersion
 
@@ -740,7 +740,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		Expect(secondCond.Status).To(Equal(metav1.ConditionTrue))
 		Expect(secondCond.Reason).To(Equal(string(ReasonReleaseSynced)))
 
-		rrSecond := &openchoreov1alpha1.RenderedRelease{}
+		rrSecond := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rrFirst), rrSecond)).To(Succeed())
 		Expect(rrSecond.ResourceVersion).To(Equal(firstResourceVersion),
 			"RenderedRelease must not be updated by an idempotent reconcile")
@@ -751,7 +751,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		// the contract that the controller forwards what the pipeline yields
 		// rather than regenerating from kind/name.
 		release := snapshotWithEntries("ids-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("ids-claim")},
 				{ID: "tls-cert", Template: configMapTemplate("ids-tls-cert")},
 				{ID: "alerts", Template: configMapTemplate("ids-alerts")},
@@ -765,7 +765,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 		b := makeBinding("ids-binding", release.Name, env.Name)
 		Expect(k8sClient.Create(ctx, b)).To(Succeed())
 		DeferCleanup(func() {
-			rrList := &openchoreov1alpha1.RenderedReleaseList{}
+			rrList := &openritiv1alpha1.RenderedReleaseList{}
 			_ = k8sClient.List(ctx, rrList, client.InNamespace("default"))
 			for i := range rrList.Items {
 				_ = k8sClient.Delete(ctx, &rrList.Items[i])
@@ -775,7 +775,7 @@ var _ = Describe("ResourceReleaseBinding controller — render and emit", func()
 
 		_ = reconcileBinding(b)
 
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: dpkubernetes.GenerateK8sName("r_test-resource", env.Name), Namespace: "default"}, rr)).To(Succeed())
 
 		Expect(rr.Spec.Resources).To(HaveLen(3))
@@ -806,18 +806,18 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		}
 	}
 
-	snapshotWith := func(name string, entries []openchoreov1alpha1.ResourceTypeManifest, outputs []openchoreov1alpha1.ResourceTypeOutput) *openchoreov1alpha1.ResourceRelease {
-		return &openchoreov1alpha1.ResourceRelease{
+	snapshotWith := func(name string, entries []openritiv1alpha1.ResourceTypeManifest, outputs []openritiv1alpha1.ResourceTypeOutput) *openritiv1alpha1.ResourceRelease {
+		return &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
-					Spec: openchoreov1alpha1.ResourceTypeSpec{
+					Spec: openritiv1alpha1.ResourceTypeSpec{
 						Resources: entries,
 						Outputs:   outputs,
 					},
@@ -826,15 +826,15 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		}
 	}
 
-	makeBinding := func(name, releaseName, env string) *openchoreov1alpha1.ResourceReleaseBinding {
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+	makeBinding := func(name, releaseName, env string) *openritiv1alpha1.ResourceReleaseBinding {
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       name,
 				Namespace:  "default",
 				Finalizers: []string{ResourceReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
@@ -844,18 +844,18 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		}
 	}
 
-	makeEnvAndDP := func(prefix string) *openchoreov1alpha1.Environment {
-		dp := &openchoreov1alpha1.DataPlane{
+	makeEnvAndDP := func(prefix string) *openritiv1alpha1.Environment {
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-dp", Namespace: "default"},
 		}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dp.Name,
 				},
 			},
@@ -865,20 +865,20 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		return env
 	}
 
-	reconcileBinding := func(b *openchoreov1alpha1.ResourceReleaseBinding) *openchoreov1alpha1.ResourceReleaseBinding {
+	reconcileBinding := func(b *openritiv1alpha1.ResourceReleaseBinding) *openritiv1alpha1.ResourceReleaseBinding {
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{
 			NamespacedName: client.ObjectKeyFromObject(b),
 		})
 		Expect(err).NotTo(HaveOccurred())
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		return updated
 	}
 
 	// fetchRenderedRelease returns the RenderedRelease emitted for the
 	// supplied binding's resource/env pair.
-	fetchRenderedRelease := func(b *openchoreov1alpha1.ResourceReleaseBinding) *openchoreov1alpha1.RenderedRelease {
-		rr := &openchoreov1alpha1.RenderedRelease{}
+	fetchRenderedRelease := func(b *openritiv1alpha1.ResourceReleaseBinding) *openritiv1alpha1.RenderedRelease {
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{
 			Name:      makeRenderedReleaseName(b),
 			Namespace: b.Namespace,
@@ -888,13 +888,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	// setRenderedReleaseStatus simulates the renderedrelease controller's
 	// status writeback.
-	setRenderedReleaseStatus := func(rr *openchoreov1alpha1.RenderedRelease, resources []openchoreov1alpha1.RenderedManifestStatus) {
+	setRenderedReleaseStatus := func(rr *openritiv1alpha1.RenderedRelease, resources []openritiv1alpha1.RenderedManifestStatus) {
 		rr.Status.Resources = resources
 		Expect(k8sClient.Status().Update(ctx, rr)).To(Succeed())
 	}
 
-	cleanupReleases := func(b *openchoreov1alpha1.ResourceReleaseBinding) {
-		rrList := &openchoreov1alpha1.RenderedReleaseList{}
+	cleanupReleases := func(b *openritiv1alpha1.ResourceReleaseBinding) {
+		rrList := &openritiv1alpha1.RenderedReleaseList{}
 		_ = k8sClient.List(ctx, rrList, client.InNamespace(b.Namespace))
 		for i := range rrList.Items {
 			_ = k8sClient.Delete(ctx, &rrList.Items[i])
@@ -903,10 +903,10 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports Ready=True when every resource is healthy and outputs resolve", func() {
 		release := snapshotWith("ready-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("ready-claim")},
 			},
-			[]openchoreov1alpha1.ResourceTypeOutput{
+			[]openritiv1alpha1.ResourceTypeOutput{
 				{Name: "host", Value: "${applied.claim.status.host}"},
 			},
 		)
@@ -927,14 +927,14 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		rr := fetchRenderedRelease(b)
 
 		By("simulating the renderedrelease controller writing back observed status")
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Group:        "",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "ready-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"host":"10.0.0.5"}`)},
 			},
 		})
@@ -991,10 +991,10 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 		By("creating the release so validation can succeed on the next reconcile")
 		release := snapshotWith("recovery-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("recovery-claim")},
 			},
-			[]openchoreov1alpha1.ResourceTypeOutput{
+			[]openritiv1alpha1.ResourceTypeOutput{
 				{Name: "host", Value: "${applied.claim.status.host}"},
 			},
 		)
@@ -1005,13 +1005,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		// renderedrelease writeback because nothing has been observed yet.
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "recovery-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"host":"10.0.0.5"}`)},
 			},
 		})
@@ -1033,7 +1033,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("does not gate ResourcesReady on entries filtered out by IncludeWhen", func() {
 		release := snapshotWith("filter-readiness-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("filter-readiness-claim")},
 				{ID: "tls-cert", IncludeWhen: "${1==2}", Template: configMapTemplate("filter-readiness-tls")},
 			},
@@ -1056,13 +1056,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 		// Only the rendered entry has observed status; the filtered entry
 		// never produced a manifest and never will.
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "filter-readiness-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 			},
 		})
 
@@ -1077,10 +1077,10 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("forces ResourcesReady and OutputsResolved to Unknown when Synced flips to False after a successful render", func() {
 		release := snapshotWith("transition-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("transition-claim")},
 			},
-			[]openchoreov1alpha1.ResourceTypeOutput{
+			[]openritiv1alpha1.ResourceTypeOutput{
 				{Name: "host", Value: "${applied.claim.status.host}"},
 			},
 		)
@@ -1104,13 +1104,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		// First reconcile: Synced=True, ResourcesReady evaluated, OutputsResolved evaluated.
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "transition-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"host":"10.0.0.5"}`)},
 			},
 		})
@@ -1145,7 +1145,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("aggregates Ready from sub-conditions: ResourcesReady=False (Progressing) → Ready=False with the same reason and message", func() {
 		release := snapshotWith("aggregate-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("aggregate-claim")},
 			},
 			nil,
@@ -1179,7 +1179,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports OutputsResolved=True with no entries when the snapshot declares no outputs", func() {
 		release := snapshotWith("no-outputs-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("no-outputs-claim")},
 			},
 			nil,
@@ -1199,13 +1199,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
 
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "no-outputs-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 			},
 		})
 
@@ -1220,10 +1220,10 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("decouples ResourcesReady and OutputsResolved: a healthy claim with a misspelled output ref reports ResourcesReady=True, OutputsResolved=False", func() {
 		release := snapshotWith("decoupled-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("decoupled-claim")},
 			},
-			[]openchoreov1alpha1.ResourceTypeOutput{
+			[]openritiv1alpha1.ResourceTypeOutput{
 				// Misspelled — observed status only has "host".
 				{Name: "host", Value: "${applied.claim.status.hsot}"},
 			},
@@ -1243,13 +1243,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
 
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "decoupled-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"host":"db.example.com"}`)},
 			},
 		})
@@ -1268,7 +1268,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("ignores a stale ResourcesApplied=False (older ObservedGeneration) and evaluates per-entry health normally", func() {
 		release := snapshotWith("stale-apply-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("stale-apply-claim")},
 			},
 			nil,
@@ -1292,13 +1292,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		// rr.Generation=1) plus a healthy entry observed for the current
 		// generation. The stale apply condition must be ignored; readiness
 		// flows through the per-Kind health path.
-		rr.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{
+		rr.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "stale-apply-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 			},
 		}
 		rr.Status.Conditions = []metav1.Condition{
@@ -1323,7 +1323,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports ResourcesReady=False, Reason=ResourceApplyFailed when ResourcesApplied=False matches the current RR generation", func() {
 		release := snapshotWith("apply-failed-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("apply-failed-claim")},
 			},
 			nil,
@@ -1368,16 +1368,16 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("populates status.outputs with all three output kinds (value, secretKeyRef, configMapKeyRef)", func() {
 		release := snapshotWith("kinds-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("kinds-claim")},
 			},
-			[]openchoreov1alpha1.ResourceTypeOutput{
+			[]openritiv1alpha1.ResourceTypeOutput{
 				{Name: "host", Value: "${applied.claim.status.host}"},
-				{Name: "password", SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{
+				{Name: "password", SecretKeyRef: &openritiv1alpha1.SecretKeyRef{
 					Name: "${metadata.resourceName}-conn",
 					Key:  "password",
 				}},
-				{Name: "caCert", ConfigMapKeyRef: &openchoreov1alpha1.ConfigMapKeyRef{
+				{Name: "caCert", ConfigMapKeyRef: &openritiv1alpha1.ConfigMapKeyRef{
 					Name: "${metadata.resourceName}-tls",
 					Key:  "ca.crt",
 				}},
@@ -1398,13 +1398,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
 
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "kinds-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"host":"db.example.com"}`)},
 			},
 		})
@@ -1417,7 +1417,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 		Expect(updated.Status.Outputs).To(HaveLen(3))
 
-		byName := map[string]openchoreov1alpha1.ResolvedResourceOutput{}
+		byName := map[string]openritiv1alpha1.ResolvedResourceOutput{}
 		for _, out := range updated.Status.Outputs {
 			byName[out.Name] = out
 		}
@@ -1444,10 +1444,10 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports OutputsResolved=False, Reason=OutputResolutionFailed when an output's CEL references a missing applied path; partial outputs are preserved", func() {
 		release := snapshotWith("partial-outputs-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("partial-claim")},
 			},
-			[]openchoreov1alpha1.ResourceTypeOutput{
+			[]openritiv1alpha1.ResourceTypeOutput{
 				{Name: "host", Value: "${applied.claim.status.host}"},
 				{Name: "missing", Value: "${applied.claim.status.notThere}"},
 			},
@@ -1467,13 +1467,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
 
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "partial-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"host":"10.0.0.5"}`)},
 			},
 		})
@@ -1493,7 +1493,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports ResourcesReady=False, Reason=ResourcesDegraded when an entry's healthStatus is Degraded", func() {
 		release := snapshotWith("degraded-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("degraded-claim")},
 			},
 			nil,
@@ -1513,13 +1513,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		_ = reconcileBinding(b)
 		rr := fetchRenderedRelease(b)
 
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "degraded-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusDegraded,
+				HealthStatus: openritiv1alpha1.HealthStatusDegraded,
 			},
 		})
 
@@ -1533,7 +1533,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports ResourcesReady=False, Reason=ResourcesProgressing when the applied object has not yet been observed", func() {
 		release := snapshotWith("missing-applied-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: configMapTemplate("missing-applied-claim")},
 			},
 			nil,
@@ -1562,7 +1562,7 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 
 	It("reports ResourcesReady=False, Reason=ResourcesProgressing when an entry's readyWhen returns false", func() {
 		release := snapshotWith("readywhen-false-release",
-			[]openchoreov1alpha1.ResourceTypeManifest{
+			[]openritiv1alpha1.ResourceTypeManifest{
 				{
 					ID:        "claim",
 					Template:  configMapTemplate("readywhen-claim"),
@@ -1587,13 +1587,13 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 		rr := fetchRenderedRelease(b)
 
 		// Phase is "Pending"; the readyWhen requires "Done".
-		setRenderedReleaseStatus(rr, []openchoreov1alpha1.RenderedManifestStatus{
+		setRenderedReleaseStatus(rr, []openritiv1alpha1.RenderedManifestStatus{
 			{
 				ID:           "claim",
 				Version:      "v1",
 				Kind:         "ConfigMap",
 				Name:         "readywhen-claim",
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 				Status:       &runtime.RawExtension{Raw: []byte(`{"phase":"Pending"}`)},
 			},
 		})
@@ -1612,14 +1612,14 @@ var _ = Describe("ResourceReleaseBinding controller — outputs and readiness", 
 // share a DP namespace, so the name shape needs to keep Resource-emitted
 // objects from clashing with Component-emitted ones.
 var _ = Describe("ResourceReleaseBinding controller — metadata.name and labels", func() {
-	makeBinding := func(resourceName, env string) *openchoreov1alpha1.ResourceReleaseBinding {
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+	makeBinding := func(resourceName, env string) *openritiv1alpha1.ResourceReleaseBinding {
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      resourceName + "-" + env,
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "p",
 					ResourceName: resourceName,
 				},
@@ -1627,23 +1627,23 @@ var _ = Describe("ResourceReleaseBinding controller — metadata.name and labels
 			},
 		}
 	}
-	envObj := func(name string) *openchoreov1alpha1.Environment {
-		return &openchoreov1alpha1.Environment{
+	envObj := func(name string) *openritiv1alpha1.Environment {
+		return &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default", UID: "env-uid"},
 		}
 	}
-	dpObj := func() *openchoreov1alpha1.DataPlane {
-		return &openchoreov1alpha1.DataPlane{
+	dpObj := func() *openritiv1alpha1.DataPlane {
+		return &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "default-dp", UID: "dp-uid"},
 		}
 	}
-	resourceObj := func(name string) *openchoreov1alpha1.Resource {
-		return &openchoreov1alpha1.Resource{
+	resourceObj := func(name string) *openritiv1alpha1.Resource {
+		return &openritiv1alpha1.Resource{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default", UID: "res-uid"},
 		}
 	}
-	projectObj := func() *openchoreov1alpha1.Project {
-		return &openchoreov1alpha1.Project{
+	projectObj := func() *openritiv1alpha1.Project {
+		return &openritiv1alpha1.Project{
 			ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default", UID: "proj-uid"},
 		}
 	}

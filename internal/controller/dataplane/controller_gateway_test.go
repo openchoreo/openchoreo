@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -14,10 +14,10 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 func dpReconcilerWithGateway(gwClient *gw.Client) *Reconciler {
@@ -36,13 +36,13 @@ var _ = Describe("DataPlane Controller — gateway paths", func() {
 		nn := types.NamespacedName{Name: dpName, Namespace: "default"}
 
 		BeforeEach(func() {
-			dp := &openchoreov1alpha1.DataPlane{
+			dp := &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       dpName,
 					Namespace:  "default",
 					Finalizers: []string{DataPlaneCleanupFinalizer},
 				},
-				Spec: openchoreov1alpha1.DataPlaneSpec{
+				Spec: openritiv1alpha1.DataPlaneSpec{
 					PlaneID: "test-plane-" + dpName,
 				},
 			}
@@ -65,7 +65,7 @@ var _ = Describe("DataPlane Controller — gateway paths", func() {
 			// After gateway notification, status poll is intentionally skipped to avoid
 			// catching agents mid-reconnect (HA flapping). AgentConnection will be
 			// populated on the next periodic requeue.
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection).To(BeNil())
 		})
@@ -82,7 +82,7 @@ var _ = Describe("DataPlane Controller — gateway paths", func() {
 			Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
 			Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
 
-			fresh := &openchoreov1alpha1.DataPlane{}
+			fresh := &openritiv1alpha1.DataPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(cond).NotTo(BeNil()) // persisted: Status().Update always runs

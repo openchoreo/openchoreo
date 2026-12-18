@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -12,15 +12,15 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	coremocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/labels"
-	"github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	coremocks "github.com/openriti-platform/openriti/internal/authz/core/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/labels"
+	"github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // authedCtx returns a context with a valid SubjectContext set.
@@ -424,7 +424,7 @@ func TestTracesAuthz_GetSpanDetails_FetchError(t *testing.T) {
 	assert.Nil(t, resp)
 }
 
-// A span lacking openchoreo.dev/* attributes yields an empty (unknown) scope; the
+// A span lacking openriti.dev/* attributes yields an empty (unknown) scope; the
 // PDP is still consulted and its decision is honored.
 func TestTracesAuthz_GetSpanDetails_MissingScopeAttributes(t *testing.T) {
 	inner := mocks.NewMockTracesQuerier(t)

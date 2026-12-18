@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from pydantic import field_validator
@@ -43,13 +43,13 @@ class Settings(CommonSettings):
     # abort rate in the same benchmark.
     portal_assistant_recursion_limit: int = 0
 
-    # The openchoreo control-plane API hosts the MCP endpoint at /mcp.
+    # The openriti control-plane API hosts the MCP endpoint at /mcp.
     # The observer service hosts the observability MCP endpoint at /mcp.
     observer_api_url: str = "http://observer:8080"
     # The rca-agent service hosts an MCP endpoint at /mcp exposing
     # list_rca_reports / get_rca_report / analyze_runtime_state. Empty
     # disables registration of the third MCP server (chat falls back to
-    # the openchoreo + observability MCPs only).
+    # the openriti + observability MCPs only).
     rca_agent_api_url: str = ""
     # Backstage's mcp-actions endpoint serving the check-authoring tools
     # (list-checks, get-check, list-fact-schemas, get-entity-facts,
@@ -72,8 +72,8 @@ class Settings(CommonSettings):
         return value
 
     @property
-    def openchoreo_mcp_url(self) -> str:
-        return f"{self.openchoreo_api_url.rstrip('/')}/mcp"
+    def openriti_mcp_url(self) -> str:
+        return f"{self.openriti_api_url.rstrip('/')}/mcp"
 
     @property
     def observer_mcp_url(self) -> str:

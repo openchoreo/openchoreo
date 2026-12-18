@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # This sample demonstrates PE-defined embedded traits in ComponentTypes.
@@ -15,7 +15,7 @@
 
 ---
 # HorizontalPodAutoscaler Trait - demonstrates developer-configurable parameters with PE overrides
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: horizontal-pod-autoscaler
@@ -83,7 +83,7 @@ spec:
 
 ---
 # Persistent Volume Trait - reused from component-with-traits sample
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: persistent-volume
@@ -156,12 +156,12 @@ spec:
 ---
 # ComponentType extending the default service type structure with embedded HPA trait
 # The PE exposes autoscaling parameters through ComponentType schema, wired to the embedded HPA trait
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: service-with-autoscaling
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
+    openriti.dev/legacy-endpoints: "true"
 spec:
   workloadType: deployment
 
@@ -290,9 +290,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   resources:
                     requests:
                       cpu: ${environmentConfigs.resources.requests.cpu}
@@ -324,9 +324,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint)}
+          name: ${riti_generate_name(metadata.componentName, endpoint)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -356,9 +356,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.componentName, endpoint, "internal")}'
+          name: '${riti_generate_name(metadata.componentName, endpoint, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint, "openchoreo.dev/endpoint-visibility": "internal"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -426,7 +426,7 @@ spec:
               "secretKey": secret.name,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: secret-file-external
@@ -451,13 +451,13 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}
 
 ---
 # Component using the ComponentType with embedded traits
 # Developer configures autoscaling through ComponentType parameters
 # The HPA trait is automatically applied - developer doesn't configure it directly
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-with-embedded-traits
@@ -491,7 +491,7 @@ spec:
 
 ---
 # Workload provides the container image
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-with-embedded-traits-workload
@@ -508,7 +508,7 @@ spec:
       visibility: [external]
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"
@@ -516,7 +516,7 @@ spec:
 ---
 # ReleaseBinding for development environment
 # Platform admin can override disruption budget per environment
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-with-embedded-traits-development

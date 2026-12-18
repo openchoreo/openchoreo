@@ -1,10 +1,10 @@
 # HTTP Service Component Sample
 
-This sample demonstrates how to deploy an HTTP service component in OpenChoreo with path-based routing.
+This sample demonstrates how to deploy an HTTP service component in OpenRiti with path-based routing.
 
 ## Overview
 
-This sample includes the following OpenChoreo Custom Resources:
+This sample includes the following OpenRiti Custom Resources:
 
 ### ComponentType (`http-service`)
 
@@ -36,7 +36,7 @@ Defines the actual HTTP service component using the `http-service` type. It:
 Specifies the container image and configuration for the component:
 
 - Links to the `demo-app-http-service` component
-- Defines the container image (`cr.openchoreo.dev/openchoreo/samples/greeter-service:latest`)
+- Defines the container image (`cr.openriti.dev/openriti-platform/samples/greeter-service:latest`)
 - Can specify multiple containers if needed
 
 ### ReleaseBinding (`demo-app-development`)
@@ -55,14 +55,14 @@ Represents a deployment of the component in a specific environment. It:
 3. **Workload** specifies what container(s) to run (echo server for testing)
 4. **ReleaseBinding** specifies the actual deployment of the component in a specific environment
 
-The OpenChoreo controller manager uses these resources and generates the Kubernetes resources (Deployment, Service, HTTPRoute) based on the templates and parameters.
+The OpenRiti controller manager uses these resources and generates the Kubernetes resources (Deployment, Service, HTTPRoute) based on the templates and parameters.
 
 ## Deploy the sample
 
 Apply the sample:
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-http-service/http-service-component.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-http-service/http-service-component.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -76,7 +76,7 @@ kubectl get releasebinding demo-app-http-service-development -o yaml | grep -A 5
 The service is exposed at the path `/{component-name}-{endpoint-name}`. For this sample, the component name is `demo-app-http-service` and the endpoint name is `http`.
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/demo-app-http-service-http/greeter/greet
+curl http://development-default.openritiapis.localhost:19080/demo-app-http-service-http/greeter/greet
 ```
 
 Output:
@@ -85,7 +85,7 @@ Hello, Stranger!
 ```
 
 ```bash
-curl "http://development-default.openchoreoapis.localhost:19080/demo-app-http-service-http/greeter/greet?name=Alice"
+curl "http://development-default.openritiapis.localhost:19080/demo-app-http-service-http/greeter/greet?name=Alice"
 ```
 
 Output:
@@ -99,7 +99,7 @@ Hello, Alice!
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-http-service/http-service-component.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-http-service/http-service-component.yaml
 ```
 
 ## Troubleshooting
@@ -118,20 +118,20 @@ If the application is not accessible:
 
 3. **Verify HTTPRoute is configured:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=demo-app-http-service -o yaml
+   kubectl get httproute -A -l openriti.dev/component=demo-app-http-service -o yaml
    ```
 
 4. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=demo-app-http-service
+   kubectl get deployment -A -l openriti.dev/component=demo-app-http-service
    ```
 
 5. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=demo-app-http-service -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=demo-app-http-service --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=demo-app-http-service -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=demo-app-http-service --tail=50
    ```
 
 6. **Verify service endpoints:**
    ```bash
-   kubectl get service -A -l openchoreo.dev/component=demo-app-http-service
+   kubectl get service -A -l openriti.dev/component=demo-app-http-service
    ```

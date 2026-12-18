@@ -18,7 +18,7 @@ kubebuilder create api --version v1alpha1 --kind Component
 ```
 
 > [!NOTE]
-> The group name is not specified in the command because we use the empty group with domain `openchoreo.dev` configured in the PROJECT file.
+> The group name is not specified in the command because we use the empty group with domain `openriti.dev` configured in the PROJECT file.
 
 This generates:
 - **API types** under `api/<version>/`
@@ -107,7 +107,7 @@ testEnv = &envtest.Environment{
 In `main.go`, update the import path for the moved controller and ensure it’s registered with the manager. For example:
 ```go
 import (
-	component "github.com/openchoreo/openchoreo/internal/controller/component"
+	component "github.com/openriti-platform/openriti/internal/controller/component"
 )
 
 // Register the controller

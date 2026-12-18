@@ -1,7 +1,7 @@
 [project]
 name = "portal-assistant"
 version = "0.1.0"
-description = "OpenChoreo control-plane copilot — read-only chat over the openchoreo MCP"
+description = "OpenRiti control-plane copilot — read-only chat over the openriti MCP"
 requires-python = ">=3.14"
 dependencies = [
     "common",

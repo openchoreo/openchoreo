@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package deploymentpipeline
@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -67,7 +67,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	err = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -81,16 +81,16 @@ var _ = BeforeSuite(func() {
 		},
 		Cache: cache.Options{
 			ByObject: map[client.Object]cache.ByObject{
-				&openchoreov1alpha1.Project{}: {},
+				&openritiv1alpha1.Project{}: {},
 			},
 			DefaultNamespaces: map[string]cache.Config{},
 		},
 		Client: client.Options{
 			Cache: &client.CacheOptions{
 				DisableFor: []client.Object{
-					&openchoreov1alpha1.DataPlane{},
-					&openchoreov1alpha1.Environment{},
-					&openchoreov1alpha1.DeploymentPipeline{},
+					&openritiv1alpha1.DataPlane{},
+					&openritiv1alpha1.Environment{},
+					&openritiv1alpha1.DeploymentPipeline{},
 				},
 			},
 		},
@@ -98,9 +98,9 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register the field index used by the DeploymentPipeline finalizer to find referencing Projects
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Project{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Project{},
 		controller.IndexKeyProjectDeploymentPipelineRef, func(obj client.Object) []string {
-			project := obj.(*openchoreov1alpha1.Project)
+			project := obj.(*openritiv1alpha1.Project)
 			if project.Spec.DeploymentPipelineRef.Name == "" {
 				return nil
 			}

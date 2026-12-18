@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package apply
@@ -17,10 +17,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // resourceInfo holds extracted metadata from a YAML resource.
@@ -165,8 +165,8 @@ func stripKindAndAPIVersion(resource map[string]interface{}) ([]byte, error) {
 }
 
 // isControlPlaneNamespace reports whether the resource is a core v1 Namespace labeled as an
-// OpenChoreo control plane namespace, as produced by 'occ export'. These map onto the
-// OpenChoreo Namespace API even though they are not in the openchoreo.dev group.
+// OpenRiti control plane namespace, as produced by 'occ export'. These map onto the
+// OpenRiti Namespace API even though they are not in the openriti.dev group.
 func isControlPlaneNamespace(info resourceInfo, resource map[string]interface{}) bool {
 	if info.apiVersion != "v1" || info.kind != "Namespace" {
 		return false

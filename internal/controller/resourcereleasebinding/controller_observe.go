@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -13,18 +13,18 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/projectreleasebinding"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/projectreleasebinding"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // reconcileObserve reads the objects the binding claims, in the namespace its
 // project's ProjectReleaseBinding observes, through a RenderedRelease in
 // Observe mode. It needs no pinned ResourceRelease, evaluates nothing from the
 // ResourceType, and writes nothing to the data plane.
-func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) error {
+func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openritiv1alpha1.ResourceReleaseBinding) error {
 	namespace, notObserving, why, err := projectreleasebinding.ObservedNamespace(ctx, r.Client, binding.Namespace,
 		binding.Spec.Owner.ProjectName, binding.Spec.Environment)
 	if err != nil {
@@ -35,7 +35,7 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 		return r.stopObserving(ctx, binding)
 	}
 
-	var claims []openchoreov1alpha1.ObservedResourceClaim
+	var claims []openritiv1alpha1.ObservedResourceClaim
 	if binding.Spec.Observe != nil {
 		claims = binding.Spec.Observe.Resources
 	}
@@ -45,7 +45,7 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 		return r.stopObserving(ctx, binding)
 	}
 
-	resource := &openchoreov1alpha1.Resource{}
+	resource := &openritiv1alpha1.Resource{}
 	if err := r.Get(ctx, types.NamespacedName{Name: binding.Spec.Owner.ResourceName, Namespace: binding.Namespace},
 		resource); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -92,9 +92,9 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 // error when another owner holds the release.
 func (r *Reconciler) emitObservedRelease(
 	ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	observed []openchoreov1alpha1.ObservedResource,
-) (*openchoreov1alpha1.RenderedRelease, controllerutil.OperationResult, error) {
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	observed []openritiv1alpha1.ObservedResource,
+) (*openritiv1alpha1.RenderedRelease, controllerutil.OperationResult, error) {
 	name := makeRenderedReleaseName(binding)
 	rr, op, err := renderedrelease.EmitObserved(ctx, r.Client, r.Scheme, binding,
 		types.NamespacedName{Name: name, Namespace: binding.Namespace},
@@ -104,13 +104,13 @@ func (r *Reconciler) emitObservedRelease(
 			labels.LabelKeyResourceName:    binding.Spec.Owner.ResourceName,
 			labels.LabelKeyEnvironmentName: binding.Spec.Environment,
 		},
-		openchoreov1alpha1.RenderedReleaseSpec{
-			Owner: openchoreov1alpha1.RenderedReleaseOwner{
+		openritiv1alpha1.RenderedReleaseSpec{
+			Owner: openritiv1alpha1.RenderedReleaseOwner{
 				ProjectName:  binding.Spec.Owner.ProjectName,
 				ResourceName: binding.Spec.Owner.ResourceName,
 			},
 			EnvironmentName:   binding.Spec.Environment,
-			TargetPlane:       openchoreov1alpha1.TargetPlaneDataPlane,
+			TargetPlane:       openritiv1alpha1.TargetPlaneDataPlane,
 			ObservedResources: observed,
 		})
 	if err != nil {
@@ -129,7 +129,7 @@ func (r *Reconciler) emitObservedRelease(
 // stopObserving deletes the binding's RenderedRelease if it is in Observe
 // mode. A release in Manage mode is left as it is: deleting it would remove
 // what it applied.
-func (r *Reconciler) stopObserving(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) error {
+func (r *Reconciler) stopObserving(ctx context.Context, binding *openritiv1alpha1.ResourceReleaseBinding) error {
 	rr, err := r.observingRelease(ctx, binding)
 	if err != nil || rr == nil {
 		return err
@@ -142,7 +142,7 @@ func (r *Reconciler) stopObserving(ctx context.Context, binding *openchoreov1alp
 // the project's ProjectReleaseBinding no longer observes the namespace the
 // release reads: it observes none, or another one. While it does, the release
 // is left in place.
-func (r *Reconciler) stopObservingUnlessAllowed(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) error {
+func (r *Reconciler) stopObservingUnlessAllowed(ctx context.Context, binding *openritiv1alpha1.ResourceReleaseBinding) error {
 	rr, err := r.observingRelease(ctx, binding)
 	if err != nil || rr == nil {
 		return err
@@ -162,7 +162,7 @@ func (r *Reconciler) stopObservingUnlessAllowed(ctx context.Context, binding *op
 // observingRelease returns the binding's RenderedRelease if the binding
 // controls it and it is in Observe mode, and nil otherwise.
 func (r *Reconciler) observingRelease(ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding) (*openchoreov1alpha1.RenderedRelease, error) {
+	binding *openritiv1alpha1.ResourceReleaseBinding) (*openritiv1alpha1.RenderedRelease, error) {
 	return renderedrelease.GetObserving(ctx, r.Client, binding,
 		types.NamespacedName{Name: makeRenderedReleaseName(binding), Namespace: binding.Namespace})
 }
@@ -171,17 +171,17 @@ func (r *Reconciler) observingRelease(ctx context.Context,
 // claimed objects. Healthy and Suspended pass. Otherwise a Degraded object wins
 // over an unreadable one, and that over one still progressing, so the result
 // doesn't depend on the order of the claims.
-func evaluateObservedResourcesReady(binding *openchoreov1alpha1.ResourceReleaseBinding, rr *openchoreov1alpha1.RenderedRelease) {
-	var degraded, unknown, progressing *openchoreov1alpha1.RenderedManifestStatus
+func evaluateObservedResourcesReady(binding *openritiv1alpha1.ResourceReleaseBinding, rr *openritiv1alpha1.RenderedRelease) {
+	var degraded, unknown, progressing *openritiv1alpha1.RenderedManifestStatus
 	for i := range rr.Status.ObservedResources {
 		st := &rr.Status.ObservedResources[i]
 		switch st.HealthStatus {
-		case openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusSuspended:
-		case openchoreov1alpha1.HealthStatusDegraded:
+		case openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusSuspended:
+		case openritiv1alpha1.HealthStatusDegraded:
 			if degraded == nil {
 				degraded = st
 			}
-		case openchoreov1alpha1.HealthStatusUnknown:
+		case openritiv1alpha1.HealthStatusUnknown:
 			if unknown == nil {
 				unknown = st
 			}
@@ -214,7 +214,7 @@ func evaluateObservedResourcesReady(binding *openchoreov1alpha1.ResourceReleaseB
 
 // markNotObserving reports why the binding observes nothing on Synced, and
 // marks ResourcesReady Unknown until it observes again.
-func markNotObserving(binding *openchoreov1alpha1.ResourceReleaseBinding, reason controller.ConditionReason, msg string) {
+func markNotObserving(binding *openritiv1alpha1.ResourceReleaseBinding, reason controller.ConditionReason, msg string) {
 	controller.MarkFalseCondition(binding, ConditionSynced, reason, msg)
 	controller.MarkUnknownCondition(binding, ConditionResourcesReady, ReasonSyncedNotReady,
 		"ResourcesReady cannot be evaluated until Synced=True")
@@ -224,7 +224,7 @@ func markNotObserving(binding *openchoreov1alpha1.ResourceReleaseBinding, reason
 // compute: the outputs and their condition. It runs only once the release is
 // in Observe mode, so consumers keep the outputs while a Manage-mode release
 // still runs.
-func clearManagedStatus(binding *openchoreov1alpha1.ResourceReleaseBinding) {
+func clearManagedStatus(binding *openritiv1alpha1.ResourceReleaseBinding) {
 	binding.Status.Outputs = nil
 	meta.RemoveStatusCondition(&binding.Status.Conditions, string(ConditionOutputsResolved))
 }

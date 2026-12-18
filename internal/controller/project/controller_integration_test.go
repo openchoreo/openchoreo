@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -19,12 +19,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	dp "github.com/openchoreo/openchoreo/internal/controller/dataplane"
-	deppip "github.com/openchoreo/openchoreo/internal/controller/deploymentpipeline"
-	env "github.com/openchoreo/openchoreo/internal/controller/environment"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	dp "github.com/openriti-platform/openriti/internal/controller/dataplane"
+	deppip "github.com/openriti-platform/openriti/internal/controller/deploymentpipeline"
+	env "github.com/openriti-platform/openriti/internal/controller/environment"
+	"github.com/openriti-platform/openriti/internal/controller/testutils"
 )
 
 // ── test helpers ─────────────────────────────────────────────────────────────
@@ -43,7 +43,7 @@ func itReconciler() *Reconciler {
 }
 
 func forceDeleteProject(nn types.NamespacedName) {
-	project := &openchoreov1alpha1.Project{}
+	project := &openritiv1alpha1.Project{}
 	if err := k8sClient.Get(ctx, nn, project); err != nil {
 		return
 	}
@@ -67,7 +67,7 @@ func setupDependencies(namespaceName, dpName, envName, deppipName string) {
 	}
 
 	// Create and reconcile dataplane
-	dataplane := &openchoreov1alpha1.DataPlane{
+	dataplane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      dpName,
 			Namespace: namespaceName,
@@ -82,7 +82,7 @@ func setupDependencies(namespaceName, dpName, envName, deppipName string) {
 		dpReconciler, types.NamespacedName{Name: dpName, Namespace: namespaceName})
 
 	// Create and reconcile environment
-	environment := &openchoreov1alpha1.Environment{
+	environment := &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      envName,
 			Namespace: namespaceName,
@@ -92,9 +92,9 @@ func setupDependencies(namespaceName, dpName, envName, deppipName string) {
 				controller.AnnotationKeyDescription: "Test Environment Description",
 			},
 		},
-		Spec: openchoreov1alpha1.EnvironmentSpec{
-			DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-				Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+		Spec: openritiv1alpha1.EnvironmentSpec{
+			DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+				Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 				Name: dpName,
 			},
 			IsProduction: false,
@@ -109,7 +109,7 @@ func setupDependencies(namespaceName, dpName, envName, deppipName string) {
 		envReconciler, types.NamespacedName{Name: envName, Namespace: namespaceName})
 
 	// Create and reconcile deployment pipeline
-	depPip := &openchoreov1alpha1.DeploymentPipeline{
+	depPip := &openritiv1alpha1.DeploymentPipeline{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      deppipName,
 			Namespace: namespaceName,
@@ -119,11 +119,11 @@ func setupDependencies(namespaceName, dpName, envName, deppipName string) {
 				controller.AnnotationKeyDescription: "Test Deployment Pipeline Description",
 			},
 		},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{
 				{
-					SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: envName},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{},
+					SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: envName},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{},
 				},
 			},
 		},
@@ -140,13 +140,13 @@ func setupDependencies(namespaceName, dpName, envName, deppipName string) {
 // createProjectType creates a minimal valid ProjectType in the given namespace
 // so that resolveType succeeds and the project controller cuts a ProjectRelease.
 func createProjectType(namespaceName, ptName string) {
-	pt := &openchoreov1alpha1.ProjectType{
+	pt := &openritiv1alpha1.ProjectType{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      ptName,
 			Namespace: namespaceName,
 		},
-		Spec: openchoreov1alpha1.ProjectTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTemplate{
+		Spec: openritiv1alpha1.ProjectTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTemplate{
 				{
 					ID: "namespace",
 					Template: &runtime.RawExtension{
@@ -156,7 +156,7 @@ func createProjectType(namespaceName, ptName string) {
 			},
 		},
 	}
-	err := k8sClient.Get(ctx, types.NamespacedName{Name: ptName, Namespace: namespaceName}, &openchoreov1alpha1.ProjectType{})
+	err := k8sClient.Get(ctx, types.NamespacedName{Name: ptName, Namespace: namespaceName}, &openritiv1alpha1.ProjectType{})
 	if err != nil && errors.IsNotFound(err) {
 		Expect(k8sClient.Create(ctx, pt)).To(Succeed())
 	}
@@ -201,17 +201,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should add finalizer on first reconcile", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -224,7 +224,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(result).To(Equal(reconcile.Result{}))
 
 			// Verify finalizer was added
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(updated, ProjectCleanupFinalizer)).To(BeTrue())
 		})
@@ -250,17 +250,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should set Created condition after finalizer is added", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -278,7 +278,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Verify Created condition
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 
 			cond := meta.FindStatusCondition(updated.Status.Conditions, string(ConditionCreated))
@@ -289,17 +289,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should set ObservedGeneration on condition", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -316,7 +316,7 @@ var _ = Describe("Project Controller", func() {
 			_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			// The ObservedGeneration is tracked on the condition itself
 			cond := meta.FindStatusCondition(updated.Status.Conditions, string(ConditionCreated))
@@ -345,17 +345,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should be idempotent on multiple reconciles", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -378,7 +378,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(result).To(Equal(reconcile.Result{}))
 
 			// Verify conditions are still correct
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(updated, ProjectCleanupFinalizer)).To(BeTrue())
 			cond := meta.FindStatusCondition(updated.Status.Conditions, string(ConditionCreated))
@@ -403,17 +403,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should finalize and delete project with no child resources", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -431,13 +431,13 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Delete the project
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
 
 			// Verify deletion timestamp is set
 			Eventually(func() bool {
-				p := &openchoreov1alpha1.Project{}
+				p := &openritiv1alpha1.Project{}
 				if err := k8sClient.Get(ctx, nn, p); err != nil {
 					return false
 				}
@@ -449,7 +449,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Verify Finalizing condition is set
-			finalizingProject := &openchoreov1alpha1.Project{}
+			finalizingProject := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, finalizingProject)).To(Succeed())
 			cond := meta.FindStatusCondition(finalizingProject.Status.Conditions, string(ConditionFinalizing))
 			Expect(cond).NotTo(BeNil())
@@ -461,7 +461,7 @@ var _ = Describe("Project Controller", func() {
 
 			// Verify project is deleted
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{})
 				return errors.IsNotFound(err)
 			}, itTimeout, itInterval).Should(BeTrue())
 		})
@@ -485,16 +485,16 @@ var _ = Describe("Project Controller", func() {
 				Expect(k8sClient.Create(ctx, ns)).To(Succeed())
 			}
 
-			depPip := &openchoreov1alpha1.DeploymentPipeline{
+			depPip := &openritiv1alpha1.DeploymentPipeline{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      pipName,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-					PromotionPaths: []openchoreov1alpha1.PromotionPath{},
+				Spec: openritiv1alpha1.DeploymentPipelineSpec{
+					PromotionPaths: []openritiv1alpha1.PromotionPath{},
 				},
 			}
-			err = k8sClient.Get(ctx, types.NamespacedName{Name: pipName, Namespace: nsName}, &openchoreov1alpha1.DeploymentPipeline{})
+			err = k8sClient.Get(ctx, types.NamespacedName{Name: pipName, Namespace: nsName}, &openritiv1alpha1.DeploymentPipeline{})
 			if err != nil && errors.IsNotFound(err) {
 				Expect(k8sClient.Create(ctx, depPip)).To(Succeed())
 			}
@@ -505,17 +505,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should finalize and delete project when pipeline has no environments", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -533,12 +533,12 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Delete the project
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
 
 			Eventually(func() bool {
-				p := &openchoreov1alpha1.Project{}
+				p := &openritiv1alpha1.Project{}
 				if err := k8sClient.Get(ctx, nn, p); err != nil {
 					return false
 				}
@@ -555,7 +555,7 @@ var _ = Describe("Project Controller", func() {
 
 			// Verify project is deleted
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{})
 				return errors.IsNotFound(err)
 			}, itTimeout, itInterval).Should(BeTrue())
 		})
@@ -580,16 +580,16 @@ var _ = Describe("Project Controller", func() {
 			nn := types.NamespacedName{Name: projName, Namespace: nsName}
 
 			// Create project without finalizer and immediately delete it
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: "some-pipeline",
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -625,17 +625,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should persist status updates via status subresource", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 					Labels:    map[string]string{},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -653,7 +653,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Re-fetch and verify status is persisted
-			fetched := &openchoreov1alpha1.Project{}
+			fetched := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(fetched.Status.Conditions).NotTo(BeEmpty())
 
@@ -680,7 +680,7 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should handle full project lifecycle", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
@@ -690,11 +690,11 @@ var _ = Describe("Project Controller", func() {
 						controller.AnnotationKeyDescription: "A project for lifecycle testing",
 					},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -708,7 +708,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(Equal(reconcile.Result{}))
 
-			fetched := &openchoreov1alpha1.Project{}
+			fetched := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fetched, ProjectCleanupFinalizer)).To(BeTrue())
 
@@ -724,17 +724,17 @@ var _ = Describe("Project Controller", func() {
 			Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 
 			By("Creating an owned Resource")
-			resource := &openchoreov1alpha1.Resource{
+			resource := &openritiv1alpha1.Resource{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "it-lifecycle-res",
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ResourceSpec{
-					Owner: openchoreov1alpha1.ResourceOwner{
+				Spec: openritiv1alpha1.ResourceSpec{
+					Owner: openritiv1alpha1.ResourceOwner{
 						ProjectName: projName,
 					},
-					Type: openchoreov1alpha1.ResourceTypeRef{
-						Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+					Type: openritiv1alpha1.ResourceTypeRef{
+						Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 						Name: "some-type",
 					},
 				},
@@ -745,7 +745,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(k8sClient.Delete(ctx, fetched)).To(Succeed())
 
 			Eventually(func() bool {
-				p := &openchoreov1alpha1.Project{}
+				p := &openritiv1alpha1.Project{}
 				if err := k8sClient.Get(ctx, nn, p); err != nil {
 					return false
 				}
@@ -759,7 +759,7 @@ var _ = Describe("Project Controller", func() {
 			By("Verifying project is fully deleted")
 			Eventually(func() bool {
 				_, _ = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-				return errors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{}))
+				return errors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{}))
 			}, itTimeout, itInterval).Should(BeTrue())
 		})
 	})
@@ -784,17 +784,17 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should set Created condition on first reconcile if finalizer is pre-set", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       projName,
 					Namespace:  nsName,
 					Finalizers: []string{ProjectCleanupFinalizer},
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -808,7 +808,7 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(Equal(reconcile.Result{}))
 
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			cond := meta.FindStatusCondition(updated.Status.Conditions, string(ConditionCreated))
 			Expect(cond).NotTo(BeNil())
@@ -828,31 +828,31 @@ var _ = Describe("Project Controller", func() {
 
 		nn := types.NamespacedName{Name: projName, Namespace: nsName}
 
-		newProject := func() *openchoreov1alpha1.Project {
-			return &openchoreov1alpha1.Project{
+		newProject := func() *openritiv1alpha1.Project {
+			return &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: ptName,
 					},
 				},
 			}
 		}
 
-		newBinding := func(name, envName, releaseName string) *openchoreov1alpha1.ProjectReleaseBinding {
-			return &openchoreov1alpha1.ProjectReleaseBinding{
+		newBinding := func(name, envName, releaseName string) *openritiv1alpha1.ProjectReleaseBinding {
+			return &openritiv1alpha1.ProjectReleaseBinding{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      name,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-					Owner: openchoreov1alpha1.ProjectReleaseBindingOwner{
+				Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+					Owner: openritiv1alpha1.ProjectReleaseBindingOwner{
 						ProjectName: projName,
 					},
 					Environment:    envName,
@@ -866,7 +866,7 @@ var _ = Describe("Project Controller", func() {
 		waitForCacheVisibility := func(name string) {
 			Eventually(func() error {
 				return k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: nsName},
-					&openchoreov1alpha1.ProjectReleaseBinding{})
+					&openritiv1alpha1.ProjectReleaseBinding{})
 			}, itTimeout, itInterval).Should(Succeed())
 		}
 
@@ -877,7 +877,7 @@ var _ = Describe("Project Controller", func() {
 
 		AfterEach(func() {
 			forceDeleteProject(nn)
-			Expect(k8sClient.DeleteAllOf(ctx, &openchoreov1alpha1.ProjectReleaseBinding{},
+			Expect(k8sClient.DeleteAllOf(ctx, &openritiv1alpha1.ProjectReleaseBinding{},
 				client.InNamespace(nsName))).To(Succeed())
 		})
 
@@ -902,18 +902,18 @@ var _ = Describe("Project Controller", func() {
 				_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 				g.Expect(err).NotTo(HaveOccurred())
 
-				project := &openchoreov1alpha1.Project{}
+				project := &openritiv1alpha1.Project{}
 				g.Expect(k8sClient.Get(ctx, nn, project)).To(Succeed())
 				g.Expect(project.Status.LatestRelease).NotTo(BeNil())
 				latestRelease = project.Status.LatestRelease.Name
 
-				seeded := &openchoreov1alpha1.ProjectReleaseBinding{}
+				seeded := &openritiv1alpha1.ProjectReleaseBinding{}
 				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "custom-binding-dev", Namespace: nsName}, seeded)).To(Succeed())
 				g.Expect(seeded.Spec.ProjectRelease).To(Equal(latestRelease))
 			}, itTimeout, itInterval).Should(Succeed())
 
 			// The explicit pin is never touched.
-			untouched := &openchoreov1alpha1.ProjectReleaseBinding{}
+			untouched := &openritiv1alpha1.ProjectReleaseBinding{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "custom-binding-manual", Namespace: nsName}, untouched)).To(Succeed())
 			Expect(untouched.Spec.ProjectRelease).To(Equal("user-pinned-release"))
 		})
@@ -927,7 +927,7 @@ var _ = Describe("Project Controller", func() {
 			Eventually(func(g Gomega) {
 				_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 				g.Expect(err).NotTo(HaveOccurred())
-				project := &openchoreov1alpha1.Project{}
+				project := &openritiv1alpha1.Project{}
 				g.Expect(k8sClient.Get(ctx, nn, project)).To(Succeed())
 				g.Expect(project.Status.LatestRelease).NotTo(BeNil())
 			}, itTimeout, itInterval).Should(Succeed())
@@ -942,10 +942,10 @@ var _ = Describe("Project Controller", func() {
 				_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 				g.Expect(err).NotTo(HaveOccurred())
 
-				project := &openchoreov1alpha1.Project{}
+				project := &openritiv1alpha1.Project{}
 				g.Expect(k8sClient.Get(ctx, nn, project)).To(Succeed())
 
-				seeded := &openchoreov1alpha1.ProjectReleaseBinding{}
+				seeded := &openritiv1alpha1.ProjectReleaseBinding{}
 				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "custom-binding-late", Namespace: nsName}, seeded)).To(Succeed())
 				g.Expect(seeded.Spec.ProjectRelease).To(Equal(project.Status.LatestRelease.Name))
 			}, itTimeout, itInterval).Should(Succeed())
@@ -953,7 +953,7 @@ var _ = Describe("Project Controller", func() {
 			// The controller no longer authors bindings: the (project, env)
 			// tuple for the pipeline environment stays vacant.
 			err := k8sClient.Get(ctx, types.NamespacedName{Name: projName + "-" + envName, Namespace: nsName},
-				&openchoreov1alpha1.ProjectReleaseBinding{})
+				&openritiv1alpha1.ProjectReleaseBinding{})
 			Expect(errors.IsNotFound(err)).To(BeTrue())
 		})
 	})
@@ -974,16 +974,16 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should delete the project's bindings regardless of owner references", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -998,18 +998,18 @@ var _ = Describe("Project Controller", func() {
 
 			// Externally authored bindings: no OwnerReference, matched only
 			// by spec.owner.projectName.
-			for _, b := range []*openchoreov1alpha1.ProjectReleaseBinding{
+			for _, b := range []*openritiv1alpha1.ProjectReleaseBinding{
 				{
 					ObjectMeta: metav1.ObjectMeta{Name: "it-cascade-b1", Namespace: nsName},
-					Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-						Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projName},
+					Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+						Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projName},
 						Environment: envName,
 					},
 				},
 				{
 					ObjectMeta: metav1.ObjectMeta{Name: "it-cascade-b2", Namespace: nsName},
-					Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-						Owner:          openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projName},
+					Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+						Owner:          openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projName},
 						Environment:    "env-other",
 						ProjectRelease: "some-release",
 					},
@@ -1018,25 +1018,25 @@ var _ = Describe("Project Controller", func() {
 				Expect(k8sClient.Create(ctx, b)).To(Succeed())
 				Eventually(func() error {
 					return k8sClient.Get(ctx, types.NamespacedName{Name: b.Name, Namespace: nsName},
-						&openchoreov1alpha1.ProjectReleaseBinding{})
+						&openritiv1alpha1.ProjectReleaseBinding{})
 				}, itTimeout, itInterval).Should(Succeed())
 			}
 
 			// Delete the project and drive finalization to completion.
-			fetched := &openchoreov1alpha1.Project{}
+			fetched := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, fetched)).To(Succeed())
 
 			Eventually(func() bool {
 				_, _ = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-				return errors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{}))
+				return errors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{}))
 			}, itTimeout, itInterval).Should(BeTrue())
 
 			// Both bindings are gone.
 			for _, name := range []string{"it-cascade-b1", "it-cascade-b2"} {
 				Eventually(func() bool {
 					err := k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: nsName},
-						&openchoreov1alpha1.ProjectReleaseBinding{})
+						&openritiv1alpha1.ProjectReleaseBinding{})
 					return errors.IsNotFound(err)
 				}, itTimeout, itInterval).Should(BeTrue())
 			}
@@ -1061,16 +1061,16 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should delete the project's releases and isolate releases belonging to other projects", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: ptName,
 					},
 				},
@@ -1085,27 +1085,27 @@ var _ = Describe("Project Controller", func() {
 				_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 				g.Expect(err).NotTo(HaveOccurred())
 
-				fetchedProj := &openchoreov1alpha1.Project{}
+				fetchedProj := &openritiv1alpha1.Project{}
 				g.Expect(k8sClient.Get(ctx, nn, fetchedProj)).To(Succeed())
 				g.Expect(fetchedProj.Status.LatestRelease).NotTo(BeNil())
 				cutReleaseName = fetchedProj.Status.LatestRelease.Name
 			}, itTimeout, itInterval).Should(Succeed())
 
 			// Create a ProjectRelease belonging to another project in the same namespace.
-			otherRelease := &openchoreov1alpha1.ProjectRelease{
+			otherRelease := &openritiv1alpha1.ProjectRelease{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "it-other-project-release",
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectReleaseSpec{
-					Owner: openchoreov1alpha1.ProjectReleaseOwner{
+				Spec: openritiv1alpha1.ProjectReleaseSpec{
+					Owner: openritiv1alpha1.ProjectReleaseOwner{
 						ProjectName: "other-project",
 					},
-					ProjectType: openchoreov1alpha1.ProjectReleaseProjectType{
-						Kind: openchoreov1alpha1.ProjectTypeRefKindProjectType,
+					ProjectType: openritiv1alpha1.ProjectReleaseProjectType{
+						Kind: openritiv1alpha1.ProjectTypeRefKindProjectType,
 						Name: ptName,
-						Spec: openchoreov1alpha1.ProjectTypeSpec{
-							Resources: []openchoreov1alpha1.ResourceTemplate{
+						Spec: openritiv1alpha1.ProjectTypeSpec{
+							Resources: []openritiv1alpha1.ResourceTemplate{
 								{
 									ID: "ns",
 									Template: &runtime.RawExtension{
@@ -1124,18 +1124,18 @@ var _ = Describe("Project Controller", func() {
 
 			Eventually(func() bool {
 				_, _ = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-				return errors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{}))
+				return errors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{}))
 			}, itTimeout, itInterval).Should(BeTrue())
 
 			// The cut ProjectRelease is deleted.
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx, types.NamespacedName{Name: cutReleaseName, Namespace: nsName},
-					&openchoreov1alpha1.ProjectRelease{})
+					&openritiv1alpha1.ProjectRelease{})
 				return errors.IsNotFound(err)
 			}, itTimeout, itInterval).Should(BeTrue())
 
 			// The other project's release remains untouched.
-			gotOther := &openchoreov1alpha1.ProjectRelease{}
+			gotOther := &openritiv1alpha1.ProjectRelease{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: otherRelease.Name, Namespace: nsName}, gotOther)).To(Succeed())
 		})
 	})
@@ -1156,16 +1156,16 @@ var _ = Describe("Project Controller", func() {
 		})
 
 		It("should delete owned Resources when Project is deleted", func() {
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projName,
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 						Name: pipName,
 					},
-					Type: openchoreov1alpha1.ProjectTypeRef{
+					Type: openritiv1alpha1.ProjectTypeRef{
 						Name: "default",
 					},
 				},
@@ -1183,17 +1183,17 @@ var _ = Describe("Project Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Create owned Resource
-			resource := &openchoreov1alpha1.Resource{
+			resource := &openritiv1alpha1.Resource{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "it-finalize-res-resource",
 					Namespace: nsName,
 				},
-				Spec: openchoreov1alpha1.ResourceSpec{
-					Owner: openchoreov1alpha1.ResourceOwner{
+				Spec: openritiv1alpha1.ResourceSpec{
+					Owner: openritiv1alpha1.ResourceOwner{
 						ProjectName: projName,
 					},
-					Type: openchoreov1alpha1.ResourceTypeRef{
-						Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+					Type: openritiv1alpha1.ResourceTypeRef{
+						Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 						Name: "some-type",
 					},
 				},
@@ -1202,25 +1202,25 @@ var _ = Describe("Project Controller", func() {
 
 			// Wait for resource to be visible in cache/client
 			Eventually(func() error {
-				return k8sClient.Get(ctx, types.NamespacedName{Name: "it-finalize-res-resource", Namespace: nsName}, &openchoreov1alpha1.Resource{})
+				return k8sClient.Get(ctx, types.NamespacedName{Name: "it-finalize-res-resource", Namespace: nsName}, &openritiv1alpha1.Resource{})
 			}, itTimeout, itInterval).Should(Succeed())
 
 			// Delete the Project
-			updated := &openchoreov1alpha1.Project{}
+			updated := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
 
 			// Verify the owned Resource is deleted
 			Eventually(func() bool {
 				_, _ = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-				err := k8sClient.Get(ctx, types.NamespacedName{Name: "it-finalize-res-resource", Namespace: nsName}, &openchoreov1alpha1.Resource{})
+				err := k8sClient.Get(ctx, types.NamespacedName{Name: "it-finalize-res-resource", Namespace: nsName}, &openritiv1alpha1.Resource{})
 				return errors.IsNotFound(err)
 			}, itTimeout, itInterval).Should(BeTrue())
 
 			// Verify the project is deleted
 			Eventually(func() bool {
 				_, _ = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{})
 				return errors.IsNotFound(err)
 			}, itTimeout, itInterval).Should(BeTrue())
 		})

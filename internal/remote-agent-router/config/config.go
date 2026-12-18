@@ -1,8 +1,8 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package config loads the remote-connect SNI router configuration through the shared
-// OpenChoreo config framework, so the router honors the same override chain as every
+// OpenRiti config framework, so the router honors the same override chain as every
 // other component: struct defaults, then a YAML file, then environment variables, then
 // explicitly-set CLI flags.
 package config
@@ -13,14 +13,14 @@ import (
 
 	"github.com/spf13/pflag"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/logging"
-	remoteagentrouter "github.com/openchoreo/openchoreo/internal/remote-agent-router"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/logging"
+	remoteagentrouter "github.com/openriti-platform/openriti/internal/remote-agent-router"
 )
 
 // EnvPrefix is the environment-variable prefix. Nesting uses a double underscore:
-// OC_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr.
-const EnvPrefix = "OC_REMOTE_AGENT_ROUTER"
+// OPENRITI_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr.
+const EnvPrefix = "OPENRITI_REMOTE_AGENT_ROUTER"
 
 // Config is the top-level configuration for remote-agent-router.
 type Config struct {
@@ -92,7 +92,7 @@ var flagMappings = map[string]string{
 // NewLoader creates a configuration loader with all sources loaded.
 // Loading priority (highest to lowest):
 //  1. CLI flags (only if explicitly set)
-//  2. Environment variables (OC_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr)
+//  2. Environment variables (OPENRITI_REMOTE_AGENT_ROUTER__ROUTER__LISTEN_ADDR -> router.listen_addr)
 //  3. Config file (YAML)
 //  4. Struct defaults
 //

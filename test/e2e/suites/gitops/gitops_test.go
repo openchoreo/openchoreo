@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var _ = Describe("GitOps with Flux", Ordered, Label("tier3"), func() {
@@ -101,7 +101,7 @@ var _ = Describe("GitOps with Flux", Ordered, Label("tier3"), func() {
 			By("pod is Running with the initial image")
 			Eventually(func(g Gomega) {
 				framework.AssertPodsRunning(g, dpCtx(), dpNs,
-					"openchoreo.dev/component="+componentSingle)
+					"openriti.dev/component="+componentSingle)
 			}, 3*time.Minute, 5*time.Second).Should(Succeed())
 		})
 
@@ -120,7 +120,7 @@ var _ = Describe("GitOps with Flux", Ordered, Label("tier3"), func() {
 				out, err := framework.Kubectl(dpCtx(),
 					"get", "deployment",
 					"-n", dpNs,
-					"-l", "openchoreo.dev/component="+componentSingle,
+					"-l", "openriti.dev/component="+componentSingle,
 					"-o", "jsonpath={.items[0].spec.template.spec.containers[0].image}",
 				)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -131,7 +131,7 @@ var _ = Describe("GitOps with Flux", Ordered, Label("tier3"), func() {
 			By("pod is Running on the new image")
 			Eventually(func(g Gomega) {
 				framework.AssertPodsRunning(g, dpCtx(), dpNs,
-					"openchoreo.dev/component="+componentSingle)
+					"openriti.dev/component="+componentSingle)
 			}, 3*time.Minute, 5*time.Second).Should(Succeed())
 		})
 	})
@@ -166,7 +166,7 @@ var _ = Describe("GitOps with Flux", Ordered, Label("tier3"), func() {
 			for _, c := range components {
 				Eventually(func(g Gomega) {
 					framework.AssertPodsRunning(g, dpCtx(), dpNs,
-						"openchoreo.dev/component="+c)
+						"openriti.dev/component="+c)
 				}, 5*time.Minute, 5*time.Second).Should(Succeed(),
 					"pods for component %s never reached Running", c)
 			}

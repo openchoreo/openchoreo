@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # ClusterWorkflowPlane CR for e2e testing.
@@ -7,7 +7,7 @@
 # (dockerfile-builder, paketo-buildpacks-builder, …) carry
 # `workflowPlaneRef.kind: ClusterWorkflowPlane`.
 # The clusterAgent.clientCA.value is replaced at apply time by the Makefile.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflowPlane
 metadata:
   name: default
