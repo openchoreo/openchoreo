@@ -90,6 +90,12 @@ security:
     # @schema
     tokenUrl: "http://thunder.openchoreo.invalid/oauth2/token"
     # @schema
+    # type: string
+    # description: OIDC userinfo endpoint URL. Used by the portal to resolve the user behind an IdP access token sent to its MCP actions (backstage.auth.mcpIdpLogin).
+    # default: "http://thunder.openchoreo.invalid/oauth2/userinfo"
+    # @schema
+    userinfoUrl: "http://thunder.openchoreo.invalid/oauth2/userinfo"
+    # @schema
     # type: boolean
     # description: Skip TLS verification for JWKS URL
     # default: false
@@ -3542,6 +3548,25 @@ backstage:
     # default: []
     # @schema
     redirectUrls: []
+    # @schema
+    # type: object
+    # description: Lets MCP clients call the portal MCP actions (/api/mcp-actions/v1) with an access token from the OpenChoreo IdP (security.oidc), the same login as the control plane and observer MCP servers. Applies only when security.enabled is true. The IdP must also register the portal MCP URL (<backstage.baseUrl>/api/mcp-actions/v1) as a resource server.
+    # @schema
+    mcpIdpLogin:
+      # @schema
+      # type: boolean
+      # description: Accept IdP access tokens on the portal MCP actions
+      # default: true
+      # @schema
+      enabled: true
+      # @schema
+      # type: array
+      # description: Token audiences to accept. Empty accepts any audience from the issuer.
+      # items:
+      #   type: string
+      # default: []
+      # @schema
+      audiences: []
 
   # @schema
   # type: object

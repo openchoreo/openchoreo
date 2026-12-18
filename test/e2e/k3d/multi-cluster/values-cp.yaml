@@ -27,6 +27,7 @@ security:
     jwksUrl: "http://thunder.e2e-mc-cp.local:38080/oauth2/jwks"
     authorizationUrl: "http://thunder.e2e-mc-cp.local:38080/oauth2/authorize"
     tokenUrl: "http://thunder.e2e-mc-cp.local:38080/oauth2/token"
+    userinfoUrl: "http://thunder.e2e-mc-cp.local:38080/oauth2/userinfo"
 
 # Expose cluster-gateway via TLS route on port 38443 so DP/WP/OP agents can
 # connect cross-cluster. Agents use wss://host.k3d.internal:38443/ws; the SNI

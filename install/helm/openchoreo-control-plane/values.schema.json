@@ -32,6 +32,30 @@
               "title": "clientId",
               "type": "string"
             },
+            "mcpIdpLogin": {
+              "additionalProperties": false,
+              "description": "Lets MCP clients call the portal MCP actions (/api/mcp-actions/v1) with an access token from the OpenChoreo IdP (security.oidc), the same login as the control plane and observer MCP servers. Applies only when security.enabled is true. The IdP must also register the portal MCP URL (\u003cbackstage.baseUrl\u003e/api/mcp-actions/v1) as a resource server.",
+              "properties": {
+                "audiences": {
+                  "default": [],
+                  "description": "Token audiences to accept. Empty accepts any audience from the issuer.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "audiences",
+                  "type": "array"
+                },
+                "enabled": {
+                  "default": true,
+                  "description": "Accept IdP access tokens on the portal MCP actions",
+                  "title": "enabled",
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "title": "mcpIdpLogin",
+              "type": "object"
+            },
             "oidcScope": {
               "default": "openid profile email",
               "description": "Space-separated OIDC scopes for the OIDC provider (e.g. 'openid profile email')",
@@ -5581,6 +5605,12 @@
               "description": "Skip TLS verification for the UID resolver OAuth token endpoint (for self-signed certs)",
               "title": "uidResolverTlsInsecureSkipVerify",
               "type": "boolean"
+            },
+            "userinfoUrl": {
+              "default": "http://thunder.openchoreo.invalid/oauth2/userinfo",
+              "description": "OIDC userinfo endpoint URL. Used by the portal to resolve the user behind an IdP access token sent to its MCP actions (backstage.auth.mcpIdpLogin).",
+              "title": "userinfoUrl",
+              "type": "string"
             },
             "wellKnownEndpoint": {
               "default": "",

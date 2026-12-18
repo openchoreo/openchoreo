@@ -57,6 +57,17 @@ bootstrap:
       type: MCP
       ouHandle: default
 
+    # Retarget the portal MCP identifier at this cluster's portal. Replaces the
+    # document of the same key in values-thunder-portal.yaml.
+    63-openchoreo-portal-resource-server.yaml: |
+      resource_type: resource_server
+      id: 01900000-0000-7000-8001-000000000072
+      name: OpenChoreo Portal
+      description: OpenChoreo portal MCP server
+      identifier: "http://openchoreo.e2e-cp.local:28080/api/mcp-actions/v1"
+      type: MCP
+      ouHandle: default
+
     # Add the openchoreo.e2e-cp.local:28080 redirect URI alongside the
     # single-cluster default so ThunderID accepts the OIDC redirect-back from
     # Backstage on this cluster. Replaces the base document of the same key.

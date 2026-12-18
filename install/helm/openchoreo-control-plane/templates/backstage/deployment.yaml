@@ -113,6 +113,15 @@ spec:
         - name: OPENCHOREO_AUTH_SCOPE
           value: {{ .Values.backstage.auth.scope | quote }}
         {{- end }}
+        {{- if and .Values.security.enabled .Values.backstage.auth.mcpIdpLogin.enabled }}
+        # IdP token login for the portal MCP actions (auth.providers.openchoreo-token)
+        - name: OPENCHOREO_TOKEN_ISSUER
+          value: {{ .Values.security.oidc.issuer | quote }}
+        - name: OPENCHOREO_TOKEN_JWKS_URL
+          value: {{ .Values.security.oidc.jwksUrl | quote }}
+        - name: OPENCHOREO_TOKEN_USERINFO_URL
+          value: {{ .Values.security.oidc.userinfoUrl | quote }}
+        {{- end }}
         # Service client credentials for background tasks (Catalog Provider)
         # Independent from the user-facing sign-in client above.
         # Defaults to the sign-in client values for backward compatibility.

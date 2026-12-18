@@ -99,7 +99,8 @@ helm upgrade --install thunder oci://ghcr.io/thunder-id/helm-charts/thunderid \
   --values install/k3d/common/values-thunder-portal.yaml
 ```
 
-The second values file registers the bundled portal's OAuth application; drop it, and
+The second values file registers the bundled portal's OAuth application and its MCP
+resource server (`http://openchoreo.localhost:8080/api/mcp-actions/v1`); drop it, and
 the Backstage secret below, to install without the portal.
 
 ### CoreDNS Rewrite
