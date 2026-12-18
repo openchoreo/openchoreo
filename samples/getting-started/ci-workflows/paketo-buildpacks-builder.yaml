@@ -101,6 +101,8 @@ spec:
             value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
           - name: git-secret
             value: ${metadata.workflowRunName}-git-secret
+          - name: registry-endpoint
+            value: ttl.sh/openchoreo-builds
           - name: registry-push-secret
             value: ${metadata.workflowRunName}-registry-push-secret
       serviceAccountName: workflow-sa

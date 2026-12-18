@@ -44,7 +44,7 @@ shim, so they behave the same on macOS/dash and on CI.
 | `TestBuildTemplates_SharedContract` | All 4 build templates: produce `/mnt/vol/app-image.tar`, keep a path-validation guard, and plumb `build-env` JSON → `--env` (skipping empty/`[]`). |
 | `TestContainerfileBuild_Specifics` | `podman build` with dockerfile-path/docker-context, `--build-arg` handling, and `podman save` to the tar. |
 | `TestBuildpackTemplates_Specifics` | `pack build` flags (`--builder`/`--run-image`/`--pull-policy always`/`--docker-host inherit`/`--network host`), builder/run images pinned by `@sha256:` digest, and the podman-socket + image-exists readiness waits. |
-| `TestPublishImage_Cloud` | Pushes to `ttl.sh` with `--tls-verify=true`, loads/tags the tar, writes `/tmp/image.txt`, guards the missing tar, and has the `--authfile` branch. |
+| `TestPublishImage_Cloud` | Reads the registry from the `registry-endpoint` workflow parameter (no hardcoded `ttl.sh`), guards an empty endpoint, pushes with `--tls-verify=true`, loads/tags the tar, writes `/tmp/image.txt`, guards the missing tar, and has the `--authfile` branch. |
 | `TestPublishImage_K3d` | k3d variant pushes to the local registry with `--tls-verify=false` and never uses `--tls-verify=true`. |
 | `TestPublishImage_SecretWiring` | `registry-push-secret` mounts at `/etc/secrets/registry-push-secret` and is `optional` (anonymous push), for both variants. |
 | `TestGenerateWorkload_SharedContract` | `occ workload create`, source-vs-auto descriptor branch, YAML→JSON strip of apiVersion/kind, the OAuth client-credentials call, the 409 create/conflict state machine, the image-only merge, and the WorkflowRun annotation keys. |
@@ -58,7 +58,7 @@ shim, so they behave the same on macOS/dash and on CI.
 | `TestCIWorkflows_ParseAndShape` | Every CI workflow parses as `ClusterWorkflow`, is labelled as a component workflow, targets the default workflow plane, and renders an Argo `Workflow` using `workflow-sa` and `build-workflow`. |
 | `TestCIWorkflows_RepositoryParametersFeedCheckout` | `repository.url` is required, branch defaults to `main`, commit defaults to empty, and `git-repo`/`branch`/`commit`/`app-path`/`git-secret` workflow parameters reference repository/workflow metadata. |
 | `TestCIWorkflows_RunTemplateStepHandoffs` | The Argo step chain calls checkout, build, publish, and generate-workload templates; build/publish receive checkout git revision; generate-workload receives the published image and workflow run name. |
-| `TestCIWorkflows_BuildParameters` | Build env, docker context/file path, build args, image name/tag, and registry push secret reference the workflow parameter surface expected by the templates. |
+| `TestCIWorkflows_BuildParameters` | Build env, docker context/file path, build args, image name/tag, registry endpoint, and registry push secret reference the workflow parameter surface expected by the templates; the registry endpoint is not a developer-facing parameter. |
 | `TestCIWorkflows_SecretResources` | Git and registry secret resources are generated with names matching the workflow parameters; git credentials are only rendered when `repository.secretRef` is configured. |
 
 ### Behavioral — `checkout_behavior_test.go` (runs the real `checkout-source` script)
@@ -88,9 +88,10 @@ shim, so they behave the same on macOS/dash and on CI.
 | `TestBuildpackBuild_MissingAppPathFailsBeforePack` | A missing app path fails before `pack build` is invoked. |
 | `TestBuildTemplates_PathOutsideRepositoryFailsBeforeBuild` | Sample and build-cache build templates fail before `podman build` / `pack build` when the context, Dockerfile path or app path resolves outside the repository, including through a symlink. |
 | `TestContainerfileBuild_SubdirectoryContextBuilds` | A sub-directory context and Dockerfile inside the repository still reach `podman build`. |
-| `TestPublishImage_BehaviorWithAndWithoutAuth` | Cloud and k3d publish variants push to the correct registry/TLS mode, optionally pass `--authfile`, and write `/tmp/image.txt`. |
+| `TestPublishImage_BehaviorWithAndWithoutAuth` | Cloud and k3d publish variants push to the correct registry/TLS mode (cloud: the `registry-endpoint` parameter; k3d: the local registry), optionally pass `--authfile`, and write `/tmp/image.txt`. |
 | `TestPublishImage_LoadsAndTagsBuildOutput` | Cloud and k3d publish variants load `/mnt/vol/app-image.tar` and tag the local image with the target registry endpoint. |
 | `TestPublishImage_MissingTarFailsBeforePush` | A missing `/mnt/vol/app-image.tar` fails before any push. |
+| `TestPublishImage_EmptyRegistryEndpointFailsBeforePush` | An empty `registry-endpoint` parameter fails with a message naming it, before any push. |
 
 ### Behavioral — `generate_workload_behavior_test.go`
 

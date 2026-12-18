@@ -187,6 +187,10 @@ func TestCIWorkflows_BuildParameters(t *testing.T) {
 				"CI workflow must tag images v1, and v1-<line> for a release line")
 			requireParameterValueParts(t, args, "registry-push-secret", []string{"metadata", "workflowRunName", "registry-push-secret"},
 				"publish-image must receive the generated registry push secret name")
+			requireParameterValue(t, args, "registry-endpoint", "ttl.sh/openchoreo-builds",
+				"publish-image must receive the registry endpoint set by the platform engineer")
+			requireNoRegistrySchemaProperty(t, wf.Spec.Parameters.OpenAPIV3Schema, "parameters",
+				"the registry endpoint is set by the platform engineer, so it must not be a developer-facing parameter")
 
 			if tc.dockerParams {
 				requireParameterValueParts(t, args, "docker-context", []string{"parameters", "docker", "context"},
@@ -281,6 +285,25 @@ required fields:
 		name,
 		formatStringList(schema.Required),
 	)
+}
+
+func requireNoRegistrySchemaProperty(t *testing.T, schema schemaNode, path string, contract string) {
+	t.Helper()
+	for name, prop := range schema.Properties {
+		if strings.Contains(strings.ToLower(name), "registry") {
+			t.Fatalf(`
+contract:
+  %s
+
+unexpected developer-facing parameter:
+  %s.%s`,
+				contract,
+				path,
+				name,
+			)
+		}
+		requireNoRegistrySchemaProperty(t, prop, path+"."+name, contract)
+	}
 }
 
 func requireParameterValue(t *testing.T, args arguments, name string, want string, contract string) {
