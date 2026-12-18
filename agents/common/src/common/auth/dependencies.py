@@ -36,7 +36,8 @@ def load_auth_config(config_path: str | None) -> dict[str, Any]:
 
     if not isinstance(config, dict):
         raise ValueError(f"Auth config at {config_path} must be a YAML mapping")
-    subject_types = config.get("auth", {}).get("subject_types", [])
+    auth_section = config.get("auth") or {}
+    subject_types = auth_section.get("subject_types", [])
     if not isinstance(subject_types, list) or not all(isinstance(t, dict) for t in subject_types):
         raise ValueError(f"auth.subject_types in {config_path} must be a list of mappings")
 
@@ -45,7 +46,8 @@ def load_auth_config(config_path: str | None) -> dict[str, Any]:
 
 
 def get_subject_types(auth_config: dict[str, Any]) -> list[dict[str, Any]]:
-    types = list(auth_config.get("auth", {}).get("subject_types", []))
+    auth_section = auth_config.get("auth") or {}
+    types = list(auth_section.get("subject_types", []))
     types.sort(key=lambda t: t.get("priority", 0))
     return types
 
