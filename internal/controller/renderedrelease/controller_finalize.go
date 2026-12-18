@@ -123,7 +123,8 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 	// STEP 3: List all live resources we manage. Everything is deleted, so nothing is
 	// desired, but the kinds in spec.resources are searched with the recorded ones.
 	gvks := cleanupGVKs(release, r.specResources(ctx, release), targetPlaneDataPlane)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
+	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks,
+		requiredListKinds(release, nil, targetPlaneDataPlane))
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
@@ -195,7 +196,8 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 
 	// STEP 3: List the obs-plane resource types managed by this release
 	releaseResourceGVKs := r.intersectObsPlaneGVKs(ctx, release)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, releaseResourceGVKs)
+	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, releaseResourceGVKs,
+		requiredListKinds(release, nil, targetPlaneObservabilityPlane))
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {

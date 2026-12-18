@@ -177,6 +177,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 		// Record the kinds before anything is written, so that cleanup finds what this
 		// pass applies even when it fails partway or the release is deleted before its end.
+		recordedBefore := slices.Clone(release.Status.AppliedKinds)
 		if err := r.recordAppliedKinds(ctx, old, release, desiredResources); err != nil {
 			logger.Error(err, "Failed to record the kinds to apply")
 			return ctrl.Result{}, err
@@ -198,8 +199,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 		// PHASE 1: Apply desired resources to the target plane
 		// This ensures all resources in the spec are created/updated with proper tracking labels
-		if err := r.applyResources(ctx, planeClient, resources); err != nil {
+		applied, err := r.applyResources(ctx, planeClient, resources)
+		if err != nil {
 			logger.Error(err, "Failed to apply resources to target plane", "targetPlane", targetPlane)
+			forgetUnappliedKinds(release, recordedBefore, applied)
 			return r.markApplyFailed(ctx, old, release, observed.statuses, err)
 		}
 
@@ -234,7 +237,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// and every kind recorded in status.appliedKinds, to ensure we find all resources that
 	// might need cleanup, preventing resource leaks
 	gvks := cleanupGVKs(release, desiredResources, targetPlane)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
+	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks,
+		requiredListKinds(release, desiredResources, targetPlane))
 	if err != nil {
 		logger.Error(err, "Failed to list live resources from target plane", "targetPlane", targetPlane)
 		return ctrl.Result{}, err
@@ -388,8 +392,10 @@ func (r *Reconciler) getOPClient(ctx context.Context, namespaceName string, envi
 }
 
 // applyResources applies the given resources to the target plane. Takeovers come last, so
-// that a new object that is rejected leaves the existing ones alone.
-func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Client, resources []checkedResource) error {
+// that a new object that is rejected leaves the existing ones alone. It returns the kinds of
+// the resources it applied, which on an error are the ones applied before it.
+func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Client, resources []checkedResource) (sets.Set[schema.GroupVersionKind], error) {
+	applied := sets.New[schema.GroupVersionKind]()
 	for _, takeOver := range []bool{false, true} {
 		for _, resource := range resources {
 			if resource.takeOver != takeOver {
@@ -397,15 +403,16 @@ func (r *Reconciler) applyResources(ctx context.Context, planeClient client.Clie
 			}
 			resourceID := resource.desired.GetLabels()[labels.LabelKeyRenderedReleaseResourceID]
 			if err := applyResource(ctx, planeClient, resource); err != nil {
-				return fmt.Errorf("failed to apply resource %s: %w", resourceID, err)
+				return applied, fmt.Errorf("failed to apply resource %s: %w", resourceID, err)
 			}
+			applied.Insert(resource.desired.GroupVersionKind())
 			if takeOver {
 				log.FromContext(ctx).Info("Took over an existing object", "object", describeObject(resource.live))
 			}
 		}
 	}
 
-	return nil
+	return applied, nil
 }
 
 // applyResource applies a resource using server-side apply. The plane may have changed since
@@ -724,8 +731,12 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 	return gvks
 }
 
-// listLiveResourcesByGVKs queries specific resource types with label selector
-func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
+// listLiveResourcesByGVKs queries specific resource types with label selector.
+//
+// A Forbidden list fails the call for a kind in required, and is skipped for any other: see
+// requiredListKinds. Without a required set, nothing is skipped.
+func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openchoreov1alpha1.RenderedRelease,
+	gvks []schema.GroupVersionKind, required sets.Set[schema.GroupKind]) ([]*unstructured.Unstructured, error) {
 	var allLiveResources []*unstructured.Unstructured
 
 	// Query each GVK with our label selector
@@ -763,6 +774,12 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 			// 404 on this path, so there are no objects of this kind, such as after the release
 			// deleted the CRD that served it.
 			if apierrors.IsNotFound(err) {
+				continue
+			}
+			if apierrors.IsForbidden(err) && required != nil && !required.Has(gvk.GroupKind()) {
+				// Objects of this kind, if any, are not searched for: the release never applied it.
+				log.FromContext(ctx).Info("Skipping a kind the plane agent may not list and the release never applied",
+					"release", release.Name, "gvk", gvk.String(), "reason", err.Error())
 				continue
 			}
 			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)

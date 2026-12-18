@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -1913,7 +1914,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 	Context("with an empty resource list", func() {
 		It("applyResources should be a no-op", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
-			Expect(r.applyResources(ctx, k8sClient, nil)).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, nil))).To(Succeed())
 		})
 
 		It("deleteResources should be a no-op", func() {
@@ -1932,7 +1933,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 		It("should apply the resource with tracking labels", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj)))).To(Succeed())
 
 			existing := &unstructured.Unstructured{}
 			existing.SetGroupVersionKind(configMapGVK)
@@ -1943,9 +1944,9 @@ var _ = Describe("applyResources and deleteResources", func() {
 		It("should be idempotent when applied twice", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj)))).To(Succeed())
 			obj2 := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj2))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj2)))).To(Succeed())
 		})
 	})
 
@@ -1957,7 +1958,7 @@ var _ = Describe("applyResources and deleteResources", func() {
 		BeforeEach(func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			obj := makeTrackedCM(cmName, resourceID, releaseUID)
-			Expect(r.applyResources(ctx, k8sClient, unchecked(obj))).To(Succeed())
+			Expect(appliedErr(r.applyResources(ctx, k8sClient, unchecked(obj)))).To(Succeed())
 		})
 
 		AfterEach(func() { deleteCM(cmName) })
@@ -2014,7 +2015,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		It("should return an empty list", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease("nonexistent-uid-99999")
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(BeEmpty())
 		})
@@ -2033,7 +2034,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		It("should find the matching resources", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease(releaseUID)
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(HaveLen(1))
 			Expect(result[0].GetName()).To(Equal(cmName))
@@ -2056,7 +2057,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 		It("should exclude resources without matching labels", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease("uid-for-nomatch-test")
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			for _, res := range result {
 				Expect(res.GetName()).NotTo(Equal(cmName))
@@ -2069,7 +2070,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			unknownGVK := schema.GroupVersionKind{Group: "unknown.example.com", Version: "v1", Kind: "NonExistentResource"}
 			release := makeRelease("some-uid-unknown-gvk")
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{unknownGVK})
+			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{unknownGVK}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(BeEmpty())
 		})
@@ -2081,7 +2082,7 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 			cancelledCtx, cancel := context.WithCancel(ctx)
 			cancel()
 			release := makeRelease("uid-list-failure")
-			_, err := r.listLiveResourcesByGVKs(cancelledCtx, k8sClient, release, []schema.GroupVersionKind{configMapGVK})
+			_, err := r.listLiveResourcesByGVKs(cancelledCtx, k8sClient, release, []schema.GroupVersionKind{configMapGVK}, nil)
 			Expect(err).To(HaveOccurred())
 		})
 	})
@@ -2100,10 +2101,13 @@ var _ = Describe("listLiveResourcesByGVKs", func() {
 			r := &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 			release := makeRelease(releaseUID)
 			serviceGVK := schema.GroupVersionKind{Group: "", Version: "v1", Kind: "Service"}
-			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK, serviceGVK})
+			result, err := r.listLiveResourcesByGVKs(ctx, k8sClient, release, []schema.GroupVersionKind{configMapGVK, serviceGVK}, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(HaveLen(1))
 			Expect(result[0].GetName()).To(Equal(cmName))
 		})
 	})
 })
+
+// appliedErr returns the error of an applyResources call, for the specs that only check it.
+func appliedErr(_ sets.Set[schema.GroupVersionKind], err error) error { return err }
