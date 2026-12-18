@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -1836,6 +1837,82 @@ func deepEqual(a, b interface{}) bool {
 	aJSON, _ := json.Marshal(a)
 	bJSON, _ := json.Marshal(b)
 	return string(aJSON) == string(bJSON)
+}
+
+func TestPipeline_Render_ValidatesParameters(t *testing.T) {
+	schema := `{
+		"type": "object",
+		"$defs": {"Name": {"type": "string", "pattern": "^[a-z]+$"}},
+		"properties": {
+			"name": {"$ref": "#/$defs/Name"},
+			"mode": {"type": "string", "enum": ["fast", "full"], "default": "fast"},
+			"replicas": {"type": "integer", "minimum": 1, "maximum": 3}
+		},
+		"required": ["name", "mode", "replicas"],
+		"additionalProperties": false
+	}`
+	for _, tt := range []struct {
+		name             string
+		parameters       string
+		allowExtraFields bool
+		withoutSchema    bool
+		invalidField     string
+	}{
+		{name: "wrong type", parameters: `{"name":123,"replicas":1}`, invalidField: "name"},
+		{name: "pattern through reference", parameters: `{"name":"Hello123","replicas":1}`, invalidField: "name"},
+		{name: "wrong enum", parameters: `{"name":"build","mode":"turbo","replicas":1}`, invalidField: "mode"},
+		{name: "below minimum", parameters: `{"name":"build","replicas":0}`, invalidField: "replicas"},
+		{name: "above maximum", parameters: `{"name":"build","replicas":4}`, invalidField: "replicas"},
+		{name: "required value missing", parameters: `{"name":"build"}`, invalidField: "replicas"},
+		{name: "no parameter object", invalidField: "name"},
+		{name: "extra field forbidden", parameters: `{"name":"build","replicas":1,"extra":true}`, invalidField: "extra"},
+		{name: "extra field allowed", parameters: `{"name":"build","replicas":1,"extra":true}`, allowExtraFields: true},
+		{name: "minimum with required mode defaulted", parameters: `{"name":"build","replicas":1}`},
+		{name: "maximum", parameters: `{"name":"build","mode":"full","replicas":3}`},
+		{name: "no schema", parameters: `{"name":123,"extra":true}`, withoutSchema: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := &RenderInput{
+				WorkflowRun: &v1alpha1.WorkflowRun{},
+				Workflow: &v1alpha1.Workflow{
+					Spec: v1alpha1.WorkflowSpec{
+						RunTemplate: &runtime.RawExtension{Raw: []byte(`{
+							"apiVersion":"argoproj.io/v1alpha1",
+							"kind":"Workflow",
+							"metadata":{"name":"run"}
+						}`)},
+					},
+				},
+				Context: WorkflowContext{NamespaceName: "default", WorkflowRunName: "run"},
+			}
+			if tt.parameters != "" {
+				input.WorkflowRun.Spec.Workflow.Parameters = &runtime.RawExtension{Raw: []byte(tt.parameters)}
+			}
+			if !tt.withoutSchema {
+				raw := schema
+				if tt.allowExtraFields {
+					raw = strings.Replace(raw, `"additionalProperties": false`, `"additionalProperties": true`, 1)
+				}
+				input.Workflow.Spec.Parameters = &v1alpha1.SchemaSection{OpenAPIV3Schema: &runtime.RawExtension{Raw: []byte(raw)}}
+			}
+
+			output, err := NewPipeline().Render(t.Context(), input)
+			if tt.invalidField == "" {
+				if err != nil || output == nil {
+					t.Fatalf("expected render to succeed, got output=%v err=%v", output, err)
+				}
+				return
+			}
+			if err == nil || output != nil {
+				t.Fatalf("expected validation failure for %s, got output=%v err=%v", tt.invalidField, output, err)
+			}
+			for _, text := range []string{"spec.workflow.parameters", tt.invalidField} {
+				if !strings.Contains(err.Error(), text) {
+					t.Errorf("expected error to contain %q, got %v", text, err)
+				}
+			}
+		})
+	}
 }
 
 func TestPipeline_Render_OpenAPIV3Schema_Defaults(t *testing.T) {

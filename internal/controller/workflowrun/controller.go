@@ -240,7 +240,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 			logger.Error(err, "failed to build preliminary CEL context for externalRefs",
 				"workflow", workflow.Name,
 				"workflowRun", workflowRun.Name)
-			return ctrl.Result{Requeue: true}, nil
+			return renderFailureResult(workflowRun, err), nil
 		}
 
 		externalRefs, err := r.resolveExternalRefs(ctx, workflow.Spec.ExternalRefs, preliminaryContext, workflowRun.Namespace)
