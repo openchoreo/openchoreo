@@ -427,7 +427,7 @@ helm upgrade --install openriti-observability-plane install/helm/openriti-observ
 
 #### Install Observability Modules
 
-Install the required logs, metrics and tracing modules. Refer https://openriti.dev/modules for more details
+Install the required logs, metrics and tracing modules. Refer https://openriti.dev/ecosystem/ for more details
 
 ```bash
 kubectl wait -n openriti-observability-plane \

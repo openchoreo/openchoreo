@@ -547,7 +547,7 @@ kubectl --context k3d-openriti-op wait -n openriti-observability-plane \
 
 #### Install Observability Modules
 
-Install the logs, metrics, and tracing community modules. The steps below use OpenSearch for logs/tracing and Prometheus for metrics. To use alternative modules visit https://openriti.dev/modules.
+Install the logs, metrics, and tracing community modules. The steps below use OpenSearch for logs/tracing and Prometheus for metrics. To use alternative modules visit https://openriti.dev/ecosystem/.
 
 ##### Pre-requisites
 
