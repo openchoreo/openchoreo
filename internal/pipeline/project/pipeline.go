@@ -259,13 +259,23 @@ func buildBaseContext(input *RenderInput) (map[string]any, error) {
 		md.Annotations = map[string]string{}
 	}
 
+	// Same as the resource pipeline: keep the top-level "gateway" alias
+	// declared even when the effective gateway is empty (for example an
+	// Environment with only "ingress: {}"), so guarded expressions still
+	// compile. environment.gateway stays nil so has(environment.gateway)
+	// keeps working.
+	gateway := input.Environment.Gateway
+	if gateway == nil {
+		gateway = &GatewayData{}
+	}
+
 	return structToMap(BaseContext{
 		Metadata:           md,
 		Parameters:         parameters,
 		EnvironmentConfigs: envConfigs,
 		DataPlane:          input.DataPlane,
 		Environment:        input.Environment,
-		Gateway:            input.Environment.Gateway,
+		Gateway:            gateway,
 	})
 }
 

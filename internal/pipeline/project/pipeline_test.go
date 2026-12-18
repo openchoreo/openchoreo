@@ -331,6 +331,37 @@ func TestRender_GatewayNilGuardFallsBack(t *testing.T) {
 	assert.Equal(t, "no-store", data["secretStore"])
 }
 
+// TestRender_TopLevelGatewayDeclaredWhenEmpty checks that a template using the
+// top-level gateway alias behind a has(environment.gateway) guard compiles
+// when no gateway is configured. The alias used to be dropped (omitempty), so
+// the "gateway" variable was undeclared and CEL compilation failed.
+func TestRender_TopLevelGatewayDeclaredWhenEmpty(t *testing.T) {
+	input := &RenderInput{
+		ProjectTypeSpec: &v1alpha1.ProjectTypeSpec{
+			Resources: []v1alpha1.ResourceTemplate{
+				nsTemplate(t),
+				{
+					ID: "guarded",
+					Template: rawExt(t, map[string]any{
+						"apiVersion": "v1",
+						"kind":       "ConfigMap",
+						"metadata":   map[string]any{"name": "guarded"},
+						"data": map[string]any{
+							"egressHost": "${has(environment.gateway) ? gateway.egress.external.https.host : 'no-gateway'}",
+						},
+					}),
+				},
+			},
+		},
+		Metadata: fixtureMetadata(),
+	}
+
+	out, err := NewPipeline().Render(t.Context(), input)
+	require.NoError(t, err)
+	require.Len(t, out.Entries, 2)
+	assert.Equal(t, "no-gateway", out.Entries[1].Object["data"].(map[string]any)["egressHost"])
+}
+
 func TestBuildEnvironmentContext_EnvGatewayReplacesDataPlane(t *testing.T) {
 	envCtx := BuildEnvironmentContext(fixtureEnvironment(), fixtureDataPlane())
 

@@ -139,8 +139,9 @@ type BaseContext struct {
 	// ${environment.gateway.egress.external.https.host}.
 	//
 	// Templates that may evaluate against a missing gateway must guard via
-	// has(environment.gateway) — has(gateway) is invalid CEL because the
-	// top-level alias is omitted from the marshaled map when nil.
+	// has(environment.gateway). buildBaseContext always sets this to a
+	// non-nil value (an empty GatewayData when there is no gateway) so the
+	// "gateway" variable is declared and guarded expressions compile.
 	Gateway *GatewayData `json:"gateway,omitempty"`
 }
 
