@@ -25,6 +25,9 @@ func NewProjectCmd(f client.NewClientFunc) *cobra.Command {
 		newDeleteCmd(f),
 		newDeployCmd(f),
 		newScaffoldCmd(f),
+		newRevisionsCmd(f),
+		newRevisionCmd(f),
+		newRollbackCmd(f),
 	)
 	return cmd
 }
@@ -115,7 +118,10 @@ func newDeployCmd(f client.NewClientFunc) *cobra.Command {
   occ project deploy online-store --namespace acme-corp --release online-store-abc123
 
   # Override environment config values
-  occ project deploy online-store --namespace acme-corp --to staging --set replicas=3`,
+  occ project deploy online-store --namespace acme-corp --to staging --set replicas=3
+
+  # Record why, on the revision the deployment creates
+  occ project deploy online-store --namespace acme-corp --to staging -m "Add the shared cache"`,
 		Args:    cmdutil.ExactOneArgWithUsage(),
 		PreRunE: auth.RequireLogin(),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -129,6 +135,7 @@ func newDeployCmd(f client.NewClientFunc) *cobra.Command {
 				To:          flags.GetTo(cmd),
 				Release:     flags.GetRelease(cmd),
 				Set:         flags.GetSet(cmd),
+				Message:     flags.GetMessage(cmd),
 			})
 		},
 	}
@@ -136,6 +143,9 @@ func newDeployCmd(f client.NewClientFunc) *cobra.Command {
 	flags.AddTo(cmd)
 	flags.AddRelease(cmd)
 	flags.AddSet(cmd)
+	flags.AddMessage(cmd, "Optional reason for the deployment, recorded on the binding's new revision; "+
+		"when the binding's spec matches an existing revision, which becomes active again instead, it goes on "+
+		"the binding's RevisionReactivated event")
 	return cmd
 }
 

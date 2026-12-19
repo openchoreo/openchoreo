@@ -40,6 +40,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/project"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/projectrelease"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/projectreleasebinding"
+	"github.com/openchoreo/openchoreo/internal/occ/cmd/projectreleasebindingrevision"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/projecttype"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/releasebinding"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/releasebindingrevision"
@@ -86,6 +87,7 @@ func BuildRootCmd() *cobra.Command {
 		resourcereleasebindingrevision.NewResourceReleaseBindingRevisionCmd(f),
 		endpointreleasebinding.NewEndpointReleaseBindingCmd(f),
 		projectreleasebinding.NewProjectReleaseBindingCmd(f),
+		projectreleasebindingrevision.NewProjectReleaseBindingRevisionCmd(f),
 		releasebinding.NewReleaseBindingCmd(f),
 		releasebindingrevision.NewReleaseBindingRevisionCmd(f),
 		namespace.NewNamespaceCmd(f),

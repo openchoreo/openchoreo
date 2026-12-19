@@ -151,6 +151,9 @@ type Interface interface {
 
 	ListProjectReleaseBindings(ctx context.Context, namespaceName string, params *gen.ListProjectReleaseBindingsParams) (*gen.ProjectReleaseBindingList, error)
 	GetProjectReleaseBinding(ctx context.Context, namespaceName, bindingName string) (*gen.ProjectReleaseBinding, error)
+	ListProjectReleaseBindingRevisions(ctx context.Context, namespaceName string, params *gen.ListProjectReleaseBindingRevisionsParams) (*gen.ProjectReleaseBindingRevisionList, error)
+	RollbackProjectReleaseBinding(ctx context.Context, namespaceName, bindingName string, req gen.RollbackRequest) (*gen.RollbackResponse, error)
+	DeleteProjectReleaseBindingRevision(ctx context.Context, namespaceName, revisionName string, params *gen.DeleteProjectReleaseBindingRevisionParams) (*gen.DeleteBindingRevisionResponse, error)
 	CreateProjectReleaseBinding(ctx context.Context, namespaceName string, prb gen.ProjectReleaseBinding) (*gen.ProjectReleaseBinding, error)
 	UpdateProjectReleaseBinding(ctx context.Context, namespaceName, bindingName string, prb gen.ProjectReleaseBinding) (*gen.ProjectReleaseBinding, error)
 	DeleteProjectReleaseBinding(ctx context.Context, namespaceName, bindingName string) error

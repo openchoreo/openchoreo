@@ -34,6 +34,7 @@ func TestBuildRootCmd_Subcommands(t *testing.T) {
 		"resourcereleasebindingrevision",
 		"endpointreleasebinding",
 		"projectreleasebinding",
+		"projectreleasebindingrevision",
 		"releasebinding",
 		"releasebindingrevision",
 		"namespace",

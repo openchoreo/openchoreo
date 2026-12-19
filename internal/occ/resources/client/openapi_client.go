@@ -1169,6 +1169,43 @@ func (c *Client) RollbackResourceReleaseBinding(ctx context.Context, namespaceNa
 	return resp.JSON200, nil
 }
 
+// ListProjectReleaseBindingRevisions retrieves the revision history of a resource's release bindings
+func (c *Client) ListProjectReleaseBindingRevisions(ctx context.Context, namespaceName string, params *gen.ListProjectReleaseBindingRevisionsParams) (*gen.ProjectReleaseBindingRevisionList, error) {
+	resp, err := c.client.ListProjectReleaseBindingRevisionsWithResponse(ctx, namespaceName, params)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list project release binding revisions: %w", err)
+	}
+	if resp.JSON200 == nil {
+		return nil, apiError(resp.StatusCode(), resp.Body)
+	}
+	return resp.JSON200, nil
+}
+
+// DeleteProjectReleaseBindingRevision deletes one revision from a binding's history, or with
+// params.DryRun only checks that it may be deleted
+func (c *Client) DeleteProjectReleaseBindingRevision(ctx context.Context, namespaceName, revisionName string, params *gen.DeleteProjectReleaseBindingRevisionParams) (*gen.DeleteBindingRevisionResponse, error) {
+	resp, err := c.client.DeleteProjectReleaseBindingRevisionWithResponse(ctx, namespaceName, revisionName, params)
+	if err != nil {
+		return nil, fmt.Errorf("failed to delete project release binding revision: %w", err)
+	}
+	if resp.JSON200 == nil {
+		return nil, apiError(resp.StatusCode(), resp.Body)
+	}
+	return resp.JSON200, nil
+}
+
+// RollbackProjectReleaseBinding restores the binding spec recorded by an earlier revision
+func (c *Client) RollbackProjectReleaseBinding(ctx context.Context, namespaceName, bindingName string, req gen.RollbackRequest) (*gen.RollbackResponse, error) {
+	resp, err := c.client.RollbackProjectReleaseBindingWithResponse(ctx, namespaceName, bindingName, req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to roll back project release binding: %w", err)
+	}
+	if resp.JSON200 == nil {
+		return nil, apiError(resp.StatusCode(), resp.Body)
+	}
+	return resp.JSON200, nil
+}
+
 // DeleteReleaseBinding deletes a release binding
 func (c *Client) DeleteReleaseBinding(ctx context.Context, namespaceName, releaseBindingName string) error {
 	resp, err := c.client.DeleteReleaseBindingWithResponse(ctx, namespaceName, releaseBindingName)

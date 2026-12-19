@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/openchoreo/openchoreo/internal/occ/cmd/bindingrevision"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/setoverride"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
 	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
@@ -21,6 +22,9 @@ func (p *Project) Deploy(params DeployParams) error {
 		"namespace": params.Namespace,
 		"name":      params.ProjectName,
 	}); err != nil {
+		return err
+	}
+	if err := bindingrevision.CheckMessage(params.Message); err != nil {
 		return err
 	}
 
@@ -87,6 +91,7 @@ func (p *Project) deployProject(ctx context.Context, params DeployParams) (*gen.
 		if err != nil {
 			return nil, err
 		}
+		bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 		return p.client.UpdateProjectReleaseBinding(ctx, params.Namespace, existing.Metadata.Name, *merged)
 	}
 
@@ -95,6 +100,7 @@ func (p *Project) deployProject(ctx context.Context, params DeployParams) (*gen.
 	if err != nil {
 		return nil, err
 	}
+	bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 	return p.client.CreateProjectReleaseBinding(ctx, params.Namespace, *merged)
 }
 
@@ -134,6 +140,7 @@ func (p *Project) promoteProject(ctx context.Context, params DeployParams) (*gen
 		if err != nil {
 			return nil, err
 		}
+		bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 		return p.client.UpdateProjectReleaseBinding(ctx, params.Namespace, existing.Metadata.Name, *merged)
 	}
 
@@ -142,6 +149,7 @@ func (p *Project) promoteProject(ctx context.Context, params DeployParams) (*gen
 	if err != nil {
 		return nil, err
 	}
+	bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 	return p.client.CreateProjectReleaseBinding(ctx, params.Namespace, *merged)
 }
 
