@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
 )
 
 // test helpers
@@ -26,7 +26,7 @@ import (
 func newScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(s))
+	require.NoError(t, openritiv1alpha1.AddToScheme(s))
 	return s
 }
 
@@ -43,23 +43,23 @@ func TestGetDataPlaneFromRef(t *testing.T) {
 	scheme := newScheme(t)
 	ctx := context.Background()
 
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "ns-a"},
 	}
-	defaultDP := &openchoreov1alpha1.DataPlane{
+	defaultDP := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "ns-a"},
 	}
-	defaultCDP := &openchoreov1alpha1.ClusterDataPlane{
+	defaultCDP := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 	}
-	namedCDP := &openchoreov1alpha1.ClusterDataPlane{
+	namedCDP := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared-cdp"},
 	}
 
 	tests := []struct {
 		name         string
 		namespace    string
-		ref          *openchoreov1alpha1.DataPlaneRef
+		ref          *openritiv1alpha1.DataPlaneRef
 		objects      []client.Object
 		wantName     string
 		wantNS       bool // true = expect namespace-scoped result
@@ -70,7 +70,7 @@ func TestGetDataPlaneFromRef(t *testing.T) {
 		{
 			name:      "explicit ref to namespace-scoped DataPlane",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.DataPlaneRef{Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane, Name: "my-dp"},
+			ref:       &openritiv1alpha1.DataPlaneRef{Kind: openritiv1alpha1.DataPlaneRefKindDataPlane, Name: "my-dp"},
 			objects:   []client.Object{dp},
 			wantName:  "my-dp",
 			wantNS:    true,
@@ -78,7 +78,7 @@ func TestGetDataPlaneFromRef(t *testing.T) {
 		{
 			name:      "explicit ref to ClusterDataPlane",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.DataPlaneRef{Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, Name: "shared-cdp"},
+			ref:       &openritiv1alpha1.DataPlaneRef{Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane, Name: "shared-cdp"},
 			objects:   []client.Object{namedCDP},
 			wantName:  "shared-cdp",
 			wantNS:    false,
@@ -86,21 +86,21 @@ func TestGetDataPlaneFromRef(t *testing.T) {
 		{
 			name:         "explicit ref not found",
 			namespace:    "ns-a",
-			ref:          &openchoreov1alpha1.DataPlaneRef{Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane, Name: "missing"},
+			ref:          &openritiv1alpha1.DataPlaneRef{Kind: openritiv1alpha1.DataPlaneRefKindDataPlane, Name: "missing"},
 			wantErr:      "not found",
 			wantNotFound: true,
 		},
 		{
 			name:         "explicit ClusterDataPlane ref not found",
 			namespace:    "ns-a",
-			ref:          &openchoreov1alpha1.DataPlaneRef{Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, Name: "missing"},
+			ref:          &openritiv1alpha1.DataPlaneRef{Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane, Name: "missing"},
 			wantErr:      "not found",
 			wantNotFound: true,
 		},
 		{
 			name:      "unsupported ref kind",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.DataPlaneRef{Kind: "InvalidKind", Name: "x"},
+			ref:       &openritiv1alpha1.DataPlaneRef{Kind: "InvalidKind", Name: "x"},
 			wantErr:   "unsupported DataPlaneRef kind",
 		},
 		// ── nil ref, namespace-scoped referrer ──
@@ -188,23 +188,23 @@ func TestGetObservabilityPlaneFromRef(t *testing.T) {
 	scheme := newScheme(t)
 	ctx := context.Background()
 
-	op := &openchoreov1alpha1.ObservabilityPlane{
+	op := &openritiv1alpha1.ObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-op", Namespace: "ns-a"},
 	}
-	defaultOP := &openchoreov1alpha1.ObservabilityPlane{
+	defaultOP := &openritiv1alpha1.ObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "ns-a"},
 	}
-	defaultCOP := &openchoreov1alpha1.ClusterObservabilityPlane{
+	defaultCOP := &openritiv1alpha1.ClusterObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 	}
-	namedCOP := &openchoreov1alpha1.ClusterObservabilityPlane{
+	namedCOP := &openritiv1alpha1.ClusterObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared-cop"},
 	}
 
 	tests := []struct {
 		name         string
 		namespace    string
-		ref          *openchoreov1alpha1.ObservabilityPlaneRef
+		ref          *openritiv1alpha1.ObservabilityPlaneRef
 		objects      []client.Object
 		wantName     string
 		wantNS       bool
@@ -215,7 +215,7 @@ func TestGetObservabilityPlaneFromRef(t *testing.T) {
 		{
 			name:      "explicit ref to namespace-scoped ObservabilityPlane",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.ObservabilityPlaneRef{Kind: openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "my-op"},
+			ref:       &openritiv1alpha1.ObservabilityPlaneRef{Kind: openritiv1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "my-op"},
 			objects:   []client.Object{op},
 			wantName:  "my-op",
 			wantNS:    true,
@@ -223,7 +223,7 @@ func TestGetObservabilityPlaneFromRef(t *testing.T) {
 		{
 			name:      "explicit ref to ClusterObservabilityPlane",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.ObservabilityPlaneRef{Kind: openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane, Name: "shared-cop"},
+			ref:       &openritiv1alpha1.ObservabilityPlaneRef{Kind: openritiv1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane, Name: "shared-cop"},
 			objects:   []client.Object{namedCOP},
 			wantName:  "shared-cop",
 			wantNS:    false,
@@ -231,21 +231,21 @@ func TestGetObservabilityPlaneFromRef(t *testing.T) {
 		{
 			name:         "explicit ref not found",
 			namespace:    "ns-a",
-			ref:          &openchoreov1alpha1.ObservabilityPlaneRef{Kind: openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "missing"},
+			ref:          &openritiv1alpha1.ObservabilityPlaneRef{Kind: openritiv1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "missing"},
 			wantErr:      "not found",
 			wantNotFound: true,
 		},
 		{
 			name:         "explicit ClusterObservabilityPlane ref not found",
 			namespace:    "ns-a",
-			ref:          &openchoreov1alpha1.ObservabilityPlaneRef{Kind: openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane, Name: "missing"},
+			ref:          &openritiv1alpha1.ObservabilityPlaneRef{Kind: openritiv1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane, Name: "missing"},
 			wantErr:      "not found",
 			wantNotFound: true,
 		},
 		{
 			name:      "unsupported ref kind",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.ObservabilityPlaneRef{Kind: "InvalidKind", Name: "x"},
+			ref:       &openritiv1alpha1.ObservabilityPlaneRef{Kind: "InvalidKind", Name: "x"},
 			wantErr:   "unsupported ObservabilityPlaneRef kind",
 		},
 		// ── nil ref, namespace-scoped referrer ──
@@ -333,23 +333,23 @@ func TestGetWorkflowPlaneFromRef(t *testing.T) {
 	scheme := newScheme(t)
 	ctx := context.Background()
 
-	wp := &openchoreov1alpha1.WorkflowPlane{
+	wp := &openritiv1alpha1.WorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-wp", Namespace: "ns-a"},
 	}
-	defaultWP := &openchoreov1alpha1.WorkflowPlane{
+	defaultWP := &openritiv1alpha1.WorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "ns-a"},
 	}
-	defaultCWP := &openchoreov1alpha1.ClusterWorkflowPlane{
+	defaultCWP := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 	}
-	namedCWP := &openchoreov1alpha1.ClusterWorkflowPlane{
+	namedCWP := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "shared-cwp"},
 	}
 
 	tests := []struct {
 		name         string
 		namespace    string
-		ref          *openchoreov1alpha1.WorkflowPlaneRef
+		ref          *openritiv1alpha1.WorkflowPlaneRef
 		objects      []client.Object
 		wantName     string
 		wantNS       bool
@@ -360,7 +360,7 @@ func TestGetWorkflowPlaneFromRef(t *testing.T) {
 		{
 			name:      "explicit ref to namespace-scoped WorkflowPlane",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.WorkflowPlaneRef{Kind: openchoreov1alpha1.WorkflowPlaneRefKindWorkflowPlane, Name: "my-wp"},
+			ref:       &openritiv1alpha1.WorkflowPlaneRef{Kind: openritiv1alpha1.WorkflowPlaneRefKindWorkflowPlane, Name: "my-wp"},
 			objects:   []client.Object{wp},
 			wantName:  "my-wp",
 			wantNS:    true,
@@ -368,7 +368,7 @@ func TestGetWorkflowPlaneFromRef(t *testing.T) {
 		{
 			name:      "explicit ref to ClusterWorkflowPlane",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.WorkflowPlaneRef{Kind: openchoreov1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane, Name: "shared-cwp"},
+			ref:       &openritiv1alpha1.WorkflowPlaneRef{Kind: openritiv1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane, Name: "shared-cwp"},
 			objects:   []client.Object{namedCWP},
 			wantName:  "shared-cwp",
 			wantNS:    false,
@@ -376,21 +376,21 @@ func TestGetWorkflowPlaneFromRef(t *testing.T) {
 		{
 			name:         "explicit ref not found",
 			namespace:    "ns-a",
-			ref:          &openchoreov1alpha1.WorkflowPlaneRef{Kind: openchoreov1alpha1.WorkflowPlaneRefKindWorkflowPlane, Name: "missing"},
+			ref:          &openritiv1alpha1.WorkflowPlaneRef{Kind: openritiv1alpha1.WorkflowPlaneRefKindWorkflowPlane, Name: "missing"},
 			wantErr:      "not found",
 			wantNotFound: true,
 		},
 		{
 			name:         "explicit ClusterWorkflowPlane ref not found",
 			namespace:    "ns-a",
-			ref:          &openchoreov1alpha1.WorkflowPlaneRef{Kind: openchoreov1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane, Name: "missing"},
+			ref:          &openritiv1alpha1.WorkflowPlaneRef{Kind: openritiv1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane, Name: "missing"},
 			wantErr:      "not found",
 			wantNotFound: true,
 		},
 		{
 			name:      "unsupported ref kind",
 			namespace: "ns-a",
-			ref:       &openchoreov1alpha1.WorkflowPlaneRef{Kind: "InvalidKind", Name: "x"},
+			ref:       &openritiv1alpha1.WorkflowPlaneRef{Kind: "InvalidKind", Name: "x"},
 			wantErr:   "unsupported WorkflowPlaneRef kind",
 		},
 		// ── nil ref, namespace-scoped referrer ──
@@ -476,16 +476,16 @@ func TestGetWorkflowPlaneFromRef(t *testing.T) {
 
 func TestObservabilityPlaneResult_Methods(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 
 	// Test with ObservabilityPlane
 	opResult := &ObservabilityPlaneResult{
-		ObservabilityPlane: &openchoreov1alpha1.ObservabilityPlane{
+		ObservabilityPlane: &openritiv1alpha1.ObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-op",
 				Namespace: "test-namespace",
 			},
-			Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
+			Spec: openritiv1alpha1.ObservabilityPlaneSpec{
 				ObserverURL: "http://observer.example.com",
 				PlaneID:     "plane-123",
 			},
@@ -499,11 +499,11 @@ func TestObservabilityPlaneResult_Methods(t *testing.T) {
 
 	// Test with ClusterObservabilityPlane
 	copResult := &ObservabilityPlaneResult{
-		ClusterObservabilityPlane: &openchoreov1alpha1.ClusterObservabilityPlane{
+		ClusterObservabilityPlane: &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: "test-cop",
 			},
-			Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
+			Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
 				ObserverURL: "http://cluster-observer.example.com",
 				PlaneID:     "cluster-plane-456",
 			},
@@ -526,7 +526,7 @@ func TestObservabilityPlaneResult_Methods(t *testing.T) {
 func TestDataPlaneResult_Methods(t *testing.T) {
 	// Namespace-scoped DataPlane
 	dpResult := &DataPlaneResult{
-		DataPlane: &openchoreov1alpha1.DataPlane{
+		DataPlane: &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "ns-a"},
 		},
 	}
@@ -535,7 +535,7 @@ func TestDataPlaneResult_Methods(t *testing.T) {
 
 	// Cluster-scoped ClusterDataPlane
 	cdpResult := &DataPlaneResult{
-		ClusterDataPlane: &openchoreov1alpha1.ClusterDataPlane{
+		ClusterDataPlane: &openritiv1alpha1.ClusterDataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "shared-cdp"},
 		},
 	}
@@ -551,7 +551,7 @@ func TestDataPlaneResult_Methods(t *testing.T) {
 func TestWorkflowPlaneResult_Methods(t *testing.T) {
 	// Namespace-scoped WorkflowPlane
 	wpResult := &WorkflowPlaneResult{
-		WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{
+		WorkflowPlane: &openritiv1alpha1.WorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-wp", Namespace: "ns-a"},
 		},
 	}
@@ -560,7 +560,7 @@ func TestWorkflowPlaneResult_Methods(t *testing.T) {
 
 	// Cluster-scoped ClusterWorkflowPlane
 	cwpResult := &WorkflowPlaneResult{
-		ClusterWorkflowPlane: &openchoreov1alpha1.ClusterWorkflowPlane{
+		ClusterWorkflowPlane: &openritiv1alpha1.ClusterWorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "shared-cwp"},
 		},
 	}
@@ -588,7 +588,7 @@ func TestDataPlaneResult_GetK8sClient(t *testing.T) {
 	}{
 		{
 			name:   "namespace-scoped DataPlane dispatches to DataPlaneClient",
-			result: &DataPlaneResult{DataPlane: &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "dp"}}},
+			result: &DataPlaneResult{DataPlane: &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "dp"}}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().DataPlaneClient(mock.Anything).Return(fakeDP, nil).Once()
@@ -597,7 +597,7 @@ func TestDataPlaneResult_GetK8sClient(t *testing.T) {
 		},
 		{
 			name:   "cluster-scoped ClusterDataPlane dispatches to ClusterDataPlaneClient",
-			result: &DataPlaneResult{ClusterDataPlane: &openchoreov1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "cdp"}}},
+			result: &DataPlaneResult{ClusterDataPlane: &openritiv1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "cdp"}}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().ClusterDataPlaneClient(mock.Anything).Return(fakeDP, nil).Once()
@@ -612,7 +612,7 @@ func TestDataPlaneResult_GetK8sClient(t *testing.T) {
 		},
 		{
 			name:   "provider error is propagated",
-			result: &DataPlaneResult{DataPlane: &openchoreov1alpha1.DataPlane{}},
+			result: &DataPlaneResult{DataPlane: &openritiv1alpha1.DataPlane{}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().DataPlaneClient(mock.Anything).Return(nil, fmt.Errorf("connection refused")).Once()
@@ -637,7 +637,7 @@ func TestDataPlaneResult_GetK8sClient(t *testing.T) {
 	}
 
 	t.Run("nil provider returns error", func(t *testing.T) {
-		result := &DataPlaneResult{DataPlane: &openchoreov1alpha1.DataPlane{}}
+		result := &DataPlaneResult{DataPlane: &openritiv1alpha1.DataPlane{}}
 		_, err := result.GetK8sClient(nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no DataPlaneClientProvider configured")
@@ -655,7 +655,7 @@ func TestObservabilityPlaneResult_GetK8sClient(t *testing.T) {
 	}{
 		{
 			name:   "namespace-scoped ObservabilityPlane dispatches correctly",
-			result: &ObservabilityPlaneResult{ObservabilityPlane: &openchoreov1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "op"}}},
+			result: &ObservabilityPlaneResult{ObservabilityPlane: &openritiv1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "op"}}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().ObservabilityPlaneClient(mock.Anything).Return(fakeOP, nil).Once()
@@ -664,7 +664,7 @@ func TestObservabilityPlaneResult_GetK8sClient(t *testing.T) {
 		},
 		{
 			name:   "cluster-scoped ClusterObservabilityPlane dispatches correctly",
-			result: &ObservabilityPlaneResult{ClusterObservabilityPlane: &openchoreov1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "cop"}}},
+			result: &ObservabilityPlaneResult{ClusterObservabilityPlane: &openritiv1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "cop"}}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().ClusterObservabilityPlaneClient(mock.Anything).Return(fakeOP, nil).Once()
@@ -694,7 +694,7 @@ func TestObservabilityPlaneResult_GetK8sClient(t *testing.T) {
 	}
 
 	t.Run("nil provider returns error", func(t *testing.T) {
-		result := &ObservabilityPlaneResult{ObservabilityPlane: &openchoreov1alpha1.ObservabilityPlane{}}
+		result := &ObservabilityPlaneResult{ObservabilityPlane: &openritiv1alpha1.ObservabilityPlane{}}
 		_, err := result.GetK8sClient(nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no ObservabilityPlaneClientProvider configured")
@@ -712,7 +712,7 @@ func TestWorkflowPlaneResult_GetK8sClient(t *testing.T) {
 	}{
 		{
 			name:   "namespace-scoped WorkflowPlane dispatches correctly",
-			result: &WorkflowPlaneResult{WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "wp"}}},
+			result: &WorkflowPlaneResult{WorkflowPlane: &openritiv1alpha1.WorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "wp"}}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().WorkflowPlaneClient(mock.Anything).Return(fakeWP, nil).Once()
@@ -721,7 +721,7 @@ func TestWorkflowPlaneResult_GetK8sClient(t *testing.T) {
 		},
 		{
 			name:   "cluster-scoped ClusterWorkflowPlane dispatches correctly",
-			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openchoreov1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "cwp"}}},
+			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openritiv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "cwp"}}},
 			provider: func() *k8sMocks.MockPlaneClientProvider {
 				m := &k8sMocks.MockPlaneClientProvider{}
 				m.EXPECT().ClusterWorkflowPlaneClient(mock.Anything).Return(fakeWP, nil).Once()
@@ -751,7 +751,7 @@ func TestWorkflowPlaneResult_GetK8sClient(t *testing.T) {
 	}
 
 	t.Run("nil provider returns error", func(t *testing.T) {
-		result := &WorkflowPlaneResult{WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{}}
+		result := &WorkflowPlaneResult{WorkflowPlane: &openritiv1alpha1.WorkflowPlane{}}
 		_, err := result.GetK8sClient(nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no WorkflowPlaneClientProvider configured")
@@ -761,13 +761,13 @@ func TestWorkflowPlaneResult_GetK8sClient(t *testing.T) {
 // ============================================================================
 
 func TestDataPlaneResult_ToDataPlane_WithDataPlane(t *testing.T) {
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "my-dp",
 			Namespace: "test-ns",
 			UID:       "dp-uid-123",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "plane-1",
 		},
 	}
@@ -780,24 +780,24 @@ func TestDataPlaneResult_ToDataPlane_WithDataPlane(t *testing.T) {
 }
 
 func TestDataPlaneResult_ToDataPlane_WithClusterDataPlane(t *testing.T) {
-	cdp := &openchoreov1alpha1.ClusterDataPlane{
+	cdp := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        "cluster-dp",
 			UID:         "cdp-uid-456",
 			Annotations: map[string]string{"example.com/team": "platform"},
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "shared-plane",
-			Gateway: openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
+			Gateway: openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
 						Name:      "public-gw",
 						Namespace: "gw-ns",
 					},
 				},
 			},
-			ObservabilityPlaneRef: &openchoreov1alpha1.ClusterObservabilityPlaneRef{
-				Kind: openchoreov1alpha1.ClusterObservabilityPlaneRefKindClusterObservabilityPlane,
+			ObservabilityPlaneRef: &openritiv1alpha1.ClusterObservabilityPlaneRef{
+				Kind: openritiv1alpha1.ClusterObservabilityPlaneRefKindClusterObservabilityPlane,
 				Name: "shared-obs",
 			},
 		},
@@ -821,7 +821,7 @@ func TestDataPlaneResult_ToDataPlane_WithClusterDataPlane(t *testing.T) {
 
 	// Verify ObservabilityPlaneRef is mapped from ClusterObservabilityPlaneRef
 	require.NotNil(t, got.Spec.ObservabilityPlaneRef)
-	assert.Equal(t, openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane, got.Spec.ObservabilityPlaneRef.Kind)
+	assert.Equal(t, openritiv1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane, got.Spec.ObservabilityPlaneRef.Kind)
 	assert.Equal(t, "shared-obs", got.Spec.ObservabilityPlaneRef.Name)
 
 	// Annotations must carry onto the facade so they reach the render context
@@ -830,12 +830,12 @@ func TestDataPlaneResult_ToDataPlane_WithClusterDataPlane(t *testing.T) {
 }
 
 func TestDataPlaneResult_ToDataPlane_WithClusterDataPlane_NoObsRef(t *testing.T) {
-	cdp := &openchoreov1alpha1.ClusterDataPlane{
+	cdp := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "cluster-dp-no-obs",
 			UID:  "cdp-uid-789",
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID:               "plane-no-obs",
 			ObservabilityPlaneRef: nil,
 		},
@@ -874,47 +874,47 @@ func TestDataPlaneResult_GetObservabilityPlane(t *testing.T) {
 	}{
 		{
 			name: "DataPlane with explicit obs ref",
-			result: &DataPlaneResult{DataPlane: &openchoreov1alpha1.DataPlane{
+			result: &DataPlaneResult{DataPlane: &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "test-ns"},
-				Spec: openchoreov1alpha1.DataPlaneSpec{
-					ObservabilityPlaneRef: &openchoreov1alpha1.ObservabilityPlaneRef{
-						Kind: openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "my-obs",
+				Spec: openritiv1alpha1.DataPlaneSpec{
+					ObservabilityPlaneRef: &openritiv1alpha1.ObservabilityPlaneRef{
+						Kind: openritiv1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "my-obs",
 					},
 				},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "my-obs", Namespace: "test-ns"}}},
+			objects:  []client.Object{&openritiv1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "my-obs", Namespace: "test-ns"}}},
 			wantName: "my-obs",
 			wantNS:   true,
 		},
 		{
 			name: "ClusterDataPlane with explicit cluster obs ref",
-			result: &DataPlaneResult{ClusterDataPlane: &openchoreov1alpha1.ClusterDataPlane{
+			result: &DataPlaneResult{ClusterDataPlane: &openritiv1alpha1.ClusterDataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "cluster-dp"},
-				Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
-					ObservabilityPlaneRef: &openchoreov1alpha1.ClusterObservabilityPlaneRef{
-						Kind: openchoreov1alpha1.ClusterObservabilityPlaneRefKindClusterObservabilityPlane, Name: "shared-obs",
+				Spec: openritiv1alpha1.ClusterDataPlaneSpec{
+					ObservabilityPlaneRef: &openritiv1alpha1.ClusterObservabilityPlaneRef{
+						Kind: openritiv1alpha1.ClusterObservabilityPlaneRefKindClusterObservabilityPlane, Name: "shared-obs",
 					},
 				},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "shared-obs"}}},
+			objects:  []client.Object{&openritiv1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "shared-obs"}}},
 			wantName: "shared-obs",
 			wantNS:   false,
 		},
 		{
 			name: "ClusterDataPlane nil ref defaults to cluster default",
-			result: &DataPlaneResult{ClusterDataPlane: &openchoreov1alpha1.ClusterDataPlane{
+			result: &DataPlaneResult{ClusterDataPlane: &openritiv1alpha1.ClusterDataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "cluster-dp-no-ref"},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}},
+			objects:  []client.Object{&openritiv1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}},
 			wantName: "default",
 			wantNS:   false,
 		},
 		{
 			name: "DataPlane with nil obs ref defaults to namespace default",
-			result: &DataPlaneResult{DataPlane: &openchoreov1alpha1.DataPlane{
+			result: &DataPlaneResult{DataPlane: &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "test-ns"},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "test-ns"}}},
+			objects:  []client.Object{&openritiv1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "test-ns"}}},
 			wantName: "default",
 			wantNS:   true,
 		},
@@ -963,47 +963,47 @@ func TestWorkflowPlaneResult_GetObservabilityPlane(t *testing.T) {
 	}{
 		{
 			name: "WorkflowPlane with explicit obs ref",
-			result: &WorkflowPlaneResult{WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{
+			result: &WorkflowPlaneResult{WorkflowPlane: &openritiv1alpha1.WorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "my-wp", Namespace: "test-ns"},
-				Spec: openchoreov1alpha1.WorkflowPlaneSpec{
-					ObservabilityPlaneRef: &openchoreov1alpha1.ObservabilityPlaneRef{
-						Kind: openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "my-obs",
+				Spec: openritiv1alpha1.WorkflowPlaneSpec{
+					ObservabilityPlaneRef: &openritiv1alpha1.ObservabilityPlaneRef{
+						Kind: openritiv1alpha1.ObservabilityPlaneRefKindObservabilityPlane, Name: "my-obs",
 					},
 				},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "my-obs", Namespace: "test-ns"}}},
+			objects:  []client.Object{&openritiv1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "my-obs", Namespace: "test-ns"}}},
 			wantName: "my-obs",
 			wantNS:   true,
 		},
 		{
 			name: "ClusterWorkflowPlane with explicit cluster obs ref",
-			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openchoreov1alpha1.ClusterWorkflowPlane{
+			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openritiv1alpha1.ClusterWorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "cluster-wp"},
-				Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{
-					ObservabilityPlaneRef: &openchoreov1alpha1.ClusterObservabilityPlaneRef{
-						Kind: openchoreov1alpha1.ClusterObservabilityPlaneRefKindClusterObservabilityPlane, Name: "shared-obs",
+				Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{
+					ObservabilityPlaneRef: &openritiv1alpha1.ClusterObservabilityPlaneRef{
+						Kind: openritiv1alpha1.ClusterObservabilityPlaneRefKindClusterObservabilityPlane, Name: "shared-obs",
 					},
 				},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "shared-obs"}}},
+			objects:  []client.Object{&openritiv1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "shared-obs"}}},
 			wantName: "shared-obs",
 			wantNS:   false,
 		},
 		{
 			name: "ClusterWorkflowPlane nil ref defaults to cluster default",
-			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openchoreov1alpha1.ClusterWorkflowPlane{
+			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openritiv1alpha1.ClusterWorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "cluster-wp-no-ref"},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}},
+			objects:  []client.Object{&openritiv1alpha1.ClusterObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}},
 			wantName: "default",
 			wantNS:   false,
 		},
 		{
 			name: "WorkflowPlane with nil obs ref defaults to namespace default",
-			result: &WorkflowPlaneResult{WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{
+			result: &WorkflowPlaneResult{WorkflowPlane: &openritiv1alpha1.WorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "my-wp", Namespace: "test-ns"},
 			}},
-			objects:  []client.Object{&openchoreov1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "test-ns"}}},
+			objects:  []client.Object{&openritiv1alpha1.ObservabilityPlane{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "test-ns"}}},
 			wantName: "default",
 			wantNS:   true,
 		},
@@ -1046,29 +1046,29 @@ func TestWorkflowPlaneResult_GetSecretStoreName(t *testing.T) {
 	}{
 		{
 			name: "WorkflowPlane with secret store",
-			result: &WorkflowPlaneResult{WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{
-				Spec: openchoreov1alpha1.WorkflowPlaneSpec{SecretStoreRef: &openchoreov1alpha1.SecretStoreRef{Name: "my-store"}},
+			result: &WorkflowPlaneResult{WorkflowPlane: &openritiv1alpha1.WorkflowPlane{
+				Spec: openritiv1alpha1.WorkflowPlaneSpec{SecretStoreRef: &openritiv1alpha1.SecretStoreRef{Name: "my-store"}},
 			}},
 			want: "my-store",
 		},
 		{
 			name: "ClusterWorkflowPlane with secret store",
-			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openchoreov1alpha1.ClusterWorkflowPlane{
-				Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{SecretStoreRef: &openchoreov1alpha1.SecretStoreRef{Name: "cluster-store"}},
+			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openritiv1alpha1.ClusterWorkflowPlane{
+				Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{SecretStoreRef: &openritiv1alpha1.SecretStoreRef{Name: "cluster-store"}},
 			}},
 			want: "cluster-store",
 		},
 		{
 			name: "WorkflowPlane nil secret store ref",
-			result: &WorkflowPlaneResult{WorkflowPlane: &openchoreov1alpha1.WorkflowPlane{
-				Spec: openchoreov1alpha1.WorkflowPlaneSpec{SecretStoreRef: nil},
+			result: &WorkflowPlaneResult{WorkflowPlane: &openritiv1alpha1.WorkflowPlane{
+				Spec: openritiv1alpha1.WorkflowPlaneSpec{SecretStoreRef: nil},
 			}},
 			want: "",
 		},
 		{
 			name: "ClusterWorkflowPlane nil secret store ref",
-			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openchoreov1alpha1.ClusterWorkflowPlane{
-				Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{SecretStoreRef: nil},
+			result: &WorkflowPlaneResult{ClusterWorkflowPlane: &openritiv1alpha1.ClusterWorkflowPlane{
+				Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{SecretStoreRef: nil},
 			}},
 			want: "",
 		},
@@ -1094,21 +1094,21 @@ func TestObservabilityPlaneResult_GetSecretStoreName(t *testing.T) {
 	}{
 		{
 			name: "ObservabilityPlane with secret store",
-			result: &ObservabilityPlaneResult{ObservabilityPlane: &openchoreov1alpha1.ObservabilityPlane{
-				Spec: openchoreov1alpha1.ObservabilityPlaneSpec{SecretStoreRef: &openchoreov1alpha1.SecretStoreRef{Name: "my-store"}},
+			result: &ObservabilityPlaneResult{ObservabilityPlane: &openritiv1alpha1.ObservabilityPlane{
+				Spec: openritiv1alpha1.ObservabilityPlaneSpec{SecretStoreRef: &openritiv1alpha1.SecretStoreRef{Name: "my-store"}},
 			}},
 			want: "my-store",
 		},
 		{
 			name: "ClusterObservabilityPlane with secret store",
-			result: &ObservabilityPlaneResult{ClusterObservabilityPlane: &openchoreov1alpha1.ClusterObservabilityPlane{
-				Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{SecretStoreRef: &openchoreov1alpha1.SecretStoreRef{Name: "cluster-store"}},
+			result: &ObservabilityPlaneResult{ClusterObservabilityPlane: &openritiv1alpha1.ClusterObservabilityPlane{
+				Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{SecretStoreRef: &openritiv1alpha1.SecretStoreRef{Name: "cluster-store"}},
 			}},
 			want: "cluster-store",
 		},
 		{
 			name:   "ObservabilityPlane nil secret store ref",
-			result: &ObservabilityPlaneResult{ObservabilityPlane: &openchoreov1alpha1.ObservabilityPlane{}},
+			result: &ObservabilityPlaneResult{ObservabilityPlane: &openritiv1alpha1.ObservabilityPlane{}},
 			want:   "",
 		},
 		{
@@ -1129,12 +1129,12 @@ func TestResolveWorkflow(t *testing.T) {
 	scheme := newScheme(t)
 	ctx := context.Background()
 
-	wf := &openchoreov1alpha1.Workflow{ObjectMeta: metav1.ObjectMeta{Name: "docker", Namespace: "test-ns"}}
-	cwf := &openchoreov1alpha1.ClusterWorkflow{ObjectMeta: metav1.ObjectMeta{Name: "docker"}}
+	wf := &openritiv1alpha1.Workflow{ObjectMeta: metav1.ObjectMeta{Name: "docker", Namespace: "test-ns"}}
+	cwf := &openritiv1alpha1.ClusterWorkflow{ObjectMeta: metav1.ObjectMeta{Name: "docker"}}
 
 	tests := []struct {
 		name     string
-		kind     openchoreov1alpha1.WorkflowRefKind
+		kind     openritiv1alpha1.WorkflowRefKind
 		wfName   string
 		objects  []client.Object
 		wantName string
@@ -1151,7 +1151,7 @@ func TestResolveWorkflow(t *testing.T) {
 		},
 		{
 			name:     "explicit Workflow kind",
-			kind:     openchoreov1alpha1.WorkflowRefKindWorkflow,
+			kind:     openritiv1alpha1.WorkflowRefKindWorkflow,
 			wfName:   "docker",
 			objects:  []client.Object{wf},
 			wantName: "docker",
@@ -1159,7 +1159,7 @@ func TestResolveWorkflow(t *testing.T) {
 		},
 		{
 			name:     "explicit ClusterWorkflow kind",
-			kind:     openchoreov1alpha1.WorkflowRefKindClusterWorkflow,
+			kind:     openritiv1alpha1.WorkflowRefKindClusterWorkflow,
 			wfName:   "docker",
 			objects:  []client.Object{cwf},
 			wantName: "docker",
@@ -1167,13 +1167,13 @@ func TestResolveWorkflow(t *testing.T) {
 		},
 		{
 			name:    "Workflow not found",
-			kind:    openchoreov1alpha1.WorkflowRefKindWorkflow,
+			kind:    openritiv1alpha1.WorkflowRefKindWorkflow,
 			wfName:  "nonexistent",
 			wantErr: "not found",
 		},
 		{
 			name:    "ClusterWorkflow not found",
-			kind:    openchoreov1alpha1.WorkflowRefKindClusterWorkflow,
+			kind:    openritiv1alpha1.WorkflowRefKindClusterWorkflow,
 			wfName:  "nonexistent",
 			wantErr: "not found",
 		},
@@ -1215,9 +1215,9 @@ func TestResolveWorkflow(t *testing.T) {
 
 func TestWorkflowResult_GetWorkflowSpec_FromWorkflow(t *testing.T) {
 	result := &WorkflowResult{
-		Workflow: &openchoreov1alpha1.Workflow{
+		Workflow: &openritiv1alpha1.Workflow{
 			ObjectMeta: metav1.ObjectMeta{Name: "wf"},
-			Spec: openchoreov1alpha1.WorkflowSpec{
+			Spec: openritiv1alpha1.WorkflowSpec{
 				TTLAfterCompletion: "1h",
 			},
 		},
@@ -1229,12 +1229,12 @@ func TestWorkflowResult_GetWorkflowSpec_FromWorkflow(t *testing.T) {
 
 func TestWorkflowResult_GetWorkflowSpec_FromClusterWorkflow(t *testing.T) {
 	result := &WorkflowResult{
-		ClusterWorkflow: &openchoreov1alpha1.ClusterWorkflow{
+		ClusterWorkflow: &openritiv1alpha1.ClusterWorkflow{
 			ObjectMeta: metav1.ObjectMeta{Name: "cwf"},
-			Spec: openchoreov1alpha1.ClusterWorkflowSpec{
+			Spec: openritiv1alpha1.ClusterWorkflowSpec{
 				TTLAfterCompletion: "2h",
-				WorkflowPlaneRef: &openchoreov1alpha1.ClusterWorkflowPlaneRef{
-					Kind: openchoreov1alpha1.ClusterWorkflowPlaneRefKindClusterWorkflowPlane,
+				WorkflowPlaneRef: &openritiv1alpha1.ClusterWorkflowPlaneRef{
+					Kind: openritiv1alpha1.ClusterWorkflowPlaneRefKindClusterWorkflowPlane,
 					Name: "shared-wp",
 				},
 			},
@@ -1244,7 +1244,7 @@ func TestWorkflowResult_GetWorkflowSpec_FromClusterWorkflow(t *testing.T) {
 	spec := result.GetWorkflowSpec()
 	assert.Equal(t, "2h", spec.TTLAfterCompletion)
 	require.NotNil(t, spec.WorkflowPlaneRef)
-	assert.Equal(t, openchoreov1alpha1.WorkflowPlaneRefKind("ClusterWorkflowPlane"), spec.WorkflowPlaneRef.Kind)
+	assert.Equal(t, openritiv1alpha1.WorkflowPlaneRefKind("ClusterWorkflowPlane"), spec.WorkflowPlaneRef.Kind)
 	assert.Equal(t, "shared-wp", spec.WorkflowPlaneRef.Name)
 }
 
@@ -1253,9 +1253,9 @@ func TestWorkflowResult_GetWorkflowSpec_FromClusterWorkflow_NilWorkflowPlaneRef(
 	// GetWorkflowSpec defaults to ClusterWorkflowPlane "default" so ResolveWorkflowPlane
 	// always receives a non-nil ref.
 	result := &WorkflowResult{
-		ClusterWorkflow: &openchoreov1alpha1.ClusterWorkflow{
+		ClusterWorkflow: &openritiv1alpha1.ClusterWorkflow{
 			ObjectMeta: metav1.ObjectMeta{Name: "cwf-no-wp"},
-			Spec: openchoreov1alpha1.ClusterWorkflowSpec{
+			Spec: openritiv1alpha1.ClusterWorkflowSpec{
 				TTLAfterCompletion: "1h",
 			},
 		},
@@ -1264,14 +1264,14 @@ func TestWorkflowResult_GetWorkflowSpec_FromClusterWorkflow_NilWorkflowPlaneRef(
 	spec := result.GetWorkflowSpec()
 	assert.Equal(t, "1h", spec.TTLAfterCompletion)
 	require.NotNil(t, spec.WorkflowPlaneRef)
-	assert.Equal(t, openchoreov1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane, spec.WorkflowPlaneRef.Kind)
+	assert.Equal(t, openritiv1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane, spec.WorkflowPlaneRef.Kind)
 	assert.Equal(t, "default", spec.WorkflowPlaneRef.Name)
 }
 
 func TestWorkflowResult_GetWorkflowSpec_Empty(t *testing.T) {
 	result := &WorkflowResult{}
 	spec := result.GetWorkflowSpec()
-	assert.Equal(t, openchoreov1alpha1.WorkflowSpec{}, spec)
+	assert.Equal(t, openritiv1alpha1.WorkflowSpec{}, spec)
 }
 
 func TestWorkflowResult_GetName_Empty(t *testing.T) {

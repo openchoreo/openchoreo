@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -22,8 +22,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/dynamic"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
-	"github.com/openchoreo/openchoreo/internal/resourcetree/protocol"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/resourcetree/protocol"
 )
 
 // defaultMaxResponseBytes caps the total marshaled match payload of one

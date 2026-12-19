@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -9,9 +9,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	componentvalidation "github.com/openchoreo/openchoreo/internal/validation/component"
-	"github.com/openchoreo/openchoreo/internal/validation/schemautil"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	componentvalidation "github.com/openriti-platform/openriti/internal/validation/component"
+	"github.com/openriti-platform/openriti/internal/validation/schemautil"
 )
 
 // ValidateEndpointTypeSpec validates an EndpointTypeSpec. Returned errors carry

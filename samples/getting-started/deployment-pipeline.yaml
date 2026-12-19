@@ -1,13 +1,13 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: DeploymentPipeline
 metadata:
   name: default
   namespace: default
   annotations:
-    openchoreo.dev/display-name: Default Pipeline
-    openchoreo.dev/description: Standard deployment pipeline with dev, staging, and prod environments
+    openriti.dev/display-name: Default Pipeline
+    openriti.dev/description: Standard deployment pipeline with dev, staging, and prod environments
   labels:
-    openchoreo.dev/name: default
+    openriti.dev/name: default
 spec:
   promotionPaths:
     - sourceEnvironmentRef:

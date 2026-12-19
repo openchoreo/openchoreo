@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -24,8 +24,8 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
-	"github.com/openchoreo/openchoreo/internal/resourcetree/protocol"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/resourcetree/protocol"
 )
 
 // maxReconnectJitter spreads a herd of agents reconnecting after GOAWAY so

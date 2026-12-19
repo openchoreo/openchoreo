@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, type Page } from '@playwright/test';
@@ -13,7 +13,7 @@ export interface CreateNamespaceInput {
 // Namespace creation uses the "Namespace" Backstage Scaffolder template
 // (reachable via Create → "Use template Namespace"). The template is a PE-only
 // operation: it provisions a Kubernetes namespace carrying the
-// `openchoreo.dev/control-plane: "true"` label, which the OpenChoreo
+// `openriti.dev/control-plane: "true"` label, which the OpenRiti
 // catalog provider uses to ingest it as a `Domain` entity.
 //
 // Field labels come from the Namespace Scaffolder template YAML. If any label

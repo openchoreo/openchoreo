@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -20,8 +20,8 @@ import (
 	"github.com/gorilla/websocket"
 	"golang.org/x/term"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
 )
 
 // Stream type prefixes for the exec WebSocket protocol.

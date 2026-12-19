@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -52,7 +52,7 @@ class WriteGuardMiddleware(AgentMiddleware):
                 "the user's question using read tools only, then call "
                 "ChatResponse. If the user is asking to make a change, "
                 "explain that you can only read state and direct them to "
-                "the OpenChoreo UI or CLI for write operations."
+                "the OpenRiti UI or CLI for write operations."
             ),
             tool_call_id=request.tool_call.get("id", ""),
             name=name,

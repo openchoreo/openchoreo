@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: snip-frontend
@@ -29,7 +29,7 @@ spec:
           threshold: 5
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: snip-frontend
@@ -58,11 +58,11 @@ spec:
         envBindings:
           address: ANALYTICS_SERVICE_URL
   container:
-    image: cr.openchoreo.dev/openchoreo/samples/snip-frontend:latest
+    image: cr.openriti.dev/openriti-platform/samples/snip-frontend:latest
     env:
       - key: PORT
         value: "3000"
       - key: OTEL_ENABLED
         value: "true"
       - key: OTEL_EXPORTER_ENDPOINT
-        value: "http://opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4318"
+        value: "http://opentelemetry-collector.openriti-observability-plane.svc.cluster.local:4318"

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package jwt
@@ -11,7 +11,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	apilogger "github.com/openriti-platform/openriti/internal/server/middleware/logger"
 )
 
 // Middleware creates a new JWT authentication middleware with the given configuration
@@ -196,6 +197,7 @@ func Middleware(config Config) func(http.Handler) http.Handler {
 
 				// Store SubjectContext in context using the auth package helper
 				ctx = auth.SetSubjectContext(ctx, subjectCtx)
+				apilogger.SetSubject(ctx, subjectCtx.ID, subjectCtx.Issuer, subjectCtx.Type)
 
 				config.Logger.Debug("JWT authentication successful with subject resolution",
 					"path", r.URL.Path,
@@ -205,6 +207,9 @@ func Middleware(config Config) func(http.Handler) http.Handler {
 					"entitlement_claim", subjectCtx.EntitlementClaim,
 				)
 			} else {
+				sub, _ := claims["sub"].(string)
+				iss, _ := claims["iss"].(string)
+				apilogger.SetSubject(ctx, sub, iss, "unknown")
 				config.Logger.Debug("JWT authentication successful",
 					"path", r.URL.Path,
 					"method", r.Method,

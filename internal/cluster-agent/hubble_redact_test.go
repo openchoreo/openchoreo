@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -50,15 +50,15 @@ func sampleFlow() *observer.GetFlowsResponse {
 				Source: &flow.Endpoint{
 					ID:        666,
 					Identity:  12476,
-					Namespace: "openchoreo-observability-plane",
+					Namespace: "openriti-observability-plane",
 					PodName:   "opentelemetry-collector-74864bd658-z5nk6",
 					Labels: []string{
 						"k8s:app.kubernetes.io/instance=observability-traces-opensearch",
 						"k8s:app.kubernetes.io/name=opentelemetry-collector",
-						"k8s:io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name=openchoreo-observability-plane",
+						"k8s:io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name=openriti-observability-plane",
 						"k8s:io.cilium.k8s.policy.cluster=default",
 						"k8s:io.cilium.k8s.policy.serviceaccount=opentelemetry-collector",
-						"k8s:io.kubernetes.pod.namespace=openchoreo-observability-plane",
+						"k8s:io.kubernetes.pod.namespace=openriti-observability-plane",
 					},
 					Workloads: []*flow.Workload{{Name: "opentelemetry-collector", Kind: "Deployment"}},
 				},
@@ -71,13 +71,13 @@ func sampleFlow() *observer.GetFlowsResponse {
 						"k8s:io.cilium.k8s.policy.cluster=default",
 						"k8s:io.cilium.k8s.policy.serviceaccount=default",
 						"k8s:io.kubernetes.pod.namespace=dp-default-url-shortener-development-a16f373a",
-						"k8s:openchoreo.dev/component-uid=43f3d9e0-15c3-4599-aa9a-34710da07e6e",
-						"k8s:openchoreo.dev/component=snip-api-service",
-						"k8s:openchoreo.dev/environment-uid=cb6b3d47-f636-4e2d-aaa3-1b2b70283401",
-						"k8s:openchoreo.dev/environment=development",
-						"k8s:openchoreo.dev/namespace=default",
-						"k8s:openchoreo.dev/project-uid=a0cf72ba-6573-4015-b8e3-f526e290a260",
-						"k8s:openchoreo.dev/project=url-shortener",
+						"k8s:openriti.dev/component-uid=43f3d9e0-15c3-4599-aa9a-34710da07e6e",
+						"k8s:openriti.dev/component=snip-api-service",
+						"k8s:openriti.dev/environment-uid=cb6b3d47-f636-4e2d-aaa3-1b2b70283401",
+						"k8s:openriti.dev/environment=development",
+						"k8s:openriti.dev/namespace=default",
+						"k8s:openriti.dev/project-uid=a0cf72ba-6573-4015-b8e3-f526e290a260",
+						"k8s:openriti.dev/project=url-shortener",
 					},
 					Workloads: []*flow.Workload{{Name: "snip-api-service-development-53bed701", Kind: "Deployment"}},
 				},
@@ -110,7 +110,7 @@ func TestRedactFlowResponse_StripsHostAndCiliumInternals(t *testing.T) {
 	}
 }
 
-func TestRedactFlowResponse_InScopePeerKeepsOpenChoreoLabels(t *testing.T) {
+func TestRedactFlowResponse_InScopePeerKeepsOpenRitiLabels(t *testing.T) {
 	resp := sampleFlow()
 	require.True(t, redactFlowResponse(resp, tenantScope()))
 
@@ -123,9 +123,9 @@ func TestRedactFlowResponse_InScopePeerKeepsOpenChoreoLabels(t *testing.T) {
 		assert.NotContains(t, l, "io.cilium.", "all cilium labels must be stripped")
 		assert.NotContains(t, l, "-uid=", "object UIDs are noise; not for the wire")
 	}
-	assert.Contains(t, dst.Labels, "k8s:openchoreo.dev/project=url-shortener")
-	assert.Contains(t, dst.Labels, "k8s:openchoreo.dev/component=snip-api-service")
-	assert.Contains(t, dst.Labels, "k8s:openchoreo.dev/environment=development")
+	assert.Contains(t, dst.Labels, "k8s:openriti.dev/project=url-shortener")
+	assert.Contains(t, dst.Labels, "k8s:openriti.dev/component=snip-api-service")
+	assert.Contains(t, dst.Labels, "k8s:openriti.dev/environment=development")
 }
 
 func TestRedactFlowResponse_OutOfScopePeerCollapsesLabels(t *testing.T) {
@@ -139,11 +139,11 @@ func TestRedactFlowResponse_OutOfScopePeerCollapsesLabels(t *testing.T) {
 	src := resp.GetFlow().GetSource()
 	require.NotNil(t, src)
 	assert.Equal(t, "opentelemetry-collector-74864bd658-z5nk6", src.PodName)
-	assert.Equal(t, "openchoreo-observability-plane", src.Namespace)
+	assert.Equal(t, "openriti-observability-plane", src.Namespace)
 	assert.Nil(t, src.Workloads, "peer workload kind/name not exposed when out-of-scope")
 
 	assert.Equal(t,
-		[]string{"k8s:io.kubernetes.pod.namespace=openchoreo-observability-plane"},
+		[]string{"k8s:io.kubernetes.pod.namespace=openriti-observability-plane"},
 		src.Labels,
 		"out-of-scope peer keeps only its k8s namespace; SA + Helm labels stripped")
 }
@@ -172,9 +172,9 @@ func TestEndpointInScope_EnvironmentWide(t *testing.T) {
 	// namespace+environment — used when callers tail a whole environment.
 	scope := wirelogsScope{environment: "development", namespace: "default"}
 	ep := &flow.Endpoint{Labels: []string{
-		"k8s:openchoreo.dev/namespace=default",
-		"k8s:openchoreo.dev/environment=development",
-		"k8s:openchoreo.dev/project=url-shortener",
+		"k8s:openriti.dev/namespace=default",
+		"k8s:openriti.dev/environment=development",
+		"k8s:openriti.dev/project=url-shortener",
 	}}
 	assert.True(t, endpointInScope(ep, scope))
 }
@@ -182,10 +182,10 @@ func TestEndpointInScope_EnvironmentWide(t *testing.T) {
 func TestEndpointInScope_ProjectMismatchRejects(t *testing.T) {
 	scope := tenantScope()
 	ep := &flow.Endpoint{Labels: []string{
-		"k8s:openchoreo.dev/namespace=default",
-		"k8s:openchoreo.dev/environment=development",
-		"k8s:openchoreo.dev/project=other-project",
-		"k8s:openchoreo.dev/component=snip-api-service",
+		"k8s:openriti.dev/namespace=default",
+		"k8s:openriti.dev/environment=development",
+		"k8s:openriti.dev/project=other-project",
+		"k8s:openriti.dev/component=snip-api-service",
 	}}
 	assert.False(t, endpointInScope(ep, scope),
 		"a project mismatch is enough to mark the peer out-of-scope even if other labels line up")
@@ -197,10 +197,10 @@ func TestEndpointInScope_DuplicateLabelsDoNotInflateMatch(t *testing.T) {
 	// appears twice — naive counting would treat it as a full match.
 	scope := tenantScope()
 	ep := &flow.Endpoint{Labels: []string{
-		"k8s:openchoreo.dev/namespace=default",
-		"k8s:openchoreo.dev/namespace=default",
-		"k8s:openchoreo.dev/environment=development",
-		"k8s:openchoreo.dev/environment=development",
+		"k8s:openriti.dev/namespace=default",
+		"k8s:openriti.dev/namespace=default",
+		"k8s:openriti.dev/environment=development",
+		"k8s:openriti.dev/environment=development",
 	}}
 	assert.False(t, endpointInScope(ep, scope),
 		"missing project+component must still mark endpoint out-of-scope despite duplicate matches on namespace/environment")
@@ -209,13 +209,13 @@ func TestEndpointInScope_DuplicateLabelsDoNotInflateMatch(t *testing.T) {
 // lineEndpoint is a pod of tenantScope's component on the given release line; empty is the main line.
 func lineEndpoint(line string) *flow.Endpoint {
 	ls := []string{
-		"k8s:openchoreo.dev/namespace=default",
-		"k8s:openchoreo.dev/environment=development",
-		"k8s:openchoreo.dev/project=url-shortener",
-		"k8s:openchoreo.dev/component=snip-api-service",
+		"k8s:openriti.dev/namespace=default",
+		"k8s:openriti.dev/environment=development",
+		"k8s:openriti.dev/project=url-shortener",
+		"k8s:openriti.dev/component=snip-api-service",
 	}
 	if line != "" {
-		ls = append(ls, "k8s:openchoreo.dev/release-line="+line)
+		ls = append(ls, "k8s:openriti.dev/release-line="+line)
 	}
 	return &flow.Endpoint{Labels: ls}
 }
@@ -253,12 +253,12 @@ func TestEndpointInScope_ReleaseLines(t *testing.T) {
 func TestFilterLabels_DropsCiliumAndUIDsForInScope(t *testing.T) {
 	got := filterLabels([]string{
 		"k8s:io.cilium.k8s.policy.cluster=default",
-		"k8s:openchoreo.dev/project=url-shortener",
-		"k8s:openchoreo.dev/project-uid=abc-123",
+		"k8s:openriti.dev/project=url-shortener",
+		"k8s:openriti.dev/project-uid=abc-123",
 		"k8s:app.kubernetes.io/name=snip",
 	}, true)
 	assert.ElementsMatch(t, []string{
-		"k8s:openchoreo.dev/project=url-shortener",
+		"k8s:openriti.dev/project=url-shortener",
 		"k8s:app.kubernetes.io/name=snip",
 	}, got)
 }
@@ -267,16 +267,16 @@ func TestFilterLabels_OutOfScopeKeepsOnlyNamespace(t *testing.T) {
 	got := filterLabels([]string{
 		"k8s:io.cilium.k8s.policy.serviceaccount=opentelemetry-collector",
 		"k8s:app.kubernetes.io/instance=observability-traces-opensearch",
-		"k8s:io.kubernetes.pod.namespace=openchoreo-observability-plane",
-		"k8s:openchoreo.dev/namespace=openchoreo-observability-plane",
+		"k8s:io.kubernetes.pod.namespace=openriti-observability-plane",
+		"k8s:openriti.dev/namespace=openriti-observability-plane",
 	}, false)
-	assert.Equal(t, []string{"k8s:io.kubernetes.pod.namespace=openchoreo-observability-plane"}, got)
+	assert.Equal(t, []string{"k8s:io.kubernetes.pod.namespace=openriti-observability-plane"}, got)
 }
 
 func TestParseLabel(t *testing.T) {
-	k, v, ok := parseLabel("k8s:openchoreo.dev/project=url-shortener")
+	k, v, ok := parseLabel("k8s:openriti.dev/project=url-shortener")
 	require.True(t, ok)
-	assert.Equal(t, "openchoreo.dev/project", k)
+	assert.Equal(t, "openriti.dev/project", k)
 	assert.Equal(t, "url-shortener", v)
 
 	_, _, ok = parseLabel("no-equals-sign")

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 func TestObservedResourceID(t *testing.T) {
@@ -53,7 +53,7 @@ func TestObservedResourceID(t *testing.T) {
 }
 
 func TestObservedResources(t *testing.T) {
-	claims := []openchoreov1alpha1.ObservedResourceClaim{
+	claims := []openritiv1alpha1.ObservedResourceClaim{
 		{APIVersion: "apps/v1", Kind: "Deployment", Name: "api"},
 		{APIVersion: "autoscaling/v1", Kind: "HorizontalPodAutoscaler", Name: "api"},
 		{APIVersion: "autoscaling/v2", Kind: "HorizontalPodAutoscaler", Name: "api"},

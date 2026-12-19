@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package apply
@@ -17,9 +17,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // resourceInfo holds extracted metadata from a YAML resource.
@@ -29,6 +30,9 @@ type resourceInfo struct {
 	name       string
 	namespace  string
 }
+
+// stdinReader allows overriding standard input in tests.
+var stdinReader io.Reader = os.Stdin
 
 // Apply applies resources from the specified file or directory.
 func Apply(c *client.Client, params Params) error {
@@ -53,8 +57,8 @@ func Apply(c *client.Client, params Params) error {
 	defaultNamespace := resolveDefaultNamespace()
 
 	ctx := context.Background()
-	totalResources := 0
-	var errs []string
+	applied := 0
+	var errs, warnings []string
 
 	for _, filePath := range resourceFiles {
 		content, err := readResourceContent(ctx, filePath)
@@ -69,29 +73,63 @@ func Apply(c *client.Client, params Params) error {
 			continue
 		}
 
-		totalResources += len(resources)
 		for _, resource := range resources {
-			if err := applyResource(ctx, genClient, registry, resource, defaultNamespace); err != nil {
+			err := applyResource(ctx, genClient, registry, resource, defaultNamespace, params.DryRun)
+			var w *applyWarning
+			switch {
+			case err == nil:
+				applied++
+			case errors.As(err, &w):
+				warnings = append(warnings, w.Error())
+			default:
 				errs = append(errs, err.Error())
 			}
 		}
 	}
 
-	applied := totalResources - len(errs)
-
+	for _, w := range warnings {
+		fmt.Printf("Warning: %s\n", w)
+	}
 	for _, e := range errs {
 		fmt.Printf("Error: %s\n", e)
 	}
 
+	var issues []string
 	if len(errs) > 0 {
-		fmt.Printf("\nApplied %d resource(s) from %d file(s) with %d error(s)\n",
-			applied, len(resourceFiles), len(errs))
-		return fmt.Errorf("apply completed with %d error(s)", len(errs))
+		issues = append(issues, fmt.Sprintf("%d error(s)", len(errs)))
+	}
+	if len(warnings) > 0 {
+		issues = append(issues, fmt.Sprintf("%d warning(s)", len(warnings)))
 	}
 
-	fmt.Printf("\nApplied %d resource(s) from %d file(s)\n", applied, len(resourceFiles))
+	var summary string
+	if params.DryRun {
+		summary = fmt.Sprintf("\nDry run: %d resource(s) would be applied from %d file(s)", applied, len(resourceFiles))
+	} else {
+		summary = fmt.Sprintf("\nApplied %d resource(s) from %d file(s)", applied, len(resourceFiles))
+	}
+	if len(issues) > 0 {
+		summary += " with " + strings.Join(issues, " and ")
+	}
+	fmt.Println(summary)
+
+	if len(errs) > 0 {
+		if params.DryRun {
+			return fmt.Errorf("dry run completed with %d error(s)", len(errs))
+		}
+		return fmt.Errorf("apply completed with %d error(s)", len(errs))
+	}
 	return nil
 }
+
+// applyWarning is returned by applyResource for resources that were skipped for an
+// expected reason, such as a create-only resource that already exists. Apply reports
+// these as warnings and does not count them as failures.
+type applyWarning struct {
+	msg string
+}
+
+func (w *applyWarning) Error() string { return w.msg }
 
 // extractResourceInfo extracts kind, apiVersion, name, and namespace from a resource map.
 func extractResourceInfo(resource map[string]interface{}) (resourceInfo, error) {
@@ -126,6 +164,19 @@ func stripKindAndAPIVersion(resource map[string]interface{}) ([]byte, error) {
 	return json.Marshal(resource)
 }
 
+// isControlPlaneNamespace reports whether the resource is a core v1 Namespace labeled as an
+// OpenRiti control plane namespace, as produced by 'occ export'. These map onto the
+// OpenRiti Namespace API even though they are not in the openriti.dev group.
+func isControlPlaneNamespace(info resourceInfo, resource map[string]interface{}) bool {
+	if info.apiVersion != "v1" || info.kind != "Namespace" {
+		return false
+	}
+	metadata, _ := resource["metadata"].(map[string]interface{})
+	resourceLabels, _ := metadata["labels"].(map[string]interface{})
+	value, _ := resourceLabels[labels.LabelKeyControlPlaneNamespace].(string)
+	return value == labels.LabelValueTrue
+}
+
 // applyResource applies a single resource using the registry.
 func applyResource(
 	ctx context.Context,
@@ -133,6 +184,7 @@ func applyResource(
 	registry map[string]resourceEntry,
 	resource map[string]interface{},
 	defaultNamespace string,
+	dryRun bool,
 ) error {
 	info, err := extractResourceInfo(resource)
 	if err != nil {
@@ -145,7 +197,7 @@ func applyResource(
 	}
 
 	// Validate apiVersion if present
-	if info.apiVersion != "" && !strings.Contains(info.apiVersion, apiGroup) {
+	if info.apiVersion != "" && !strings.Contains(info.apiVersion, apiGroup) && !isControlPlaneNamespace(info, resource) {
 		return fmt.Errorf("%s/%s: unsupported apiVersion %q (expected group %q)", strings.ToLower(info.kind), info.name, info.apiVersion, apiGroup)
 	}
 
@@ -187,7 +239,11 @@ func applyResource(
 	case http.StatusOK:
 		// Resource exists — update (or error for create-only)
 		if entry.capability == capCreateOnly {
-			return fmt.Errorf("%s/%s: resource already exists and cannot be updated (create-only resource)", strings.ToLower(info.kind), info.name)
+			return &applyWarning{msg: fmt.Sprintf("%s/%s: resource already exists and cannot be updated (create-only resource)", strings.ToLower(info.kind), info.name)}
+		}
+		if dryRun {
+			fmt.Printf("%s/%s configured (dry run)\n", strings.ToLower(info.kind), info.name)
+			return nil
 		}
 		code, body, err := entry.update(ctx, c, ns, info.name, bytes.NewReader(jsonBody))
 		if err != nil {
@@ -200,6 +256,10 @@ func applyResource(
 
 	case http.StatusNotFound:
 		// Resource doesn't exist — create
+		if dryRun {
+			fmt.Printf("%s/%s created (dry run)\n", strings.ToLower(info.kind), info.name)
+			return nil
+		}
 		code, body, err := entry.create(ctx, c, ns, bytes.NewReader(jsonBody))
 		if err != nil {
 			return fmt.Errorf("%s/%s: create failed: %w", strings.ToLower(info.kind), info.name, err)
@@ -244,6 +304,10 @@ func resolveDefaultNamespace() string {
 
 // discoverResourceFiles discovers all YAML files to process.
 func discoverResourceFiles(path string) ([]string, error) {
+	if path == "-" {
+		return []string{"-"}, nil
+	}
+
 	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
 		return []string{path}, nil
 	}
@@ -280,8 +344,19 @@ func discoverResourceFiles(path string) ([]string, error) {
 	return yamlFiles, nil
 }
 
-// readResourceContent reads resource content from file or URL.
+// readResourceContent reads resource content from file, standard input, or URL.
 func readResourceContent(ctx context.Context, filePath string) ([]byte, error) {
+	if filePath == "-" {
+		content, err := io.ReadAll(stdinReader)
+		if err != nil {
+			return nil, fmt.Errorf("error reading from standard input: %w", err)
+		}
+		if len(bytes.TrimSpace(content)) == 0 {
+			return nil, fmt.Errorf("standard input is empty")
+		}
+		return content, nil
+	}
+
 	if strings.HasPrefix(filePath, "http://") || strings.HasPrefix(filePath, "https://") {
 		// #nosec G107 - URL is validated to be HTTP/HTTPS and is intentional functionality
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, filePath, nil)

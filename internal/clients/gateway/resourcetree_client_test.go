@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package gateway
@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/resourcetree/protocol"
+	"github.com/openriti-platform/openriti/internal/resourcetree/protocol"
 )
 
 func newResourceTreeTestClient(t *testing.T, handler http.HandlerFunc) *Client {

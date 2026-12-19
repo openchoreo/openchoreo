@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -14,12 +14,12 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
 	clusterDataPlane   = "e2e-shared"
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 
 	projectName = "default"
@@ -84,53 +84,53 @@ func cpNamespaceYAML() string {
 		TypeMeta: metav1.TypeMeta{APIVersion: kubernetesAPIVerV1, Kind: "Namespace"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:   cpNs,
-			Labels: map[string]string{"openchoreo.dev/control-plane": "true"},
+			Labels: map[string]string{"openriti.dev/control-plane": "true"},
 		},
 	})
 }
 
 func platformResourcesYAML() string {
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: cpNs},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-				SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: envDev},
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{Name: envStaging}},
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{{
+				SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: envDev},
+				TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{Name: envStaging}},
 			}},
 		},
 	}
 	docs := []any{pipeline}
 	for _, envName := range []string{envDev, envStaging} {
-		docs = append(docs, &openchoreov1alpha1.Environment{
-			TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		docs = append(docs, &openritiv1alpha1.Environment{
+			TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: metav1.ObjectMeta{Name: envName, Namespace: cpNs},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 			},
 		})
 	}
-	docs = append(docs, &openchoreov1alpha1.Project{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+	docs = append(docs, &openritiv1alpha1.Project{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 		ObjectMeta: metav1.ObjectMeta{Name: projectName, Namespace: cpNs},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type: openchoreov1alpha1.ProjectTypeRef{
-				Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType,
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type: openritiv1alpha1.ProjectTypeRef{
+				Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType,
 				Name: "default",
 			},
 		},
 	})
 	// Unpinned ProjectReleaseBindings make the data-plane cell namespaces exist.
 	for _, envName := range []string{envDev, envStaging} {
-		docs = append(docs, &openchoreov1alpha1.ProjectReleaseBinding{
-			TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+		docs = append(docs, &openritiv1alpha1.ProjectReleaseBinding{
+			TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 			ObjectMeta: metav1.ObjectMeta{Name: projectName + "-" + envName, Namespace: cpNs},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
 				Environment: envName,
 			},
 		})
@@ -144,34 +144,34 @@ func platformResourcesYAML() string {
 // routes is what admits the gateway to the component's pods. The component's
 // own policy admits only its project.
 func backendComponentYAML(name string) string {
-	comp := &openchoreov1alpha1.Component{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+	comp := &openritiv1alpha1.Component{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: cpNs},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: projectName},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: projectName},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: componentTypeService,
 			},
 			AutoDeploy: true,
 		},
 	}
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
+	workload := &openritiv1alpha1.Workload{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Workload"},
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: cpNs},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: projectName, ComponentName: name},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{ProjectName: projectName, ComponentName: name},
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: "hashicorp/http-echo",
 					Args:  []string{"-text=" + name, "-listen=:8080"},
 				},
-				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+				Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 					// No visibility on the workload: the Endpoint carries it, and
 					// its own network policy admits the gateway. The ComponentType
 					// renders no route of its own.
 					"http": {
-						Protocol: openchoreov1alpha1.EndpointProtocolHTTP,
+						Protocol: openritiv1alpha1.EndpointProtocolHTTP,
 						Port:     8080,
 					},
 				},
@@ -182,11 +182,11 @@ func backendComponentYAML(name string) string {
 }
 
 func releaseBindingYAML(component, releaseName, environment string) string {
-	return mustYAMLDocs(&openchoreov1alpha1.ReleaseBinding{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ReleaseBinding"},
+	return mustYAMLDocs(&openritiv1alpha1.ReleaseBinding{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ReleaseBinding"},
 		ObjectMeta: metav1.ObjectMeta{Name: component + "-" + environment, Namespace: cpNs},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: projectName, ComponentName: component},
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: projectName, ComponentName: component},
 			ReleaseName: releaseName,
 			Environment: environment,
 		},
@@ -194,23 +194,23 @@ func releaseBindingYAML(component, releaseName, environment string) string {
 }
 
 func clusterEndpointTypeYAML() string {
-	return mustYAMLDocs(&openchoreov1alpha1.ClusterEndpointType{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ClusterEndpointType"},
+	return mustYAMLDocs(&openritiv1alpha1.ClusterEndpointType{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ClusterEndpointType"},
 		ObjectMeta: metav1.ObjectMeta{Name: endpointTypeName},
-		Spec: openchoreov1alpha1.ClusterEndpointTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTemplate{{
+		Spec: openritiv1alpha1.ClusterEndpointTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTemplate{{
 				ID:          "httproute-external",
 				IncludeWhen: `${"external" in visibility}`,
 				Template:    &runtime.RawExtension{Raw: []byte(weightedRouteTemplate)},
 			}},
 			// Built from the same gateway data as the route's hostname, so the
 			// test can call the endpoint on the URL the binding reports.
-			URLs: &openchoreov1alpha1.EndpointTypeURLs{External: &openchoreov1alpha1.EndpointURLTemplate{
+			URLs: &openritiv1alpha1.EndpointTypeURLs{External: &openritiv1alpha1.EndpointURLTemplate{
 				Scheme:   "http",
 				Host:     "${metadata.environmentName}-${metadata.endpointName}.${gateway.ingress.external.http.host}",
 				Port:     "${gateway.ingress.external.http.port}",
 				Path:     "/",
-				Security: &openchoreov1alpha1.EndpointSecurityTemplate{Scheme: "none"},
+				Security: &openritiv1alpha1.EndpointSecurityTemplate{Scheme: "none"},
 			}},
 		},
 	})
@@ -219,25 +219,25 @@ func clusterEndpointTypeYAML() string {
 // endpointYAML returns the Endpoint splitting traffic between the two
 // backend components with the given weights.
 func endpointYAML(stableWeight, canaryWeight int32) string {
-	backend := func(name, component string, weight int32) openchoreov1alpha1.EndpointBackendRef {
-		return openchoreov1alpha1.EndpointBackendRef{
+	backend := func(name, component string, weight int32) openritiv1alpha1.EndpointBackendRef {
+		return openritiv1alpha1.EndpointBackendRef{
 			Name:      name,
-			Kind:      openchoreov1alpha1.EndpointBackendKindComponent,
-			Component: &openchoreov1alpha1.EndpointComponentBackend{Name: component, Endpoint: "http"},
+			Kind:      openritiv1alpha1.EndpointBackendKindComponent,
+			Component: &openritiv1alpha1.EndpointComponentBackend{Name: component, Endpoint: "http"},
 			Weight:    ptr.To(weight),
 		}
 	}
-	return mustYAMLDocs(&openchoreov1alpha1.Endpoint{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Endpoint"},
+	return mustYAMLDocs(&openritiv1alpha1.Endpoint{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Endpoint"},
 		ObjectMeta: metav1.ObjectMeta{Name: endpointName, Namespace: cpNs},
-		Spec: openchoreov1alpha1.EndpointSpec{
-			Owner: openchoreov1alpha1.EndpointOwner{ProjectName: projectName},
-			Type: openchoreov1alpha1.EndpointTypeRef{
-				Kind: openchoreov1alpha1.EndpointTypeRefKindClusterEndpointType,
+		Spec: openritiv1alpha1.EndpointSpec{
+			Owner: openritiv1alpha1.EndpointOwner{ProjectName: projectName},
+			Type: openritiv1alpha1.EndpointTypeRef{
+				Kind: openritiv1alpha1.EndpointTypeRefKindClusterEndpointType,
 				Name: endpointTypeName,
 			},
-			Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
-			BackendRefs: []openchoreov1alpha1.EndpointBackendRef{
+			Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
+			BackendRefs: []openritiv1alpha1.EndpointBackendRef{
 				backend("stable", compStable, stableWeight),
 				backend("canary", compCanary, canaryWeight),
 			},
@@ -246,11 +246,11 @@ func endpointYAML(stableWeight, canaryWeight int32) string {
 }
 
 func endpointReleaseBindingYAML(environment, releaseName string) string {
-	return mustYAMLDocs(&openchoreov1alpha1.EndpointReleaseBinding{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "EndpointReleaseBinding"},
+	return mustYAMLDocs(&openritiv1alpha1.EndpointReleaseBinding{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "EndpointReleaseBinding"},
 		ObjectMeta: metav1.ObjectMeta{Name: endpointName + "-" + environment, Namespace: cpNs},
-		Spec: openchoreov1alpha1.EndpointReleaseBindingSpec{
-			Owner:           openchoreov1alpha1.EndpointReleaseBindingOwner{ProjectName: projectName, EndpointName: endpointName},
+		Spec: openritiv1alpha1.EndpointReleaseBindingSpec{
+			Owner:           openritiv1alpha1.EndpointReleaseBindingOwner{ProjectName: projectName, EndpointName: endpointName},
 			Environment:     environment,
 			EndpointRelease: releaseName,
 		},
@@ -264,9 +264,9 @@ func testerPodYAML(dpNamespace string) string {
 			Name:      "ep-tester",
 			Namespace: dpNamespace,
 			Labels: map[string]string{
-				"app":                       "ep-tester",
-				"openchoreo.dev/project":    projectName,
-				"openchoreo.dev/managed-by": "e2e-endpoint",
+				"app":                     "ep-tester",
+				"openriti.dev/project":    projectName,
+				"openriti.dev/managed-by": "e2e-endpoint",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{

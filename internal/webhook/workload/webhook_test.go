@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 //nolint:staticcheck // these tests exercise the deprecated type and visibility fields on purpose
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	v1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	v1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (

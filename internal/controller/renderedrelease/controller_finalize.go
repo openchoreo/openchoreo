@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -10,26 +10,25 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
 	// DataPlaneCleanupFinalizer is the finalizer that is used to clean up the data plane resources.
-	DataPlaneCleanupFinalizer = "openchoreo.dev/dataplane-cleanup"
+	DataPlaneCleanupFinalizer = "openriti.dev/dataplane-cleanup"
 	// ObsPlaneCleanupFinalizer is the finalizer that is used to clean up the observability plane resources.
-	ObsPlaneCleanupFinalizer = "openchoreo.dev/obsplane-cleanup"
+	ObsPlaneCleanupFinalizer = "openriti.dev/obsplane-cleanup"
 )
 
 // ensureFinalizer ensures that the finalizer is added to the Release.
 // The first return value indicates whether the finalizer was added to the Release.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, release *openchoreov1alpha1.RenderedRelease) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, release *openritiv1alpha1.RenderedRelease) (bool, error) {
 	// If the Release is being deleted, no need to add the finalizer
 	if !release.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -64,7 +63,7 @@ const finalizeRetryInterval = 5 * time.Second
 // Finalizing type with reason CleanupFailed; resetting it here on every pass
 // flipped it between CleanupFailed and CleanupInProgress and wrote status twice
 // per retry.
-func (r *Reconciler) markFinalizing(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease) (bool, error) {
+func (r *Reconciler) markFinalizing(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease) (bool, error) {
 	if meta.FindStatusCondition(release.Status.Conditions, string(ConditionFinalizing)) != nil {
 		return false, nil
 	}
@@ -76,7 +75,7 @@ func (r *Reconciler) markFinalizing(ctx context.Context, old, release *openchore
 // This pass got through its deletes, so a CleanupFailed reason left by an earlier
 // pass no longer holds; it goes back to CleanupInProgress, since markFinalizing
 // leaves an existing condition alone.
-func (r *Reconciler) cleanupPending(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease, remaining int) (ctrl.Result, error) {
+func (r *Reconciler) cleanupPending(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease, remaining int) (ctrl.Result, error) {
 	log.FromContext(ctx).WithValues("release", release.Name).
 		Info("Resource deletion is still pending, retrying...", "remainingResources", remaining)
 	if meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseFinalizingCondition(release.Generation)) {
@@ -88,7 +87,7 @@ func (r *Reconciler) cleanupPending(ctx context.Context, old, release *openchore
 }
 
 // finalize dispatches to the appropriate plane-specific cleanup based on targetPlane.
-func (r *Reconciler) finalize(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease) (ctrl.Result, error) {
 	if release.Spec.TargetPlane == targetPlaneObservabilityPlane {
 		return r.finalizeObsPlane(ctx, old, release)
 	}
@@ -96,7 +95,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, release *openchoreov1alp
 }
 
 // finalizeDataPlane cleans up the data plane resources associated with the Release.
-func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease) (ctrl.Result, error) {
+func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease) (ctrl.Result, error) {
 	if !controllerutil.ContainsFinalizer(release, DataPlaneCleanupFinalizer) {
 		// Nothing to do if the finalizer is not present
 		return ctrl.Result{}, nil
@@ -121,9 +120,9 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 		return ctrl.Result{}, fmt.Errorf("failed to get dataplane client for finalization: %w", err)
 	}
 
-	// STEP 3: List all live resources we manage (use empty desired resources since we want to delete everything)
-	var emptyDesiredResources []*unstructured.Unstructured
-	gvks := findAllKnownGVKs(emptyDesiredResources, release.Status.Resources, targetPlaneDataPlane)
+	// STEP 3: List all live resources we manage. Everything is deleted, so nothing is
+	// desired, but the kinds in spec.resources are searched with the recorded ones.
+	gvks := cleanupGVKs(release, r.specResources(ctx, release), targetPlaneDataPlane)
 	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
@@ -132,14 +131,15 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 		}
 		return ctrl.Result{}, fmt.Errorf("failed to list live resources for cleanup: %w", err)
 	}
-	// Only what this controller applied is deleted, and only that is waited for below:
-	// an object that merely carries our labels (e.g. the Secret ESO creates for an
-	// ExternalSecret) belongs to its creator and may legitimately outlive the release.
-	// Observed objects are never deleted, even one this release applied earlier.
-	liveResources = excludeObserved(appliedByController(liveResources), resolveObservedResources(release.Spec.ObservedResources))
+	// Only what this release applied is cleaned up, and only what it deletes is waited for
+	// below: an object that merely carries our labels (e.g. the Secret ESO creates for an
+	// ExternalSecret) belongs to its creator and may legitimately outlive the release, and
+	// so does one that is given back. The claims are not read, so a read that fails can't
+	// block the finalizer.
+	plan := planCleanup(release, renderedSet{}, liveResources)
 
-	// STEP 4: Delete all live resources (since we want to delete everything, all live resources are "stale")
-	if err := r.deleteResources(ctx, planeClient, liveResources); err != nil {
+	// STEP 4: Give back and delete
+	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
 			return ctrl.Result{}, updateErr
@@ -148,8 +148,8 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 	}
 
 	// STEP 5: Check if any resources still exist - if so, requeue for retry
-	if len(liveResources) > 0 {
-		return r.cleanupPending(ctx, old, release, len(liveResources))
+	if len(plan.remove) > 0 {
+		return r.cleanupPending(ctx, old, release, len(plan.remove))
 	}
 
 	// STEP 6: All resources cleaned up - remove the finalizer
@@ -163,7 +163,7 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *opench
 }
 
 // finalizeObsPlane cleans up the observability plane resources associated with the release.
-func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease) (ctrl.Result, error) {
+func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease) (ctrl.Result, error) {
 	// For backward compatibility, obsplane releases created before this change may still carry
 	// DataPlaneCleanupFinalizer — fall back to it so those releases are not permanently stuck.
 	activeFinalizer := ObsPlaneCleanupFinalizer
@@ -203,12 +203,11 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 		}
 		return ctrl.Result{}, fmt.Errorf("failed to list live resources for cleanup: %w", err)
 	}
-	// As on the data plane: delete, and wait for, only what this controller applied,
-	// and never an observed object.
-	liveResources = excludeObserved(appliedByController(liveResources), resolveObservedResources(release.Spec.ObservedResources))
+	// As on the data plane: only what this release applied, and wait only for the deletes.
+	plan := planCleanup(release, renderedSet{}, liveResources)
 
-	// STEP 4: Delete all live resources
-	if err := r.deleteResources(ctx, planeClient, liveResources); err != nil {
+	// STEP 4: Give back and delete
+	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
 			return ctrl.Result{}, updateErr
@@ -217,8 +216,8 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 	}
 
 	// STEP 5: Check if any resources still exist - if so, requeue for retry
-	if len(liveResources) > 0 {
-		return r.cleanupPending(ctx, old, release, len(liveResources))
+	if len(plan.remove) > 0 {
+		return r.cleanupPending(ctx, old, release, len(plan.remove))
 	}
 
 	// STEP 6: All resources cleaned up - remove the finalizer
@@ -231,15 +230,25 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *opencho
 	return ctrl.Result{}, nil
 }
 
-// intersectObsPlaneGVKs returns the subset of GVKs from the release status that are in
-// wellKnownObservabilityPlaneGVKs
-func (r *Reconciler) intersectObsPlaneGVKs(ctx context.Context, release *openchoreov1alpha1.RenderedRelease) []schema.GroupVersionKind {
+// intersectObsPlaneGVKs returns the kinds in the release's status.resources,
+// status.appliedKinds and spec.resources that are in wellKnownObservabilityPlaneGVKs
+func (r *Reconciler) intersectObsPlaneGVKs(ctx context.Context, release *openritiv1alpha1.RenderedRelease) []schema.GroupVersionKind {
 	seen := make(map[schema.GroupVersionKind]bool)
 	var result []schema.GroupVersionKind
 	logger := log.FromContext(ctx).WithValues("release", release.Name)
 
+	candidates := make([]schema.GroupVersionKind, 0, len(release.Status.Resources)+len(release.Status.AppliedKinds))
 	for _, rs := range release.Status.Resources {
-		gvk := schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind}
+		candidates = append(candidates, schema.GroupVersionKind{Group: rs.Group, Version: rs.Version, Kind: rs.Kind})
+	}
+	for _, kind := range release.Status.AppliedKinds {
+		candidates = append(candidates, gvkOf(kind))
+	}
+	for _, obj := range r.specResources(ctx, release) {
+		candidates = append(candidates, obj.GroupVersionKind())
+	}
+
+	for _, gvk := range candidates {
 		if seen[gvk] {
 			continue
 		}

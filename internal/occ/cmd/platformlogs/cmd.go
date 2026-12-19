@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package platformlogs
@@ -6,21 +6,21 @@ package platformlogs
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/logformat"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/logformat"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 const shortDesc = "Query platform logs collected by this observability plane"
 
 // longDesc sets expectations this command's name does not. `<resource> logs` elsewhere in
 // occ means the logs of that resource, whereas here the plane is the source; and the store
-// it reads holds every container the plane's collector sees, not only OpenChoreo's own.
+// it reads holds every container the plane's collector sees, not only OpenRiti's own.
 const longDesc = `Query logs by raw Kubernetes coordinates from everything the named observability
-plane collects. That is OpenChoreo's own components - the control plane's controller-manager,
-openchoreo-api and cluster-gateway, the data plane agents and gateways, the workflow and
+plane collects. That is OpenRiti's own components - the control plane's controller-manager,
+openriti-api and cluster-gateway, the data plane agents and gateways, the workflow and
 observability plane infrastructure - and also the third-party infrastructure deployed
 alongside them, and the workloads running on the planes it watches.
 
@@ -34,30 +34,30 @@ Each observability plane holds its own store, so --cluster selects between the c
 feeding this one. Multi-value filters match any of their values, and different filters
 must all match.
 
-Narrow to OpenChoreo's own components with --selector, which reads the labels OpenChoreo
+Narrow to OpenRiti's own components with --selector, which reads the labels OpenRiti
 stamps on its own pods:
-  openchoreo.dev/plane=controlplane|dataplane|workflowplane|observabilityplane
-  openchoreo.dev/plane-id=<planeID>   narrows to one instance of a plane
+  openriti.dev/plane=controlplane|dataplane|workflowplane|observabilityplane
+  openriti.dev/plane-id=<planeID>   narrows to one instance of a plane
 
-The control plane is a singleton and carries no plane-id. Everything OpenChoreo does not
+The control plane is a singleton and carries no plane-id. Everything OpenRiti does not
 ship - third-party infrastructure and user workloads alike - carries no plane label at all,
 and is reached by --pod-namespace, --pod or its own labels.`
 
 const clusterPlaneExample = `  # Control plane components over the last 10 minutes
-  occ clusterobservabilityplane logs default --selector openchoreo.dev/plane=controlplane --since 10m
+  occ clusterobservabilityplane logs default --selector openriti.dev/plane=controlplane --since 10m
 
   # A single container, followed
-  occ cop logs default --pod-namespace openchoreo-control-plane --container manager -f
+  occ cop logs default --pod-namespace openriti-control-plane --container manager -f
 
   # Errors from two clusters, as JSON
   occ cop logs default --cluster clusterX,clusterY --level ERROR -o json
 
   # One data plane instance
-  occ cop logs default -l openchoreo.dev/plane=dataplane,openchoreo.dev/plane-id=eu-1`
+  occ cop logs default -l openriti.dev/plane=dataplane,openriti.dev/plane-id=eu-1`
 
 const namespacedPlaneExample = `  # Control plane components over the last 10 minutes
   occ observabilityplane logs primary-observabilityplane --namespace acme-corp \
-    --selector openchoreo.dev/plane=controlplane --since 10m
+    --selector openriti.dev/plane=controlplane --since 10m
 
   # Errors from one pod, followed
   occ op logs primary-observabilityplane -n acme-corp --pod controller-manager-7f58b689b5-pwsb5 --level ERROR -f
@@ -122,7 +122,7 @@ func NewNamespacedPlaneLogsCmd(f client.NewClientFunc) *cobra.Command {
 		},
 	}
 	addLogsFlags(cmd)
-	// The OpenChoreo namespace holding the plane resource, not the pod namespace the
+	// The OpenRiti namespace holding the plane resource, not the pod namespace the
 	// logs are filtered by - that is --pod-namespace.
 	flags.AddNamespace(cmd)
 	return cmd
@@ -133,12 +133,12 @@ func addLogsFlags(cmd *cobra.Command) {
 	cmd.Flags().StringSlice("cluster", nil,
 		"Clusters the entries were collected from, as named on each cluster's logs collector (comma-separated)")
 	cmd.Flags().StringSlice("pod-namespace", nil,
-		"Kubernetes namespaces of the pods, e.g. openchoreo-control-plane (comma-separated)")
+		"Kubernetes namespaces of the pods, e.g. openriti-control-plane (comma-separated)")
 	cmd.Flags().StringSlice("pod", nil, "Pod names (comma-separated)")
 	// No short alias: `-c` denotes --component elsewhere in the CLI.
 	cmd.Flags().StringSlice("container", nil, "Container names within the pods (comma-separated)")
 	cmd.Flags().StringP("selector", "l", "",
-		"Label selector over the pod labels, e.g. openchoreo.dev/plane=controlplane. Commas mean AND; equality-based selectors only")
+		"Label selector over the pod labels, e.g. openriti.dev/plane=controlplane. Commas mean AND; equality-based selectors only")
 	cmd.Flags().StringSlice("level", nil,
 		"Log levels to include: DEBUG, INFO, WARN, ERROR (comma-separated)")
 	cmd.Flags().String("search", "", "Only return entries whose message contains this text")

@@ -1,4 +1,4 @@
-# Codecov configuration for OpenChoreo
+# Codecov configuration for OpenRiti
 # Validate: curl -X POST --data-binary @.github/codecov.yml https://codecov.io/validate
 coverage:
   status:
@@ -18,14 +18,14 @@ ignore:
   - "**/zz_generated.*.go"                                     # Generated deepcopy and register files
   - "**/mocks/**"                                               # Generated mock files (mockery)
   - "api/v1alpha1/groupversion_info.go"                        # Generated CRD group/version boilerplate
-  - "internal/openchoreo-api/api/gen"                          # Generated OpenAPI server, client, and models
+  - "internal/openriti-api/api/gen"                          # Generated OpenAPI server, client, and models
   - "internal/observer/api/gen"                                # Generated observer, client, and models
   - "internal/observer/api/internalgen"                        # Generated observer internal API server and models
   - "internal/observer/api/logsadapterclientgen"
   - "internal/observer/api/finopsadapterclientgen"
   # Test utilities
   - "test"                                                     # Test helpers and utilities
-  - "internal/openchoreo-api/services/testutil"
+  - "internal/openriti-api/services/testutil"
   - "internal/controller/testutils"
   - "internal/occ/testutil"                                    # CLI test helpers
   # Copied from upstream open-source projects

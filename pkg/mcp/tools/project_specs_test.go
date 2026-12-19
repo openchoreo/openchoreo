@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -6,7 +6,7 @@ package tools
 import (
 	"testing"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // projectToolSpecs returns test specs for project toolset

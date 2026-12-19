@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package helm holds the tests that render the shipped Helm charts and assert on
@@ -13,8 +13,8 @@ package helm
 const (
 	chartsDir = "../../install/helm"
 
-	controlPlaneChart       = chartsDir + "/openchoreo-control-plane"
-	dataPlaneChart          = chartsDir + "/openchoreo-data-plane"
-	workflowPlaneChart      = chartsDir + "/openchoreo-workflow-plane"
-	observabilityPlaneChart = chartsDir + "/openchoreo-observability-plane"
+	controlPlaneChart       = chartsDir + "/openriti-control-plane"
+	dataPlaneChart          = chartsDir + "/openriti-data-plane"
+	workflowPlaneChart      = chartsDir + "/openriti-workflow-plane"
+	observabilityPlaneChart = chartsDir + "/openriti-observability-plane"
 )

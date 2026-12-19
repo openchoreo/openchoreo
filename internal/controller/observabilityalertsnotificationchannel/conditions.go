@@ -1,10 +1,10 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
 
 import (
-	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (

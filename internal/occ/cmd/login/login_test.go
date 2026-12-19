@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package login
@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 // mockOIDCTransport replaces http.DefaultTransport for the duration of the test.
@@ -32,10 +32,10 @@ func mockOIDCTransport(t *testing.T, securityEnabled bool, tokenStatus int) stri
 		case "/.well-known/oauth-protected-resource":
 			return testutil.JSONResp(http.StatusOK, map[string]any{
 				"authorization_servers": []string{baseURL},
-				"openchoreo_clients": []map[string]any{
+				"openriti_clients": []map[string]any{
 					{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}},
 				},
-				"openchoreo_security_enabled": securityEnabled,
+				"openriti_security_enabled": securityEnabled,
 			}), nil
 
 		case "/.well-known/openid-configuration":
@@ -77,10 +77,10 @@ func mockOIDCTransportCapturingToken(t *testing.T, captured *url.Values) string 
 		case "/.well-known/oauth-protected-resource":
 			return testutil.JSONResp(http.StatusOK, map[string]any{
 				"authorization_servers": []string{baseURL},
-				"openchoreo_clients": []map[string]any{
+				"openriti_clients": []map[string]any{
 					{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}},
 				},
-				"openchoreo_security_enabled": true,
+				"openriti_security_enabled": true,
 			}), nil
 
 		case "/.well-known/openid-configuration":
@@ -401,7 +401,7 @@ func TestLoginConfigFilePersistence(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, err = os.Stat(filepath.Join(home, ".openchoreo", "config"))
+		_, err = os.Stat(filepath.Join(home, ".openriti", "config"))
 		require.NoError(t, err)
 	})
 }

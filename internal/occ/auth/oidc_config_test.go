@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auth
@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 const (
@@ -29,9 +29,9 @@ func TestFetchOIDCConfig(t *testing.T) {
 			switch r.URL.Host + r.URL.Path {
 			case mockAPIProtectedResource:
 				return testutil.JSONResp(http.StatusOK, protectedResourceResponse{
-					AuthorizationServers:      []string{issuer},
-					OpenChoreoClients:         []clientInfo{{Name: "cli", ClientID: "cli-client-id", Scopes: []string{"openid", "profile"}}},
-					OpenChoreoSecurityEnabled: true,
+					AuthorizationServers:    []string{issuer},
+					OpenRitiClients:         []clientInfo{{Name: "cli", ClientID: "cli-client-id", Scopes: []string{"openid", "profile"}}},
+					OpenRitiSecurityEnabled: true,
 				}), nil
 			case mockIssuerOIDCDiscovery:
 				return testutil.JSONResp(http.StatusOK, oidcProviderDiscovery{
@@ -59,7 +59,7 @@ func TestFetchOIDCConfig(t *testing.T) {
 		testutil.SetTransport(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 			return testutil.JSONResp(http.StatusOK, protectedResourceResponse{
 				AuthorizationServers: []string{},
-				OpenChoreoClients:    []clientInfo{{Name: "cli", ClientID: "c", Scopes: []string{"openid"}}},
+				OpenRitiClients:      []clientInfo{{Name: "cli", ClientID: "c", Scopes: []string{"openid"}}},
 			}), nil
 		}))
 
@@ -68,11 +68,11 @@ func TestFetchOIDCConfig(t *testing.T) {
 		assert.Contains(t, err.Error(), "no authorization_servers found")
 	})
 
-	t.Run("no CLI client in openchoreo_clients", func(t *testing.T) {
+	t.Run("no CLI client in openriti_clients", func(t *testing.T) {
 		testutil.SetTransport(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 			return testutil.JSONResp(http.StatusOK, protectedResourceResponse{
 				AuthorizationServers: []string{issuer},
-				OpenChoreoClients:    []clientInfo{{Name: "web", ClientID: "web-id", Scopes: []string{"openid"}}},
+				OpenRitiClients:      []clientInfo{{Name: "web", ClientID: "web-id", Scopes: []string{"openid"}}},
 			}), nil
 		}))
 
@@ -116,7 +116,7 @@ func TestFetchOIDCConfig(t *testing.T) {
 			case mockAPIProtectedResource:
 				return testutil.JSONResp(http.StatusOK, protectedResourceResponse{
 					AuthorizationServers: []string{issuer},
-					OpenChoreoClients:    []clientInfo{{Name: "cli", ClientID: "c", Scopes: []string{"openid"}}},
+					OpenRitiClients:      []clientInfo{{Name: "cli", ClientID: "c", Scopes: []string{"openid"}}},
 				}), nil
 			case mockIssuerOIDCDiscovery:
 				return testutil.JSONResp(http.StatusOK, oidcProviderDiscovery{
@@ -138,7 +138,7 @@ func TestFetchOIDCConfig(t *testing.T) {
 			case mockAPIProtectedResource:
 				return testutil.JSONResp(http.StatusOK, protectedResourceResponse{
 					AuthorizationServers: []string{issuer},
-					OpenChoreoClients:    []clientInfo{{Name: "cli", ClientID: "c", Scopes: []string{"openid"}}},
+					OpenRitiClients:      []clientInfo{{Name: "cli", ClientID: "c", Scopes: []string{"openid"}}},
 				}), nil
 			case mockIssuerOIDCDiscovery:
 				return testutil.JSONResp(http.StatusOK, oidcProviderDiscovery{

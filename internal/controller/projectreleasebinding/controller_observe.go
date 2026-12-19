@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -8,13 +8,11 @@ import (
 	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 // reconcileObserve maps the binding's environment to an existing namespace.
@@ -22,10 +20,10 @@ import (
 // Observe-mode RenderedRelease that reads the Namespace and the claimed
 // objects, and reports the namespace in status. Otherwise it deletes that
 // release and clears status.namespace, so nothing reads the namespace.
-func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1alpha1.ProjectReleaseBinding) error {
+func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openritiv1alpha1.ProjectReleaseBinding) error {
 	namespace := binding.Spec.Observe.Namespace
 
-	environment := &openchoreov1alpha1.Environment{}
+	environment := &openritiv1alpha1.Environment{}
 	if err := r.Get(ctx, types.NamespacedName{Name: binding.Spec.Environment, Namespace: binding.Namespace}, environment); err != nil {
 		if apierrors.IsNotFound(err) {
 			return r.stopObserving(ctx, binding, ReasonEnvironmentNotFound,
@@ -43,20 +41,20 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 		return err
 	}
 
-	observed := append([]openchoreov1alpha1.ObservedResource{{
+	observed := append([]openritiv1alpha1.ObservedResource{{
 		ID:         controller.ObservedResourceID("v1", "Namespace", "", namespace),
 		APIVersion: "v1",
 		Kind:       "Namespace",
 		Name:       namespace,
 	}}, controller.ObservedResources(namespace, binding.Spec.Observe.Resources)...)
 
-	rr, err := r.emitRenderedRelease(ctx, binding, openchoreov1alpha1.RenderedReleaseSpec{
-		Owner: openchoreov1alpha1.RenderedReleaseOwner{
+	rr, err := r.emitRenderedRelease(ctx, binding, openritiv1alpha1.RenderedReleaseSpec{
+		Owner: openritiv1alpha1.RenderedReleaseOwner{
 			ProjectName: binding.Spec.Owner.ProjectName,
 		},
 		EnvironmentName:   binding.Spec.Environment,
-		TargetPlane:       openchoreov1alpha1.TargetPlaneDataPlane,
-		Mode:              openchoreov1alpha1.RenderedReleaseModeObserve,
+		TargetPlane:       openritiv1alpha1.TargetPlaneDataPlane,
+		Mode:              openritiv1alpha1.RenderedReleaseModeObserve,
 		ObservedResources: observed,
 	}, fmt.Sprintf("%d observed resource(s)", len(observed)))
 	if err != nil || rr == nil {
@@ -77,11 +75,11 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, binding *openchoreov1
 // evaluateObservedNamespaceReady sets NamespaceReady from the observed
 // Namespace. The release reports a Namespace it could not read as Unknown.
 func evaluateObservedNamespaceReady(
-	binding *openchoreov1alpha1.ProjectReleaseBinding,
-	statuses []openchoreov1alpha1.RenderedManifestStatus,
+	binding *openritiv1alpha1.ProjectReleaseBinding,
+	statuses []openritiv1alpha1.RenderedManifestStatus,
 ) {
 	entry := findNamespaceEntry(statuses, binding.Status.Namespace)
-	if entry != nil && entry.HealthStatus == openchoreov1alpha1.HealthStatusUnknown {
+	if entry != nil && entry.HealthStatus == openritiv1alpha1.HealthStatusUnknown {
 		controller.MarkFalseCondition(binding, ConditionNamespaceReady, ReasonNamespaceNotFound,
 			fmt.Sprintf("Namespace %q was not found on the data plane", binding.Status.Namespace))
 		return
@@ -91,7 +89,7 @@ func evaluateObservedNamespaceReady(
 
 // stopObserving clears status.namespace, so observed ReleaseBindings stop too,
 // deletes the binding's RenderedRelease and says why on Synced.
-func (r *Reconciler) stopObserving(ctx context.Context, binding *openchoreov1alpha1.ProjectReleaseBinding,
+func (r *Reconciler) stopObserving(ctx context.Context, binding *openritiv1alpha1.ProjectReleaseBinding,
 	reason controller.ConditionReason, msg string) error {
 	binding.Status.Namespace = ""
 	if err := r.deleteRenderedRelease(ctx, binding); err != nil {
@@ -105,22 +103,11 @@ func (r *Reconciler) stopObserving(ctx context.Context, binding *openchoreov1alp
 // controls it and it is in Observe mode. The delete is conditioned on the
 // release's UID and resourceVersion, so a release changed since the read is
 // never deleted.
-func (r *Reconciler) deleteRenderedRelease(ctx context.Context, binding *openchoreov1alpha1.ProjectReleaseBinding) error {
-	rr := &openchoreov1alpha1.RenderedRelease{}
-	key := types.NamespacedName{Name: makeRenderedReleaseName(binding), Namespace: binding.Namespace}
-	if err := r.Get(ctx, key, rr); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil
-		}
-		return fmt.Errorf("get RenderedRelease %q: %w", key.Name, err)
+func (r *Reconciler) deleteRenderedRelease(ctx context.Context, binding *openritiv1alpha1.ProjectReleaseBinding) error {
+	rr, err := renderedrelease.GetObserving(ctx, r.Client, binding,
+		types.NamespacedName{Name: makeRenderedReleaseName(binding), Namespace: binding.Namespace})
+	if err != nil || rr == nil {
+		return err
 	}
-	if !metav1.IsControlledBy(rr, binding) || !rr.DeletionTimestamp.IsZero() ||
-		rr.Spec.Mode != openchoreov1alpha1.RenderedReleaseModeObserve {
-		return nil
-	}
-	err := r.Delete(ctx, rr, client.Preconditions{UID: &rr.UID, ResourceVersion: &rr.ResourceVersion})
-	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("delete RenderedRelease %q: %w", key.Name, err)
-	}
-	return nil
+	return renderedrelease.DeleteObserving(ctx, r.Client, rr)
 }

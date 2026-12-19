@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -6,8 +6,8 @@ package project
 import (
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/pkg/hash"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/pkg/hash"
 )
 
 // ReleaseSpec captures the immutable inputs that uniquely identify a
@@ -15,8 +15,8 @@ import (
 // configuration, not the ownership pointer. Mirrors
 // internal/controller/resource/controller_hash.go:ReleaseSpec.
 type ReleaseSpec struct {
-	ProjectType openchoreov1alpha1.ProjectReleaseProjectType `json:"projectType"`
-	Parameters  *runtime.RawExtension                        `json:"parameters,omitempty"`
+	ProjectType openritiv1alpha1.ProjectReleaseProjectType `json:"projectType"`
+	Parameters  *runtime.RawExtension                      `json:"parameters,omitempty"`
 }
 
 // computeReleaseHash returns a deterministic hash for a ReleaseSpec. Same

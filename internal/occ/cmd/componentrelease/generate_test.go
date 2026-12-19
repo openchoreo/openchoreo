@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 // --- Generate: mode validation (no filesystem needed) ---
@@ -166,7 +166,7 @@ func TestLoadReleaseConfig_ValidFile(t *testing.T) {
 	mc := mocks.NewMockInterface(t)
 	cr := New(mc)
 	dir := t.TempDir()
-	content := `apiVersion: openchoreo.dev/v1alpha1
+	content := `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseConfig
 `
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "release-config.yaml"), []byte(content), 0600))
@@ -233,7 +233,7 @@ func setupRepoWithComponent(t *testing.T) string {
 	repoDir := t.TempDir()
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-svc/component.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-svc
@@ -247,7 +247,7 @@ spec:
 `)
 
 	testutil.WriteYAML(t, repoDir, "platform/component-types/service.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -265,7 +265,7 @@ spec:
 `)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-svc/workload.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-svc-workload
@@ -287,7 +287,7 @@ func setupRepoWithTwoComponents(t *testing.T) string {
 	repoDir := setupRepoWithComponent(t)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-worker/component.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-worker
@@ -301,7 +301,7 @@ spec:
 `)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-worker/workload.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-worker-workload
@@ -343,7 +343,7 @@ func TestGenerate_SingleComponent_DryRun(t *testing.T) {
 	})
 
 	expectedYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: my-svc-release-1

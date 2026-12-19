@@ -34,14 +34,14 @@ The service exposes several REST endpoints for performing these operations.
 **Functionality:** Retrieves all books from the reading list.
 
 The source code is available at:
-https://github.com/openchoreo/sample-workloads/tree/main/service-go-reading-list
+https://github.com/openriti-platform/sample-workloads/tree/main/service-go-reading-list
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo. It will also trigger a workflow by creating a workflow resource.
+The following command will create the relevant resources in OpenRiti. It will also trigger a workflow by creating a workflow resource.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
 ```
 
 > [!NOTE]
@@ -76,7 +76,7 @@ After the workflow completes, verify the deployment is ready:
 kubectl get releasebinding reading-list-service-development -n default -o jsonpath='{.status.conditions}' | jq .
 
 # Verify deployment is ready
-kubectl get deployment -A -l openchoreo.dev/component=reading-list-service
+kubectl get deployment -A -l openriti.dev/component=reading-list-service
 ```
 
 ## Step 4: Test the Application
@@ -85,8 +85,8 @@ First, get the service URL from the HTTPRoute:
 
 ```bash
 # Get the hostname and path prefix from the HTTPRoute
-HOSTNAME=$(kubectl get httproute -A -l openchoreo.dev/component=reading-list-service -o jsonpath='{.items[0].spec.hostnames[0]}')
-PATH_PREFIX=$(kubectl get httproute -A -l openchoreo.dev/component=reading-list-service -o jsonpath='{.items[0].spec.rules[0].matches[0].path.value}')
+HOSTNAME=$(kubectl get httproute -A -l openriti.dev/component=reading-list-service -o jsonpath='{.items[0].spec.hostnames[0]}')
+PATH_PREFIX=$(kubectl get httproute -A -l openriti.dev/component=reading-list-service -o jsonpath='{.items[0].spec.rules[0].matches[0].path.value}')
 ```
 
 ### Add a new book
@@ -178,17 +178,17 @@ If the application is not accessible:
 
 3. **Verify HTTPRoute is configured:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=reading-list-service -o yaml
+   kubectl get httproute -A -l openriti.dev/component=reading-list-service -o yaml
    ```
 
 4. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=reading-list-service
+   kubectl get deployment -A -l openriti.dev/component=reading-list-service
    ```
 
 5. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=reading-list-service -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=reading-list-service --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=reading-list-service -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=reading-list-service --tail=50
    ```
 
 ## Clean Up
@@ -196,5 +196,5 @@ If the application is not accessible:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/go-google-buildpack-reading-list/reading-list-service.yaml
 ```

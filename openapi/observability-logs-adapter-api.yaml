@@ -1,16 +1,16 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 openapi: 3.0.3
 info:
-  title: OpenChoreo Observability Logs Adapter API
+  title: OpenRiti Observability Logs Adapter API
   description: |
     This API specification defines the contract that a logging adapter must implement
-    to integrate with the OpenChoreo Observer. The Observer calls these endpoints to
+    to integrate with the OpenRiti Observer. The Observer calls these endpoints to
     query logs and manage alert rules from the logging backend provided by the module.
   version: 1.0.0
   contact:
-    name: OpenChoreo Team
+    name: OpenRiti Team
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -74,7 +74,7 @@ paths:
         "200":
           description: Logs queried successfully
           headers:
-            OpenChoreo-Release-Line-Applied:
+            OpenRiti-Release-Line-Applied:
               $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
@@ -491,7 +491,7 @@ paths:
         "200":
           description: Events queried successfully
           headers:
-            OpenChoreo-Release-Line-Applied:
+            OpenRiti-Release-Line-Applied:
               $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
@@ -566,6 +566,98 @@ paths:
                     errorCode: ""
                     message: "Unscoped event queries are not supported by this adapter; set searchScope"
 
+  /api/v1alpha1/resources/logs/query:
+    post:
+      tags:
+        - Logs
+      summary: Query the logs of a Resource
+      description: >
+        Query the logs of one Resource in one environment. Adapters filter on the
+        openriti.dev/resource-uid, openriti.dev/project-uid and
+        openriti.dev/environment-uid labels.
+      operationId: queryResourceLogs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceLogsQueryRequest"
+      responses:
+        "200":
+          description: Logs queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceLogsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.resourceUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1alpha1/resources/events/query:
+    post:
+      tags:
+        - Events
+      summary: Query the Kubernetes events of a Resource
+      description: >
+        Query the Kubernetes events of one Resource in one environment. Adapters filter on
+        the openriti.dev/resource-uid, openriti.dev/project-uid and
+        openriti.dev/environment-uid labels of the event's involved object.
+      operationId: queryResourceEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResourceEventsQueryRequest"
+      responses:
+        "200":
+          description: Events queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.resourceUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support resource-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/v1alpha1/alerts/rules:
     post:
       tags:
@@ -583,7 +675,7 @@ paths:
         "201":
           description: Alert rule created successfully
           headers:
-            OpenChoreo-Release-Line-Applied:
+            OpenRiti-Release-Line-Applied:
               $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
@@ -718,7 +810,7 @@ paths:
         "200":
           description: Alert rule updated successfully
           headers:
-            OpenChoreo-Release-Line-Applied:
+            OpenRiti-Release-Line-Applied:
               $ref: "#/components/headers/ReleaseLineApplied"
           content:
             application/json:
@@ -781,7 +873,7 @@ components:
         "true" when the adapter applied the release line part of a component scope,
         releaseLineUid or allReleaseLines. Adapters with release line support set it for every
         component scope. An adapter without it ignores both fields and matches
-        openchoreo.dev/component-uid, which only the main line's pods carry, so any other
+        openriti.dev/component-uid, which only the main line's pods carry, so any other
         value or no header means the result covers the component's main line only.
       schema:
         type: string
@@ -798,24 +890,24 @@ components:
           type: string
           description: >
             The UID of the component. On its own it covers the component's main line:
-            openchoreo.dev/component-uid without an openchoreo.dev/release-line-uid label.
+            openriti.dev/component-uid without an openriti.dev/release-line-uid label.
         environmentUid:
           type: string
         releaseLineUid:
           type: string
           description: >
             The UID of one of the component's release lines to restrict the result to. Adapters
-            that support it filter on the openchoreo.dev/release-line-uid label alone, since
-            release line pods don't carry the openchoreo.dev/component-uid label, and set
-            the OpenChoreo-Release-Line-Applied response header to "true".
+            that support it filter on the openriti.dev/release-line-uid label alone, since
+            release line pods don't carry the openriti.dev/component-uid label, and set
+            the OpenRiti-Release-Line-Applied response header to "true".
         allReleaseLines:
           type: boolean
           description: >
             Covers every line of the component, its main line and its release lines:
-            openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid, which
+            openriti.dev/component-uid, or openriti.dev/release-line-component-uid, which
             release line pods carry instead. Has no effect without componentUid, and
             releaseLineUid takes precedence. Adapters that support it set the
-            OpenChoreo-Release-Line-Applied response header to "true".
+            OpenRiti-Release-Line-Applied response header to "true".
       required: [namespace]
 
     WorkflowSearchScope:
@@ -829,6 +921,127 @@ components:
           type: string
           description: Filter events to a specific workflow task
       required: [namespace]
+
+    ResourceSearchScope:
+      type: object
+      description: >
+        One Resource in one environment, by UID. Every field is required, and an adapter
+        MUST reject a scope that omits one with 400 rather than run a broader query.
+      properties:
+        namespace:
+          type: string
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Resource, matched on openriti.dev/project-uid
+        resourceUid:
+          type: string
+          description: The UID of the Resource, matched on openriti.dev/resource-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched on openriti.dev/environment-uid
+      required: [namespace, projectUid, resourceUid, environmentUid]
+
+    ResourceLogsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
+        logLevels:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: ["DEBUG", "INFO", "WARN", "ERROR"]
+        searchPhrase:
+          type: string
+      required: [startTime, endTime, searchScope]
+
+    ResourceLogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          description: The timestamp of the log entry
+          format: date-time
+        log:
+          type: string
+          description: The log message
+        level:
+          type: string
+          description: The log level
+        metadata:
+          type: object
+          description: The metadata of the log entry
+          properties:
+            resourceName:
+              type: string
+              description: The OpenRiti Resource name that generated the log, from the openriti.dev/resource label
+            resourceUid:
+              type: string
+              description: The OpenRiti Resource UID that generated the log, from the openriti.dev/resource-uid label
+            projectName:
+              type: string
+              description: The OpenRiti project name that generated the log
+            projectUid:
+              type: string
+              description: The OpenRiti project UID that generated the log
+              format: uuid
+            environmentName:
+              type: string
+              description: The OpenRiti environment name that generated the log
+            environmentUid:
+              type: string
+              description: The OpenRiti environment UID that generated the log
+              format: uuid
+            namespaceName:
+              type: string
+              description: The OpenRiti namespace name that generated the log
+            containerName:
+              type: string
+              description: The container name that generated the log
+            podName:
+              type: string
+              description: The Kubernetes pod name that generated the log
+            podNamespace:
+              type: string
+              description: The namespace of the Kubernetes pod that generated the log
+      required: [timestamp, log]
+
+    ResourceLogsQueryResponse:
+      type: object
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceLogEntry"
+          description: The logs queried successfully
+        total:
+          type: integer
+          description: The total number of matching log entries, capped at 1000
+        tookMs:
+          type: integer
+          description: The time taken to query the logs in milliseconds
 
     LogsQueryRequest:
       type: object
@@ -888,38 +1101,38 @@ components:
           properties:
             componentName:
               type: string
-              description: The OpenChoreo component name that generated the log
+              description: The OpenRiti component name that generated the log
             projectName:
               type: string
-              description: The OpenChoreo project name that generated the log
+              description: The OpenRiti project name that generated the log
             environmentName:
               type: string
-              description: The OpenChoreo environment name that generated the log
+              description: The OpenRiti environment name that generated the log
             namespaceName:
               type: string
-              description: The OpenChoreo namespace name that generated the log
+              description: The OpenRiti namespace name that generated the log
             componentUid:
               type: string
-              description: The OpenChoreo component UID that generated the log
+              description: The OpenRiti component UID that generated the log
               format: uuid
             projectUid:
               type: string
-              description: The OpenChoreo project UID that generated the log
+              description: The OpenRiti project UID that generated the log
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID that generated the log
+              description: The OpenRiti environment UID that generated the log
               format: uuid
             releaseLineName:
               type: string
               description: >-
                 The component's release line that generated the log, from the pod's
-                openchoreo.dev/release-line label. Absent for its main line.
+                openriti.dev/release-line label. Absent for its main line.
             releaseLineUid:
               type: string
               description: >-
                 The UID of the component's release line that generated the log, from the
-                pod's openchoreo.dev/release-line-uid label. Absent for its main line.
+                pod's openriti.dev/release-line-uid label. Absent for its main line.
               format: uuid
             containerName:
               type: string
@@ -1281,7 +1494,7 @@ components:
           type: array
           uniqueItems: true
           maxItems: 20
-          description: Emitting services, e.g. `openchoreo-api`
+          description: Emitting services, e.g. `openriti-api`
           items:
             type: string
         surface:
@@ -1506,7 +1719,7 @@ components:
           type: array
           uniqueItems: true
           maxItems: 20
-          description: OpenChoreo namespaces
+          description: OpenRiti namespaces
           items:
             type: string
         environment:
@@ -1634,7 +1847,7 @@ components:
             separates a portal session from occ, CI or an agent.
         producer:
           type: string
-          description: Emitting service, e.g. `openchoreo-api`
+          description: Emitting service, e.g. `openriti-api`
         surface:
           type: string
           description: |
@@ -1749,7 +1962,7 @@ components:
     AuditLogResource:
       type: object
       description: |
-        The target resource, and the point in OpenChoreo's tree the decision was
+        The target resource, and the point in OpenRiti's tree the decision was
         authorized at. Absent on a rejection that resolved no operation.
       properties:
         type:
@@ -1942,6 +2155,34 @@ components:
       # queryEvents description and enforced by the adapter.
       required: [startTime, endTime]
 
+    ResourceEventsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/ResourceSearchScope"
+      required: [startTime, endTime, searchScope]
+
     # Response schemas for events
     EventEntry:
       type: object
@@ -1965,28 +2206,34 @@ components:
           properties:
             componentName:
               type: string
-              description: The OpenChoreo component name the event is associated with
+              description: The OpenRiti component name the event is associated with
             projectName:
               type: string
-              description: The OpenChoreo project name the event is associated with
+              description: The OpenRiti project name the event is associated with
             environmentName:
               type: string
-              description: The OpenChoreo environment name the event is associated with
+              description: The OpenRiti environment name the event is associated with
             namespaceName:
               type: string
-              description: The OpenChoreo namespace name the event is associated with
+              description: The OpenRiti namespace name the event is associated with
             componentUid:
               type: string
-              description: The OpenChoreo component UID the event is associated with
+              description: The OpenRiti component UID the event is associated with
               format: uuid
             projectUid:
               type: string
-              description: The OpenChoreo project UID the event is associated with
+              description: The OpenRiti project UID the event is associated with
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID the event is associated with
+              description: The OpenRiti environment UID the event is associated with
               format: uuid
+            resourceName:
+              type: string
+              description: The OpenRiti Resource name the event is associated with. Set on resource-scoped queries.
+            resourceUid:
+              type: string
+              description: The OpenRiti Resource UID the event is associated with. Set on resource-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -2048,23 +2295,23 @@ components:
               description: The namespace of the alert rule CR
             projectUid:
               type: string
-              description: The OpenChoreo project UID to query
+              description: The OpenRiti project UID to query
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID to query
+              description: The OpenRiti environment UID to query
               format: uuid
             componentUid:
               type: string
-              description: The OpenChoreo component UID to query
+              description: The OpenRiti component UID to query
               format: uuid
             releaseLineUid:
               type: string
               description: >
                 The UID of the component's release line the rule evaluates, filtered on the
-                openchoreo.dev/release-line-uid label alone. Absent for the component's main line,
+                openriti.dev/release-line-uid label alone. Absent for the component's main line,
                 which componentUid covers. Adapters that scope the rule to it set the
-                OpenChoreo-Release-Line-Applied response header to "true".
+                OpenRiti-Release-Line-Applied response header to "true".
               format: uuid
         source:
           type: object
@@ -2115,15 +2362,15 @@ components:
               description: The namespace of the alert rule CR
             projectUid:
               type: string
-              description: The OpenChoreo project UID to query
+              description: The OpenRiti project UID to query
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID to query
+              description: The OpenRiti environment UID to query
               format: uuid
             componentUid:
               type: string
-              description: The OpenChoreo component UID to query
+              description: The OpenRiti component UID to query
               format: uuid
         source:
           type: object

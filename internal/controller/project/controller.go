@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -21,8 +21,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Reconciler reconciles a Project object
@@ -32,14 +32,14 @@ type Reconciler struct {
 	Recorder record.EventRecorder
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projecttypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterprojecttypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleasebindings,verbs=get;list;watch;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=projecttypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterprojecttypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings,verbs=get;list;watch;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=deploymentpipelines,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch;delete
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
@@ -56,7 +56,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the Project instance
-	project := &openchoreov1alpha1.Project{}
+	project := &openritiv1alpha1.Project{}
 	if err := r.Get(ctx, req.NamespacedName, project); err != nil {
 		if apierrors.IsNotFound(err) {
 			// The Project resource may have been deleted since it triggered the reconcile
@@ -92,7 +92,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 // atomically and only when something actually changed. Mirrors the
 // resourcerelease pattern; the simpler conditions-only update helper used
 // previously can't carry status.LatestRelease forward.
-func (r *Reconciler) reconcile(ctx context.Context, old, project *openchoreov1alpha1.Project) (result ctrl.Result, rErr error) {
+func (r *Reconciler) reconcile(ctx context.Context, old, project *openritiv1alpha1.Project) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	// First-time observation check: surfaced as a Recorder event below.
@@ -137,7 +137,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, project *openchoreov1al
 // ProjectRelease whenever the hash drifts from status.latestRelease.Hash.
 // Surfaces ProjectTypeNotFound on a missing reference and Reconciled when
 // the latest release is in place.
-func (r *Reconciler) reconcileProjectRelease(ctx context.Context, project *openchoreov1alpha1.Project) error {
+func (r *Reconciler) reconcileProjectRelease(ctx context.Context, project *openritiv1alpha1.Project) error {
 	snapshot, err := r.resolveType(ctx, project)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
@@ -158,7 +158,7 @@ func (r *Reconciler) reconcileProjectRelease(ctx context.Context, project *openc
 		if err := r.ensureProjectRelease(ctx, project, snapshot, prName); err != nil {
 			return err
 		}
-		project.Status.LatestRelease = &openchoreov1alpha1.LatestProjectRelease{
+		project.Status.LatestRelease = &openritiv1alpha1.LatestProjectRelease{
 			Name: prName,
 			Hash: releaseHash,
 		}
@@ -181,17 +181,17 @@ func (r *Reconciler) reconcileProjectRelease(ctx context.Context, project *openc
 // resource.ensureResourceRelease.
 func (r *Reconciler) ensureProjectRelease(
 	ctx context.Context,
-	project *openchoreov1alpha1.Project,
-	pt openchoreov1alpha1.ProjectReleaseProjectType,
+	project *openritiv1alpha1.Project,
+	pt openritiv1alpha1.ProjectReleaseProjectType,
 	name string,
 ) error {
-	pr := &openchoreov1alpha1.ProjectRelease{
+	pr := &openritiv1alpha1.ProjectRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: project.Namespace,
 		},
-		Spec: openchoreov1alpha1.ProjectReleaseSpec{
-			Owner: openchoreov1alpha1.ProjectReleaseOwner{
+		Spec: openritiv1alpha1.ProjectReleaseSpec{
+			Owner: openritiv1alpha1.ProjectReleaseOwner{
 				ProjectName: project.Name,
 			},
 			ProjectType: pt,
@@ -206,7 +206,7 @@ func (r *Reconciler) ensureProjectRelease(
 		return fmt.Errorf("create ProjectRelease %q: %w", name, err)
 	}
 
-	existing := &openchoreov1alpha1.ProjectRelease{}
+	existing := &openritiv1alpha1.ProjectRelease{}
 	if getErr := r.Get(ctx, types.NamespacedName{Name: name, Namespace: project.Namespace}, existing); getErr != nil {
 		return fmt.Errorf("verify existing ProjectRelease %q: %w", name, getErr)
 	}
@@ -221,33 +221,33 @@ func (r *Reconciler) ensureProjectRelease(
 // and returns the snapshot to embed in a ProjectRelease. Returns an
 // apierrors.IsNotFound error when the referenced template is missing.
 // Mirrors internal/controller/resource/controller.go:resolveType.
-func (r *Reconciler) resolveType(ctx context.Context, project *openchoreov1alpha1.Project) (
-	openchoreov1alpha1.ProjectReleaseProjectType, error,
+func (r *Reconciler) resolveType(ctx context.Context, project *openritiv1alpha1.Project) (
+	openritiv1alpha1.ProjectReleaseProjectType, error,
 ) {
 	kind := projectTypeKind(project.Spec.Type.Kind)
 	name := project.Spec.Type.Name
 
 	switch kind {
-	case openchoreov1alpha1.ProjectTypeRefKindClusterProjectType:
-		cpt := &openchoreov1alpha1.ClusterProjectType{}
+	case openritiv1alpha1.ProjectTypeRefKindClusterProjectType:
+		cpt := &openritiv1alpha1.ClusterProjectType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name}, cpt); err != nil {
-			return openchoreov1alpha1.ProjectReleaseProjectType{}, err
+			return openritiv1alpha1.ProjectReleaseProjectType{}, err
 		}
 		// ClusterProjectTypeSpec is structurally identical to ProjectTypeSpec
 		// today; if it ever diverges, this cast breaks at compile time and
 		// ProjectReleaseProjectType.Spec needs a kind discriminator. Mirrors
 		// the (Cluster)ResourceType precedent.
-		return openchoreov1alpha1.ProjectReleaseProjectType{
+		return openritiv1alpha1.ProjectReleaseProjectType{
 			Kind: kind,
 			Name: name,
-			Spec: openchoreov1alpha1.ProjectTypeSpec(cpt.Spec),
+			Spec: openritiv1alpha1.ProjectTypeSpec(cpt.Spec),
 		}, nil
 	default:
-		pt := &openchoreov1alpha1.ProjectType{}
+		pt := &openritiv1alpha1.ProjectType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: project.Namespace}, pt); err != nil {
-			return openchoreov1alpha1.ProjectReleaseProjectType{}, err
+			return openritiv1alpha1.ProjectReleaseProjectType{}, err
 		}
-		return openchoreov1alpha1.ProjectReleaseProjectType{
+		return openritiv1alpha1.ProjectReleaseProjectType{
 			Kind: kind,
 			Name: name,
 			Spec: pt.Spec,
@@ -258,9 +258,9 @@ func (r *Reconciler) resolveType(ctx context.Context, project *openchoreov1alpha
 // projectTypeKind returns the Kind to use for type resolution, defaulting an
 // empty Kind to ProjectType (namespaced) per the Project CRD's stated
 // default on spec.type.kind.
-func projectTypeKind(k openchoreov1alpha1.ProjectTypeRefKind) openchoreov1alpha1.ProjectTypeRefKind {
+func projectTypeKind(k openritiv1alpha1.ProjectTypeRefKind) openritiv1alpha1.ProjectTypeRefKind {
 	if k == "" {
-		return openchoreov1alpha1.ProjectTypeRefKindProjectType
+		return openritiv1alpha1.ProjectTypeRefKindProjectType
 	}
 	return k
 }
@@ -286,15 +286,15 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.Project{}).
+		For(&openritiv1alpha1.Project{}).
 		Named("project").
-		Watches(&openchoreov1alpha1.ProjectReleaseBinding{},
+		Watches(&openritiv1alpha1.ProjectReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.findProjectForProjectReleaseBinding)).
-		Watches(&openchoreov1alpha1.Component{},
+		Watches(&openritiv1alpha1.Component{},
 			handler.EnqueueRequestsFromMapFunc(r.findProjectForComponent)).
-		Watches(&openchoreov1alpha1.ProjectType{},
+		Watches(&openritiv1alpha1.ProjectType{},
 			handler.EnqueueRequestsFromMapFunc(r.listProjectsForProjectType)).
-		Watches(&openchoreov1alpha1.ClusterProjectType{},
+		Watches(&openritiv1alpha1.ClusterProjectType{},
 			handler.EnqueueRequestsFromMapFunc(r.listProjectsForClusterProjectType)).
 		Complete(r)
 }

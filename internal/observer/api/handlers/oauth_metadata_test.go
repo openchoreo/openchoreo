@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // TestGetOAuthProtectedResourceMetadata pins the payload field by field.
@@ -29,7 +29,7 @@ func TestGetOAuthProtectedResourceMetadata(t *testing.T) {
 	h := &Handler{
 		baseHandler: baseHandler{logger: noopLogger()},
 		oauthMetadata: OAuthMetadataConfig{
-			ResourceName:         "OpenChoreo Observer MCP Server",
+			ResourceName:         "OpenRiti Observer MCP Server",
 			ResourceURL:          "http://localhost:9097/mcp",
 			AuthorizationServers: []string{"https://auth.example.com"},
 			ScopesSupported:      []string{"openid", "profile", "email"},
@@ -48,16 +48,16 @@ func TestGetOAuthProtectedResourceMetadata(t *testing.T) {
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &body))
 
-	assert.Equal(t, "OpenChoreo Observer MCP Server", body["resource_name"])
+	assert.Equal(t, "OpenRiti Observer MCP Server", body["resource_name"])
 	assert.Equal(t, "http://localhost:9097/mcp", body["resource"])
 	assert.Equal(t, []any{"https://auth.example.com"}, body["authorization_servers"])
 	assert.Equal(t, []any{"header"}, body["bearer_methods_supported"])
 	assert.Equal(t, []any{"openid", "profile", "email"}, body["scopes_supported"])
-	assert.Equal(t, false, body["openchoreo_security_enabled"])
+	assert.Equal(t, false, body["openriti_security_enabled"])
 
 	// Never populated by the observer, so it must stay absent rather than appear
 	// as null.
-	assert.NotContains(t, body, "openchoreo_clients")
+	assert.NotContains(t, body, "openriti_clients")
 }
 
 // TestGetOAuthProtectedResourceMetadata_NoScopesConfigured checks scopes_supported
@@ -69,7 +69,7 @@ func TestGetOAuthProtectedResourceMetadata_NoScopesConfigured(t *testing.T) {
 	h := &Handler{
 		baseHandler: baseHandler{logger: noopLogger()},
 		oauthMetadata: OAuthMetadataConfig{
-			ResourceName: "OpenChoreo Observer MCP Server",
+			ResourceName: "OpenRiti Observer MCP Server",
 			ResourceURL:  "http://localhost:9097/mcp",
 		},
 	}
@@ -98,7 +98,7 @@ func TestGetOAuthProtectedResourceMetadata_NeedsNoToken(t *testing.T) {
 	h := &Handler{
 		baseHandler: baseHandler{logger: noopLogger()},
 		oauthMetadata: OAuthMetadataConfig{
-			ResourceName: "OpenChoreo Observer MCP Server",
+			ResourceName: "OpenRiti Observer MCP Server",
 			ResourceURL:  "http://localhost:9097/mcp",
 		},
 	}

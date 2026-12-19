@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestResolveURLs_SampleResolvesExternalURL(t *testing.T) {
@@ -19,7 +19,7 @@ func TestResolveURLs_SampleResolvesExternalURL(t *testing.T) {
 	assert.Equal(t, &v1alpha1.EndpointReleaseBindingURLs{
 		External: &v1alpha1.ResolvedEndpointURL{
 			EndpointURL: v1alpha1.EndpointURL{
-				Scheme: "http", Host: "dev-greeter-api.openchoreoapis.localhost", Port: 80, Path: "/greeter",
+				Scheme: "http", Host: "dev-greeter-api.openritiapis.localhost", Port: 80, Path: "/greeter",
 			},
 			Security: &v1alpha1.EndpointSecurity{Scheme: v1alpha1.EndpointSecuritySchemeNone},
 		},
@@ -99,7 +99,7 @@ func TestResolveURLs_TemplatesEveryField(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &v1alpha1.ResolvedEndpointURL{
 		EndpointURL: v1alpha1.EndpointURL{
-			Scheme: "https", Host: "greeter-api.openchoreoapis.localhost", Port: 8443, Path: "/greeter/v1",
+			Scheme: "https", Host: "greeter-api.openritiapis.localhost", Port: 8443, Path: "/greeter/v1",
 		},
 		Security: &v1alpha1.EndpointSecurity{
 			Scheme: v1alpha1.EndpointSecuritySchemeAPIKey,

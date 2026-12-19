@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -23,11 +23,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
-	argoproj "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
-	workflowpipeline "github.com/openchoreo/openchoreo/internal/pipeline/workflow"
-	"github.com/openchoreo/openchoreo/internal/planenamespace"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
+	argoproj "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
+	workflowpipeline "github.com/openriti-platform/openriti/internal/pipeline/workflow"
+	"github.com/openriti-platform/openriti/internal/planenamespace"
 )
 
 const (
@@ -300,8 +300,8 @@ func TestConvertParameterValuesToStrings(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestConditionFunctions(t *testing.T) {
-	newWFRun := func() *openchoreodevv1alpha1.WorkflowRun {
-		return &openchoreodevv1alpha1.WorkflowRun{
+	newWFRun := func() *openritidevv1alpha1.WorkflowRun {
+		return &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Generation: 1},
 		}
 	}
@@ -368,13 +368,13 @@ func TestConditionFunctions(t *testing.T) {
 
 func TestIsWorkflowInitiated(t *testing.T) {
 	t.Run("false when no conditions", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{}
+		wfr := &openritidevv1alpha1.WorkflowRun{}
 		if isWorkflowInitiated(wfr) {
 			t.Error("expected false")
 		}
 	})
 	t.Run("true after pending condition set", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{}
+		wfr := &openritidevv1alpha1.WorkflowRun{}
 		setWorkflowPendingCondition(wfr)
 		if !isWorkflowInitiated(wfr) {
 			t.Error("expected true")
@@ -384,21 +384,21 @@ func TestIsWorkflowInitiated(t *testing.T) {
 
 func TestIsWorkflowCompleted(t *testing.T) {
 	t.Run("false for pending workflow", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowPendingCondition(wfr)
 		if isWorkflowCompleted(wfr) {
 			t.Error("expected false")
 		}
 	})
 	t.Run("true for succeeded workflow", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowSucceededCondition(wfr)
 		if !isWorkflowCompleted(wfr) {
 			t.Error("expected true")
 		}
 	})
 	t.Run("true for failed workflow", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowFailedCondition(wfr)
 		if !isWorkflowCompleted(wfr) {
 			t.Error("expected true")
@@ -408,21 +408,21 @@ func TestIsWorkflowCompleted(t *testing.T) {
 
 func TestIsWorkflowSucceeded(t *testing.T) {
 	t.Run("false for running workflow", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowRunningCondition(wfr)
 		if isWorkflowSucceeded(wfr) {
 			t.Error("expected false")
 		}
 	})
 	t.Run("true for succeeded workflow", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowSucceededCondition(wfr)
 		if !isWorkflowSucceeded(wfr) {
 			t.Error("expected true")
 		}
 	})
 	t.Run("false for failed workflow", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowFailedCondition(wfr)
 		if isWorkflowSucceeded(wfr) {
 			t.Error("expected false")
@@ -436,7 +436,7 @@ func TestIsWorkflowSucceeded(t *testing.T) {
 
 func TestSetStartedAtIfNeeded(t *testing.T) {
 	t.Run("sets StartedAt when nil", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{}
+		wfr := &openritidevv1alpha1.WorkflowRun{}
 		setStartedAtIfNeeded(wfr)
 		if wfr.Status.StartedAt == nil {
 			t.Error("expected StartedAt to be set")
@@ -444,8 +444,8 @@ func TestSetStartedAtIfNeeded(t *testing.T) {
 	})
 	t.Run("does not overwrite existing StartedAt", func(t *testing.T) {
 		existing := metav1.NewTime(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
-			Status: openchoreodevv1alpha1.WorkflowRunStatus{StartedAt: &existing},
+		wfr := &openritidevv1alpha1.WorkflowRun{
+			Status: openritidevv1alpha1.WorkflowRunStatus{StartedAt: &existing},
 		}
 		setStartedAtIfNeeded(wfr)
 		if !wfr.Status.StartedAt.Equal(&existing) {
@@ -456,7 +456,7 @@ func TestSetStartedAtIfNeeded(t *testing.T) {
 
 func TestSetCompletedAtIfNeeded(t *testing.T) {
 	t.Run("sets CompletedAt when nil", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{}
+		wfr := &openritidevv1alpha1.WorkflowRun{}
 		setCompletedAtIfNeeded(wfr)
 		if wfr.Status.CompletedAt == nil {
 			t.Error("expected CompletedAt to be set")
@@ -464,8 +464,8 @@ func TestSetCompletedAtIfNeeded(t *testing.T) {
 	})
 	t.Run("does not overwrite existing CompletedAt", func(t *testing.T) {
 		existing := metav1.NewTime(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
-			Status: openchoreodevv1alpha1.WorkflowRunStatus{CompletedAt: &existing},
+		wfr := &openritidevv1alpha1.WorkflowRun{
+			Status: openritidevv1alpha1.WorkflowRunStatus{CompletedAt: &existing},
 		}
 		setCompletedAtIfNeeded(wfr)
 		if !wfr.Status.CompletedAt.Equal(&existing) {
@@ -481,37 +481,37 @@ func TestSetCompletedAtIfNeeded(t *testing.T) {
 func TestHasResourcesInStatus(t *testing.T) {
 	tests := []struct {
 		name string
-		wfr  *openchoreodevv1alpha1.WorkflowRun
+		wfr  *openritidevv1alpha1.WorkflowRun
 		want bool
 	}{
 		{
 			name: "nil RunReference and nil Resources",
-			wfr:  &openchoreodevv1alpha1.WorkflowRun{},
+			wfr:  &openritidevv1alpha1.WorkflowRun{},
 			want: false,
 		},
 		{
 			name: "RunReference with empty name",
-			wfr: &openchoreodevv1alpha1.WorkflowRun{
-				Status: openchoreodevv1alpha1.WorkflowRunStatus{
-					RunReference: &openchoreodevv1alpha1.ResourceReference{Name: ""},
+			wfr: &openritidevv1alpha1.WorkflowRun{
+				Status: openritidevv1alpha1.WorkflowRunStatus{
+					RunReference: &openritidevv1alpha1.ResourceReference{Name: ""},
 				},
 			},
 			want: false,
 		},
 		{
 			name: "RunReference with name",
-			wfr: &openchoreodevv1alpha1.WorkflowRun{
-				Status: openchoreodevv1alpha1.WorkflowRunStatus{
-					RunReference: &openchoreodevv1alpha1.ResourceReference{Name: "wf-run"},
+			wfr: &openritidevv1alpha1.WorkflowRun{
+				Status: openritidevv1alpha1.WorkflowRunStatus{
+					RunReference: &openritidevv1alpha1.ResourceReference{Name: "wf-run"},
 				},
 			},
 			want: true,
 		},
 		{
 			name: "nil RunReference but Resources with entries",
-			wfr: &openchoreodevv1alpha1.WorkflowRun{
-				Status: openchoreodevv1alpha1.WorkflowRunStatus{
-					Resources: &[]openchoreodevv1alpha1.ResourceReference{
+			wfr: &openritidevv1alpha1.WorkflowRun{
+				Status: openritidevv1alpha1.WorkflowRunStatus{
+					Resources: &[]openritidevv1alpha1.ResourceReference{
 						{Name: "secret1", Kind: "Secret"},
 					},
 				},
@@ -520,9 +520,9 @@ func TestHasResourcesInStatus(t *testing.T) {
 		},
 		{
 			name: "nil RunReference and empty Resources slice",
-			wfr: &openchoreodevv1alpha1.WorkflowRun{
-				Status: openchoreodevv1alpha1.WorkflowRunStatus{
-					Resources: &[]openchoreodevv1alpha1.ResourceReference{},
+			wfr: &openritidevv1alpha1.WorkflowRun{
+				Status: openritidevv1alpha1.WorkflowRunStatus{
+					Resources: &[]openritidevv1alpha1.ResourceReference{},
 				},
 			},
 			want: false,
@@ -748,8 +748,8 @@ func TestExtractArgoTasksFromWorkflowNodes(t *testing.T) {
 func TestSyncWorkflowRunStatus(t *testing.T) {
 	r := &Reconciler{}
 
-	newWFRun := func() *openchoreodevv1alpha1.WorkflowRun {
-		return &openchoreodevv1alpha1.WorkflowRun{
+	newWFRun := func() *openritidevv1alpha1.WorkflowRun {
+		return &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Generation: 1},
 		}
 	}
@@ -843,14 +843,14 @@ func TestSyncWorkflowRunStatus(t *testing.T) {
 
 func TestCheckTTLExpiration(t *testing.T) {
 	scheme := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(scheme)
+	_ = openritidevv1alpha1.AddToScheme(scheme)
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 	r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
 	t.Run("returns false when CompletedAt is nil", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
-			Spec:   openchoreodevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: "1h"},
-			Status: openchoreodevv1alpha1.WorkflowRunStatus{CompletedAt: nil},
+		wfr := &openritidevv1alpha1.WorkflowRun{
+			Spec:   openritidevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: "1h"},
+			Status: openritidevv1alpha1.WorkflowRunStatus{CompletedAt: nil},
 		}
 		shouldReturn, result, err := r.checkTTLExpiration(context.Background(), wfr)
 		if err != nil {
@@ -866,9 +866,9 @@ func TestCheckTTLExpiration(t *testing.T) {
 
 	t.Run("returns false when TTLAfterCompletion is empty", func(t *testing.T) {
 		now := metav1.Now()
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
-			Spec:   openchoreodevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: ""},
-			Status: openchoreodevv1alpha1.WorkflowRunStatus{CompletedAt: &now},
+		wfr := &openritidevv1alpha1.WorkflowRun{
+			Spec:   openritidevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: ""},
+			Status: openritidevv1alpha1.WorkflowRunStatus{CompletedAt: &now},
 		}
 		shouldReturn, result, err := r.checkTTLExpiration(context.Background(), wfr)
 		if err != nil {
@@ -884,9 +884,9 @@ func TestCheckTTLExpiration(t *testing.T) {
 
 	t.Run("returns false for invalid TTL format", func(t *testing.T) {
 		now := metav1.Now()
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
-			Spec:   openchoreodevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: "invalid"},
-			Status: openchoreodevv1alpha1.WorkflowRunStatus{CompletedAt: &now},
+		wfr := &openritidevv1alpha1.WorkflowRun{
+			Spec:   openritidevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: "invalid"},
+			Status: openritidevv1alpha1.WorkflowRunStatus{CompletedAt: &now},
 		}
 		shouldReturn, _, err := r.checkTTLExpiration(context.Background(), wfr)
 		if err != nil {
@@ -899,9 +899,9 @@ func TestCheckTTLExpiration(t *testing.T) {
 
 	t.Run("requeues when TTL has not expired", func(t *testing.T) {
 		notExpiredTime := metav1.NewTime(time.Now().Add(-30 * time.Minute))
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
-			Spec:   openchoreodevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: "2h"},
-			Status: openchoreodevv1alpha1.WorkflowRunStatus{CompletedAt: &notExpiredTime},
+		wfr := &openritidevv1alpha1.WorkflowRun{
+			Spec:   openritidevv1alpha1.WorkflowRunSpec{TTLAfterCompletion: "2h"},
+			Status: openritidevv1alpha1.WorkflowRunStatus{CompletedAt: &notExpiredTime},
 		}
 		shouldReturn, result, err := r.checkTTLExpiration(context.Background(), wfr)
 		if err != nil {
@@ -998,16 +998,16 @@ func TestMakeRoleBinding(t *testing.T) {
 
 func TestValidateComponentWorkflowRun(t *testing.T) {
 	scheme := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(scheme)
+	_ = openritidevv1alpha1.AddToScheme(scheme)
 
 	t.Run("standalone workflow run (no labels) skips validation", func(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
 			},
 		}
 
@@ -1021,14 +1021,14 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
-				Labels:    map[string]string{"openchoreo.dev/project": "my-proj"},
+				Labels:    map[string]string{"openriti.dev/project": "my-proj"},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
 			},
 		}
 
@@ -1043,14 +1043,14 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
-				Labels:    map[string]string{"openchoreo.dev/component": "my-comp"},
+				Labels:    map[string]string{"openriti.dev/component": "my-comp"},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
 			},
 		}
 
@@ -1065,17 +1065,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "missing-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "missing-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "my-wf"},
 			},
 		}
 
@@ -1093,11 +1093,11 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 	})
 
 	t.Run("project label mismatch fails permanently", func(t *testing.T) {
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "actual-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "actual-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
 			},
 		}
 
@@ -1105,17 +1105,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "wrong-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "wrong-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 			},
 		}
 
@@ -1130,25 +1130,25 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 	})
 
 	t.Run("workflow not in allowedWorkflows fails permanently", func(t *testing.T) {
-		ct := &openchoreodevv1alpha1.ComponentType{
+		ct := &openritidevv1alpha1.ComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-ct", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: "deployment",
-				AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
-					{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "allowed-wf"},
+				AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
+					{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "allowed-wf"},
 				},
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
-				Workflow: &openchoreodevv1alpha1.ComponentWorkflowConfig{
-					Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+				Workflow: &openritidevv1alpha1.ComponentWorkflowConfig{
+					Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 					Name: "not-allowed-wf",
 				},
 			},
@@ -1158,17 +1158,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(ct, comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "not-allowed-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "not-allowed-wf"},
 			},
 		}
 
@@ -1183,26 +1183,26 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 	})
 
 	t.Run("workflow does not match component configured workflow fails", func(t *testing.T) {
-		ct := &openchoreodevv1alpha1.ComponentType{
+		ct := &openritidevv1alpha1.ComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-ct", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: "deployment",
-				AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
-					{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-a"},
-					{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-b"},
+				AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
+					{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-a"},
+					{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-b"},
 				},
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
-				Workflow: &openchoreodevv1alpha1.ComponentWorkflowConfig{
-					Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+				Workflow: &openritidevv1alpha1.ComponentWorkflowConfig{
+					Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 					Name: "wf-a",
 				},
 			},
@@ -1212,17 +1212,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(ct, comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-b"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-b"},
 			},
 		}
 
@@ -1237,25 +1237,25 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 	})
 
 	t.Run("valid component workflow run passes", func(t *testing.T) {
-		ct := &openchoreodevv1alpha1.ComponentType{
+		ct := &openritidevv1alpha1.ComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-ct", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: "deployment",
-				AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
-					{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+				AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
+					{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 				},
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
-				Workflow: &openchoreodevv1alpha1.ComponentWorkflowConfig{
-					Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+				Workflow: &openritidevv1alpha1.ComponentWorkflowConfig{
+					Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 					Name: "my-wf",
 				},
 			},
@@ -1265,17 +1265,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(ct, comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 			},
 		}
 
@@ -1286,22 +1286,22 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 	})
 
 	t.Run("empty allowedWorkflows rejects any workflow", func(t *testing.T) {
-		ct := &openchoreodevv1alpha1.ComponentType{
+		ct := &openritidevv1alpha1.ComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-ct", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: "deployment",
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
-				Workflow: &openchoreodevv1alpha1.ComponentWorkflowConfig{
-					Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+				Workflow: &openritidevv1alpha1.ComponentWorkflowConfig{
+					Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 					Name: "my-wf",
 				},
 			},
@@ -1311,17 +1311,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(ct, comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 			},
 		}
 
@@ -1337,13 +1337,13 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 
 	t.Run("component type not found fails permanently", func(t *testing.T) {
 		// Component exists but references a ComponentType that doesn't exist
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/missing-ct"},
-				Workflow: &openchoreodevv1alpha1.ComponentWorkflowConfig{
-					Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/missing-ct"},
+				Workflow: &openritidevv1alpha1.ComponentWorkflowConfig{
+					Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 					Name: "my-wf",
 				},
 			},
@@ -1353,17 +1353,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 			},
 		}
 
@@ -1382,11 +1382,11 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 
 	t.Run("resolveComponentType error requeues", func(t *testing.T) {
 		// Component with invalid ComponentType name format causes resolveComponentType error
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "invalid-no-slash"},
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "invalid-no-slash"},
 			},
 		}
 
@@ -1394,17 +1394,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 			},
 		}
 
@@ -1418,23 +1418,23 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 	})
 
 	t.Run("component with nil workflow skips workflow match check", func(t *testing.T) {
-		ct := &openchoreodevv1alpha1.ComponentType{
+		ct := &openritidevv1alpha1.ComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-ct", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: "deployment",
-				AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
-					{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+				AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
+					{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 				},
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+			Spec: openritidevv1alpha1.ComponentSpec{
+				Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
 				// Workflow is nil
 			},
 		}
@@ -1443,17 +1443,17 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 			WithObjects(ct, comp).Build()
 		r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				Labels: map[string]string{
-					"openchoreo.dev/project":   "my-proj",
-					"openchoreo.dev/component": "my-comp",
+					"openriti.dev/project":   "my-proj",
+					"openriti.dev/component": "my-comp",
 				},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 			},
 		}
 
@@ -1466,7 +1466,7 @@ func TestValidateComponentWorkflowRun(t *testing.T) {
 
 func TestFormatAllowedWorkflows(t *testing.T) {
 	t.Run("formats workflow refs", func(t *testing.T) {
-		refs := []openchoreodevv1alpha1.WorkflowRef{
+		refs := []openritidevv1alpha1.WorkflowRef{
 			{Kind: "Workflow", Name: "wf-a"},
 			{Kind: "ClusterWorkflow", Name: "cwf-b"},
 			{Kind: "ClusterWorkflow", Name: "wf-c"},
@@ -1480,14 +1480,14 @@ func TestFormatAllowedWorkflows(t *testing.T) {
 
 func TestIsWorkflowRunning(t *testing.T) {
 	t.Run("false when no running condition", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowPendingCondition(wfr)
 		if isWorkflowRunning(wfr) {
 			t.Error("expected false")
 		}
 	})
 	t.Run("true when running condition is set", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+		wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 		setWorkflowRunningCondition(wfr)
 		if !isWorkflowRunning(wfr) {
 			t.Error("expected true")
@@ -1501,25 +1501,25 @@ func TestValidationSkippedWhenRunReferenceSet(t *testing.T) {
 	// pointing to a non-existent component would fail validation if called,
 	// confirming the guard is load-bearing.
 	scheme := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(scheme)
+	_ = openritidevv1alpha1.AddToScheme(scheme)
 
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 	r := &Reconciler{Client: fakeClient, Scheme: scheme}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test-wfr",
 			Namespace: "default",
 			Labels: map[string]string{
-				"openchoreo.dev/project":   "my-proj",
-				"openchoreo.dev/component": "missing-comp",
+				"openriti.dev/project":   "my-proj",
+				"openriti.dev/component": "missing-comp",
 			},
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "my-wf"},
 		},
-		Status: openchoreodevv1alpha1.WorkflowRunStatus{
-			RunReference: &openchoreodevv1alpha1.ResourceReference{
+		Status: openritidevv1alpha1.WorkflowRunStatus{
+			RunReference: &openritidevv1alpha1.ResourceReference{
 				Name:      "submitted-run",
 				Namespace: "build-ns",
 			},
@@ -1540,7 +1540,7 @@ func TestValidationSkippedWhenRunReferenceSet(t *testing.T) {
 }
 
 func TestSetComponentValidationFailedCondition(t *testing.T) {
-	wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+	wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 	setComponentValidationFailedCondition(wfr, "test message")
 	assertConditionCount(t, wfr, 3)
 	assertCondition(t, wfr, string(ConditionWorkflowRunning), metav1.ConditionFalse, string(ReasonWorkflowRunning))
@@ -1565,14 +1565,14 @@ func findConditionByType(conditions []metav1.Condition, condType string) *metav1
 	return nil
 }
 
-func assertConditionCount(t *testing.T, wfr *openchoreodevv1alpha1.WorkflowRun, expected int) {
+func assertConditionCount(t *testing.T, wfr *openritidevv1alpha1.WorkflowRun, expected int) {
 	t.Helper()
 	if len(wfr.Status.Conditions) != expected {
 		t.Errorf("expected %d conditions, got %d", expected, len(wfr.Status.Conditions))
 	}
 }
 
-func assertCondition(t *testing.T, wfr *openchoreodevv1alpha1.WorkflowRun, condType string, status metav1.ConditionStatus, reason string) {
+func assertCondition(t *testing.T, wfr *openritidevv1alpha1.WorkflowRun, condType string, status metav1.ConditionStatus, reason string) {
 	t.Helper()
 	cond := findConditionByType(wfr.Status.Conditions, condType)
 	if cond == nil {
@@ -1593,13 +1593,13 @@ func assertCondition(t *testing.T, wfr *openchoreodevv1alpha1.WorkflowRun, condT
 
 func TestFinalize(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
 	t.Run("no-op when finalizer not present", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(wfr).Build()
@@ -1615,14 +1615,14 @@ func TestFinalize(t *testing.T) {
 	})
 
 	t.Run("removes finalizer when workflow not found", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       "test-wfr",
 				Namespace:  "default",
 				Finalizers: []string{WorkflowRunCleanupFinalizer},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "missing-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "missing-wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(wfr).Build()
@@ -1641,20 +1641,20 @@ func TestFinalize(t *testing.T) {
 	})
 
 	t.Run("removes finalizer when workflow exists but no workflow plane", func(t *testing.T) {
-		cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+		cwf := &openritidevv1alpha1.ClusterWorkflow{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wf"},
-			Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+			Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 				RunTemplate: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow"}`)},
 			},
 		}
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       "test-wfr",
 				Namespace:  "default",
 				Finalizers: []string{WorkflowRunCleanupFinalizer},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(cwf, wfr).Build()
@@ -1673,25 +1673,25 @@ func TestFinalize(t *testing.T) {
 	})
 
 	t.Run("removes finalizer when namespace-scoped workflow exists but no workflow plane", func(t *testing.T) {
-		wf := &openchoreodevv1alpha1.Workflow{
+		wf := &openritidevv1alpha1.Workflow{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wf", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.WorkflowSpec{
+			Spec: openritidevv1alpha1.WorkflowSpec{
 				RunTemplate: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow"}`)},
-				WorkflowPlaneRef: &openchoreodevv1alpha1.WorkflowPlaneRef{
+				WorkflowPlaneRef: &openritidevv1alpha1.WorkflowPlaneRef{
 					Kind: "ClusterWorkflowPlane",
 					Name: "default",
 				},
 			},
 		}
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       "test-wfr",
 				Namespace:  "default",
 				Finalizers: []string{WorkflowRunCleanupFinalizer},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{
-					Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow,
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{
+					Kind: openritidevv1alpha1.WorkflowRefKindWorkflow,
 					Name: "test-wf",
 				},
 			},
@@ -1718,7 +1718,7 @@ func TestFinalize(t *testing.T) {
 
 func TestReconcileNotFound(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
 	fc := fake.NewClientBuilder().WithScheme(s).Build()
 	r := &Reconciler{Client: fc, Scheme: s}
@@ -1736,17 +1736,17 @@ func TestReconcileNotFound(t *testing.T) {
 
 func TestReconcileCompletedWorkflowSetsCompletedAt(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "completed-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 		},
 	}
 	fc := fake.NewClientBuilder().WithScheme(s).
@@ -1772,7 +1772,7 @@ func TestReconcileCompletedWorkflowSetsCompletedAt(t *testing.T) {
 	}
 
 	// Verify CompletedAt was set
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := fc.Get(context.Background(), types.NamespacedName{Name: "completed-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -1783,16 +1783,16 @@ func TestReconcileCompletedWorkflowSetsCompletedAt(t *testing.T) {
 
 func TestReconcileUninitiated(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "uninit-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 		},
 	}
 	fc := fake.NewClientBuilder().WithScheme(s).
@@ -1811,7 +1811,7 @@ func TestReconcileUninitiated(t *testing.T) {
 		t.Error("expected Requeue=true for uninitiated workflow")
 	}
 
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := fc.Get(context.Background(), types.NamespacedName{Name: "uninit-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -1829,17 +1829,17 @@ func TestReconcileUninitiated(t *testing.T) {
 
 func TestReconcileWorkflowNotFound(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "wf-notfound-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "missing-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "missing-wf"},
 		},
 	}
 	// Pre-set the pending condition so we get past the initiation check
@@ -1861,7 +1861,7 @@ func TestReconcileWorkflowNotFound(t *testing.T) {
 		t.Error("expected no requeue for workflow not found")
 	}
 
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := fc.Get(context.Background(), types.NamespacedName{Name: "wf-notfound-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -1879,25 +1879,25 @@ func TestReconcileWorkflowNotFound(t *testing.T) {
 
 func TestReconcileWorkflowPlaneNotFound(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			RunTemplate: &runtime.RawExtension{
 				Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"test","namespace":"default"},"spec":{"entrypoint":"main"}}`),
 			},
 		},
 	}
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "wp-notfound-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-wf"},
 		},
 	}
 	setWorkflowPendingCondition(wfr)
@@ -1918,7 +1918,7 @@ func TestReconcileWorkflowPlaneNotFound(t *testing.T) {
 		t.Errorf("expected RequeueAfter=1m, got %v", result.RequeueAfter)
 	}
 
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := fc.Get(context.Background(), types.NamespacedName{Name: "wp-notfound-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -1943,9 +1943,9 @@ func newReconcilerWithWorkflowPlane(
 	s *runtime.Scheme,
 	cpObjects []runtime.Object,
 	wpClient *fake.ClientBuilder,
-) (*Reconciler, *openchoreodevv1alpha1.ClusterWorkflowPlane) {
+) (*Reconciler, *openritidevv1alpha1.ClusterWorkflowPlane) {
 	t.Helper()
-	cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{
+	cwp := &openritidevv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default"},
 	}
 
@@ -1966,11 +1966,11 @@ func newReconcilerWithWorkflowPlane(
 
 func TestReconcileTTLCopyFromWorkflow(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			TTLAfterCompletion: "2h",
 			RunTemplate: &runtime.RawExtension{Raw: []byte(`{
 				"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow",
@@ -1980,15 +1980,15 @@ func TestReconcileTTLCopyFromWorkflow(t *testing.T) {
 		},
 	}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "ttl-copy-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-wf"},
 		},
 	}
 	setWorkflowPendingCondition(wfr)
@@ -2004,7 +2004,7 @@ func TestReconcileTTLCopyFromWorkflow(t *testing.T) {
 	r.Client = cpClient
 
 	// Create ClusterWorkflowPlane in the updated client
-	cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+	cwp := &openritidevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 	if err := cpClient.Create(context.Background(), cwp); err != nil {
 		t.Fatalf("failed to create ClusterWorkflowPlane: %v", err)
 	}
@@ -2020,7 +2020,7 @@ func TestReconcileTTLCopyFromWorkflow(t *testing.T) {
 	}
 
 	// Verify TTL was copied from workflow to workflowrun
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := cpClient.Get(context.Background(), types.NamespacedName{Name: "ttl-copy-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -2032,9 +2032,9 @@ func TestReconcileTTLCopyFromWorkflow(t *testing.T) {
 func TestReconcileFullRenderAndApply(t *testing.T) {
 	s := newTestScheme()
 
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "build-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			RunTemplate: &runtime.RawExtension{Raw: []byte(`{
 				"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow",
 				"metadata":{"name":"${metadata.workflowRunName}","namespace":"${metadata.namespace}"},
@@ -2044,7 +2044,7 @@ func TestReconcileFullRenderAndApply(t *testing.T) {
 		},
 	}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "render-wfr",
 			Namespace:  "default",
@@ -2052,13 +2052,13 @@ func TestReconcileFullRenderAndApply(t *testing.T) {
 			Generation: 1,
 			UID:        "test-uid",
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "build-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "build-wf"},
 		},
 	}
 	setWorkflowPendingCondition(wfr)
 
-	cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+	cwp := &openritidevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 
 	cpClient := fake.NewClientBuilder().WithScheme(s).
 		WithObjects(cwf, wfr, cwp).
@@ -2088,7 +2088,7 @@ func TestReconcileFullRenderAndApply(t *testing.T) {
 	}
 
 	// Verify RunReference was set in status
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := cpClient.Get(context.Background(), types.NamespacedName{Name: "render-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -2123,9 +2123,9 @@ func TestReconcileFullRenderAndApply(t *testing.T) {
 func TestReconcileSyncsRunningWorkflow(t *testing.T) {
 	s := newTestScheme()
 
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "build-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			RunTemplate: &runtime.RawExtension{Raw: []byte(`{
 				"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow",
 				"metadata":{"name":"${metadata.workflowRunName}","namespace":"${metadata.namespace}"},
@@ -2134,18 +2134,18 @@ func TestReconcileSyncsRunningWorkflow(t *testing.T) {
 		},
 	}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "syncing-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "build-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "build-wf"},
 		},
-		Status: openchoreodevv1alpha1.WorkflowRunStatus{
-			RunReference: &openchoreodevv1alpha1.ResourceReference{
+		Status: openritidevv1alpha1.WorkflowRunStatus{
+			RunReference: &openritidevv1alpha1.ResourceReference{
 				APIVersion: "argoproj.io/v1alpha1",
 				Kind:       "Workflow",
 				Name:       "syncing-wfr",
@@ -2155,7 +2155,7 @@ func TestReconcileSyncsRunningWorkflow(t *testing.T) {
 	}
 	setWorkflowPendingCondition(wfr)
 
-	cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+	cwp := &openritidevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 
 	cpClient := fake.NewClientBuilder().WithScheme(s).
 		WithObjects(cwf, wfr, cwp).
@@ -2207,7 +2207,7 @@ func TestReconcileSyncsRunningWorkflow(t *testing.T) {
 	}
 
 	// Verify the running condition was set
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := cpClient.Get(context.Background(), types.NamespacedName{Name: "syncing-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -2228,31 +2228,31 @@ func TestFinalizeWithResourceCleanup(t *testing.T) {
 	s := newTestScheme()
 	_ = argoproj.AddToScheme(s)
 
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "cleanup-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			RunTemplate: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow"}`)},
 		},
 	}
-	cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+	cwp := &openritidevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "cleanup-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "cleanup-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "cleanup-wf"},
 		},
-		Status: openchoreodevv1alpha1.WorkflowRunStatus{
-			RunReference: &openchoreodevv1alpha1.ResourceReference{
+		Status: openritidevv1alpha1.WorkflowRunStatus{
+			RunReference: &openritidevv1alpha1.ResourceReference{
 				APIVersion: "argoproj.io/v1alpha1",
 				Kind:       "Workflow",
 				Name:       "run-to-delete",
 				Namespace:  "workflows-default",
 			},
-			Resources: &[]openchoreodevv1alpha1.ResourceReference{
+			Resources: &[]openritidevv1alpha1.ResourceReference{
 				{APIVersion: "v1", Kind: "Secret", Name: "secret-to-delete", Namespace: "workflows-default"},
 			},
 		},
@@ -2312,30 +2312,30 @@ func TestFinalizeWithResourceCleanup(t *testing.T) {
 
 func TestReconcileWorkflowResolutionTransientFailure(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
 	// Create a ClusterWorkflow but with a WorkflowPlaneRef pointing to a non-existent
 	// plane kind, which causes ResolveWorkflowPlane to return a non-IsNotFound error
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "transient-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			RunTemplate: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"test","namespace":"default"},"spec":{"entrypoint":"main"}}`)},
-			WorkflowPlaneRef: &openchoreodevv1alpha1.ClusterWorkflowPlaneRef{
+			WorkflowPlaneRef: &openritidevv1alpha1.ClusterWorkflowPlaneRef{
 				Kind: "InvalidKind",
 				Name: "default",
 			},
 		},
 	}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "transient-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "transient-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "transient-wf"},
 		},
 	}
 	setWorkflowPendingCondition(wfr)
@@ -2357,7 +2357,7 @@ func TestReconcileWorkflowResolutionTransientFailure(t *testing.T) {
 		t.Errorf("expected RequeueAfter=30s, got %v", result.RequeueAfter)
 	}
 
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := fc.Get(context.Background(), types.NamespacedName{Name: "transient-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -2377,26 +2377,26 @@ func TestReconcileWorkflowResolutionTransientFailure(t *testing.T) {
 func TestReconcileRunReferenceWorkflowNotFound(t *testing.T) {
 	s := newTestScheme()
 
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	cwf := &openritidevv1alpha1.ClusterWorkflow{
 		ObjectMeta: metav1.ObjectMeta{Name: "ref-wf"},
-		Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+		Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 			RunTemplate: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"test","namespace":"default"},"spec":{"entrypoint":"main"}}`)},
 		},
 	}
-	cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+	cwp := &openritidevv1alpha1.ClusterWorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "ref-notfound-wfr",
 			Namespace:  "default",
 			Finalizers: []string{WorkflowRunCleanupFinalizer},
 			Generation: 1,
 		},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "ref-wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "ref-wf"},
 		},
-		Status: openchoreodevv1alpha1.WorkflowRunStatus{
-			RunReference: &openchoreodevv1alpha1.ResourceReference{
+		Status: openritidevv1alpha1.WorkflowRunStatus{
+			RunReference: &openritidevv1alpha1.ResourceReference{
 				APIVersion: "argoproj.io/v1alpha1",
 				Kind:       "Workflow",
 				Name:       "deleted-run",
@@ -2437,7 +2437,7 @@ func TestReconcileRunReferenceWorkflowNotFound(t *testing.T) {
 		t.Error("expected no requeue when run reference is not found")
 	}
 
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	if err := cpClient.Get(context.Background(), types.NamespacedName{Name: "ref-notfound-wfr", Namespace: "default"}, got); err != nil {
 		t.Fatalf("failed to get WorkflowRun: %v", err)
 	}
@@ -2460,7 +2460,7 @@ func TestReconcileRunReferenceWorkflowNotFound(t *testing.T) {
 func TestEnsureRunResourcePrerequisiteFailure(t *testing.T) {
 	s := newTestScheme()
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default", UID: "test-uid"},
 	}
 
@@ -2497,7 +2497,7 @@ func TestEnsureRunResourcePrerequisiteFailure(t *testing.T) {
 // newTestScheme creates a scheme with all types needed for unit tests.
 func newTestScheme() *runtime.Scheme {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 	_ = corev1.AddToScheme(s)
 	_ = rbacv1.AddToScheme(s)
 	return s
@@ -2509,25 +2509,25 @@ func newTestScheme() *runtime.Scheme {
 
 func TestResolveComponentType(t *testing.T) {
 	scheme := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(scheme)
+	_ = openritidevv1alpha1.AddToScheme(scheme)
 
 	t.Run("resolves namespace-scoped ComponentType", func(t *testing.T) {
-		ct := &openchoreodevv1alpha1.ComponentType{
+		ct := &openritidevv1alpha1.ComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-ct", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: "deployment",
-				AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
-					{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-a"},
+				AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
+					{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "wf-a"},
 				},
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
+			Spec: openritidevv1alpha1.ComponentSpec{
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/my-ct"},
 			},
 		}
 
@@ -2550,20 +2550,20 @@ func TestResolveComponentType(t *testing.T) {
 	})
 
 	t.Run("resolves ClusterComponentType", func(t *testing.T) {
-		cct := &openchoreodevv1alpha1.ClusterComponentType{
+		cct := &openritidevv1alpha1.ClusterComponentType{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-cct"},
-			Spec: openchoreodevv1alpha1.ClusterComponentTypeSpec{
+			Spec: openritidevv1alpha1.ClusterComponentTypeSpec{
 				WorkloadType: "deployment",
-				AllowedWorkflows: []openchoreodevv1alpha1.ClusterWorkflowRef{
-					{Kind: openchoreodevv1alpha1.ClusterWorkflowRefKindClusterWorkflow, Name: "cwf-a"},
+				AllowedWorkflows: []openritidevv1alpha1.ClusterWorkflowRef{
+					{Kind: openritidevv1alpha1.ClusterWorkflowRefKindClusterWorkflow, Name: "cwf-a"},
 				},
 			},
 		}
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{
-					Kind: openchoreodevv1alpha1.ComponentTypeRefKindClusterComponentType,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{
+					Kind: openritidevv1alpha1.ComponentTypeRefKindClusterComponentType,
 					Name: "deployment/my-cct",
 				},
 			},
@@ -2591,10 +2591,10 @@ func TestResolveComponentType(t *testing.T) {
 	})
 
 	t.Run("invalid format returns error", func(t *testing.T) {
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "no-slash"},
+			Spec: openritidevv1alpha1.ComponentSpec{
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "no-slash"},
 			},
 		}
 
@@ -2611,10 +2611,10 @@ func TestResolveComponentType(t *testing.T) {
 	})
 
 	t.Run("namespace-scoped ComponentType not found returns nil", func(t *testing.T) {
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/missing-ct"},
+			Spec: openritidevv1alpha1.ComponentSpec{
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/missing-ct"},
 			},
 		}
 
@@ -2631,11 +2631,11 @@ func TestResolveComponentType(t *testing.T) {
 	})
 
 	t.Run("ClusterComponentType not found returns nil", func(t *testing.T) {
-		comp := &openchoreodevv1alpha1.Component{
+		comp := &openritidevv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-comp", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.ComponentSpec{
-				ComponentType: openchoreodevv1alpha1.ComponentTypeRef{
-					Kind: openchoreodevv1alpha1.ComponentTypeRefKindClusterComponentType,
+			Spec: openritidevv1alpha1.ComponentSpec{
+				ComponentType: openritidevv1alpha1.ComponentTypeRef{
+					Kind: openritidevv1alpha1.ComponentTypeRefKindClusterComponentType,
 					Name: "deployment/missing-cct",
 				},
 			},
@@ -2659,7 +2659,7 @@ func TestResolveComponentType(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestSetWorkflowResolutionFailedCondition(t *testing.T) {
-	wfr := &openchoreodevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
+	wfr := &openritidevv1alpha1.WorkflowRun{ObjectMeta: metav1.ObjectMeta{Generation: 1}}
 	setWorkflowResolutionFailedCondition(wfr, errors.New("connection refused"))
 	assertConditionCount(t, wfr, 1)
 	assertCondition(t, wfr, string(ConditionWorkflowCompleted), metav1.ConditionFalse, string(ReasonWorkflowResolutionFailed))
@@ -2843,7 +2843,7 @@ func TestDeleteResource(t *testing.T) {
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(secret).Build()
 		r := &Reconciler{Client: fc, Scheme: s}
 
-		ref := openchoreodevv1alpha1.ResourceReference{
+		ref := openritidevv1alpha1.ResourceReference{
 			APIVersion: "v1",
 			Kind:       "Secret",
 			Name:       "test-secret",
@@ -2867,7 +2867,7 @@ func TestDeleteResource(t *testing.T) {
 		fc := fake.NewClientBuilder().WithScheme(s).Build()
 		r := &Reconciler{Client: fc, Scheme: s}
 
-		ref := openchoreodevv1alpha1.ResourceReference{
+		ref := openritidevv1alpha1.ResourceReference{
 			APIVersion: "v1",
 			Kind:       "Secret",
 			Name:       "missing-secret",
@@ -2884,7 +2884,7 @@ func TestDeleteResource(t *testing.T) {
 		fc := fake.NewClientBuilder().WithScheme(s).Build()
 		r := &Reconciler{Client: fc, Scheme: s}
 
-		ref := openchoreodevv1alpha1.ResourceReference{
+		ref := openritidevv1alpha1.ResourceReference{
 			APIVersion: "///invalid",
 			Kind:       "Secret",
 			Name:       "test",
@@ -2904,13 +2904,13 @@ func TestDeleteResource(t *testing.T) {
 
 func TestEnsureFinalizer(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
 	t.Run("adds finalizer when not present", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(wfr).Build()
@@ -2929,14 +2929,14 @@ func TestEnsureFinalizer(t *testing.T) {
 	})
 
 	t.Run("no-op when finalizer already present", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       "test-wfr",
 				Namespace:  "default",
 				Finalizers: []string{WorkflowRunCleanupFinalizer},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(wfr).Build()
@@ -2953,14 +2953,14 @@ func TestEnsureFinalizer(t *testing.T) {
 
 	t.Run("no-op during deletion", func(t *testing.T) {
 		now := metav1.Now()
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:              "test-wfr",
 				Namespace:         "default",
 				DeletionTimestamp: &now,
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).Build()
@@ -2982,17 +2982,17 @@ func TestEnsureFinalizer(t *testing.T) {
 
 func TestRemoveFinalizer(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
 	t.Run("removes existing finalizer", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       "test-wfr",
 				Namespace:  "default",
 				Finalizers: []string{WorkflowRunCleanupFinalizer},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(wfr).Build()
@@ -3011,10 +3011,10 @@ func TestRemoveFinalizer(t *testing.T) {
 	})
 
 	t.Run("no-op when finalizer not present", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).WithObjects(wfr).Build()
@@ -3036,12 +3036,12 @@ func TestRemoveFinalizer(t *testing.T) {
 
 func TestCheckTTLExpirationDeletesExpired(t *testing.T) {
 	s := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(s)
+	_ = openritidevv1alpha1.AddToScheme(s)
 
-	wfr := &openchoreodevv1alpha1.WorkflowRun{
+	wfr := &openritidevv1alpha1.WorkflowRun{
 		ObjectMeta: metav1.ObjectMeta{Name: "ttl-expired", Namespace: "default"},
-		Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-			Workflow:           openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+		Spec: openritidevv1alpha1.WorkflowRunSpec{
+			Workflow:           openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			TTLAfterCompletion: "0s",
 		},
 	}
@@ -3061,7 +3061,7 @@ func TestCheckTTLExpirationDeletesExpired(t *testing.T) {
 	}
 
 	// Verify the resource was deleted
-	got := &openchoreodevv1alpha1.WorkflowRun{}
+	got := &openritidevv1alpha1.WorkflowRun{}
 	err = fc.Get(context.Background(), types.NamespacedName{Name: "ttl-expired", Namespace: "default"}, got)
 	if err == nil {
 		t.Error("expected resource to be deleted")
@@ -3076,14 +3076,14 @@ func TestApplyRenderedRunResource(t *testing.T) {
 	s := newTestScheme()
 
 	t.Run("creates new run resource in same namespace", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				UID:       "test-uid",
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 
@@ -3121,14 +3121,14 @@ func TestApplyRenderedRunResource(t *testing.T) {
 	})
 
 	t.Run("updates existing run resource", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				UID:       "test-uid",
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 
@@ -3172,14 +3172,14 @@ func TestApplyRenderedRunResource(t *testing.T) {
 	})
 
 	t.Run("sets labels for cross-namespace resource", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				UID:       "test-uid",
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 
@@ -3215,10 +3215,10 @@ func TestApplyRenderedRunResource(t *testing.T) {
 			t.Fatalf("expected resource to exist: %v", err)
 		}
 		labels := created.GetLabels()
-		if labels["openchoreo.dev/workflowrun"] != "test-wfr" {
+		if labels["openriti.dev/workflowrun"] != "test-wfr" {
 			t.Errorf("expected workflowrun label, got %v", labels)
 		}
-		if labels["openchoreo.dev/managed-by"] != testManagedByLabelValue {
+		if labels["openriti.dev/managed-by"] != testManagedByLabelValue {
 			t.Errorf("expected managed-by label, got %v", labels)
 		}
 	})
@@ -3232,7 +3232,7 @@ func TestApplyRenderedResources(t *testing.T) {
 	s := newTestScheme()
 
 	t.Run("returns nil for empty resources", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).Build()
@@ -3248,7 +3248,7 @@ func TestApplyRenderedResources(t *testing.T) {
 	})
 
 	t.Run("creates and tracks single resource", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).Build()
@@ -3285,7 +3285,7 @@ func TestApplyRenderedResources(t *testing.T) {
 	})
 
 	t.Run("creates and tracks multiple resources", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
 		}
 		fc := fake.NewClientBuilder().WithScheme(s).Build()
@@ -3333,7 +3333,7 @@ func TestApplyRenderedResources(t *testing.T) {
 	})
 
 	t.Run("updates existing resource", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-wfr", Namespace: "default"},
 		}
 
@@ -3378,7 +3378,7 @@ func TestApplyRenderedResources(t *testing.T) {
 		if err := fc.Get(context.Background(), types.NamespacedName{Name: "git-creds", Namespace: "build-ns"}, updated); err != nil {
 			t.Fatalf("expected resource to exist: %v", err)
 		}
-		if updated.GetLabels()["openchoreo.dev/workflowrun"] != "test-wfr" {
+		if updated.GetLabels()["openriti.dev/workflowrun"] != "test-wfr" {
 			t.Error("expected workflowrun label on updated resource")
 		}
 	})
@@ -3392,14 +3392,14 @@ func TestEnsureRunResource(t *testing.T) {
 	s := newTestScheme()
 
 	t.Run("creates run resource and prerequisites", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				UID:       "test-uid",
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 
@@ -3442,14 +3442,14 @@ func TestEnsureRunResource(t *testing.T) {
 	})
 
 	t.Run("creates additional resources from output", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",
 				UID:       "test-uid",
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "wf"},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "wf"},
 			},
 		}
 
@@ -3499,7 +3499,7 @@ func TestEnsureRunResource(t *testing.T) {
 	})
 
 	t.Run("requeues when service account name missing", func(t *testing.T) {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-wfr",
 				Namespace: "default",

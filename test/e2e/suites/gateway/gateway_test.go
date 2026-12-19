@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
@@ -199,7 +199,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 	Context("Visibility enforcement", func() {
 		It("routes external traffic through kgateway", func() {
 			By("verifying external HTTPRoute exists for gw-ext")
-			selector := "openchoreo.dev/component=gw-ext,openchoreo.dev/endpoint-visibility=external"
+			selector := "openriti.dev/component=gw-ext,openriti.dev/endpoint-visibility=external"
 			Eventually(func(g Gomega) {
 				count, err := framework.CountHTTPRoutesByLabel(kubeContext, dpDevNs, selector)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -226,7 +226,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 
 		It("does not create external HTTPRoute for project-only endpoint", func() {
 			By("verifying no external HTTPRoute exists for gw-proj")
-			selector := "openchoreo.dev/component=gw-proj,openchoreo.dev/endpoint-visibility=external"
+			selector := "openriti.dev/component=gw-proj,openriti.dev/endpoint-visibility=external"
 			Consistently(func(g Gomega) {
 				count, err := framework.CountHTTPRoutesByLabel(kubeContext, dpDevNs, selector)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -244,7 +244,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 
 		It("routes internal traffic through internal gateway only", func() {
 			By("verifying internal HTTPRoute exists for gw-int")
-			internalSelector := "openchoreo.dev/component=gw-int,openchoreo.dev/endpoint-visibility=internal"
+			internalSelector := "openriti.dev/component=gw-int,openriti.dev/endpoint-visibility=internal"
 			Eventually(func(g Gomega) {
 				count, err := framework.CountHTTPRoutesByLabel(kubeContext, dpDevNs, internalSelector)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -252,7 +252,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 			}, 2*time.Minute, 2*time.Second).Should(Succeed())
 
 			By("verifying no external HTTPRoute exists for gw-int")
-			externalSelector := "openchoreo.dev/component=gw-int,openchoreo.dev/endpoint-visibility=external"
+			externalSelector := "openriti.dev/component=gw-int,openriti.dev/endpoint-visibility=external"
 			count, err := framework.CountHTTPRoutesByLabel(kubeContext, dpDevNs, externalSelector)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(count).To(Equal(0), "internal-only component should have no external HTTPRoute")
@@ -289,7 +289,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 	Context("Routing correctness", func() {
 		It("creates distinct HTTPRoutes for multiple endpoints on same component", func() {
 			By("verifying two external HTTPRoutes exist for gw-multi")
-			selector := "openchoreo.dev/component=gw-multi,openchoreo.dev/endpoint-visibility=external"
+			selector := "openriti.dev/component=gw-multi,openriti.dev/endpoint-visibility=external"
 			Eventually(func(g Gomega) {
 				count, err := framework.CountHTTPRoutesByLabel(kubeContext, dpDevNs, selector)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -298,7 +298,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 
 			By("verifying each endpoint has its own HTTPRoute")
 			for _, epName := range []string{"api", "admin"} {
-				epSelector := fmt.Sprintf("openchoreo.dev/component=gw-multi,openchoreo.dev/endpoint-name=%s", epName)
+				epSelector := fmt.Sprintf("openriti.dev/component=gw-multi,openriti.dev/endpoint-name=%s", epName)
 				names, err := framework.GetHTTPRouteNames(kubeContext, dpDevNs, epSelector)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(names).To(HaveLen(1), "expected 1 HTTPRoute for endpoint %s", epName)
@@ -322,7 +322,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 
 		It("configures basePath URL rewrite on HTTPRoute", func() {
 			By("finding the HTTPRoute for gw-base")
-			selector := "openchoreo.dev/component=gw-base,openchoreo.dev/endpoint-name=api"
+			selector := "openriti.dev/component=gw-base,openriti.dev/endpoint-name=api"
 			var routeName string
 			Eventually(func(g Gomega) {
 				names, err := framework.GetHTTPRouteNames(kubeContext, dpDevNs, selector)
@@ -362,7 +362,7 @@ var _ = Describe("Gateway Routing", Ordered, Label("tier2"), func() {
 	Context("Gateway configuration", func() {
 		It("uses Environment gateway override when specified", func() {
 			By("finding the external HTTPRoute for gw-ext in staging DP namespace")
-			selector := "openchoreo.dev/component=gw-ext,openchoreo.dev/endpoint-visibility=external"
+			selector := "openriti.dev/component=gw-ext,openriti.dev/endpoint-visibility=external"
 			var routeName string
 			Eventually(func(g Gomega) {
 				names, err := framework.GetHTTPRouteNames(kubeContext, dpStgNs, selector)

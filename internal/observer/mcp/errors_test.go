@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service"
 )
 
 func TestToolError(t *testing.T) {
@@ -84,6 +84,12 @@ func TestToolError(t *testing.T) {
 			err:     fmt.Errorf("adapter at http://logs.internal:9098: %w", service.ErrAuditLogsNotSupported),
 			want:    service.ErrAuditLogsNotSupported.Error(),
 			notWant: []string{"logs.internal"},
+		},
+		{
+			name:    "an adapter without resource scopes says so",
+			err:     fmt.Errorf("%w: metrics adapter", service.ErrResourceScopeNotSupported),
+			want:    service.ErrResourceScopeNotSupported.Error(),
+			notWant: []string{"internal error"},
 		},
 		{
 			name: "an adapter failure does not leak its response body",

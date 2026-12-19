@@ -1,9 +1,9 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflow
 metadata:
   name: github-stats-report
   annotations:
-    openchoreo.dev/description: "Fetch GitHub repository statistics, transform the data, and generate a formatted report"
+    openriti.dev/description: "Fetch GitHub repository statistics, transform the data, and generate a formatted report"
 spec:
   # Template Variable Reference (processed by controller):
   # ${metadata.workflowRunName}  - WorkflowRun CR name
@@ -23,11 +23,11 @@ spec:
           properties:
             org:
               type: string
-              default: "openchoreo"
+              default: "openriti"
               description: "GitHub organization name"
             repo:
               type: string
-              default: "openchoreo"
+              default: "openriti"
               description: "GitHub repository name"
         output:
           type: object

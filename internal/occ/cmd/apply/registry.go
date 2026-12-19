@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package apply
@@ -9,7 +9,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 type resourceScope int
@@ -28,7 +28,7 @@ const (
 
 const (
 	contentTypeJSON = "application/json"
-	apiGroup        = "openchoreo.dev"
+	apiGroup        = "openriti.dev"
 )
 
 // readOnlyKinds are valid K8s CRD kinds that have no Create/Update endpoints.

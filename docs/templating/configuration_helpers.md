@@ -40,13 +40,13 @@ envFrom: |
   ${(has(configurations.configs.envs) && configurations.configs.envs.size() > 0 ?
     [{
       "configMapRef": {
-        "name": oc_generate_name(metadata.name, "env-configs")
+        "name": riti_generate_name(metadata.name, "env-configs")
       }
     }] : []) +
   (has(configurations.secrets.envs) && configurations.secrets.envs.size() > 0 ?
     [{
       "secretRef": {
-        "name": oc_generate_name(metadata.name, "env-secrets")
+        "name": riti_generate_name(metadata.name, "env-secrets")
       }
     }] : [])}
 
@@ -96,7 +96,7 @@ Helper method that generates a list of objects for creating ConfigMaps from envi
 forEach: |
   ${has(configurations.configs.envs) && configurations.configs.envs.size() > 0 ?
     [{
-      "resourceName": oc_generate_name(metadata.name, "env-configs"),
+      "resourceName": riti_generate_name(metadata.name, "env-configs"),
       "envs": configurations.configs.envs
     }] : []}
 
@@ -150,7 +150,7 @@ The resource names are automatically generated using `metadata.componentName + "
           "secretKey": secret.name,
           "remoteRef": {
             "key": secret.remoteRef.key,
-            "property": has(secret.remoteRef.property) ? secret.remoteRef.property : oc_omit()
+            "property": has(secret.remoteRef.property) ? secret.remoteRef.property : riti_omit()
           }
         })}
 
@@ -158,7 +158,7 @@ The resource names are automatically generated using `metadata.componentName + "
 forEach: |
   ${has(configurations.secrets.envs) && configurations.secrets.envs.size() > 0 ?
     [{
-      "resourceName": oc_generate_name(metadata.name, "env-secrets"),
+      "resourceName": riti_generate_name(metadata.name, "env-secrets"),
       "envs": configurations.secrets.envs
     }] : []}
 
@@ -215,9 +215,9 @@ If you need additional fields (e.g., `container` name) or different behavior, us
 ```yaml
 forEach: |
   ${configurations.transformList(containerName, cfg,
-    cfg.configs.files.map(f, oc_merge(f, {
+    cfg.configs.files.map(f, riti_merge(f, {
       "container": containerName,
-      "resourceName": oc_generate_name(metadata.name, containerName, "config", f.name.replace(".", "-"))
+      "resourceName": riti_generate_name(metadata.name, containerName, "config", f.name.replace(".", "-"))
     }))
   ).flatten()}
 ```
@@ -290,9 +290,9 @@ If you need additional fields (e.g., `container` name) or different behavior, us
 ```yaml
 forEach: |
   ${configurations.transformList(containerName, cfg,
-    cfg.secrets.files.map(f, oc_merge(f, {
+    cfg.secrets.files.map(f, riti_merge(f, {
       "container": containerName,
-      "resourceName": oc_generate_name(metadata.name, containerName, "secret", f.name.replace(".", "-"))
+      "resourceName": riti_generate_name(metadata.name, containerName, "secret", f.name.replace(".", "-"))
     }))
   ).flatten()}
 ```
@@ -330,17 +330,17 @@ volumeMounts: |
   ${has(configurations.configs.files) && configurations.configs.files.size() > 0 || has(configurations.secrets.files) && configurations.secrets.files.size() > 0 ?
     (has(configurations.configs.files) && configurations.configs.files.size() > 0 ?
       configurations.configs.files.map(f, {
-        "name": "file-mount-"+oc_hash(f.mountPath+"/"+f.name),
+        "name": "file-mount-"+riti_hash(f.mountPath+"/"+f.name),
         "mountPath": f.mountPath+"/"+f.name ,
         "subPath": f.name
       }) : []) +
     (has(configurations.secrets.files) && configurations.secrets.files.size() > 0 ?
       configurations.secrets.files.map(f, {
-        "name": "file-mount-"+oc_hash(f.mountPath+"/"+f.name),
+        "name": "file-mount-"+riti_hash(f.mountPath+"/"+f.name),
         "mountPath": f.mountPath+"/"+f.name,
         "subPath": f.name
       }) : [])
-  : oc_omit()}
+  : riti_omit()}
 
 # After - clean helper usage:
 volumeMounts: ${configurations.toContainerVolumeMounts()}
@@ -389,19 +389,19 @@ volumes: |
   ${has(configurations.configs.files) && configurations.configs.files.size() > 0 || has(configurations.secrets.files) && configurations.secrets.files.size() > 0 ?
     (has(configurations.configs.files) && configurations.configs.files.size() > 0 ?
       configurations.configs.files.map(f, {
-        "name": "file-mount-"+oc_hash(f.mountPath+"/"+f.name),
+        "name": "file-mount-"+riti_hash(f.mountPath+"/"+f.name),
         "configMap": {
-          "name": oc_generate_name(metadata.name, "config", f.name).replace(".", "-")
+          "name": riti_generate_name(metadata.name, "config", f.name).replace(".", "-")
         }
       }) : []) +
     (has(configurations.secrets.files) && configurations.secrets.files.size() > 0 ?
       configurations.secrets.files.map(f, {
-        "name": "file-mount-"+oc_hash(f.mountPath+"/"+f.name),
+        "name": "file-mount-"+riti_hash(f.mountPath+"/"+f.name),
         "secret": {
-          "secretName": oc_generate_name(metadata.name, "secret", f.name).replace(".", "-")
+          "secretName": riti_generate_name(metadata.name, "secret", f.name).replace(".", "-")
         }
       }) : [])
-  : oc_omit()}
+  : riti_omit()}
 
 # After - clean helper usage:
 volumes: ${configurations.toVolumes()}
@@ -556,7 +556,7 @@ rules:
       ${workload.toEndpointResources(endpoint.key).hasValue()
         ? workload.toEndpointResources(endpoint.key).value().map(r,
             {"method": {"type": "Exact", "service": r.service, "method": r.method}})
-        : oc_omit()}
+        : riti_omit()}
     backendRefs:
       - name: ${metadata.componentName}
         port: ${endpoint.value.port}

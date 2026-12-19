@@ -1,6 +1,6 @@
 ---
 # ReleaseBinding for frontend component with env variable misconfiguration
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: frontend-development
@@ -16,7 +16,7 @@ spec:
       env:
         - key: PRODUCT_CATALOG_SERVICE_ADDR
           value: "http://localhost:8080"
-  componentTypeEnvironmentConfigs:                                       # Added to rollout restart the frontend service (Due to https://github.com/openchoreo/openchoreo/issues/1634)
+  componentTypeEnvironmentConfigs:                                       # Added to rollout restart the frontend service (Due to https://github.com/openriti-platform/openriti/issues/1634)
     resources:
       requests:
         cpu: "60m"
@@ -35,7 +35,7 @@ spec:
 
 ---
 # ReleaseBinding for recommendation component with cpu limit misconfiguration
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: recommendation-development
@@ -65,7 +65,7 @@ spec:
 
 ---
 # ReleaseBinding for cart component with memory limit misconfiguration
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: cart-development

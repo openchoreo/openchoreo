@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -13,7 +13,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var kubeContext string
@@ -22,18 +22,18 @@ var kubeContext string
 var occ *framework.OCCRunner
 
 const (
-	cpNamespace = "openchoreo-control-plane"
+	cpNamespace = "openriti-control-plane"
 
 	apiURL   = "http://api.e2e-cp.local:28080"
 	tokenURL = "http://thunder.e2e-cp.local:28080/oauth2/token"
 
-	// openchoreo-system-app, NOT customer-portal-client: the authz suite owns
+	// openriti-system-app, NOT customer-portal-client: the authz suite owns
 	// customer-portal-client and asserts exact grants/revocations for it, and
 	// suite packages run in parallel within a tier — the cluster-wide admin
 	// binding this suite creates for its subject would leak into those
 	// assertions (seen as a tier2 flake in CI).
-	clientID     = "openchoreo-system-app"
-	clientSecret = "openchoreo-system-app-secret"
+	clientID     = "openriti-system-app"
+	clientSecret = "openriti-system-app-secret"
 )
 
 func init() {
@@ -43,8 +43,8 @@ func init() {
 
 func TestE2EOCC(t *testing.T) {
 	RegisterFailHandler(Fail)
-	fmt.Fprintf(GinkgoWriter, "Starting OpenChoreo OCC CLI e2e suite\n")
-	RunSpecs(t, "OpenChoreo E2E OCC Suite")
+	fmt.Fprintf(GinkgoWriter, "Starting OpenRiti OCC CLI e2e suite\n")
+	RunSpecs(t, "OpenRiti E2E OCC Suite")
 }
 
 var _ = BeforeSuite(func() {
@@ -52,10 +52,10 @@ var _ = BeforeSuite(func() {
 	fmt.Fprintf(GinkgoWriter, "Using kube context: %s\n", kubeContext)
 
 	By("verifying e2e host entries resolve to 127.0.0.1")
-	for _, host := range []string{"api.e2e-cp.local", "thunder.e2e-cp.local", "openchoreo.e2e-cp.local"} {
+	for _, host := range []string{"api.e2e-cp.local", "thunder.e2e-cp.local", "openriti.e2e-cp.local"} {
 		addrs, err := net.LookupHost(host)
 		Expect(err).NotTo(HaveOccurred(),
-			"%s does not resolve — add '127.0.0.1 api.e2e-cp.local thunder.e2e-cp.local openchoreo.e2e-cp.local' to /etc/hosts", host)
+			"%s does not resolve — add '127.0.0.1 api.e2e-cp.local thunder.e2e-cp.local openriti.e2e-cp.local' to /etc/hosts", host)
 		Expect(addrs).To(ContainElement("127.0.0.1"),
 			"%s resolves to %v instead of 127.0.0.1 — check /etc/hosts", host, addrs)
 	}
@@ -66,7 +66,7 @@ var _ = BeforeSuite(func() {
 		"cluster not accessible with context %s:\n%s", kubeContext, out)
 
 	By("granting admin ABAC role to the client_credentials subject")
-	abacBinding := fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	abacBinding := fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: %s

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package notifications
@@ -8,7 +8,7 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
+	"github.com/openriti-platform/openriti/internal/observer/notifications/destination"
 )
 
 // maxResponseHeaderBytes bounds the response headers read from a webhook receiver.

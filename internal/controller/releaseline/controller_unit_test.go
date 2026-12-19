@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -17,24 +17,24 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestIndexTraits(t *testing.T) {
-	line := &openchoreov1alpha1.ReleaseLine{Spec: openchoreov1alpha1.ReleaseLineSpec{Traits: []openchoreov1alpha1.ComponentTrait{
+	line := &openritiv1alpha1.ReleaseLine{Spec: openritiv1alpha1.ReleaseLineSpec{Traits: []openritiv1alpha1.ComponentTrait{
 		{Name: "alert", InstanceName: "a"},
-		{Kind: openchoreov1alpha1.TraitRefKindClusterTrait, Name: "health-probes", InstanceName: "h"},
+		{Kind: openritiv1alpha1.TraitRefKindClusterTrait, Name: "health-probes", InstanceName: "h"},
 	}}}
 	assert.Equal(t, []string{"Trait:alert", "ClusterTrait:health-probes"}, indexTraits(line))
 }
 
 func TestReconcileWritesStatusAfterAConcurrentWrite(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
-	line := &openchoreov1alpha1.ReleaseLine{
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
+	line := &openritiv1alpha1.ReleaseLine{
 		ObjectMeta: metav1.ObjectMeta{Name: "next", Namespace: "ns", Finalizers: []string{ReleaseLineFinalizer}},
-		Spec: openchoreov1alpha1.ReleaseLineSpec{
-			Owner: openchoreov1alpha1.ReleaseLineOwner{ProjectName: "proj", ComponentName: "missing"},
+		Spec: openritiv1alpha1.ReleaseLineSpec{
+			Owner: openritiv1alpha1.ReleaseLineOwner{ProjectName: "proj", ComponentName: "missing"},
 		},
 	}
 	key := client.ObjectKeyFromObject(line)
@@ -46,12 +46,12 @@ func TestReconcileWritesStatusAfterAConcurrentWrite(t *testing.T) {
 				if err := cl.Get(ctx, k, obj, opts...); err != nil {
 					return err
 				}
-				if _, ok := obj.(*openchoreov1alpha1.ReleaseLine); !ok || touched {
+				if _, ok := obj.(*openritiv1alpha1.ReleaseLine); !ok || touched {
 					return nil
 				}
 				// Another writer changes the line after the reconciler has read it.
 				touched = true
-				latest := &openchoreov1alpha1.ReleaseLine{}
+				latest := &openritiv1alpha1.ReleaseLine{}
 				if err := cl.Get(ctx, k, latest); err != nil {
 					return err
 				}
@@ -63,7 +63,7 @@ func TestReconcileWritesStatusAfterAConcurrentWrite(t *testing.T) {
 	_, err := (&Reconciler{Client: c, Scheme: scheme}).Reconcile(context.Background(), reconcile.Request{NamespacedName: key})
 	require.NoError(t, err)
 
-	got := &openchoreov1alpha1.ReleaseLine{}
+	got := &openritiv1alpha1.ReleaseLine{}
 	require.NoError(t, c.Get(context.Background(), key, got))
 	assert.Equal(t, "true", got.Labels["touched"])
 	ready := meta.FindStatusCondition(got.Status.Conditions, string(ConditionReady))

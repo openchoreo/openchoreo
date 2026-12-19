@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -17,13 +17,14 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // helpers
@@ -114,22 +115,22 @@ func expectJitteredInterval(t *testing.T, base time.Duration, get func() time.Du
 
 func TestGetStableRequeueInterval(t *testing.T) {
 	t.Run("nil interval uses the controller default with 20pct jitter", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		expectJitteredInterval(t, 3*time.Minute, func() time.Duration {
 			return getStableRequeueInterval(release, 3*time.Minute)
 		})
 	})
 
 	t.Run("nil interval without a controller default uses 1m", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		expectJitteredInterval(t, time.Minute, func() time.Duration {
 			return getStableRequeueInterval(release, 0)
 		})
 	})
 
 	t.Run("interval set to 0 returns zero despite the controller default", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
+		release := &openritiv1alpha1.RenderedRelease{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
 				Interval: &metav1.Duration{Duration: 0},
 			},
 		}
@@ -140,8 +141,8 @@ func TestGetStableRequeueInterval(t *testing.T) {
 	})
 
 	t.Run("spec interval overrides the controller default", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
+		release := &openritiv1alpha1.RenderedRelease{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
 				Interval: &metav1.Duration{Duration: 10 * time.Minute},
 			},
 		}
@@ -157,22 +158,22 @@ func TestGetStableRequeueInterval(t *testing.T) {
 
 func TestGetProgressingRequeueInterval(t *testing.T) {
 	t.Run("nil interval uses the controller default with 20pct jitter", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		expectJitteredInterval(t, 20*time.Second, func() time.Duration {
 			return getProgressingRequeueInterval(release, 20*time.Second)
 		})
 	})
 
 	t.Run("nil interval without a controller default uses 10s", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		expectJitteredInterval(t, 10*time.Second, func() time.Duration {
 			return getProgressingRequeueInterval(release, 0)
 		})
 	})
 
 	t.Run("interval set to 0 returns zero despite the controller default", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
+		release := &openritiv1alpha1.RenderedRelease{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
 				ProgressingInterval: &metav1.Duration{Duration: 0},
 			},
 		}
@@ -183,8 +184,8 @@ func TestGetProgressingRequeueInterval(t *testing.T) {
 	})
 
 	t.Run("spec interval overrides the controller default", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
+		release := &openritiv1alpha1.RenderedRelease{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
 				ProgressingInterval: &metav1.Duration{Duration: 30 * time.Second},
 			},
 		}
@@ -195,17 +196,23 @@ func TestGetProgressingRequeueInterval(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// findStaleResources
+// planCleanup
 // ─────────────────────────────────────────────────────────────
 
-func TestFindStaleResources(t *testing.T) {
-	r := &Reconciler{}
-
+func TestPlanCleanup(t *testing.T) {
+	release := &openritiv1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Name: "api-prod", Namespace: "acme"}}
 	makeObj := func(resourceID string) *unstructured.Unstructured {
-		obj := &unstructured.Unstructured{}
-		obj.SetLabels(map[string]string{labels.LabelKeyRenderedReleaseResourceID: resourceID})
+		obj := unstructuredObj("v1", "ConfigMap", "prod", "cm-"+resourceID)
+		obj.SetLabels(map[string]string{
+			labels.LabelKeyRenderedReleaseResourceID: resourceID,
+			labels.LabelKeyRenderedReleaseName:       release.Name,
+			labels.LabelKeyRenderedReleaseNamespace:  release.Namespace,
+		})
 		markAppliedByController(obj)
 		return obj
+	}
+	find := func(live, desired []*unstructured.Unstructured) []*unstructured.Unstructured {
+		return planCleanup(release, renderedSetOf(desired), live).remove
 	}
 
 	// ESO copies an ExternalSecret's labels onto the Secret it creates when the
@@ -216,7 +223,7 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("live resource another manager wrote is not stale", func(t *testing.T) {
 		copied := makeObj("res-1")
 		setManagedBy(copied, esoFieldManager, metav1.ManagedFieldsOperationApply)
-		stale := r.findStaleResources([]*unstructured.Unstructured{copied}, []*unstructured.Unstructured{makeObj("res-2")})
+		stale := find([]*unstructured.Unstructured{copied}, []*unstructured.Unstructured{makeObj("res-2")})
 		if len(stale) != 0 {
 			t.Errorf("expected 0 stale (not applied by %s), got %d", ControllerName, len(stale))
 		}
@@ -225,7 +232,7 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("live resource with no managedFields is not stale", func(t *testing.T) {
 		bare := makeObj("res-1")
 		bare.SetManagedFields(nil)
-		stale := r.findStaleResources([]*unstructured.Unstructured{bare}, []*unstructured.Unstructured{makeObj("res-2")})
+		stale := find([]*unstructured.Unstructured{bare}, []*unstructured.Unstructured{makeObj("res-2")})
 		if len(stale) != 0 {
 			t.Errorf("expected 0 stale (no managedFields), got %d", len(stale))
 		}
@@ -234,7 +241,7 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("an Update entry from our manager is not an apply", func(t *testing.T) {
 		updated := makeObj("res-1")
 		setManagedBy(updated, ControllerName, metav1.ManagedFieldsOperationUpdate)
-		stale := r.findStaleResources([]*unstructured.Unstructured{updated}, []*unstructured.Unstructured{makeObj("res-2")})
+		stale := find([]*unstructured.Unstructured{updated}, []*unstructured.Unstructured{makeObj("res-2")})
 		if len(stale) != 0 {
 			t.Errorf("expected 0 stale (only an Update entry), got %d", len(stale))
 		}
@@ -246,14 +253,14 @@ func TestFindStaleResources(t *testing.T) {
 			Manager:   esoFieldManager,
 			Operation: metav1.ManagedFieldsOperationUpdate,
 		}}, applied.GetManagedFields()...))
-		stale := r.findStaleResources([]*unstructured.Unstructured{applied}, []*unstructured.Unstructured{makeObj("res-2")})
+		stale := find([]*unstructured.Unstructured{applied}, []*unstructured.Unstructured{makeObj("res-2")})
 		if len(stale) != 1 {
 			t.Errorf("expected 1 stale (applied by %s, listed after another manager), got %d", ControllerName, len(stale))
 		}
 	})
 
 	t.Run("empty live resources returns empty", func(t *testing.T) {
-		result := r.findStaleResources(nil, nil)
+		result := find(nil, nil)
 		if len(result) != 0 {
 			t.Errorf("expected 0, got %d", len(result))
 		}
@@ -262,7 +269,7 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("live resource not in desired is stale", func(t *testing.T) {
 		live := []*unstructured.Unstructured{makeObj("res-1")}
 		desired := []*unstructured.Unstructured{makeObj("res-2")}
-		stale := r.findStaleResources(live, desired)
+		stale := find(live, desired)
 		if len(stale) != 1 {
 			t.Fatalf("expected 1 stale, got %d", len(stale))
 		}
@@ -274,27 +281,29 @@ func TestFindStaleResources(t *testing.T) {
 	t.Run("live resource in desired is not stale", func(t *testing.T) {
 		live := []*unstructured.Unstructured{makeObj("res-1")}
 		desired := []*unstructured.Unstructured{makeObj("res-1")}
-		stale := r.findStaleResources(live, desired)
+		stale := find(live, desired)
 		if len(stale) != 0 {
 			t.Errorf("expected 0 stale, got %d", len(stale))
 		}
 	})
 
 	t.Run("live resource with no ID label is not stale", func(t *testing.T) {
-		noIDObj := &unstructured.Unstructured{}
-		noIDObj.SetLabels(map[string]string{"other": "label"})
-		// Applied by us, so it is the missing ID that keeps it from being stale.
-		markAppliedByController(noIDObj)
-		stale := r.findStaleResources([]*unstructured.Unstructured{noIDObj}, nil)
+		// Applied by this release, so it is the missing ID that keeps it from being stale.
+		noIDObj := makeObj("res-1")
+		noIDObj.SetLabels(withoutLabel(noIDObj.GetLabels(), labels.LabelKeyRenderedReleaseResourceID))
+		stale := find([]*unstructured.Unstructured{noIDObj}, nil)
 		if len(stale) != 0 {
 			t.Errorf("expected 0 (no ID label skipped), got %d", len(stale))
+		}
+		if stale = planCleanup(release, renderedSet{}, []*unstructured.Unstructured{noIDObj}).remove; len(stale) != 1 {
+			t.Errorf("expected 1 once nothing is rendered, got %d", len(stale))
 		}
 	})
 
 	t.Run("mixed: some stale, some current", func(t *testing.T) {
 		live := []*unstructured.Unstructured{makeObj("keep"), makeObj("remove")}
 		desired := []*unstructured.Unstructured{makeObj("keep")}
-		stale := r.findStaleResources(live, desired)
+		stale := find(live, desired)
 		if len(stale) != 1 {
 			t.Fatalf("expected 1 stale, got %d", len(stale))
 		}
@@ -302,6 +311,92 @@ func TestFindStaleResources(t *testing.T) {
 			t.Error("wrong stale resource")
 		}
 	})
+
+	t.Run("live resource whose labels do not name this release is not stale", func(t *testing.T) {
+		for _, key := range []string{labels.LabelKeyRenderedReleaseName, labels.LabelKeyRenderedReleaseNamespace} {
+			removed, changed := makeObj("res-1"), makeObj("res-2")
+			removed.SetLabels(withoutLabel(removed.GetLabels(), key))
+			changed.SetLabels(withLabel(changed.GetLabels(), key, "another"))
+			plan := planCleanup(release, renderedSet{}, []*unstructured.Unstructured{removed, changed})
+			if len(plan.remove)+len(plan.giveBack) != 0 {
+				t.Errorf("%s: expected nothing to do, got %v", key, plan)
+			}
+		}
+	})
+
+	t.Run("an object listed under two API versions is stale once", func(t *testing.T) {
+		v1, v2 := makeObj("res-1"), makeObj("res-1")
+		v1.SetAPIVersion("autoscaling/v1")
+		v2.SetAPIVersion("autoscaling/v2")
+		stale := find([]*unstructured.Unstructured{v1, v2}, nil)
+		if len(stale) != 1 || stale[0] != v1 {
+			t.Errorf("expected the first copy only, got %d", len(stale))
+		}
+	})
+
+	t.Run("claimed objects are given back", func(t *testing.T) {
+		object := func(apiVersion, kind, namespace string) *unstructured.Unstructured {
+			obj := makeObj("res-1")
+			obj.SetAPIVersion(apiVersion)
+			obj.SetKind(kind)
+			obj.SetNamespace(namespace)
+			obj.SetName("api")
+			return obj
+		}
+		claimedDeploy := object("apps/v1", "Deployment", "prod")
+		// The same object listed under another version is the same claimed one.
+		claimedOtherVersion := object("apps/v1beta2", "Deployment", "prod")
+		otherNamespace := object("apps/v1", "Deployment", "staging")
+		otherKind := object("v1", "Service", "prod")
+		live := []*unstructured.Unstructured{claimedDeploy, claimedOtherVersion, otherNamespace, otherKind}
+
+		// The kind is compared case-insensitively, as ProxyClient builds the request path
+		// from it: an entry spelled DEPLOYMENT reads, and protects, the Deployment.
+		for _, kind := range []string{"Deployment", "DEPLOYMENT"} {
+			claiming := release.DeepCopy()
+			claiming.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{observedRes("api", "apps/v1", kind, "prod", "api")}
+			plan := planCleanup(claiming, renderedSet{}, live)
+			if len(plan.giveBack) != 1 || plan.giveBack[0] != claimedDeploy {
+				t.Errorf("%s: %d objects are given back, want the claimed one, once", kind, len(plan.giveBack))
+			}
+			if len(plan.remove) != 2 || plan.remove[0] != otherNamespace || plan.remove[1] != otherKind {
+				t.Errorf("%s: %d objects are stale, want only the two that are not claimed", kind, len(plan.remove))
+			}
+		}
+	})
+
+	t.Run("labeled objects are given back, whatever the label's value", func(t *testing.T) {
+		for _, value := range []string{"true", "false", ""} {
+			labeled := makeObj("res-1")
+			labeled.SetLabels(withLabel(labeled.GetLabels(), labels.LabelKeyClaimed, value))
+			plan := planCleanup(release, renderedSet{}, []*unstructured.Unstructured{labeled})
+			if len(plan.giveBack) != 1 || len(plan.remove) != 0 {
+				t.Errorf("%q: got %v", value, plan)
+			}
+		}
+	})
+
+	t.Run("a rendered object is neither given back nor stale, though claimed, labeled, or listed under an old ID", func(t *testing.T) {
+		claiming := release.DeepCopy()
+		claiming.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{observedRes("cm", "v1", "ConfigMap", "prod", "cm-res-1")}
+		live := makeObj("res-1")
+		live.SetLabels(withLabel(live.GetLabels(), labels.LabelKeyClaimed, "true"))
+		live.SetLabels(withLabel(live.GetLabels(), labels.LabelKeyRenderedReleaseResourceID, "old"))
+		plan := planCleanup(claiming, renderedSetOf([]*unstructured.Unstructured{makeObj("res-1")}), []*unstructured.Unstructured{live})
+		if len(plan.giveBack)+len(plan.remove) != 0 {
+			t.Errorf("expected nothing to do, got %v", plan)
+		}
+	})
+}
+
+func withLabel(all map[string]string, key, value string) map[string]string {
+	all[key] = value
+	return all
+}
+
+func withoutLabel(all map[string]string, key string) map[string]string {
+	delete(all, key)
+	return all
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -349,11 +444,11 @@ func TestFindAllKnownGVKs(t *testing.T) {
 		if len(gvks) != opWellKnownCount {
 			t.Errorf("expected %d well-known GVKs for obs plane, got %d", opWellKnownCount, len(gvks))
 		}
-		if !containsGVK(gvks, "openchoreo.dev", "ObservabilityAlertRule") {
-			t.Error("expected obs-plane well-known GVK openchoreo.dev/ObservabilityAlertRule to be present")
+		if !containsGVK(gvks, "openriti.dev", "ObservabilityAlertRule") {
+			t.Error("expected obs-plane well-known GVK openriti.dev/ObservabilityAlertRule to be present")
 		}
 		// Control-plane-only and data-plane types must NOT appear in the obs-plane list
-		if containsGVK(gvks, "openchoreo.dev", "ObservabilityAlertsNotificationChannel") {
+		if containsGVK(gvks, "openriti.dev", "ObservabilityAlertsNotificationChannel") {
 			t.Error("ObservabilityAlertsNotificationChannel is a control-plane CRD and must not appear in obs-plane list")
 		}
 		if containsGVK(gvks, "apps", "Deployment") || containsGVK(gvks, "", "Service") {
@@ -383,7 +478,7 @@ func TestFindAllKnownGVKs(t *testing.T) {
 	})
 
 	t.Run("applied resource status GVK is included alongside well-known", func(t *testing.T) {
-		applied := []openchoreov1alpha1.RenderedManifestStatus{
+		applied := []openritiv1alpha1.RenderedManifestStatus{
 			{Group: "legacy.io", Version: "v1", Kind: "OldThing"},
 		}
 		gvks := findAllKnownGVKs(nil, applied, targetPlaneDataPlane)
@@ -398,7 +493,7 @@ func TestFindAllKnownGVKs(t *testing.T) {
 	t.Run("desired and applied GVKs are deduplicated against each other", func(t *testing.T) {
 		desiredObj := &unstructured.Unstructured{}
 		desiredObj.SetGroupVersionKind(schema.GroupVersionKind{Group: "a.io", Version: "v1", Kind: "A"})
-		applied := []openchoreov1alpha1.RenderedManifestStatus{
+		applied := []openritiv1alpha1.RenderedManifestStatus{
 			{Group: "a.io", Version: "v1", Kind: "A"}, // duplicate of desired
 			{Group: "b.io", Version: "v1", Kind: "B"},
 		}
@@ -418,7 +513,7 @@ func TestHasTransitioningResources(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		resources []openchoreov1alpha1.RenderedManifestStatus
+		resources []openritiv1alpha1.RenderedManifestStatus
 		want      bool
 	}{
 		{
@@ -428,42 +523,42 @@ func TestHasTransitioningResources(t *testing.T) {
 		},
 		{
 			name:      "healthy resource returns false",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{{HealthStatus: openchoreov1alpha1.HealthStatusHealthy}},
+			resources: []openritiv1alpha1.RenderedManifestStatus{{HealthStatus: openritiv1alpha1.HealthStatusHealthy}},
 			want:      false,
 		},
 		{
 			name:      "suspended resource returns false",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{{HealthStatus: openchoreov1alpha1.HealthStatusSuspended}},
+			resources: []openritiv1alpha1.RenderedManifestStatus{{HealthStatus: openritiv1alpha1.HealthStatusSuspended}},
 			want:      false,
 		},
 		{
 			name:      "progressing resource returns true",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{{HealthStatus: openchoreov1alpha1.HealthStatusProgressing}},
+			resources: []openritiv1alpha1.RenderedManifestStatus{{HealthStatus: openritiv1alpha1.HealthStatusProgressing}},
 			want:      true,
 		},
 		{
 			name:      "unknown resource returns true",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{{HealthStatus: openchoreov1alpha1.HealthStatusUnknown}},
+			resources: []openritiv1alpha1.RenderedManifestStatus{{HealthStatus: openritiv1alpha1.HealthStatusUnknown}},
 			want:      true,
 		},
 		{
 			name:      "degraded resource returns true",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{{HealthStatus: openchoreov1alpha1.HealthStatusDegraded}},
+			resources: []openritiv1alpha1.RenderedManifestStatus{{HealthStatus: openritiv1alpha1.HealthStatusDegraded}},
 			want:      true,
 		},
 		{
 			name: "mix of healthy and progressing returns true",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
-				{HealthStatus: openchoreov1alpha1.HealthStatusProgressing},
+			resources: []openritiv1alpha1.RenderedManifestStatus{
+				{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
+				{HealthStatus: openritiv1alpha1.HealthStatusProgressing},
 			},
 			want: true,
 		},
 		{
 			name: "all healthy returns false",
-			resources: []openchoreov1alpha1.RenderedManifestStatus{
-				{HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
-				{HealthStatus: openchoreov1alpha1.HealthStatusSuspended},
+			resources: []openritiv1alpha1.RenderedManifestStatus{
+				{HealthStatus: openritiv1alpha1.HealthStatusHealthy},
+				{HealthStatus: openritiv1alpha1.HealthStatusSuspended},
 			},
 			want: false,
 		},
@@ -696,7 +791,7 @@ func TestGetHealthCheckFunc(t *testing.T) {
 				if err != nil {
 					t.Errorf("unexpected error: %v", err)
 				}
-				if health != openchoreov1alpha1.HealthStatusHealthy {
+				if health != openritiv1alpha1.HealthStatusHealthy {
 					t.Errorf("unknown resource health: expected Healthy, got %s", health)
 				}
 			}
@@ -716,7 +811,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 	tests := []struct {
 		name       string
 		deployment appsv1.Deployment
-		want       openchoreov1alpha1.HealthStatus
+		want       openritiv1alpha1.HealthStatus
 		wantErr    bool
 	}{
 		{
@@ -726,7 +821,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 				Spec:       appsv1.DeploymentSpec{Paused: true, Replicas: int32Ptr(1)},
 				Status:     appsv1.DeploymentStatus{ObservedGeneration: 1},
 			},
-			want: openchoreov1alpha1.HealthStatusSuspended,
+			want: openritiv1alpha1.HealthStatusSuspended,
 		},
 		{
 			name: "zero replicas is Suspended",
@@ -735,7 +830,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 				Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(0)},
 				Status:     appsv1.DeploymentStatus{ObservedGeneration: 1},
 			},
-			want: openchoreov1alpha1.HealthStatusSuspended,
+			want: openritiv1alpha1.HealthStatusSuspended,
 		},
 		{
 			name: "new deployment (ObservedGeneration==0) is Progressing",
@@ -744,7 +839,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 				Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(1)},
 				Status:     appsv1.DeploymentStatus{ObservedGeneration: 0},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "generation ahead of observed is Progressing",
@@ -753,7 +848,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 				Spec:       appsv1.DeploymentSpec{Replicas: int32Ptr(1)},
 				Status:     appsv1.DeploymentStatus{ObservedGeneration: 2},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "ProgressDeadlineExceeded is Degraded",
@@ -767,7 +862,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "ReplicaFailure is Degraded",
@@ -781,7 +876,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "all replicas match and none unavailable is Healthy",
@@ -796,7 +891,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					UnavailableReplicas: 0,
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusHealthy,
+			want: openritiv1alpha1.HealthStatusHealthy,
 		},
 		{
 			name: "not all replicas ready is Progressing",
@@ -811,7 +906,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					UnavailableReplicas: 2,
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "all pods on new revision but none available, progressing condition true is Progressing",
@@ -827,7 +922,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "rollout complete (NewReplicaSetAvailable) but no pods available is Degraded",
@@ -843,7 +938,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "replica set still updating (ReplicaSetUpdated) with no pods available is Progressing",
@@ -859,7 +954,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "all pods on new revision but none available, progressing condition false is Degraded",
@@ -875,7 +970,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "all pods on new revision but none available, progressing condition unknown is Degraded",
@@ -891,7 +986,7 @@ func TestGetDeploymentHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 	}
 
@@ -927,7 +1022,7 @@ func TestGetStatefulSetHealth(t *testing.T) {
 	tests := []struct {
 		name        string
 		statefulSet appsv1.StatefulSet
-		want        openchoreov1alpha1.HealthStatus
+		want        openritiv1alpha1.HealthStatus
 	}{
 		{
 			name: "new statefulset (ObservedGeneration==0) is Progressing",
@@ -936,7 +1031,7 @@ func TestGetStatefulSetHealth(t *testing.T) {
 				Spec:       appsv1.StatefulSetSpec{Replicas: int32Ptr(2)},
 				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 0},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "generation ahead of observed is Progressing",
@@ -945,7 +1040,7 @@ func TestGetStatefulSetHealth(t *testing.T) {
 				Spec:       appsv1.StatefulSetSpec{Replicas: int32Ptr(1)},
 				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "update in progress (revision mismatch) is Progressing",
@@ -958,7 +1053,7 @@ func TestGetStatefulSetHealth(t *testing.T) {
 					UpdateRevision:     "rev-2",
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "all replicas ready and updated is Healthy",
@@ -974,7 +1069,7 @@ func TestGetStatefulSetHealth(t *testing.T) {
 					UpdatedReplicas:    3,
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusHealthy,
+			want: openritiv1alpha1.HealthStatusHealthy,
 		},
 		{
 			name: "partially ready is Progressing",
@@ -990,7 +1085,7 @@ func TestGetStatefulSetHealth(t *testing.T) {
 					UpdatedReplicas:    3,
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 	}
 
@@ -1020,12 +1115,12 @@ func TestGetPodHealth(t *testing.T) {
 	tests := []struct {
 		name string
 		pod  corev1.Pod
-		want openchoreov1alpha1.HealthStatus
+		want openritiv1alpha1.HealthStatus
 	}{
 		{
 			name: "pending pod is Progressing",
 			pod:  corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodPending}},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "running pod with all containers ready is Healthy",
@@ -1038,7 +1133,7 @@ func TestGetPodHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusHealthy,
+			want: openritiv1alpha1.HealthStatusHealthy,
 		},
 		{
 			name: "running pod with not-ready container is Progressing",
@@ -1051,7 +1146,7 @@ func TestGetPodHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "running pod with CrashLoopBackOff is Degraded",
@@ -1067,7 +1162,7 @@ func TestGetPodHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "running pod with ImagePullBackOff is Degraded",
@@ -1083,7 +1178,7 @@ func TestGetPodHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "running pod with ErrImagePull is Degraded",
@@ -1099,22 +1194,22 @@ func TestGetPodHealth(t *testing.T) {
 					},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "succeeded pod is Healthy",
 			pod:  corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodSucceeded}},
-			want: openchoreov1alpha1.HealthStatusHealthy,
+			want: openritiv1alpha1.HealthStatusHealthy,
 		},
 		{
 			name: "failed pod is Degraded",
 			pod:  corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodFailed}},
-			want: openchoreov1alpha1.HealthStatusDegraded,
+			want: openritiv1alpha1.HealthStatusDegraded,
 		},
 		{
 			name: "unknown pod phase is Unknown",
 			pod:  corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodUnknown}},
-			want: openchoreov1alpha1.HealthStatusUnknown,
+			want: openritiv1alpha1.HealthStatusUnknown,
 		},
 	}
 
@@ -1145,14 +1240,14 @@ func TestGetCronJobHealth(t *testing.T) {
 	tests := []struct {
 		name    string
 		cronJob batchv1.CronJob
-		want    openchoreov1alpha1.HealthStatus
+		want    openritiv1alpha1.HealthStatus
 	}{
 		{
 			name: "suspended cronjob is Suspended",
 			cronJob: batchv1.CronJob{
 				Spec: batchv1.CronJobSpec{Suspend: boolPtr(true)},
 			},
-			want: openchoreov1alpha1.HealthStatusSuspended,
+			want: openritiv1alpha1.HealthStatusSuspended,
 		},
 		{
 			name: "active jobs means Progressing",
@@ -1162,7 +1257,7 @@ func TestGetCronJobHealth(t *testing.T) {
 					Active: []corev1.ObjectReference{{Name: "job-1"}},
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 		{
 			name: "has last schedule time with no active jobs is Healthy",
@@ -1171,7 +1266,7 @@ func TestGetCronJobHealth(t *testing.T) {
 					LastScheduleTime: &now,
 				},
 			},
-			want: openchoreov1alpha1.HealthStatusHealthy,
+			want: openritiv1alpha1.HealthStatusHealthy,
 		},
 		{
 			name: "never run and not suspended is Progressing",
@@ -1179,7 +1274,7 @@ func TestGetCronJobHealth(t *testing.T) {
 				Spec:   batchv1.CronJobSpec{},
 				Status: batchv1.CronJobStatus{},
 			},
-			want: openchoreov1alpha1.HealthStatusProgressing,
+			want: openritiv1alpha1.HealthStatusProgressing,
 		},
 	}
 
@@ -1210,7 +1305,7 @@ func TestGetUnknownResourceHealth(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if health != openchoreov1alpha1.HealthStatusHealthy {
+	if health != openritiv1alpha1.HealthStatusHealthy {
 		t.Errorf("expected Healthy, got %s", health)
 	}
 }
@@ -1223,7 +1318,7 @@ func TestMakeDesiredResources(t *testing.T) {
 	r := &Reconciler{}
 
 	t.Run("empty resources returns empty slice", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
+		release := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "r1", Namespace: "default", UID: "uid-1"},
 		}
 		result, err := r.makeDesiredResources(release)
@@ -1236,10 +1331,10 @@ func TestMakeDesiredResources(t *testing.T) {
 	})
 
 	t.Run("resource with valid JSON gets tracking labels", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
+		release := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-release", Namespace: "cp-ns", UID: "release-uid-abc"},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Resources: []openchoreov1alpha1.RenderedManifest{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Resources: []openritiv1alpha1.RenderedManifest{
 					{
 						ID:     "res-configmap",
 						Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"cm1","namespace":"dp-ns"}}`)},
@@ -1271,10 +1366,10 @@ func TestMakeDesiredResources(t *testing.T) {
 	})
 
 	t.Run("existing labels in resource are preserved", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
+		release := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "r2", Namespace: "ns", UID: "uid-2"},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Resources: []openchoreov1alpha1.RenderedManifest{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Resources: []openritiv1alpha1.RenderedManifest{
 					{
 						ID:     "res-x",
 						Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"cm","labels":{"app":"myapp"}}}`)},
@@ -1295,9 +1390,9 @@ func TestMakeDesiredResources(t *testing.T) {
 	})
 
 	t.Run("resource with invalid JSON returns error", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Resources: []openchoreov1alpha1.RenderedManifest{
+		release := &openritiv1alpha1.RenderedRelease{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Resources: []openritiv1alpha1.RenderedManifest{
 					{
 						ID:     "bad",
 						Object: &runtime.RawExtension{Raw: []byte(`not json`)},
@@ -1312,10 +1407,10 @@ func TestMakeDesiredResources(t *testing.T) {
 	})
 
 	t.Run("multiple resources all get tracking labels", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
+		release := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "r3", Namespace: "ns3", UID: "uid-3"},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Resources: []openchoreov1alpha1.RenderedManifest{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Resources: []openritiv1alpha1.RenderedManifest{
 					{ID: "a", Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"a"}}`)}},
 					{ID: "b", Object: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"b"}}`)}},
 				},
@@ -1353,7 +1448,7 @@ func TestMakeDesiredNamespaces(t *testing.T) {
 	}
 
 	t.Run("empty resources returns empty slice", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		result := r.makeDesiredNamespaces(release, nil)
 		if len(result) != 0 {
 			t.Errorf("expected 0, got %d", len(result))
@@ -1361,7 +1456,7 @@ func TestMakeDesiredNamespaces(t *testing.T) {
 	})
 
 	t.Run("resources with empty namespace are skipped", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		result := r.makeDesiredNamespaces(release, []*unstructured.Unstructured{
 			makeObjInNamespace(""),
 			makeObjInNamespace(""),
@@ -1372,7 +1467,7 @@ func TestMakeDesiredNamespaces(t *testing.T) {
 	})
 
 	t.Run("distinct namespaces are deduplicated", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		result := r.makeDesiredNamespaces(release, []*unstructured.Unstructured{
 			makeObjInNamespace("ns-a"),
 			makeObjInNamespace("ns-a"),
@@ -1392,11 +1487,11 @@ func TestMakeDesiredNamespaces(t *testing.T) {
 	})
 
 	t.Run("labels populated from the release", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
+		release := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-release", Namespace: "cp-ns", UID: "uid-xyz"},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
 				EnvironmentName: "dev",
-				Owner:           openchoreov1alpha1.RenderedReleaseOwner{ProjectName: "my-project"},
+				Owner:           openritiv1alpha1.RenderedReleaseOwner{ProjectName: "my-project"},
 			},
 		}
 		result := r.makeDesiredNamespaces(release, []*unstructured.Unstructured{makeObjInNamespace("op-ns")})
@@ -1438,8 +1533,12 @@ func TestEnsureNamespaces(t *testing.T) {
 
 	t.Run("creates namespace that does not exist", func(t *testing.T) {
 		cl := fake.NewClientBuilder().Build()
-		if err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("new-ns")}); err != nil {
+		created, err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("new-ns")})
+		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
+		}
+		if !created.Has("new-ns") || created.Len() != 1 {
+			t.Errorf("expected new-ns to be reported as created, got %v", sets.List(created))
 		}
 		got := &corev1.Namespace{}
 		if err := cl.Get(ctx, client.ObjectKey{Name: "new-ns"}, got); err != nil {
@@ -1449,14 +1548,18 @@ func TestEnsureNamespaces(t *testing.T) {
 
 	t.Run("is idempotent when namespace already exists", func(t *testing.T) {
 		cl := fake.NewClientBuilder().WithObjects(makeNamespace("existing-ns")).Build()
-		if err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("existing-ns")}); err != nil {
+		created, err := r.ensureNamespaces(ctx, cl, []*corev1.Namespace{makeNamespace("existing-ns")})
+		if err != nil {
 			t.Fatalf("unexpected error for existing namespace: %v", err)
+		}
+		if created.Len() != 0 {
+			t.Errorf("expected nothing to be reported as created, got %v", sets.List(created))
 		}
 	})
 
 	t.Run("empty list is a no-op", func(t *testing.T) {
 		cl := fake.NewClientBuilder().Build()
-		if err := r.ensureNamespaces(ctx, cl, nil); err != nil {
+		if _, err := r.ensureNamespaces(ctx, cl, nil); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})
@@ -1532,7 +1635,7 @@ func buildResourcesLive(resourceID, name string, statusField map[string]interfac
 func TestBuildResourceStatus(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 
 	t.Run("empty desired and live resources returns empty", func(t *testing.T) {
 		result := r.buildResourceStatus(ctx, emptyRelease, nil, nil)
@@ -1551,7 +1654,7 @@ func TestBuildResourceStatus(t *testing.T) {
 		if rs.ID != "res-1" {
 			t.Errorf("expected ID res-1, got %s", rs.ID)
 		}
-		if rs.HealthStatus != openchoreov1alpha1.HealthStatusUnknown {
+		if rs.HealthStatus != openritiv1alpha1.HealthStatusUnknown {
 			t.Errorf("expected HealthStatusUnknown, got %s", rs.HealthStatus)
 		}
 		if rs.Status != nil {
@@ -1571,7 +1674,7 @@ func TestBuildResourceStatus(t *testing.T) {
 			t.Fatalf("expected 1 result, got %d", len(result))
 		}
 		rs := result[0]
-		if rs.HealthStatus != openchoreov1alpha1.HealthStatusHealthy {
+		if rs.HealthStatus != openritiv1alpha1.HealthStatusHealthy {
 			t.Errorf("expected HealthStatusHealthy, got %s", rs.HealthStatus)
 		}
 		if rs.Status == nil {
@@ -1586,7 +1689,7 @@ func TestBuildResourceStatus(t *testing.T) {
 func TestBuildResourceStatusStatusMarshaling(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 
 	statusData := map[string]interface{}{"replicas": float64(3), "readyReplicas": float64(3)}
 	desired := buildResourcesDesired("res-1", "my-cm")
@@ -1614,18 +1717,18 @@ func TestBuildResourceStatusStatusMarshaling(t *testing.T) {
 func TestBuildResourceStatusTimestamps(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 	fixedTime := metav1.NewTime(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC))
 
 	t.Run("timestamp preserved when status and health are unchanged", func(t *testing.T) {
 		statusData := map[string]interface{}{"phase": "Active"}
 		statusBytes, _ := json.Marshal(statusData)
-		old := &openchoreov1alpha1.RenderedRelease{
-			Status: openchoreov1alpha1.RenderedReleaseStatus{
-				Resources: []openchoreov1alpha1.RenderedManifestStatus{
+		old := &openritiv1alpha1.RenderedRelease{
+			Status: openritiv1alpha1.RenderedReleaseStatus{
+				Resources: []openritiv1alpha1.RenderedManifestStatus{
 					{
 						ID:               "res-1",
-						HealthStatus:     openchoreov1alpha1.HealthStatusHealthy, // matches ConfigMap's getUnknownResourceHealth
+						HealthStatus:     openritiv1alpha1.HealthStatusHealthy, // matches ConfigMap's getUnknownResourceHealth
 						Status:           &runtime.RawExtension{Raw: statusBytes},
 						LastObservedTime: &fixedTime,
 					},
@@ -1649,12 +1752,12 @@ func TestBuildResourceStatusTimestamps(t *testing.T) {
 
 	t.Run("timestamp updated when health changes", func(t *testing.T) {
 		// Old has Progressing; new live ConfigMap will produce Healthy → health changed
-		old := &openchoreov1alpha1.RenderedRelease{
-			Status: openchoreov1alpha1.RenderedReleaseStatus{
-				Resources: []openchoreov1alpha1.RenderedManifestStatus{
+		old := &openritiv1alpha1.RenderedRelease{
+			Status: openritiv1alpha1.RenderedReleaseStatus{
+				Resources: []openritiv1alpha1.RenderedManifestStatus{
 					{
 						ID:               "res-1",
-						HealthStatus:     openchoreov1alpha1.HealthStatusProgressing,
+						HealthStatus:     openritiv1alpha1.HealthStatusProgressing,
 						LastObservedTime: &fixedTime,
 					},
 				},
@@ -1692,7 +1795,7 @@ func TestBuildResourceStatusTimestamps(t *testing.T) {
 func TestBuildResourceStatusMixedResources(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 
 	// res-2 has no live resource; res-1 and res-3 do
 	result := r.buildResourceStatus(ctx, emptyRelease,
@@ -1710,18 +1813,18 @@ func TestBuildResourceStatusMixedResources(t *testing.T) {
 		t.Fatalf("expected 3 results, got %d", len(result))
 	}
 
-	byID := make(map[string]openchoreov1alpha1.RenderedManifestStatus)
+	byID := make(map[string]openritiv1alpha1.RenderedManifestStatus)
 	for _, rs := range result {
 		byID[rs.ID] = rs
 	}
 
-	if byID["res-1"].HealthStatus != openchoreov1alpha1.HealthStatusHealthy {
+	if byID["res-1"].HealthStatus != openritiv1alpha1.HealthStatusHealthy {
 		t.Errorf("res-1: expected Healthy, got %s", byID["res-1"].HealthStatus)
 	}
-	if byID["res-3"].HealthStatus != openchoreov1alpha1.HealthStatusHealthy {
+	if byID["res-3"].HealthStatus != openritiv1alpha1.HealthStatusHealthy {
 		t.Errorf("res-3: expected Healthy, got %s", byID["res-3"].HealthStatus)
 	}
-	if byID["res-2"].HealthStatus != openchoreov1alpha1.HealthStatusUnknown {
+	if byID["res-2"].HealthStatus != openritiv1alpha1.HealthStatusUnknown {
 		t.Errorf("res-2: expected Unknown, got %s", byID["res-2"].HealthStatus)
 	}
 	if byID["res-2"].LastObservedTime != nil {
@@ -1743,7 +1846,7 @@ func TestBuildResourceStatusMixedResources(t *testing.T) {
 func TestBuildResourceStatusMatchesLiveByIdentity(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 
 	const resourceID = "es"
 	esGVK := schema.GroupVersionKind{Group: "external-secrets.io", Version: "v1", Kind: "ExternalSecret"}
@@ -1807,7 +1910,7 @@ func TestBuildResourceStatusMatchesLiveByIdentity(t *testing.T) {
 func TestBuildResourceStatusReadsDesiredVersionAndNamespace(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 
 	hpaV1 := schema.GroupVersionKind{Group: "autoscaling", Version: "v1", Kind: "HorizontalPodAutoscaler"}
 	hpaV2 := schema.GroupVersionKind{Group: "autoscaling", Version: "v2", Kind: "HorizontalPodAutoscaler"}
@@ -1878,7 +1981,7 @@ func TestBuildResourceStatusReadsDesiredVersionAndNamespace(t *testing.T) {
 // rather than rely on each plane client to.
 func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 	ctx := context.Background()
-	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"}}
+	release := &openritiv1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{UID: "rr-uid-1"}}
 	configMapGVK := schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}
 
 	cm := &unstructured.Unstructured{}
@@ -1930,18 +2033,18 @@ func TestListLiveResourcesByGVKsStampsListedGVK(t *testing.T) {
 
 func TestEnsureFinalizer(t *testing.T) {
 	s := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(s); err != nil {
+	if err := openritiv1alpha1.AddToScheme(s); err != nil {
 		t.Fatalf("AddToScheme: %v", err)
 	}
 
-	makeRelease := func(targetPlane string, finalizers ...string) *openchoreov1alpha1.RenderedRelease {
-		return &openchoreov1alpha1.RenderedRelease{
+	makeRelease := func(targetPlane string, finalizers ...string) *openritiv1alpha1.RenderedRelease {
+		return &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       "test-release",
 				Namespace:  "default",
 				Finalizers: finalizers,
 			},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{TargetPlane: targetPlane},
+			Spec: openritiv1alpha1.RenderedReleaseSpec{TargetPlane: targetPlane},
 		}
 	}
 
@@ -2021,12 +2124,12 @@ func TestEnsureFinalizer(t *testing.T) {
 
 func TestFinalizeObsPlane_NoFinalizersIsNoOp(t *testing.T) {
 	s := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(s); err != nil {
+	if err := openritiv1alpha1.AddToScheme(s); err != nil {
 		t.Fatalf("AddToScheme: %v", err)
 	}
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-release", Namespace: "default"},
-		Spec:       openchoreov1alpha1.RenderedReleaseSpec{TargetPlane: targetPlaneObservabilityPlane},
+		Spec:       openritiv1alpha1.RenderedReleaseSpec{TargetPlane: targetPlaneObservabilityPlane},
 		// No Finalizers
 	}
 	fakeClient := fake.NewClientBuilder().WithScheme(s).WithObjects(release).Build()
@@ -2050,7 +2153,7 @@ func TestIntersectObsPlaneGVKs(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("empty status resources returns empty", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{}
+		release := &openritiv1alpha1.RenderedRelease{}
 		result := r.intersectObsPlaneGVKs(ctx, release)
 		if len(result) != 0 {
 			t.Errorf("expected 0 GVKs, got %d", len(result))
@@ -2058,10 +2161,10 @@ func TestIntersectObsPlaneGVKs(t *testing.T) {
 	})
 
 	t.Run("status resource in allowlist is included", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Status: openchoreov1alpha1.RenderedReleaseStatus{
-				Resources: []openchoreov1alpha1.RenderedManifestStatus{
-					{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
+		release := &openritiv1alpha1.RenderedRelease{
+			Status: openritiv1alpha1.RenderedReleaseStatus{
+				Resources: []openritiv1alpha1.RenderedManifestStatus{
+					{Group: "openriti.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
 				},
 			},
 		}
@@ -2075,9 +2178,9 @@ func TestIntersectObsPlaneGVKs(t *testing.T) {
 	})
 
 	t.Run("status resource not in allowlist is excluded", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Status: openchoreov1alpha1.RenderedReleaseStatus{
-				Resources: []openchoreov1alpha1.RenderedManifestStatus{
+		release := &openritiv1alpha1.RenderedRelease{
+			Status: openritiv1alpha1.RenderedReleaseStatus{
+				Resources: []openritiv1alpha1.RenderedManifestStatus{
 					{Group: "other.io", Version: "v1", Kind: "SomeOtherType"},
 				},
 			},
@@ -2089,11 +2192,11 @@ func TestIntersectObsPlaneGVKs(t *testing.T) {
 	})
 
 	t.Run("duplicate GVKs in status are deduplicated", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Status: openchoreov1alpha1.RenderedReleaseStatus{
-				Resources: []openchoreov1alpha1.RenderedManifestStatus{
-					{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
-					{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
+		release := &openritiv1alpha1.RenderedRelease{
+			Status: openritiv1alpha1.RenderedReleaseStatus{
+				Resources: []openritiv1alpha1.RenderedManifestStatus{
+					{Group: "openriti.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
+					{Group: "openriti.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
 				},
 			},
 		}
@@ -2104,10 +2207,10 @@ func TestIntersectObsPlaneGVKs(t *testing.T) {
 	})
 
 	t.Run("mixed: allowlisted and non-allowlisted GVKs", func(t *testing.T) {
-		release := &openchoreov1alpha1.RenderedRelease{
-			Status: openchoreov1alpha1.RenderedReleaseStatus{
-				Resources: []openchoreov1alpha1.RenderedManifestStatus{
-					{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
+		release := &openritiv1alpha1.RenderedRelease{
+			Status: openritiv1alpha1.RenderedReleaseStatus{
+				Resources: []openritiv1alpha1.RenderedManifestStatus{
+					{Group: "openriti.dev", Version: "v1alpha1", Kind: "ObservabilityAlertRule"},
 					{Group: "other.io", Version: "v1", Kind: "NotAllowlisted"},
 				},
 			},
@@ -2254,7 +2357,7 @@ func healthyDeployment(generation, observedGeneration int64) *unstructured.Unstr
 func TestBuildResourceStatusRejectsPreApplySnapshot(t *testing.T) {
 	ctx := context.Background()
 	r := &Reconciler{}
-	emptyRelease := &openchoreov1alpha1.RenderedRelease{}
+	emptyRelease := &openritiv1alpha1.RenderedRelease{}
 
 	t.Run("live snapshot behind the apply is Progressing, not Healthy", func(t *testing.T) {
 		// The apply returned generation 7; the cache still holds generation 6,
@@ -2267,7 +2370,7 @@ func TestBuildResourceStatusRejectsPreApplySnapshot(t *testing.T) {
 		if len(result) != 1 {
 			t.Fatalf("expected 1 result, got %d", len(result))
 		}
-		if got := result[0].HealthStatus; got != openchoreov1alpha1.HealthStatusProgressing {
+		if got := result[0].HealthStatus; got != openritiv1alpha1.HealthStatusProgressing {
 			t.Errorf("health = %q, want Progressing: the snapshot predates the applied spec", got)
 		}
 	})
@@ -2281,7 +2384,7 @@ func TestBuildResourceStatusRejectsPreApplySnapshot(t *testing.T) {
 		if len(result) != 1 {
 			t.Fatalf("expected 1 result, got %d", len(result))
 		}
-		if got := result[0].HealthStatus; got != openchoreov1alpha1.HealthStatusHealthy {
+		if got := result[0].HealthStatus; got != openritiv1alpha1.HealthStatusHealthy {
 			t.Errorf("health = %q, want Healthy", got)
 		}
 	})
@@ -2297,7 +2400,7 @@ func TestBuildResourceStatusRejectsPreApplySnapshot(t *testing.T) {
 		if len(result) != 1 {
 			t.Fatalf("expected 1 result, got %d", len(result))
 		}
-		if got := result[0].HealthStatus; got == openchoreov1alpha1.HealthStatusProgressing {
+		if got := result[0].HealthStatus; got == openritiv1alpha1.HealthStatusProgressing {
 			t.Errorf("health = %q, want anything but Progressing for a generation-less kind", got)
 		}
 	})
@@ -2315,11 +2418,11 @@ func TestBuildResourceStatusRejectsPreApplySnapshot(t *testing.T) {
 func TestUpdateStatusPersistsConditionOnlyChange(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(scheme); err != nil {
+	if err := openritiv1alpha1.AddToScheme(scheme); err != nil {
 		t.Fatalf("add scheme: %v", err)
 	}
 
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "rr-1", Namespace: "ns-1", Generation: 3},
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).
@@ -2329,8 +2432,8 @@ func TestUpdateStatusPersistsConditionOnlyChange(t *testing.T) {
 	old := release.DeepCopy()
 	updated := release.DeepCopy()
 	// Same resources on both sides; only the condition differs.
-	statuses := []openchoreov1alpha1.RenderedManifestStatus{
-		{ID: "res-1", Kind: "ConfigMap", HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+	statuses := []openritiv1alpha1.RenderedManifestStatus{
+		{ID: "res-1", Kind: "ConfigMap", HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 	}
 	old.Status.Resources = statuses
 	updated.Status.Conditions = []metav1.Condition{{
@@ -2349,7 +2452,7 @@ func TestUpdateStatusPersistsConditionOnlyChange(t *testing.T) {
 		t.Fatal("a condition-only change must still be persisted")
 	}
 
-	stored := &openchoreov1alpha1.RenderedRelease{}
+	stored := &openritiv1alpha1.RenderedRelease{}
 	if err := cl.Get(ctx, client.ObjectKey{Name: "rr-1", Namespace: "ns-1"}, stored); err != nil {
 		t.Fatalf("get stored release: %v", err)
 	}

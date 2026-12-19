@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   annotations:
-    openchoreo.dev/description: URL Shortener Demo — shorten URLs, track clicks
-    openchoreo.dev/display-name: URL Shortener
+    openriti.dev/description: URL Shortener Demo — shorten URLs, track clicks
+    openriti.dev/display-name: URL Shortener
   labels:
-    openchoreo.dev/name: url-shortener
+    openriti.dev/name: url-shortener
   name: url-shortener
   namespace: default
 spec:
@@ -19,40 +19,40 @@ spec:
 # own its cell namespaces. spec.projectRelease is left unset; the Project
 # controller seeds it once with the latest ProjectRelease.
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: url-shortener-development
   namespace: default
   labels:
-    openchoreo.dev/project: url-shortener
-    openchoreo.dev/environment: development
+    openriti.dev/project: url-shortener
+    openriti.dev/environment: development
 spec:
   owner:
     projectName: url-shortener
   environment: development
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: url-shortener-staging
   namespace: default
   labels:
-    openchoreo.dev/project: url-shortener
-    openchoreo.dev/environment: staging
+    openriti.dev/project: url-shortener
+    openriti.dev/environment: staging
 spec:
   owner:
     projectName: url-shortener
   environment: staging
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: url-shortener-production
   namespace: default
   labels:
-    openchoreo.dev/project: url-shortener
-    openchoreo.dev/environment: production
+    openriti.dev/project: url-shortener
+    openriti.dev/environment: production
 spec:
   owner:
     projectName: url-shortener

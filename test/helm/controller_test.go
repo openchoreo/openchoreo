@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package helm
@@ -25,8 +25,8 @@ func renderControllerManagerArgs(t *testing.T, extraArgs ...string) []string {
 	}
 
 	args := append([]string{
-		"template", "openchoreo", controlPlaneChart,
-		"--namespace", "openchoreo-control-plane",
+		"template", "openriti", controlPlaneChart,
+		"--namespace", "openriti-control-plane",
 		"--show-only", "templates/controller-manager/deployment.yaml",
 	}, backstageGuardOverrides...)
 	args = append(args, extraArgs...)
@@ -122,8 +122,8 @@ func TestControllerManager_RevisionHistoryLimitsAreBounded(t *testing.T) {
 	for _, limit := range revisionHistoryLimits {
 		t.Run(limit.value, func(t *testing.T) {
 			args := append([]string{
-				"template", "openchoreo", controlPlaneChart,
-				"--namespace", "openchoreo-control-plane",
+				"template", "openriti", controlPlaneChart,
+				"--namespace", "openriti-control-plane",
 				"--show-only", "templates/controller-manager/deployment.yaml",
 			}, backstageGuardOverrides...)
 			args = append(args, "--set", "controllerManager.manager."+limit.value+"=2147483648")

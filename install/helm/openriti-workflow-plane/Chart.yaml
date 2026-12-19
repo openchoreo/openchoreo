@@ -1,0 +1,29 @@
+apiVersion: v2
+name: openriti-workflow-plane
+description: A Helm chart for OpenRiti Workflow Plane
+type: application
+
+# Version strategy: latest-dev for development, replaced by CI for releases
+version: 0.0.0-latest-dev
+appVersion: "latest-dev"
+
+home: https://github.com/openriti-platform/openriti
+icon: https://openriti.dev/img/openriti-logo.svg
+sources:
+  - https://github.com/openriti-platform/openriti
+keywords:
+  - openriti
+  - internal-developer-platform
+  - idp
+  - kubernetes
+  - workflow-automation
+  - ci-cd
+  - argo-workflows
+  - devops
+maintainers:
+  - name: OpenRiti Team
+    url: https://github.com/openriti-platform/openriti
+dependencies:
+  - name: argo-workflows
+    repository: "https://argoproj.github.io/argo-helm"
+    version: 1.0.23

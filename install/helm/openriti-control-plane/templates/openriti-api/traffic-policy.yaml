@@ -1,0 +1,20 @@
+{{- if and .Values.openritiApi.enabled .Values.openritiApi.http.enabled .Values.gateway.enabled (eq (.Values.gateway.gatewayClassName | default "kgateway") "kgateway") -}}
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}-mcp-timeout
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  timeouts:
+    # Disable request timeout for MCP streaming connections
+    request: "0s"
+    # Set very long idle timeout for streaming
+    streamIdle: "24h"
+{{- end }}

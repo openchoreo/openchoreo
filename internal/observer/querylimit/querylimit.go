@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package querylimit bounds how many queries of one kind the Observer runs at
@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // Reason names the limit a query was over.

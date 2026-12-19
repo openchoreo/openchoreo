@@ -1,9 +1,9 @@
 ╔═══════════════════════════════════════════════════════════════╗
 ║                                                               ║
-║             Welcome to OpenChoreo Quick-Start!                ║
+║             Welcome to OpenRiti Quick-Start!                ║
 ║                                                               ║
 ║  Get started:                                                 ║
-║    ./install.sh                       - Install OpenChoreo    ║
+║    ./install.sh                       - Install OpenRiti    ║
 ║    ./install.sh --help                - Show all options      ║
 ║                                                               ║
 ║  Deploy samples:                                              ║
@@ -12,7 +12,7 @@
 ║    ls samples/                        - Explore all samples   ║
 ║                                                               ║
 ║  Clean up:                                                    ║
-║    ./uninstall.sh                     - Uninstall OpenChoreo  ║
+║    ./uninstall.sh                     - Uninstall OpenRiti  ║
 ║                                                               ║
 ║  Quick commands:                                              ║
 ║    k3d cluster list                   - List clusters         ║
@@ -20,7 +20,7 @@
 ║                                                               ║
 ║  Helpful aliases: k, kgp, kgs, kgn, kga, ll                   ║
 ║                                                               ║
-║  Website: https://openchoreo.dev                              ║
-║  Star us: https://github.com/openchoreo/openchoreo            ║
+║  Website: https://openriti.dev                              ║
+║  Star us: https://github.com/openriti-platform/openriti            ║
 ║                                                               ║
 ╚═══════════════════════════════════════════════════════════════╝

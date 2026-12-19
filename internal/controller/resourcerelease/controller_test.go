@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcerelease
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ResourceRelease Controller", func() {
@@ -27,27 +27,27 @@ var _ = Describe("ResourceRelease Controller", func() {
 			Name:      resourceName,
 			Namespace: "default",
 		}
-		resourcerelease := &openchoreov1alpha1.ResourceRelease{}
+		resourcerelease := &openritiv1alpha1.ResourceRelease{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind ResourceRelease")
 			err := k8sClient.Get(ctx, typeNamespacedName, resourcerelease)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreov1alpha1.ResourceRelease{
+				resource := &openritiv1alpha1.ResourceRelease{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreov1alpha1.ResourceReleaseSpec{
-						Owner: openchoreov1alpha1.ResourceReleaseOwner{
+					Spec: openritiv1alpha1.ResourceReleaseSpec{
+						Owner: openritiv1alpha1.ResourceReleaseOwner{
 							ProjectName:  "test-project",
 							ResourceName: "test-resource",
 						},
-						ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-							Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+						ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+							Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 							Name: "mysql",
-							Spec: openchoreov1alpha1.ResourceTypeSpec{
-								Resources: []openchoreov1alpha1.ResourceTypeManifest{
+							Spec: openritiv1alpha1.ResourceTypeSpec{
+								Resources: []openritiv1alpha1.ResourceTypeManifest{
 									{
 										ID: "claim",
 										Template: &runtime.RawExtension{
@@ -68,7 +68,7 @@ var _ = Describe("ResourceRelease Controller", func() {
 
 		AfterEach(func() {
 			// Cleanup logic after each test, like removing the resource instance.
-			resource := &openchoreov1alpha1.ResourceRelease{}
+			resource := &openritiv1alpha1.ResourceRelease{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

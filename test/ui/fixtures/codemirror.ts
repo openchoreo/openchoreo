@@ -1,9 +1,9 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { type Page } from '@playwright/test';
 
-// The YamlEditor component (plugins/openchoreo-react) wraps @uiw/react-codemirror
+// The YamlEditor component (plugins/openriti-react) wraps @uiw/react-codemirror
 // (CodeMirror 6) and sets aria-label="YAML editor" on the .cm-content element.
 // @uiw/react-codemirror attaches the CM6 EditorView to the .cm-content child
 // element as .cmView.view — a stable library-internal path.

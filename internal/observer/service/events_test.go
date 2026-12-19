@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 // fakeEventsAdapter implements observability.EventsAdapter for tests.
@@ -114,7 +114,7 @@ func TestEventsServiceQueryWorkflowEvents(t *testing.T) {
 	assert.Equal(t, "SawCompletedJob", resp.Events[0].Reason)
 	assert.Equal(t, "Saw completed job", resp.Events[0].Message)
 	assert.Equal(t, "Normal", resp.Events[0].Type)
-	// Workflow-scoped events omit the OpenChoreo resource metadata block.
+	// Workflow-scoped events omit the OpenRiti resource metadata block.
 	assert.Nil(t, resp.Events[0].Metadata)
 	assert.Equal(t, ts.Format(time.RFC3339), resp.Events[0].Timestamp)
 	assert.Equal(t, 24, resp.Total)

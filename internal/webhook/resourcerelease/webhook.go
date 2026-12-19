@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcerelease
@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/schema"
-	resourcevalidation "github.com/openchoreo/openchoreo/internal/validation/resource"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/schema"
+	resourcevalidation "github.com/openriti-platform/openriti/internal/validation/resource"
 )
 
 //nolint:unused // exported via webhook bootstrap; keeps parity with sibling webhooks
@@ -31,12 +31,12 @@ var omitValue = field.OmitValueType{}
 // SetupResourceReleaseWebhookWithManager registers the validating webhook for
 // ResourceRelease in the manager.
 func SetupResourceReleaseWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ResourceRelease{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ResourceRelease{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-resourcerelease,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=resourcereleases,verbs=create;update,versions=v1alpha1,name=vresourcerelease-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-resourcerelease,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=resourcereleases,verbs=create;update,versions=v1alpha1,name=vresourcerelease-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates ResourceRelease resources.
 // +kubebuilder:object:generate=false
@@ -48,7 +48,7 @@ var _ webhook.CustomValidator = &Validator{}
 // (Cluster)ResourceType.Spec.Parameters schema, and a re-validation of the
 // embedded ResourceType.Spec for schema drift since the release was cut.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	rr, ok := obj.(*openchoreodevv1alpha1.ResourceRelease)
+	rr, ok := obj.(*openritidevv1alpha1.ResourceRelease)
 	if !ok {
 		return nil, fmt.Errorf("expected a ResourceRelease object but got %T", obj)
 	}
@@ -69,10 +69,10 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 // any update either matches the existing spec or is rejected at the CRD layer
 // before reaching this webhook.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	if _, ok := oldObj.(*openchoreodevv1alpha1.ResourceRelease); !ok {
+	if _, ok := oldObj.(*openritidevv1alpha1.ResourceRelease); !ok {
 		return nil, fmt.Errorf("expected a ResourceRelease object for the oldObj but got %T", oldObj)
 	}
-	if _, ok := newObj.(*openchoreodevv1alpha1.ResourceRelease); !ok {
+	if _, ok := newObj.(*openritidevv1alpha1.ResourceRelease); !ok {
 		return nil, fmt.Errorf("expected a ResourceRelease object for the newObj but got %T", newObj)
 	}
 	return nil, nil
@@ -81,7 +81,7 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 // ValidateDelete is a no-op. ResourceRelease deletion is driven by the
 // owning Resource's finalizer.
 func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	rr, ok := obj.(*openchoreodevv1alpha1.ResourceRelease)
+	rr, ok := obj.(*openritidevv1alpha1.ResourceRelease)
 	if !ok {
 		return nil, fmt.Errorf("expected a ResourceRelease object but got %T", obj)
 	}
@@ -93,7 +93,7 @@ func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admis
 // embedded snapshot's parameters.openAPIV3Schema. Mirrors
 // internal/webhook/componentrelease/webhook.go::validateParamsAgainstSchema —
 // the snapshot lives on the same object, so no cross-CRD lookup is needed.
-func validateParametersAgainstSnapshot(rr *openchoreodevv1alpha1.ResourceRelease) field.ErrorList {
+func validateParametersAgainstSnapshot(rr *openritidevv1alpha1.ResourceRelease) field.ErrorList {
 	section := rr.Spec.ResourceType.Spec.Parameters
 	if section == nil {
 		return nil
@@ -136,7 +136,7 @@ func validateParametersAgainstSnapshot(rr *openchoreodevv1alpha1.ResourceRelease
 // those releases to be rejected at admission rather than silently rendering
 // failed at runtime. Mirrors componentrelease.validateEmbeddedResourceTemplates. The
 // local-dev-addresses annotation is checked against the same snapshot.
-func validateEmbeddedResourceType(rr *openchoreodevv1alpha1.ResourceRelease) field.ErrorList {
+func validateEmbeddedResourceType(rr *openritidevv1alpha1.ResourceRelease) field.ErrorList {
 	specPath := field.NewPath("spec", "resourceType", "spec")
 	errs := resourcevalidation.ValidateResourceTypeSpec(&rr.Spec.ResourceType.Spec, specPath)
 	return append(errs, resourcevalidation.ValidateLocalDevAddressesAnnotation(

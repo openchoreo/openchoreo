@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -42,6 +42,15 @@ func GenerateK8sName(names ...string) string {
 // Example: CronJob names must be within 52 characters.
 func GenerateK8sNameWithLengthLimit(limit int, names ...string) string {
 	return generateK8sName(limit, "", names)
+}
+
+// DataPlaneNamespace returns the data-plane namespace OpenRiti generates for
+// a project's environment: dp-{namespace}-{project}-{environment}-{hash},
+// within the namespace name limit. The ProjectReleaseBinding of a managed
+// project creates it, and bindings without one fall back to it.
+// NOTE: Changing it moves every managed project to a new namespace.
+func DataPlaneNamespace(namespace, project, environment string) string {
+	return GenerateK8sNameWithLengthLimit(MaxNamespaceNameLength, "dp", namespace, project, environment)
 }
 
 // GenerateK8sNameWithExtraHashInput generates a Kubernetes-compliant name like

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -33,6 +33,5 @@ const (
 	LabelValueRuntimeTarget = "runtime"
 	LabelValueGatewayTarget = "gateway"
 
-	LabelValueManagedBy = "choreo-deployment-controller"
-	LabelValueBelongTo  = "user-workloads"
+	LabelValueBelongTo = "user-workloads"
 )

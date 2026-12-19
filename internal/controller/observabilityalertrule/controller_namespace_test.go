@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertrule
@@ -18,7 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // fakeObserver records the alert rule calls it receives. GET answers getStatus, with a rule built
@@ -131,9 +131,9 @@ var _ = Describe("ObservabilityAlertRule namespace identity", func() {
 		Expect(err).To(MatchError(errRuleOwnedByOtherNamespace))
 		Expect(observer.count(http.MethodPut)).To(BeZero())
 
-		fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+		fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-		Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+		Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 		cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
@@ -179,9 +179,9 @@ var _ = Describe("ObservabilityAlertRule namespace identity", func() {
 		Expect(observer.count(http.MethodPut)).To(BeZero())
 		Expect(observer.count(http.MethodPost)).To(Equal(1))
 
-		fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+		fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-		Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseReady))
+		Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseReady))
 	})
 
 	It("should update the backend rule on its first sync after a restart", func() {
@@ -196,7 +196,7 @@ var _ = Describe("ObservabilityAlertRule namespace identity", func() {
 
 	It("should not delete a backend rule built from another namespace's rule", func() {
 		observer.set(http.StatusOK, "other-ns")
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+		rule := &openritiv1alpha1.ObservabilityAlertRule{}
 		Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 		Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -204,13 +204,13 @@ var _ = Describe("ObservabilityAlertRule namespace identity", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(observer.count(http.MethodDelete)).To(BeZero())
 		Eventually(func() bool {
-			return k8sClient.Get(ctx, nn, &openchoreov1alpha1.ObservabilityAlertRule{}) != nil
+			return k8sClient.Get(ctx, nn, &openritiv1alpha1.ObservabilityAlertRule{}) != nil
 		}, "5s", "250ms").Should(BeTrue())
 	})
 
 	It("should not delete the backend rule when its ownership cannot be checked", func() {
 		observer.set(http.StatusInternalServerError, "")
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+		rule := &openritiv1alpha1.ObservabilityAlertRule{}
 		Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 		Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -218,14 +218,14 @@ var _ = Describe("ObservabilityAlertRule namespace identity", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(observer.count(http.MethodDelete)).To(BeZero())
 
-		fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+		fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 		Expect(controllerutil.ContainsFinalizer(fetched, AlertRuleCleanupFinalizer)).To(BeTrue())
 	})
 
 	It("should delete its own backend rule with the rule's namespace", func() {
 		observer.set(http.StatusOK, "default")
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+		rule := &openritiv1alpha1.ObservabilityAlertRule{}
 		Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 		Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 

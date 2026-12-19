@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -11,9 +11,9 @@ import (
 
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	projectscaffold "github.com/openchoreo/openchoreo/internal/scaffold/project"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	projectscaffold "github.com/openriti-platform/openriti/internal/scaffold/project"
 )
 
 // Scaffold generates a Project YAML from a (Cluster)ProjectType, and by default

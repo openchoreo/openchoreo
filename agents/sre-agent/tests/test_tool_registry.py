@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for the tool registry metadata."""
@@ -6,8 +6,8 @@
 from src.agent.tool_registry import (
     OBSERVABILITY,
     OBSERVABILITY_TOOLS,
-    OPENCHOREO,
-    OPENCHOREO_TOOLS,
+    OPENRITI,
+    OPENRITI_TOOLS,
     TOOL_ACTIVE_FORMS,
     TOOLS,
 )
@@ -21,9 +21,9 @@ def test_tool_is_str_with_metadata():
 
 def test_tools_are_grouped_by_server():
     assert TOOLS.QUERY_TRACES in OBSERVABILITY_TOOLS
-    assert TOOLS.LIST_COMPONENTS in OPENCHOREO_TOOLS
+    assert TOOLS.LIST_COMPONENTS in OPENRITI_TOOLS
     assert all(t.server == OBSERVABILITY for t in OBSERVABILITY_TOOLS)
-    assert all(t.server == OPENCHOREO for t in OPENCHOREO_TOOLS)
+    assert all(t.server == OPENRITI for t in OPENRITI_TOOLS)
 
 
 def test_active_forms_only_include_tools_with_forms():
@@ -31,7 +31,7 @@ def test_active_forms_only_include_tools_with_forms():
     assert all(v is not None for v in TOOL_ACTIVE_FORMS.values())
 
 
-def test_native_mcp_discovery_tools_are_grouped_as_openchoreo():
+def test_native_mcp_discovery_tools_are_grouped_as_openriti():
     expected = {
         TOOLS.LIST_COMPONENTS,
         TOOLS.GET_COMPONENT,
@@ -45,4 +45,4 @@ def test_native_mcp_discovery_tools_are_grouped_as_openchoreo():
         TOOLS.GET_RESOURCE_RELEASE_BINDING,
     }
 
-    assert expected <= OPENCHOREO_TOOLS
+    assert expected <= OPENRITI_TOOLS

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -39,7 +39,7 @@ func TestLoadStoredConfig(t *testing.T) {
 
 	t.Run("loads valid YAML config", func(t *testing.T) {
 		home := setupTestHome(t)
-		configDir := filepath.Join(home, ".openchoreo")
+		configDir := filepath.Join(home, ".openriti")
 		require.NoError(t, os.MkdirAll(configDir, 0755))
 
 		yamlContent := `currentContext: my-ctx
@@ -73,7 +73,7 @@ contexts:
 
 	t.Run("returns error for invalid YAML", func(t *testing.T) {
 		home := setupTestHome(t)
-		configDir := filepath.Join(home, ".openchoreo")
+		configDir := filepath.Join(home, ".openriti")
 		require.NoError(t, os.MkdirAll(configDir, 0755))
 		require.NoError(t, os.WriteFile(filepath.Join(configDir, "config"), []byte("{{invalid yaml"), 0600))
 
@@ -98,7 +98,7 @@ func TestSaveStoredConfig(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify file was created
-		configPath := filepath.Join(home, ".openchoreo", "config")
+		configPath := filepath.Join(home, ".openriti", "config")
 		_, err = os.Stat(configPath)
 		require.NoError(t, err)
 
@@ -158,7 +158,7 @@ func TestIsConfigFileExists(t *testing.T) {
 // cost a re-login.
 func TestSaveStoredConfigWritesAtomically(t *testing.T) {
 	home := setupTestHome(t)
-	cfgDir := filepath.Join(home, ".openchoreo")
+	cfgDir := filepath.Join(home, ".openriti")
 
 	cfg := &StoredConfig{
 		CurrentContext: "ctx",

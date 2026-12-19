@@ -1,7 +1,7 @@
 # Configuration bundle for `db-api`, provisioned from the `config-bundle`
 # ClusterResourceType in this directory. Owned by the `default` project so the
 # consuming `db-api` workload can depend on it.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: local-dev-config-bundle

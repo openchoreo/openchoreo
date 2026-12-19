@@ -1,0 +1,38 @@
+{{- if and .Values.openritiApi.enabled .Values.openritiApi.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  minReplicas: {{ .Values.openritiApi.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.openritiApi.autoscaling.maxReplicas }}
+  metrics:
+    {{- if .Values.openritiApi.autoscaling.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.openritiApi.autoscaling.targetCPUUtilizationPercentage }}
+    {{- end }}
+    {{- if .Values.openritiApi.autoscaling.targetMemoryUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.openritiApi.autoscaling.targetMemoryUtilizationPercentage }}
+    {{- end }}
+  {{- with .Values.openritiApi.autoscaling.behavior }}
+  behavior:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

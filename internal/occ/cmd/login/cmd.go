@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package login
@@ -19,8 +19,8 @@ type LoginParams struct {
 func NewLoginCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Login to OpenChoreo CLI",
-		Long:  "Login to OpenChoreo CLI",
+		Short: "Login to OpenRiti CLI",
+		Long:  "Login to OpenRiti CLI",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			clientCreds, _ := cmd.Flags().GetBool("client-credentials")
 			clientID, _ := cmd.Flags().GetString("client-id")

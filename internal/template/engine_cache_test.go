@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -170,8 +170,8 @@ func TestNewEngineWithOptions_DisableProgramCacheOnly(t *testing.T) {
 func TestNewEngineWithOptions_WithCELExtensions(t *testing.T) {
 	t.Parallel()
 
-	customFunc := cel.Function("oc_test_double",
-		cel.Overload("oc_test_double_int", []*cel.Type{cel.IntType}, cel.IntType,
+	customFunc := cel.Function("riti_test_double",
+		cel.Overload("riti_test_double_int", []*cel.Type{cel.IntType}, cel.IntType,
 			cel.UnaryBinding(func(arg ref.Val) ref.Val {
 				return types.Int(arg.Value().(int64) * 2)
 			}),
@@ -180,7 +180,7 @@ func TestNewEngineWithOptions_WithCELExtensions(t *testing.T) {
 
 	engine := NewEngineWithOptions(WithCELExtensions(customFunc))
 
-	tpl := map[string]any{"result": "${oc_test_double(x)}"}
+	tpl := map[string]any{"result": "${riti_test_double(x)}"}
 	inputs := map[string]any{"x": int64(21)}
 
 	result, err := engine.Render(t.Context(), tpl, inputs)
@@ -211,9 +211,9 @@ func TestNewEngineWithOptions_NoOptions(t *testing.T) {
 func TestNewEngineWithOptions_BadExtensionCausesRenderError(t *testing.T) {
 	t.Parallel()
 
-	// Register an extension that collides with the built-in oc_omit overload
-	badFunc := cel.Function("oc_omit",
-		cel.Overload("oc_omit", []*cel.Type{cel.IntType}, cel.DynType,
+	// Register an extension that collides with the built-in riti_omit overload
+	badFunc := cel.Function("riti_omit",
+		cel.Overload("riti_omit", []*cel.Type{cel.IntType}, cel.DynType,
 			cel.UnaryBinding(func(arg ref.Val) ref.Val { return arg }),
 		),
 	)

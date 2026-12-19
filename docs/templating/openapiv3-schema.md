@@ -1,6 +1,6 @@
 # openAPIV3Schema
 
-This guide explains how to define schemas for ComponentTypes, Traits, and Workflows using standard **OpenAPI V3 / JSON Schema** format (`openAPIV3Schema`). This is the schema format for all OpenChoreo resources, providing full compatibility with the OpenAPI specification and enabling richer tooling integration.
+This guide explains how to define schemas for ComponentTypes, Traits, and Workflows using standard **OpenAPI V3 / JSON Schema** format (`openAPIV3Schema`). This is the schema format for all OpenRiti resources, providing full compatibility with the OpenAPI specification and enabling richer tooling integration.
 
 ## Overview
 
@@ -192,14 +192,14 @@ openAPIV3Schema:
 
 ### $ref with Sibling Keys
 
-OpenChoreo supports JSON Schema 2020-12 semantics where `$ref` can have sibling keys. Sibling keys override the referenced definition on conflict:
+OpenRiti supports JSON Schema 2020-12 semantics where `$ref` can have sibling keys. Sibling keys override the referenced definition on conflict:
 
 ```yaml
 properties:
   resources:
     $ref: "#/$defs/ResourceRequirements"
     default: {}                              # overrides the definition's default
-    x-openchoreo-resources-portal:           # vendor extension as sibling
+    x-openriti-resources-portal:           # vendor extension as sibling
       ui:field: ResourcePicker
 ```
 
@@ -237,7 +237,7 @@ openAPIV3Schema:
         url:
           type: string
           description: "Git repository URL"
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:field: RepoUrlPicker
             ui:options:
               allowedHosts:
@@ -245,11 +245,11 @@ openAPIV3Schema:
         branch:
           type: string
           default: main
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:widget: text
     resources:
       $ref: "#/$defs/ResourceRequirements"
-      x-openchoreo-resources-portal:
+      x-openriti-resources-portal:
         ui:field: ResourcePicker
 ```
 
@@ -476,7 +476,7 @@ Descriptions are preserved in API responses and can be used by UI generators.
 ### ComponentType with openAPIV3Schema
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -530,7 +530,7 @@ spec:
 ### Trait with openAPIV3Schema
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: observability-alert-rule
@@ -584,7 +584,7 @@ spec:
 ### Workflow with openAPIV3Schema
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workflow
 metadata:
   name: docker
