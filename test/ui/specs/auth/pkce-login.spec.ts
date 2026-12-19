@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, ROLES } from '../../fixtures/auth';
@@ -11,11 +11,11 @@ import { lookup } from 'node:dns/promises';
 // occ runs as a host process — unlike the browser specs, it can't use
 // Chromium's --host-resolver-rules, so it needs the e2e control-plane
 // hostname to resolve via real DNS (an /etc/hosts entry mapping
-// openchoreo.e2e-cp.local / api.e2e-cp.local → 127.0.0.1). When that's
+// openriti.e2e-cp.local / api.e2e-cp.local → 127.0.0.1). When that's
 // absent (the suite's default, since the browser specs don't need it), this
 // spec self-skips rather than failing — same pattern as abac-ui.
 // NOTE: deliberately not falling back to UI_BASE_URL — that is the Backstage
-// portal URL, not the OpenChoreo API; occ must talk to the API hostname.
+// portal URL, not the OpenRiti API; occ must talk to the API hostname.
 function controlPlaneURL(): string {
   return (
     process.env.OCC_CONTROL_PLANE_URL ?? 'http://api.e2e-cp.local:28080'

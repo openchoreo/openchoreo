@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for OAuth2 client authentication: client secret and JWT client assertion."""
@@ -60,7 +60,7 @@ def write_assertion(tmp_path, contents):
 
 async def run_auth_flow(auth):
     """Drive the httpx auth flow once and return the prepared request."""
-    flow = auth.async_auth_flow(httpx.Request("GET", "http://openchoreo.invalid/api"))
+    flow = auth.async_auth_flow(httpx.Request("GET", "http://openriti.invalid/api"))
     request = await flow.__anext__()
     with contextlib.suppress(StopAsyncIteration):
         await flow.__anext__()
@@ -117,7 +117,7 @@ async def test_auth_flow_sends_client_assertion(token_endpoint, tmp_path):
         token_url=token_url,
         client_id="my-client",
         client_secret="unused-secret",
-        scope="api://openchoreo-api/.default",
+        scope="api://openriti-api/.default",
         client_assertion_file=write_assertion(tmp_path, "header.payload.signature"),
     )
 
@@ -128,7 +128,7 @@ async def test_auth_flow_sends_client_assertion(token_endpoint, tmp_path):
     body = received[0]
     assert body["client_id"] == "my-client"
     assert body["grant_type"] == "client_credentials"
-    assert body["scope"] == "api://openchoreo-api/.default"
+    assert body["scope"] == "api://openriti-api/.default"
     assert body["client_assertion_type"] == CLIENT_ASSERTION_TYPE
     assert body["client_assertion"] == "header.payload.signature"
     assert "client_secret" not in body

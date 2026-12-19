@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-gateway/fabric"
+	"github.com/openriti-platform/openriti/internal/cluster-gateway/fabric"
 )
 
 type PlaneAPI struct {

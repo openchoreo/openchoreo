@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterdataplane
@@ -16,10 +16,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/planenamespace"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/planenamespace"
 )
 
 var _ = Describe("ClusterDataPlane plane namespace cleanup", func() {
@@ -71,30 +71,30 @@ var _ = Describe("ClusterDataPlane plane namespace cleanup", func() {
 
 		BeforeEach(func() {
 			Expect(k8sClient.Create(ctx, newClusterDataPlaneWithFinalizer(cdpName))).To(Succeed())
-			Expect(k8sClient.Create(ctx, &openchoreov1alpha1.SecretReference{
+			Expect(k8sClient.Create(ctx, &openritiv1alpha1.SecretReference{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: srNN.Name, Namespace: srNN.Namespace,
-					Labels: map[string]string{"openchoreo.dev/managed-by": "openchoreo-api"},
+					Labels: map[string]string{"openriti.dev/managed-by": "openriti-api"},
 				},
-				Spec: openchoreov1alpha1.SecretReferenceSpec{
-					TargetPlane: &openchoreov1alpha1.TargetPlaneRef{Kind: "ClusterDataPlane", Name: cdpName},
-					Data: []openchoreov1alpha1.SecretDataSource{{
+				Spec: openritiv1alpha1.SecretReferenceSpec{
+					TargetPlane: &openritiv1alpha1.TargetPlaneRef{Kind: "ClusterDataPlane", Name: cdpName},
+					Data: []openritiv1alpha1.SecretDataSource{{
 						SecretKey: "password",
-						RemoteRef: openchoreov1alpha1.RemoteReference{Key: "default/generic/db", Property: "password"},
+						RemoteRef: openritiv1alpha1.RemoteReference{Key: "default/generic/db", Property: "password"},
 					}},
 				},
 			})).To(Succeed())
 		})
 
 		AfterEach(func() {
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.SecretReference{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.SecretReference{
 				ObjectMeta: metav1.ObjectMeta{Name: srNN.Name, Namespace: srNN.Namespace},
 			})
 			forceDeleteCDP(ctx, nn)
 		})
 
 		It("waits while a secret targets it, then sweeps stale plane namespaces", func() {
-			cdp := &openchoreov1alpha1.ClusterDataPlane{}
+			cdp := &openritiv1alpha1.ClusterDataPlane{}
 			Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, cdp)).To(Succeed())
 
@@ -114,12 +114,12 @@ var _ = Describe("ClusterDataPlane plane namespace cleanup", func() {
 			Expect(exists(plane, planenamespace.KV.Name(goneNamespace))).To(BeTrue(), "nothing is swept while blocked")
 
 			By("finalizing once the SecretReference is gone")
-			Expect(k8sClient.Delete(ctx, &openchoreov1alpha1.SecretReference{
+			Expect(k8sClient.Delete(ctx, &openritiv1alpha1.SecretReference{
 				ObjectMeta: metav1.ObjectMeta{Name: srNN.Name, Namespace: srNN.Namespace},
 			})).To(Succeed())
 			_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.ClusterDataPlane{}))).To(BeTrue())
+			Expect(apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.ClusterDataPlane{}))).To(BeTrue())
 
 			Expect(exists(plane, planenamespace.KV.Name(goneNamespace))).To(BeFalse())
 			Expect(exists(plane, planenamespace.KV.Name(liveNamespace))).To(BeTrue())
@@ -136,7 +136,7 @@ var _ = Describe("ClusterDataPlane plane namespace cleanup", func() {
 			Expect(k8sClient.Get(ctx, nn, cdp)).To(Succeed())
 			cdp.Status.Conditions = []metav1.Condition{NewClusterDataPlaneCreatedCondition(cdp.Generation)}
 			cdp.Status.ObservedGeneration = cdp.Generation
-			cdp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{Connected: connected}
+			cdp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{Connected: connected}
 			Expect(k8sClient.Status().Update(ctx, cdp)).To(Succeed())
 		}
 

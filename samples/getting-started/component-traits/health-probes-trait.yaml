@@ -1,5 +1,5 @@
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: health-probes
@@ -11,7 +11,7 @@ spec:
         Handler:
           title: Handler
           description: "Select the type of probe to use and configure its parameters"
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:options:
               hideError: true
           oneOf:
@@ -79,7 +79,7 @@ spec:
                       description: "Command to run inside the container. A zero exit code means healthy."
                       items:
                         type: string
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - containerName
           - liveness
@@ -96,7 +96,7 @@ spec:
           default: {}
           title: Liveness probe
           description: "Restarts the container when it stops being healthy."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - enabled
               - handler
@@ -109,7 +109,7 @@ spec:
               type: boolean
               default: false
               title: Enabled
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:widget: checkbox
             handler:
               $ref: "#/$defs/Handler"
@@ -139,7 +139,7 @@ spec:
           default: {}
           title: Readiness probe
           description: "Removes the pod from service endpoints while it is not ready to receive traffic."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - enabled
               - handler
@@ -153,7 +153,7 @@ spec:
               type: boolean
               default: false
               title: Enabled
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:widget: checkbox
             handler:
               $ref: "#/$defs/Handler"
@@ -189,7 +189,7 @@ spec:
           default: {}
           title: Startup probe
           description: "Holds off the liveness and readiness probes until the container has finished starting."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - enabled
               - handler
@@ -202,7 +202,7 @@ spec:
               type: boolean
               default: false
               title: Enabled
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:widget: checkbox
             handler:
               $ref: "#/$defs/Handler"
@@ -236,7 +236,7 @@ spec:
           type: boolean
           default: true
           description: "Master switch for this environment. When disabled, none of the probes are configured here."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:widget: checkbox
 
   validations:

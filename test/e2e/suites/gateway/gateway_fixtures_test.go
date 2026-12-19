@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -12,12 +12,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
 	clusterDataPlane   = "e2e-shared"
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 
 	projectName = "default"
@@ -29,7 +29,7 @@ const (
 	testerLabel     = "app=gw-tester"
 	testerContainer = "tester"
 
-	gwDefaultNS    = "openchoreo-data-plane"
+	gwDefaultNS    = "openriti-data-plane"
 	gwInternalName = "gateway-internal"
 
 	// Staging environment gateway override.
@@ -66,7 +66,7 @@ func cpNamespaceYAML() string {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/control-plane": "true",
+				"openriti.dev/control-plane": "true",
 			},
 		},
 	}
@@ -74,57 +74,57 @@ func cpNamespaceYAML() string {
 }
 
 func platformResourcesYAML() string {
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "default",
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": "default"},
+			Labels:    map[string]string{"openriti.dev/name": "default"},
 		},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-				SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: envDev},
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{{
+				SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: envDev},
+				TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 					{Name: envStaging},
 				},
 			}},
 		},
 	}
 
-	envDevObj := &openchoreov1alpha1.Environment{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+	envDevObj := &openritiv1alpha1.Environment{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      envDev,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": envDev},
+			Labels:    map[string]string{"openriti.dev/name": envDev},
 		},
-		Spec: openchoreov1alpha1.EnvironmentSpec{
-			DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-				Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+		Spec: openritiv1alpha1.EnvironmentSpec{
+			DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+				Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 				Name: clusterDataPlane,
 			},
 		},
 	}
 
 	// Staging environment with gateway override pointing to gateway-internal.
-	envStgObj := &openchoreov1alpha1.Environment{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+	envStgObj := &openritiv1alpha1.Environment{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      envStaging,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": envStaging},
+			Labels:    map[string]string{"openriti.dev/name": envStaging},
 		},
-		Spec: openchoreov1alpha1.EnvironmentSpec{
-			DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-				Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+		Spec: openritiv1alpha1.EnvironmentSpec{
+			DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+				Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 				Name: clusterDataPlane,
 			},
-			Gateway: openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
+			Gateway: openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
 						Name:      gwInternalName,
 						Namespace: gwDefaultNS,
-						HTTP: &openchoreov1alpha1.GatewayListenerSpec{
+						HTTP: &openritiv1alpha1.GatewayListenerSpec{
 							Port: stagingGWPort,
 							Host: stagingGWHost,
 						},
@@ -134,16 +134,16 @@ func platformResourcesYAML() string {
 		},
 	}
 
-	proj := &openchoreov1alpha1.Project{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+	proj := &openritiv1alpha1.Project{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      projectName,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": projectName},
+			Labels:    map[string]string{"openriti.dev/name": projectName},
 		},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
 		},
 	}
 
@@ -151,18 +151,18 @@ func platformResourcesYAML() string {
 	// for each environment so the data-plane cell namespaces get created.
 	docs := []any{pipeline, envDevObj, envStgObj, proj}
 	for _, envName := range []string{envDev, envStaging} {
-		binding := &openchoreov1alpha1.ProjectReleaseBinding{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+		binding := &openritiv1alpha1.ProjectReleaseBinding{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      projectName + "-" + envName,
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/project":     projectName,
-					"openchoreo.dev/environment": envName,
+					"openriti.dev/project":     projectName,
+					"openriti.dev/environment": envName,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
 				Environment: envName,
 			},
 		}
@@ -172,18 +172,18 @@ func platformResourcesYAML() string {
 	return mustYAMLDocs(docs...)
 }
 
-func componentYAML(name, image string, args []string, endpoints map[string]endpointDef, traits []openchoreov1alpha1.ComponentTrait) string {
-	comp := &openchoreov1alpha1.Component{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+func componentYAML(name, image string, args []string, endpoints map[string]endpointDef, traits []openritiv1alpha1.ComponentTrait) string {
+	comp := &openritiv1alpha1.Component{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": name},
+			Labels:    map[string]string{"openriti.dev/name": name},
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: projectName},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: projectName},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: componentTypeService,
 			},
 			AutoDeploy: true,
@@ -191,20 +191,20 @@ func componentYAML(name, image string, args []string, endpoints map[string]endpo
 		},
 	}
 
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
+	workload := &openritiv1alpha1.Workload{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Workload"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": name},
+			Labels:    map[string]string{"openriti.dev/name": name},
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   projectName,
 				ComponentName: name,
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: image,
 					Args:  args,
 				},
@@ -216,18 +216,18 @@ func componentYAML(name, image string, args []string, endpoints map[string]endpo
 	return mustYAMLDocs(comp, workload)
 }
 
-func populateEndpoints(workload *openchoreov1alpha1.Workload, endpoints map[string]endpointDef) {
+func populateEndpoints(workload *openritiv1alpha1.Workload, endpoints map[string]endpointDef) {
 	if len(endpoints) == 0 {
 		return
 	}
-	workload.Spec.Endpoints = make(map[string]openchoreov1alpha1.WorkloadEndpoint, len(endpoints))
+	workload.Spec.Endpoints = make(map[string]openritiv1alpha1.WorkloadEndpoint, len(endpoints))
 	for epName, ep := range endpoints {
-		visibility := make([]openchoreov1alpha1.EndpointVisibility, 0, len(ep.visibility))
+		visibility := make([]openritiv1alpha1.EndpointVisibility, 0, len(ep.visibility))
 		for _, v := range ep.visibility {
-			visibility = append(visibility, openchoreov1alpha1.EndpointVisibility(v))
+			visibility = append(visibility, openritiv1alpha1.EndpointVisibility(v))
 		}
-		we := openchoreov1alpha1.WorkloadEndpoint{
-			Protocol:   openchoreov1alpha1.EndpointProtocol(ep.epType),
+		we := openritiv1alpha1.WorkloadEndpoint{
+			Protocol:   openritiv1alpha1.EndpointProtocol(ep.epType),
 			Port:       int32(ep.port),
 			Visibility: visibility,
 		}
@@ -240,7 +240,7 @@ func populateEndpoints(workload *openchoreov1alpha1.Workload, endpoints map[stri
 
 func releaseBindingYAML(component, releaseName, environment string) string {
 	rb := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "ReleaseBinding",
 		"metadata": map[string]any{
 			"name":      component + "-" + environment,
@@ -269,9 +269,9 @@ func testerPodYAML(dpNamespace string) string {
 			Name:      "gw-tester",
 			Namespace: dpNamespace,
 			Labels: map[string]string{
-				"app":                       "gw-tester",
-				"openchoreo.dev/project":    projectName,
-				"openchoreo.dev/managed-by": "e2e-gateway",
+				"app":                     "gw-tester",
+				"openriti.dev/project":    projectName,
+				"openriti.dev/managed-by": "e2e-gateway",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -9,19 +9,19 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 var _ = Describe("Status evaluation", func() {
-	withCondition := func(b *openchoreov1alpha1.EndpointReleaseBinding, ct controller.ConditionType,
+	withCondition := func(b *openritiv1alpha1.EndpointReleaseBinding, ct controller.ConditionType,
 		status metav1.ConditionStatus, reason string, generation int64) {
 		meta.SetStatusCondition(&b.Status.Conditions, metav1.Condition{
 			Type: string(ct), Status: status, Reason: reason, Message: reason, ObservedGeneration: generation,
 		})
 	}
-	ready := func(b *openchoreov1alpha1.EndpointReleaseBinding) *metav1.Condition {
+	ready := func(b *openritiv1alpha1.EndpointReleaseBinding) *metav1.Condition {
 		return meta.FindStatusCondition(b.Status.Conditions, string(ConditionReady))
 	}
 
@@ -68,15 +68,15 @@ var _ = Describe("Status evaluation", func() {
 	})
 
 	Describe("evaluateResourcesReady", func() {
-		renderedWith := func(generation int64, applied *metav1.Condition) *openchoreov1alpha1.RenderedRelease {
-			rr := &openchoreov1alpha1.RenderedRelease{
+		renderedWith := func(generation int64, applied *metav1.Condition) *openritiv1alpha1.RenderedRelease {
+			rr := &openritiv1alpha1.RenderedRelease{
 				ObjectMeta: metav1.ObjectMeta{Name: "rr", Generation: generation},
-				Spec: openchoreov1alpha1.RenderedReleaseSpec{
-					Resources: []openchoreov1alpha1.RenderedManifest{{ID: "route"}},
+				Spec: openritiv1alpha1.RenderedReleaseSpec{
+					Resources: []openritiv1alpha1.RenderedManifest{{ID: "route"}},
 				},
-				Status: openchoreov1alpha1.RenderedReleaseStatus{
-					Resources: []openchoreov1alpha1.RenderedManifestStatus{{
-						ID: "route", Kind: "HTTPRoute", HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				Status: openritiv1alpha1.RenderedReleaseStatus{
+					Resources: []openritiv1alpha1.RenderedManifestStatus{{
+						ID: "route", Kind: "HTTPRoute", HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 					}},
 				},
 			}
@@ -91,7 +91,7 @@ var _ = Describe("Status evaluation", func() {
 				Reason: "r", Message: "apply failed", ObservedGeneration: generation,
 			}
 		}
-		resourcesReady := func(rr *openchoreov1alpha1.RenderedRelease) *metav1.Condition {
+		resourcesReady := func(rr *openritiv1alpha1.RenderedRelease) *metav1.Condition {
 			b := newBinding("b", testRelease)
 			evaluateResourcesReady(b, rr)
 			return meta.FindStatusCondition(b.Status.Conditions, string(ConditionResourcesReady))

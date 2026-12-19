@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/output"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 // addComponent adds a Component resource entry to the index.
@@ -21,7 +21,7 @@ func addComponent(t *testing.T, idx *index.Index, name, project, componentTypeNa
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -49,7 +49,7 @@ func addComponentType(t *testing.T, idx *index.Index, name, workloadType string,
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentType",
 				"metadata": map[string]any{
 					"name":      name,
@@ -82,7 +82,7 @@ func addWorkload(t *testing.T, idx *index.Index, namespace, name, project, compo
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Workload",
 				"metadata": map[string]any{
 					"name":      name,
@@ -102,7 +102,7 @@ func addTrait(t *testing.T, idx *index.Index, name string, spec map[string]any, 
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Trait",
 				"metadata": map[string]any{
 					"name":      name,
@@ -137,7 +137,7 @@ func addComponentWithTraits(t *testing.T, idx *index.Index, namespace string, tr
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -195,8 +195,8 @@ func TestGenerateRelease_ManifestShape(t *testing.T) {
 		map[string]any{"creates": []any{map[string]any{"template": map[string]any{"apiVersion": "v1", "kind": "ConfigMap"}}}},
 		"/repo/platform/traits/logging.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -530,7 +530,7 @@ func addClusterComponentType(t *testing.T, idx *index.Index, name, workloadType 
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterComponentType",
 				"metadata": map[string]any{
 					"name": name,
@@ -553,7 +553,7 @@ func addClusterTrait(t *testing.T, idx *index.Index, name string, spec map[strin
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterTrait",
 				"metadata": map[string]any{
 					"name": name,
@@ -581,7 +581,7 @@ func addComponentWithKind(t *testing.T, idx *index.Index, namespace, name, proje
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -601,7 +601,7 @@ func addClusterComponentTypeWithSpec(t *testing.T, idx *index.Index, name string
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterComponentType",
 				"metadata":   map[string]any{"name": name},
 				"spec":       spec,
@@ -652,8 +652,8 @@ func TestGenerateRelease_ClusterComponentTypeValidationsPreserved(t *testing.T) 
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -695,8 +695,8 @@ func TestGenerateRelease_ClusterComponentType(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -752,8 +752,8 @@ func TestGenerateRelease_ClusterTrait(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -820,8 +820,8 @@ func TestGenerateRelease_MissingClusterTraitErrors(t *testing.T) {
 
 	// Note: ClusterTrait "global-ingress" is NOT added to the index
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -854,8 +854,8 @@ func TestGenerateRelease_MissingClusterComponentTypeErrors(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -887,8 +887,8 @@ func TestGenerateRelease_UnsupportedComponentTypeKindErrors(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -934,8 +934,8 @@ func TestGenerateRelease_WorkloadEndpointsIncluded(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/document-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1018,8 +1018,8 @@ func TestGenerateRelease_WorkloadConnectionsIncluded(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/document-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1062,8 +1062,8 @@ func TestGenerateRelease_ProjectNameMismatch(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/projects/actual-project/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1100,8 +1100,8 @@ func TestGenerateRelease_UnsupportedTraitKindErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1120,7 +1120,7 @@ func TestGenerateRelease_WithComponentParameters(t *testing.T) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata":   map[string]any{"name": "my-svc", "namespace": "default"},
 				"spec": map[string]any{
@@ -1140,8 +1140,8 @@ func TestGenerateRelease_WithComponentParameters(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/wl.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1185,8 +1185,8 @@ func TestGenerateRelease_DuplicateTraitsDeduped(t *testing.T) {
 	addWorkload(t, idx, "default", "my-svc-workload", "myproj", "my-svc",
 		map[string]any{"container": map[string]any{"image": "img:v1"}}, "/repo/wl.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: "my-svc",
@@ -1231,8 +1231,8 @@ func TestGenerateRelease_WorkloadWithoutEndpoints(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/worker-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1257,7 +1257,7 @@ func addComponentTypeWithSpec(t *testing.T, idx *index.Index, spec map[string]an
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentType",
 				"metadata":   map[string]any{"name": "service", "namespace": "default"},
 				"spec":       spec,
@@ -1316,8 +1316,8 @@ func TestGenerateRelease_FullComponentTypeSpecPreserved(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1389,8 +1389,8 @@ func TestGenerateRelease_TraitNotInAllowedTraitsErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1442,8 +1442,8 @@ func TestGenerateRelease_DuplicateTraitInstanceNameErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1488,8 +1488,8 @@ func TestGenerateRelease_MissingEmbeddedTraitErrors(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "reg/my-svc:v1"}},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	_, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1533,8 +1533,8 @@ func TestGenerateRelease_WorkloadDependencyResourcesPreserved(t *testing.T) {
 		},
 		"/repo/projects/doclet/components/document-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1576,7 +1576,7 @@ func TestGenerateRelease_ByteCompatCommonCase(t *testing.T) {
 	compEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata":   map[string]any{"name": componentName, "namespace": namespace},
 				"spec": map[string]any{
@@ -1621,8 +1621,8 @@ func TestGenerateRelease_ByteCompatCommonCase(t *testing.T) {
 		},
 		"/repo/projects/myproj/components/my-svc/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	release, err := gen.GenerateRelease(ReleaseOptions{
 		ComponentName: componentName,
@@ -1635,7 +1635,7 @@ func TestGenerateRelease_ByteCompatCommonCase(t *testing.T) {
 	// Hand-authored release in the shape the old generator emitted for this fixture.
 	oldFormat := &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "ComponentRelease",
 			"metadata":   map[string]any{"name": releaseName, "namespace": namespace},
 			"spec": map[string]any{

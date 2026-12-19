@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // These tests use Ginkgo (BDD-style Go testing framework). Refer to
@@ -71,7 +71,7 @@ var _ = BeforeSuite(func() {
 		// Note that you must have the required binaries setup under the bin directory to perform
 		// the tests directly. When we run make test it will be setup and used automatically.
 		BinaryAssetsDirectory: filepath.Join("..", "..", "..", "bin", "tools", "k8s",
-			fmt.Sprintf("1.36.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
+			fmt.Sprintf("1.37.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
 	}
 
 	var err error
@@ -80,7 +80,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreodevv1alpha1.AddToScheme(scheme.Scheme)
+	err = openritidevv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -100,12 +100,12 @@ var _ = BeforeSuite(func() {
 		},
 		Cache: cache.Options{
 			ByObject: map[client.Object]cache.ByObject{
-				&openchoreodevv1alpha1.ReleaseBinding{}:         {},
-				&openchoreodevv1alpha1.Component{}:              {},
-				&openchoreodevv1alpha1.Project{}:                {},
-				&openchoreodevv1alpha1.DeploymentPipeline{}:     {},
-				&openchoreodevv1alpha1.ResourceRelease{}:        {},
-				&openchoreodevv1alpha1.ResourceReleaseBinding{}: {},
+				&openritidevv1alpha1.ReleaseBinding{}:         {},
+				&openritidevv1alpha1.Component{}:              {},
+				&openritidevv1alpha1.Project{}:                {},
+				&openritidevv1alpha1.DeploymentPipeline{}:     {},
+				&openritidevv1alpha1.ResourceRelease{}:        {},
+				&openritidevv1alpha1.ResourceReleaseBinding{}: {},
 			},
 		},
 	})
@@ -129,7 +129,7 @@ var _ = BeforeSuite(func() {
 // holds the next binding's revision name -- which the controller rightly
 // refuses to adopt. Delete them after every spec, as GC would on a cluster.
 var _ = AfterEach(func() {
-	Expect(k8sClient.DeleteAllOf(ctx, &openchoreodevv1alpha1.ReleaseBindingRevision{},
+	Expect(k8sClient.DeleteAllOf(ctx, &openritidevv1alpha1.ReleaseBindingRevision{},
 		client.InNamespace("default"))).To(Succeed())
 })
 

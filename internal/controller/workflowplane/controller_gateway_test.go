@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowplane
@@ -13,10 +13,10 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 func reconcilerWithGateway(gwClient *gw.Client) *Reconciler {
@@ -54,7 +54,7 @@ var _ = Describe("WorkflowPlane Controller — gateway paths", func() {
 			// After gateway notification, status poll is intentionally skipped to avoid
 			// catching agents mid-reconnect (HA flapping). AgentConnection will be
 			// populated on the next periodic requeue.
-			fresh := &openchoreov1alpha1.WorkflowPlane{}
+			fresh := &openritiv1alpha1.WorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection).To(BeNil())
 		})
@@ -93,7 +93,7 @@ var _ = Describe("WorkflowPlane Controller — gateway paths", func() {
 		AfterEach(func() { forceDeleteWP(ctx, nn) })
 
 		It("re-notifies gateway when generation has advanced beyond ObservedGeneration", func() {
-			wp := &openchoreov1alpha1.WorkflowPlane{}
+			wp := &openritiv1alpha1.WorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, wp)).To(Succeed())
 			wp.Spec.ClusterAgent.ClientCA.Value = "updated-ca-cert"
 			Expect(k8sClient.Update(ctx, wp)).To(Succeed())
@@ -119,7 +119,7 @@ var _ = Describe("WorkflowPlane Controller — gateway paths", func() {
 		AfterEach(func() { forceDeleteWP(ctx, nn) })
 
 		It("notifies gateway on deletion", func() {
-			wp := &openchoreov1alpha1.WorkflowPlane{}
+			wp := &openritiv1alpha1.WorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, wp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, wp)).To(Succeed())
 

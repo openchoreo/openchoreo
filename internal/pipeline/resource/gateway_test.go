@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcepipeline
@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // gatewayWithHost is a small fixture builder: builds a v1alpha1.GatewaySpec
@@ -19,7 +19,7 @@ func gatewayWithHost(name, host string) v1alpha1.GatewaySpec {
 		Ingress: &v1alpha1.GatewayNetworkSpec{
 			External: &v1alpha1.GatewayEndpointSpec{
 				Name:      name,
-				Namespace: "openchoreo-system",
+				Namespace: "openriti-system",
 				HTTPS: &v1alpha1.GatewayListenerSpec{
 					ListenerName: "https",
 					Port:         443,

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remoteagent
@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 // handleStream services one multiplexed stream: read StreamOpen, ask the control

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package extractor
@@ -733,7 +733,7 @@ field: 'string | unknownMarker=foo'
 
 	fields := parseYAMLMap(t, schemaYAML)
 
-	// Unknown markers (without oc: prefix) should error
+	// Unknown markers (without riti: prefix) should error
 	_, err := ExtractSchema(fields, nil, Options{})
 	if err == nil {
 		t.Fatal("expected error with unknown marker")
@@ -744,16 +744,16 @@ field: 'string | unknownMarker=foo'
 }
 
 func TestConverter_OcPrefixMarkersIgnored(t *testing.T) {
-	// Markers with oc: prefix should be silently ignored
+	// Markers with riti: prefix should be silently ignored
 	const schemaYAML = `
-field: 'string | oc:custom=foo oc:annotation=bar'
+field: 'string | riti:custom=foo riti:annotation=bar'
 `
 
 	fields := parseYAMLMap(t, schemaYAML)
 
 	schema, err := ExtractSchema(fields, nil, Options{})
 	if err != nil {
-		t.Fatalf("ExtractSchema with oc: prefixed markers should not error, got: %v", err)
+		t.Fatalf("ExtractSchema with riti: prefixed markers should not error, got: %v", err)
 	}
 	if schema == nil {
 		t.Fatal("expected valid schema")
@@ -1459,16 +1459,16 @@ name: 'string | enum=a,b,c | default=a'
 			expectError: "", // Should succeed - pipes are valid separators
 		},
 		{
-			name: "oc: prefix markers without values should be allowed",
+			name: "riti: prefix markers without values should be allowed",
 			schemaYAML: `
-apiKey: 'string | oc:sensitive | default=secret'
+apiKey: 'string | riti:sensitive | default=secret'
 `,
-			expectError: "", // Should succeed - oc: prefixed markers are allowed
+			expectError: "", // Should succeed - riti: prefixed markers are allowed
 		},
 		{
-			name: "oc: prefix markers with values should be allowed",
+			name: "riti: prefix markers with values should be allowed",
 			schemaYAML: `
-userId: 'string | oc:indexed=true | default=user123'
+userId: 'string | riti:indexed=true | default=user123'
 `,
 			expectError: "", // Should succeed
 		},

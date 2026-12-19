@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -8,11 +8,11 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // QueryAlerts handles POST /api/v1alpha1/alerts/query

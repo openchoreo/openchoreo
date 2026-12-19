@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertrule
@@ -21,35 +21,35 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
 
-func newAlertRule(name string, labels map[string]string) *openchoreov1alpha1.ObservabilityAlertRule {
-	return &openchoreov1alpha1.ObservabilityAlertRule{
+func newAlertRule(name string, labels map[string]string) *openritiv1alpha1.ObservabilityAlertRule {
+	return &openritiv1alpha1.ObservabilityAlertRule{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "default",
 			Labels:    labels,
 		},
-		Spec: openchoreov1alpha1.ObservabilityAlertRuleSpec{
+		Spec: openritiv1alpha1.ObservabilityAlertRuleSpec{
 			Name: name,
-			Source: openchoreov1alpha1.ObservabilityAlertSource{
-				Type:  openchoreov1alpha1.ObservabilityAlertSourceTypeLog,
+			Source: openritiv1alpha1.ObservabilityAlertSource{
+				Type:  openritiv1alpha1.ObservabilityAlertSourceTypeLog,
 				Query: "error",
 			},
-			Condition: openchoreov1alpha1.ObservabilityAlertCondition{
+			Condition: openritiv1alpha1.ObservabilityAlertCondition{
 				Window:    metav1.Duration{Duration: 5 * time.Minute},
 				Interval:  metav1.Duration{Duration: 1 * time.Minute},
-				Operator:  openchoreov1alpha1.ObservabilityAlertConditionOperatorGt,
+				Operator:  openritiv1alpha1.ObservabilityAlertConditionOperatorGt,
 				Threshold: 10,
 			},
-			Actions: openchoreov1alpha1.ObservabilityAlertActions{
-				Notifications: openchoreov1alpha1.ObservabilityAlertNotifications{
-					Channels: []openchoreov1alpha1.NotificationChannelName{"test-channel"},
+			Actions: openritiv1alpha1.ObservabilityAlertActions{
+				Notifications: openritiv1alpha1.ObservabilityAlertNotifications{
+					Channels: []openritiv1alpha1.NotificationChannelName{"test-channel"},
 				},
 			},
 		},
@@ -58,14 +58,14 @@ func newAlertRule(name string, labels map[string]string) *openchoreov1alpha1.Obs
 
 func defaultLabels() map[string]string {
 	return map[string]string{
-		"openchoreo.dev/component-uid":   "62b88e15-efc4-46da-86e3-cf19c6253118",
-		"openchoreo.dev/project-uid":     "ba3de13e-ca40-44c6-9a30-02fc3db7c5a2",
-		"openchoreo.dev/environment-uid": "b39a6cad-1b25-495a-a249-60d87275b60f",
+		"openriti.dev/component-uid":   "62b88e15-efc4-46da-86e3-cf19c6253118",
+		"openriti.dev/project-uid":     "ba3de13e-ca40-44c6-9a30-02fc3db7c5a2",
+		"openriti.dev/environment-uid": "b39a6cad-1b25-495a-a249-60d87275b60f",
 	}
 }
 
 func forceDeleteAlertRule(nn types.NamespacedName) {
-	rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+	rule := &openritiv1alpha1.ObservabilityAlertRule{}
 	if err := k8sClient.Get(ctx, nn, rule); err != nil {
 		return
 	}
@@ -132,7 +132,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeTrue())
 
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(rule, AlertRuleCleanupFinalizer)).To(BeTrue())
 		})
@@ -150,7 +150,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should set Error status when component-uid label is missing", func() {
 			labels := defaultLabels()
-			delete(labels, "openchoreo.dev/component-uid")
+			delete(labels, "openriti.dev/component-uid")
 			rule := newAlertRule("test-missing-comp", labels)
 			controllerutil.AddFinalizer(rule, AlertRuleCleanupFinalizer)
 			Expect(k8sClient.Create(ctx, rule)).To(Succeed())
@@ -160,9 +160,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("component UID is required"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "test-missing-comp", Namespace: "default"}, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
 			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
@@ -171,7 +171,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should set Error status when project-uid label is missing", func() {
 			labels := defaultLabels()
-			delete(labels, "openchoreo.dev/project-uid")
+			delete(labels, "openriti.dev/project-uid")
 			rule := newAlertRule("test-missing-proj", labels)
 			controllerutil.AddFinalizer(rule, AlertRuleCleanupFinalizer)
 			Expect(k8sClient.Create(ctx, rule)).To(Succeed())
@@ -181,14 +181,14 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("project UID is required"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "test-missing-proj", Namespace: "default"}, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 		})
 
 		It("should set Error status when environment-uid label is missing", func() {
 			labels := defaultLabels()
-			delete(labels, "openchoreo.dev/environment-uid")
+			delete(labels, "openriti.dev/environment-uid")
 			rule := newAlertRule("test-missing-env", labels)
 			controllerutil.AddFinalizer(rule, AlertRuleCleanupFinalizer)
 			Expect(k8sClient.Create(ctx, rule)).To(Succeed())
@@ -198,9 +198,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("environment UID is required"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "test-missing-env", Namespace: "default"}, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 		})
 	})
 
@@ -284,9 +284,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseReady))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseReady))
 			Expect(fetched.Status.BackendMonitorID).To(Equal("backend-id-001"))
 			Expect(fetched.Status.LastReconcileTime).NotTo(BeNil())
 			Expect(fetched.Status.LastSyncTime).NotTo(BeNil())
@@ -365,9 +365,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseReady))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseReady))
 			Expect(fetched.Status.BackendMonitorID).To(Equal("backend-id-existing"))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
@@ -416,9 +416,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			_, err := r.Reconcile(ctx, reconcileRequest(name))
 			Expect(err).To(HaveOccurred())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -483,9 +483,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -552,9 +552,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			_, err := r.Reconcile(ctx, reconcileRequest(name))
 			Expect(err).NotTo(HaveOccurred())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -611,9 +611,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err.Error()).To(ContainSubstring("failed to GET alert rule"))
 			Expect(err.Error()).To(ContainSubstring("failed to decode GET response"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -672,9 +672,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("409"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -732,9 +732,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("500"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -796,9 +796,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("409"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -859,9 +859,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("500"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
@@ -907,7 +907,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			}
 			testServer.Close()
 			// Best-effort cleanup: clear all finalizers (including the sentinel) before deleting.
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			if err := k8sClient.Get(ctx, nn, rule); err == nil {
 				rule.Finalizers = nil
 				_ = k8sClient.Update(ctx, rule)
@@ -917,12 +917,12 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should return immediately without making any HTTP calls to the observer", func() {
 			By("Deleting the resource — sentinel finalizer keeps it alive with a DeletionTimestamp")
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
 			By("Verifying DeletionTimestamp is set")
-			updated := &openchoreov1alpha1.ObservabilityAlertRule{}
+			updated := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, updated)).To(Succeed())
 			Expect(updated.DeletionTimestamp).NotTo(BeNil())
 
@@ -982,7 +982,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should remove finalizer and allow resource deletion", func() {
 			By("Deleting the resource to trigger finalization")
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -994,7 +994,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 			By("Verifying the resource is eventually gone")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.ObservabilityAlertRule{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.ObservabilityAlertRule{})
 				return err != nil
 			}, "5s", "250ms").Should(BeTrue())
 		})
@@ -1046,7 +1046,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should treat 200 as success, remove finalizer, and allow resource deletion", func() {
 			By("Deleting the resource to trigger finalization")
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -1058,7 +1058,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 			By("Verifying the resource is eventually gone")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.ObservabilityAlertRule{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.ObservabilityAlertRule{})
 				return err != nil
 			}, "5s", "250ms").Should(BeTrue())
 		})
@@ -1105,7 +1105,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should succeed and remove finalizer when backend already deleted rule", func() {
 			By("Deleting the resource")
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -1117,7 +1117,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 			By("Resource should be gone")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.ObservabilityAlertRule{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.ObservabilityAlertRule{})
 				return err != nil
 			}, "5s", "250ms").Should(BeTrue())
 		})
@@ -1166,7 +1166,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should return an error and keep the finalizer", func() {
 			By("Deleting the resource")
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -1176,7 +1176,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 
 			By("Verifying the finalizer is still present")
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fetched, AlertRuleCleanupFinalizer)).To(BeTrue())
 		})
@@ -1218,9 +1218,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("GET request failed"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
 			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
@@ -1280,9 +1280,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("POST request failed"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
 			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
@@ -1348,9 +1348,9 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("PUT request failed"))
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseError))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseError))
 			cond := apimeta.FindStatusCondition(fetched.Status.Conditions, conditionTypeSynced)
 			Expect(cond).NotTo(BeNil())
 			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
@@ -1391,7 +1391,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 
 		It("should return an error and keep the finalizer when the DELETE call fails", func() {
 			By("Triggering deletion")
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, rule)).To(Succeed())
 
@@ -1401,7 +1401,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			Expect(err).To(HaveOccurred())
 
 			By("Verifying the finalizer is still present")
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fetched, AlertRuleCleanupFinalizer)).To(BeTrue())
 		})
@@ -1424,19 +1424,19 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 		})
 
 		It("should persist status updates via the status subresource", func() {
-			rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, rule)).To(Succeed())
 
 			now := metav1.NewTime(time.Now())
-			rule.Status.Phase = openchoreov1alpha1.ObservabilityAlertRulePhaseReady
+			rule.Status.Phase = openritiv1alpha1.ObservabilityAlertRulePhaseReady
 			rule.Status.BackendMonitorID = "persisted-backend-id"
 			rule.Status.LastReconcileTime = &now
 			setStatusCondition(rule, metav1.ConditionTrue, "SyncSucceeded", "test persistence")
 			Expect(k8sClient.Status().Update(ctx, rule)).To(Succeed())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-			Expect(fetched.Status.Phase).To(Equal(openchoreov1alpha1.ObservabilityAlertRulePhaseReady))
+			Expect(fetched.Status.Phase).To(Equal(openritiv1alpha1.ObservabilityAlertRulePhaseReady))
 			Expect(fetched.Status.BackendMonitorID).To(Equal("persisted-backend-id"))
 			Expect(fetched.Status.LastReconcileTime).NotTo(BeNil())
 
@@ -1503,7 +1503,7 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			r := newReconciler()
 			Expect(r.Reconcile(ctx, reconcileRequest(name))).Error().NotTo(HaveOccurred())
 
-			fetched := &openchoreov1alpha1.ObservabilityAlertRule{}
+			fetched := &openritiv1alpha1.ObservabilityAlertRule{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(fetched.Status.ObservedGeneration).To(Equal(fetched.Generation))
 		})
@@ -1523,8 +1523,8 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			enabled := true
 			triggerCostAnalysis := true
 			rule := newAlertRule("test-cel-cost-analysis-non-budget", defaultLabels())
-			rule.Spec.Source.Type = openchoreov1alpha1.ObservabilityAlertSourceTypeLog
-			rule.Spec.Actions.Incident = &openchoreov1alpha1.ObservabilityAlertIncident{
+			rule.Spec.Source.Type = openritiv1alpha1.ObservabilityAlertSourceTypeLog
+			rule.Spec.Actions.Incident = &openritiv1alpha1.ObservabilityAlertIncident{
 				Enabled:               &enabled,
 				TriggerAiCostAnalysis: &triggerCostAnalysis,
 			}
@@ -1538,8 +1538,8 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			disabled := false
 			triggerCostAnalysis := true
 			rule := newAlertRule("test-cel-cost-analysis-incident-disabled", defaultLabels())
-			rule.Spec.Source.Type = openchoreov1alpha1.ObservabilityAlertSourceTypeBudget
-			rule.Spec.Actions.Incident = &openchoreov1alpha1.ObservabilityAlertIncident{
+			rule.Spec.Source.Type = openritiv1alpha1.ObservabilityAlertSourceTypeBudget
+			rule.Spec.Actions.Incident = &openritiv1alpha1.ObservabilityAlertIncident{
 				Enabled:               &disabled,
 				TriggerAiCostAnalysis: &triggerCostAnalysis,
 			}
@@ -1553,8 +1553,8 @@ var _ = Describe("ObservabilityAlertRule Controller", func() {
 			enabled := true
 			triggerCostAnalysis := true
 			rule := newAlertRule("test-cel-cost-analysis-valid", defaultLabels())
-			rule.Spec.Source.Type = openchoreov1alpha1.ObservabilityAlertSourceTypeBudget
-			rule.Spec.Actions.Incident = &openchoreov1alpha1.ObservabilityAlertIncident{
+			rule.Spec.Source.Type = openritiv1alpha1.ObservabilityAlertSourceTypeBudget
+			rule.Spec.Actions.Incident = &openritiv1alpha1.ObservabilityAlertIncident{
 				Enabled:               &enabled,
 				TriggerAiCostAnalysis: &triggerCostAnalysis,
 			}

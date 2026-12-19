@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componenttype
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ComponentType Controller", func() {
@@ -29,17 +29,17 @@ var _ = Describe("ComponentType Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Creating the ComponentType resource")
-			ct := &openchoreov1alpha1.ComponentType{}
+			ct := &openritiv1alpha1.ComponentType{}
 			err := k8sClient.Get(ctx, ctNamespacedName, ct)
 			if err != nil && errors.IsNotFound(err) {
-				ct = &openchoreov1alpha1.ComponentType{
+				ct = &openritiv1alpha1.ComponentType{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      ctName,
 						Namespace: ctNamespace,
 					},
-					Spec: openchoreov1alpha1.ComponentTypeSpec{
+					Spec: openritiv1alpha1.ComponentTypeSpec{
 						WorkloadType: "deployment",
-						Resources: []openchoreov1alpha1.ResourceTemplate{
+						Resources: []openritiv1alpha1.ResourceTemplate{
 							{
 								ID: "deployment",
 								Template: &runtime.RawExtension{

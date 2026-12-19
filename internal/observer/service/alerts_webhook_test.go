@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -21,24 +21,24 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	choreoapis "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/store/alertentry"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/store/alertentry"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
 )
 
 const testCRNamespace = "obs-plane"
 
 // testAlertRule returns a minimal ObservabilityAlertRule CR for webhook tests.
-func testAlertRule(crName string, incidentEnabled, triggerRCA bool) *choreoapis.ObservabilityAlertRule {
+func testAlertRule(crName string, incidentEnabled, triggerRCA bool) *openritiv1alpha1.ObservabilityAlertRule {
 	return testAlertRuleWithCostAnalysis(crName, incidentEnabled, triggerRCA, false)
 }
 
 // testAlertRuleWithCostAnalysis returns an ObservabilityAlertRule CR with optional cost analysis flag.
-func testAlertRuleWithCostAnalysis(crName string, incidentEnabled, triggerRCA, triggerCostAnalysis bool) *choreoapis.ObservabilityAlertRule {
-	return &choreoapis.ObservabilityAlertRule{
+func testAlertRuleWithCostAnalysis(crName string, incidentEnabled, triggerRCA, triggerCostAnalysis bool) *openritiv1alpha1.ObservabilityAlertRule {
+	return &openritiv1alpha1.ObservabilityAlertRule{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      crName,
 			Namespace: testCRNamespace,
@@ -52,25 +52,25 @@ func testAlertRuleWithCostAnalysis(crName string, incidentEnabled, triggerRCA, t
 				labels.LabelKeyEnvironmentName: "prod",
 			},
 		},
-		Spec: choreoapis.ObservabilityAlertRuleSpec{
+		Spec: openritiv1alpha1.ObservabilityAlertRuleSpec{
 			Name:        "High Error Rate",
 			Description: "Error rate exceeded threshold",
-			Severity:    choreoapis.ObservabilityAlertSeverityCritical,
-			Source: choreoapis.ObservabilityAlertSource{
-				Type:  choreoapis.ObservabilityAlertSourceTypeLog,
+			Severity:    openritiv1alpha1.ObservabilityAlertSeverityCritical,
+			Source: openritiv1alpha1.ObservabilityAlertSource{
+				Type:  openritiv1alpha1.ObservabilityAlertSourceTypeLog,
 				Query: "level=error",
 			},
-			Condition: choreoapis.ObservabilityAlertCondition{
+			Condition: openritiv1alpha1.ObservabilityAlertCondition{
 				Window:    metav1.Duration{Duration: 5 * time.Minute},
 				Interval:  metav1.Duration{Duration: 1 * time.Minute},
-				Operator:  choreoapis.ObservabilityAlertConditionOperatorGt,
+				Operator:  openritiv1alpha1.ObservabilityAlertConditionOperatorGt,
 				Threshold: 5,
 			},
-			Actions: choreoapis.ObservabilityAlertActions{
-				Notifications: choreoapis.ObservabilityAlertNotifications{
-					Channels: []choreoapis.NotificationChannelName{"slack-main"},
+			Actions: openritiv1alpha1.ObservabilityAlertActions{
+				Notifications: openritiv1alpha1.ObservabilityAlertNotifications{
+					Channels: []openritiv1alpha1.NotificationChannelName{"slack-main"},
 				},
-				Incident: &choreoapis.ObservabilityAlertIncident{
+				Incident: &openritiv1alpha1.ObservabilityAlertIncident{
 					Enabled:               &incidentEnabled,
 					TriggerAiRca:          &triggerRCA,
 					TriggerAiCostAnalysis: &triggerCostAnalysis,
@@ -83,7 +83,7 @@ func testAlertRuleWithCostAnalysis(crName string, incidentEnabled, triggerRCA, t
 func testScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	require.NoError(t, choreoapis.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	return scheme
 }
 
@@ -97,11 +97,11 @@ type webhookTestFixture struct {
 	finOpsServer    *httptest.Server
 }
 
-func newWebhookTestFixture(t *testing.T, suppressionWindow time.Duration, alertRule *choreoapis.ObservabilityAlertRule, aiRCAEnabled bool) *webhookTestFixture {
+func newWebhookTestFixture(t *testing.T, suppressionWindow time.Duration, alertRule *openritiv1alpha1.ObservabilityAlertRule, aiRCAEnabled bool) *webhookTestFixture {
 	return newWebhookTestFixtureWithFinOps(t, suppressionWindow, alertRule, aiRCAEnabled, false)
 }
 
-func newWebhookTestFixtureWithFinOps(t *testing.T, suppressionWindow time.Duration, alertRule *choreoapis.ObservabilityAlertRule, aiRCAEnabled, finOpsEnabled bool) *webhookTestFixture {
+func newWebhookTestFixtureWithFinOps(t *testing.T, suppressionWindow time.Duration, alertRule *openritiv1alpha1.ObservabilityAlertRule, aiRCAEnabled, finOpsEnabled bool) *webhookTestFixture {
 	t.Helper()
 
 	alertDSN := fmt.Sprintf("file:%s_alerts?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "-"))

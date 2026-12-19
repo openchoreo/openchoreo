@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -33,8 +33,8 @@ func testerPodYAML(dpNamespace string) string {
 			Name:      "msd-tester",
 			Namespace: dpNamespace,
 			Labels: map[string]string{
-				"app":                       "msd-tester",
-				"openchoreo.dev/managed-by": "e2e-microservicesdemo",
+				"app":                     "msd-tester",
+				"openriti.dev/managed-by": "e2e-microservicesdemo",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{

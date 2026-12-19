@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package notifications
@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
+	"github.com/openriti-platform/openriti/internal/observer/notifications/destination"
 )
 
 func TestMain(m *testing.M) {

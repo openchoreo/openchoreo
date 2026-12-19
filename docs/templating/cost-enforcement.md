@@ -55,7 +55,7 @@ own terms, the operator sees that error, and the breach surfaces on the next eva
 ## Custom-function cost accounting
 
 cel-go charges an unknown overload roughly O(1). The `oc_*` functions
-(`oc_hash`, `oc_generate_name`, `oc_dns_label`, `oc_generate_name_limit`, `oc_merge`) walk tenant data, so an
+(`riti_hash`, `riti_generate_name`, `riti_dns_label`, `riti_generate_name_limit`, `riti_merge`) walk tenant data, so an
 `interpreter.ActualCostEstimator` charges them by bytes walked, feeding the same tracker as
 the limit and the budget.
 
@@ -159,5 +159,5 @@ escape hatch for a legitimate template, not a tuning knob.
 - Admission does not gate cost: a hostile ComponentType is accepted and fails at render
   time. The runtime guards are the only defence.
 - The authorization CEL runtime (`internal/authz`) is not covered by these guards.
-- Whole-collection identifier references (`${parameters.foo}`, `oc_merge` arguments) charge
+- Whole-collection identifier references (`${parameters.foo}`, `riti_merge` arguments) charge
   roughly constant regardless of the collection's size.

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -14,7 +14,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // streamSession tracks a bidirectional streaming exec session through the agent tunnel.

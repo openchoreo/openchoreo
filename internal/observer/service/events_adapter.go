@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -13,8 +13,8 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/logsadapterclientgen"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/observer/api/logsadapterclientgen"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 // GetComponentEvents implements observability.EventsAdapter.
@@ -69,6 +69,54 @@ func (p *LogsAdapter) GetWorkflowEvents(
 	}
 
 	return &observability.WorkflowEventsResult{
+		Events:     toObservabilityEvents(adapterResp.Events),
+		TotalCount: adapterResp.Total,
+		Took:       intPtrVal(adapterResp.TookMs),
+	}, nil
+}
+
+var _ observability.ResourceEventsAdapter = (*LogsAdapter)(nil)
+
+// GetResourceEvents implements observability.ResourceEventsAdapter by calling the adapter's
+// resource events endpoint.
+func (p *LogsAdapter) GetResourceEvents(
+	ctx context.Context,
+	params observability.ResourceEventsParams,
+) (*observability.ResourceEventsResult, error) {
+	adapterReq := logsadapterclientgen.ResourceEventsQueryRequest{
+		StartTime: params.StartTime,
+		EndTime:   params.EndTime,
+		SearchScope: logsadapterclientgen.ResourceSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			ResourceUid:    params.ResourceID,
+			EnvironmentUid: params.EnvironmentID,
+		},
+	}
+	if params.Limit > 0 {
+		adapterReq.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := logsadapterclientgen.ResourceEventsQueryRequestSortOrder(params.SortOrder)
+		adapterReq.SortOrder = &sortOrder
+	}
+
+	resp, err := p.adapterClient.QueryResourceEvents(ctx, adapterReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call logs adapter query resource events: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := resourceScopeHTTPError(resp, "logs adapter"); err != nil {
+		return nil, err
+	}
+
+	adapterResp, err := decodeEventsResponse(resp)
+	if err != nil {
+		return nil, err
+	}
+
+	return &observability.ResourceEventsResult{
 		Events:     toObservabilityEvents(adapterResp.Events),
 		TotalCount: adapterResp.Total,
 		Took:       intPtrVal(adapterResp.TookMs),
@@ -148,6 +196,8 @@ func toObservabilityEvents(entries *[]logsadapterclientgen.EventEntry) []observa
 			entry.ComponentID = uuidPtrVal(m.ComponentUid)
 			entry.ProjectID = uuidPtrVal(m.ProjectUid)
 			entry.EnvironmentID = uuidPtrVal(m.EnvironmentUid)
+			entry.ResourceName = stringPtrVal(m.ResourceName)
+			entry.ResourceID = stringPtrVal(m.ResourceUid)
 			entry.ObjectKind = stringPtrVal(m.ObjectKind)
 			entry.ObjectName = stringPtrVal(m.ObjectName)
 			entry.ObjectNamespace = stringPtrVal(m.ObjectNamespace)

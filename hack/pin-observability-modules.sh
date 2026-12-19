@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Pins the community-module chart versions used by the install scripts, e2e
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODULES_REPO="${MODULES_REPO:-oci://ghcr.io/openchoreo/helm-charts}"
+MODULES_REPO="${MODULES_REPO:-oci://ghcr.io/openriti-platform/helm-charts}"
 
 # chart|flag|shell var|make var ("-" = not tracked there)
 MODULES="observability-logs-opensearch|--logs-opensearch-version|LOGS_OPENSEARCH_VERSION|OBSERVABILITY_LOGS_OPENSEARCH_VERSION

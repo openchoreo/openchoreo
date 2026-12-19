@@ -12,39 +12,39 @@
 Submitted
 
 **Related Issues/PRs**:
-[Issue #537 – openchoreo/openchoreo](https://github.com/openchoreo/openchoreo/issues/537)
+[Issue #537 – openriti-platform/openriti](https://github.com/openriti-platform/openriti/issues/537)
 
 ---
 
 ## Summary
 
-This proposal introduces **ComponentTypeDefinitions with Addons** to replace OpenChoreo's current rigid component types (Services, WebApps, ScheduledTasks). The new approach enables platform engineers to define atomic, composable component types using CEL-based templates that stay close to Kubernetes primitives, while addons provide reusable cross-cutting capabilities. This design maintains a simplified developer experience through a single Component CRD while giving platform engineers full control and extensibility.
+This proposal introduces **ComponentTypeDefinitions with Addons** to replace OpenRiti's current rigid component types (Services, WebApps, ScheduledTasks). The new approach enables platform engineers to define atomic, composable component types using CEL-based templates that stay close to Kubernetes primitives, while addons provide reusable cross-cutting capabilities. This design maintains a simplified developer experience through a single Component CRD while giving platform engineers full control and extensibility.
 
 ---
 
 ## Motivation
 
-OpenChoreo's current component types (**Services**, **WebApps**, and **ScheduledTasks**) provide developer-centric abstractions where developers have direct control over the entire Deployment specification. While this gives developers flexibility, it creates several challenges:
+OpenRiti's current component types (**Services**, **WebApps**, and **ScheduledTasks**) provide developer-centric abstractions where developers have direct control over the entire Deployment specification. While this gives developers flexibility, it creates several challenges:
 
-- **Over-abstraction from Kubernetes APIs**: Current component types mask native Kubernetes resources, making the mental model harder for Kubernetes-savvy users to understand OpenChoreo's Components.
+- **Over-abstraction from Kubernetes APIs**: Current component types mask native Kubernetes resources, making the mental model harder for Kubernetes-savvy users to understand OpenRiti's Components.
 
 - **Limited platform engineer control**: ComponentClasses can only override portions of developer-defined Deployment specs. Platform engineers cannot enforce organizational policies, resource limits, or deployment configurations as templates that developers instantiate.
 
-- **No composition model**: Platform engineers cannot define their own component types by combining Kubernetes primitives, OpenChoreo concepts, and external CRDs of other tools they may be using.
+- **No composition model**: Platform engineers cannot define their own component types by combining Kubernetes primitives, OpenRiti concepts, and external CRDs of other tools they may be using.
 
 - **No environment-specific overrides**: There is no way to override or patch environment-specific parameters (like resource limits or replica counts) in a structured, validated manner.
 
-As a result, platform engineers lack the control needed to enforce organizational standards, and they may be forced to bypass OpenChoreo entirely if their requirements do not fit into one of OpenChoreo's opinionated component types.
+As a result, platform engineers lack the control needed to enforce organizational standards, and they may be forced to bypass OpenRiti entirely if their requirements do not fit into one of OpenRiti's opinionated component types.
 
 ---
 
 ## Goals
 
-- **Extensibility**: Platform engineers can model organizational needs without forking or bypassing OpenChoreo. Addons enable cross-cutting capabilities (storage, networking, security) to be reused across component types.
+- **Extensibility**: Platform engineers can model organizational needs without forking or bypassing OpenRiti. Addons enable cross-cutting capabilities (storage, networking, security) to be reused across component types.
 
-- **Alignment with Kubernetes**: Reduces friction by staying consistent with native APIs, making it easier for Kubernetes-savvy teams to understand and adopt OpenChoreo.
+- **Alignment with Kubernetes**: Reduces friction by staying consistent with native APIs, making it easier for Kubernetes-savvy teams to understand and adopt OpenRiti.
 
-- **Developer Experience**: Developers get a consistent, simplified interface (single Component CRD) with guardrails, while platform engineers retain full control. OpenChoreo's developer abstractions like endpoints, connections and config schemas are retained without restricting PE control.
+- **Developer Experience**: Developers get a consistent, simplified interface (single Component CRD) with guardrails, while platform engineers retain full control. OpenRiti's developer abstractions like endpoints, connections and config schemas are retained without restricting PE control.
 
 - **Reusability**: Define ComponentTypeDefinitions and Addons once, compose them in multiple ways across different components.
 
@@ -80,12 +80,12 @@ ComponentTypeDefinitions use templates to generate Kubernetes resources dynamica
 
 - Instead of static YAML, use **CEL (Common Expression Language)** templates that pull data from multiple sources, including developer inputs, the workload spec, and references to all resources defined within the template.
 
-- Types, validations and expressions from CEL allow UIs to be autogenerated from the template, enabling dynamic forms for these resources in the OpenChoreo portal (and in the CLI).
+- Types, validations and expressions from CEL allow UIs to be autogenerated from the template, enabling dynamic forms for these resources in the OpenRiti portal (and in the CLI).
 
 - **Workload Type Constraint**: Each ComponentTypeDefinition must explicitly declare a `workloadType` (one of: `deployment`, `statefulset`, `cronjob`, `job`). The ComponentTypeDefinition must define exactly one primary workload resource whose `id` matches the declared `workloadType`. Additional supporting resources (Service, HPA, PDB, etc.) can be included in the resources section. When creating a Component, the `componentType` field uses the format `{workloadType}/{componentTypeDefinitionName}` (e.g., `deployment/web-app`).
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentTypeDefinition
 metadata:
   name: web-app
@@ -180,7 +180,7 @@ spec:
 - `${metadata.namespace}` - Component instance namespace
 - `${metadata.labels}` - Component instance labels
 - `${metadata.annotations}` - Component instance annotations
-- `${metadata.podSelectors}` - Platform-injected pod selectors (e.g., `openchoreo.io/component-id`, `openchoreo.io/environment`, `openchoreo.io/project-id`) for component identity and environment tracking
+- `${metadata.podSelectors}` - Platform-injected pod selectors (e.g., `openriti.io/component-id`, `openriti.io/environment`, `openriti.io/project-id`) for component identity and environment tracking
 - `${spec.*}` - Developer configuration from Component (merged parameters + envOverrides)
 - `${build.*}` - Build context from Component's build field
 - `${workload.*}` - Application metadata extracted from source repo at build time
@@ -223,7 +223,7 @@ The system will generate two ConfigMaps: `checkout-service-app-config` and `chec
 
 - Addons are atomic, reusable units that modify or augment the underlying Kubernetes resources without requiring separate component type definitions for every variation.
 - This avoids combinatorial explosion of rigid component types (no need for "web-app-with-pvc" vs "web-app-with-X", instead PEs can define their own addons that developers can compose into their Components for cross-cutting capabilities).
-- OpenChoreo can provide a set of pre-built Addons for common use cases, and PEs can write their own as well. Developers should be able to discover these via the OpenChoreo console/CLI.
+- OpenRiti can provide a set of pre-built Addons for common use cases, and PEs can write their own as well. Developers should be able to discover these via the OpenRiti console/CLI.
 
 Addons can:
 
@@ -235,7 +235,7 @@ Addons can:
 Instead of generating multiple CRDs, developers use a single **Component** CRD with a `componentType` field and `addons[]` array:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: checkout-service
@@ -282,7 +282,7 @@ spec:
         logFilePath: /var/log/app/application.log
         containerName: app
 
-  # Build field (added to CRD schema by OpenChoreo, populated by developer)
+  # Build field (added to CRD schema by OpenRiti, populated by developer)
   build:
     repository:
       url: https://github.com/myorg/checkout-service
@@ -310,7 +310,7 @@ The Component CRD uses a **oneOf schema** for the `parameters` field based on th
 **Workload Spec (extracted from source repo at build time):**
 
 - The workload spec will be a developer-facing resource that's committed to the application's source repository (as the "workload.yaml").
-- This will contain OpenChoreo developer concepts like `endpoints`, `connections`, and `config schema(?)` and will be proceed by the system and uses it as (automatic) inputs to the ComponentTypeDefinitions when composing the final Kubernetes resources.
+- This will contain OpenRiti developer concepts like `endpoints`, `connections`, and `config schema(?)` and will be proceed by the system and uses it as (automatic) inputs to the ComponentTypeDefinitions when composing the final Kubernetes resources.
 
 ```yaml
 # workload.yaml in source repo
@@ -368,7 +368,7 @@ schema:
 **Example Addon 1: Persistent Volume Claim with Mount** - A PE defined Addon that allows developers to add a persistent volume mount to a Component.
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Addon
 metadata:
   name: add-volume-mount
@@ -428,7 +428,7 @@ spec:
 **Example Addon 2: EmptyDir Volume with Sidecar** - Allows legacy applications to stream their file based logs to stdout for log collection.
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Addon
 metadata:
   name: add-file-logging-sidecar
@@ -486,7 +486,7 @@ spec:
 **Example: ComponentDeployment for the `production` environment for a component named "checkout-service"**
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentDeployment
 metadata:
   name: checkout-service-prod
@@ -521,7 +521,7 @@ spec:
 
 ### Addon Patch Syntax
 
-Addons apply changes to rendered resources through patch documents that mirror Kustomize’s patch format: each entry selects a resource and runs one or more operations against JSON Pointer–style paths. The standard JSON Patch verbs (`add`, `replace`) are delegated to the upstream `json-patch` engine, while `mergeShallow` is a openchoreo-specific convenience that overlays top-level map keys without replacing sibling values. This balance gives authors familiar semantics with a minimal set of extensions tailored for addon composition.
+Addons apply changes to rendered resources through patch documents that mirror Kustomize’s patch format: each entry selects a resource and runs one or more operations against JSON Pointer–style paths. The standard JSON Patch verbs (`add`, `replace`) are delegated to the upstream `json-patch` engine, while `mergeShallow` is a openriti-specific convenience that overlays top-level map keys without replacing sibling values. This balance gives authors familiar semantics with a minimal set of extensions tailored for addon composition.
 
 - **Resource targeting**: Every patch specifies a `target` block. Alongside the resource’s `group/version/kind`, addons can carry an optional CEL-based `where` predicate to limit the patch to specific instances. Paths themselves follow standard JSON Pointer notation.
 
@@ -576,7 +576,7 @@ Addons apply changes to rendered resources through patch documents that mirror K
 
 ## Deployment Flow and Environment Promotion
 
-OpenChoreo separates **promotable content** from **environment-specific overrides** to enable safe, auditable deployments across environments. This uses ComponentDeployment (introduced earlier) along with **ComponentEnvSnapshot**, a new resource containing full copies of ComponentTypeDefinition, Component, Addons, and Workload.
+OpenRiti separates **promotable content** from **environment-specific overrides** to enable safe, auditable deployments across environments. This uses ComponentDeployment (introduced earlier) along with **ComponentEnvSnapshot**, a new resource containing full copies of ComponentTypeDefinition, Component, Addons, and Workload.
 
 ### How It Works
 
@@ -593,7 +593,7 @@ This separation provides clear boundaries between promotable content and environ
 ### ComponentEnvSnapshot Structure
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 metadata:
   name: checkout-service-dev
@@ -604,7 +604,7 @@ spec:
 
   # Full embedded copies (not references!)
   componentTypeDefinition:
-    apiVersion: openchoreo.dev/v1alpha1
+    apiVersion: openriti.dev/v1alpha1
     kind: ComponentTypeDefinition
     metadata:
       name: web-app
@@ -615,7 +615,7 @@ spec:
       resources: { ... }
 
   component:
-    apiVersion: openchoreo.dev/v1alpha1
+    apiVersion: openriti.dev/v1alpha1
     kind: Component
     metadata:
       name: checkout-service
@@ -630,7 +630,7 @@ spec:
           config: { ... }
 
   addons:
-    - apiVersion: openchoreo.dev/v1alpha1
+    - apiVersion: openriti.dev/v1alpha1
       kind: Addon
       metadata:
         name: persistent-volume-claim
@@ -640,7 +640,7 @@ spec:
         patches: [...]
 
   workload:
-    apiVersion: openchoreo.dev/v1alpha1
+    apiVersion: openriti.dev/v1alpha1
     kind: Workload
     metadata:
       name: checkout-service

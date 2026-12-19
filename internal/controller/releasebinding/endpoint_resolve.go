@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -41,7 +41,7 @@ type serviceInfo struct {
 
 // extractAllServiceInfos finds all v1/Service resources among the rendered resources and
 // extracts their name, namespace, and spec.ports[].port values.
-func extractAllServiceInfos(resources []openchoreov1alpha1.RenderedManifest) []serviceInfo {
+func extractAllServiceInfos(resources []openritiv1alpha1.RenderedManifest) []serviceInfo {
 	services := make([]serviceInfo, 0, len(resources))
 	for i := range resources {
 		res := &resources[i]
@@ -83,7 +83,7 @@ func extractAllServiceInfos(resources []openchoreov1alpha1.RenderedManifest) []s
 
 // bestMatchingService picks the service with the most ports matching the workload endpoints.
 // When multiple services tie, the first one encountered wins.
-func bestMatchingService(services []serviceInfo, endpoints map[string]openchoreov1alpha1.WorkloadEndpoint) *serviceInfo {
+func bestMatchingService(services []serviceInfo, endpoints map[string]openritiv1alpha1.WorkloadEndpoint) *serviceInfo {
 	if len(services) == 0 {
 		return nil
 	}
@@ -120,10 +120,10 @@ func bestMatchingService(services []serviceInfo, endpoints map[string]openchoreo
 // endpoints without gateway URLs get new entries.
 func resolveServiceURLs(
 	ctx context.Context,
-	resources []openchoreov1alpha1.RenderedManifest,
-	endpoints map[string]openchoreov1alpha1.WorkloadEndpoint,
-	existing []openchoreov1alpha1.EndpointURLStatus,
-) []openchoreov1alpha1.EndpointURLStatus {
+	resources []openritiv1alpha1.RenderedManifest,
+	endpoints map[string]openritiv1alpha1.WorkloadEndpoint,
+	existing []openritiv1alpha1.EndpointURLStatus,
+) []openritiv1alpha1.EndpointURLStatus {
 	logger := log.FromContext(ctx).WithName("endpoint-resolver")
 
 	if len(endpoints) == 0 {
@@ -144,7 +144,7 @@ func resolveServiceURLs(
 	}
 
 	// Track which endpoint names already exist so we can append new ones.
-	result := make([]openchoreov1alpha1.EndpointURLStatus, len(existing))
+	result := make([]openritiv1alpha1.EndpointURLStatus, len(existing))
 	copy(result, existing)
 
 	// Collect endpoint names that don't already have an entry, so we can add them sorted.
@@ -176,7 +176,7 @@ func resolveServiceURLs(
 		if svcURL == nil {
 			continue
 		}
-		result = append(result, openchoreov1alpha1.EndpointURLStatus{
+		result = append(result, openritiv1alpha1.EndpointURLStatus{
 			Name:       name,
 			Type:       ep.EffectiveProtocol(),
 			ServiceURL: svcURL,
@@ -188,13 +188,13 @@ func resolveServiceURLs(
 
 // buildServiceURL constructs an EndpointURL for the in-cluster Service address if the
 // endpoint port matches one of the Service's ports.
-func buildServiceURL(svc *serviceInfo, ep openchoreov1alpha1.WorkloadEndpoint) *openchoreov1alpha1.EndpointURL {
+func buildServiceURL(svc *serviceInfo, ep openritiv1alpha1.WorkloadEndpoint) *openritiv1alpha1.EndpointURL {
 	if svc == nil {
 		return nil
 	}
 	for _, svcPort := range svc.ports {
 		if svcPort == ep.Port {
-			return &openchoreov1alpha1.EndpointURL{
+			return &openritiv1alpha1.EndpointURL{
 				Scheme: schemeForEndpointType(ep.EffectiveProtocol()),
 				Host:   fmt.Sprintf("%s.%s.%s", svc.name, svc.namespace, clusterLocalSuffix),
 				Port:   svcPort,
@@ -206,18 +206,18 @@ func buildServiceURL(svc *serviceInfo, ep openchoreov1alpha1.WorkloadEndpoint) *
 }
 
 // schemeForEndpointType returns the URL scheme appropriate for the given endpoint type.
-func schemeForEndpointType(epType openchoreov1alpha1.EndpointProtocol) string {
+func schemeForEndpointType(epType openritiv1alpha1.EndpointProtocol) string {
 	switch epType {
-	case openchoreov1alpha1.EndpointProtocolHTTP,
-		openchoreov1alpha1.EndpointProtocolGraphQL:
+	case openritiv1alpha1.EndpointProtocolHTTP,
+		openritiv1alpha1.EndpointProtocolGraphQL:
 		return schemeHTTP
-	case openchoreov1alpha1.EndpointProtocolWebsocket:
+	case openritiv1alpha1.EndpointProtocolWebsocket:
 		return schemeWS
-	case openchoreov1alpha1.EndpointProtocolGRPC:
+	case openritiv1alpha1.EndpointProtocolGRPC:
 		return schemeGRPC
-	case openchoreov1alpha1.EndpointProtocolTCP:
+	case openritiv1alpha1.EndpointProtocolTCP:
 		return schemeTCP
-	case openchoreov1alpha1.EndpointProtocolUDP:
+	case openritiv1alpha1.EndpointProtocolUDP:
 		return schemeUDP
 	default:
 		return schemeHTTP

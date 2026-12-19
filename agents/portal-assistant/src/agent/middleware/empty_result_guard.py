@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import json
@@ -75,7 +75,7 @@ def _looks_empty(content: object) -> bool:
     # include the word "empty" inside a payload.
     if len(text) > 800:
         return False
-    # Common JSON shapes from observer + openchoreo MCP tools
+    # Common JSON shapes from observer + openriti MCP tools
     if any(
         marker in lowered
         for marker in (

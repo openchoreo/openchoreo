@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // platformLogsResponse is the canned records answer the mock returns.
@@ -55,7 +55,7 @@ func TestQueryPlatformLogs(t *testing.T) {
 					len(req.Namespaces) == 1 && req.Namespaces[0] == testK8sNamespace &&
 					len(req.PodNames) == 1 && req.PodNames[0] == testPodName &&
 					len(req.ContainerNames) == 1 && req.ContainerNames[0] == testContainerName &&
-					req.Labels["openchoreo.dev/plane"] == "controlplane" &&
+					req.Labels["openriti.dev/plane"] == "controlplane" &&
 					req.StartTime == testStartTime && req.EndTime == testEndTime &&
 					req.SearchPhrase == "reconcile" &&
 					len(req.LogLevels) == 1 && req.LogLevels[0] == logLevelError &&
@@ -121,7 +121,7 @@ func TestQueryPlatformLogs(t *testing.T) {
 				// drops them, so counting podName under a selected pod still offers
 				// the other pods.
 				return len(req.Query.PodNames) == 1 && req.Query.PodNames[0] == testPodName &&
-					req.Query.Labels["openchoreo.dev/plane"] == "controlplane" &&
+					req.Query.Labels["openriti.dev/plane"] == "controlplane" &&
 					req.Query.StartTime == testStartTime
 			})).
 			Return(filterValuesResponse("podName", testPodName), nil).Once()
@@ -236,7 +236,7 @@ func TestQueryPlatformLogs(t *testing.T) {
 			},
 			{
 				name:    "set-based label selector",
-				labels:  "openchoreo.dev/plane!=controlplane",
+				labels:  "openriti.dev/plane!=controlplane",
 				wantErr: "only equality selectors",
 			},
 			{

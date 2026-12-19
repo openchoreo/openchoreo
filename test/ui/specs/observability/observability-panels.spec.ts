@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { spawn } from 'node:child_process';
@@ -64,7 +64,7 @@ function parseDataPlaneService(host: string): { service: string; namespace: stri
 // so no cross-resource reference is left pointing at the original static names.
 
 const projectYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: ${PROJECT_NAME}
@@ -76,14 +76,14 @@ spec:
     kind: ClusterProjectType
     name: default
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-development
   namespace: ${NS}
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: development
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: development
 spec:
   owner:
     projectName: ${PROJECT_NAME}
@@ -91,7 +91,7 @@ spec:
 `;
 
 const postgresYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: ${POSTGRES_NAME}
@@ -104,7 +104,7 @@ spec:
     name: deployment/service
   autoDeploy: true
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: ${POSTGRES_NAME}
@@ -118,7 +118,7 @@ spec:
       type: TCP
       port: 5432
   container:
-    image: ghcr.io/openchoreo/samples/snip-postgres:latest
+    image: ghcr.io/openriti-platform/samples/snip-postgres:latest
     env:
       - key: POSTGRES_USER
         value: "postgres"
@@ -129,7 +129,7 @@ spec:
 `;
 
 const redisYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: ${REDIS_NAME}
@@ -142,7 +142,7 @@ spec:
     name: deployment/service
   autoDeploy: true
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: ${REDIS_NAME}
@@ -160,7 +160,7 @@ spec:
 `;
 
 const apiServiceYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: ${API_NAME}
@@ -173,7 +173,7 @@ spec:
     name: deployment/service
   autoDeploy: true
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: ${API_NAME}
@@ -201,7 +201,7 @@ spec:
         envBindings:
           address: REDIS_ADDR
   container:
-    image: ghcr.io/openchoreo/samples/snip-api-service:latest
+    image: ghcr.io/openriti-platform/samples/snip-api-service:latest
     env:
       - key: PORT
         value: "8080"
@@ -210,7 +210,7 @@ spec:
       - key: OTEL_ENABLED
         value: "true"
       - key: OTEL_EXPORTER_ENDPOINT
-        value: "http://opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4318"
+        value: "http://opentelemetry-collector.openriti-observability-plane.svc.cluster.local:4318"
 `;
 
 // ── Suite ──────────────────────────────────────────────────────────────────────

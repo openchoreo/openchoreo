@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -13,16 +13,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	ocLabels "github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 )
 
 // ReleaseLineFinalizer makes deleting a ReleaseLine remove the line's ReleaseBindings,
 // ComponentReleases and Workload first.
-const ReleaseLineFinalizer = "openchoreo.dev/releaseline-cleanup"
+const ReleaseLineFinalizer = "openriti.dev/releaseline-cleanup"
 
-func (r *Reconciler) finalize(ctx context.Context, line *openchoreov1alpha1.ReleaseLine) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, line *openritiv1alpha1.ReleaseLine) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("releaseLine", line.Name)
 
 	if !controllerutil.ContainsFinalizer(line, ReleaseLineFinalizer) {
@@ -49,7 +49,7 @@ func (r *Reconciler) finalize(ctx context.Context, line *openchoreov1alpha1.Rele
 
 // deleteOwned deletes the line's ReleaseBindings, ComponentReleases, Workloads and WorkflowRuns, and returns how
 // many still exist.
-func (r *Reconciler) deleteOwned(ctx context.Context, line *openchoreov1alpha1.ReleaseLine) (int, error) {
+func (r *Reconciler) deleteOwned(ctx context.Context, line *openritiv1alpha1.ReleaseLine) (int, error) {
 	owner := line.Spec.Owner
 	owned := func(project, comp, rl string) bool {
 		return project == owner.ProjectName && comp == owner.ComponentName && rl == line.Name
@@ -57,7 +57,7 @@ func (r *Reconciler) deleteOwned(ctx context.Context, line *openchoreov1alpha1.R
 
 	var objs []client.Object
 
-	var bindings openchoreov1alpha1.ReleaseBindingList
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings, client.InNamespace(line.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: owner.ComponentName}); err != nil {
 		return 0, fmt.Errorf("failed to list ReleaseBindings: %w", err)
@@ -69,7 +69,7 @@ func (r *Reconciler) deleteOwned(ctx context.Context, line *openchoreov1alpha1.R
 		}
 	}
 
-	var releases openchoreov1alpha1.ComponentReleaseList
+	var releases openritiv1alpha1.ComponentReleaseList
 	if err := r.List(ctx, &releases, client.InNamespace(line.Namespace)); err != nil {
 		return 0, fmt.Errorf("failed to list ComponentReleases: %w", err)
 	}
@@ -80,7 +80,7 @@ func (r *Reconciler) deleteOwned(ctx context.Context, line *openchoreov1alpha1.R
 		}
 	}
 
-	var workloads openchoreov1alpha1.WorkloadList
+	var workloads openritiv1alpha1.WorkloadList
 	if err := r.List(ctx, &workloads, client.InNamespace(line.Namespace)); err != nil {
 		return 0, fmt.Errorf("failed to list Workloads: %w", err)
 	}
@@ -92,11 +92,11 @@ func (r *Reconciler) deleteOwned(ctx context.Context, line *openchoreov1alpha1.R
 	}
 
 	// A line's builds would otherwise keep running, and be listed under a line recreated with its name.
-	var runs openchoreov1alpha1.WorkflowRunList
+	var runs openritiv1alpha1.WorkflowRunList
 	if err := r.List(ctx, &runs, client.InNamespace(line.Namespace), client.MatchingLabels{
-		ocLabels.LabelKeyProjectName:   owner.ProjectName,
-		ocLabels.LabelKeyComponentName: owner.ComponentName,
-		ocLabels.LabelKeyReleaseLine:   line.Name,
+		openritilabels.LabelKeyProjectName:   owner.ProjectName,
+		openritilabels.LabelKeyComponentName: owner.ComponentName,
+		openritilabels.LabelKeyReleaseLine:   line.Name,
 	}); err != nil {
 		return 0, fmt.Errorf("failed to list WorkflowRuns: %w", err)
 	}

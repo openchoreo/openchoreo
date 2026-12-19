@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -14,19 +14,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
 	// ReleaseBindingFinalizer is the finalizer that ensures Releases are deleted before ReleaseBinding
-	ReleaseBindingFinalizer = "openchoreo.dev/releasebinding-cleanup"
+	ReleaseBindingFinalizer = "openriti.dev/releasebinding-cleanup"
 )
 
 // ensureFinalizer ensures that the finalizer is added to the ReleaseBinding.
 // The first return value indicates whether the finalizer was added to the ReleaseBinding.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, releaseBinding *openchoreov1alpha1.ReleaseBinding) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, releaseBinding *openritiv1alpha1.ReleaseBinding) (bool, error) {
 	// If the ReleaseBinding is being deleted, no need to add the finalizer
 	if !releaseBinding.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -40,7 +40,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, releaseBinding *opench
 }
 
 // finalize cleans up the resources associated with the ReleaseBinding.
-func (r *Reconciler) finalize(ctx context.Context, old, releaseBinding *openchoreov1alpha1.ReleaseBinding) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, releaseBinding *openritiv1alpha1.ReleaseBinding) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("releaseBinding", releaseBinding.Name)
 
 	if !controllerutil.ContainsFinalizer(releaseBinding, ReleaseBindingFinalizer) {
@@ -79,7 +79,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, releaseBinding *openchor
 
 // hasOwnedReleases checks if any Releases owned by this ReleaseBinding still exist,
 // and deletes them if they exist.
-func (r *Reconciler) hasOwnedReleases(ctx context.Context, releaseBinding *openchoreov1alpha1.ReleaseBinding) (bool, error) {
+func (r *Reconciler) hasOwnedReleases(ctx context.Context, releaseBinding *openritiv1alpha1.ReleaseBinding) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("releaseBinding", releaseBinding.Name)
 
 	// List Releases owned by this ReleaseBinding using label selectors
@@ -88,7 +88,7 @@ func (r *Reconciler) hasOwnedReleases(ctx context.Context, releaseBinding *openc
 		labels.LabelKeyComponentName:   releaseBinding.Spec.Owner.ComponentName,
 		labels.LabelKeyEnvironmentName: releaseBinding.Spec.Environment,
 	}
-	releaseList := &openchoreov1alpha1.RenderedReleaseList{}
+	releaseList := &openritiv1alpha1.RenderedReleaseList{}
 	if err := r.List(ctx, releaseList,
 		client.InNamespace(releaseBinding.Namespace),
 		matchingLabels); err != nil {

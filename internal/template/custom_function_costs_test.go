@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -35,56 +35,56 @@ func TestCustomFunctionCostGrowsWithInputSize(t *testing.T) {
 		build func(size int) map[string]any
 	}{
 		{
-			name:  "oc_hash",
-			expr:  "${oc_hash(payload)}",
+			name:  "riti_hash",
+			expr:  "${riti_hash(payload)}",
 			build: func(size int) map[string]any { return map[string]any{"payload": strings.Repeat("a", size)} },
 		},
 		{
-			name:  "oc_generate_name string",
-			expr:  "${oc_generate_name(payload)}",
+			name:  "riti_generate_name string",
+			expr:  "${riti_generate_name(payload)}",
 			build: func(size int) map[string]any { return map[string]any{"payload": strings.Repeat("a", size)} },
 		},
 		{
-			name:  "oc_dns_label string",
-			expr:  "${oc_dns_label(payload)}",
+			name:  "riti_dns_label string",
+			expr:  "${riti_dns_label(payload)}",
 			build: func(size int) map[string]any { return map[string]any{"payload": strings.Repeat("a", size)} },
 		},
 		{
-			name: "oc_generate_name list",
-			expr: "${oc_generate_name([payload, payload])}",
+			name: "riti_generate_name list",
+			expr: "${riti_generate_name([payload, payload])}",
 			build: func(size int) map[string]any {
 				return map[string]any{"payload": strings.Repeat("a", size/2)}
 			},
 		},
 		{
-			name:  "oc_generate_name_limit string",
-			expr:  "${oc_generate_name_limit(253, payload)}",
+			name:  "riti_generate_name_limit string",
+			expr:  "${riti_generate_name_limit(253, payload)}",
 			build: func(size int) map[string]any { return map[string]any{"payload": strings.Repeat("a", size)} },
 		},
 		{
-			name: "oc_generate_name_limit list",
-			expr: "${oc_generate_name_limit(253, [payload, payload])}",
+			name: "riti_generate_name_limit list",
+			expr: "${riti_generate_name_limit(253, [payload, payload])}",
 			build: func(size int) map[string]any {
 				return map[string]any{"payload": strings.Repeat("a", size/2)}
 			},
 		},
 		{
-			name: "oc_generate_name list charges empty elements",
-			expr: "${oc_generate_name(payload)}",
+			name: "riti_generate_name list charges empty elements",
+			expr: "${riti_generate_name(payload)}",
 			build: func(size int) map[string]any {
 				return map[string]any{"payload": emptyStrings(size)}
 			},
 		},
 		{
-			name: "oc_dns_label list charges empty elements",
-			expr: "${oc_dns_label(payload)}",
+			name: "riti_dns_label list charges empty elements",
+			expr: "${riti_dns_label(payload)}",
 			build: func(size int) map[string]any {
 				return map[string]any{"payload": emptyStrings(size)}
 			},
 		},
 		{
-			name: "oc_merge",
-			expr: "${oc_merge(left, right)}",
+			name: "riti_merge",
+			expr: "${riti_merge(left, right)}",
 			build: func(size int) map[string]any {
 				left := make(map[string]any, size)
 				for i := range size {
@@ -131,7 +131,7 @@ func emptyStrings(size int) []any {
 	return items
 }
 
-// oc_hash's charge is proportional to the bytes it hashes, so a large enough argument trips
+// riti_hash's charge is proportional to the bytes it hashes, so a large enough argument trips
 // the ordinary per-expression limit — the outcome that was unreachable while the overload
 // was metered as a single unit.
 func TestHugeCustomFunctionInputBreachesDefaultLimit(t *testing.T) {
@@ -140,9 +140,9 @@ func TestHugeCustomFunctionInputBreachesDefaultLimit(t *testing.T) {
 	payload := strings.Repeat("a", 32<<20)
 
 	e := NewEngine()
-	_, err := e.Render(t.Context(), "${oc_hash(payload)}", map[string]any{"payload": payload})
+	_, err := e.Render(t.Context(), "${riti_hash(payload)}", map[string]any{"payload": payload})
 	if err == nil {
-		t.Fatal("expected a cost breach for a 32MB oc_hash argument, got nil")
+		t.Fatal("expected a cost breach for a 32MB riti_hash argument, got nil")
 	}
 	if !errors.Is(err, ErrCostLimitExceeded) && !errors.Is(err, ErrCostBudgetExceeded) {
 		t.Fatalf("expected a cost limit or budget breach, got: %v", err)
@@ -152,12 +152,12 @@ func TestHugeCustomFunctionInputBreachesDefaultLimit(t *testing.T) {
 	}
 }
 
-// oc_omit does no size-proportional work and is deliberately left on cel-go's default cost.
+// riti_omit does no size-proportional work and is deliberately left on cel-go's default cost.
 // It is the one custom overload without a tracker, so pin that it still evaluates.
 func TestOmitStaysCheap(t *testing.T) {
-	cost := observedCost(t, `${{"a": oc_omit()}}`, emptyInputs())
+	cost := observedCost(t, `${{"a": riti_omit()}}`, emptyInputs())
 	if cost == 0 {
-		t.Fatal("expected oc_omit to be charged cel-go's default cost, got 0")
+		t.Fatal("expected riti_omit to be charged cel-go's default cost, got 0")
 	}
-	t.Logf("oc_omit cost = %d", cost)
+	t.Logf("riti_omit cost = %d", cost)
 }

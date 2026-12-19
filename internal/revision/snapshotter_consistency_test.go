@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // These tests run the Snapshotter against an informer cache that is behind the
@@ -48,7 +48,7 @@ func newLaggingCache(t *testing.T, api client.Client) *laggingCache {
 		},
 		List: func(ctx context.Context, cl client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
 			switch list.(type) {
-			case *openchoreov1alpha1.ReleaseBindingRevisionList, *openchoreov1alpha1.ResourceReleaseBindingRevisionList:
+			case *openritiv1alpha1.ReleaseBindingRevisionList, *openritiv1alpha1.ResourceReleaseBindingRevisionList:
 				return c.snapshot.List(ctx, list, opts...)
 			}
 			return cl.List(ctx, list, opts...)
@@ -66,12 +66,12 @@ func (c *laggingCache) sync() {
 		objs = append(objs, rev.DeepCopy())
 	}
 	c.snapshot = fake.NewClientBuilder().WithScheme(newTestScheme(c.t)).WithObjects(objs...).
-		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}).Build()
+		WithStatusSubresource(&openritiv1alpha1.ReleaseBindingRevision{}).Build()
 }
 
 func isRevision(obj client.Object) bool {
 	switch obj.(type) {
-	case *openchoreov1alpha1.ReleaseBindingRevision, *openchoreov1alpha1.ResourceReleaseBindingRevision:
+	case *openritiv1alpha1.ReleaseBindingRevision, *openritiv1alpha1.ResourceReleaseBindingRevision:
 		return true
 	}
 	return false
@@ -79,7 +79,7 @@ func isRevision(obj client.Object) bool {
 
 // publish points the binding's status at what Record returned, as the binding
 // controller does before its status update.
-func publish(binding *openchoreov1alpha1.ReleaseBinding, res Result) {
+func publish(binding *openritiv1alpha1.ReleaseBinding, res Result) {
 	if res.Name != "" {
 		binding.Status.CurrentRevision = res.Name
 	}
@@ -159,7 +159,7 @@ func TestReleaseBindingSnapshotter_ReactivationIsNotRepeatedFromAStaleCache(t *t
 	recorder := record.NewFakeRecorder(10)
 	s := NewReleaseBindingSnapshotter(cache, newTestScheme(t), Options{APIReader: api, Recorder: recorder})
 
-	bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) { spec.ReleaseName = firstRelease })
+	bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) { spec.ReleaseName = firstRelease })
 	res, err := s.Record(ctx, binding)
 	require.NoError(t, err)
 	require.True(t, res.Reactivated)
@@ -168,7 +168,7 @@ func TestReleaseBindingSnapshotter_ReactivationIsNotRepeatedFromAStaleCache(t *t
 
 	// r1 turns Healthy; the cache has seen none of this.
 	_, err = NewReleaseBindingSnapshotter(api, newTestScheme(t), Options{KnownGoodWindow: 1 << 40}).
-		ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+		ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	healthy := getRBR(t, api, "frontend-development-r1").Status
 	require.NotNil(t, healthy.HealthySince)
@@ -190,7 +190,7 @@ func TestReleaseBindingSnapshotter_NewRevisionAfterAnUnseenRollback(t *testing.T
 	s0, binding, api, _ := reactivationFixture(t)
 	cache := newLaggingCache(t, api) // r2 active, r1 inactive
 
-	bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) { spec.ReleaseName = firstRelease })
+	bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) { spec.ReleaseName = firstRelease })
 	res, err := s0.Record(ctx, binding)
 	require.NoError(t, err)
 	require.True(t, res.Reactivated)
@@ -205,7 +205,7 @@ func TestReleaseBindingSnapshotter_NewRevisionAfterAnUnseenRollback(t *testing.T
 
 	r3 := getRBR(t, api, "frontend-development-r3")
 	assert.Equal(t, "1", r3.Annotations[AnnotationKeyPreviousRevision], "r3 replaces r1, which was running")
-	assert.Equal(t, openchoreov1alpha1.RevisionCauseOverride, r3.Spec.Cause, "classified against r1's spec")
+	assert.Equal(t, openritiv1alpha1.RevisionCauseOverride, r3.Spec.Cause, "classified against r1's spec")
 	assert.Equal(t, []int64{3}, activeRevisions(t, api), "r1, active on the apiserver though not in the cache, is marked inactive")
 }
 
@@ -221,13 +221,13 @@ func TestReleaseBindingSnapshotter_ConflictRetryReadsTheAPIServer(t *testing.T) 
 	require.NoError(t, err)
 	cache := newLaggingCache(t, api)
 
-	_, err = s0.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthDegraded)
+	_, err = s0.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthDegraded)
 	require.NoError(t, err)
 
 	s := NewReleaseBindingSnapshotter(cache, newTestScheme(t), Options{APIReader: api})
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthHealthy, getRBR(t, api, "frontend-development-r1").Status.Health)
+	assert.Equal(t, openritiv1alpha1.RevisionHealthHealthy, getRBR(t, api, "frontend-development-r1").Status.Health)
 }
 
 // A binding deleted with --cascade=orphan leaves its revisions behind without
@@ -239,7 +239,7 @@ func TestReleaseBindingSnapshotter_OrphanedRevisionsOfARecreatedBinding(t *testi
 	binding := newBinding("frontend-development")
 	var orphans []client.Object
 	for n := int64(1); n <= 3; n++ {
-		rev := &openchoreov1alpha1.ReleaseBindingRevision{
+		rev := &openritiv1alpha1.ReleaseBindingRevision{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      Name(binding.Name, n),
 				Namespace: "default",
@@ -248,13 +248,13 @@ func TestReleaseBindingSnapshotter_OrphanedRevisionsOfARecreatedBinding(t *testi
 					LabelKeyReleaseBinding: binding.Name,
 				},
 			},
-			Spec: openchoreov1alpha1.ReleaseBindingRevisionSpec{
-				Revision: n, Cause: openchoreov1alpha1.RevisionCauseDeploy,
+			Spec: openritiv1alpha1.ReleaseBindingRevisionSpec{
+				Revision: n, Cause: openritiv1alpha1.RevisionCauseDeploy,
 				SnapshotHash: fmt.Sprintf("hash-%d", n),
 				BindingSpec:  binding.Spec,
 			},
-			Status: openchoreov1alpha1.BindingRevisionStatus{
-				Health: openchoreov1alpha1.RevisionHealthHealthy, KnownGood: true, Active: n == 3,
+			Status: openritiv1alpha1.BindingRevisionStatus{
+				Health: openritiv1alpha1.RevisionHealthHealthy, KnownGood: true, Active: n == 3,
 			},
 		}
 		orphans = append(orphans, rev)
@@ -266,7 +266,7 @@ func TestReleaseBindingSnapshotter_OrphanedRevisionsOfARecreatedBinding(t *testi
 	res, err := s.Record(ctx, binding)
 	require.NoError(t, err)
 	assert.Equal(t, Result{Number: 4, Name: Name(binding.Name, 4), Created: true,
-		Cause: openchoreov1alpha1.RevisionCauseDeploy, Highest: 4}, res)
+		Cause: openritiv1alpha1.RevisionCauseDeploy, Highest: 4}, res)
 	r4 := getRBR(t, c, Name(binding.Name, 4))
 	assert.True(t, r4.Status.Active)
 	assert.Equal(t, binding.UID, metav1.GetControllerOf(r4).UID)

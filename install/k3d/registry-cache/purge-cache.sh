@@ -3,8 +3,8 @@
 #
 # Usage:
 #   ./purge-cache.sh external-secrets/external-secrets:v2.0.1   # Purge a specific image:tag
-#   ./purge-cache.sh openchoreo/controller                      # Purge all tags of a repo
-#   ./purge-cache.sh openchoreo/*                               # Purge all openchoreo repos
+#   ./purge-cache.sh openriti/controller                      # Purge all tags of a repo
+#   ./purge-cache.sh openriti/*                               # Purge all openriti repos
 #   ./purge-cache.sh --all                                      # Purge everything from all caches
 
 set -eo pipefail
@@ -39,16 +39,16 @@ Usage: $0 <image-ref> [<image-ref>...]
 Purge cached images so the next pull fetches fresh from upstream.
 
 Arguments:
-  <repo>:<tag>      Purge a specific tag (e.g., openchoreo/controller:latest-dev)
-  <repo>            Purge all tags of a repo (e.g., openchoreo/controller)
-  <org>/*           Purge all repos under an org (e.g., openchoreo/*)
+  <repo>:<tag>      Purge a specific tag (e.g., openriti/controller:latest-dev)
+  <repo>            Purge all tags of a repo (e.g., openriti/controller)
+  <org>/*           Purge all repos under an org (e.g., openriti/*)
   --all             Purge everything from all caches
 
 The image is automatically found and purged from whichever cache contains it.
 
 Examples:
-  $0 openchoreo/controller:latest-dev
-  $0 openchoreo/*
+  $0 openriti/controller:latest-dev
+  $0 openriti/*
   $0 external-secrets/external-secrets:v2.0.1
   $0 jetstack/cert-manager-controller:v1.19.4
   $0 --all
@@ -85,7 +85,7 @@ for ref in "$@"; do
     tag=""
   fi
 
-  # Handle wildcard (e.g., openchoreo/*)
+  # Handle wildcard (e.g., openriti/*)
   if [[ "$repo" == *'/*' ]]; then
     org="${repo%/*}"
     found=false

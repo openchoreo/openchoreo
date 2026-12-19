@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -16,15 +16,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
 	// EndpointFinalizer ensures an Endpoint's EndpointReleaseBindings and
 	// EndpointReleases are cleaned up before the Endpoint goes away. Bindings
 	// tear down their own RenderedReleases through their finalizers.
-	EndpointFinalizer = "openchoreo.dev/endpoint-cleanup"
+	EndpointFinalizer = "openriti.dev/endpoint-cleanup"
 
 	// requeueWaitForChildren is how long we wait between reconciles while owned
 	// children (bindings or releases) are still being torn down. Matches
@@ -35,7 +35,7 @@ const (
 // ensureFinalizer adds the endpoint-cleanup finalizer when missing. The first
 // return value indicates whether the finalizer was just added (caller should
 // requeue to pick up the change).
-func (r *Reconciler) ensureFinalizer(ctx context.Context, ep *openchoreov1alpha1.Endpoint) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, ep *openritiv1alpha1.Endpoint) (bool, error) {
 	if !ep.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -54,7 +54,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, ep *openchoreov1alpha1
 //     rendered routes stop being meaningful once the Endpoint is gone.
 //  3. Once bindings are gone, delete owned EndpointReleases and wait.
 //  4. Once releases are gone, remove the finalizer and let K8s GC the Endpoint.
-func (r *Reconciler) finalize(ctx context.Context, old, ep *openchoreov1alpha1.Endpoint) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, ep *openritiv1alpha1.Endpoint) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("endpoint", ep.Name)
 
 	if !controllerutil.ContainsFinalizer(ep, EndpointFinalizer) {
@@ -69,7 +69,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, ep *openchoreov1alpha1.E
 		}
 	}
 
-	pending, err := r.deleteOwned(ctx, ep, &openchoreov1alpha1.EndpointReleaseBindingList{},
+	pending, err := r.deleteOwned(ctx, ep, &openritiv1alpha1.EndpointReleaseBindingList{},
 		controller.IndexKeyEndpointReleaseBindingOwnerEndpointName)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -78,7 +78,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, ep *openchoreov1alpha1.E
 		return r.waitForChildren(ctx, old, ep, "Waiting for EndpointReleaseBindings to be deleted")
 	}
 
-	pending, err = r.deleteOwned(ctx, ep, &openchoreov1alpha1.EndpointReleaseList{},
+	pending, err = r.deleteOwned(ctx, ep, &openritiv1alpha1.EndpointReleaseList{},
 		controller.IndexKeyEndpointReleaseOwnerEndpointName)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -98,7 +98,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, ep *openchoreov1alpha1.E
 
 // waitForChildren records why deletion is blocked and requeues.
 func (r *Reconciler) waitForChildren(
-	ctx context.Context, old, ep *openchoreov1alpha1.Endpoint, msg string,
+	ctx context.Context, old, ep *openritiv1alpha1.Endpoint, msg string,
 ) (ctrl.Result, error) {
 	log.FromContext(ctx).Info(msg, "endpoint", ep.Name)
 	controller.MarkTrueCondition(ep, ConditionFinalizing, ReasonFinalizing, msg)
@@ -114,7 +114,7 @@ func (r *Reconciler) waitForChildren(
 // Endpoint, located through the owner-name field index. Returns true while any
 // still exist; the caller should requeue until they are gone.
 func (r *Reconciler) deleteOwned(
-	ctx context.Context, ep *openchoreov1alpha1.Endpoint, list client.ObjectList, index string,
+	ctx context.Context, ep *openritiv1alpha1.Endpoint, list client.ObjectList, index string,
 ) (bool, error) {
 	if err := r.List(ctx, list, client.InNamespace(ep.Namespace), client.MatchingFields{index: ep.Name}); err != nil {
 		return false, fmt.Errorf("list %T: %w", list, err)

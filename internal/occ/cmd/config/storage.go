@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -21,13 +21,13 @@ func IsConfigFileExists() bool {
 	return err == nil
 }
 
-// getConfigFilePath returns the path to the openchoreo config file
+// getConfigFilePath returns the path to the openriti config file
 func getConfigFilePath() (string, error) {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("failed to get home directory: %w", err)
 	}
-	return filepath.Join(homeDir, ".openchoreo", "config"), nil
+	return filepath.Join(homeDir, ".openriti", "config"), nil
 }
 
 // TokenLockPath returns the advisory lock file guarding token refreshes. It sits beside

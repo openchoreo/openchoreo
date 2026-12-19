@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package casbin
@@ -14,8 +14,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 const (
@@ -43,9 +43,9 @@ func TestCasbinEnforcer_CreateClusterRole(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("create cluster role", func(t *testing.T) {
-		role := &openchoreov1alpha1.ClusterAuthzRole{
+		role := &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "crd-admin"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleSpec{
+			Spec: openritiv1alpha1.ClusterAuthzRoleSpec{
 				Actions:     []string{"component:view", "component:create"},
 				Description: "admin role",
 			},
@@ -63,16 +63,16 @@ func TestCasbinEnforcer_CreateClusterRole(t *testing.T) {
 	})
 
 	t.Run("create duplicate cluster role", func(t *testing.T) {
-		role := &openchoreov1alpha1.ClusterAuthzRole{
+		role := &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-cluster-role"},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if _, err := enforcer.CreateClusterRole(ctx, role); err != nil {
 			t.Fatalf("CreateClusterRole() first call error = %v", err)
 		}
-		_, err := enforcer.CreateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{
+		_, err := enforcer.CreateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-cluster-role"},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		if !errors.Is(err, authzcore.ErrRoleAlreadyExists) {
 			t.Errorf("CreateClusterRole() duplicate error = %v, want ErrRoleAlreadyExists", err)
@@ -93,9 +93,9 @@ func TestCasbinEnforcer_GetClusterRole(t *testing.T) {
 	ctx := context.Background()
 
 	// Setup: create a cluster role via k8s client
-	role := &openchoreov1alpha1.ClusterAuthzRole{
+	role := &openritiv1alpha1.ClusterAuthzRole{
 		ObjectMeta: metav1.ObjectMeta{Name: "get-cluster-role"},
-		Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+		Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 	}
 	if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 		t.Fatalf("setup: failed to create cluster role: %v", err)
@@ -129,9 +129,9 @@ func TestCasbinEnforcer_ListClusterRoles(t *testing.T) {
 
 	// Setup: create two cluster roles
 	for _, name := range []string{"list-cr-1", "list-cr-2"} {
-		role := &openchoreov1alpha1.ClusterAuthzRole{
+		role := &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: failed to create cluster role %s: %v", name, err)
@@ -153,17 +153,17 @@ func TestCasbinEnforcer_UpdateClusterRole(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("update existing cluster role", func(t *testing.T) {
-		role := &openchoreov1alpha1.ClusterAuthzRole{
+		role := &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-cr"},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: %v", err)
 		}
 
-		updated, err := enforcer.UpdateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{
+		updated, err := enforcer.UpdateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-cr"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleSpec{
+			Spec: openritiv1alpha1.ClusterAuthzRoleSpec{
 				Actions:     []string{"component:view", "component:delete"},
 				Description: "updated",
 			},
@@ -180,9 +180,9 @@ func TestCasbinEnforcer_UpdateClusterRole(t *testing.T) {
 	})
 
 	t.Run("update non-existent cluster role", func(t *testing.T) {
-		_, err := enforcer.UpdateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{
+		_, err := enforcer.UpdateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "does-not-exist"},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		if !errors.Is(err, authzcore.ErrRoleNotFound) {
 			t.Errorf("UpdateClusterRole() error = %v, want ErrRoleNotFound", err)
@@ -203,9 +203,9 @@ func TestCasbinEnforcer_DeleteClusterRole(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("delete existing cluster role", func(t *testing.T) {
-		role := &openchoreov1alpha1.ClusterAuthzRole{
+		role := &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "delete-cr"},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: %v", err)
@@ -216,7 +216,7 @@ func TestCasbinEnforcer_DeleteClusterRole(t *testing.T) {
 		}
 
 		// Verify the CRD is gone
-		var crd openchoreov1alpha1.ClusterAuthzRole
+		var crd openritiv1alpha1.ClusterAuthzRole
 		err := enforcer.k8sClient.Get(ctx, client.ObjectKey{Name: "delete-cr"}, &crd)
 		if !k8serrors.IsNotFound(err) {
 			t.Errorf("expected NotFound after delete, got err = %v", err)
@@ -238,9 +238,9 @@ func TestCasbinEnforcer_CreateNamespacedRole(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("create namespaced role", func(t *testing.T) {
-		role := &openchoreov1alpha1.AuthzRole{
+		role := &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "ns-dev", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleSpec{
+			Spec: openritiv1alpha1.AuthzRoleSpec{
 				Actions: []string{"component:view", "component:create"},
 			},
 		}
@@ -254,16 +254,16 @@ func TestCasbinEnforcer_CreateNamespacedRole(t *testing.T) {
 	})
 
 	t.Run("create duplicate namespaced role", func(t *testing.T) {
-		role := &openchoreov1alpha1.AuthzRole{
+		role := &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-ns-role", Namespace: testNs},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if _, err := enforcer.CreateNamespacedRole(ctx, role); err != nil {
 			t.Fatalf("first call error = %v", err)
 		}
-		_, err := enforcer.CreateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{
+		_, err := enforcer.CreateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-ns-role", Namespace: testNs},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		if !errors.Is(err, authzcore.ErrRoleAlreadyExists) {
 			t.Errorf("duplicate error = %v, want ErrRoleAlreadyExists", err)
@@ -284,9 +284,9 @@ func TestCasbinEnforcer_GetNamespacedRole(t *testing.T) {
 	ctx := context.Background()
 	const testNs = "acme"
 
-	role := &openchoreov1alpha1.AuthzRole{
+	role := &openritiv1alpha1.AuthzRole{
 		ObjectMeta: metav1.ObjectMeta{Name: "get-ns-role", Namespace: testNs},
-		Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+		Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 	}
 	if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 		t.Fatalf("setup: %v", err)
@@ -331,9 +331,9 @@ func TestCasbinEnforcer_ListNamespacedRoles(t *testing.T) {
 		{"list-ns-2", testNs},
 		{"list-ns-other", "other-ns"},
 	} {
-		role := &openchoreov1alpha1.AuthzRole{
+		role := &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: r.name, Namespace: r.ns},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: %v", err)
@@ -373,17 +373,17 @@ func TestCasbinEnforcer_UpdateNamespacedRole(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("update existing namespaced role", func(t *testing.T) {
-		role := &openchoreov1alpha1.AuthzRole{
+		role := &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-ns-role", Namespace: testNs},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: %v", err)
 		}
 
-		updated, err := enforcer.UpdateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{
+		updated, err := enforcer.UpdateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-ns-role", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleSpec{
+			Spec: openritiv1alpha1.AuthzRoleSpec{
 				Actions:     []string{"component:view", "component:delete"},
 				Description: "updated desc",
 			},
@@ -397,9 +397,9 @@ func TestCasbinEnforcer_UpdateNamespacedRole(t *testing.T) {
 	})
 
 	t.Run("update non-existent namespaced role", func(t *testing.T) {
-		_, err := enforcer.UpdateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{
+		_, err := enforcer.UpdateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "no-exist", Namespace: testNs},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		if !errors.Is(err, authzcore.ErrRoleNotFound) {
 			t.Errorf("error = %v, want ErrRoleNotFound", err)
@@ -421,9 +421,9 @@ func TestCasbinEnforcer_DeleteNamespacedRole(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("delete existing namespaced role", func(t *testing.T) {
-		role := &openchoreov1alpha1.AuthzRole{
+		role := &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "delete-ns-role", Namespace: testNs},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: %v", err)
@@ -434,7 +434,7 @@ func TestCasbinEnforcer_DeleteNamespacedRole(t *testing.T) {
 		}
 
 		// Verify the CRD is gone
-		var crd openchoreov1alpha1.AuthzRole
+		var crd openritiv1alpha1.AuthzRole
 		err := enforcer.k8sClient.Get(ctx, client.ObjectKey{Name: "delete-ns-role", Namespace: testNs}, &crd)
 		if !k8serrors.IsNotFound(err) {
 			t.Errorf("expected NotFound after delete, got err = %v", err)
@@ -449,9 +449,9 @@ func TestCasbinEnforcer_DeleteNamespacedRole(t *testing.T) {
 	})
 
 	t.Run("delete namespaced role wrong namespace", func(t *testing.T) {
-		role := &openchoreov1alpha1.AuthzRole{
+		role := &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: "delete-wrong-ns", Namespace: testNs},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		}
 		if err := enforcer.k8sClient.Create(ctx, role); err != nil {
 			t.Fatalf("setup: %v", err)
@@ -470,15 +470,15 @@ func TestCasbinEnforcer_CreateClusterRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("create cluster role binding with single mapping", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"},
 		}}
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "crd-crb-1"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "admins"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "admins"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		created, err := enforcer.CreateClusterRoleBinding(ctx, binding)
@@ -497,33 +497,33 @@ func TestCasbinEnforcer_CreateClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(created.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", created.Spec.RoleMappings, wantMappings)
 		}
-		if created.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if created.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("effect = %s, want allow", created.Spec.Effect)
 		}
 	})
 
 	t.Run("create duplicate cluster role binding", func(t *testing.T) {
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "dev"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "dev"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if _, err := enforcer.CreateClusterRoleBinding(ctx, binding); err != nil {
 			t.Fatalf("first call error = %v", err)
 		}
-		_, err := enforcer.CreateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		_, err := enforcer.CreateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "dev"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "dev"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		})
 		if !errors.Is(err, authzcore.ErrRoleMappingAlreadyExists) {
@@ -532,17 +532,17 @@ func TestCasbinEnforcer_CreateClusterRoleBinding(t *testing.T) {
 	})
 
 	t.Run("create cluster role binding with multiple role mappings", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"}},
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "viewer"}},
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "editor"}},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"}},
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "viewer"}},
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "editor"}},
 		}
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "multi-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-group"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-group"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		created, err := enforcer.CreateClusterRoleBinding(ctx, binding)
@@ -555,7 +555,7 @@ func TestCasbinEnforcer_CreateClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(created.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", created.Spec.RoleMappings, wantMappings)
 		}
-		if created.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if created.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("effect = %s, want allow", created.Spec.Effect)
 		}
 
@@ -570,22 +570,22 @@ func TestCasbinEnforcer_CreateClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("fetched RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("fetched effect = %s, want allow", fetched.Spec.Effect)
 		}
 	})
 
 	t.Run("create cluster role binding with scoped mapping", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "ns-editor"},
-			Scope:   openchoreov1alpha1.ClusterTargetScope{Namespace: "acme", Project: "p1"},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "ns-editor"},
+			Scope:   openritiv1alpha1.ClusterTargetScope{Namespace: "acme", Project: "p1"},
 		}}
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "scoped-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scoped-group"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scoped-group"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		created, err := enforcer.CreateClusterRoleBinding(ctx, binding)
@@ -623,15 +623,15 @@ func TestCasbinEnforcer_GetClusterRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("get existing with single mapping", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "ops-role"},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "ops-role"},
 		}}
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "get-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "ops"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "ops"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -648,22 +648,22 @@ func TestCasbinEnforcer_GetClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("effect = %s, want allow", fetched.Spec.Effect)
 		}
 	})
 
 	t.Run("get existing with multiple mappings", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "role-x"}},
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "role-y"}},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "role-x"}},
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "role-y"}},
 		}
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "get-multi-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-ops"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-ops"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectDeny,
+				Effect:       openritiv1alpha1.EffectDeny,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -680,22 +680,22 @@ func TestCasbinEnforcer_GetClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("effect = %s, want deny", fetched.Spec.Effect)
 		}
 	})
 
 	t.Run("get existing with scoped mapping", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "ns-role"},
-			Scope:   openchoreov1alpha1.ClusterTargetScope{Namespace: "acme", Project: "p1"},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "ns-role"},
+			Scope:   openritiv1alpha1.ClusterTargetScope{Namespace: "acme", Project: "p1"},
 		}}
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "get-scoped-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scoped-ops"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scoped-ops"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -725,14 +725,14 @@ func TestCasbinEnforcer_ListClusterRoleBindings(t *testing.T) {
 	ctx := context.Background()
 
 	for _, name := range []string{"list-crb-1", "list-crb-2"} {
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "r"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "r"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -755,29 +755,29 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("update existing cluster role binding with single mapping", func(t *testing.T) {
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "old-group"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "old-role"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "old-group"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "old-role"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
 			t.Fatalf("setup: %v", err)
 		}
 
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "new-role"},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "new-role"},
 		}}
-		updated, err := enforcer.UpdateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		updated, err := enforcer.UpdateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "new-group"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "new-group"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectDeny,
+				Effect:       openritiv1alpha1.EffectDeny,
 			},
 		})
 		if err != nil {
@@ -792,21 +792,21 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(updated.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", updated.Spec.RoleMappings, wantMappings)
 		}
-		if updated.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if updated.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("effect = %s, want deny", updated.Spec.Effect)
 		}
 	})
 
 	t.Run("update cluster role binding with multiple role mappings", func(t *testing.T) {
 		// Create with a single mapping first
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-multi-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{
-					{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "initial-role"}},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{
+					{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "initial-role"}},
 				},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -814,16 +814,16 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding(t *testing.T) {
 		}
 
 		// Update to multiple mappings and change effect
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "role-a"}},
-			{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "role-b"}},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "role-a"}},
+			{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "role-b"}},
 		}
-		updated, err := enforcer.UpdateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		updated, err := enforcer.UpdateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-multi-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectDeny,
+				Effect:       openritiv1alpha1.EffectDeny,
 			},
 		})
 		if err != nil {
@@ -835,7 +835,7 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(updated.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", updated.Spec.RoleMappings, wantMappings)
 		}
-		if updated.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if updated.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("effect = %s, want deny", updated.Spec.Effect)
 		}
 
@@ -850,36 +850,36 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("fetched RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("fetched effect = %s, want deny", fetched.Spec.Effect)
 		}
 	})
 
 	t.Run("update cluster role binding to add scope", func(t *testing.T) {
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-scope-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scope-team"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "viewer"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scope-team"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "viewer"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
 			t.Fatalf("setup: %v", err)
 		}
 
-		wantMappings := []openchoreov1alpha1.ClusterRoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "viewer"},
-			Scope:   openchoreov1alpha1.ClusterTargetScope{Namespace: "acme", Project: "p1"},
+		wantMappings := []openritiv1alpha1.ClusterRoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "viewer"},
+			Scope:   openritiv1alpha1.ClusterTargetScope{Namespace: "acme", Project: "p1"},
 		}}
-		updated, err := enforcer.UpdateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		updated, err := enforcer.UpdateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-scope-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scope-team"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "scope-team"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		})
 		if err != nil {
@@ -900,14 +900,14 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding(t *testing.T) {
 	})
 
 	t.Run("update non-existent cluster role binding", func(t *testing.T) {
-		_, err := enforcer.UpdateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		_, err := enforcer.UpdateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "no-exist-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "r"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "r"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		})
 		if !errors.Is(err, authzcore.ErrRoleMappingNotFound) {
@@ -933,16 +933,16 @@ func TestCasbinEnforcer_CreateNamespacedRoleBinding(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("create namespaced role binding with single mapping", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.RoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "dev-role"},
-			Scope:   openchoreov1alpha1.TargetScope{Project: "p1"},
+		wantMappings := []openritiv1alpha1.RoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "dev-role"},
+			Scope:   openritiv1alpha1.TargetScope{Project: "p1"},
 		}}
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "crd-rb-1", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		created, err := enforcer.CreateNamespacedRoleBinding(ctx, binding)
@@ -958,31 +958,31 @@ func TestCasbinEnforcer_CreateNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(created.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", created.Spec.RoleMappings, wantMappings)
 		}
-		if created.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if created.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("effect = %s, want allow", created.Spec.Effect)
 		}
 	})
 
 	t.Run("create namespaced role binding with multiple mappings", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.RoleMapping{
+		wantMappings := []openritiv1alpha1.RoleMapping{
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "viewer-role"},
-				Scope:   openchoreov1alpha1.TargetScope{Project: "proj-a"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "viewer-role"},
+				Scope:   openritiv1alpha1.TargetScope{Project: "proj-a"},
 			},
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "admin-role"},
-				Scope:   openchoreov1alpha1.TargetScope{Project: "proj-b", Component: "comp-1"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "admin-role"},
+				Scope:   openritiv1alpha1.TargetScope{Project: "proj-b", Component: "comp-1"},
 			},
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "editor-role"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "editor-role"},
 			},
 		}
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "multi-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-devs"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-devs"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		created, err := enforcer.CreateNamespacedRoleBinding(ctx, binding)
@@ -995,7 +995,7 @@ func TestCasbinEnforcer_CreateNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(created.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", created.Spec.RoleMappings, wantMappings)
 		}
-		if created.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if created.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("effect = %s, want allow", created.Spec.Effect)
 		}
 
@@ -1013,27 +1013,27 @@ func TestCasbinEnforcer_CreateNamespacedRoleBinding(t *testing.T) {
 	})
 
 	t.Run("create duplicate namespaced role binding", func(t *testing.T) {
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "r"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "r"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if _, err := enforcer.CreateNamespacedRoleBinding(ctx, binding); err != nil {
 			t.Fatalf("first call error = %v", err)
 		}
-		_, err := enforcer.CreateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{
+		_, err := enforcer.CreateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "dup-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "r"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "r"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		})
 		if !errors.Is(err, authzcore.ErrRoleMappingAlreadyExists) {
@@ -1055,15 +1055,15 @@ func TestCasbinEnforcer_GetNamespacedRoleBinding(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("get existing with single mapping", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.RoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "ops-role"},
+		wantMappings := []openritiv1alpha1.RoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "ops-role"},
 		}}
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "get-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "ops"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "ops"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectAllow,
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1080,28 +1080,28 @@ func TestCasbinEnforcer_GetNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectAllow {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectAllow {
 			t.Errorf("effect = %s, want allow", fetched.Spec.Effect)
 		}
 	})
 
 	t.Run("get existing with multiple mappings", func(t *testing.T) {
-		wantMappings := []openchoreov1alpha1.RoleMapping{
+		wantMappings := []openritiv1alpha1.RoleMapping{
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "role-a"},
-				Scope:   openchoreov1alpha1.TargetScope{Project: "proj-1"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "role-a"},
+				Scope:   openritiv1alpha1.TargetScope{Project: "proj-1"},
 			},
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "role-b"},
-				Scope:   openchoreov1alpha1.TargetScope{Project: "proj-2", Component: "comp-x"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "role-b"},
+				Scope:   openritiv1alpha1.TargetScope{Project: "proj-2", Component: "comp-x"},
 			},
 		}
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "get-multi-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-ops"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "multi-ops"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectDeny,
+				Effect:       openritiv1alpha1.EffectDeny,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1118,7 +1118,7 @@ func TestCasbinEnforcer_GetNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("effect = %s, want deny", fetched.Spec.Effect)
 		}
 	})
@@ -1151,14 +1151,14 @@ func TestCasbinEnforcer_ListNamespacedRoleBindings(t *testing.T) {
 		{"list-rb-2", testNs},
 		{"list-rb-other", "other-ns"},
 	} {
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: r.name, Namespace: r.ns},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "r"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "r"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1198,30 +1198,30 @@ func TestCasbinEnforcer_UpdateNamespacedRoleBinding(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("update existing namespaced role binding with single mapping", func(t *testing.T) {
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "old-group"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "old-role"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "old-group"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "old-role"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
 			t.Fatalf("setup: %v", err)
 		}
 
-		wantMappings := []openchoreov1alpha1.RoleMapping{{
-			RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "new-role"},
-			Scope:   openchoreov1alpha1.TargetScope{Project: "p1", Component: "c1"},
+		wantMappings := []openritiv1alpha1.RoleMapping{{
+			RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "new-role"},
+			Scope:   openritiv1alpha1.TargetScope{Project: "p1", Component: "c1"},
 		}}
-		updated, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{
+		updated, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "new-group"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "new-group"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectDeny,
+				Effect:       openritiv1alpha1.EffectDeny,
 			},
 		})
 		if err != nil {
@@ -1236,21 +1236,21 @@ func TestCasbinEnforcer_UpdateNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(updated.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", updated.Spec.RoleMappings, wantMappings)
 		}
-		if updated.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if updated.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("effect = %s, want deny", updated.Spec.Effect)
 		}
 	})
 
 	t.Run("update namespaced role binding with multiple mappings", func(t *testing.T) {
 		// Create with a single mapping
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-multi-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "initial"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "initial"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1258,22 +1258,22 @@ func TestCasbinEnforcer_UpdateNamespacedRoleBinding(t *testing.T) {
 		}
 
 		// Update to multiple mappings and change effect
-		wantMappings := []openchoreov1alpha1.RoleMapping{
+		wantMappings := []openritiv1alpha1.RoleMapping{
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "role-a"},
-				Scope:   openchoreov1alpha1.TargetScope{Project: "proj-1"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "role-a"},
+				Scope:   openritiv1alpha1.TargetScope{Project: "proj-1"},
 			},
 			{
-				RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "role-b"},
-				Scope:   openchoreov1alpha1.TargetScope{Project: "proj-2", Component: "comp-1"},
+				RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "role-b"},
+				Scope:   openritiv1alpha1.TargetScope{Project: "proj-2", Component: "comp-1"},
 			},
 		}
-		updated, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{
+		updated, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "update-multi-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "team"},
 				RoleMappings: wantMappings,
-				Effect:       openchoreov1alpha1.EffectDeny,
+				Effect:       openritiv1alpha1.EffectDeny,
 			},
 		})
 		if err != nil {
@@ -1285,7 +1285,7 @@ func TestCasbinEnforcer_UpdateNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(updated.Spec.RoleMappings, wantMappings) {
 			t.Errorf("RoleMappings = %v, want %v", updated.Spec.RoleMappings, wantMappings)
 		}
-		if updated.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if updated.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("effect = %s, want deny", updated.Spec.Effect)
 		}
 
@@ -1300,20 +1300,20 @@ func TestCasbinEnforcer_UpdateNamespacedRoleBinding(t *testing.T) {
 		if !reflect.DeepEqual(fetched.Spec.RoleMappings, wantMappings) {
 			t.Errorf("fetched RoleMappings = %v, want %v", fetched.Spec.RoleMappings, wantMappings)
 		}
-		if fetched.Spec.Effect != openchoreov1alpha1.EffectDeny {
+		if fetched.Spec.Effect != openritiv1alpha1.EffectDeny {
 			t.Errorf("fetched effect = %s, want deny", fetched.Spec.Effect)
 		}
 	})
 
 	t.Run("update non-existent namespaced role binding", func(t *testing.T) {
-		_, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{
+		_, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "no-exist-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "r"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "g"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "r"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		})
 		if !errors.Is(err, authzcore.ErrRoleMappingNotFound) {
@@ -1335,14 +1335,14 @@ func TestCasbinEnforcer_DeleteClusterRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("delete existing cluster role binding", func(t *testing.T) {
-		binding := &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		binding := &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "delete-crb"},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "ops"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "ops"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1354,7 +1354,7 @@ func TestCasbinEnforcer_DeleteClusterRoleBinding(t *testing.T) {
 		}
 
 		// Verify the CRD is gone
-		var crd openchoreov1alpha1.ClusterAuthzRoleBinding
+		var crd openritiv1alpha1.ClusterAuthzRoleBinding
 		err := enforcer.k8sClient.Get(ctx, client.ObjectKey{Name: "delete-crb"}, &crd)
 		if !k8serrors.IsNotFound(err) {
 			t.Errorf("expected NotFound after delete, got err = %v", err)
@@ -1376,14 +1376,14 @@ func TestCasbinEnforcer_DeleteNamespacedRoleBinding(t *testing.T) {
 	const testNs = "acme"
 
 	t.Run("delete existing namespaced role binding", func(t *testing.T) {
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "delete-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "dev-role"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "dev-role"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1395,7 +1395,7 @@ func TestCasbinEnforcer_DeleteNamespacedRoleBinding(t *testing.T) {
 		}
 
 		// Verify the CRD is gone
-		var crd openchoreov1alpha1.AuthzRoleBinding
+		var crd openritiv1alpha1.AuthzRoleBinding
 		err := enforcer.k8sClient.Get(ctx, client.ObjectKey{Name: "delete-rb", Namespace: testNs}, &crd)
 		if !k8serrors.IsNotFound(err) {
 			t.Errorf("expected NotFound after delete, got err = %v", err)
@@ -1410,14 +1410,14 @@ func TestCasbinEnforcer_DeleteNamespacedRoleBinding(t *testing.T) {
 	})
 
 	t.Run("delete namespaced role binding wrong namespace", func(t *testing.T) {
-		binding := &openchoreov1alpha1.AuthzRoleBinding{
+		binding := &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: "delete-wrong-ns-rb", Namespace: testNs},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "dev-role"},
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: testClaimGroups, Value: "devs"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "dev-role"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		}
 		if err := enforcer.k8sClient.Create(ctx, binding); err != nil {
@@ -1437,9 +1437,9 @@ func TestCasbinEnforcer_ListClusterRoles_WithLimit(t *testing.T) {
 
 	// Seed 3 cluster roles
 	for _, name := range []string{"limit-cr-1", "limit-cr-2", "limit-cr-3"} {
-		_, err := enforcer.CreateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{
+		_, err := enforcer.CreateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		require.NoError(t, err, "CreateClusterRole(%s) error", name)
 	}
@@ -1475,9 +1475,9 @@ func TestCasbinEnforcer_ListClusterRoles_NoLimit(t *testing.T) {
 
 	// Seed 2 items so there's something to count
 	for _, name := range []string{"nolimit-cr-1", "nolimit-cr-2"} {
-		_, err := enforcer.CreateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{
+		_, err := enforcer.CreateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		require.NoError(t, err, "CreateClusterRole(%s) error", name)
 	}
@@ -1502,9 +1502,9 @@ func TestCasbinEnforcer_ListNamespacedRoles_WithLimit(t *testing.T) {
 	ns := "test-ns-list"
 
 	for _, name := range []string{"limit-r-1", "limit-r-2"} {
-		_, err := enforcer.CreateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{
+		_, err := enforcer.CreateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+			Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 		})
 		require.NoError(t, err, "CreateNamespacedRole(%s) error", name)
 	}
@@ -1532,14 +1532,14 @@ func TestCasbinEnforcer_ListClusterRoleBindings_WithLimit(t *testing.T) {
 	ctx := context.Background()
 
 	for _, name := range []string{"limit-crb-1", "limit-crb-2"} {
-		_, err := enforcer.CreateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+		_, err := enforcer.CreateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
-			Spec: openchoreov1alpha1.ClusterAuthzRoleBindingSpec{
-				Entitlement: openchoreov1alpha1.EntitlementClaim{Claim: "groups", Value: "admins"},
-				RoleMappings: []openchoreov1alpha1.ClusterRoleMapping{{
-					RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"},
+			Spec: openritiv1alpha1.ClusterAuthzRoleBindingSpec{
+				Entitlement: openritiv1alpha1.EntitlementClaim{Claim: "groups", Value: "admins"},
+				RoleMappings: []openritiv1alpha1.ClusterRoleMapping{{
+					RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindClusterAuthzRole, Name: "admin"},
 				}},
-				Effect: openchoreov1alpha1.EffectAllow,
+				Effect: openritiv1alpha1.EffectAllow,
 			},
 		})
 		require.NoError(t, err, "CreateClusterRoleBinding(%s) error", name)
@@ -1569,12 +1569,12 @@ func TestCasbinEnforcer_ListNamespacedRoleBindings_WithLimit(t *testing.T) {
 	ns := "test-ns-rb-list"
 
 	for _, name := range []string{"limit-rb-1", "limit-rb-2"} {
-		_, err := enforcer.CreateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{
+		_, err := enforcer.CreateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec: openchoreov1alpha1.AuthzRoleBindingSpec{
-				Entitlement:  openchoreov1alpha1.EntitlementClaim{Claim: "groups", Value: "devs"},
-				RoleMappings: []openchoreov1alpha1.RoleMapping{{RoleRef: openchoreov1alpha1.RoleRef{Kind: openchoreov1alpha1.RoleRefKindAuthzRole, Name: "viewer"}}},
-				Effect:       openchoreov1alpha1.EffectAllow,
+			Spec: openritiv1alpha1.AuthzRoleBindingSpec{
+				Entitlement:  openritiv1alpha1.EntitlementClaim{Claim: "groups", Value: "devs"},
+				RoleMappings: []openritiv1alpha1.RoleMapping{{RoleRef: openritiv1alpha1.RoleRef{Kind: openritiv1alpha1.RoleRefKindAuthzRole, Name: "viewer"}}},
+				Effect:       openritiv1alpha1.EffectAllow,
 			},
 		})
 		require.NoError(t, err, "CreateNamespacedRoleBinding(%s) error", name)
@@ -1601,9 +1601,9 @@ func TestCasbinEnforcer_ListNamespacedRoleBindings_WithLimit(t *testing.T) {
 func TestCasbinEnforcer_UpdateClusterRole_NotFound(t *testing.T) {
 	enforcer := setupTestEnforcer(t)
 	ctx := context.Background()
-	_, err := enforcer.UpdateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{
+	_, err := enforcer.UpdateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{
 		ObjectMeta: metav1.ObjectMeta{Name: "non-existent-cr"},
-		Spec:       openchoreov1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
+		Spec:       openritiv1alpha1.ClusterAuthzRoleSpec{Actions: []string{"component:view"}},
 	})
 	require.Error(t, err, "UpdateClusterRole non-existent should return error")
 }
@@ -1611,9 +1611,9 @@ func TestCasbinEnforcer_UpdateClusterRole_NotFound(t *testing.T) {
 func TestCasbinEnforcer_UpdateNamespacedRole_NotFound(t *testing.T) {
 	enforcer := setupTestEnforcer(t)
 	ctx := context.Background()
-	_, err := enforcer.UpdateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{
+	_, err := enforcer.UpdateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{
 		ObjectMeta: metav1.ObjectMeta{Name: "non-existent-r", Namespace: "acme"},
-		Spec:       openchoreov1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
+		Spec:       openritiv1alpha1.AuthzRoleSpec{Actions: []string{"component:view"}},
 	})
 	require.Error(t, err, "UpdateNamespacedRole non-existent should return error")
 }
@@ -1621,7 +1621,7 @@ func TestCasbinEnforcer_UpdateNamespacedRole_NotFound(t *testing.T) {
 func TestCasbinEnforcer_UpdateClusterRoleBinding_NotFound(t *testing.T) {
 	enforcer := setupTestEnforcer(t)
 	ctx := context.Background()
-	_, err := enforcer.UpdateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{
+	_, err := enforcer.UpdateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "non-existent-crb"},
 	})
 	require.Error(t, err, "UpdateClusterRoleBinding non-existent should return error")
@@ -1630,7 +1630,7 @@ func TestCasbinEnforcer_UpdateClusterRoleBinding_NotFound(t *testing.T) {
 func TestCasbinEnforcer_UpdateNamespacedRoleBinding_NotFound(t *testing.T) {
 	enforcer := setupTestEnforcer(t)
 	ctx := context.Background()
-	_, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{
+	_, err := enforcer.UpdateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "non-existent-rb", Namespace: "acme"},
 	})
 	require.Error(t, err, "UpdateNamespacedRoleBinding non-existent should return error")

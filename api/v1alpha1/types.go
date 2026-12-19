@@ -1,11 +1,11 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
 
 import "encoding/json"
 
-// This file contains common types shared across multiple OpenChoreo CRDs
+// This file contains common types shared across multiple OpenRiti CRDs
 
 // ReleaseState defines the desired state of the Release created by a binding
 type ReleaseState string
@@ -25,7 +25,7 @@ const (
 	// client that makes a change, to state its cause when it cannot be told from the spec.
 	// Its only value is "Promote", on a binding created by promotion, honored only for the
 	// binding's first revision. The binding controller removes it once the revision is written.
-	AnnotationKeyRevisionCause = "openchoreo.dev/revision-cause"
+	AnnotationKeyRevisionCause = "openriti.dev/revision-cause"
 
 	// AnnotationKeyChangeMessage is set on a ReleaseBinding or ResourceReleaseBinding,
 	// in the same write as a spec change, to say why the change was made. It is
@@ -34,7 +34,7 @@ const (
 	// written. A change that makes an earlier revision active again, such as a
 	// rollback, creates no revision; its message is put on the binding's
 	// RevisionReactivated event instead.
-	AnnotationKeyChangeMessage = "openchoreo.dev/change-message"
+	AnnotationKeyChangeMessage = "openriti.dev/change-message"
 )
 
 // RevisionCause records why a binding revision was created.
@@ -80,7 +80,7 @@ const (
 	RevisionHealthUnknown RevisionHealth = "Unknown"
 )
 
-// BindingMode decides whether a binding deploys what OpenChoreo renders or
+// BindingMode decides whether a binding deploys what OpenRiti renders or
 // observes objects that already run on the data plane.
 // +kubebuilder:validation:Enum=Manage;Observe
 type BindingMode string

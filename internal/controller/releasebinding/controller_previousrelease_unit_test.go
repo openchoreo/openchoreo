@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -17,24 +17,24 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestPreviousDataPlaneResources(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 
 	const releaseName = "my-component-staging"
-	releaseBinding := &openchoreov1alpha1.ReleaseBinding{
+	releaseBinding := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-component-staging", Namespace: testNamespace, UID: "rb-uid"},
 	}
 
 	// release returns a dataplane Release holding one resource with the given raw JSON
-	release := func(controlled bool, raw string) *openchoreov1alpha1.RenderedRelease {
-		rel := &openchoreov1alpha1.RenderedRelease{
+	release := func(controlled bool, raw string) *openritiv1alpha1.RenderedRelease {
+		rel := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: testNamespace},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Resources: []openchoreov1alpha1.RenderedManifest{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Resources: []openritiv1alpha1.RenderedManifest{
 					{ID: "configmap-app-env", Object: &runtime.RawExtension{Raw: []byte(raw)}},
 				},
 			},
@@ -48,10 +48,10 @@ func TestPreviousDataPlaneResources(t *testing.T) {
 
 	withEmptyResource := release(true, configMap)
 	withEmptyResource.Spec.Resources = append(withEmptyResource.Spec.Resources,
-		openchoreov1alpha1.RenderedManifest{ID: "empty", Object: &runtime.RawExtension{}})
+		openritiv1alpha1.RenderedManifest{ID: "empty", Object: &runtime.RawExtension{}})
 	withNonObjectResource := release(true, configMap)
 	withNonObjectResource.Spec.Resources = append(withNonObjectResource.Spec.Resources,
-		openchoreov1alpha1.RenderedManifest{ID: "list", Object: &runtime.RawExtension{Raw: []byte(`["not", "an", "object"]`)}})
+		openritiv1alpha1.RenderedManifest{ID: "list", Object: &runtime.RawExtension{Raw: []byte(`["not", "an", "object"]`)}})
 
 	tests := []struct {
 		name    string

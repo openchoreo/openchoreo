@@ -1,6 +1,6 @@
-# Build Failure Diagnosis with OpenChoreo MCP Server
+# Build Failure Diagnosis with OpenRiti MCP Server
 
-This guide walks you through a build failure debugging scenario using the OpenChoreo MCP server and AI assistants. You'll trigger a build with a misconfigured Dockerfile path, then use MCP tools to find the failure, inspect the logs, and diagnose the root cause.
+This guide walks you through a build failure debugging scenario using the OpenRiti MCP server and AI assistants. You'll trigger a build with a misconfigured Dockerfile path, then use MCP tools to find the failure, inspect the logs, and diagnose the root cause.
 
 ## Prerequisites
 
@@ -9,8 +9,8 @@ Before starting this guide, ensure you have completed all [prerequisites](../REA
 Additionally, you need:
 
 1. **Go Docker Greeter sample deployed** — follow the [Go Docker Greeter](../../from-source/services/go-docker-greeter/) sample to deploy the greeting service from source. Wait for the initial build (`greeting-service-build-01`) to complete successfully before proceeding.
-2. **Workflow plane** installed and running — see [Setup Workflow Plane](https://openchoreo.dev/docs/getting-started/try-it-out/on-k3d-locally/#step-6-setup-workflow-plane-optional) guide
-3. **Both MCP servers configured** — you need both the Control Plane and Observability Plane MCP servers connected to your AI assistant. See the [Configuration Guide](https://openchoreo.dev/docs/ai/mcp-servers)
+2. **Workflow plane** installed and running — see [Setup Workflow Plane](https://openriti.dev/docs/getting-started/try-it-out/on-k3d-locally/#step-6-setup-workflow-plane-optional) guide
+3. **Both MCP servers configured** — you need both the Control Plane and Observability Plane MCP servers connected to your AI assistant. See the [Configuration Guide](https://openriti.dev/docs/ai/mcp-servers)
 
 ## What You'll Learn
 
@@ -36,20 +36,20 @@ Trigger a new workflow run with a wrong Dockerfile path using `kubectl`:
 
 ```bash
 cat <<EOF | kubectl apply -f -
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: greeting-service-build-02
   labels:
-    openchoreo.dev/project: "default"
-    openchoreo.dev/component: "greeting-service"
+    openriti.dev/project: "default"
+    openriti.dev/component: "greeting-service"
 spec:
   workflow:
     kind: ClusterWorkflow
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/service-go-greeter"

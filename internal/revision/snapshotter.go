@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -32,15 +32,15 @@ const (
 	// rather than the name because label values are capped at 63 characters and
 	// because a binding deleted and recreated under the same name must not pick
 	// up the old binding's revisions while garbage collection catches up.
-	LabelKeyBindingUID = "openchoreo.dev/binding-uid"
+	LabelKeyBindingUID = "openriti.dev/binding-uid"
 
 	// LabelKeyReleaseBinding carries the owning ReleaseBinding's name, for humans
 	// and kubectl selectors. Names longer than a label value allows are shortened
 	// with LabelValue.
-	LabelKeyReleaseBinding = "openchoreo.dev/release-binding"
+	LabelKeyReleaseBinding = "openriti.dev/release-binding"
 
 	// LabelKeyResourceReleaseBinding carries the owning ResourceReleaseBinding's name.
-	LabelKeyResourceReleaseBinding = "openchoreo.dev/resource-release-binding"
+	LabelKeyResourceReleaseBinding = "openriti.dev/resource-release-binding"
 
 	// AnnotationKeyBindingGeneration records the binding metadata.generation at
 	// which a revision last became active: when it was created, and again each
@@ -48,7 +48,7 @@ const (
 	// highest value is the binding's current revision. A reconcile working from
 	// a binding no newer than that (informer cache lag) must not record or
 	// activate anything.
-	AnnotationKeyBindingGeneration = "openchoreo.dev/binding-generation"
+	AnnotationKeyBindingGeneration = "openriti.dev/binding-generation"
 
 	// AnnotationKeyPreviousRevision records, each time a revision becomes active,
 	// the number of the revision that was active just before it: "0" when there
@@ -56,7 +56,7 @@ const (
 	// current revision it names the revision a rollback without an explicit
 	// target returns to (see PreviousActive). Revision numbers are never reused,
 	// so it cannot name a different revision later.
-	AnnotationKeyPreviousRevision = "openchoreo.dev/previous-revision"
+	AnnotationKeyPreviousRevision = "openriti.dev/previous-revision"
 
 	// maxLabelValueLength is the Kubernetes label value limit.
 	maxLabelValueLength = 63
@@ -87,20 +87,20 @@ type Adapter[B client.Object, R client.Object] interface {
 	// SnapshotHash returns spec.snapshotHash.
 	SnapshotHash(rev R) string
 	// RecordedCause returns spec.cause.
-	RecordedCause(rev R) openchoreov1alpha1.RevisionCause
+	RecordedCause(rev R) openritiv1alpha1.RevisionCause
 	// Status returns the revision's status for in-place modification.
-	Status(rev R) *openchoreov1alpha1.BindingRevisionStatus
+	Status(rev R) *openritiv1alpha1.BindingRevisionStatus
 	// HashInput returns the part of the binding spec whose changes create a revision.
 	HashInput(binding B) any
 	// Labels returns the kind-specific labels for the binding's revisions.
 	Labels(binding B) map[string]string
 	// Build returns a revision with its spec filled in. Metadata is set by the Snapshotter.
-	Build(binding B, number int64, cause openchoreov1alpha1.RevisionCause, hash string) R
+	Build(binding B, number int64, cause openritiv1alpha1.RevisionCause, hash string) R
 	// Cause classifies a spec change from the spec alone, for changes the
 	// binding's cause annotation does not decide. latest is the revision being
 	// replaced, the binding's current one; hasLatest is false when the binding
 	// has no revision yet.
-	Cause(binding B, latest R, hasLatest bool) openchoreov1alpha1.RevisionCause
+	Cause(binding B, latest R, hasLatest bool) openritiv1alpha1.RevisionCause
 	// KnownGoodEligible reports whether the revision can become known-good. A
 	// revision that undeploys is not a rollback target, however healthy.
 	KnownGoodEligible(rev R) bool
@@ -139,7 +139,7 @@ type Result struct {
 	Reactivated bool
 	// Cause is the cause of a revision this call created or found already
 	// created; empty when no new revision was needed.
-	Cause openchoreov1alpha1.RevisionCause
+	Cause openritiv1alpha1.RevisionCause
 	// Highest is the highest revision number the binding has recorded: its
 	// status.highestRevision or any revision Record saw, whichever is higher.
 	// Bindings publish it as status.highestRevision.
@@ -296,7 +296,7 @@ func (s *Snapshotter[B, R]) Record(ctx context.Context, binding B) (Result, erro
 // window is still running, ObserveHealth returns how long is left, for the
 // caller to requeue after; nothing here sleeps.
 func (s *Snapshotter[B, R]) ObserveHealth(ctx context.Context, binding B,
-	health openchoreov1alpha1.RevisionHealth) (time.Duration, error) {
+	health openritiv1alpha1.RevisionHealth) (time.Duration, error) {
 	revs, err := s.list(ctx, s.Client, binding)
 	if err != nil {
 		return 0, err
@@ -322,7 +322,7 @@ func (s *Snapshotter[B, R]) ObserveHealth(ctx context.Context, binding B,
 
 	eligible := s.Adapter.KnownGoodEligible(active)
 	var requeueAfter time.Duration
-	err = s.updateStatus(ctx, active, func(status *openchoreov1alpha1.BindingRevisionStatus) bool {
+	err = s.updateStatus(ctx, active, func(status *openritiv1alpha1.BindingRevisionStatus) bool {
 		requeueAfter = 0
 		if !status.Active {
 			// Read again after a conflict, the revision is no longer active.
@@ -337,19 +337,19 @@ func (s *Snapshotter[B, R]) ObserveHealth(ctx context.Context, binding B,
 			changed = true
 		}
 		switch {
-		case health == openchoreov1alpha1.RevisionHealthHealthy && status.HealthySince == nil:
+		case health == openritiv1alpha1.RevisionHealthHealthy && status.HealthySince == nil:
 			// Stored with whole seconds, so rounded up: a start read back from
 			// the API never precedes the observation, and the window never ends
 			// early.
 			since := metav1.NewTime(ceilSecond(now.Time))
 			status.HealthySince = &since
 			changed = true
-		case health != openchoreov1alpha1.RevisionHealthHealthy && status.HealthySince != nil:
+		case health != openritiv1alpha1.RevisionHealthHealthy && status.HealthySince != nil:
 			status.HealthySince = nil
 			changed = true
 		}
 
-		if !status.KnownGood && eligible && health == openchoreov1alpha1.RevisionHealthHealthy {
+		if !status.KnownGood && eligible && health == openritiv1alpha1.RevisionHealthHealthy {
 			if remaining := s.KnownGoodWindow - now.Sub(status.HealthySince.Time); s.KnownGoodWindow <= 0 || remaining <= 0 {
 				status.KnownGood = true
 				changed = true
@@ -664,10 +664,10 @@ func (s *Snapshotter[B, R]) highestOrphaned(ctx context.Context, binding B) (int
 
 // cause classifies the change. A Promote cause annotation decides a binding's
 // first revision; anything else is classified by the adapter from the spec.
-func (s *Snapshotter[B, R]) cause(binding B, current R, hasCurrent bool) openchoreov1alpha1.RevisionCause {
-	if !hasCurrent && openchoreov1alpha1.RevisionCause(
-		binding.GetAnnotations()[openchoreov1alpha1.AnnotationKeyRevisionCause]) == openchoreov1alpha1.RevisionCausePromote {
-		return openchoreov1alpha1.RevisionCausePromote
+func (s *Snapshotter[B, R]) cause(binding B, current R, hasCurrent bool) openritiv1alpha1.RevisionCause {
+	if !hasCurrent && openritiv1alpha1.RevisionCause(
+		binding.GetAnnotations()[openritiv1alpha1.AnnotationKeyRevisionCause]) == openritiv1alpha1.RevisionCausePromote {
+		return openritiv1alpha1.RevisionCausePromote
 	}
 	return s.Adapter.Cause(binding, current, hasCurrent)
 }
@@ -675,8 +675,8 @@ func (s *Snapshotter[B, R]) cause(binding B, current R, hasCurrent bool) opencho
 // changeAnnotations are set on a binding to describe one change and removed
 // once a revision records it.
 var changeAnnotations = []string{
-	openchoreov1alpha1.AnnotationKeyRevisionCause,
-	openchoreov1alpha1.AnnotationKeyChangeMessage,
+	openritiv1alpha1.AnnotationKeyRevisionCause,
+	openritiv1alpha1.AnnotationKeyChangeMessage,
 }
 
 // clearChangeAnnotations removes the cause and change-message annotations from
@@ -734,17 +734,17 @@ func (s *Snapshotter[B, R]) clearChangeAnnotations(ctx context.Context, binding 
 // active one is not written and the error is returned, so a retry completes the
 // deactivation first.
 func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active int64, restart bool,
-	activation *openchoreov1alpha1.RevisionActivation) error {
+	activation *openritiv1alpha1.RevisionActivation) error {
 	var errs []error
 	project := func(rev R, want bool) {
-		err := s.updateStatus(ctx, rev, func(status *openchoreov1alpha1.BindingRevisionStatus) bool {
+		err := s.updateStatus(ctx, rev, func(status *openritiv1alpha1.BindingRevisionStatus) bool {
 			start := want && (restart || !status.Active || status.Health == "")
 			if status.Active == want && !start {
 				return false
 			}
 			if start {
 				now := metav1.NewTime(s.now())
-				status.Health = openchoreov1alpha1.RevisionHealthProgressing
+				status.Health = openritiv1alpha1.RevisionHealthProgressing
 				status.ObservedAt = &now
 				status.HealthySince = nil
 				if activation != nil {
@@ -778,7 +778,7 @@ func (s *Snapshotter[B, R]) projectStatus(ctx context.Context, revs []R, active 
 // active revision: at the binding's generation, with the binding's change
 // message, replacing the revision that was running. That is the one whose
 // status reads active, or else previous, the binding's current revision.
-func (s *Snapshotter[B, R]) activation(binding B, revs []R, active, previous int64) *openchoreov1alpha1.RevisionActivation {
+func (s *Snapshotter[B, R]) activation(binding B, revs []R, active, previous int64) *openritiv1alpha1.RevisionActivation {
 	replaced := previous
 	if running, ok := s.statusActive(revs); ok && s.Adapter.Number(running) != active {
 		replaced = s.Adapter.Number(running)
@@ -786,7 +786,7 @@ func (s *Snapshotter[B, R]) activation(binding B, revs []R, active, previous int
 	if replaced == active {
 		replaced = 0
 	}
-	return &openchoreov1alpha1.RevisionActivation{
+	return &openritiv1alpha1.RevisionActivation{
 		BindingGeneration: binding.GetGeneration(),
 		ReplacedRevision:  replaced,
 		Message:           ChangeMessage(binding.GetAnnotations()),
@@ -798,16 +798,16 @@ func (s *Snapshotter[B, R]) activation(binding B, revs []R, active, previous int
 // generation of the newest one already recorded is a retry of it -- a
 // reactivation whose status was written but whose activation annotations were
 // not -- and is not added again.
-func recordActivation(activations []openchoreov1alpha1.RevisionActivation, a openchoreov1alpha1.RevisionActivation,
-	now metav1.Time) []openchoreov1alpha1.RevisionActivation {
+func recordActivation(activations []openritiv1alpha1.RevisionActivation, a openritiv1alpha1.RevisionActivation,
+	now metav1.Time) []openritiv1alpha1.RevisionActivation {
 	if len(activations) > 0 && activations[0].BindingGeneration == a.BindingGeneration {
 		return activations
 	}
 	a.ActivatedAt = now
-	out := make([]openchoreov1alpha1.RevisionActivation, 0, min(len(activations)+1, openchoreov1alpha1.MaxRevisionActivations))
+	out := make([]openritiv1alpha1.RevisionActivation, 0, min(len(activations)+1, openritiv1alpha1.MaxRevisionActivations))
 	out = append(out, a)
 	for _, prev := range activations {
-		if len(out) == openchoreov1alpha1.MaxRevisionActivations {
+		if len(out) == openritiv1alpha1.MaxRevisionActivations {
 			break
 		}
 		out = append(out, prev)
@@ -821,7 +821,7 @@ func recordActivation(activations []openchoreov1alpha1.RevisionActivation, a ope
 // copy until its watch catches up -- and reapplies mutate to the fresh status,
 // so concurrent writers never overwrite each other's changes.
 func (s *Snapshotter[B, R]) updateStatus(ctx context.Context, rev R,
-	mutate func(status *openchoreov1alpha1.BindingRevisionStatus) bool) error {
+	mutate func(status *openritiv1alpha1.BindingRevisionStatus) bool) error {
 	first := true
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		if !first {

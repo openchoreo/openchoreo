@@ -1,7 +1,7 @@
-# This rule is not used by the project choreo itself.
+# This rule is not used by the project openriti itself.
 # It is provided to allow the cluster admin to help manage permissions for users.
 #
-# Grants read-only access to openchoreo.dev resources.
+# Grants read-only access to openriti.dev resources.
 # This role is intended for users who need visibility into these resources
 # without permissions to modify them. It is ideal for monitoring purposes and limited-access viewing.
 
@@ -9,12 +9,12 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   labels:
-    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/name: openriti
     app.kubernetes.io/managed-by: kustomize
   name: workflowplane-viewer-role
 rules:
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - workflowplanes
   verbs:
@@ -22,7 +22,7 @@ rules:
   - list
   - watch
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - workflowplanes/status
   verbs:

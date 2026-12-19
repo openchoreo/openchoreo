@@ -1,0 +1,27 @@
+apiVersion: v2
+name: openriti-observability-plane
+description: A Helm chart for OpenRiti Observability Plane
+type: application
+
+# Version strategy: latest-dev for development, replaced by CI for releases
+version: 0.0.0-latest-dev
+appVersion: "latest-dev"
+
+home: https://github.com/openriti-platform/openriti
+icon: https://openriti.dev/img/openriti-logo.svg
+sources:
+  - https://github.com/openriti-platform/openriti
+keywords:
+  - openriti
+  - internal-developer-platform
+  - idp
+  - kubernetes
+  - observability
+  - logging
+  - monitoring
+  - developer-experience
+  - devops
+  - platform-engineering
+maintainers:
+  - name: OpenRiti Team
+    url: https://github.com/openriti-platform/openriti

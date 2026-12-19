@@ -1,6 +1,6 @@
 # Registry Pull-Through Cache
 
-A Compose setup that runs local pull-through caches for container registries used by OpenChoreo.
+A Compose setup that runs local pull-through caches for container registries used by OpenRiti.
 This speeds up repeated image pulls during local development.
 
 ## How It Works
@@ -11,7 +11,7 @@ client using the cache) are served from local disk.
 
 ```mermaid
 flowchart LR
-    A[k3d node] -->|pull ghcr.io/openchoreo/controller| B[ghcr-cache :5601]
+    A[k3d node] -->|pull ghcr.io/openriti-platform/controller| B[ghcr-cache :5601]
     B -->|HIT| C[Serve from local disk]
     B -->|MISS| D[Fetch from ghcr.io]
     D --> E[Cache locally]
@@ -87,13 +87,13 @@ Use the purge script to invalidate stale images:
 
 ```bash
 # Purge a specific image:tag
-./purge-cache.sh openchoreo/controller:latest-dev
+./purge-cache.sh openriti/controller:latest-dev
 
 # Purge all tags of a repo
-./purge-cache.sh openchoreo/controller
+./purge-cache.sh openriti/controller
 
-# Purge all openchoreo repos
-./purge-cache.sh openchoreo/*
+# Purge all openriti repos
+./purge-cache.sh openriti/*
 
 # Purge from any registry (auto-detected)
 ./purge-cache.sh external-secrets/external-secrets:v2.0.1
@@ -128,10 +128,10 @@ Both scripts are idempotent and support `--revert`. They require `kubectl` and `
 
 ```bash
 # Patch ClusterWorkflows on the control plane cluster
-./patch-build-workflows.sh --context k3d-openchoreo-cp
+./patch-build-workflows.sh --context k3d-openriti-cp
 
 # Patch ClusterWorkflowTemplates on the workflow plane cluster
-./patch-build-templates.sh --context k3d-openchoreo-wp
+./patch-build-templates.sh --context k3d-openriti-wp
 ```
 
 ### Reverting

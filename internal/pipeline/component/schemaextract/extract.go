@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package schemaextract parses an endpoint's API schema (OpenAPI for HTTP,
@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // EndpointResource is one renderable route extracted from an endpoint's API

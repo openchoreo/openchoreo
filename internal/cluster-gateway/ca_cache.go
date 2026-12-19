@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // caCacheTTL is how long a client CA read from a Secret is reused by agent
@@ -19,7 +19,7 @@ type secretCAKey struct{ namespace, name, key string }
 
 // secretCAKeyFor returns the key a Secret reference resolves to. A reference
 // without a namespace points into the namespace of the plane CR that holds it.
-func secretCAKeyFor(ref *openchoreov1alpha1.SecretKeyReference, planeNamespace string) secretCAKey {
+func secretCAKeyFor(ref *openritiv1alpha1.SecretKeyReference, planeNamespace string) secretCAKey {
 	namespace := ref.Namespace
 	if namespace == "" {
 		namespace = planeNamespace

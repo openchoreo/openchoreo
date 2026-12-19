@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -7,9 +7,9 @@ import (
 	"context"
 	"log/slog"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // eventsServiceWithAuthz wraps an EventsQuerier and adds authorization checks.
@@ -34,20 +34,11 @@ func (s *eventsServiceWithAuthz) QueryEvents(
 	if err != nil {
 		return nil, err
 	}
-	// TODO: currently the obs API is not equipped to provide cluster level environments,
-	// once that is done update false to proper isClusterScoped value.
-	authzCtx := authzcore.Context{}
-	if req.SearchScope != nil && req.SearchScope.Component != nil {
-		scope := req.SearchScope.Component
-		authzCtx.Resource = authzcore.ResourceAttribute{
-			Environment: observerAuthz.FormatDualScopedResourceName(scope.Namespace, scope.Environment, false),
-		}
-	}
 	if err := observerAuthz.CheckAuthorization(
 		ctx, s.logger, s.pdp,
 		observerAuthz.ActionViewEvents,
 		resourceType, resourceName, hierarchy,
-		authzCtx,
+		observerAuthz.SearchScopeAuthzContext(req.SearchScope),
 	); err != nil {
 		return nil, err
 	}

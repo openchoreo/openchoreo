@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -13,8 +13,8 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var (
@@ -92,7 +92,7 @@ var _ = Describe("Connection Resolution", Ordered, Label("tier1"), func() {
 			kubeContext,
 			"get", "renderedrelease",
 			"-n", cpNs,
-			"-l", fmt.Sprintf("openchoreo.dev/component=%s,openchoreo.dev/environment=development", componentName),
+			"-l", fmt.Sprintf("openriti.dev/component=%s,openriti.dev/environment=development", componentName),
 			"-o", "json",
 		)
 		Expect(err).NotTo(HaveOccurred(), "failed to get RenderedRelease for %s", componentName)
@@ -393,11 +393,11 @@ var _ = Describe("Connection Resolution", Ordered, Label("tier1"), func() {
 })
 
 // getReleaseBindingStatus fetches a ReleaseBinding as full JSON and returns its typed status.
-func getReleaseBindingStatus(g Gomega, rbName string) openchoreov1alpha1.ReleaseBindingStatus {
+func getReleaseBindingStatus(g Gomega, rbName string) openritiv1alpha1.ReleaseBindingStatus {
 	return getReleaseBindingStatusInNs(g, cpNs, rbName)
 }
 
-func getReleaseBindingStatusInNs(g Gomega, namespace, rbName string) openchoreov1alpha1.ReleaseBindingStatus {
+func getReleaseBindingStatusInNs(g Gomega, namespace, rbName string) openritiv1alpha1.ReleaseBindingStatus {
 	output, err := framework.Kubectl(
 		kubeContext,
 		"get", "releasebinding", rbName,
@@ -406,7 +406,7 @@ func getReleaseBindingStatusInNs(g Gomega, namespace, rbName string) openchoreov
 	)
 	g.Expect(err).NotTo(HaveOccurred(), "failed to get ReleaseBinding %s in %s", rbName, namespace)
 
-	var rb openchoreov1alpha1.ReleaseBinding
+	var rb openritiv1alpha1.ReleaseBinding
 	g.Expect(json.Unmarshal([]byte(output), &rb)).To(Succeed(), "failed to unmarshal ReleaseBinding %s", rbName)
 	return rb.Status
 }

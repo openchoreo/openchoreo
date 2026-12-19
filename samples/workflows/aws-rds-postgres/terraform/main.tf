@@ -90,6 +90,6 @@ resource "aws_db_instance" "this" {
   skip_final_snapshot = true
 
   tags = {
-    ManagedBy = "openchoreo-workflow"
+    ManagedBy = "openriti-workflow"
   }
 }

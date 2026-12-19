@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package synth
@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // outsideMarker is written to a file that lives OUTSIDE the descriptor directory.
@@ -36,10 +36,10 @@ func pathFixture(t *testing.T) string {
 	return filepath.Join(appDir, "workload.yaml")
 }
 
-func newTestWorkload() *openchoreov1alpha1.Workload {
-	return &openchoreov1alpha1.Workload{
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{},
+func newTestWorkload() *openritiv1alpha1.Workload {
+	return &openritiv1alpha1.Workload{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{},
 		},
 	}
 }

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package output
@@ -36,7 +36,7 @@ func TestFindLatestRelease(t *testing.T) {
 
 	t.Run("single release file", func(t *testing.T) {
 		dir := t.TempDir()
-		writeYAML(t, dir, "my-comp-20250315-1.yaml", `apiVersion: openchoreo.dev/v1alpha1
+		writeYAML(t, dir, "my-comp-20250315-1.yaml", `apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: my-comp-20250315-1
@@ -51,17 +51,17 @@ metadata:
 
 	t.Run("multiple releases picks latest by name sort", func(t *testing.T) {
 		dir := t.TempDir()
-		writeYAML(t, dir, "my-comp-20250315-1.yaml", `apiVersion: openchoreo.dev/v1alpha1
+		writeYAML(t, dir, "my-comp-20250315-1.yaml", `apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: my-comp-20250315-1
 `)
-		writeYAML(t, dir, "my-comp-20250315-3.yaml", `apiVersion: openchoreo.dev/v1alpha1
+		writeYAML(t, dir, "my-comp-20250315-3.yaml", `apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: my-comp-20250315-3
 `)
-		writeYAML(t, dir, "my-comp-20250315-2.yaml", `apiVersion: openchoreo.dev/v1alpha1
+		writeYAML(t, dir, "my-comp-20250315-2.yaml", `apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: my-comp-20250315-2

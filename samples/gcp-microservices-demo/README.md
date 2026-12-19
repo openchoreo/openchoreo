@@ -1,14 +1,14 @@
 # Google Microservices Demo Sample
 
-This sample demonstrates how to deploy Google's microservices demo application using OpenChoreo.
+This sample demonstrates how to deploy Google's microservices demo application using OpenRiti.
 
 ## Overview
 
-This sample demonstrates a complete microservices architecture deployment using the Google Cloud Platform's microservices demo application. It showcases multiple services working together using OpenChoreo.
+This sample demonstrates a complete microservices architecture deployment using the Google Cloud Platform's microservices demo application. It showcases multiple services working together using OpenRiti.
 
 ## Pre-requisites
 
-- Kubernetes cluster with OpenChoreo installed
+- Kubernetes cluster with OpenRiti installed
 - The `kubectl` CLI tool installed
 - Docker runtime capable of running AMD64 images (see note below)
 
@@ -48,7 +48,7 @@ gcp-microservices-demo/
 First, create the project that will contain all the microservices:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/gcp-microservice-demo-project.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/gcp-microservice-demo-project.yaml
 ```
 
 ## Step 2: Provision the Redis cache
@@ -58,7 +58,7 @@ shipped `valkey` `ClusterResourceType`. The same file also declares a
 `ResourceReleaseBinding` for the development environment:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/resources/redis.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/resources/redis.yaml
 ```
 
 The binding ships with `spec.resourceRelease` unset. Pin it to the resource's latest
@@ -84,23 +84,23 @@ Deploy the microservices. Cart consumes the Redis resource via
 
 ```bash
 kubectl apply \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/ad-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/cart-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/checkout-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/currency-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/email-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/frontend-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/payment-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/productcatalog-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/recommendation-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/shipping-component.yaml
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/ad-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/cart-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/checkout-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/currency-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/email-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/frontend-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/payment-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/productcatalog-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/recommendation-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/shipping-component.yaml
 ```
 
 This will deploy all the microservices using official Google Container Registry images.
 
 ## (Optional) Enable Distributed Tracing
 
-Most services in this demo are pre-instrumented with OpenTelemetry. You can enable trace collection by pointing them to OpenChoreo's OpenTelemetry Collector.
+Most services in this demo are pre-instrumented with OpenTelemetry. You can enable trace collection by pointing them to OpenRiti's OpenTelemetry Collector.
 
 > [!NOTE]
 > #### Per-service tracing support
@@ -116,7 +116,7 @@ Most services in this demo are pre-instrumented with OpenTelemetry. You can enab
 Patch the workloads to add the collector address:
 
 ```bash
-COLLECTOR_ADDR="opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4317"
+COLLECTOR_ADDR="opentelemetry-collector.openriti-observability-plane.svc.cluster.local:4317"
 # frontend, checkout, productcatalog, currency, payment, email, recommendation
 for svc in checkout currency email frontend payment productcatalog recommendation; do
   kubectl patch workload "$svc" -n default --type='json' -p='[
@@ -129,14 +129,14 @@ done
 > [!NOTE]
 > `shipping` (Go), `ad` (Java), and `cart` (C#/.NET) do not have OpenTelemetry tracing implemented in the current upstream source and will not emit traces regardless of configuration.
 
-For more details on traces, see the [Observability & Alerting guide](https://openchoreo.dev/docs/platform-engineer-guide/observability-alerting/#traces).
+For more details on traces, see the [Observability & Alerting guide](https://openriti.dev/docs/platform-engineer-guide/observability-alerting/#traces).
 
 ## Step 4: Test the Application
 
 Access the frontend application in your browser:
 
 ```
-http://http-frontend-development-default-4cc7110c.openchoreoapis.localhost:19080
+http://http-frontend-development-default-4cc7110c.openritiapis.localhost:19080
 ```
 
 > [!TIP]
@@ -158,20 +158,20 @@ Remove all resources:
 ```bash
 # Remove components
 kubectl delete \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/ad-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/cart-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/checkout-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/currency-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/email-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/frontend-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/payment-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/productcatalog-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/recommendation-component.yaml \
--f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/components/shipping-component.yaml
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/ad-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/cart-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/checkout-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/currency-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/email-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/frontend-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/payment-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/productcatalog-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/recommendation-component.yaml \
+-f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/components/shipping-component.yaml
 
 # Remove the redis Resource and binding (cascades to the StatefulSet + Secret on the data plane)
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/resources/redis.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/resources/redis.yaml
 
 # Remove project
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/gcp-microservices-demo/gcp-microservice-demo-project.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/gcp-microservices-demo/gcp-microservice-demo-project.yaml
 ```

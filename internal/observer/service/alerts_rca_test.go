@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	choreoapis "github.com/openchoreo/openchoreo/api/v1alpha1"
-	legacytypes "github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	legacytypes "github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 func TestTriggerRCAAnalysis_ReleaseLine(t *testing.T) {
@@ -85,7 +85,7 @@ func TestTriggerFinOpsAnalysis_ReleaseLine(t *testing.T) {
 			}))
 			defer ts.Close()
 
-			rule := &choreoapis.ObservabilityAlertRule{}
+			rule := &openritiv1alpha1.ObservabilityAlertRule{}
 			rule.Spec.Condition.Window = metav1.Duration{Duration: 24 * time.Hour}
 			rule.Spec.Condition.Threshold = 10
 

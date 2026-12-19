@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcetype
@@ -11,7 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // validTemplate returns a minimal RawExtension for a ConfigMap manifest.
@@ -27,21 +27,21 @@ func validTemplate() *runtime.RawExtension {
 var _ = Describe("ResourceType Webhook", func() {
 	var (
 		ctx       context.Context
-		obj       *openchoreodevv1alpha1.ResourceType
-		oldObj    *openchoreodevv1alpha1.ResourceType
+		obj       *openritidevv1alpha1.ResourceType
+		oldObj    *openritidevv1alpha1.ResourceType
 		validator Validator
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		obj = &openchoreodevv1alpha1.ResourceType{}
-		oldObj = &openchoreodevv1alpha1.ResourceType{}
+		obj = &openritidevv1alpha1.ResourceType{}
+		oldObj = &openritidevv1alpha1.ResourceType{}
 		validator = Validator{}
 	})
 
 	Context("ValidateCreate", func() {
 		It("admits a minimal valid spec", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: validTemplate()},
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -49,7 +49,7 @@ var _ = Describe("ResourceType Webhook", func() {
 		})
 
 		It("rejects readyWhen referencing an undeclared id", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{
 					ID:        "claim",
 					ReadyWhen: "${applied.bogus.status.ready}",
@@ -62,7 +62,7 @@ var _ = Describe("ResourceType Webhook", func() {
 		})
 
 		It("rejects template referencing applied.*", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{
 					ID: "claim",
 					Template: &runtime.RawExtension{
@@ -80,7 +80,7 @@ var _ = Describe("ResourceType Webhook", func() {
 		})
 
 		It("returns an error for non-ResourceType objects", func() {
-			_, err := validator.ValidateCreate(ctx, &openchoreodevv1alpha1.ClusterResourceType{})
+			_, err := validator.ValidateCreate(ctx, &openritidevv1alpha1.ClusterResourceType{})
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ResourceType"))
 		})
@@ -88,10 +88,10 @@ var _ = Describe("ResourceType Webhook", func() {
 
 	Context("ValidateUpdate", func() {
 		It("admits a valid update", func() {
-			oldObj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			oldObj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: validTemplate()},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: validTemplate()},
 			}
 			_, err := validator.ValidateUpdate(ctx, oldObj, obj)
@@ -99,10 +99,10 @@ var _ = Describe("ResourceType Webhook", func() {
 		})
 
 		It("rejects an update that introduces an undeclared applied id in readyWhen", func() {
-			oldObj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			oldObj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: validTemplate()},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{
 					ID:        "claim",
 					ReadyWhen: "${applied.bogus.status.ready}",
@@ -114,7 +114,7 @@ var _ = Describe("ResourceType Webhook", func() {
 		})
 
 		It("returns an error for a non-ResourceType new object", func() {
-			_, err := validator.ValidateUpdate(ctx, oldObj, &openchoreodevv1alpha1.ClusterResourceType{})
+			_, err := validator.ValidateUpdate(ctx, oldObj, &openritidevv1alpha1.ClusterResourceType{})
 			Expect(err).To(HaveOccurred())
 		})
 	})
@@ -126,7 +126,7 @@ var _ = Describe("ResourceType Webhook", func() {
 		})
 
 		It("returns an error for non-ResourceType objects", func() {
-			_, err := validator.ValidateDelete(ctx, &openchoreodevv1alpha1.ClusterResourceType{})
+			_, err := validator.ValidateDelete(ctx, &openritidevv1alpha1.ClusterResourceType{})
 			Expect(err).To(HaveOccurred())
 		})
 	})

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auditlogs
@@ -6,11 +6,11 @@ package auditlogs
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/logformat"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/logformat"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 const longDesc = `Query the audit trail: who did what, from where, and whether it was allowed.
@@ -51,7 +51,7 @@ func NewAuditLogsCmd(f client.NewClientFunc) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "auditlogs",
 		Aliases: []string{"audit-logs", "auditlog"},
-		Short:   "Query the OpenChoreo audit trail",
+		Short:   "Query the OpenRiti audit trail",
 		Long:    longDesc,
 		Example: example,
 		Args:    cobra.NoArgs,
@@ -94,7 +94,7 @@ func addQueryFlags(cmd *cobra.Command) {
 	fl.StringSlice("category", nil, "Event categories: management, authorization, access (comma-separated)")
 	fl.StringSlice("result", nil, "Outcomes: success, failure, denied (comma-separated)")
 	fl.StringSlice("surface", nil, "API surfaces the call arrived through: rest, mcp (comma-separated)")
-	fl.StringSlice("producer", nil, "Emitting services, e.g. openchoreo-api (comma-separated)")
+	fl.StringSlice("producer", nil, "Emitting services, e.g. openriti-api (comma-separated)")
 	fl.StringSlice("operation-id", nil, "Canonical operation identifiers, e.g. CreateProject (comma-separated)")
 	fl.StringSlice("request-id", nil, "Request correlation IDs (comma-separated)")
 	fl.StringSlice("event-id", nil, "Audit record IDs (comma-separated)")
@@ -103,7 +103,7 @@ func addQueryFlags(cmd *cobra.Command) {
 
 	fl.StringSlice("resource-type", nil, "Kinds of the target resource, e.g. project (comma-separated)")
 	fl.StringSlice("resource-name", nil, "Names of the target resource (comma-separated)")
-	fl.StringSliceP("namespace", "n", nil, "OpenChoreo namespaces (comma-separated)")
+	fl.StringSliceP("namespace", "n", nil, "OpenRiti namespaces (comma-separated)")
 	fl.StringSliceP("project", "p", nil, "Projects (comma-separated)")
 	fl.StringSliceP("component", "c", nil, "Components (comma-separated)")
 	fl.StringSlice("release-line", nil, "Release lines of the components (comma-separated)")

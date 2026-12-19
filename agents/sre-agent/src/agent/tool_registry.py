@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 class Tool(str):
@@ -13,7 +13,7 @@ class Tool(str):
 
 
 OBSERVABILITY = "observability"
-OPENCHOREO = "openchoreo"
+OPENRITI = "openriti"
 
 
 class TOOLS:
@@ -46,65 +46,65 @@ class TOOLS:
         "get_span_details", server=OBSERVABILITY, active_form="Fetching span details..."
     )
     LIST_ENVIRONMENTS = Tool(
-        "list_environments", server=OPENCHOREO, active_form="Loading environments..."
+        "list_environments", server=OPENRITI, active_form="Loading environments..."
     )
     LIST_NAMESPACES = Tool(
-        "list_namespaces", server=OPENCHOREO, active_form="Loading namespaces..."
+        "list_namespaces", server=OPENRITI, active_form="Loading namespaces..."
     )
-    LIST_PROJECTS = Tool("list_projects", server=OPENCHOREO, active_form="Loading projects...")
+    LIST_PROJECTS = Tool("list_projects", server=OPENRITI, active_form="Loading projects...")
     LIST_COMPONENTS = Tool(
-        "list_components", server=OPENCHOREO, active_form="Loading components..."
+        "list_components", server=OPENRITI, active_form="Loading components..."
     )
     GET_COMPONENT = Tool(
-        "get_component", server=OPENCHOREO, active_form="Fetching component..."
+        "get_component", server=OPENRITI, active_form="Fetching component..."
     )
     GET_RELEASE_LINE = Tool(
-        "get_release_line", server=OPENCHOREO, active_form="Fetching release line..."
+        "get_release_line", server=OPENRITI, active_form="Fetching release line..."
     )
     PATCH_RELEASEBINDING = Tool(
-        "patch_releasebinding", server=OPENCHOREO, active_form="Patching release binding..."
+        "patch_releasebinding", server=OPENRITI, active_form="Patching release binding..."
     )
-    GET_RESOURCE = Tool("get_resource", server=OPENCHOREO, active_form="Fetching resource...")
+    GET_RESOURCE = Tool("get_resource", server=OPENRITI, active_form="Fetching resource...")
     GET_COMPONENT_RELEASE = Tool(
         "get_component_release",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Fetching component release...",
     )
     GET_COMPONENT_RELEASE_SCHEMA = Tool(
         "get_component_release_schema",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Fetching release schema...",
     )
-    CREATE_WORKLOAD = Tool("create_workload", server=OPENCHOREO, active_form="Creating workload...")
+    CREATE_WORKLOAD = Tool("create_workload", server=OPENRITI, active_form="Creating workload...")
     LIST_WORKLOADS = Tool(
-        "list_workloads", server=OPENCHOREO, active_form="Loading workloads..."
+        "list_workloads", server=OPENRITI, active_form="Loading workloads..."
     )
     GET_WORKLOAD = Tool(
-        "get_workload", server=OPENCHOREO, active_form="Fetching workload..."
+        "get_workload", server=OPENRITI, active_form="Fetching workload..."
     )
     LIST_RELEASE_BINDINGS = Tool(
         "list_release_bindings",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Loading release bindings...",
     )
     GET_RELEASE_BINDING = Tool(
         "get_release_binding",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Fetching release binding...",
     )
     LIST_RESOURCE_RELEASE_BINDINGS = Tool(
         "list_resource_release_bindings",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Loading resource release bindings...",
     )
     GET_RESOURCE_RELEASE_BINDING = Tool(
         "get_resource_release_binding",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Fetching resource release binding...",
     )
     GET_TRAIT_SCHEMA = Tool(
         "get_trait_schema",
-        server=OPENCHOREO,
+        server=OPENRITI,
         active_form="Fetching trait schema...",
     )
 
@@ -113,7 +113,7 @@ _ALL = [v for v in vars(TOOLS).values() if isinstance(v, Tool)]
 
 # Tool names grouped by server
 OBSERVABILITY_TOOLS = {t for t in _ALL if t.server == OBSERVABILITY}
-OPENCHOREO_TOOLS = {t for t in _ALL if t.server == OPENCHOREO}
+OPENRITI_TOOLS = {t for t in _ALL if t.server == OPENRITI}
 
 # Active forms for streaming UI
 TOOL_ACTIVE_FORMS: dict[str, str] = {

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
 )
 
 // testCreateProjectAction avoids a goconst violation from the repeated
@@ -265,7 +265,7 @@ func TestBuildEvent_RequestAndReturned(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			event := buildEvent(tt.op, Envelope{Result: tt.result, Parameters: params, Returned: returned}, "openchoreo-api")
+			event := buildEvent(tt.op, Envelope{Result: tt.result, Parameters: params, Returned: returned}, "openriti-api")
 			if got := event.RequestParameters != nil; got != tt.wantParams {
 				t.Errorf("request.parameters present = %v, want %v", got, tt.wantParams)
 			}

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflow
@@ -11,24 +11,24 @@ import (
 	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterWorkflow Webhook", func() {
 	var (
 		ctx       context.Context
-		obj       *openchoreodevv1alpha1.ClusterWorkflow
-		oldObj    *openchoreodevv1alpha1.ClusterWorkflow
+		obj       *openritidevv1alpha1.ClusterWorkflow
+		oldObj    *openritidevv1alpha1.ClusterWorkflow
 		validator Validator
 		defaulter Defaulter
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		obj = &openchoreodevv1alpha1.ClusterWorkflow{
-			Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
-				WorkflowPlaneRef: &openchoreodevv1alpha1.ClusterWorkflowPlaneRef{
-					Kind: openchoreodevv1alpha1.ClusterWorkflowPlaneRefKindClusterWorkflowPlane,
+		obj = &openritidevv1alpha1.ClusterWorkflow{
+			Spec: openritidevv1alpha1.ClusterWorkflowSpec{
+				WorkflowPlaneRef: &openritidevv1alpha1.ClusterWorkflowPlaneRef{
+					Kind: openritidevv1alpha1.ClusterWorkflowPlaneRefKindClusterWorkflowPlane,
 					Name: "default",
 				},
 				RunTemplate: &runtime.RawExtension{
@@ -36,7 +36,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 				},
 			},
 		}
-		oldObj = &openchoreodevv1alpha1.ClusterWorkflow{}
+		oldObj = &openritidevv1alpha1.ClusterWorkflow{}
 		validator = Validator{}
 		defaulter = Defaulter{}
 		Expect(validator).NotTo(BeNil(), "Expected validator to be initialized")
@@ -81,8 +81,8 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 
 	Context("ClusterWorkflow scoping constraint", func() {
 		It("Should admit ClusterWorkflow with ClusterWorkflowPlane ref", func() {
-			obj.Spec.WorkflowPlaneRef = &openchoreodevv1alpha1.ClusterWorkflowPlaneRef{
-				Kind: openchoreodevv1alpha1.ClusterWorkflowPlaneRefKindClusterWorkflowPlane,
+			obj.Spec.WorkflowPlaneRef = &openritidevv1alpha1.ClusterWorkflowPlaneRef{
+				Kind: openritidevv1alpha1.ClusterWorkflowPlaneRefKindClusterWorkflowPlane,
 				Name: "default",
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -98,7 +98,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 
 	Context("When validating resources", func() {
 		It("Should reject duplicate resource IDs", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.WorkflowResource{
+			obj.Spec.Resources = []openritidevv1alpha1.WorkflowResource{
 				{
 					ID: "git-secret",
 					Template: &runtime.RawExtension{
@@ -120,7 +120,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 
 	Context("When validating externalRefs", func() {
 		It("Should reject duplicate externalRef IDs", func() {
-			obj.Spec.ExternalRefs = []openchoreodevv1alpha1.ExternalRef{
+			obj.Spec.ExternalRefs = []openritidevv1alpha1.ExternalRef{
 				{ID: "git-creds", APIVersion: "v1", Kind: "SecretReference", Name: "my-secret"},
 				{ID: "git-creds", APIVersion: "v1", Kind: "SecretReference", Name: "other-secret"},
 			}
@@ -142,7 +142,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 		})
 
 		It("Should return an error when newObj is not a ClusterWorkflow", func() {
-			wrongObj := &openchoreodevv1alpha1.Workflow{}
+			wrongObj := &openritidevv1alpha1.Workflow{}
 			_, err := validator.ValidateUpdate(ctx, obj, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ClusterWorkflow object for the newObj"))
@@ -151,7 +151,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 
 	Context("When validating ClusterWorkflow with wrong workflowPlaneRef kind", func() {
 		It("Should reject ClusterWorkflow referencing a namespace-scoped WorkflowPlane", func() {
-			obj.Spec.WorkflowPlaneRef = &openchoreodevv1alpha1.ClusterWorkflowPlaneRef{
+			obj.Spec.WorkflowPlaneRef = &openritidevv1alpha1.ClusterWorkflowPlaneRef{
 				Kind: "WorkflowPlane",
 				Name: "default",
 			}
@@ -163,7 +163,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 
 	Context("When creating ClusterWorkflow with wrong type", func() {
 		It("Should return an error when given a non-ClusterWorkflow object on create", func() {
-			wrongObj := &openchoreodevv1alpha1.Workflow{}
+			wrongObj := &openritidevv1alpha1.Workflow{}
 			_, err := validator.ValidateCreate(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ClusterWorkflow object but got"))
@@ -172,7 +172,7 @@ var _ = Describe("ClusterWorkflow Webhook", func() {
 
 	Context("When defaulting ClusterWorkflow", func() {
 		It("Should return an error when given a non-ClusterWorkflow object on default", func() {
-			wrongObj := &openchoreodevv1alpha1.Workflow{}
+			wrongObj := &openritidevv1alpha1.Workflow{}
 			err := defaulter.Default(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ClusterWorkflow object but got"))

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -8,8 +8,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 //nolint:dupl // paginated list handlers share similar structure
@@ -181,10 +181,10 @@ func (t *Toolsets) RegisterDeleteResource(s *mcp.Server, perms map[string]ToolPe
 func annotationsFromDisplayDesc(displayName, description string) map[string]string {
 	a := map[string]string{}
 	if displayName != "" {
-		a["openchoreo.dev/display-name"] = displayName
+		a["openriti.dev/display-name"] = displayName
 	}
 	if description != "" {
-		a["openchoreo.dev/description"] = description
+		a["openriti.dev/description"] = description
 	}
 	return a
 }

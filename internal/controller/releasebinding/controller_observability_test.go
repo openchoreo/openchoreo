@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -20,45 +20,45 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 func obsSchemeForTest(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(s))
+	require.NoError(t, openritiv1alpha1.AddToScheme(s))
 	return s
 }
 
 func obsFixtures() (
-	*openchoreov1alpha1.ReleaseBinding,
-	*openchoreov1alpha1.ComponentRelease,
-	*openchoreov1alpha1.DataPlane,
-	[]openchoreov1alpha1.RenderedManifest,
+	*openritiv1alpha1.ReleaseBinding,
+	*openritiv1alpha1.ComponentRelease,
+	*openritiv1alpha1.DataPlane,
+	[]openritiv1alpha1.RenderedManifest,
 ) {
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "rb", Namespace: "ns", UID: "rb-uid"},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
 			Environment: "dev",
 		},
 	}
-	cr := &openchoreov1alpha1.ComponentRelease{
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{ComponentName: "comp"},
+	cr := &openritiv1alpha1.ComponentRelease{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{ComponentName: "comp"},
 		},
 	}
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
-			ObservabilityPlaneRef: &openchoreov1alpha1.ObservabilityPlaneRef{
-				Kind: openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
+		Spec: openritiv1alpha1.DataPlaneSpec{
+			ObservabilityPlaneRef: &openritiv1alpha1.ObservabilityPlaneRef{
+				Kind: openritiv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
 				Name: "obs",
 			},
 		},
 	}
-	obsResources := []openchoreov1alpha1.RenderedManifest{
+	obsResources := []openritiv1alpha1.RenderedManifest{
 		{ID: "res-1", Object: &runtime.RawExtension{Raw: []byte(`{}`)}},
 	}
 	return rb, cr, dp, obsResources
@@ -71,7 +71,7 @@ func TestReconcileObservabilityRelease_transientFailureRequeuesAndKeepsRelease(t
 	rb, cr, dp, obsResources := obsFixtures()
 	releaseName := makeObservabilityReleaseName(cr, rb)
 
-	existing := &openchoreov1alpha1.RenderedRelease{
+	existing := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: rb.Namespace},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(rb, existing, scheme))
@@ -82,7 +82,7 @@ func TestReconcileObservabilityRelease_transientFailureRequeuesAndKeepsRelease(t
 		WithObjects(existing).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.ObservabilityPlane); ok {
+				if _, ok := obj.(*openritiv1alpha1.ObservabilityPlane); ok {
 					return transientErr
 				}
 				return cl.Get(ctx, key, obj, opts...)
@@ -100,7 +100,7 @@ func TestReconcileObservabilityRelease_transientFailureRequeuesAndKeepsRelease(t
 	assert.Error(t, err, "a transient ObservabilityPlane lookup failure must requeue, not skip")
 	assert.ErrorIs(t, err, transientErr)
 
-	got := &openchoreov1alpha1.RenderedRelease{}
+	got := &openritiv1alpha1.RenderedRelease{}
 	require.NoError(t,
 		c.Get(context.Background(), types.NamespacedName{Name: releaseName, Namespace: rb.Namespace}, got),
 		"an existing observability Release must survive a transient lookup failure")
@@ -141,7 +141,7 @@ func TestReconcileObservabilityRelease_cleanupGetFailureRequeues(t *testing.T) {
 		WithScheme(scheme).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+				if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
 					return transientErr
 				}
 				return cl.Get(ctx, key, obj, opts...)
@@ -171,7 +171,7 @@ func TestReconcileObservabilityRelease_cleanupDeletesOwnedStaleRelease(t *testin
 	rb, cr, dp, _ := obsFixtures()
 	releaseName := makeObservabilityReleaseName(cr, rb)
 
-	existing := &openchoreov1alpha1.RenderedRelease{
+	existing := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: rb.Namespace},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(rb, existing, scheme))
@@ -185,7 +185,7 @@ func TestReconcileObservabilityRelease_cleanupDeletesOwnedStaleRelease(t *testin
 	require.NoError(t, err)
 	assert.False(t, res.managed)
 
-	got := &openchoreov1alpha1.RenderedRelease{}
+	got := &openritiv1alpha1.RenderedRelease{}
 	err = c.Get(context.Background(), types.NamespacedName{Name: releaseName, Namespace: rb.Namespace}, got)
 	assert.True(t, apierrors.IsNotFound(err), "an owned stale observability Release must be deleted")
 }
@@ -196,10 +196,10 @@ func TestReconcileObservabilityRelease_cleanupLeavesUnownedRelease(t *testing.T)
 	rb, cr, dp, _ := obsFixtures()
 	releaseName := makeObservabilityReleaseName(cr, rb)
 
-	existing := &openchoreov1alpha1.RenderedRelease{
+	existing := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: rb.Namespace},
 	}
-	otherOwner := &openchoreov1alpha1.ReleaseBinding{
+	otherOwner := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: rb.Namespace, UID: "other-uid"},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(otherOwner, existing, scheme))
@@ -212,13 +212,13 @@ func TestReconcileObservabilityRelease_cleanupLeavesUnownedRelease(t *testing.T)
 	require.NoError(t, err)
 	assert.False(t, res.managed)
 
-	got := &openchoreov1alpha1.RenderedRelease{}
+	got := &openritiv1alpha1.RenderedRelease{}
 	require.NoError(t,
 		c.Get(context.Background(), types.NamespacedName{Name: releaseName, Namespace: rb.Namespace}, got),
 		"a Release owned by another resource must be left in place")
 }
 
-func seedReleaseSyncedTrue(rb *openchoreov1alpha1.ReleaseBinding) {
+func seedReleaseSyncedTrue(rb *openritiv1alpha1.ReleaseBinding) {
 	apimeta.SetStatusCondition(&rb.Status.Conditions, metav1.Condition{
 		Type:    string(ConditionReleaseSynced),
 		Status:  metav1.ConditionTrue,
@@ -227,7 +227,7 @@ func seedReleaseSyncedTrue(rb *openchoreov1alpha1.ReleaseBinding) {
 	})
 }
 
-func assertReleaseSyncedFalse(t *testing.T, rb *openchoreov1alpha1.ReleaseBinding) {
+func assertReleaseSyncedFalse(t *testing.T, rb *openritiv1alpha1.ReleaseBinding) {
 	t.Helper()
 	cond := apimeta.FindStatusCondition(rb.Status.Conditions, string(ConditionReleaseSynced))
 	require.NotNil(t, cond, "ReleaseSynced condition must be set")
@@ -240,7 +240,7 @@ func TestReconcileObservabilityRelease_cleanupDeleteFailureRequeues(t *testing.T
 	rb, cr, dp, _ := obsFixtures()
 	releaseName := makeObservabilityReleaseName(cr, rb)
 
-	existing := &openchoreov1alpha1.RenderedRelease{
+	existing := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: rb.Namespace},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(rb, existing, scheme))
@@ -251,7 +251,7 @@ func TestReconcileObservabilityRelease_cleanupDeleteFailureRequeues(t *testing.T
 		WithObjects(existing).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Delete: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+				if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
 					return transientErr
 				}
 				return cl.Delete(ctx, obj, opts...)
@@ -276,7 +276,7 @@ func TestReconcileObservabilityRelease_cleanupOwnerCheckError(t *testing.T) {
 	rb, cr, dp, _ := obsFixtures()
 	releaseName := makeObservabilityReleaseName(cr, rb)
 
-	existing := &openchoreov1alpha1.RenderedRelease{
+	existing := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: rb.Namespace},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(rb, existing, scheme))

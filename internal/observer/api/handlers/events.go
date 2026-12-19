@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -8,10 +8,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // QueryEvents handles POST /api/v1/events/query
@@ -67,6 +67,10 @@ func (h *Handler) QueryEvents(
 		if errors.Is(err, service.ErrReleaseLineNotSupported) {
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1EventsReleaseLineNotSupported, err.Error()), nil
+		}
+		if errors.Is(err, service.ErrResourceScopeNotSupported) {
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1EventsResourceScopeNotSupported, err.Error()), nil
 		}
 		h.logger.Error("Failed to query events", "error", err)
 		errorCode := types.ErrorCodeV1EventsInternalGeneric

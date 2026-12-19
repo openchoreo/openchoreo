@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for ``Settings._validate_backend_config``."""
@@ -41,5 +41,5 @@ def test_postgresql_asyncpg_dialect_accepted():
 
 
 def test_authz_service_url_strips_trailing_slash():
-    s = Settings(openchoreo_api_url="http://api.example.com/")
+    s = Settings(openriti_api_url="http://api.example.com/")
     assert s.authz_service_url == "http://api.example.com"
