@@ -1,8 +1,8 @@
-# Helm values for OpenChoreo Observability Plane in e2e testing setup
+# Helm values for OpenRiti Observability Plane in e2e testing setup
 # Only used when E2E_WITH_OBSERVABILITY=true.
 # The OpenSearch logs, OpenSearch tracing, and Prometheus metrics modules are
 # separate Helm charts installed by `_e2e.install-op`; this file only configures
-# the openchoreo-observability-plane chart itself and keeps Observer routed
+# the openriti-observability-plane chart itself and keeps Observer routed
 # through those module adapters.
 
 observer:
@@ -17,12 +17,12 @@ observer:
     - observer.e2e-op.local
   cors:
     allowedOrigins:
-    - "http://openchoreo.e2e-cp.local:28080"
-  # In-cluster URL of the openchoreo-api service. Used by the observer's authz
+    - "http://openriti.e2e-cp.local:28080"
+  # In-cluster URL of the openriti-api service. Used by the observer's authz
   # client (`/api/v1/authz/evaluates`) and by the UID resolver. The chart
-  # default (`http://api.openchoreo.localhost:8080`) is a single-cluster /etc/hosts
+  # default (`http://api.openriti.localhost:8080`) is a single-cluster /etc/hosts
   # convention that does not resolve from inside the cluster.
-  controlPlaneApiUrl: "http://openchoreo-api.openchoreo-control-plane.svc.cluster.local:8080"
+  controlPlaneApiUrl: "http://openriti-api.openriti-control-plane.svc.cluster.local:8080"
   logsAdapter:
     url: "http://logs-adapter:9098"
   tracingAdapter:
@@ -35,7 +35,7 @@ observer:
     - name: OPENSEARCH_ADDRESS
       value: "https://opensearch:9200"
     - name: PROMETHEUS_ADDRESS
-      value: "http://openchoreo-observability-prometheus:9091"
+      value: "http://openriti-observability-prometheus:9091"
     - name: PROMETHEUS_TIMEOUT
       value: "30s"
     - name: AUTHZ_TIMEOUT

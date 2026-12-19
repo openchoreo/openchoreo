@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -22,11 +22,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/componentrelease"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
-	componentvalidation "github.com/openchoreo/openchoreo/internal/validation/component"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/componentrelease"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/releaseline"
+	componentvalidation "github.com/openriti-platform/openriti/internal/validation/component"
 )
 
 // Reconciler reconciles a Component object
@@ -36,22 +36,22 @@ type Reconciler struct {
 	Recorder record.EventRecorder
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=components/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=components/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=componenttypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clustercomponenttypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=traits,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clustertraits,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workloads,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=componentreleases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releasebindings,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workflows,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterworkflows,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workflowruns,verbs=list;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=components,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=components/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=components/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=componenttypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clustercomponenttypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=traits,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clustertraits,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=workloads,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=componentreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=releasebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=releaselines,verbs=get;list;watch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=workflows,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterworkflows,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=workflowruns,verbs=list;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=deploymentpipelines,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 // Reconcile is part of the main kubernetes reconciliation loop
@@ -59,7 +59,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the Component instance
-	comp := &openchoreov1alpha1.Component{}
+	comp := &openritiv1alpha1.Component{}
 	if err := r.Get(ctx, req.NamespacedName, comp); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("Component resource not found. Ignoring since it must be deleted.")
@@ -91,7 +91,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 }
 
 // reconcileWithComponentType handles components using ComponentTypes
-func (r *Reconciler) reconcileWithComponentType(ctx context.Context, comp *openchoreov1alpha1.Component) (result ctrl.Result, rErr error) {
+func (r *Reconciler) reconcileWithComponentType(ctx context.Context, comp *openritiv1alpha1.Component) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	// Keep a copy for comparison
@@ -222,7 +222,7 @@ func (r *Reconciler) reconcileWithComponentType(ctx context.Context, comp *openc
 // validateAndFetchComponentType parses, fetches, and validates the ComponentType.
 // Returns the ComponentType on success, or nil with no error if validation failed (condition already set).
 // When the reference is to a ClusterComponentType, it wraps the spec into a ComponentType object.
-func (r *Reconciler) validateAndFetchComponentType(ctx context.Context, comp *openchoreov1alpha1.Component) (*openchoreov1alpha1.ComponentType, error) {
+func (r *Reconciler) validateAndFetchComponentType(ctx context.Context, comp *openritiv1alpha1.Component) (*openritiv1alpha1.ComponentType, error) {
 	logger := log.FromContext(ctx)
 
 	ctRef := comp.Spec.ComponentType
@@ -237,9 +237,9 @@ func (r *Reconciler) validateAndFetchComponentType(ctx context.Context, comp *op
 	}
 
 	switch ctRef.Kind {
-	case openchoreov1alpha1.ComponentTypeRefKindClusterComponentType:
+	case openritiv1alpha1.ComponentTypeRefKindClusterComponentType:
 		// Fetch ClusterComponentType (cluster-scoped)
-		cct := &openchoreov1alpha1.ClusterComponentType{}
+		cct := &openritiv1alpha1.ClusterComponentType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: ctName}, cct); err != nil {
 			if apierrors.IsNotFound(err) {
 				msg := fmt.Sprintf("ClusterComponentType %q not found", ctName)
@@ -261,7 +261,7 @@ func (r *Reconciler) validateAndFetchComponentType(ctx context.Context, comp *op
 		}
 
 		// Wrap ClusterComponentTypeSpec into a ComponentType object for downstream compatibility.
-		ct := &openchoreov1alpha1.ComponentType{
+		ct := &openritiv1alpha1.ComponentType{
 			ObjectMeta: cct.ObjectMeta,
 			Spec:       cct.Spec.ToComponentTypeSpec(),
 		}
@@ -269,7 +269,7 @@ func (r *Reconciler) validateAndFetchComponentType(ctx context.Context, comp *op
 
 	default:
 		// Default: Fetch namespace-scoped ComponentType
-		ct := &openchoreov1alpha1.ComponentType{}
+		ct := &openritiv1alpha1.ComponentType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: ctName, Namespace: comp.Namespace}, ct); err != nil {
 			if apierrors.IsNotFound(err) {
 				msg := fmt.Sprintf("ComponentType %q not found", ctName)
@@ -296,12 +296,12 @@ func (r *Reconciler) validateAndFetchComponentType(ctx context.Context, comp *op
 
 // validateAndFetchWorkload fetches and validates the Workload for the component.
 // Returns the Workload on success, or nil with no error if validation failed (condition already set).
-func (r *Reconciler) validateAndFetchWorkload(ctx context.Context, comp *openchoreov1alpha1.Component) (*openchoreov1alpha1.Workload, error) {
+func (r *Reconciler) validateAndFetchWorkload(ctx context.Context, comp *openritiv1alpha1.Component) (*openritiv1alpha1.Workload, error) {
 	logger := log.FromContext(ctx)
 
 	// Fetch Workload by owner reference (supports any naming convention)
 	ownerKey := fmt.Sprintf("%s/%s", comp.Spec.Owner.ProjectName, comp.Name)
-	var workloadList openchoreov1alpha1.WorkloadList
+	var workloadList openritiv1alpha1.WorkloadList
 	err := r.List(ctx, &workloadList,
 		client.InNamespace(comp.Namespace),
 		client.MatchingFields{workloadOwnerIndex: ownerKey})
@@ -339,7 +339,7 @@ func (r *Reconciler) validateAndFetchWorkload(ctx context.Context, comp *opencho
 
 // areValidTraits validates trait configuration, instance name uniqueness, and name-kind consistency.
 // Returns true if validation passes, false if it fails (with condition set).
-func (r *Reconciler) areValidTraits(ctx context.Context, comp *openchoreov1alpha1.Component, ct *openchoreov1alpha1.ComponentType) bool {
+func (r *Reconciler) areValidTraits(ctx context.Context, comp *openritiv1alpha1.Component, ct *openritiv1alpha1.ComponentType) bool {
 	logger := log.FromContext(ctx)
 
 	validators := []struct {
@@ -378,9 +378,9 @@ func (r *Reconciler) areValidTraits(ctx context.Context, comp *openchoreov1alpha
 // (condition already set).
 func (r *Reconciler) validateWorkflow(
 	ctx context.Context,
-	comp *openchoreov1alpha1.Component,
-	ct *openchoreov1alpha1.ComponentType,
-) (*openchoreov1alpha1.Workflow, error) {
+	comp *openritiv1alpha1.Component,
+	ct *openritiv1alpha1.ComponentType,
+) (*openritiv1alpha1.Workflow, error) {
 	logger := log.FromContext(ctx)
 
 	// If no workflow is specified, validation passes (workflows are optional)
@@ -431,7 +431,7 @@ func (r *Reconciler) validateWorkflow(
 
 	// Convert to unified Workflow for downstream compatibility
 	workflowSpec := result.GetWorkflowSpec()
-	workflow := &openchoreov1alpha1.Workflow{
+	workflow := &openritiv1alpha1.Workflow{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      result.GetName(),
 			Namespace: result.GetNamespace(),
@@ -444,11 +444,11 @@ func (r *Reconciler) validateWorkflow(
 
 // validateAndFetchDeploymentPipeline fetches and validates the Project, DeploymentPipeline, and finds the root environment.
 // Returns the root environment name on success, or empty string with no error if validation failed (condition already set).
-func (r *Reconciler) validateAndFetchDeploymentPipeline(ctx context.Context, comp *openchoreov1alpha1.Component) (string, error) {
+func (r *Reconciler) validateAndFetchDeploymentPipeline(ctx context.Context, comp *openritiv1alpha1.Component) (string, error) {
 	logger := log.FromContext(ctx)
 
 	// Get the Project to find the DeploymentPipeline reference
-	project := &openchoreov1alpha1.Project{}
+	project := &openritiv1alpha1.Project{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      comp.Spec.Owner.ProjectName,
 		Namespace: comp.Namespace,
@@ -472,7 +472,7 @@ func (r *Reconciler) validateAndFetchDeploymentPipeline(ctx context.Context, com
 	}
 
 	// Get the DeploymentPipeline
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{}
+	pipeline := &openritiv1alpha1.DeploymentPipeline{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      project.Spec.DeploymentPipelineRef.Name,
 		Namespace: project.Namespace,
@@ -526,17 +526,17 @@ func (e *traitFetchError) Unwrap() error {
 // fetchAllTraits fetches all unique Trait/ClusterTrait resources referenced by both embedded traits
 // (from ComponentType) and component-level traits, deduplicating by name.
 // Returns separate maps for namespace-scoped traits and cluster-scoped traits.
-func (r *Reconciler) fetchAllTraits(ctx context.Context, ct *openchoreov1alpha1.ComponentType, comp *openchoreov1alpha1.Component) (map[string]openchoreov1alpha1.TraitSpec, map[string]openchoreov1alpha1.ClusterTraitSpec, error) {
-	traits := make(map[string]openchoreov1alpha1.TraitSpec)
-	clusterTraits := make(map[string]openchoreov1alpha1.ClusterTraitSpec)
+func (r *Reconciler) fetchAllTraits(ctx context.Context, ct *openritiv1alpha1.ComponentType, comp *openritiv1alpha1.Component) (map[string]openritiv1alpha1.TraitSpec, map[string]openritiv1alpha1.ClusterTraitSpec, error) {
+	traits := make(map[string]openritiv1alpha1.TraitSpec)
+	clusterTraits := make(map[string]openritiv1alpha1.ClusterTraitSpec)
 
-	addTrait := func(kind openchoreov1alpha1.TraitRefKind, name string) error {
+	addTrait := func(kind openritiv1alpha1.TraitRefKind, name string) error {
 		switch kind {
-		case openchoreov1alpha1.TraitRefKindClusterTrait:
+		case openritiv1alpha1.TraitRefKindClusterTrait:
 			if _, exists := clusterTraits[name]; exists {
 				return nil
 			}
-			ct := &openchoreov1alpha1.ClusterTrait{}
+			ct := &openritiv1alpha1.ClusterTrait{}
 			if err := r.Get(ctx, types.NamespacedName{Name: name}, ct); err != nil {
 				return &traitFetchError{traitName: name, err: err}
 			}
@@ -545,7 +545,7 @@ func (r *Reconciler) fetchAllTraits(ctx context.Context, ct *openchoreov1alpha1.
 			if _, exists := traits[name]; exists {
 				return nil
 			}
-			trait := &openchoreov1alpha1.Trait{}
+			trait := &openritiv1alpha1.Trait{}
 			if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: comp.Namespace}, trait); err != nil {
 				return &traitFetchError{traitName: name, err: err}
 			}
@@ -574,15 +574,15 @@ func (r *Reconciler) fetchAllTraits(ctx context.Context, ct *openchoreov1alpha1.
 // Returns the latest release to record in status, which is set even when the binding update fails.
 func (r *Reconciler) handleAutoDeploy(
 	ctx context.Context,
-	comp *openchoreov1alpha1.Component,
-	ct *openchoreov1alpha1.ComponentType,
-	workload *openchoreov1alpha1.Workload,
-	traits map[string]openchoreov1alpha1.TraitSpec,
-	clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec,
+	comp *openritiv1alpha1.Component,
+	ct *openritiv1alpha1.ComponentType,
+	workload *openritiv1alpha1.Workload,
+	traits map[string]openritiv1alpha1.TraitSpec,
+	clusterTraits map[string]openritiv1alpha1.ClusterTraitSpec,
 	firstEnv string,
 	line string,
-	latest *openchoreov1alpha1.LatestRelease,
-) (*openchoreov1alpha1.LatestRelease, error) {
+	latest *openritiv1alpha1.LatestRelease,
+) (*openritiv1alpha1.LatestRelease, error) {
 	logger := log.FromContext(ctx)
 
 	// ReleaseBinding name to create releaseBinding if not exits
@@ -590,7 +590,7 @@ func (r *Reconciler) handleAutoDeploy(
 
 	crSpec, err := componentrelease.BuildSpec(componentrelease.BuildInput{
 		Component: comp,
-		ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
+		ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
 			Kind: comp.Spec.ComponentType.Kind,
 			Name: comp.Spec.ComponentType.Name,
 			Spec: ct.Spec,
@@ -647,7 +647,7 @@ func (r *Reconciler) handleAutoDeploy(
 	}
 
 	releaseName := releaseline.ReleaseName(comp.Name, line, currentHash)
-	latest = &openchoreov1alpha1.LatestRelease{
+	latest = &openritiv1alpha1.LatestRelease{
 		Name:        releaseName,
 		ReleaseHash: currentHash,
 	}
@@ -661,15 +661,15 @@ func (r *Reconciler) handleAutoDeploy(
 // Returns (false, error) if there was an error checking or creating the release.
 func (r *Reconciler) ensureComponentRelease(
 	ctx context.Context,
-	comp *openchoreov1alpha1.Component,
-	crSpec *openchoreov1alpha1.ComponentReleaseSpec,
+	comp *openritiv1alpha1.Component,
+	crSpec *openritiv1alpha1.ComponentReleaseSpec,
 	releaseName string,
 	currentHash string,
 ) (bool, error) {
 	logger := log.FromContext(ctx)
 
 	// Check if ComponentRelease already exists
-	existingRelease := &openchoreov1alpha1.ComponentRelease{}
+	existingRelease := &openritiv1alpha1.ComponentRelease{}
 	err := r.Get(ctx, types.NamespacedName{Name: releaseName, Namespace: comp.Namespace}, existingRelease)
 	if err == nil {
 		// ComponentRelease exists - validate its hash matches expectations
@@ -707,7 +707,7 @@ func (r *Reconciler) ensureComponentRelease(
 	}
 
 	// ComponentRelease doesn't exist, create it
-	componentRelease := &openchoreov1alpha1.ComponentRelease{
+	componentRelease := &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      releaseName,
 			Namespace: comp.Namespace,
@@ -735,7 +735,7 @@ func (r *Reconciler) ensureComponentRelease(
 // bindingName is the name of the ReleaseBinding to create if it doesn't exist.
 func (r *Reconciler) ensureReleaseBinding(
 	ctx context.Context,
-	comp *openchoreov1alpha1.Component,
+	comp *openritiv1alpha1.Component,
 	releaseName string,
 	firstEnv string,
 	bindingName string,
@@ -744,7 +744,7 @@ func (r *Reconciler) ensureReleaseBinding(
 	logger := log.FromContext(ctx)
 
 	envKey := controller.MakeReleaseBindingOwnerEnvKey(comp.Spec.Owner.ProjectName, comp.Name, firstEnv)
-	releaseBindingList := openchoreov1alpha1.ReleaseBindingList{}
+	releaseBindingList := openritiv1alpha1.ReleaseBindingList{}
 	err := r.List(ctx, &releaseBindingList, client.InNamespace(comp.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerEnv: envKey})
 	if err != nil {
@@ -754,13 +754,13 @@ func (r *Reconciler) ensureReleaseBinding(
 
 	if len(releaseBindingList.Items) == 0 {
 		// ReleaseBinding doesn't exist, create it
-		releaseBinding := &openchoreov1alpha1.ReleaseBinding{
+		releaseBinding := &openritiv1alpha1.ReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      bindingName,
 				Namespace: comp.Namespace,
 			},
-			Spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ReleaseBindingOwner{
+			Spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner: openritiv1alpha1.ReleaseBindingOwner{
 					ProjectName:   comp.Spec.Owner.ProjectName,
 					ComponentName: comp.Name,
 					ReleaseLine:   line,
@@ -844,30 +844,30 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	// - Project deploymentPipelineRef index (used by Component controller)
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.Component{}).
-		Watches(&openchoreov1alpha1.ComponentRelease{},
+		For(&openritiv1alpha1.Component{}).
+		Watches(&openritiv1alpha1.ComponentRelease{},
 			handler.EnqueueRequestsFromMapFunc(r.findComponentsForComponentRelease)).
-		Watches(&openchoreov1alpha1.ReleaseBinding{},
+		Watches(&openritiv1alpha1.ReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.findComponentsForReleaseBinding)).
-		Watches(&openchoreov1alpha1.ComponentType{},
+		Watches(&openritiv1alpha1.ComponentType{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForComponentType)).
-		Watches(&openchoreov1alpha1.ClusterComponentType{},
+		Watches(&openritiv1alpha1.ClusterComponentType{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForClusterComponentType)).
-		Watches(&openchoreov1alpha1.Trait{},
+		Watches(&openritiv1alpha1.Trait{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsUsingTrait)).
-		Watches(&openchoreov1alpha1.ClusterTrait{},
+		Watches(&openritiv1alpha1.ClusterTrait{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsUsingClusterTrait)).
-		Watches(&openchoreov1alpha1.Workflow{},
+		Watches(&openritiv1alpha1.Workflow{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForWorkflow)).
-		Watches(&openchoreov1alpha1.ClusterWorkflow{},
+		Watches(&openritiv1alpha1.ClusterWorkflow{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForClusterWorkflow)).
-		Watches(&openchoreov1alpha1.Workload{},
+		Watches(&openritiv1alpha1.Workload{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForWorkload)).
-		Watches(&openchoreov1alpha1.ReleaseLine{},
+		Watches(&openritiv1alpha1.ReleaseLine{},
 			handler.EnqueueRequestsFromMapFunc(r.findComponentForReleaseLine)).
-		Watches(&openchoreov1alpha1.Project{},
+		Watches(&openritiv1alpha1.Project{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForProject)).
-		Watches(&openchoreov1alpha1.DeploymentPipeline{},
+		Watches(&openritiv1alpha1.DeploymentPipeline{},
 			handler.EnqueueRequestsFromMapFunc(r.listComponentsForDeploymentPipeline)).
 		Named("component").
 		Complete(r)

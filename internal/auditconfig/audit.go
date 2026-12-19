@@ -1,18 +1,18 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package auditconfig holds the koanf-decode-and-validate layer for a
 // service's audit.policies configuration. It knows nothing about any one
 // service's own operation table — a caller supplies its own Vocabulary (see
-// NewVocabulary) so the same decode/validate logic works for openchoreo-api
+// NewVocabulary) so the same decode/validate logic works for openriti-api
 // and observer alike.
 package auditconfig
 
 import (
 	"fmt"
 
-	"github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // AuditConfig defines audit logging settings.

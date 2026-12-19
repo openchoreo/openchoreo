@@ -1,8 +1,8 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   labels:
-    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/name: openriti
     app.kubernetes.io/managed-by: kustomize
   name: observabilityalertsnotificationchannel-sample
 spec:
@@ -10,7 +10,7 @@ spec:
   type: email
   emailConfig:
     from: test@example.com
-    fromName: OpenChoreo Alerts
+    fromName: OpenRiti Alerts
     to:
       - test@example.com
     smtp:
@@ -41,11 +41,11 @@ data:
   password: dGVzdEBleGFtcGxlLmNvbQ==
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   labels:
-    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/name: openriti
     app.kubernetes.io/managed-by: kustomize
   name: observabilityalertsnotificationchannel-webhook-sample
 spec:

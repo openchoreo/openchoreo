@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package typed
@@ -8,7 +8,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 // FromEntry converts a ResourceEntry to a typed v1alpha1 object using runtime.DefaultUnstructuredConverter

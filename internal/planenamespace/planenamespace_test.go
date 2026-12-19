@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package planenamespace
@@ -37,7 +37,7 @@ func namespace(name string, lbls map[string]string) *corev1.Namespace {
 func terminating(ns *corev1.Namespace) *corev1.Namespace {
 	now := metav1.Now()
 	ns.DeletionTimestamp = &now
-	ns.Finalizers = []string{"test.openchoreo.dev/hold"}
+	ns.Finalizers = []string{"test.openriti.dev/hold"}
 	return ns
 }
 
@@ -67,7 +67,7 @@ func getNamespace(t *testing.T, c client.Client, name string) *corev1.Namespace 
 }
 
 func TestKindNames(t *testing.T) {
-	if got := KV.Name("acme"); got != "openchoreo-kv-acme" {
+	if got := KV.Name("acme"); got != "openriti-kv-acme" {
 		t.Errorf("KV.Name(acme) = %q", got)
 	}
 	if got := Workflow.Name("acme"); got != "workflows-acme" {
@@ -84,9 +84,9 @@ func TestEnsure_CreatesLabeledNamespace(t *testing.T) {
 
 	got := getNamespace(t, c, "workflows-acme").Labels
 	want := map[string]string{
-		"openchoreo.dev/workflow-namespace": "true",
-		"openchoreo.dev/namespace":          "acme",
-		"openchoreo.dev/created-by":         "workflowrun-controller",
+		"openriti.dev/workflow-namespace": "true",
+		"openriti.dev/namespace":          "acme",
+		"openriti.dev/created-by":         "workflowrun-controller",
 	}
 	for k, v := range want {
 		if got[k] != v {
@@ -97,21 +97,21 @@ func TestEnsure_CreatesLabeledNamespace(t *testing.T) {
 
 func TestEnsure_LabelsExistingNamespace(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(newScheme(t)).WithObjects(
-		namespace("openchoreo-kv-acme", map[string]string{"team": "payments"}),
+		namespace("openriti-kv-acme", map[string]string{"team": "payments"}),
 	).Build()
 
-	if err := KV.Ensure(context.Background(), c, "acme", "openchoreo-api"); err != nil {
+	if err := KV.Ensure(context.Background(), c, "acme", "openriti-api"); err != nil {
 		t.Fatalf("Ensure: %v", err)
 	}
 
-	got := getNamespace(t, c, "openchoreo-kv-acme").Labels
-	if got["openchoreo.dev/kv-namespace"] != "true" || got["openchoreo.dev/namespace"] != "acme" {
+	got := getNamespace(t, c, "openriti-kv-acme").Labels
+	if got["openriti.dev/kv-namespace"] != "true" || got["openriti.dev/namespace"] != "acme" {
 		t.Errorf("identifying labels not added: %v", got)
 	}
 	if got["team"] != "payments" {
 		t.Errorf("existing label dropped: %v", got)
 	}
-	if _, ok := got["openchoreo.dev/created-by"]; ok {
+	if _, ok := got["openriti.dev/created-by"]; ok {
 		t.Errorf("created-by recorded on a namespace this caller did not create: %v", got)
 	}
 }
@@ -119,7 +119,7 @@ func TestEnsure_LabelsExistingNamespace(t *testing.T) {
 func TestEnsure_SkipsPatchWhenLabeled(t *testing.T) {
 	patched := false
 	c := fake.NewClientBuilder().WithScheme(newScheme(t)).
-		WithObjects(namespace("openchoreo-kv-acme", KV.Labels("acme"))).
+		WithObjects(namespace("openriti-kv-acme", KV.Labels("acme"))).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
 				patched = true
@@ -127,7 +127,7 @@ func TestEnsure_SkipsPatchWhenLabeled(t *testing.T) {
 			},
 		}).Build()
 
-	if err := KV.Ensure(context.Background(), c, "acme", "openchoreo-api"); err != nil {
+	if err := KV.Ensure(context.Background(), c, "acme", "openriti-api"); err != nil {
 		t.Fatalf("Ensure: %v", err)
 	}
 	if patched {
@@ -168,7 +168,7 @@ func TestEnsure_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := fake.NewClientBuilder().WithScheme(newScheme(t)).WithInterceptorFuncs(tt.funcs).Build()
-			err := Workflow.Ensure(context.Background(), c, "acme", "openchoreo-api")
+			err := Workflow.Ensure(context.Background(), c, "acme", "openriti-api")
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Ensure error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -183,7 +183,7 @@ func TestDeleteForNamespace(t *testing.T) {
 		namespace(KV.Name("other"), KV.Labels("other")),
 		namespace(Workflow.Name("other"), Workflow.Labels("other")),
 		// Environment namespaces carry the namespace label too.
-		namespace("dp-acme-proj-dev-1234", map[string]string{"openchoreo.dev/namespace": "acme"}),
+		namespace("dp-acme-proj-dev-1234", map[string]string{"openriti.dev/namespace": "acme"}),
 		// An unlabeled plane namespace is left for the cleanup script.
 		namespace(Workflow.Name("legacy"), nil),
 	).Build()

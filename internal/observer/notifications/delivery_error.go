@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package notifications
@@ -11,7 +11,7 @@ import (
 	"net"
 	"net/textproto"
 
-	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
+	"github.com/openriti-platform/openriti/internal/observer/notifications/destination"
 )
 
 // Reason classifies why a notification was not delivered. The set is fixed so that it can be

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -12,7 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 // Raw trace queries take the tracing backend's native request and return its

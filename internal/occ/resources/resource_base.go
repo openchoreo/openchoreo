@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resources
@@ -6,7 +6,6 @@ package resources
 // ResourceBase provides common fields and functionality for all resources.
 type ResourceBase struct {
 	namespace string
-	config    CRDConfig
 }
 
 // ResourceBaseOption configures a ResourceBase.
@@ -28,19 +27,8 @@ func WithResourceNamespace(namespace string) ResourceBaseOption {
 	}
 }
 
-// WithResourceConfig sets the CRD config for the resource.
-func WithResourceConfig(config CRDConfig) ResourceBaseOption {
-	return func(base *ResourceBase) {
-		base.config = config
-	}
-}
-
 func (base *ResourceBase) GetNamespace() string {
 	return base.namespace
-}
-
-func (base *ResourceBase) GetConfig() CRDConfig {
-	return base.config
 }
 
 func (base *ResourceBase) SetNamespace(namespace string) {

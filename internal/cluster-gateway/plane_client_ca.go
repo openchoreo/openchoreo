@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // planeInfo holds extracted information from a plane CR for CA processing
@@ -24,13 +24,13 @@ type planeInfo struct {
 	name      string
 	namespace string
 	planeID   string
-	agent     *openchoreov1alpha1.ClusterAgentConfig
+	agent     *openritiv1alpha1.ClusterAgentConfig
 }
 
 // dataPlaneInfo extracts plane information from a DataPlane CR
 // Returns the extracted info and true if the CR should be processed
 func dataPlaneInfo(obj client.Object) (planeInfo, bool) {
-	dp, ok := obj.(*openchoreov1alpha1.DataPlane)
+	dp, ok := obj.(*openritiv1alpha1.DataPlane)
 	if !ok {
 		return planeInfo{}, false
 	}
@@ -51,7 +51,7 @@ func dataPlaneInfo(obj client.Object) (planeInfo, bool) {
 // workflowPlaneInfo extracts plane information from a WorkflowPlane CR
 // Returns the extracted info and true if the CR should be processed
 func workflowPlaneInfo(obj client.Object) (planeInfo, bool) {
-	wp, ok := obj.(*openchoreov1alpha1.WorkflowPlane)
+	wp, ok := obj.(*openritiv1alpha1.WorkflowPlane)
 	if !ok {
 		return planeInfo{}, false
 	}
@@ -72,7 +72,7 @@ func workflowPlaneInfo(obj client.Object) (planeInfo, bool) {
 // obsPlaneInfo extracts plane information from an ObservabilityPlane CR
 // Returns the extracted info and true if the CR should be processed
 func obsPlaneInfo(obj client.Object) (planeInfo, bool) {
-	op, ok := obj.(*openchoreov1alpha1.ObservabilityPlane)
+	op, ok := obj.(*openritiv1alpha1.ObservabilityPlane)
 	if !ok {
 		return planeInfo{}, false
 	}
@@ -93,7 +93,7 @@ func obsPlaneInfo(obj client.Object) (planeInfo, bool) {
 // clusterDataPlaneInfo extracts plane information from a ClusterDataPlane CR
 // Returns the extracted info and true if the CR should be processed
 func clusterDataPlaneInfo(obj client.Object) (planeInfo, bool) {
-	cdp, ok := obj.(*openchoreov1alpha1.ClusterDataPlane)
+	cdp, ok := obj.(*openritiv1alpha1.ClusterDataPlane)
 	if !ok {
 		return planeInfo{}, false
 	}
@@ -109,7 +109,7 @@ func clusterDataPlaneInfo(obj client.Object) (planeInfo, bool) {
 // clusterWorkflowPlaneInfo extracts plane information from a ClusterWorkflowPlane CR
 // Returns the extracted info and true if the CR should be processed
 func clusterWorkflowPlaneInfo(obj client.Object) (planeInfo, bool) {
-	cwp, ok := obj.(*openchoreov1alpha1.ClusterWorkflowPlane)
+	cwp, ok := obj.(*openritiv1alpha1.ClusterWorkflowPlane)
 	if !ok {
 		return planeInfo{}, false
 	}
@@ -125,7 +125,7 @@ func clusterWorkflowPlaneInfo(obj client.Object) (planeInfo, bool) {
 // clusterObsPlaneInfo extracts plane information from a ClusterObservabilityPlane CR
 // Returns the extracted info and true if the CR should be processed
 func clusterObsPlaneInfo(obj client.Object) (planeInfo, bool) {
-	cop, ok := obj.(*openchoreov1alpha1.ClusterObservabilityPlane)
+	cop, ok := obj.(*openritiv1alpha1.ClusterObservabilityPlane)
 	if !ok {
 		return planeInfo{}, false
 	}
@@ -198,9 +198,9 @@ func (s *Server) extractPlaneClientCAs(
 // clusterScopedList reports whether a plane CR list holds a cluster-scoped kind.
 func clusterScopedList(list client.ObjectList) bool {
 	switch list.(type) {
-	case *openchoreov1alpha1.ClusterDataPlaneList,
-		*openchoreov1alpha1.ClusterWorkflowPlaneList,
-		*openchoreov1alpha1.ClusterObservabilityPlaneList:
+	case *openritiv1alpha1.ClusterDataPlaneList,
+		*openritiv1alpha1.ClusterWorkflowPlaneList,
+		*openritiv1alpha1.ClusterObservabilityPlaneList:
 		return true
 	}
 	return false
@@ -299,37 +299,37 @@ func secretCARef(info planeInfo) (secretCAKey, bool) {
 // This handles the type assertion for DataPlaneList, WorkflowPlaneList, ObservabilityPlaneList
 func extractListItems(list client.ObjectList) ([]client.Object, error) {
 	switch v := list.(type) {
-	case *openchoreov1alpha1.DataPlaneList:
+	case *openritiv1alpha1.DataPlaneList:
 		items := make([]client.Object, len(v.Items))
 		for i := range v.Items {
 			items[i] = &v.Items[i]
 		}
 		return items, nil
-	case *openchoreov1alpha1.WorkflowPlaneList:
+	case *openritiv1alpha1.WorkflowPlaneList:
 		items := make([]client.Object, len(v.Items))
 		for i := range v.Items {
 			items[i] = &v.Items[i]
 		}
 		return items, nil
-	case *openchoreov1alpha1.ObservabilityPlaneList:
+	case *openritiv1alpha1.ObservabilityPlaneList:
 		items := make([]client.Object, len(v.Items))
 		for i := range v.Items {
 			items[i] = &v.Items[i]
 		}
 		return items, nil
-	case *openchoreov1alpha1.ClusterDataPlaneList:
+	case *openritiv1alpha1.ClusterDataPlaneList:
 		items := make([]client.Object, len(v.Items))
 		for i := range v.Items {
 			items[i] = &v.Items[i]
 		}
 		return items, nil
-	case *openchoreov1alpha1.ClusterWorkflowPlaneList:
+	case *openritiv1alpha1.ClusterWorkflowPlaneList:
 		items := make([]client.Object, len(v.Items))
 		for i := range v.Items {
 			items[i] = &v.Items[i]
 		}
 		return items, nil
-	case *openchoreov1alpha1.ClusterObservabilityPlaneList:
+	case *openritiv1alpha1.ClusterObservabilityPlaneList:
 		items := make([]client.Object, len(v.Items))
 		for i := range v.Items {
 			items[i] = &v.Items[i]
@@ -355,7 +355,7 @@ func (s *Server) getAllPlaneClientCAs(planeType, planeID string) (cas map[string
 	case planeTypeDataPlane:
 		// Namespace-scoped DataPlane
 		nsResult, nsUnread, err := s.extractPlaneClientCAs(ctx, planeType, planeID,
-			&openchoreov1alpha1.DataPlaneList{}, dataPlaneInfo)
+			&openritiv1alpha1.DataPlaneList{}, dataPlaneInfo)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -365,7 +365,7 @@ func (s *Server) getAllPlaneClientCAs(planeType, planeID string) (cas map[string
 		unread = append(unread, nsUnread...)
 		// Cluster-scoped ClusterDataPlane
 		clusterResult, clusterUnread, err := s.extractPlaneClientCAs(ctx, planeType, planeID,
-			&openchoreov1alpha1.ClusterDataPlaneList{}, clusterDataPlaneInfo)
+			&openritiv1alpha1.ClusterDataPlaneList{}, clusterDataPlaneInfo)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -377,7 +377,7 @@ func (s *Server) getAllPlaneClientCAs(planeType, planeID string) (cas map[string
 	case planeTypeWorkflowPlane:
 		// Namespace-scoped WorkflowPlane
 		nsResult, nsUnread, err := s.extractPlaneClientCAs(ctx, planeType, planeID,
-			&openchoreov1alpha1.WorkflowPlaneList{}, workflowPlaneInfo)
+			&openritiv1alpha1.WorkflowPlaneList{}, workflowPlaneInfo)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -387,7 +387,7 @@ func (s *Server) getAllPlaneClientCAs(planeType, planeID string) (cas map[string
 		unread = append(unread, nsUnread...)
 		// Cluster-scoped ClusterWorkflowPlane
 		clusterResult, clusterUnread, err := s.extractPlaneClientCAs(ctx, planeType, planeID,
-			&openchoreov1alpha1.ClusterWorkflowPlaneList{}, clusterWorkflowPlaneInfo)
+			&openritiv1alpha1.ClusterWorkflowPlaneList{}, clusterWorkflowPlaneInfo)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -399,7 +399,7 @@ func (s *Server) getAllPlaneClientCAs(planeType, planeID string) (cas map[string
 	case planeTypeObservabilityPlane:
 		// Namespace-scoped ObservabilityPlane
 		nsResult, nsUnread, err := s.extractPlaneClientCAs(ctx, planeType, planeID,
-			&openchoreov1alpha1.ObservabilityPlaneList{}, obsPlaneInfo)
+			&openritiv1alpha1.ObservabilityPlaneList{}, obsPlaneInfo)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -409,7 +409,7 @@ func (s *Server) getAllPlaneClientCAs(planeType, planeID string) (cas map[string
 		unread = append(unread, nsUnread...)
 		// Cluster-scoped ClusterObservabilityPlane
 		clusterResult, clusterUnread, err := s.extractPlaneClientCAs(ctx, planeType, planeID,
-			&openchoreov1alpha1.ClusterObservabilityPlaneList{}, clusterObsPlaneInfo)
+			&openritiv1alpha1.ClusterObservabilityPlaneList{}, clusterObsPlaneInfo)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -455,19 +455,19 @@ func planeCRObject(planeType, namespace string) (client.Object, func(client.Obje
 	switch planeType {
 	case planeTypeDataPlane:
 		if clusterScoped {
-			return &openchoreov1alpha1.ClusterDataPlane{}, clusterDataPlaneInfo, nil
+			return &openritiv1alpha1.ClusterDataPlane{}, clusterDataPlaneInfo, nil
 		}
-		return &openchoreov1alpha1.DataPlane{}, dataPlaneInfo, nil
+		return &openritiv1alpha1.DataPlane{}, dataPlaneInfo, nil
 	case planeTypeWorkflowPlane:
 		if clusterScoped {
-			return &openchoreov1alpha1.ClusterWorkflowPlane{}, clusterWorkflowPlaneInfo, nil
+			return &openritiv1alpha1.ClusterWorkflowPlane{}, clusterWorkflowPlaneInfo, nil
 		}
-		return &openchoreov1alpha1.WorkflowPlane{}, workflowPlaneInfo, nil
+		return &openritiv1alpha1.WorkflowPlane{}, workflowPlaneInfo, nil
 	case planeTypeObservabilityPlane:
 		if clusterScoped {
-			return &openchoreov1alpha1.ClusterObservabilityPlane{}, clusterObsPlaneInfo, nil
+			return &openritiv1alpha1.ClusterObservabilityPlane{}, clusterObsPlaneInfo, nil
 		}
-		return &openchoreov1alpha1.ObservabilityPlane{}, obsPlaneInfo, nil
+		return &openritiv1alpha1.ObservabilityPlane{}, obsPlaneInfo, nil
 	default:
 		return nil, nil, fmt.Errorf("unsupported plane type: %s", planeType)
 	}
@@ -475,7 +475,7 @@ func planeCRObject(planeType, namespace string) (client.Object, func(client.Obje
 
 // extractCAFromPlane extracts CA data from a plane's ClusterAgent configuration
 func (s *Server) extractCAFromPlane(
-	ctx context.Context, clusterAgent *openchoreov1alpha1.ClusterAgentConfig, namespace string,
+	ctx context.Context, clusterAgent *openritiv1alpha1.ClusterAgentConfig, namespace string,
 ) ([]byte, error) {
 	if clusterAgent == nil {
 		return nil, nil
@@ -486,7 +486,7 @@ func (s *Server) extractCAFromPlane(
 // extractCAData extracts CA certificate data from ValueFrom configuration
 // planeNamespace is used as default namespace for SecretRef if not specified
 func (s *Server) extractCADataWithNamespace(
-	ctx context.Context, valueFrom *openchoreov1alpha1.ValueFrom, planeNamespace string,
+	ctx context.Context, valueFrom *openritiv1alpha1.ValueFrom, planeNamespace string,
 ) ([]byte, error) {
 	if valueFrom.Value != "" {
 		return []byte(valueFrom.Value), nil
@@ -533,7 +533,7 @@ func parseCACertificates(pemData []byte) ([]*x509.Certificate, error) {
 // agent connects to reuse, and a failed read removes the entry, so the cache
 // never holds a CA that a later read has contradicted.
 func (s *Server) extractCAFromSecret(
-	ctx context.Context, secretRef *openchoreov1alpha1.SecretKeyReference, planeNamespace string,
+	ctx context.Context, secretRef *openritiv1alpha1.SecretKeyReference, planeNamespace string,
 ) ([]byte, error) {
 	if secretRef.Name == "" {
 		return nil, fmt.Errorf("secret name is required")
@@ -610,17 +610,17 @@ func (s *Server) getPlaneCR(ctx context.Context, planeType, namespace, name stri
 	var obj client.Object
 	switch {
 	case planeType == planeTypeDataPlane && namespace != "":
-		obj = &openchoreov1alpha1.DataPlane{}
+		obj = &openritiv1alpha1.DataPlane{}
 	case planeType == planeTypeDataPlane:
-		obj = &openchoreov1alpha1.ClusterDataPlane{}
+		obj = &openritiv1alpha1.ClusterDataPlane{}
 	case planeType == planeTypeWorkflowPlane && namespace != "":
-		obj = &openchoreov1alpha1.WorkflowPlane{}
+		obj = &openritiv1alpha1.WorkflowPlane{}
 	case planeType == planeTypeWorkflowPlane:
-		obj = &openchoreov1alpha1.ClusterWorkflowPlane{}
+		obj = &openritiv1alpha1.ClusterWorkflowPlane{}
 	case planeType == planeTypeObservabilityPlane && namespace != "":
-		obj = &openchoreov1alpha1.ObservabilityPlane{}
+		obj = &openritiv1alpha1.ObservabilityPlane{}
 	case planeType == planeTypeObservabilityPlane:
-		obj = &openchoreov1alpha1.ClusterObservabilityPlane{}
+		obj = &openritiv1alpha1.ClusterObservabilityPlane{}
 	default:
 		return nil, fmt.Errorf("unknown plane type %q", planeType)
 	}
@@ -646,11 +646,11 @@ func (s *Server) existingPlaneCRs(ctx context.Context, planeType string) (map[st
 	var lists []planeList
 	switch planeType {
 	case planeTypeDataPlane:
-		lists = []planeList{{&openchoreov1alpha1.DataPlaneList{}, dataPlaneInfo}, {&openchoreov1alpha1.ClusterDataPlaneList{}, clusterDataPlaneInfo}}
+		lists = []planeList{{&openritiv1alpha1.DataPlaneList{}, dataPlaneInfo}, {&openritiv1alpha1.ClusterDataPlaneList{}, clusterDataPlaneInfo}}
 	case planeTypeWorkflowPlane:
-		lists = []planeList{{&openchoreov1alpha1.WorkflowPlaneList{}, workflowPlaneInfo}, {&openchoreov1alpha1.ClusterWorkflowPlaneList{}, clusterWorkflowPlaneInfo}}
+		lists = []planeList{{&openritiv1alpha1.WorkflowPlaneList{}, workflowPlaneInfo}, {&openritiv1alpha1.ClusterWorkflowPlaneList{}, clusterWorkflowPlaneInfo}}
 	case planeTypeObservabilityPlane:
-		lists = []planeList{{&openchoreov1alpha1.ObservabilityPlaneList{}, obsPlaneInfo}, {&openchoreov1alpha1.ClusterObservabilityPlaneList{}, clusterObsPlaneInfo}}
+		lists = []planeList{{&openritiv1alpha1.ObservabilityPlaneList{}, obsPlaneInfo}, {&openritiv1alpha1.ClusterObservabilityPlaneList{}, clusterObsPlaneInfo}}
 	default:
 		return nil, fmt.Errorf("unsupported plane type: %s", planeType)
 	}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	coremocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	coremocks "github.com/openriti-platform/openriti/internal/authz/core/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // noopLogger returns a logger that discards all output, suitable for tests.
@@ -542,4 +542,58 @@ func TestCheckAuthorization_ContextPropagated(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, capturedReq)
 	assert.Equal(t, authzCtx, capturedReq.Context)
+}
+
+func TestResourceScopeAuthz(t *testing.T) {
+	scope := &types.ResourceSearchScope{Namespace: "acme", Project: "orders", Resource: "orders-db", Environment: "development"}
+
+	rt, name, hierarchy := ResourceScopeAuthz(scope)
+	assert.Equal(t, ResourceTypeResource, rt)
+	assert.Equal(t, "orders-db", name)
+	assert.Equal(t, authzcore.ResourceHierarchy{Namespace: "acme", Project: "orders", Resource: "orders-db"}, hierarchy)
+
+	rt, name, hierarchy, err := LogsScopeAuthz(&types.LogsQueryRequest{SearchScope: &types.SearchScope{Resource: scope}})
+	require.NoError(t, err)
+	assert.Equal(t, ResourceTypeResource, rt)
+	assert.Equal(t, "orders-db", name)
+	assert.Empty(t, hierarchy.Component)
+
+	rt, _, _, err = EventsScopeAuthz(&types.EventsQueryRequest{SearchScope: &types.SearchScope{Resource: scope}})
+	require.NoError(t, err)
+	assert.Equal(t, ResourceTypeResource, rt)
+}
+
+func TestSearchScopeAuthzContext(t *testing.T) {
+	tests := []struct {
+		name  string
+		scope *types.SearchScope
+		want  string
+	}{
+		{name: "nil scope"},
+		{
+			name:  "component scope",
+			scope: &types.SearchScope{Component: &types.ComponentSearchScope{Namespace: "acme", Environment: "development"}},
+			want:  "acme/development",
+		},
+		{
+			name: "resource scope",
+			scope: &types.SearchScope{Resource: &types.ResourceSearchScope{
+				Namespace: "acme", Project: "orders", Resource: "orders-db", Environment: "production",
+			}},
+			want: "acme/production",
+		},
+		{
+			name:  "component scope without environment",
+			scope: &types.SearchScope{Component: &types.ComponentSearchScope{Namespace: "acme"}},
+		},
+		{
+			name:  "workflow scope",
+			scope: &types.SearchScope{Workflow: &types.WorkflowSearchScope{Namespace: "acme", WorkflowRunName: "run-1"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, SearchScopeAuthzContext(tt.scope).Resource.Environment)
+		})
+	}
 }

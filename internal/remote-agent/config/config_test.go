@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -93,8 +93,8 @@ logging:
   level: warn
 `), 0o600))
 
-	t.Setenv("OC_REMOTE_AGENT__AGENT__LISTEN_ADDR", ":7443")
-	t.Setenv("OC_REMOTE_AGENT__LOGGING__LEVEL", "debug")
+	t.Setenv("OPENRITI_REMOTE_AGENT__AGENT__LISTEN_ADDR", ":7443")
+	t.Setenv("OPENRITI_REMOTE_AGENT__LOGGING__LEVEL", "debug")
 
 	cfg := load(t, path, testFlags(t, "--log-level=error"))
 

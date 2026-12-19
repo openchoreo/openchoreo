@@ -1,4 +1,4 @@
-# Helm values for OpenChoreo Data Plane in quick-start container
+# Helm values for OpenRiti Data Plane in quick-start container
 
 gateway:
   httpPort: 19080

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -12,12 +12,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
 	clusterDataPlane   = "e2e-shared"
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 )
 
@@ -43,7 +43,7 @@ func cpNamespaceYAML() string {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/control-plane": "true",
+				"openriti.dev/control-plane": "true",
 			},
 		},
 	}
@@ -51,27 +51,27 @@ func cpNamespaceYAML() string {
 }
 
 func platformResourcesYAML(cpNamespace string, environments, projects []string) string {
-	promotionPaths := make([]openchoreov1alpha1.PromotionPath, 0)
+	promotionPaths := make([]openritiv1alpha1.PromotionPath, 0)
 
 	if len(environments) == 0 {
-		promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-			SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "development"},
-			TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
+		promotionPaths = append(promotionPaths, openritiv1alpha1.PromotionPath{
+			SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "development"},
+			TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{
 				Name: "development",
 			}},
 		})
 	} else if len(environments) == 1 {
-		promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-			SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: environments[0]},
-			TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
+		promotionPaths = append(promotionPaths, openritiv1alpha1.PromotionPath{
+			SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: environments[0]},
+			TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{
 				Name: environments[0],
 			}},
 		})
 	} else {
 		for i := 0; i < len(environments)-1; i++ {
-			promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-				SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: environments[i]},
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
+			promotionPaths = append(promotionPaths, openritiv1alpha1.PromotionPath{
+				SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: environments[i]},
+				TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{
 					Name: environments[i+1],
 				}},
 			})
@@ -79,32 +79,32 @@ func platformResourcesYAML(cpNamespace string, environments, projects []string) 
 	}
 
 	docs := []any{
-		&openchoreov1alpha1.DeploymentPipeline{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+		&openritiv1alpha1.DeploymentPipeline{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "default",
 				Namespace: cpNamespace,
 				Labels: map[string]string{
-					"openchoreo.dev/name": "default",
+					"openriti.dev/name": "default",
 				},
 			},
-			Spec: openchoreov1alpha1.DeploymentPipelineSpec{PromotionPaths: promotionPaths},
+			Spec: openritiv1alpha1.DeploymentPipelineSpec{PromotionPaths: promotionPaths},
 		},
 	}
 
 	for _, env := range environments {
-		docs = append(docs, &openchoreov1alpha1.Environment{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		docs = append(docs, &openritiv1alpha1.Environment{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      env,
 				Namespace: cpNamespace,
 				Labels: map[string]string{
-					"openchoreo.dev/name": env,
+					"openriti.dev/name": env,
 				},
 			},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 				IsProduction: false,
@@ -122,36 +122,36 @@ func platformResourcesYAML(cpNamespace string, environments, projects []string) 
 	}
 
 	for _, proj := range projects {
-		docs = append(docs, &openchoreov1alpha1.Project{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+		docs = append(docs, &openritiv1alpha1.Project{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      proj,
 				Namespace: cpNamespace,
 				Labels: map[string]string{
-					"openchoreo.dev/name": proj,
+					"openriti.dev/name": proj,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectSpec{
-				DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-				Type:                  openchoreov1alpha1.ProjectTypeRef{Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
+			Spec: openritiv1alpha1.ProjectSpec{
+				DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+				Type:                  openritiv1alpha1.ProjectTypeRef{Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
 			},
 		})
 
 		// ProjectReleaseBinding deploys the project to the root environment,
 		// creating its cell (DP) namespace. spec.projectRelease is left unset;
 		// the Project controller seeds it once the first ProjectRelease is cut.
-		docs = append(docs, &openchoreov1alpha1.ProjectReleaseBinding{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+		docs = append(docs, &openritiv1alpha1.ProjectReleaseBinding{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      proj + "-" + deployEnv,
 				Namespace: cpNamespace,
 				Labels: map[string]string{
-					"openchoreo.dev/project":     proj,
-					"openchoreo.dev/environment": deployEnv,
+					"openriti.dev/project":     proj,
+					"openriti.dev/environment": deployEnv,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: proj},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: proj},
 				Environment: deployEnv,
 			},
 		})
@@ -177,18 +177,18 @@ type connectionDef struct {
 }
 
 // populateEndpoints sets workload endpoints from the given endpoint definitions.
-func populateEndpoints(workload *openchoreov1alpha1.Workload, endpoints map[string]endpointDef) {
+func populateEndpoints(workload *openritiv1alpha1.Workload, endpoints map[string]endpointDef) {
 	if len(endpoints) == 0 {
 		return
 	}
-	workload.Spec.Endpoints = make(map[string]openchoreov1alpha1.WorkloadEndpoint, len(endpoints))
+	workload.Spec.Endpoints = make(map[string]openritiv1alpha1.WorkloadEndpoint, len(endpoints))
 	for epName, ep := range endpoints {
-		visibility := make([]openchoreov1alpha1.EndpointVisibility, 0, len(ep.visibility))
+		visibility := make([]openritiv1alpha1.EndpointVisibility, 0, len(ep.visibility))
 		for _, v := range ep.visibility {
-			visibility = append(visibility, openchoreov1alpha1.EndpointVisibility(v))
+			visibility = append(visibility, openritiv1alpha1.EndpointVisibility(v))
 		}
-		workload.Spec.Endpoints[epName] = openchoreov1alpha1.WorkloadEndpoint{
-			Protocol:   openchoreov1alpha1.EndpointProtocol(ep.epType),
+		workload.Spec.Endpoints[epName] = openritiv1alpha1.WorkloadEndpoint{
+			Protocol:   openritiv1alpha1.EndpointProtocol(ep.epType),
 			Port:       int32(ep.port),
 			Visibility: visibility,
 		}
@@ -196,18 +196,18 @@ func populateEndpoints(workload *openchoreov1alpha1.Workload, endpoints map[stri
 }
 
 // populateConnections sets workload connections from the given connection definitions.
-func populateConnections(workload *openchoreov1alpha1.Workload, connections []connectionDef) {
+func populateConnections(workload *openritiv1alpha1.Workload, connections []connectionDef) {
 	if len(connections) == 0 {
 		return
 	}
-	endpointConns := make([]openchoreov1alpha1.WorkloadConnection, 0, len(connections))
+	endpointConns := make([]openritiv1alpha1.WorkloadConnection, 0, len(connections))
 	for _, conn := range connections {
-		wc := openchoreov1alpha1.WorkloadConnection{
+		wc := openritiv1alpha1.WorkloadConnection{
 			Project:    conn.project,
 			Component:  conn.component,
 			Name:       conn.endpoint,
 			Visibility: conn.visibility,
-			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{
+			EnvBindings: openritiv1alpha1.ConnectionEnvBindings{
 				Address: conn.envURL,
 				Host:    conn.envHost,
 				Port:    conn.envPort,
@@ -215,7 +215,7 @@ func populateConnections(workload *openchoreov1alpha1.Workload, connections []co
 		}
 		endpointConns = append(endpointConns, wc)
 	}
-	workload.Spec.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
+	workload.Spec.Dependencies = &openritiv1alpha1.WorkloadDependencies{
 		Endpoints: endpointConns,
 	}
 }
@@ -227,41 +227,41 @@ func componentWithConnectionsYAML(
 	endpoints map[string]endpointDef,
 	connections []connectionDef,
 ) string {
-	comp := &openchoreov1alpha1.Component{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+	comp := &openritiv1alpha1.Component{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNamespace,
 			Labels: map[string]string{
-				"openchoreo.dev/name": name,
+				"openriti.dev/name": name,
 			},
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: project},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: project},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: componentType,
 			},
 			AutoDeploy: true,
 		},
 	}
 
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
+	workload := &openritiv1alpha1.Workload{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Workload"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNamespace,
 			Labels: map[string]string{
-				"openchoreo.dev/name": name,
+				"openriti.dev/name": name,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   project,
 				ComponentName: name,
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: image,
 					Args:  args,
 				},
@@ -282,22 +282,22 @@ func workloadOnlyYAML(
 	endpoints map[string]endpointDef,
 	connections []connectionDef,
 ) string {
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
+	workload := &openritiv1alpha1.Workload{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Workload"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNamespace,
 			Labels: map[string]string{
-				"openchoreo.dev/name": name,
+				"openriti.dev/name": name,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   project,
 				ComponentName: name,
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: image,
 					Args:  args,
 				},

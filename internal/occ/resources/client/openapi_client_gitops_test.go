@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package client
@@ -13,17 +13,17 @@ import (
 	"k8s.io/utils/ptr"
 	k8sclient "sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/handlers"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/handlerservices"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/releasebinding"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resourcereleasebinding"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/handlers"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/handlerservices"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/releasebinding"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/resourcereleasebinding"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/testutil"
 )
 
 // TestRollback_GitOpsManagedOverHTTP runs the occ client against the real
-// openchoreo-api handlers and services over HTTP: a rollback of a binding Flux
+// openriti-api handlers and services over HTTP: a rollback of a binding Flux
 // applies is refused, and occ returns the server's message as the error.
 func TestRollback_GitOpsManagedOverHTTP(t *testing.T) {
 	flux := map[string]string{
@@ -46,7 +46,7 @@ func TestRollback_GitOpsManagedOverHTTP(t *testing.T) {
 	require.NoError(t, err)
 	c := &Client{client: genClient}
 
-	const advice = `Rollback through OpenChoreo revision history is not supported for GitOps-managed bindings, ` +
+	const advice = `Rollback through OpenRiti revision history is not supported for GitOps-managed bindings, ` +
 		`because GitOps would restore the configuration in Git on its next sync. Revert the binding's ` +
 		`configuration in Git and let GitOps reconcile the change`
 
@@ -62,7 +62,7 @@ func TestRollback_GitOpsManagedOverHTTP(t *testing.T) {
 	assert.Equal(t, `Rollback blocked: the binding is managed by GitOps: resource release binding "db-development" is `+
 		`applied from Git by Flux Kustomization "flux-system/apps". `+advice, err.Error())
 
-	stored := &openchoreov1alpha1.ReleaseBinding{}
+	stored := &openritiv1alpha1.ReleaseBinding{}
 	require.NoError(t, k8s.Get(context.Background(), k8sclient.ObjectKeyFromObject(rb), stored))
 	assert.Equal(t, rb.Spec, stored.Spec, "the binding is not written")
 }

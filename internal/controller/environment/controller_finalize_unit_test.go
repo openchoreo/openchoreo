@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package environment
@@ -14,41 +14,41 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
-// prbTestScheme builds a scheme registered with the OpenChoreo API types. These
+// prbTestScheme builds a scheme registered with the OpenRiti API types. These
 // fake-client unit tests run alongside the envtest Ginkgo suite, so they must
 // not rely on the suite's BeforeSuite having registered the global scheme.
 func prbTestScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(s); err != nil {
-		t.Fatalf("add openchoreo scheme: %v", err)
+	if err := openritiv1alpha1.AddToScheme(s); err != nil {
+		t.Fatalf("add openriti scheme: %v", err)
 	}
 	return s
 }
 
-func newPRBForEnv(name, env string, deleting bool) *openchoreov1alpha1.ProjectReleaseBinding {
-	prb := &openchoreov1alpha1.ProjectReleaseBinding{
+func newPRBForEnv(name, env string, deleting bool) *openritiv1alpha1.ProjectReleaseBinding {
+	prb := &openritiv1alpha1.ProjectReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "p"},
+		Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: "p"},
 			Environment: env,
 		},
 	}
 	if deleting {
 		now := metav1.Now()
 		prb.DeletionTimestamp = &now
-		prb.Finalizers = []string{"openchoreo.dev/projectreleasebinding-cleanup"}
+		prb.Finalizers = []string{"openriti.dev/projectreleasebinding-cleanup"}
 	}
 	return prb
 }
 
 func TestDeleteAndCountProjectReleaseBindings(t *testing.T) {
 	s := prbTestScheme(t)
-	env := &openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: "ns"}}
+	env := &openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: "ns"}}
 
 	t.Run("counts matching bindings and leaves other environments untouched", func(t *testing.T) {
 		match1 := newPRBForEnv("m1", "dev", false)
@@ -65,7 +65,7 @@ func TestDeleteAndCountProjectReleaseBindings(t *testing.T) {
 			t.Fatalf("expected count 2, got %d", count)
 		}
 
-		got := &openchoreov1alpha1.ProjectReleaseBinding{}
+		got := &openritiv1alpha1.ProjectReleaseBinding{}
 		if err := cli.Get(context.Background(), client.ObjectKey{Name: "other", Namespace: "ns"}, got); err != nil {
 			t.Fatalf("other-environment binding should remain: %v", err)
 		}
@@ -92,7 +92,7 @@ func TestDeleteAndCountProjectReleaseBindings(t *testing.T) {
 		cli := fake.NewClientBuilder().WithScheme(s).
 			WithInterceptorFuncs(interceptor.Funcs{
 				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-					if _, ok := list.(*openchoreov1alpha1.ProjectReleaseBindingList); ok {
+					if _, ok := list.(*openritiv1alpha1.ProjectReleaseBindingList); ok {
 						return errors.New("simulated list error")
 					}
 					return c.List(ctx, list, opts...)
@@ -110,7 +110,7 @@ func TestDeleteAndCountProjectReleaseBindings(t *testing.T) {
 		cli := fake.NewClientBuilder().WithScheme(s).WithObjects(match).
 			WithInterceptorFuncs(interceptor.Funcs{
 				Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-					if _, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding); ok {
+					if _, ok := obj.(*openritiv1alpha1.ProjectReleaseBinding); ok {
 						return errors.New("simulated delete error")
 					}
 					return c.Delete(ctx, obj, opts...)
@@ -130,7 +130,7 @@ func TestDeleteAndCountProjectReleaseBindings(t *testing.T) {
 // to removal while bindings may still exist.
 func TestFinalizePropagatesProjectReleaseBindingListError(t *testing.T) {
 	s := prbTestScheme(t)
-	env := &openchoreov1alpha1.Environment{
+	env := &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "dev",
 			Namespace:  "ns",
@@ -139,12 +139,12 @@ func TestFinalizePropagatesProjectReleaseBindingListError(t *testing.T) {
 	}
 	cli := fake.NewClientBuilder().WithScheme(s).
 		WithObjects(env).
-		WithStatusSubresource(&openchoreov1alpha1.Environment{}).
-		WithIndex(&openchoreov1alpha1.DeploymentPipeline{}, controller.IndexKeyDeploymentPipelineEnvironmentRef,
+		WithStatusSubresource(&openritiv1alpha1.Environment{}).
+		WithIndex(&openritiv1alpha1.DeploymentPipeline{}, controller.IndexKeyDeploymentPipelineEnvironmentRef,
 			func(client.Object) []string { return nil }).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-				if _, ok := list.(*openchoreov1alpha1.ProjectReleaseBindingList); ok {
+				if _, ok := list.(*openritiv1alpha1.ProjectReleaseBindingList); ok {
 					return errors.New("simulated list error")
 				}
 				return c.List(ctx, list, opts...)
@@ -156,7 +156,7 @@ func TestFinalizePropagatesProjectReleaseBindingListError(t *testing.T) {
 	if err := cli.Delete(ctx, env); err != nil {
 		t.Fatalf("delete env: %v", err)
 	}
-	live := &openchoreov1alpha1.Environment{}
+	live := &openritiv1alpha1.Environment{}
 	if err := cli.Get(ctx, client.ObjectKey{Name: "dev", Namespace: "ns"}, live); err != nil {
 		t.Fatalf("get env: %v", err)
 	}

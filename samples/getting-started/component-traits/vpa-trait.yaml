@@ -1,5 +1,5 @@
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: vertical-pod-autoscaler
@@ -7,7 +7,7 @@ spec:
   parameters:
     openAPIV3Schema:
       type: object
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - updateMode
           - containerName
@@ -46,7 +46,7 @@ spec:
           type: object
           title: Minimum allowed
           description: "Lower bound on the resource requests the autoscaler may recommend. Optional; when unset, no lower bound is enforced."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - cpu
               - memory
@@ -54,18 +54,18 @@ spec:
             cpu:
               type: string
               title: CPU
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:placeholder: "e.g. 100m"
             memory:
               type: string
               title: Memory
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:placeholder: "e.g. 128Mi"
         maxAllowed:
           type: object
           title: Maximum allowed
           description: "Upper bound on the resource requests the autoscaler may recommend. Optional; when unset, no upper bound is enforced."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - cpu
               - memory
@@ -73,18 +73,18 @@ spec:
             cpu:
               type: string
               title: CPU
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:placeholder: "e.g. 1"
             memory:
               type: string
               title: Memory
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:placeholder: "e.g. 512Mi"
 
   environmentConfigs:
     openAPIV3Schema:
       type: object
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - enabled
           - updateMode
@@ -93,7 +93,7 @@ spec:
           type: boolean
           default: true
           description: "Controls whether vertical autoscaling is active in this environment. When disabled, no VerticalPodAutoscaler is created."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:widget: radio
         updateMode:
           type: string
@@ -103,7 +103,7 @@ spec:
             - Initial
             - Recreate
             - Auto
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:placeholder: "Defaults to the value set in parameters"
 
   creates:
@@ -132,16 +132,16 @@ spec:
                       ((has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '') ||
                        (has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '')))
                     ? {
-                        "cpu": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : oc_omit(),
-                        "memory": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory : oc_omit()
+                        "cpu": has(parameters.minAllowed.cpu) && parameters.minAllowed.cpu != '' ? parameters.minAllowed.cpu : riti_omit(),
+                        "memory": has(parameters.minAllowed.memory) && parameters.minAllowed.memory != '' ? parameters.minAllowed.memory : riti_omit()
                       }
-                    : oc_omit()}
+                    : riti_omit()}
                 maxAllowed: |
                   ${(has(parameters.maxAllowed) &&
                       ((has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '') ||
                        (has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '')))
                     ? {
-                        "cpu": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : oc_omit(),
-                        "memory": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory : oc_omit()
+                        "cpu": has(parameters.maxAllowed.cpu) && parameters.maxAllowed.cpu != '' ? parameters.maxAllowed.cpu : riti_omit(),
+                        "memory": has(parameters.maxAllowed.memory) && parameters.maxAllowed.memory != '' ? parameters.maxAllowed.memory : riti_omit()
                       }
-                    : oc_omit()}
+                    : riti_omit()}

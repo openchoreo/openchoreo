@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kinds
@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/resources"
-	synth "github.com/openchoreo/openchoreo/internal/occ/resources/workload"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/resources"
+	synth "github.com/openriti-platform/openriti/internal/occ/resources/workload"
 )
 
 // WorkloadResource provides operations for Workload CRs.
@@ -17,11 +17,9 @@ type WorkloadResource struct {
 	*resources.ResourceBase
 }
 
-// NewWorkloadResource constructs a WorkloadResource with CRDConfig and optionally sets namespace.
-func NewWorkloadResource(cfg resources.CRDConfig, namespace string) (*WorkloadResource, error) {
-	options := []resources.ResourceBaseOption{
-		resources.WithResourceConfig(cfg),
-	}
+// NewWorkloadResource constructs a WorkloadResource and optionally sets namespace.
+func NewWorkloadResource(namespace string) (*WorkloadResource, error) {
+	var options []resources.ResourceBaseOption
 
 	if namespace != "" {
 		options = append(options, resources.WithResourceNamespace(namespace))
@@ -47,7 +45,7 @@ func (w *WorkloadResource) CreateWorkload(params synth.CreateWorkloadParams) err
 		return fmt.Errorf("image URL is required (--image)")
 	}
 
-	var workloadCR *openchoreov1alpha1.Workload
+	var workloadCR *openritiv1alpha1.Workload
 	var err error
 
 	if params.FilePath != "" {
@@ -80,7 +78,7 @@ func (w *WorkloadResource) CreateWorkload(params synth.CreateWorkloadParams) err
 }
 
 // GenerateWorkloadCR generates a Workload CR without writing it (used in file-system mode).
-func (w *WorkloadResource) GenerateWorkloadCR(params synth.CreateWorkloadParams) (*openchoreov1alpha1.Workload, error) {
+func (w *WorkloadResource) GenerateWorkloadCR(params synth.CreateWorkloadParams) (*openritiv1alpha1.Workload, error) {
 	if params.NamespaceName == "" {
 		return nil, fmt.Errorf("namespace name is required (--namespace)")
 	}
@@ -94,7 +92,7 @@ func (w *WorkloadResource) GenerateWorkloadCR(params synth.CreateWorkloadParams)
 		return nil, fmt.Errorf("image URL is required (--image)")
 	}
 
-	var workloadCR *openchoreov1alpha1.Workload
+	var workloadCR *openritiv1alpha1.Workload
 	var err error
 
 	if params.FilePath != "" {

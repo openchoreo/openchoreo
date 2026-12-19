@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package casbin
@@ -12,8 +12,8 @@ import (
 	"k8s.io/client-go/tools/cache"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	authzv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	authzv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // authzInformerHandler implements cache.ResourceEventHandler with incremental updates

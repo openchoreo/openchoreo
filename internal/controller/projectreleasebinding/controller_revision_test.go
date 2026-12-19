@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -15,10 +15,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	projectpipeline "github.com/openchoreo/openchoreo/internal/pipeline/project"
-	"github.com/openchoreo/openchoreo/internal/revision"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // Revision history for ProjectReleaseBindings: every spec the binding deploys
@@ -48,39 +48,39 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 	// project and environment -- never collide.
 	setup := func(project string) string {
 		GinkgoHelper()
-		p := &openchoreov1alpha1.Project{
+		p := &openritiv1alpha1.Project{
 			ObjectMeta: metav1.ObjectMeta{Name: project, Namespace: "default"},
-			Spec: openchoreov1alpha1.ProjectSpec{
-				DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-				Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+			Spec: openritiv1alpha1.ProjectSpec{
+				DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+				Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 			},
 		}
 		Expect(k8sClient.Create(ctx, p)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, p) })
 
-		dp := &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: project + "-dp", Namespace: "default"}}
+		dp := &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: project + "-dp", Namespace: "default"}}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: project + "-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane, Name: dp.Name},
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{Kind: openritiv1alpha1.DataPlaneRefKindDataPlane, Name: dp.Name},
 			},
 		}
 		Expect(k8sClient.Create(ctx, env)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, env) })
 
 		for _, suffix := range []string{"a", "b"} {
-			release := &openchoreov1alpha1.ProjectRelease{
+			release := &openritiv1alpha1.ProjectRelease{
 				ObjectMeta: metav1.ObjectMeta{Name: project + "-" + suffix, Namespace: "default"},
-				Spec: openchoreov1alpha1.ProjectReleaseSpec{
-					Owner: openchoreov1alpha1.ProjectReleaseOwner{ProjectName: project},
-					ProjectType: openchoreov1alpha1.ProjectReleaseProjectType{
-						Kind: openchoreov1alpha1.ProjectTypeRefKindProjectType,
+				Spec: openritiv1alpha1.ProjectReleaseSpec{
+					Owner: openritiv1alpha1.ProjectReleaseOwner{ProjectName: project},
+					ProjectType: openritiv1alpha1.ProjectReleaseProjectType{
+						Kind: openritiv1alpha1.ProjectTypeRefKindProjectType,
 						Name: "default",
-						Spec: openchoreov1alpha1.ProjectTypeSpec{
-							Resources: []openchoreov1alpha1.ResourceTemplate{
+						Spec: openritiv1alpha1.ProjectTypeSpec{
+							Resources: []openritiv1alpha1.ResourceTemplate{
 								{ID: "cell-namespace", Template: &runtime.RawExtension{
 									Raw: []byte(`{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"${metadata.namespace}"}}`),
 								}},
@@ -99,16 +99,16 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 		return env.Name
 	}
 
-	makeBinding := func(project, env string, mutate func(*openchoreov1alpha1.ProjectReleaseBinding)) *openchoreov1alpha1.ProjectReleaseBinding {
+	makeBinding := func(project, env string, mutate func(*openritiv1alpha1.ProjectReleaseBinding)) *openritiv1alpha1.ProjectReleaseBinding {
 		GinkgoHelper()
-		b := &openchoreov1alpha1.ProjectReleaseBinding{
+		b := &openritiv1alpha1.ProjectReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       project + "-binding",
 				Namespace:  "default",
 				Finalizers: []string{ProjectReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:          openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: project},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:          openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: project},
 				Environment:    env,
 				ProjectRelease: project + "-a",
 			},
@@ -126,59 +126,59 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 		return b
 	}
 
-	fetch := func(b *openchoreov1alpha1.ProjectReleaseBinding) *openchoreov1alpha1.ProjectReleaseBinding {
+	fetch := func(b *openritiv1alpha1.ProjectReleaseBinding) *openritiv1alpha1.ProjectReleaseBinding {
 		GinkgoHelper()
-		out := &openchoreov1alpha1.ProjectReleaseBinding{}
+		out := &openritiv1alpha1.ProjectReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), out)).To(Succeed())
 		return out
 	}
 
-	reconcileBinding := func(b *openchoreov1alpha1.ProjectReleaseBinding) *openchoreov1alpha1.ProjectReleaseBinding {
+	reconcileBinding := func(b *openritiv1alpha1.ProjectReleaseBinding) *openritiv1alpha1.ProjectReleaseBinding {
 		GinkgoHelper()
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(b)})
 		Expect(err).NotTo(HaveOccurred())
 		return fetch(b)
 	}
 
-	updateBinding := func(b *openchoreov1alpha1.ProjectReleaseBinding, mutate func(*openchoreov1alpha1.ProjectReleaseBinding)) {
+	updateBinding := func(b *openritiv1alpha1.ProjectReleaseBinding, mutate func(*openritiv1alpha1.ProjectReleaseBinding)) {
 		GinkgoHelper()
 		live := fetch(b)
 		mutate(live)
 		Expect(k8sClient.Update(ctx, live)).To(Succeed())
 	}
 
-	listRevisions := func(b *openchoreov1alpha1.ProjectReleaseBinding) []openchoreov1alpha1.ProjectReleaseBindingRevision {
+	listRevisions := func(b *openritiv1alpha1.ProjectReleaseBinding) []openritiv1alpha1.ProjectReleaseBindingRevision {
 		GinkgoHelper()
-		list := &openchoreov1alpha1.ProjectReleaseBindingRevisionList{}
+		list := &openritiv1alpha1.ProjectReleaseBindingRevisionList{}
 		Expect(k8sClient.List(ctx, list, client.InNamespace("default"),
 			client.MatchingLabels{revision.LabelKeyBindingUID: string(fetch(b).UID)})).To(Succeed())
 		sort.Slice(list.Items, func(i, j int) bool { return list.Items[i].Spec.Revision < list.Items[j].Spec.Revision })
 		return list.Items
 	}
 
-	getRevision := func(name string) *openchoreov1alpha1.ProjectReleaseBindingRevision {
+	getRevision := func(name string) *openritiv1alpha1.ProjectReleaseBindingRevision {
 		GinkgoHelper()
-		rev := &openchoreov1alpha1.ProjectReleaseBindingRevision{}
+		rev := &openritiv1alpha1.ProjectReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: name}, rev)).To(Succeed())
 		return rev
 	}
 
 	// reportHealthy writes the status the RenderedRelease controller would once
 	// the data plane applied the binding's resources and found them healthy.
-	reportHealthy := func(b *openchoreov1alpha1.ProjectReleaseBinding) {
+	reportHealthy := func(b *openritiv1alpha1.ProjectReleaseBinding) {
 		GinkgoHelper()
 		live := fetch(b)
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: makeRenderedReleaseName(live)}, rr)).To(Succeed())
 		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
 			Type: renderedrelease.ConditionResourcesApplied, Status: metav1.ConditionTrue,
 			Reason: "Applied", ObservedGeneration: rr.Generation,
 		})
-		rr.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{
+		rr.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{
 			{ID: "cell-namespace", Version: "v1", Kind: "Namespace", Name: live.Status.Namespace,
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 			{ID: "settings", Version: "v1", Kind: "ConfigMap", Name: "settings", Namespace: live.Status.Namespace,
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy},
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy},
 		}
 		Expect(k8sClient.Status().Update(ctx, rr)).To(Succeed())
 	}
@@ -192,10 +192,10 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 		Expect(live.Status.CurrentRevision).To(Equal("rev-history-binding-r1"))
 		Expect(live.Status.HighestRevision).To(Equal(int64(1)))
 		r1 := getRevision("rev-history-binding-r1")
-		Expect(r1.Spec.Cause).To(Equal(openchoreov1alpha1.RevisionCauseDeploy))
+		Expect(r1.Spec.Cause).To(Equal(openritiv1alpha1.RevisionCauseDeploy))
 		Expect(r1.Spec.BindingSpec.ProjectRelease).To(Equal("rev-history-a"))
 		Expect(r1.Status.Active).To(BeTrue())
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 		owner := metav1.GetControllerOf(r1)
 		Expect(owner).NotTo(BeNil())
 		Expect(owner.Kind).To(Equal("ProjectReleaseBinding"))
@@ -205,31 +205,31 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 		reportHealthy(b)
 		reconcileBinding(b)
 		r1 = getRevision("rev-history-binding-r1")
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		Expect(r1.Status.KnownGood).To(BeTrue())
 
 		By("recording r2 when release b is pinned, deactivating r1")
-		updateBinding(b, func(x *openchoreov1alpha1.ProjectReleaseBinding) { x.Spec.ProjectRelease = "rev-history-b" })
+		updateBinding(b, func(x *openritiv1alpha1.ProjectReleaseBinding) { x.Spec.ProjectRelease = "rev-history-b" })
 		live = reconcileBinding(b)
 		Expect(live.Status.CurrentRevision).To(Equal("rev-history-binding-r2"))
 		r2 := getRevision("rev-history-binding-r2")
-		Expect(r2.Spec.Cause).To(Equal(openchoreov1alpha1.RevisionCauseDeploy))
+		Expect(r2.Spec.Cause).To(Equal(openritiv1alpha1.RevisionCauseDeploy))
 		Expect(r2.Status.Active).To(BeTrue())
-		Expect(r2.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing),
+		Expect(r2.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing),
 			"the RenderedRelease's health still describes release a")
 		r1 = getRevision("rev-history-binding-r1")
 		Expect(r1.Status.Active).To(BeFalse())
 		Expect(r1.Status.KnownGood).To(BeTrue(), "known-good outlives being replaced")
 
 		By("recording nothing when only the history limit changes")
-		updateBinding(b, func(x *openchoreov1alpha1.ProjectReleaseBinding) { x.Spec.RevisionHistoryLimit = ptr.To[int32](5) })
+		updateBinding(b, func(x *openritiv1alpha1.ProjectReleaseBinding) { x.Spec.RevisionHistoryLimit = ptr.To[int32](5) })
 		reconcileBinding(b)
 		Expect(listRevisions(b)).To(HaveLen(2))
 
 		By("making r1 active again, creating nothing, when release a is pinned again with a reason")
-		updateBinding(b, func(x *openchoreov1alpha1.ProjectReleaseBinding) {
+		updateBinding(b, func(x *openritiv1alpha1.ProjectReleaseBinding) {
 			x.Spec.ProjectRelease = "rev-history-a"
-			x.Annotations = map[string]string{openchoreov1alpha1.AnnotationKeyChangeMessage: "b broke the shared cache"}
+			x.Annotations = map[string]string{openritiv1alpha1.AnnotationKeyChangeMessage: "b broke the shared cache"}
 		})
 		live = reconcileBinding(b)
 		Expect(listRevisions(b)).To(HaveLen(2), "a rollback creates no revision")
@@ -248,7 +248,7 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 
 	It("keeps old revisions down to the Environment's projectRevisionHistoryLimit", func() {
 		env := setup("rev-limit")
-		e := &openchoreov1alpha1.Environment{}
+		e := &openritiv1alpha1.Environment{}
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: env}, e)).To(Succeed())
 		e.Spec.ProjectRevisionHistoryLimit = ptr.To[int32](0)
 		// The component and resource limits apply to other binding kinds.
@@ -258,7 +258,7 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 
 		b := makeBinding("rev-limit", env, nil)
 		reconcileBinding(b)
-		updateBinding(b, func(x *openchoreov1alpha1.ProjectReleaseBinding) { x.Spec.ProjectRelease = "rev-limit-b" })
+		updateBinding(b, func(x *openritiv1alpha1.ProjectReleaseBinding) { x.Spec.ProjectRelease = "rev-limit-b" })
 		reconcileBinding(b)
 
 		revs := listRevisions(b)
@@ -269,16 +269,16 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 
 	It("fails the revision whose release cannot be rendered", func() {
 		env := setup("rev-fail")
-		broken := &openchoreov1alpha1.ProjectRelease{
+		broken := &openritiv1alpha1.ProjectRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: "rev-fail-broken", Namespace: "default"},
-			Spec: openchoreov1alpha1.ProjectReleaseSpec{
-				Owner: openchoreov1alpha1.ProjectReleaseOwner{ProjectName: "rev-fail"},
-				ProjectType: openchoreov1alpha1.ProjectReleaseProjectType{
-					Kind: openchoreov1alpha1.ProjectTypeRefKindProjectType,
+			Spec: openritiv1alpha1.ProjectReleaseSpec{
+				Owner: openritiv1alpha1.ProjectReleaseOwner{ProjectName: "rev-fail"},
+				ProjectType: openritiv1alpha1.ProjectReleaseProjectType{
+					Kind: openritiv1alpha1.ProjectTypeRefKindProjectType,
 					Name: "default",
 					// No cell namespace: the controller refuses to emit it.
-					Spec: openchoreov1alpha1.ProjectTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTemplate{{ID: "settings", Template: &runtime.RawExtension{
+					Spec: openritiv1alpha1.ProjectTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTemplate{{ID: "settings", Template: &runtime.RawExtension{
 							Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"settings"}}`),
 						}}},
 					},
@@ -288,19 +288,19 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 		Expect(k8sClient.Create(ctx, broken)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, broken) })
 
-		b := makeBinding("rev-fail", env, func(x *openchoreov1alpha1.ProjectReleaseBinding) {
+		b := makeBinding("rev-fail", env, func(x *openritiv1alpha1.ProjectReleaseBinding) {
 			x.Spec.ProjectRelease = "rev-fail-broken"
 		})
 		live := reconcileBinding(b)
 		Expect(apimeta.IsStatusConditionFalse(live.Status.Conditions, string(ConditionSynced))).To(BeTrue())
 		r1 := getRevision("rev-fail-binding-r1")
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthFailed))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthFailed))
 		Expect(r1.Status.KnownGood).To(BeFalse())
 	})
 
 	It("records no revision for an unpinned binding", func() {
 		env := setup("rev-unpinned")
-		b := makeBinding("rev-unpinned", env, func(x *openchoreov1alpha1.ProjectReleaseBinding) {
+		b := makeBinding("rev-unpinned", env, func(x *openritiv1alpha1.ProjectReleaseBinding) {
 			x.Spec.ProjectRelease = ""
 		})
 		live := reconcileBinding(b)
@@ -310,10 +310,10 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 
 	It("records no revision in Observe mode, which applies nothing", func() {
 		env := setup("rev-observe")
-		b := makeBinding("rev-observe", env, func(x *openchoreov1alpha1.ProjectReleaseBinding) {
-			x.Spec.Mode = openchoreov1alpha1.BindingModeObserve
+		b := makeBinding("rev-observe", env, func(x *openritiv1alpha1.ProjectReleaseBinding) {
+			x.Spec.Mode = openritiv1alpha1.BindingModeObserve
 			x.Spec.ProjectRelease = ""
-			x.Spec.Observe = &openchoreov1alpha1.ProjectReleaseBindingObserve{Namespace: "existing-ns"}
+			x.Spec.Observe = &openritiv1alpha1.ProjectReleaseBindingObserve{Namespace: "existing-ns"}
 		})
 		live := reconcileBinding(b)
 		Expect(listRevisions(b)).To(BeEmpty())
@@ -332,12 +332,12 @@ var _ = Describe("ProjectReleaseBinding controller — revisions", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("revision spec is immutable"))
 
-		empty := &openchoreov1alpha1.ProjectReleaseBindingRevision{
+		empty := &openritiv1alpha1.ProjectReleaseBindingRevision{
 			ObjectMeta: metav1.ObjectMeta{Name: "rev-immutable-manual", Namespace: "default"},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingRevisionSpec{
-				Revision: 9, Cause: openchoreov1alpha1.RevisionCauseDeploy, SnapshotHash: "x",
-				BindingSpec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-					Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "rev-immutable"},
+			Spec: openritiv1alpha1.ProjectReleaseBindingRevisionSpec{
+				Revision: 9, Cause: openritiv1alpha1.RevisionCauseDeploy, SnapshotHash: "x",
+				BindingSpec: openritiv1alpha1.ProjectReleaseBindingSpec{
+					Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: "rev-immutable"},
 					Environment: env,
 				},
 			},

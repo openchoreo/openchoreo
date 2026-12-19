@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package config loads the remote-agent configuration through the shared OpenChoreo
+// Package config loads the remote-agent configuration through the shared OpenRiti
 // config framework, so the agent honors the same override chain as every other
 // component: struct defaults, then a YAML file, then environment variables, then
 // explicitly-set CLI flags.
@@ -15,14 +15,14 @@ import (
 
 	"github.com/spf13/pflag"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/logging"
-	remoteagent "github.com/openchoreo/openchoreo/internal/remote-agent"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/logging"
+	remoteagent "github.com/openriti-platform/openriti/internal/remote-agent"
 )
 
 // EnvPrefix is the environment-variable prefix. Nesting uses a double underscore:
-// OC_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr.
-const EnvPrefix = "OC_REMOTE_AGENT"
+// OPENRITI_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr.
+const EnvPrefix = "OPENRITI_REMOTE_AGENT"
 
 // namespaceEnv is the downward-API variable the control plane injects into every
 // provisioned remote-agent Pod. It seeds agent.namespace as the lowest-priority default,
@@ -175,7 +175,7 @@ var flagMappings = map[string]string{
 // NewLoader creates a configuration loader with all sources loaded.
 // Loading priority (highest to lowest):
 //  1. CLI flags (only if explicitly set)
-//  2. Environment variables (OC_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr)
+//  2. Environment variables (OPENRITI_REMOTE_AGENT__AGENT__LISTEN_ADDR -> agent.listen_addr)
 //  3. Config file (YAML)
 //  4. Struct defaults
 //

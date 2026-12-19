@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // test helpers
@@ -31,21 +31,21 @@ func mustHash(t *testing.T, v any) string {
 }
 
 // baseSpec returns a ReleaseBindingSpec with every field populated.
-func baseSpec() openchoreov1alpha1.ReleaseBindingSpec {
-	return openchoreov1alpha1.ReleaseBindingSpec{
-		Owner:                           openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
+func baseSpec() openritiv1alpha1.ReleaseBindingSpec {
+	return openritiv1alpha1.ReleaseBindingSpec{
+		Owner:                           openritiv1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
 		Environment:                     "dev",
 		ReleaseName:                     "comp-abc123",
 		ComponentTypeEnvironmentConfigs: raw(`{"replicas":2,"resources":{"cpu":"500m","memory":"1Gi"}}`),
 		TraitEnvironmentConfigs: map[string]runtime.RawExtension{
 			"ingress": *raw(`{"host":"a.example.com","tls":true}`),
 		},
-		WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-			Container: &openchoreov1alpha1.ContainerOverride{
-				Env: []openchoreov1alpha1.EnvVar{{Key: "LOG_LEVEL", Value: "info"}},
+		WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+			Container: &openritiv1alpha1.ContainerOverride{
+				Env: []openritiv1alpha1.EnvVar{{Key: "LOG_LEVEL", Value: "info"}},
 			},
 		},
-		State: openchoreov1alpha1.ReleaseStateActive,
+		State: openritiv1alpha1.ReleaseStateActive,
 	}
 }
 
@@ -72,7 +72,7 @@ func TestCanonicalHash_KeyOrderDoesNotChangeHash(t *testing.T) {
 		{
 			name: "componentTypeEnvironmentConfigs keys reordered inside a typed spec",
 			a:    baseSpec(),
-			b: func() openchoreov1alpha1.ReleaseBindingSpec {
+			b: func() openritiv1alpha1.ReleaseBindingSpec {
 				s := baseSpec()
 				s.ComponentTypeEnvironmentConfigs = raw(`{"resources":{"memory":"1Gi","cpu":"500m"},"replicas":2}`)
 				return s
@@ -81,7 +81,7 @@ func TestCanonicalHash_KeyOrderDoesNotChangeHash(t *testing.T) {
 		{
 			name: "traitEnvironmentConfigs value keys reordered inside a typed spec",
 			a:    baseSpec(),
-			b: func() openchoreov1alpha1.ReleaseBindingSpec {
+			b: func() openritiv1alpha1.ReleaseBindingSpec {
 				s := baseSpec()
 				s.TraitEnvironmentConfigs = map[string]runtime.RawExtension{
 					"ingress": *raw(`{"tls":true,"host":"a.example.com"}`),
@@ -110,12 +110,12 @@ func TestCanonicalHash_KeyOrderDoesNotChangeHash(t *testing.T) {
 
 // Env vars are a list: the same entries in another order are another spec.
 func TestCanonicalHash_EnvVarOrderChangesHash(t *testing.T) {
-	withEnv := func(env ...openchoreov1alpha1.EnvVar) openchoreov1alpha1.ReleaseBindingSpec {
+	withEnv := func(env ...openritiv1alpha1.EnvVar) openritiv1alpha1.ReleaseBindingSpec {
 		s := baseSpec()
 		s.WorkloadOverrides.Container.Env = env
 		return s
 	}
-	a, b := openchoreov1alpha1.EnvVar{Key: "A", Value: "1"}, openchoreov1alpha1.EnvVar{Key: "B", Value: "2"}
+	a, b := openritiv1alpha1.EnvVar{Key: "A", Value: "1"}, openritiv1alpha1.EnvVar{Key: "B", Value: "2"}
 	assert.NotEqual(t, mustHash(t, withEnv(a, b)), mustHash(t, withEnv(b, a)))
 }
 
@@ -124,46 +124,46 @@ func TestCanonicalHash_ChangedFieldChangesHash(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		mutate func(s *openchoreov1alpha1.ReleaseBindingSpec)
+		mutate func(s *openritiv1alpha1.ReleaseBindingSpec)
 	}{
-		{name: "releaseName", mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) { s.ReleaseName = "comp-def456" }},
-		{name: "environment", mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) { s.Environment = "staging" }},
-		{name: "owner.componentName", mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) { s.Owner.ComponentName = otherComponent }},
-		{name: "state", mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) { s.State = openchoreov1alpha1.ReleaseStateUndeploy }},
+		{name: "releaseName", mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) { s.ReleaseName = "comp-def456" }},
+		{name: "environment", mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) { s.Environment = "staging" }},
+		{name: "owner.componentName", mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) { s.Owner.ComponentName = otherComponent }},
+		{name: "state", mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) { s.State = openritiv1alpha1.ReleaseStateUndeploy }},
 		{
 			name: "nested raw value",
-			mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) {
+			mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) {
 				s.ComponentTypeEnvironmentConfigs = raw(`{"replicas":2,"resources":{"cpu":"500m","memory":"2Gi"}}`)
 			},
 		},
 		{
 			name: "raw number value",
-			mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) {
+			mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) {
 				s.ComponentTypeEnvironmentConfigs = raw(`{"replicas":3,"resources":{"cpu":"500m","memory":"1Gi"}}`)
 			},
 		},
 		{
 			name: "raw value type string vs number",
-			mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) {
+			mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) {
 				s.ComponentTypeEnvironmentConfigs = raw(`{"replicas":"2","resources":{"cpu":"500m","memory":"1Gi"}}`)
 			},
 		},
 		{
 			name: "trait config key",
-			mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) {
+			mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) {
 				s.TraitEnvironmentConfigs = map[string]runtime.RawExtension{"ingress-2": *raw(`{"host":"a.example.com","tls":true}`)}
 			},
 		},
 		{
 			name: "env var value",
-			mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) {
+			mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) {
 				s.WorkloadOverrides.Container.Env[0].Value = "debug"
 			},
 		},
 		{
 			name: "env var added",
-			mutate: func(s *openchoreov1alpha1.ReleaseBindingSpec) {
-				s.WorkloadOverrides.Container.Env = []openchoreov1alpha1.EnvVar{
+			mutate: func(s *openritiv1alpha1.ReleaseBindingSpec) {
+				s.WorkloadOverrides.Container.Env = []openritiv1alpha1.EnvVar{
 					{Key: "B", Value: "2"}, {Key: "LOG_LEVEL", Value: "info"},
 				}
 			},
@@ -189,42 +189,42 @@ func TestCanonicalHash_NilVsEmpty(t *testing.T) {
 		// Treated as "not set": these must hash the same.
 		{
 			name:     "nil vs empty traitEnvironmentConfigs map",
-			a:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev"},
-			b:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev", TraitEnvironmentConfigs: map[string]runtime.RawExtension{}},
+			a:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev"},
+			b:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev", TraitEnvironmentConfigs: map[string]runtime.RawExtension{}},
 			wantSame: true,
 		},
 		{
 			name:     "nil vs empty workloadOverrides",
-			a:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev"},
-			b:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev", WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{}},
+			a:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev"},
+			b:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev", WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{}},
 			wantSame: true,
 		},
 		{
 			name: "nil vs empty env slice",
-			a: openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev", WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{Env: nil},
+			a: openritiv1alpha1.ReleaseBindingSpec{Environment: "dev", WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{Env: nil},
 			}},
-			b: openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev", WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-				Container: &openchoreov1alpha1.ContainerOverride{Env: []openchoreov1alpha1.EnvVar{}},
+			b: openritiv1alpha1.ReleaseBindingSpec{Environment: "dev", WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+				Container: &openritiv1alpha1.ContainerOverride{Env: []openritiv1alpha1.EnvVar{}},
 			}},
 			wantSame: true,
 		},
 		{
 			name:     "nil raw extension vs empty raw object",
-			a:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev"},
-			b:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev", ComponentTypeEnvironmentConfigs: raw(`{}`)},
+			a:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev"},
+			b:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev", ComponentTypeEnvironmentConfigs: raw(`{}`)},
 			wantSame: true,
 		},
 		{
 			name:     "trait entry with empty config vs no entry",
-			a:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev"},
-			b:        openchoreov1alpha1.ReleaseBindingSpec{Environment: "dev", TraitEnvironmentConfigs: map[string]runtime.RawExtension{"ingress": *raw(`{}`)}},
+			a:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev"},
+			b:        openritiv1alpha1.ReleaseBindingSpec{Environment: "dev", TraitEnvironmentConfigs: map[string]runtime.RawExtension{"ingress": *raw(`{}`)}},
 			wantSame: true,
 		},
 		{name: "raw null member vs absent", a: raw(`{"a":1,"b":null}`), b: raw(`{"a":1}`), wantSame: true},
 		{name: "raw object that empties out vs absent", a: raw(`{"a":1,"b":{"c":null,"d":{}}}`), b: raw(`{"a":1}`), wantSame: true},
 		{name: "nil vs empty map at top level", a: nil, b: map[string]any{}, wantSame: true},
-		{name: "typed omitempty slice: nil vs empty", a: openchoreov1alpha1.ContainerOverride{}, b: openchoreov1alpha1.ContainerOverride{Env: []openchoreov1alpha1.EnvVar{}}, wantSame: true},
+		{name: "typed omitempty slice: nil vs empty", a: openritiv1alpha1.ContainerOverride{}, b: openritiv1alpha1.ContainerOverride{Env: []openritiv1alpha1.EnvVar{}}, wantSame: true},
 		{name: "integer vs float spelling of the same number", a: raw(`{"n":1}`), b: raw(`{"n":1.0}`), wantSame: true},
 		{name: "integer vs exponent spelling of the same number", a: raw(`{"n":100}`), b: raw(`{"n":1e2}`), wantSame: true},
 		{name: "fraction vs exponent spelling of the same number", a: raw(`{"n":1}`), b: raw(`{"n":10e-1}`), wantSame: true},
@@ -445,13 +445,13 @@ func TestParseNumber(t *testing.T) {
 }
 
 func TestReleaseBindingSpecHash_ObserveCountsOnlyInObserveMode(t *testing.T) {
-	observe := &openchoreov1alpha1.ReleaseBindingObserve{Resources: []openchoreov1alpha1.ObservedResourceClaim{
+	observe := &openritiv1alpha1.ReleaseBindingObserve{Resources: []openritiv1alpha1.ObservedResourceClaim{
 		{APIVersion: "apps/v1", Kind: "Deployment", Name: "frontend"},
 	}}
-	spec := func(mode openchoreov1alpha1.BindingMode, obs *openchoreov1alpha1.ReleaseBindingObserve) string {
+	spec := func(mode openritiv1alpha1.BindingMode, obs *openritiv1alpha1.ReleaseBindingObserve) string {
 		t.Helper()
-		s := openchoreov1alpha1.ReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "doclet", ComponentName: "frontend"},
+		s := openritiv1alpha1.ReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: "doclet", ComponentName: "frontend"},
 			Environment: "development",
 			ReleaseName: "frontend-abc123",
 			Mode:        mode,
@@ -461,17 +461,17 @@ func TestReleaseBindingSpecHash_ObserveCountsOnlyInObserveMode(t *testing.T) {
 		require.NoError(t, err)
 		return hash
 	}
-	manage, observeMode := openchoreov1alpha1.BindingModeManage, openchoreov1alpha1.BindingModeObserve
+	manage, observeMode := openritiv1alpha1.BindingModeManage, openritiv1alpha1.BindingModeObserve
 
 	assert.Equal(t, spec(manage, nil), spec(manage, observe), "Manage mode ignores spec.observe")
-	assert.Equal(t, spec(manage, nil), spec(manage, &openchoreov1alpha1.ReleaseBindingObserve{}))
+	assert.Equal(t, spec(manage, nil), spec(manage, &openritiv1alpha1.ReleaseBindingObserve{}))
 	assert.NotEqual(t, spec(observeMode, nil), spec(observeMode, observe), "Observe mode reads spec.observe")
 	assert.NotEqual(t, spec(manage, observe), spec(observeMode, observe), "the mode itself counts")
 
 	// A Manage spec without spec.observe hashes as it did before spec.observe
 	// was left out, so revisions recorded earlier keep matching.
-	recorded, err := CanonicalHash(ReleaseBindingRecordedSpec(&openchoreov1alpha1.ReleaseBindingSpec{
-		Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "doclet", ComponentName: "frontend"},
+	recorded, err := CanonicalHash(ReleaseBindingRecordedSpec(&openritiv1alpha1.ReleaseBindingSpec{
+		Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: "doclet", ComponentName: "frontend"},
 		Environment: "development",
 		ReleaseName: "frontend-abc123",
 		Mode:        manage,

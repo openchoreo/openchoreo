@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 func TestPromote_Message(t *testing.T) {
@@ -24,7 +24,7 @@ func TestPromote_Message(t *testing.T) {
 	mc.EXPECT().UpdateResourceReleaseBinding(mock.Anything, "my-org", "analytics-db-dev",
 		mock.MatchedBy(func(b gen.ResourceReleaseBinding) bool {
 			return b.Metadata.Annotations != nil &&
-				(*b.Metadata.Annotations)[openchoreov1alpha1.AnnotationKeyChangeMessage] == "Bigger instance"
+				(*b.Metadata.Annotations)[openritiv1alpha1.AnnotationKeyChangeMessage] == "Bigger instance"
 		})).Return(&gen.ResourceReleaseBinding{Metadata: gen.ObjectMeta{Name: "analytics-db-dev"}}, nil)
 
 	testutil.CaptureStdout(t, func() {

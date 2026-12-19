@@ -34,15 +34,15 @@ The service exposes several REST endpoints for performing these operations.
 **Functionality:** Retrieves all patients.
 
 The source code is available at:
-https://github.com/openchoreo/sample-workloads/tree/main/service-ballerina-patient-management
+https://github.com/openriti-platform/sample-workloads/tree/main/service-ballerina-patient-management
 
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo. It will also trigger a workflow by creating a workflow resource.
+The following command will create the relevant resources in OpenRiti. It will also trigger a workflow by creating a workflow resource.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/services/ballerina-buildpack-patient-management/patient-management-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/ballerina-buildpack-patient-management/patient-management-service.yaml
 ```
 
 > [!NOTE]
@@ -77,7 +77,7 @@ After the workflow completes, verify the deployment is ready:
 kubectl get releasebinding patient-management-service-development -n default -o jsonpath='{.status.conditions}' | jq .
 
 # Verify deployment is ready
-kubectl get deployment -A -l openchoreo.dev/component=patient-management-service
+kubectl get deployment -A -l openriti.dev/component=patient-management-service
 ```
 
 ## Step 4: Test the Application
@@ -86,8 +86,8 @@ First, get the service URL from the HTTPRoute:
 
 ```bash
 # Get the hostname and path prefix from the HTTPRoute
-HOSTNAME=$(kubectl get httproute -A -l openchoreo.dev/component=patient-management-service -o jsonpath='{.items[0].spec.hostnames[0]}')
-PATH_PREFIX=$(kubectl get httproute -A -l openchoreo.dev/component=patient-management-service -o jsonpath='{.items[0].spec.rules[0].matches[0].path.value}')
+HOSTNAME=$(kubectl get httproute -A -l openriti.dev/component=patient-management-service -o jsonpath='{.items[0].spec.hostnames[0]}')
+PATH_PREFIX=$(kubectl get httproute -A -l openriti.dev/component=patient-management-service -o jsonpath='{.items[0].spec.rules[0].matches[0].path.value}')
 ```
 
 ### Health check
@@ -98,7 +98,7 @@ curl "http://${HOSTNAME}:19080${PATH_PREFIX}/mediflow/health"
 Example with direct URL (base path is `/{component-name}-{endpoint-name}`). For this sample, the component name is `patient-management-service`:
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/patient-management-service-patient-management-api/mediflow/health
+curl http://development-default.openritiapis.localhost:19080/patient-management-service-patient-management-api/mediflow/health
 ```
 
 ### Add a new patient
@@ -168,17 +168,17 @@ If the application is not accessible:
 
 3. **Verify HTTPRoute is configured:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=patient-management-service -o yaml
+   kubectl get httproute -A -l openriti.dev/component=patient-management-service -o yaml
    ```
 
 4. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=patient-management-service
+   kubectl get deployment -A -l openriti.dev/component=patient-management-service
    ```
 
 5. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=patient-management-service -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=patient-management-service --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=patient-management-service -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=patient-management-service --tail=50
    ```
 
 ## Clean Up
@@ -186,5 +186,5 @@ If the application is not accessible:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/services/ballerina-buildpack-patient-management/patient-management-service.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/ballerina-buildpack-patient-management/patient-management-service.yaml
 ```

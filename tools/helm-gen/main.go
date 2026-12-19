@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -14,7 +14,7 @@ func main() {
 		configDir = flag.String("config-dir", "./config", "Path to the kubebuilder config directory")
 		chartDir  = flag.String(
 			"chart-dir",
-			"./install/helm/openchoreo-control-plane",
+			"./install/helm/openriti-control-plane",
 			"Path to the helm chart directory",
 		)
 		controllerSubDir = flag.String(

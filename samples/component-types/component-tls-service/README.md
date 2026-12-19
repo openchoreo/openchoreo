@@ -35,14 +35,14 @@ Deploys the component to the `development` environment with a single replica.
 
 ## How It Works
 
-The OpenChoreo controller manager renders the templates into a `Deployment`, `Service`, `TLSRoute`, and three `ConfigMap`s (one per mounted file). The ReleaseBinding controller resolves the endpoint URL from the rendered `TLSRoute` and writes it to `.status.endpoints[].externalURLs.tls`:
+The OpenRiti controller manager renders the templates into a `Deployment`, `Service`, `TLSRoute`, and three `ConfigMap`s (one per mounted file). The ReleaseBinding controller resolves the endpoint URL from the rendered `TLSRoute` and writes it to `.status.endpoints[].externalURLs.tls`:
 
 - `externalURLs.tls` — the URL served on the gateway's `tls-passthrough` listener. The scheme matches the application protocol the workload terminates (here `https`, because the workload endpoint type is `HTTP` over TLS).
 
 ## Deploy the sample
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-tls-service/tls-service-component.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-tls-service/tls-service-component.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -65,7 +65,7 @@ Expected:
     },
     "externalURLs": {
       "tls": {
-        "host": "development-default.openchoreoapis.localhost",
+        "host": "development-default.openritiapis.localhost",
         "port": 19444,
         "scheme": "https"
       }
@@ -76,7 +76,7 @@ Expected:
 
 ## Invoke the service
 
-The gateway routes by SNI, so the request hostname must be `development-default.openchoreoapis.localhost`. If your machine doesn't resolve that hostname, use `--resolve` to point it at `127.0.0.1`.
+The gateway routes by SNI, so the request hostname must be `development-default.openritiapis.localhost`. If your machine doesn't resolve that hostname, use `--resolve` to point it at `127.0.0.1`.
 
 ### curl with the CA bundle
 
@@ -84,8 +84,8 @@ The `tls.crt` file in this directory is the self-signed CA for the workload cert
 
 ```bash
 curl --cacert samples/component-types/component-tls-service/tls.crt \
-  --resolve development-default.openchoreoapis.localhost:19444:127.0.0.1 \
-  https://development-default.openchoreoapis.localhost:19444/
+  --resolve development-default.openritiapis.localhost:19444:127.0.0.1 \
+  https://development-default.openritiapis.localhost:19444/
 ```
 
 Expected output:
@@ -100,7 +100,7 @@ You can also pull the live cert that nginx is presenting through the passthrough
 
 ```bash
 openssl s_client -connect 127.0.0.1:19444 \
-  -servername development-default.openchoreoapis.localhost \
+  -servername development-default.openritiapis.localhost \
   -showcerts </dev/null 2>/dev/null \
   | openssl x509 -noout -subject -issuer -ext subjectAltName
 ```
@@ -108,10 +108,10 @@ openssl s_client -connect 127.0.0.1:19444 \
 Expected:
 
 ```text
-subject=CN=development-default.openchoreoapis.localhost
-issuer=CN=development-default.openchoreoapis.localhost
+subject=CN=development-default.openritiapis.localhost
+issuer=CN=development-default.openritiapis.localhost
 X509v3 Subject Alternative Name:
-    DNS:development-default.openchoreoapis.localhost, DNS:*.openchoreoapis.localhost
+    DNS:development-default.openritiapis.localhost, DNS:*.openritiapis.localhost
 ```
 
 The `subject == issuer` confirms it's the self-signed workload cert, not a gateway-terminated cert — proof that TLS is being passed through.
@@ -123,14 +123,14 @@ If you need to refresh the cert (e.g. with a different hostname), regenerate it 
 ```bash
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
   -keyout tls.key -out tls.crt \
-  -subj "/CN=development-default.openchoreoapis.localhost" \
-  -addext "subjectAltName=DNS:development-default.openchoreoapis.localhost,DNS:*.openchoreoapis.localhost"
+  -subj "/CN=development-default.openritiapis.localhost" \
+  -addext "subjectAltName=DNS:development-default.openritiapis.localhost,DNS:*.openritiapis.localhost"
 ```
 
 ## Cleanup
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-tls-service/tls-service-component.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-tls-service/tls-service-component.yaml
 ```
 
 ## Troubleshooting
@@ -144,15 +144,15 @@ kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/h
 2. **Verify the TLSRoute is rendered and accepted:**
 
    ```bash
-   kubectl get tlsroute -A -l openchoreo.dev/component=demo-app-tls-service \
+   kubectl get tlsroute -A -l openriti.dev/component=demo-app-tls-service \
      -o jsonpath='{range .items[*]}{.metadata.name} sectionName={.spec.parentRefs[0].sectionName} reason={.status.parents[0].conditions[?(@.type=="Accepted")].reason}{"\n"}{end}'
    ```
 
 3. **Check the pod and verify nginx is listening on `:8443` with the mounted cert:**
 
    ```bash
-   POD=$(kubectl get pods -A -l openchoreo.dev/component=demo-app-tls-service -o jsonpath='{.items[0].metadata.name}')
-   NS=$(kubectl get pods -A -l openchoreo.dev/component=demo-app-tls-service -o jsonpath='{.items[0].metadata.namespace}')
+   POD=$(kubectl get pods -A -l openriti.dev/component=demo-app-tls-service -o jsonpath='{.items[0].metadata.name}')
+   NS=$(kubectl get pods -A -l openriti.dev/component=demo-app-tls-service -o jsonpath='{.items[0].metadata.namespace}')
    kubectl exec -n "$NS" "$POD" -c main -- nginx -T 2>&1 | grep -E "listen|ssl_certificate"
    ```
 

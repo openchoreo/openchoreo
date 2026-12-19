@@ -1,11 +1,11 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
 
 import (
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	"github.com/openchoreo/openchoreo/tools/internal/auditgen"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	"github.com/openriti-platform/openriti/tools/internal/auditgen"
 )
 
 // Observer serves its operations from two generated specs, so there are two

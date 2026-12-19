@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 func TestMaskToken(t *testing.T) {
@@ -189,7 +189,7 @@ func TestGetEnvOrDefault(t *testing.T) {
 	}{
 		{
 			name:         "returns env value when set",
-			envVar:       "TEST_CHOREO_VAR",
+			envVar:       "TEST_OPENRITI_VAR",
 			envValue:     "from-env",
 			setEnv:       true,
 			defaultValue: "fallback",
@@ -197,14 +197,14 @@ func TestGetEnvOrDefault(t *testing.T) {
 		},
 		{
 			name:         "returns default when env not set",
-			envVar:       "TEST_CHOREO_UNSET",
+			envVar:       "TEST_OPENRITI_UNSET",
 			setEnv:       false,
 			defaultValue: "fallback",
 			want:         "fallback",
 		},
 		{
 			name:         "returns default when env is empty string",
-			envVar:       "TEST_CHOREO_EMPTY",
+			envVar:       "TEST_OPENRITI_EMPTY",
 			envValue:     "",
 			setEnv:       true,
 			defaultValue: "fallback",
@@ -225,11 +225,11 @@ func TestGetEnvOrDefault(t *testing.T) {
 
 func TestGetDefaultContextValues(t *testing.T) {
 	t.Run("returns defaults when no env vars set", func(t *testing.T) {
-		t.Setenv("CHOREO_DEFAULT_CONTEXT", "")
-		t.Setenv("CHOREO_DEFAULT_ORG", "")
-		t.Setenv("CHOREO_DEFAULT_PROJECT", "")
-		t.Setenv("CHOREO_DEFAULT_CREDENTIAL", "")
-		t.Setenv("CHOREO_DEFAULT_CONTROLPLANE", "")
+		t.Setenv("OPENRITI_DEFAULT_CONTEXT", "")
+		t.Setenv("OPENRITI_DEFAULT_NAMESPACE", "")
+		t.Setenv("OPENRITI_DEFAULT_PROJECT", "")
+		t.Setenv("OPENRITI_DEFAULT_CREDENTIAL", "")
+		t.Setenv("OPENRITI_DEFAULT_CONTROLPLANE", "")
 
 		defaults := getDefaultContextValues()
 		assert.Equal(t, "default", defaults.ContextName)
@@ -240,11 +240,11 @@ func TestGetDefaultContextValues(t *testing.T) {
 	})
 
 	t.Run("returns env values when set", func(t *testing.T) {
-		t.Setenv("CHOREO_DEFAULT_CONTEXT", "my-ctx")
-		t.Setenv("CHOREO_DEFAULT_ORG", "my-org")
-		t.Setenv("CHOREO_DEFAULT_PROJECT", "my-proj")
-		t.Setenv("CHOREO_DEFAULT_CREDENTIAL", "my-cred")
-		t.Setenv("CHOREO_DEFAULT_CONTROLPLANE", "my-cp")
+		t.Setenv("OPENRITI_DEFAULT_CONTEXT", "my-ctx")
+		t.Setenv("OPENRITI_DEFAULT_NAMESPACE", "my-org")
+		t.Setenv("OPENRITI_DEFAULT_PROJECT", "my-proj")
+		t.Setenv("OPENRITI_DEFAULT_CREDENTIAL", "my-cred")
+		t.Setenv("OPENRITI_DEFAULT_CONTROLPLANE", "my-cp")
 
 		defaults := getDefaultContextValues()
 		assert.Equal(t, "my-ctx", defaults.ContextName)
@@ -965,7 +965,7 @@ func TestEnsureContext(t *testing.T) {
 	t.Run("creates default config when none exists", func(t *testing.T) {
 		setupTestHome(t)
 		// Set default env values
-		t.Setenv("CHOREO_API_ENDPOINT", "http://test:9090")
+		t.Setenv("OPENRITI_API_ENDPOINT", "http://test:9090")
 
 		err := EnsureContext()
 		require.NoError(t, err)

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustercomponenttype
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterComponentType Controller", func() {
@@ -28,19 +28,19 @@ var _ = Describe("ClusterComponentType Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Creating the ClusterComponentType resource")
-			cct := &openchoreov1alpha1.ClusterComponentType{}
+			cct := &openritiv1alpha1.ClusterComponentType{}
 			err := k8sClient.Get(ctx, cctNamespacedName, cct)
 			if err != nil && !errors.IsNotFound(err) {
 				Expect(err).NotTo(HaveOccurred())
 			}
 			if errors.IsNotFound(err) {
-				cct = &openchoreov1alpha1.ClusterComponentType{
+				cct = &openritiv1alpha1.ClusterComponentType{
 					ObjectMeta: metav1.ObjectMeta{
 						Name: cctName,
 					},
-					Spec: openchoreov1alpha1.ClusterComponentTypeSpec{
+					Spec: openritiv1alpha1.ClusterComponentTypeSpec{
 						WorkloadType: "deployment",
-						Resources: []openchoreov1alpha1.ResourceTemplate{
+						Resources: []openritiv1alpha1.ResourceTemplate{
 							{
 								ID: "deployment",
 								Template: &runtime.RawExtension{

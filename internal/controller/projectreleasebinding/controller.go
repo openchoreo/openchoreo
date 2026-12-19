@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -24,10 +24,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	projectpipeline "github.com/openchoreo/openchoreo/internal/pipeline/project"
-	"github.com/openchoreo/openchoreo/internal/revision"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // Reconciler reconciles a ProjectReleaseBinding object.
@@ -71,24 +71,24 @@ type Reconciler struct {
 	APIReader client.Reader
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleasebindings,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleasebindings/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleasebindings/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleasebindingrevisions,verbs=get;list;watch;create;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleasebindingrevisions/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindingrevisions,verbs=get;list;watch;create;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindingrevisions/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projectreleases,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=dataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterdataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=dataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterdataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile is part of the main kubernetes reconciliation loop.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	binding := &openchoreov1alpha1.ProjectReleaseBinding{}
+	binding := &openritiv1alpha1.ProjectReleaseBinding{}
 	if err := r.Get(ctx, req.NamespacedName, binding); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -122,7 +122,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 // the rendered output (mandatory project namespace present, no duplicate
 // resources), and emits a RenderedRelease owned by this binding. Resource
 // readiness aggregation and finalizer handling land in later Phase 4 commits.
-func (r *Reconciler) reconcile(ctx context.Context, binding *openchoreov1alpha1.ProjectReleaseBinding) (result ctrl.Result, rErr error) {
+func (r *Reconciler) reconcile(ctx context.Context, binding *openritiv1alpha1.ProjectReleaseBinding) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	old := binding.DeepCopy()
@@ -151,7 +151,7 @@ func (r *Reconciler) reconcile(ctx context.Context, binding *openchoreov1alpha1.
 		return ctrl.Result{}, nil
 	}
 
-	release := &openchoreov1alpha1.ProjectRelease{}
+	release := &openritiv1alpha1.ProjectRelease{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      binding.Spec.ProjectRelease,
 		Namespace: binding.Namespace,
@@ -198,7 +198,7 @@ func (r *Reconciler) reconcile(ctx context.Context, binding *openchoreov1alpha1.
 	// rendering or writing it failed for a reason a retry does not fix; the
 	// revision health is judged from them (see observeRevisionHealth).
 	var (
-		rendered   *openchoreov1alpha1.RenderedRelease
+		rendered   *openritiv1alpha1.RenderedRelease
 		syncFailed bool
 	)
 	revResult, revErr := snapshotter.Record(ctx, binding)
@@ -277,9 +277,9 @@ func (r *Reconciler) reconcile(ctx context.Context, binding *openchoreov1alpha1.
 // revision at Progressing: the project's resources are applied into it.
 func (r *Reconciler) observeRevisionHealth(
 	ctx context.Context,
-	snapshotter *revision.Snapshotter[*openchoreov1alpha1.ProjectReleaseBinding, *openchoreov1alpha1.ProjectReleaseBindingRevision],
-	binding *openchoreov1alpha1.ProjectReleaseBinding,
-	rendered *openchoreov1alpha1.RenderedRelease,
+	snapshotter *revision.Snapshotter[*openritiv1alpha1.ProjectReleaseBinding, *openritiv1alpha1.ProjectReleaseBindingRevision],
+	binding *openritiv1alpha1.ProjectReleaseBinding,
+	rendered *openritiv1alpha1.RenderedRelease,
 	syncFailed bool,
 ) (time.Duration, error) {
 	if rendered == nil && !syncFailed {
@@ -301,7 +301,7 @@ func (r *Reconciler) observeRevisionHealth(
 // breaks (snapshot deleted, environment removed, render now failing),
 // giving a misleading status. Unknown signals "cannot evaluate" until
 // Synced returns to True.
-func markSyncedFalse(binding *openchoreov1alpha1.ProjectReleaseBinding,
+func markSyncedFalse(binding *openritiv1alpha1.ProjectReleaseBinding,
 	reason controller.ConditionReason, message string) {
 	controller.MarkFalseCondition(binding, ConditionSynced, reason, message)
 	controller.MarkUnknownCondition(binding, ConditionNamespaceReady, ReasonSyncedNotReady,
@@ -314,7 +314,7 @@ func markSyncedFalse(binding *openchoreov1alpha1.ProjectReleaseBinding,
 // into the top-level Ready. Ready=True only when all three sub-conditions
 // are True; otherwise Ready=False inherits the failing sub-condition's
 // Reason and Message in iteration order.
-func (r *Reconciler) setReadyCondition(binding *openchoreov1alpha1.ProjectReleaseBinding) {
+func (r *Reconciler) setReadyCondition(binding *openritiv1alpha1.ProjectReleaseBinding) {
 	synced := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionSynced))
 	nsReady := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionNamespaceReady))
 	resReady := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionResourcesReady))
@@ -362,23 +362,23 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		)
 	}
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ProjectReleaseBinding{}).
-		Owns(&openchoreov1alpha1.RenderedRelease{}).
+		For(&openritiv1alpha1.ProjectReleaseBinding{}).
+		Owns(&openritiv1alpha1.RenderedRelease{}).
 		// Revisions are listed from the cache when recording. Their spec never
 		// changes, so the predicate passes only create and delete events and the
 		// controller's own status writes on revisions do not re-trigger it.
-		Owns(&openchoreov1alpha1.ProjectReleaseBindingRevision{},
+		Owns(&openritiv1alpha1.ProjectReleaseBindingRevision{},
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		// Environments are watched for every change, which includes their
 		// projectRevisionHistoryLimit: a change to it trims the histories of
 		// the bindings that set none.
-		Watches(&openchoreov1alpha1.DataPlane{},
+		Watches(&openritiv1alpha1.DataPlane{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForDataPlane)).
-		Watches(&openchoreov1alpha1.ClusterDataPlane{},
+		Watches(&openritiv1alpha1.ClusterDataPlane{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForClusterDataPlane)).
-		Watches(&openchoreov1alpha1.Environment{},
+		Watches(&openritiv1alpha1.Environment{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForEnvironment)).
-		Watches(&openchoreov1alpha1.Project{},
+		Watches(&openritiv1alpha1.Project{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForProject)).
 		Named("projectreleasebinding").
 		Complete(r)

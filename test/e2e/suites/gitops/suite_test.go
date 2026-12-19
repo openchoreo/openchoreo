@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var (
@@ -41,8 +41,8 @@ func dpCtx() string {
 
 func TestE2EGitOps(t *testing.T) {
 	RegisterFailHandler(Fail)
-	fmt.Fprintf(GinkgoWriter, "Starting OpenChoreo gitops e2e suite\n")
-	RunSpecs(t, "OpenChoreo E2E GitOps Suite")
+	fmt.Fprintf(GinkgoWriter, "Starting OpenRiti gitops e2e suite\n")
+	RunSpecs(t, "OpenRiti E2E GitOps Suite")
 }
 
 var _ = BeforeSuite(func() {

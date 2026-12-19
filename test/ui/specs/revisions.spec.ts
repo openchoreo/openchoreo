@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../fixtures/auth';
@@ -14,7 +14,7 @@ import { RevisionsPO } from '../po/revisions';
 // again, and the binding's status.currentRevision points at it.
 
 const IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 const PORT = 9090;
 const NS = 'default';
 const ENV = 'development';
@@ -41,7 +41,7 @@ function newRun(): void {
 }
 
 const projectYAML = () => `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: ${PROJECT_NAME}
@@ -53,14 +53,14 @@ spec:
     kind: ClusterProjectType
     name: default
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-${ENV}
   namespace: ${NS}
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: ${ENV}
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: ${ENV}
 spec:
   owner:
     projectName: ${PROJECT_NAME}
@@ -68,7 +68,7 @@ spec:
 `;
 
 const componentYAML = (version: string) => `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: ${COMPONENT_NAME}
@@ -81,7 +81,7 @@ spec:
     name: deployment/service
   autoDeploy: true
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: ${COMPONENT_NAME}
@@ -118,7 +118,7 @@ function revisions(): RevisionJSON[] {
       '-n',
       NS,
       '-l',
-      `openchoreo.dev/release-binding=${BINDING_NAME}`,
+      `openriti.dev/release-binding=${BINDING_NAME}`,
       '-o',
       'json',
     ],
@@ -146,7 +146,7 @@ function controllerStatus(): string {
       'get',
       'pods',
       '-n',
-      'openchoreo-control-plane',
+      'openriti-control-plane',
       '-l',
       'app.kubernetes.io/component=controller-manager',
       '-o',

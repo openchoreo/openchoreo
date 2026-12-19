@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -18,9 +18,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/localdevaddresses"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/localdevaddresses"
 )
 
 // Reconciler reconciles a Resource object
@@ -29,19 +29,19 @@ type Reconciler struct {
 	Scheme *runtime.Scheme
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resources,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resources/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resources/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcetypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterresourcetypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcereleases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcereleasebindings,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=resources,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=resources/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=resources/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcetypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterresourcetypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcereleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcereleasebindings,verbs=get;list;watch
 
 // Reconcile is part of the main kubernetes reconciliation loop
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	res := &openchoreov1alpha1.Resource{}
+	res := &openritiv1alpha1.Resource{}
 	if err := r.Get(ctx, req.NamespacedName, res); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("Resource not found. Ignoring since it must be deleted.")
@@ -64,7 +64,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return r.reconcile(ctx, old, res)
 }
 
-func (r *Reconciler) reconcile(ctx context.Context, old, res *openchoreov1alpha1.Resource) (result ctrl.Result, rErr error) {
+func (r *Reconciler) reconcile(ctx context.Context, old, res *openritiv1alpha1.Resource) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	// Deferred status write: skip when nothing changed, aggregate errors with
@@ -101,7 +101,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, res *openchoreov1alpha1
 		if err := r.ensureResourceRelease(ctx, res, snapshot, rrName); err != nil {
 			return ctrl.Result{}, err
 		}
-		res.Status.LatestRelease = &openchoreov1alpha1.LatestResourceRelease{
+		res.Status.LatestRelease = &openritiv1alpha1.LatestResourceRelease{
 			Name: rrName,
 			Hash: releaseHash,
 		}
@@ -116,22 +116,22 @@ func (r *Reconciler) reconcile(ctx context.Context, old, res *openchoreov1alpha1
 // typeSnapshot is what a Resource pins from its (Cluster)ResourceType: the spec
 // snapshot, plus the raw local-dev-addresses annotation.
 type typeSnapshot struct {
-	resourceType      openchoreov1alpha1.ResourceReleaseResourceType
+	resourceType      openritiv1alpha1.ResourceReleaseResourceType
 	localDevAddresses string
 }
 
 // resolveType fetches the (Cluster)ResourceType referenced by res.Spec.Type and
 // returns the snapshot to embed in a ResourceRelease. Returns an
 // apierrors.IsNotFound error when the referenced template is missing.
-func (r *Reconciler) resolveType(ctx context.Context, res *openchoreov1alpha1.Resource) (
+func (r *Reconciler) resolveType(ctx context.Context, res *openritiv1alpha1.Resource) (
 	typeSnapshot, error,
 ) {
 	kind := resolvedKind(res.Spec.Type.Kind)
 	name := res.Spec.Type.Name
 
 	switch kind {
-	case openchoreov1alpha1.ResourceTypeRefKindClusterResourceType:
-		crt := &openchoreov1alpha1.ClusterResourceType{}
+	case openritiv1alpha1.ResourceTypeRefKindClusterResourceType:
+		crt := &openritiv1alpha1.ClusterResourceType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name}, crt); err != nil {
 			return typeSnapshot{}, err
 		}
@@ -139,20 +139,20 @@ func (r *Reconciler) resolveType(ctx context.Context, res *openchoreov1alpha1.Re
 		// today; if it ever diverges, this cast breaks at compile time and
 		// ResourceReleaseResourceType.Spec needs a kind discriminator.
 		return typeSnapshot{
-			resourceType: openchoreov1alpha1.ResourceReleaseResourceType{
+			resourceType: openritiv1alpha1.ResourceReleaseResourceType{
 				Kind: kind,
 				Name: name,
-				Spec: openchoreov1alpha1.ResourceTypeSpec(crt.Spec),
+				Spec: openritiv1alpha1.ResourceTypeSpec(crt.Spec),
 			},
 			localDevAddresses: crt.Annotations[localdevaddresses.AnnotationKey],
 		}, nil
 	default:
-		rt := &openchoreov1alpha1.ResourceType{}
+		rt := &openritiv1alpha1.ResourceType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: res.Namespace}, rt); err != nil {
 			return typeSnapshot{}, err
 		}
 		return typeSnapshot{
-			resourceType: openchoreov1alpha1.ResourceReleaseResourceType{
+			resourceType: openritiv1alpha1.ResourceReleaseResourceType{
 				Kind: kind,
 				Name: name,
 				Spec: rt.Spec,
@@ -169,18 +169,18 @@ func (r *Reconciler) resolveType(ctx context.Context, res *openchoreov1alpha1.Re
 // landing on the same name).
 func (r *Reconciler) ensureResourceRelease(
 	ctx context.Context,
-	res *openchoreov1alpha1.Resource,
+	res *openritiv1alpha1.Resource,
 	snapshot typeSnapshot,
 	name string,
 ) error {
-	rr := &openchoreov1alpha1.ResourceRelease{
+	rr := &openritiv1alpha1.ResourceRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        name,
 			Namespace:   res.Namespace,
 			Annotations: localDevAddressesAnnotation(snapshot.localDevAddresses),
 		},
-		Spec: openchoreov1alpha1.ResourceReleaseSpec{
-			Owner: openchoreov1alpha1.ResourceReleaseOwner{
+		Spec: openritiv1alpha1.ResourceReleaseSpec{
+			Owner: openritiv1alpha1.ResourceReleaseOwner{
 				ProjectName:  res.Spec.Owner.ProjectName,
 				ResourceName: res.Name,
 			},
@@ -196,7 +196,7 @@ func (r *Reconciler) ensureResourceRelease(
 		return fmt.Errorf("create ResourceRelease %q: %w", name, err)
 	}
 
-	existing := &openchoreov1alpha1.ResourceRelease{}
+	existing := &openritiv1alpha1.ResourceRelease{}
 	if getErr := r.Get(ctx, types.NamespacedName{Name: name, Namespace: res.Namespace}, existing); getErr != nil {
 		return fmt.Errorf("verify existing ResourceRelease %q: %w", name, getErr)
 	}
@@ -218,9 +218,9 @@ func localDevAddressesAnnotation(value string) map[string]string {
 
 // resolvedKind returns the Kind to use for type resolution, defaulting an empty
 // Kind to ResourceType (namespaced) per the Resource CRD's stated default.
-func resolvedKind(k openchoreov1alpha1.ResourceTypeRefKind) openchoreov1alpha1.ResourceTypeRefKind {
+func resolvedKind(k openritiv1alpha1.ResourceTypeRefKind) openritiv1alpha1.ResourceTypeRefKind {
 	if k == "" {
-		return openchoreov1alpha1.ResourceTypeRefKindResourceType
+		return openritiv1alpha1.ResourceTypeRefKindResourceType
 	}
 	return k
 }
@@ -232,10 +232,10 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.Resource{}).
-		Watches(&openchoreov1alpha1.ResourceType{},
+		For(&openritiv1alpha1.Resource{}).
+		Watches(&openritiv1alpha1.ResourceType{},
 			handler.EnqueueRequestsFromMapFunc(r.listResourcesForResourceType)).
-		Watches(&openchoreov1alpha1.ClusterResourceType{},
+		Watches(&openritiv1alpha1.ClusterResourceType{},
 			handler.EnqueueRequestsFromMapFunc(r.listResourcesForClusterResourceType)).
 		Named("resource").
 		Complete(r)

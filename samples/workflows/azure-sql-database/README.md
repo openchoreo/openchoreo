@@ -52,7 +52,7 @@ The server firewall is **open to all IPs** so you can connect directly from your
 Register an application in Microsoft Entra ID (Azure AD) and create a client secret:
 
 1. Go to **Azure Portal → Microsoft Entra ID → App registrations → New registration**.
-2. Give it a name (e.g. `openchoreo-workflow`) and register.
+2. Give it a name (e.g. `openriti-workflow`) and register.
 3. Note the **Application (client) ID** and **Directory (tenant) ID** from the Overview page.
 4. Go to **Certificates & secrets → New client secret**, add a secret, and copy the **Value** (this is your client secret — it is only shown once).
 
@@ -101,12 +101,12 @@ kubectl create secret generic azure-sql-credentials \
 
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
-| `git.repoUrl` | No | `https://github.com/openchoreo/openchoreo.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
+| `git.repoUrl` | No | `https://github.com/openriti-platform/openriti.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
 | `git.branch` | No | `main` | Branch or tag to check out |
 | `git.tfPath` | No | `samples/workflows/azure-sql-database/terraform` | Relative path inside the cloned repo to the directory containing the Terraform files |
 | `azure.location` | No | `eastus` | Azure region for the Terraform state storage account (SQL Server location is inherited from the resource group) |
 | `azure.credentialsSecret` | Yes | `azure-sql-credentials` | Name of the Kubernetes Secret (see Prerequisites) |
-| `tfState.resourceGroup` | Yes | `openchoreo-tfstate-rg` | Azure Resource Group for the Terraform state storage account. Created automatically on first run. |
+| `tfState.resourceGroup` | Yes | `openriti-tfstate-rg` | Azure Resource Group for the Terraform state storage account. Created automatically on first run. |
 | `tfState.storageAccount` | Yes | `ocstfstate` | Azure Storage Account name for Terraform state (must be globally unique, 3-24 lowercase letters/numbers). Created automatically on first run. |
 | `server.name` | Yes | `my-app-sqlserver` | Globally unique name for the Azure SQL Server (e.g. `my-app-sqlserver`). Also used as the Terraform state key prefix. |
 | `server.resourceGroupName` | Yes | `my-app-rg` | Azure Resource Group for the SQL Server and database |
@@ -126,7 +126,7 @@ kubectl apply -f azure-sql-database-create.yaml
 Edit the `WorkflowRun` section at the bottom of the file with your values, then apply, or create a separate `WorkflowRun`:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: my-app-db-run
@@ -135,14 +135,14 @@ spec:
     name: azure-sql-database-create
     parameters:
       git:
-        repoUrl: "https://github.com/openchoreo/openchoreo.git"
+        repoUrl: "https://github.com/openriti-platform/openriti.git"
         branch: "main"
         tfPath: "samples/workflows/azure-sql-database/terraform"
       azure:
         location: "eastus"
         credentialsSecret: "azure-sql-credentials"
       tfState:
-        resourceGroup: "openchoreo-tfstate-rg"
+        resourceGroup: "openriti-tfstate-rg"
         storageAccount: "ocstfstate"
       server:
         name: "my-app-sqlserver"

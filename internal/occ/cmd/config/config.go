@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -255,7 +255,7 @@ func (c *Config) UseContext(params UseContextParams) error {
 // and resource flags are query filters rather than resource locators. Filling them
 // from the current context would silently narrow the query, so ApplyContextDefaults
 // leaves such a command's flags untouched.
-const SkipContextDefaultsAnnotation = "occ.openchoreo.dev/skip-context-defaults"
+const SkipContextDefaultsAnnotation = "occ.openriti.dev/skip-context-defaults"
 
 // ApplyContextDefaults loads the stored config and sets default flag values
 // from the current context, if not already provided.
@@ -324,19 +324,17 @@ type DefaultContextValues struct {
 // environment variables or predefined defaults aligned with Helm chart values
 func getDefaultContextValues() DefaultContextValues {
 	return DefaultContextValues{
-		ContextName:  getEnvOrDefault("CHOREO_DEFAULT_CONTEXT", "default"),
-		Namespace:    getEnvOrDefault("CHOREO_DEFAULT_ORG", "default"),
-		Project:      getEnvOrDefault("CHOREO_DEFAULT_PROJECT", "default"),
-		Credentials:  getEnvOrDefault("CHOREO_DEFAULT_CREDENTIAL", "default"),
-		ControlPlane: getEnvOrDefault("CHOREO_DEFAULT_CONTROLPLANE", "default"),
+		ContextName:  getEnvOrDefault("OPENRITI_DEFAULT_CONTEXT", "default"),
+		Namespace:    getEnvOrDefault("OPENRITI_DEFAULT_NAMESPACE", "default"),
+		Project:      getEnvOrDefault("OPENRITI_DEFAULT_PROJECT", "default"),
+		Credentials:  getEnvOrDefault("OPENRITI_DEFAULT_CREDENTIAL", "default"),
+		ControlPlane: getEnvOrDefault("OPENRITI_DEFAULT_CONTROLPLANE", "default"),
 	}
 }
 
-// getDefaultControlPlaneValues returns the default control plane configuration
-func getDefaultControlPlaneValues() (string, string) {
-	endpoint := getEnvOrDefault("CHOREO_API_ENDPOINT", "http://localhost:8080")
-	token := getEnvOrDefault("CHOREO_API_TOKEN", "")
-	return endpoint, token
+// getDefaultControlPlaneEndpoint returns the default control plane endpoint
+func getDefaultControlPlaneEndpoint() string {
+	return getEnvOrDefault("OPENRITI_API_ENDPOINT", "http://localhost:8080")
 }
 
 // getEnvOrDefault returns the value of the environment variable or the default value if not set
@@ -376,7 +374,7 @@ func EnsureContext() error {
 
 			// Set default control plane configuration if not exists
 			if len(cfg.ControlPlanes) == 0 {
-				endpoint, _ := getDefaultControlPlaneValues()
+				endpoint := getDefaultControlPlaneEndpoint()
 				cfg.ControlPlanes = []ControlPlane{
 					{
 						Name: defaults.ControlPlane,

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package index
@@ -20,7 +20,7 @@ type SerializableIndex struct {
 
 // SerializableResource is a JSON-friendly representation of a resource entry
 type SerializableResource struct {
-	GVK       string                 `json:"gvk"` // "openchoreo.dev/v1alpha1/Component"
+	GVK       string                 `json:"gvk"` // "openriti.dev/v1alpha1/Component"
 	Namespace string                 `json:"namespace"`
 	Name      string                 `json:"name"`
 	FilePath  string                 `json:"filePath"`
@@ -93,7 +93,7 @@ func gvkToString(gvk schema.GroupVersionKind) string {
 }
 
 // stringToGVK converts a string back to a GVK.
-// The expected format is "group/version/kind" (e.g. "openchoreo.dev/v1alpha1/Component")
+// The expected format is "group/version/kind" (e.g. "openriti.dev/v1alpha1/Component")
 // or "/version/kind" for core resources (e.g. "/v1/ConfigMap").
 func stringToGVK(s string) (schema.GroupVersionKind, error) {
 	// We need at least two slashes to separate group, version, and kind.

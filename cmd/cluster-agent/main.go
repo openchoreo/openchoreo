@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	agentclient "github.com/openchoreo/openchoreo/internal/cluster-agent"
-	"github.com/openchoreo/openchoreo/internal/cmdutil"
+	agentclient "github.com/openriti-platform/openriti/internal/cluster-agent"
+	"github.com/openriti-platform/openriti/internal/cmdutil"
 )
 
 const (
@@ -87,7 +87,7 @@ func main() {
 
 	logger := cmdutil.SetupLogger(logLevel)
 
-	logger.Info("starting OpenChoreo Cluster Agent",
+	logger.Info("starting OpenRiti Cluster Agent",
 		"serverURL", serverURL,
 		"planeType", planeType,
 		"planeID", planeID,

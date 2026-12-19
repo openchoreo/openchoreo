@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -33,7 +33,7 @@ type Emitter struct {
 // buildEvent, once, rather than by each sink — so multiple sinks can't
 // disagree about one event's identity.
 //
-// It must match the deployed workload's name ("openchoreo-api", "observer"),
+// It must match the deployed workload's name ("openriti-api", "observer"),
 // not the API it serves ("observer-api"): routing and indexing downstream key
 // on this value, as do tools/auditgen and tools/auditcoverage.
 //

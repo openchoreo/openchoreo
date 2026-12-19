@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Unit tests for OutputTransformerMiddleware.
@@ -241,7 +241,7 @@ def test_extract_content_unpacks_mcp_text_blocks():
 
 def test_extract_content_parses_raw_string():
     """langchain-mcp-adapters in production delivers ``result.content``
-    as a plain JSON string for openchoreo's observer MCP — not a dict,
+    as a plain JSON string for openriti's observer MCP — not a dict,
     not the list-of-blocks shape. Discovered via INFO instrumentation
     showing ``passthrough … shape=str`` for every tool call. Without
     this branch the middleware silently no-ops on all observability

@@ -1,13 +1,13 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: default
   namespace: default
   annotations:
-    openchoreo.dev/display-name: Default Project
-    openchoreo.dev/description: Your first project to get started
+    openriti.dev/display-name: Default Project
+    openriti.dev/description: Your first project to get started
   labels:
-    openchoreo.dev/name: default
+    openriti.dev/name: default
 spec:
   deploymentPipelineRef:
     name: default
@@ -21,40 +21,40 @@ spec:
 # with the latest ProjectRelease. Advancing it afterwards (promotion) is
 # manual.
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: default-development
   namespace: default
   labels:
-    openchoreo.dev/project: default
-    openchoreo.dev/environment: development
+    openriti.dev/project: default
+    openriti.dev/environment: development
 spec:
   owner:
     projectName: default
   environment: development
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: default-staging
   namespace: default
   labels:
-    openchoreo.dev/project: default
-    openchoreo.dev/environment: staging
+    openriti.dev/project: default
+    openriti.dev/environment: staging
 spec:
   owner:
     projectName: default
   environment: staging
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: default-production
   namespace: default
   labels:
-    openchoreo.dev/project: default
-    openchoreo.dev/environment: production
+    openriti.dev/project: default
+    openriti.dev/environment: production
 spec:
   owner:
     projectName: default

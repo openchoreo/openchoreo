@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package networkpolicy
@@ -9,8 +9,8 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // assertYAMLEqual marshals actual to YAML and compares against the expected YAML string.
@@ -58,7 +58,7 @@ func TestMakeComponentPolicies_NoEndpoints(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-my-comp
+  name: openriti-my-comp
   namespace: dp-ns
 spec:
   podSelector:
@@ -75,7 +75,7 @@ spec:
 		Environment:   "development",
 		ComponentName: "my-comp",
 		PodSelectors:  map[string]string{"app": "test"},
-		Endpoints:     map[string]openchoreov1alpha1.WorkloadEndpoint{},
+		Endpoints:     map[string]openritiv1alpha1.WorkloadEndpoint{},
 	})
 	if len(policies) != 1 {
 		t.Fatalf("expected 1 policy for component with empty endpoints, got %d", len(policies))
@@ -92,7 +92,7 @@ func TestMakeComponentPolicies_ProjectOnly(t *testing.T) {
 			labels.LabelKeyComponentName: "web-app",
 			labels.LabelKeyProjectName:   "my-project",
 		},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"http": {Type: "HTTP", Port: 8080},
 		},
 	})
@@ -104,13 +104,13 @@ func TestMakeComponentPolicies_ProjectOnly(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-web-app
+  name: openriti-web-app
   namespace: dp-ns
 spec:
   podSelector:
     matchLabels:
-      openchoreo.dev/component: web-app
-      openchoreo.dev/project: my-project
+      openriti.dev/component: web-app
+      openriti.dev/project: my-project
   policyTypes:
     - Ingress
   ingress:
@@ -129,11 +129,11 @@ func TestMakeComponentPolicies_NamespaceVisibility(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "api-svc",
 		PodSelectors:  map[string]string{"app": "api-svc"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"grpc": {
 				Type:       "gRPC",
 				Port:       9090,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityNamespace},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityNamespace},
 			},
 		},
 	})
@@ -145,7 +145,7 @@ func TestMakeComponentPolicies_NamespaceVisibility(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-api-svc
+  name: openriti-api-svc
   namespace: dp-ns
 spec:
   podSelector:
@@ -162,8 +162,8 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              openchoreo.dev/namespace: cp-ns
-              openchoreo.dev/environment: development
+              openriti.dev/namespace: cp-ns
+              openriti.dev/environment: development
       ports:
         - protocol: TCP
           port: 9090
@@ -177,11 +177,11 @@ func TestMakeComponentPolicies_ExternalVisibility(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "public-api",
 		PodSelectors:  map[string]string{"app": "public-api"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"http": {
 				Type:       "HTTP",
 				Port:       8080,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
 			},
 		},
 	})
@@ -193,7 +193,7 @@ func TestMakeComponentPolicies_ExternalVisibility(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-public-api
+  name: openriti-public-api
   namespace: dp-ns
 spec:
   podSelector:
@@ -211,7 +211,7 @@ spec:
         - namespaceSelector: {}
           podSelector:
             matchExpressions:
-              - key: openchoreo.dev/system-component
+              - key: openriti.dev/system-component
                 operator: Exists
       ports:
         - protocol: TCP
@@ -226,11 +226,11 @@ func TestMakeComponentPolicies_InternalVisibility(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "internal-svc",
 		PodSelectors:  map[string]string{"app": "internal-svc"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"http": {
 				Type:       "HTTP",
 				Port:       8080,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityInternal},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityInternal},
 			},
 		},
 	})
@@ -242,7 +242,7 @@ func TestMakeComponentPolicies_InternalVisibility(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-internal-svc
+  name: openriti-internal-svc
   namespace: dp-ns
 spec:
   podSelector:
@@ -260,7 +260,7 @@ spec:
         - namespaceSelector: {}
           podSelector:
             matchExpressions:
-              - key: openchoreo.dev/system-component
+              - key: openriti.dev/system-component
                 operator: Exists
       ports:
         - protocol: TCP
@@ -275,16 +275,16 @@ func TestMakeComponentPolicies_MixedVisibility(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "mixed-svc",
 		PodSelectors:  map[string]string{"app": "mixed-svc"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"internal-api": {
 				Type:       "HTTP",
 				Port:       8080,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityNamespace},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityNamespace},
 			},
 			"public-api": {
 				Type:       "HTTP",
 				Port:       8443,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
 			},
 			"health": {
 				Type: "HTTP",
@@ -302,7 +302,7 @@ func TestMakeComponentPolicies_MixedVisibility(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-mixed-svc
+  name: openriti-mixed-svc
   namespace: dp-ns
 spec:
   podSelector:
@@ -323,8 +323,8 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              openchoreo.dev/namespace: cp-ns
-              openchoreo.dev/environment: development
+              openriti.dev/namespace: cp-ns
+              openriti.dev/environment: development
       ports:
         - protocol: TCP
           port: 8080
@@ -332,7 +332,7 @@ spec:
         - namespaceSelector: {}
           podSelector:
             matchExpressions:
-              - key: openchoreo.dev/system-component
+              - key: openriti.dev/system-component
                 operator: Exists
       ports:
         - protocol: TCP
@@ -347,8 +347,8 @@ func TestMakeComponentPolicies_UDPEndpoint(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "dns-svc",
 		PodSelectors:  map[string]string{"app": "dns-svc"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-			"dns": {Type: openchoreov1alpha1.EndpointProtocolUDP, Port: 5353},
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
+			"dns": {Type: openritiv1alpha1.EndpointProtocolUDP, Port: 5353},
 		},
 	})
 	if len(policies) != 1 {
@@ -359,7 +359,7 @@ func TestMakeComponentPolicies_UDPEndpoint(t *testing.T) {
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-dns-svc
+  name: openriti-dns-svc
   namespace: dp-ns
 spec:
   podSelector:
@@ -396,7 +396,7 @@ func TestMakeComponentPolicies_Cilium_NoEndpoints(t *testing.T) {
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-my-comp
+  name: openriti-my-comp
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -417,8 +417,8 @@ func TestMakeComponentPolicies_Cilium_HTTPEndpoint(t *testing.T) {
 			labels.LabelKeyComponentName: "web-app",
 			labels.LabelKeyProjectName:   "my-project",
 		},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-			"http": {Type: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
+			"http": {Type: openritiv1alpha1.EndpointProtocolHTTP, Port: 8080},
 		},
 		Provider: ProviderCilium,
 	})
@@ -430,13 +430,13 @@ func TestMakeComponentPolicies_Cilium_HTTPEndpoint(t *testing.T) {
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-web-app
+  name: openriti-web-app
   namespace: dp-ns
 spec:
   endpointSelector:
     matchLabels:
-      openchoreo.dev/component: web-app
-      openchoreo.dev/project: my-project
+      openriti.dev/component: web-app
+      openriti.dev/project: my-project
   ingress:
   - fromEndpoints:
     - {}
@@ -457,8 +457,8 @@ func TestMakeComponentPolicies_Cilium_TCPEndpoint(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "db",
 		PodSelectors:  map[string]string{"app": "db"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-			"tcp": {Type: openchoreov1alpha1.EndpointProtocolTCP, Port: 5432},
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
+			"tcp": {Type: openritiv1alpha1.EndpointProtocolTCP, Port: 5432},
 		},
 		Provider: ProviderCilium,
 	})
@@ -470,7 +470,7 @@ func TestMakeComponentPolicies_Cilium_TCPEndpoint(t *testing.T) {
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-db
+  name: openriti-db
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -493,9 +493,9 @@ func TestMakeComponentPolicies_Cilium_MixedL7L4Endpoints(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "mixed-svc",
 		PodSelectors:  map[string]string{"app": "mixed-svc"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-			"http": {Type: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
-			"tcp":  {Type: openchoreov1alpha1.EndpointProtocolTCP, Port: 5432},
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
+			"http": {Type: openritiv1alpha1.EndpointProtocolHTTP, Port: 8080},
+			"tcp":  {Type: openritiv1alpha1.EndpointProtocolTCP, Port: 5432},
 		},
 		Provider: ProviderCilium,
 	})
@@ -507,7 +507,7 @@ func TestMakeComponentPolicies_Cilium_MixedL7L4Endpoints(t *testing.T) {
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-mixed-svc
+  name: openriti-mixed-svc
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -536,11 +536,11 @@ func TestMakeComponentPolicies_Cilium_ExternalVisibility(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "public-api",
 		PodSelectors:  map[string]string{"app": "public-api"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"http": {
-				Type:       openchoreov1alpha1.EndpointProtocolHTTP,
+				Type:       openritiv1alpha1.EndpointProtocolHTTP,
 				Port:       8080,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
 			},
 		},
 		Provider: ProviderCilium,
@@ -553,7 +553,7 @@ func TestMakeComponentPolicies_Cilium_ExternalVisibility(t *testing.T) {
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-public-api
+  name: openriti-public-api
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -571,7 +571,7 @@ spec:
         - {}
   - fromEndpoints:
     - matchExpressions:
-      - key: openchoreo.dev/system-component
+      - key: openriti.dev/system-component
         operator: Exists
       - key: k8s:io.kubernetes.pod.namespace
         operator: Exists
@@ -592,11 +592,11 @@ func TestMakeComponentPolicies_Cilium_NamespaceVisibility(t *testing.T) {
 		Environment:   "development",
 		ComponentName: "grpc-svc",
 		PodSelectors:  map[string]string{"app": "grpc-svc"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"grpc": {
-				Type:       openchoreov1alpha1.EndpointProtocolGRPC,
+				Type:       openritiv1alpha1.EndpointProtocolGRPC,
 				Port:       9090,
-				Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityNamespace},
+				Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityNamespace},
 			},
 		},
 		Provider: ProviderCilium,
@@ -609,7 +609,7 @@ func TestMakeComponentPolicies_Cilium_NamespaceVisibility(t *testing.T) {
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-grpc-svc
+  name: openriti-grpc-svc
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -630,8 +630,8 @@ spec:
       - key: k8s:io.kubernetes.pod.namespace
         operator: Exists
       matchLabels:
-        openchoreo.dev/namespace: cp-ns
-        openchoreo.dev/environment: development
+        openriti.dev/namespace: cp-ns
+        openriti.dev/environment: development
     toPorts:
     - ports:
       - port: "9090"
@@ -650,8 +650,8 @@ func TestMakeComponentPolicies_Cilium_NameTruncation(t *testing.T) {
 		Environment:   "development",
 		ComponentName: longName,
 		PodSelectors:  map[string]string{"app": "test"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-			"http": {Type: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
+			"http": {Type: openritiv1alpha1.EndpointProtocolHTTP, Port: 8080},
 		},
 		Provider: ProviderCilium,
 	})
@@ -673,7 +673,7 @@ func TestMakeComponentPolicies_NameTruncation(t *testing.T) {
 		Environment:   "development",
 		ComponentName: longName,
 		PodSelectors:  map[string]string{"app": "test"},
-		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+		Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 			"http": {Type: "HTTP", Port: 8080},
 		},
 	})
@@ -688,28 +688,28 @@ func TestMakeComponentPolicies_NameTruncation(t *testing.T) {
 	}
 }
 
-func endpointPolicyParams(visibility ...openchoreov1alpha1.EndpointVisibility) EndpointPolicyParams {
+func endpointPolicyParams(visibility ...openritiv1alpha1.EndpointVisibility) EndpointPolicyParams {
 	return EndpointPolicyParams{
-		Name:         "openchoreo-e-greeter-api-stable-1a2b3c4d",
+		Name:         "openriti-e-greeter-api-stable-1a2b3c4d",
 		Namespace:    "dp-ns",
 		CPNamespace:  "cp-ns",
 		Environment:  "development",
 		PodSelectors: map[string]string{"app": "greeter"},
 		Port:         9090,
-		Protocol:     openchoreov1alpha1.EndpointProtocolHTTP,
+		Protocol:     openritiv1alpha1.EndpointProtocolHTTP,
 		Visibility:   visibility,
 	}
 }
 
 func TestMakeEndpointPolicy_ExternalAdmitsOnlyTheGateways(t *testing.T) {
-	policy := MakeEndpointPolicy(endpointPolicyParams(openchoreov1alpha1.EndpointVisibilityExternal))
+	policy := MakeEndpointPolicy(endpointPolicyParams(openritiv1alpha1.EndpointVisibilityExternal))
 
 	// No project rule: the Endpoint does not list project visibility.
 	assertYAMLEqual(t, "endpoint-external", policy, `
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-e-greeter-api-stable-1a2b3c4d
+  name: openriti-e-greeter-api-stable-1a2b3c4d
   namespace: dp-ns
 spec:
   podSelector:
@@ -722,7 +722,7 @@ spec:
         - namespaceSelector: {}
           podSelector:
             matchExpressions:
-              - key: openchoreo.dev/system-component
+              - key: openriti.dev/system-component
                 operator: Exists
       ports:
         - protocol: TCP
@@ -732,13 +732,13 @@ spec:
 
 func TestMakeEndpointPolicy_NamespaceAndInternal(t *testing.T) {
 	policy := MakeEndpointPolicy(endpointPolicyParams(
-		openchoreov1alpha1.EndpointVisibilityNamespace, openchoreov1alpha1.EndpointVisibilityInternal))
+		openritiv1alpha1.EndpointVisibilityNamespace, openritiv1alpha1.EndpointVisibilityInternal))
 
 	assertYAMLEqual(t, "endpoint-namespace-internal", policy, `
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-e-greeter-api-stable-1a2b3c4d
+  name: openriti-e-greeter-api-stable-1a2b3c4d
   namespace: dp-ns
 spec:
   podSelector:
@@ -750,8 +750,8 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              openchoreo.dev/namespace: cp-ns
-              openchoreo.dev/environment: development
+              openriti.dev/namespace: cp-ns
+              openriti.dev/environment: development
       ports:
         - protocol: TCP
           port: 9090
@@ -759,7 +759,7 @@ spec:
         - namespaceSelector: {}
           podSelector:
             matchExpressions:
-              - key: openchoreo.dev/system-component
+              - key: openriti.dev/system-component
                 operator: Exists
       ports:
         - protocol: TCP
@@ -768,13 +768,13 @@ spec:
 }
 
 func TestMakeEndpointPolicy_ProjectAdmitsTheDataPlaneNamespace(t *testing.T) {
-	policy := MakeEndpointPolicy(endpointPolicyParams(openchoreov1alpha1.EndpointVisibilityProject))
+	policy := MakeEndpointPolicy(endpointPolicyParams(openritiv1alpha1.EndpointVisibilityProject))
 
 	assertYAMLEqual(t, "endpoint-project", policy, `
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-e-greeter-api-stable-1a2b3c4d
+  name: openriti-e-greeter-api-stable-1a2b3c4d
   namespace: dp-ns
 spec:
   podSelector:
@@ -793,14 +793,14 @@ spec:
 
 func TestMakeEndpointPolicy_ProjectAndExternal(t *testing.T) {
 	policy := MakeEndpointPolicy(endpointPolicyParams(
-		openchoreov1alpha1.EndpointVisibilityExternal, openchoreov1alpha1.EndpointVisibilityProject))
+		openritiv1alpha1.EndpointVisibilityExternal, openritiv1alpha1.EndpointVisibilityProject))
 
 	// The project rule comes first whatever order the visibilities are listed in.
 	assertYAMLEqual(t, "endpoint-project-external", policy, `
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: openchoreo-e-greeter-api-stable-1a2b3c4d
+  name: openriti-e-greeter-api-stable-1a2b3c4d
   namespace: dp-ns
 spec:
   podSelector:
@@ -818,7 +818,7 @@ spec:
         - namespaceSelector: {}
           podSelector:
             matchExpressions:
-              - key: openchoreo.dev/system-component
+              - key: openriti.dev/system-component
                 operator: Exists
       ports:
         - protocol: TCP
@@ -833,14 +833,14 @@ func TestMakeEndpointPolicy_NoVisibilityRendersNothing(t *testing.T) {
 }
 
 func TestMakeEndpointPolicy_CiliumProject(t *testing.T) {
-	params := endpointPolicyParams(openchoreov1alpha1.EndpointVisibilityProject)
+	params := endpointPolicyParams(openritiv1alpha1.EndpointVisibilityProject)
 	params.Provider = ProviderCilium
 
 	assertYAMLEqual(t, "endpoint-cilium-project", MakeEndpointPolicy(params), `
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-e-greeter-api-stable-1a2b3c4d
+  name: openriti-e-greeter-api-stable-1a2b3c4d
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -860,14 +860,14 @@ spec:
 }
 
 func TestMakeEndpointPolicy_Cilium(t *testing.T) {
-	params := endpointPolicyParams(openchoreov1alpha1.EndpointVisibilityExternal)
+	params := endpointPolicyParams(openritiv1alpha1.EndpointVisibilityExternal)
 	params.Provider = ProviderCilium
 
 	assertYAMLEqual(t, "endpoint-cilium", MakeEndpointPolicy(params), `
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openchoreo-e-greeter-api-stable-1a2b3c4d
+  name: openriti-e-greeter-api-stable-1a2b3c4d
   namespace: dp-ns
 spec:
   endpointSelector:
@@ -876,7 +876,7 @@ spec:
   ingress:
     - fromEndpoints:
         - matchExpressions:
-            - key: openchoreo.dev/system-component
+            - key: openriti.dev/system-component
               operator: Exists
             - key: k8s:io.kubernetes.pod.namespace
               operator: Exists

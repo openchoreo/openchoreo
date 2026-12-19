@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -7,16 +7,17 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"text/tabwriter"
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/bindingrevision"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/pagination"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/bindingrevision"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // Resource implements resource operations
@@ -163,13 +164,23 @@ func (r *Resource) findBindingForEnv(ctx context.Context, namespace, resourceNam
 		return nil, err
 	}
 
+	var matches []*gen.ResourceReleaseBinding
 	for i := range items {
-		b := items[i]
-		if b.Spec != nil && b.Spec.Environment == env {
-			return &b, nil
+		if items[i].Spec != nil && items[i].Spec.Environment == env {
+			matches = append(matches, &items[i])
 		}
 	}
-	return nil, fmt.Errorf("no ResourceReleaseBinding found for resource %q in environment %q", resourceName, env)
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("no ResourceReleaseBinding found for resource %q in environment %q", resourceName, env)
+	}
+	if len(matches) > 1 {
+		names := make([]string, len(matches))
+		for i, m := range matches {
+			names[i] = m.Metadata.Name
+		}
+		return nil, fmt.Errorf("multiple ResourceReleaseBindings found for resource %q in environment %q: %s", resourceName, env, strings.Join(names, ", "))
+	}
+	return matches[0], nil
 }
 
 func printList(items []gen.ResourceInstance, showProject bool) error {

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // package audit_test, not audit: internal/observer/config imports this
@@ -15,11 +15,11 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	observermcp "github.com/openchoreo/openchoreo/internal/observer/mcp"
-	coreaudit "github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	observermcp "github.com/openriti-platform/openriti/internal/observer/mcp"
+	coreaudit "github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // There is no test asserting that registered route patterns agree with the
@@ -202,7 +202,7 @@ func registeredMCPToolNames(t *testing.T) map[string]bool {
 // server registers must be bound to an audited operation or exempted with a
 // reason, and never both.
 //
-// Shaped after TestAuditCoverage's REST assertions rather than openchoreo-api's
+// Shaped after TestAuditCoverage's REST assertions rather than openriti-api's
 // MCP one, which classifies only tools whose declared authz action is
 // state-modifying. Observer has no ToolPermission registry to read such an
 // action from, and the verb would be the wrong test regardless: every tool here

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package jwt
@@ -8,8 +8,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/subject"
 )
 
 // Ensure Detector implements subject.Resolver interface at compile time

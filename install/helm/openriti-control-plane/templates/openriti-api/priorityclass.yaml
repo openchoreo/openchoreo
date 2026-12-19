@@ -1,0 +1,13 @@
+{{- if and .Values.openritiApi.enabled .Values.openritiApi.priorityClass.create }}
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: {{ .Values.openritiApi.priorityClass.name }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+value: {{ .Values.openritiApi.priorityClass.value }}
+globalDefault: false
+description: "Priority class for OpenRiti API server"
+{{- end }}

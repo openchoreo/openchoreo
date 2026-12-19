@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -11,7 +11,7 @@ package handlers
 // untyped apiResponse passthrough, so nothing else ties a response body to the
 // contract.
 //
-// Modeled on internal/openchoreo-api/api/handlers/http_test_helpers_test.go, which
+// Modeled on internal/openriti-api/api/handlers/http_test_helpers_test.go, which
 // does the same for the other generated server in this repo.
 
 import (
@@ -28,14 +28,14 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	servicemocks "github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	servicemocks "github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // assertConformsToSpec validates one response body against the OpenAPI contract.
 //
-// Unlike its openchoreo-api counterpart this fails rather than skips when the route
+// Unlike its openriti-api counterpart this fails rather than skips when the route
 // is absent: every path driven here is a spec operation, so a lookup miss is a real
 // defect and not a test-only path.
 func assertConformsToSpec(t *testing.T, req *http.Request, rr *httptest.ResponseRecorder) {
@@ -128,7 +128,7 @@ func TestResponsesConformToSpec(t *testing.T) {
 		h := &Handler{
 			baseHandler: baseHandler{logger: noopLogger()},
 			oauthMetadata: OAuthMetadataConfig{
-				ResourceName:         "OpenChoreo Observer MCP Server",
+				ResourceName:         "OpenRiti Observer MCP Server",
 				ResourceURL:          "http://localhost:9097/mcp",
 				AuthorizationServers: []string{"https://auth.example.com"},
 				ScopesSupported:      []string{"openid", "profile", "email"},
@@ -557,7 +557,7 @@ func TestResponsesConformToSpec(t *testing.T) {
 					Name:        "checkout",
 				},
 				Collector: &types.AuditLogCollectorInfo{
-					NamespaceName: "openchoreo-observability-plane",
+					NamespaceName: "openriti-observability-plane",
 					PodName:       "observer-0",
 					ContainerName: "observer",
 				},

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -10,15 +10,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-func newComponent(project, name string) *openchoreov1alpha1.Component {
-	return &openchoreov1alpha1.Component{
+func newComponent(project, name string) *openritiv1alpha1.Component {
+	return &openritiv1alpha1.Component{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner:         openchoreov1alpha1.ComponentOwner{ProjectName: project},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{Name: "deployment/service"},
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner:         openritiv1alpha1.ComponentOwner{ProjectName: project},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{Name: "deployment/service"},
 		},
 	}
 }
@@ -26,30 +26,30 @@ func newComponent(project, name string) *openchoreov1alpha1.Component {
 // testLineNext is the release line most specs give an Endpoint.
 const testLineNext = "next"
 
-func newReleaseLine(project, component, line string) *openchoreov1alpha1.ReleaseLine {
-	return &openchoreov1alpha1.ReleaseLine{
+func newReleaseLine(project, component, line string) *openritiv1alpha1.ReleaseLine {
+	return &openritiv1alpha1.ReleaseLine{
 		ObjectMeta: metav1.ObjectMeta{Name: line, Namespace: "default"},
-		Spec: openchoreov1alpha1.ReleaseLineSpec{
-			Owner: openchoreov1alpha1.ReleaseLineOwner{ProjectName: project, ComponentName: component},
+		Spec: openritiv1alpha1.ReleaseLineSpec{
+			Owner: openritiv1alpha1.ReleaseLineOwner{ProjectName: project, ComponentName: component},
 		},
 	}
 }
 
 // lineBackend is a componentBackend to the "http" endpoint of one release line of the component.
-func lineBackend(name, component, line string) openchoreov1alpha1.EndpointBackendRef {
+func lineBackend(name, component, line string) openritiv1alpha1.EndpointBackendRef {
 	ref := componentBackend(name, component, "http", 1)
 	ref.Component.ReleaseLine = line
 	return ref
 }
 
 // ownedByComponent names comp as the Endpoint's owner in its spec.
-func ownedByComponent(ep *openchoreov1alpha1.Endpoint, comp string) *openchoreov1alpha1.Endpoint {
+func ownedByComponent(ep *openritiv1alpha1.Endpoint, comp string) *openritiv1alpha1.Endpoint {
 	ep.Spec.Owner.ComponentName = comp
 	return ep
 }
 
 // ownedByLine names a release line of comp as the Endpoint's owner in its spec.
-func ownedByLine(ep *openchoreov1alpha1.Endpoint, comp, line string) *openchoreov1alpha1.Endpoint {
+func ownedByLine(ep *openritiv1alpha1.Endpoint, comp, line string) *openritiv1alpha1.Endpoint {
 	ep.Spec.Owner.ComponentName = comp
 	ep.Spec.Owner.ReleaseLineName = line
 	return ep
@@ -62,10 +62,10 @@ var _ = Describe("Endpoint ownership", func() {
 		reconciler = &Reconciler{Client: k8sClient, Scheme: k8sClient.Scheme()}
 	})
 
-	reconcileOwners := func(ep *openchoreov1alpha1.Endpoint) []metav1.OwnerReference {
+	reconcileOwners := func(ep *openritiv1alpha1.Endpoint) []metav1.OwnerReference {
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(ep)})
 		Expect(err).NotTo(HaveOccurred())
-		updated := &openchoreov1alpha1.Endpoint{}
+		updated := &openritiv1alpha1.Endpoint{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ep), updated)).To(Succeed())
 		return updated.OwnerReferences
 	}
@@ -104,7 +104,7 @@ var _ = Describe("Endpoint ownership", func() {
 		create(project, comp, other, ep)
 		expectSoleOwner(reconcileOwners(ep), "Component", comp)
 
-		current := &openchoreov1alpha1.Endpoint{}
+		current := &openritiv1alpha1.Endpoint{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ep), current)).To(Succeed())
 		current.Spec.Owner.ComponentName = ""
 		current.Spec.BackendRefs = append(current.Spec.BackendRefs,
@@ -155,7 +155,7 @@ var _ = Describe("Endpoint ownership", func() {
 
 		Expect(k8sClient.Delete(ctx, comp)).To(Succeed())
 		Eventually(func() bool {
-			return k8sClient.Get(ctx, client.ObjectKeyFromObject(comp), &openchoreov1alpha1.Component{}) != nil
+			return k8sClient.Get(ctx, client.ObjectKeyFromObject(comp), &openritiv1alpha1.Component{}) != nil
 		}).Should(BeTrue())
 
 		expectSoleOwner(reconcileOwners(ep), "Component", comp)
@@ -202,7 +202,7 @@ var _ = Describe("Endpoint ownership", func() {
 			create(project, comp, rl, ep)
 			expectSoleOwner(reconcileOwners(ep), "ReleaseLine", rl)
 
-			current := &openchoreov1alpha1.Endpoint{}
+			current := &openritiv1alpha1.Endpoint{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ep), current)).To(Succeed())
 			current.Spec.Owner.ReleaseLineName = ""
 			current.Spec.BackendRefs = append(current.Spec.BackendRefs, componentBackend("main", comp.Name, "http", 1))
@@ -221,7 +221,7 @@ var _ = Describe("Endpoint ownership", func() {
 
 			Expect(k8sClient.Delete(ctx, rl)).To(Succeed())
 			Eventually(func() bool {
-				return k8sClient.Get(ctx, client.ObjectKeyFromObject(rl), &openchoreov1alpha1.ReleaseLine{}) != nil
+				return k8sClient.Get(ctx, client.ObjectKeyFromObject(rl), &openritiv1alpha1.ReleaseLine{}) != nil
 			}).Should(BeTrue())
 
 			expectSoleOwner(reconcileOwners(ep), "ReleaseLine", rl)
@@ -237,7 +237,7 @@ var _ = Describe("Endpoint ownership", func() {
 
 			Expect(k8sClient.Delete(ctx, rl)).To(Succeed())
 			Eventually(func() bool {
-				return k8sClient.Get(ctx, client.ObjectKeyFromObject(rl), &openchoreov1alpha1.ReleaseLine{}) != nil
+				return k8sClient.Get(ctx, client.ObjectKeyFromObject(rl), &openritiv1alpha1.ReleaseLine{}) != nil
 			}).Should(BeTrue())
 			successor := newReleaseLine(project.Name, comp.Name, rl.Name)
 			create(successor)
@@ -256,7 +256,7 @@ var _ = Describe("Endpoint ownership", func() {
 
 		Expect(k8sClient.Delete(ctx, comp)).To(Succeed())
 		Eventually(func() bool {
-			return k8sClient.Get(ctx, client.ObjectKeyFromObject(comp), &openchoreov1alpha1.Component{}) != nil
+			return k8sClient.Get(ctx, client.ObjectKeyFromObject(comp), &openritiv1alpha1.Component{}) != nil
 		}).Should(BeTrue())
 		successor := newComponent(project.Name, comp.Name)
 		create(successor)
@@ -310,7 +310,7 @@ var _ = Describe("Endpoint ownership", func() {
 				componentBackend("greeter", "greeter", "http", 1)), "greeter")
 			create(ep)
 
-			current := &openchoreov1alpha1.Endpoint{}
+			current := &openritiv1alpha1.Endpoint{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ep), current)).To(Succeed())
 			current.Spec.Owner.ComponentName = ""
 			Expect(k8sClient.Update(ctx, current)).To(Succeed(), "dropping the component is allowed")

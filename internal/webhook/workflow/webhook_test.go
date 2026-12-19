@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflow
@@ -11,28 +11,28 @@ import (
 	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("Workflow Webhook", func() {
 	var (
 		ctx       context.Context
-		obj       *openchoreodevv1alpha1.Workflow
-		oldObj    *openchoreodevv1alpha1.Workflow
+		obj       *openritidevv1alpha1.Workflow
+		oldObj    *openritidevv1alpha1.Workflow
 		validator Validator
 		defaulter Defaulter
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		obj = &openchoreodevv1alpha1.Workflow{
-			Spec: openchoreodevv1alpha1.WorkflowSpec{
+		obj = &openritidevv1alpha1.Workflow{
+			Spec: openritidevv1alpha1.WorkflowSpec{
 				RunTemplate: &runtime.RawExtension{
 					Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"${metadata.workflowRunName}","namespace":"${metadata.namespace}"},"spec":{"serviceAccountName":"workflow-sa"}}`),
 				},
 			},
 		}
-		oldObj = &openchoreodevv1alpha1.Workflow{}
+		oldObj = &openritidevv1alpha1.Workflow{}
 		validator = Validator{}
 		defaulter = Defaulter{}
 		Expect(validator).NotTo(BeNil(), "Expected validator to be initialized")
@@ -43,7 +43,7 @@ var _ = Describe("Workflow Webhook", func() {
 
 	Context("When creating Workflow under Validating Webhook", func() {
 		It("Should return an error when given a non-Workflow object on create", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterWorkflow{}
+			wrongObj := &openritidevv1alpha1.ClusterWorkflow{}
 			_, err := validator.ValidateCreate(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Workflow object but got"))
@@ -102,7 +102,7 @@ var _ = Describe("Workflow Webhook", func() {
 
 	Context("When validating resources", func() {
 		It("Should admit valid resources with correct namespace", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.WorkflowResource{
+			obj.Spec.Resources = []openritidevv1alpha1.WorkflowResource{
 				{
 					ID: "git-secret",
 					Template: &runtime.RawExtension{
@@ -115,7 +115,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject resources with missing namespace", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.WorkflowResource{
+			obj.Spec.Resources = []openritidevv1alpha1.WorkflowResource{
 				{
 					ID: "git-secret",
 					Template: &runtime.RawExtension{
@@ -129,7 +129,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject resources with wrong namespace", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.WorkflowResource{
+			obj.Spec.Resources = []openritidevv1alpha1.WorkflowResource{
 				{
 					ID: "git-secret",
 					Template: &runtime.RawExtension{
@@ -143,7 +143,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject resources with missing apiVersion", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.WorkflowResource{
+			obj.Spec.Resources = []openritidevv1alpha1.WorkflowResource{
 				{
 					ID: "git-secret",
 					Template: &runtime.RawExtension{
@@ -157,7 +157,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject duplicate resource IDs", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.WorkflowResource{
+			obj.Spec.Resources = []openritidevv1alpha1.WorkflowResource{
 				{
 					ID: "git-secret",
 					Template: &runtime.RawExtension{
@@ -179,7 +179,7 @@ var _ = Describe("Workflow Webhook", func() {
 
 	Context("When validating externalRefs", func() {
 		It("Should admit unique externalRef IDs", func() {
-			obj.Spec.ExternalRefs = []openchoreodevv1alpha1.ExternalRef{
+			obj.Spec.ExternalRefs = []openritidevv1alpha1.ExternalRef{
 				{ID: "git-creds", APIVersion: "v1", Kind: "SecretReference", Name: "my-secret"},
 				{ID: "registry-creds", APIVersion: "v1", Kind: "SecretReference", Name: "registry-secret"},
 			}
@@ -188,7 +188,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject duplicate externalRef IDs", func() {
-			obj.Spec.ExternalRefs = []openchoreodevv1alpha1.ExternalRef{
+			obj.Spec.ExternalRefs = []openritidevv1alpha1.ExternalRef{
 				{ID: "git-creds", APIVersion: "v1", Kind: "SecretReference", Name: "my-secret"},
 				{ID: "git-creds", APIVersion: "v1", Kind: "SecretReference", Name: "other-secret"},
 			}
@@ -200,7 +200,7 @@ var _ = Describe("Workflow Webhook", func() {
 
 	Context("When validating parameters schema", func() {
 		It("Should admit valid parameters schema", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"url":{"type":"string"}},"required":["url"]}`),
 				},
@@ -210,7 +210,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject invalid parameters schema", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{malformed`),
 				},
@@ -221,7 +221,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject parameters schema with typo 'types' instead of 'type'", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"types":"object","properties":{"url":{"type":"string"}}}`),
 				},
@@ -232,7 +232,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should reject parameters schema with unknown nested field", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"url":{"types":"string"}}}`),
 				},
@@ -245,7 +245,7 @@ var _ = Describe("Workflow Webhook", func() {
 
 	Context("When updating Workflow under Validating Webhook", func() {
 		It("Should return an error when given a non-Workflow newObj on update", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterWorkflow{}
+			wrongObj := &openritidevv1alpha1.ClusterWorkflow{}
 			_, err := validator.ValidateUpdate(ctx, obj, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Workflow object for the newObj but got"))
@@ -264,7 +264,7 @@ var _ = Describe("Workflow Webhook", func() {
 
 	Context("When defaulting Workflow", func() {
 		It("Should return an error when given a non-Workflow object on default", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterWorkflow{}
+			wrongObj := &openritidevv1alpha1.ClusterWorkflow{}
 			err := defaulter.Default(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Workflow object but got"))
@@ -350,7 +350,7 @@ var _ = Describe("Workflow Webhook", func() {
 		})
 
 		It("Should return an error when given a non-Workflow object on delete", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterWorkflow{}
+			wrongObj := &openritidevv1alpha1.ClusterWorkflow{}
 			_, err := validator.ValidateDelete(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Workflow object but got"))

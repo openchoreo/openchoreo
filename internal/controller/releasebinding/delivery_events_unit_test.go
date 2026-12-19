@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -23,9 +23,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
@@ -33,15 +33,15 @@ const (
 	testComponentReleaseUID  = "cr-uid-7"
 )
 
-func makeDeliveryBinding() *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func makeDeliveryBinding() *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "checkout-service-dev",
 			Namespace: "acme",
 			UID:       types.UID("rb-uid-1"),
 		},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{
 				ProjectName:   "shop",
 				ComponentName: "checkout-service",
 			},
@@ -58,20 +58,20 @@ const (
 	testAuthoredAt = "2026-09-01T10:30:00Z"
 )
 
-func makeDeliveryComponentRelease() *openchoreov1alpha1.ComponentRelease {
+func makeDeliveryComponentRelease() *openritiv1alpha1.ComponentRelease {
 	authored, err := time.Parse(time.RFC3339, testAuthoredAt)
 	if err != nil {
 		panic(err)
 	}
-	return &openchoreov1alpha1.ComponentRelease{
+	return &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      testComponentReleaseName,
 			Namespace: "acme",
 			UID:       types.UID(testComponentReleaseUID),
 		},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-				Source: &openchoreov1alpha1.WorkloadSource{
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Workload: openritiv1alpha1.WorkloadTemplateSpec{
+				Source: &openritiv1alpha1.WorkloadSource{
 					Commit:     testCommit,
 					Branch:     "main",
 					Repository: "https://github.com/acme/checkout-service",
@@ -82,16 +82,16 @@ func makeDeliveryComponentRelease() *openchoreov1alpha1.ComponentRelease {
 	}
 }
 
-func makeDeliveryRelease() *openchoreov1alpha1.RenderedRelease {
-	return &openchoreov1alpha1.RenderedRelease{
+func makeDeliveryRelease() *openritiv1alpha1.RenderedRelease {
+	return &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "checkout-service-dev",
 			Namespace:  "acme",
 			UID:        types.UID("rr-uid-1"),
 			Generation: 4,
 		},
-		Spec: openchoreov1alpha1.RenderedReleaseSpec{
-			Owner: openchoreov1alpha1.RenderedReleaseOwner{
+		Spec: openritiv1alpha1.RenderedReleaseSpec{
+			Owner: openritiv1alpha1.RenderedReleaseOwner{
 				ProjectName:   "shop",
 				ComponentName: "checkout-service",
 			},
@@ -117,8 +117,8 @@ func makeDeliveryDeployment() *unstructured.Unstructured {
 	return obj
 }
 
-func manifestStatus(id string, health openchoreov1alpha1.HealthStatus) openchoreov1alpha1.RenderedManifestStatus {
-	return openchoreov1alpha1.RenderedManifestStatus{ID: id, HealthStatus: health}
+func manifestStatus(id string, health openritiv1alpha1.HealthStatus) openritiv1alpha1.RenderedManifestStatus {
+	return openritiv1alpha1.RenderedManifestStatus{ID: id, HealthStatus: health}
 }
 
 func listDeliveryEvents(t *testing.T, cl client.Client) []corev1.Event {
@@ -132,8 +132,8 @@ func listDeliveryEvents(t *testing.T, cl client.Client) []corev1.Event {
 
 // mustReconcileDelivery runs a delivery reconcile that is expected to succeed.
 func mustReconcileDelivery(t *testing.T, r *Reconciler, ctx context.Context, cl client.Client,
-	binding *openchoreov1alpha1.ReleaseBinding, dc *deliveryContext,
-	statuses []openchoreov1alpha1.RenderedManifestStatus) {
+	binding *openritiv1alpha1.ReleaseBinding, dc *deliveryContext,
+	statuses []openritiv1alpha1.RenderedManifestStatus) {
 	t.Helper()
 	if err := r.reconcileDeliveryEvents(ctx, cl, binding, dc, statuses); err != nil {
 		t.Fatalf("reconcileDeliveryEvents returned %v, want nil", err)
@@ -228,9 +228,9 @@ func TestSummarizeHealth(t *testing.T) {
 	})
 
 	t.Run("healthy and suspended count as settled", func(t *testing.T) {
-		allHealthy, degradedID := summarizeHealth([]openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("a", openchoreov1alpha1.HealthStatusHealthy),
-			manifestStatus("b", openchoreov1alpha1.HealthStatusSuspended),
+		allHealthy, degradedID := summarizeHealth([]openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("a", openritiv1alpha1.HealthStatusHealthy),
+			manifestStatus("b", openritiv1alpha1.HealthStatusSuspended),
 		})
 		if !allHealthy || degradedID != "" {
 			t.Errorf("got allHealthy=%v degradedID=%q, want true and empty", allHealthy, degradedID)
@@ -238,9 +238,9 @@ func TestSummarizeHealth(t *testing.T) {
 	})
 
 	t.Run("progressing blocks healthy without degrading", func(t *testing.T) {
-		allHealthy, degradedID := summarizeHealth([]openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("a", openchoreov1alpha1.HealthStatusHealthy),
-			manifestStatus("b", openchoreov1alpha1.HealthStatusProgressing),
+		allHealthy, degradedID := summarizeHealth([]openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("a", openritiv1alpha1.HealthStatusHealthy),
+			manifestStatus("b", openritiv1alpha1.HealthStatusProgressing),
 		})
 		if allHealthy || degradedID != "" {
 			t.Errorf("got allHealthy=%v degradedID=%q, want false and empty", allHealthy, degradedID)
@@ -248,9 +248,9 @@ func TestSummarizeHealth(t *testing.T) {
 	})
 
 	t.Run("degraded resource is reported", func(t *testing.T) {
-		allHealthy, degradedID := summarizeHealth([]openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("a", openchoreov1alpha1.HealthStatusHealthy),
-			manifestStatus("b", openchoreov1alpha1.HealthStatusDegraded),
+		allHealthy, degradedID := summarizeHealth([]openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("a", openritiv1alpha1.HealthStatusHealthy),
+			manifestStatus("b", openritiv1alpha1.HealthStatusDegraded),
 		})
 		if allHealthy || degradedID != "b" {
 			t.Errorf("got allHealthy=%v degradedID=%q, want false and b", allHealthy, degradedID)
@@ -275,8 +275,8 @@ func TestReconcileDeliveryEvents(t *testing.T) {
 		componentRelease := makeDeliveryComponentRelease()
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
 
-		statuses := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusProgressing),
+		statuses := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusProgressing),
 		}
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc, statuses)
 
@@ -342,8 +342,8 @@ func TestReconcileDeliveryEvents(t *testing.T) {
 		release := makeDeliveryRelease()
 		componentRelease := makeDeliveryComponentRelease()
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
-		statuses := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+		statuses := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 		}
 
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc, statuses)
@@ -375,8 +375,8 @@ func TestReconcileDeliveryEventsEpisodes(t *testing.T) {
 		componentRelease := makeDeliveryComponentRelease()
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
 
-		degraded := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusDegraded),
+		degraded := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusDegraded),
 		}
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc, degraded)
 		// Second degraded reconcile must not duplicate the open episode.
@@ -407,8 +407,8 @@ func TestReconcileDeliveryEventsEpisodes(t *testing.T) {
 			t.Errorf("expected exactly 1 Failed event for an open episode, got %d", failedCount)
 		}
 
-		healthy := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+		healthy := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 		}
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc, healthy)
 
@@ -431,8 +431,8 @@ func TestReconcileDeliveryEventsEpisodes(t *testing.T) {
 		release := makeDeliveryRelease()
 		componentRelease := makeDeliveryComponentRelease()
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
-		healthy := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+		healthy := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 		}
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc, healthy)
 
@@ -462,11 +462,11 @@ func TestReconcileDeliveryEventsEpisodes(t *testing.T) {
 		release := makeDeliveryRelease()
 		componentRelease := makeDeliveryComponentRelease()
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
-		degraded := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusDegraded),
+		degraded := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusDegraded),
 		}
-		healthy := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+		healthy := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 		}
 
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc, degraded)
@@ -513,8 +513,8 @@ func TestReconcileDeliveryEventsEpisodes(t *testing.T) {
 		release := makeDeliveryRelease()
 		componentRelease := makeDeliveryComponentRelease()
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
-		statuses := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusProgressing),
+		statuses := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusProgressing),
 		}
 
 		// Emit once, then wipe the marker as if the status update was lost.
@@ -614,8 +614,8 @@ func TestMarkDeliveryApplyFailure(t *testing.T) {
 		dc := deliveryContextFor(binding, componentRelease, release, desired)
 
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				manifestStatus("deployment", openchoreov1alpha1.HealthStatusProgressing),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				manifestStatus("deployment", openritiv1alpha1.HealthStatusProgressing),
 			})
 		r.markDeliveryApplyFailure(ctx, cl, binding, dc)
 
@@ -655,8 +655,8 @@ func TestDeliveryPayloadNamespaceName(t *testing.T) {
 		}
 
 		mustReconcileDelivery(t, r, ctx, cl, binding, dc,
-			[]openchoreov1alpha1.RenderedManifestStatus{
-				manifestStatus("deployment", openchoreov1alpha1.HealthStatusProgressing),
+			[]openritiv1alpha1.RenderedManifestStatus{
+				manifestStatus("deployment", openritiv1alpha1.HealthStatusProgressing),
 			})
 
 		started := findEventByReason(listDeliveryEvents(t, cl), reasonDeploymentStarted)
@@ -727,8 +727,8 @@ func TestReconcileDeliveryEventsStopsOnEmissionFailure(t *testing.T) {
 		failed := false
 		cl := fake.NewClientBuilder().WithInterceptorFuncs(failCreateFor(startedName, &failed)).Build()
 
-		statuses := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+		statuses := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 		}
 
 		err := r.reconcileDeliveryEvents(ctx, cl, binding, dc, statuses)
@@ -771,8 +771,8 @@ func TestReconcileDeliveryEventsStopsOnEmissionFailure(t *testing.T) {
 		failed := false
 		cl := fake.NewClientBuilder().WithInterceptorFuncs(failCreateFor(succeededName, &failed)).Build()
 
-		statuses := []openchoreov1alpha1.RenderedManifestStatus{
-			manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+		statuses := []openritiv1alpha1.RenderedManifestStatus{
+			manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 		}
 
 		if err := r.reconcileDeliveryEvents(ctx, cl, binding, dc, statuses); err == nil {
@@ -797,11 +797,11 @@ func TestRestoreLostFailureEpisode(t *testing.T) {
 	deployment := makeDeliveryDeployment()
 	desired := []*unstructured.Unstructured{deployment}
 
-	degraded := []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusDegraded),
+	degraded := []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusDegraded),
 	}
-	healthy := []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+	healthy := []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 	}
 
 	t.Run("recovers an episode whose marker was lost before the healthy transition", func(t *testing.T) {
@@ -916,8 +916,8 @@ func TestEmitDeliveryEventsWrapsError(t *testing.T) {
 	r := &Reconciler{}
 	deployment := makeDeliveryDeployment()
 	desired := []*unstructured.Unstructured{deployment}
-	statuses := []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+	statuses := []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 	}
 
 	t.Run("no delivery context is a no-op", func(t *testing.T) {
@@ -977,18 +977,18 @@ func TestDeliveryReachesAFixedPoint(t *testing.T) {
 	r := &Reconciler{}
 	desired := []*unstructured.Unstructured{makeDeliveryDeployment()}
 
-	healthy := []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+	healthy := []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 	}
-	degraded := []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusDegraded),
+	degraded := []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusDegraded),
 	}
 
 	// settle reconciles until the status stops changing, and fails if it never
 	// does. The bound is deliberately small: each phase should need one reconcile
 	// to act and one to observe no further work.
-	settle := func(t *testing.T, cl client.Client, binding *openchoreov1alpha1.ReleaseBinding,
-		dc *deliveryContext, statuses []openchoreov1alpha1.RenderedManifestStatus) int {
+	settle := func(t *testing.T, cl client.Client, binding *openritiv1alpha1.ReleaseBinding,
+		dc *deliveryContext, statuses []openritiv1alpha1.RenderedManifestStatus) int {
 		t.Helper()
 		for i := 1; i <= 10; i++ {
 			before := binding.Status.DeepCopy()
@@ -1072,30 +1072,30 @@ func TestDeliveryReachesAFixedPoint(t *testing.T) {
 // reconcile can be driven end to end. Only the data plane methods are reached.
 type deliveryPlaneProvider struct{ cl client.Client }
 
-func (p *deliveryPlaneProvider) DataPlaneClient(*openchoreov1alpha1.DataPlane) (client.Client, error) {
+func (p *deliveryPlaneProvider) DataPlaneClient(*openritiv1alpha1.DataPlane) (client.Client, error) {
 	return p.cl, nil
 }
 
-func (p *deliveryPlaneProvider) ClusterDataPlaneClient(*openchoreov1alpha1.ClusterDataPlane) (client.Client, error) {
+func (p *deliveryPlaneProvider) ClusterDataPlaneClient(*openritiv1alpha1.ClusterDataPlane) (client.Client, error) {
 	return p.cl, nil
 }
 
-func (p *deliveryPlaneProvider) ObservabilityPlaneClient(*openchoreov1alpha1.ObservabilityPlane) (client.Client, error) {
+func (p *deliveryPlaneProvider) ObservabilityPlaneClient(*openritiv1alpha1.ObservabilityPlane) (client.Client, error) {
 	return p.cl, nil
 }
 
 func (p *deliveryPlaneProvider) ClusterObservabilityPlaneClient(
-	*openchoreov1alpha1.ClusterObservabilityPlane,
+	*openritiv1alpha1.ClusterObservabilityPlane,
 ) (client.Client, error) {
 	return p.cl, nil
 }
 
-func (p *deliveryPlaneProvider) WorkflowPlaneClient(*openchoreov1alpha1.WorkflowPlane) (client.Client, error) {
+func (p *deliveryPlaneProvider) WorkflowPlaneClient(*openritiv1alpha1.WorkflowPlane) (client.Client, error) {
 	return p.cl, nil
 }
 
 func (p *deliveryPlaneProvider) ClusterWorkflowPlaneClient(
-	*openchoreov1alpha1.ClusterWorkflowPlane,
+	*openritiv1alpha1.ClusterWorkflowPlane,
 ) (client.Client, error) {
 	return p.cl, nil
 }
@@ -1114,26 +1114,26 @@ func appliedCondition(observedGeneration int64) metav1.Condition {
 
 // newDeliveryReconcile wires a Reconciler whose control-plane client can resolve
 // the environment's data plane, and whose data-plane client is dpClient.
-func newDeliveryReconcile(t *testing.T, dpClient client.Client) (*Reconciler, *openchoreov1alpha1.ReleaseBinding) {
+func newDeliveryReconcile(t *testing.T, dpClient client.Client) (*Reconciler, *openritiv1alpha1.ReleaseBinding) {
 	t.Helper()
 	binding := makeDeliveryBinding()
 
-	env := &openchoreov1alpha1.Environment{
+	env := &openritiv1alpha1.Environment{
 		ObjectMeta: metav1.ObjectMeta{Name: binding.Spec.Environment, Namespace: binding.Namespace},
-		Spec: openchoreov1alpha1.EnvironmentSpec{
-			DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-				Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+		Spec: openritiv1alpha1.EnvironmentSpec{
+			DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+				Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 				Name: "dp-1",
 			},
 		},
 	}
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp-1", Namespace: binding.Namespace},
 	}
 
 	scheme := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(scheme); err != nil {
-		t.Fatalf("add openchoreo scheme: %v", err)
+	if err := openritiv1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatalf("add openriti scheme: %v", err)
 	}
 	cpClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(env, dp).Build()
 
@@ -1163,8 +1163,8 @@ func TestDeliveryWaitsForHealthOfThisGeneration(t *testing.T) {
 	componentRelease := makeDeliveryComponentRelease()
 
 	// The previous revision, still healthy -- what a stale status reports.
-	healthy := []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+	healthy := []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 	}
 
 	t.Run("status from an older generation emits nothing", func(t *testing.T) {
@@ -1262,7 +1262,7 @@ func TestDeliveryEmissionFailureDoesNotFailReconcile(t *testing.T) {
 
 	forbidden := apierrors.NewForbidden(
 		schema.GroupResource{Resource: "events"}, "",
-		errors.New(`User "system:serviceaccount:openchoreo-data-plane:cluster-agent-dataplane" cannot create resource "events"`))
+		errors.New(`User "system:serviceaccount:openriti-data-plane:cluster-agent-dataplane" cannot create resource "events"`))
 
 	dpClient := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
 		Create: func(ctx context.Context, cl client.WithWatch, obj client.Object,
@@ -1277,8 +1277,8 @@ func TestDeliveryEmissionFailureDoesNotFailReconcile(t *testing.T) {
 	r, binding := newDeliveryReconcile(t, dpClient)
 	release := makeDeliveryRelease()
 	release.Generation = 1
-	release.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{
-		manifestStatus("deployment", openchoreov1alpha1.HealthStatusHealthy),
+	release.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{
+		manifestStatus("deployment", openritiv1alpha1.HealthStatusHealthy),
 	}
 	release.Status.Conditions = []metav1.Condition{appliedCondition(1)}
 

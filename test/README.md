@@ -1,6 +1,6 @@
-# test/ — OpenChoreo test suites
+# test/ — OpenRiti test suites
 
-End-to-end and UI tests that run against a real OpenChoreo cluster (local k3d), plus shared Go test helpers. Note that the unit/integration tests live next to the code they test.
+End-to-end and UI tests that run against a real OpenRiti cluster (local k3d), plus shared Go test helpers. Note that the unit/integration tests live next to the code they test.
 
 ## Structure
 
@@ -23,7 +23,7 @@ test/
 └── utils/      Shared Go helpers (run commands, install/uninstall cert-manager and prometheus-operator for tests)
 ```
 
-- **`e2e/`** — spins up nothing itself; it asserts against an existing cluster identified by `--e2e.kubecontext`. Suites are labeled `tier1`, `tier2`, `tier3` on their top-level `Describe` so CI can shard them (`E2E_LABEL_FILTER`). `make e2e.setup` creates the local `openchoreo-e2e` k3d cluster from the configs in `e2e/k3d/`, then `make e2e.test` runs the suites.
+- **`e2e/`** — spins up nothing itself; it asserts against an existing cluster identified by `--e2e.kubecontext`. Suites are labeled `tier1`, `tier2`, `tier3` on their top-level `Describe` so CI can shard them (`E2E_LABEL_FILTER`). `make e2e.setup` creates the local `openriti-e2e` k3d cluster from the configs in `e2e/k3d/`, then `make e2e.test` runs the suites.
 - **`ui/`** — drives the Backstage portal in Chromium against the same e2e cluster (`make e2e.setup E2E_WITH_UI=true`). Covers sign-in (Thunder OIDC), catalog sync, full component lifecycle, role-based access, and ABAC restrictions. Full details and prerequisites in [`ui/README.md`](ui/README.md).
 - **`utils/`** — small Go package used by tests to shell out (`Run`) and to install/uninstall external operators (cert-manager, prometheus-operator).
 

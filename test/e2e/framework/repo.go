@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -10,7 +10,7 @@ import (
 	"runtime"
 )
 
-// RepoRoot returns the absolute path of the OpenChoreo checkout by walking up
+// RepoRoot returns the absolute path of the OpenRiti checkout by walking up
 // from this file's location until it finds a `go.mod`. Suites use this to
 // apply files under `samples/` regardless of where `go test` was invoked.
 func RepoRoot() (string, error) {

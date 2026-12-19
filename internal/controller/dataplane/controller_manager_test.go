@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -19,8 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/config"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // reconcileCountingClient counts reads of a DataPlane. Every reconcile starts
@@ -33,7 +33,7 @@ type reconcileCountingClient struct {
 func (c *reconcileCountingClient) Get(
 	ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption,
 ) error {
-	if _, ok := obj.(*openchoreov1alpha1.DataPlane); ok {
+	if _, ok := obj.(*openritiv1alpha1.DataPlane); ok {
 		c.dataPlaneGets.Add(1)
 	}
 	return c.Client.Get(ctx, key, obj, opts...)
@@ -69,13 +69,13 @@ var _ = Describe("DataPlane controller event filter", func() {
 		})
 
 		nn := types.NamespacedName{Name: "dp-event-filter", Namespace: "default"}
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.DataPlane{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: nn.Name, Namespace: nn.Namespace},
 		})).To(Succeed())
 		DeferCleanup(forceDeleteDP, ctx, nn)
 
 		By("waiting for the controller to finish reconciling the new DataPlane")
-		dp := &openchoreov1alpha1.DataPlane{}
+		dp := &openritiv1alpha1.DataPlane{}
 		Eventually(func(g Gomega) {
 			g.Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 			g.Expect(apimeta.FindStatusCondition(dp.Status.Conditions, string(controller.TypeCreated))).NotTo(BeNil())
@@ -91,7 +91,7 @@ var _ = Describe("DataPlane controller event filter", func() {
 		By("writing status the way a periodic refresh does")
 		Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 		now := metav1.Now()
-		dp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{
+		dp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
 			Connected: true, ConnectedAgents: 1, LastHeartbeatTime: &now,
 		}
 		Expect(k8sClient.Status().Update(ctx, dp)).To(Succeed())

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -8,7 +8,7 @@ import (
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -18,28 +18,28 @@ const (
 
 var _ = Describe("Project Webhook", func() {
 	var (
-		obj       *openchoreov1alpha1.Project
-		oldObj    *openchoreov1alpha1.Project
+		obj       *openritiv1alpha1.Project
+		oldObj    *openritiv1alpha1.Project
 		validator Validator
 		defaulter Defaulter
 	)
 
 	BeforeEach(func() {
-		obj = &openchoreov1alpha1.Project{}
-		oldObj = &openchoreov1alpha1.Project{}
+		obj = &openritiv1alpha1.Project{}
+		oldObj = &openritiv1alpha1.Project{}
 		validator = Validator{}
 		defaulter = Defaulter{}
 	})
 
-	createValidProject := func(name string, namespace string, pipelineName string) *openchoreov1alpha1.Project {
-		return &openchoreov1alpha1.Project{
+	createValidProject := func(name string, namespace string, pipelineName string) *openritiv1alpha1.Project {
+		return &openritiv1alpha1.Project{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: namespace,
 				Labels:    map[string]string{},
 			},
-			Spec: openchoreov1alpha1.ProjectSpec{
-				DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{
+			Spec: openritiv1alpha1.ProjectSpec{
+				DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{
 					Name: pipelineName,
 				},
 			},
@@ -52,19 +52,19 @@ var _ = Describe("Project Webhook", func() {
 			obj.Spec.DeploymentPipelineRef.Kind = ""
 			err := defaulter.Default(ctx, obj)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(obj.Spec.DeploymentPipelineRef.Kind).To(Equal(openchoreov1alpha1.DeploymentPipelineRefKindDeploymentPipeline))
+			Expect(obj.Spec.DeploymentPipelineRef.Kind).To(Equal(openritiv1alpha1.DeploymentPipelineRefKindDeploymentPipeline))
 		})
 
 		It("should not overwrite DeploymentPipelineRef.Kind when it is already set", func() {
 			obj = createValidProject("test-project", testNamespace, testPipeline)
-			obj.Spec.DeploymentPipelineRef.Kind = openchoreov1alpha1.DeploymentPipelineRefKindDeploymentPipeline
+			obj.Spec.DeploymentPipelineRef.Kind = openritiv1alpha1.DeploymentPipelineRefKindDeploymentPipeline
 			err := defaulter.Default(ctx, obj)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(obj.Spec.DeploymentPipelineRef.Kind).To(Equal(openchoreov1alpha1.DeploymentPipelineRefKindDeploymentPipeline))
+			Expect(obj.Spec.DeploymentPipelineRef.Kind).To(Equal(openritiv1alpha1.DeploymentPipelineRefKindDeploymentPipeline))
 		})
 
 		It("should return an error when given a non-Project object", func() {
-			wrongObj := &openchoreov1alpha1.Component{}
+			wrongObj := &openritiv1alpha1.Component{}
 			err := defaulter.Default(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected"))
@@ -79,7 +79,7 @@ var _ = Describe("Project Webhook", func() {
 		})
 
 		It("should return an error when given a non-Project object", func() {
-			wrongObj := &openchoreov1alpha1.Component{}
+			wrongObj := &openritiv1alpha1.Component{}
 			_, err := validator.ValidateCreate(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Project object"))
@@ -95,7 +95,7 @@ var _ = Describe("Project Webhook", func() {
 		})
 
 		It("should return an error when newObj is not a Project", func() {
-			wrongObj := &openchoreov1alpha1.Component{}
+			wrongObj := &openritiv1alpha1.Component{}
 			_, err := validator.ValidateUpdate(ctx, oldObj, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Project object"))
@@ -110,7 +110,7 @@ var _ = Describe("Project Webhook", func() {
 		})
 
 		It("should return an error when given a non-Project object", func() {
-			wrongObj := &openchoreov1alpha1.Component{}
+			wrongObj := &openritiv1alpha1.Component{}
 			_, err := validator.ValidateDelete(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Project object"))

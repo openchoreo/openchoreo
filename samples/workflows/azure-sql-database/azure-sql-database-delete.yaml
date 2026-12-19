@@ -244,16 +244,16 @@ spec:
 
 ---
 # ============================================================
-# Workflow — OpenChoreo CR defining the parameter schema
+# Workflow — OpenRiti CR defining the parameter schema
 # Deploy this to the Control Plane cluster
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workflow
 metadata:
   name: azure-sql-database-delete
   namespace: default
   annotations:
-    openchoreo.dev/description: "Destroy an Azure SQL Database provisioned by azure-sql-database-create"
+    openriti.dev/description: "Destroy an Azure SQL Database provisioned by azure-sql-database-create"
 spec:
 
   ttlAfterCompletion: "1d"
@@ -269,7 +269,7 @@ spec:
           properties:
             repoUrl:
               type: string
-              default: "https://github.com/openchoreo/openchoreo.git"
+              default: "https://github.com/openriti-platform/openriti.git"
               description: "Git repository URL to clone at runtime (HTTPS)"
             branch:
               type: string
@@ -297,7 +297,7 @@ spec:
           properties:
             resourceGroup:
               type: string
-              default: "openchoreo-tfstate-rg"
+              default: "openriti-tfstate-rg"
               description: "Azure Resource Group for the Terraform state storage account (must match the value used when creating the instance)"
             storageAccount:
               type: string
@@ -375,7 +375,7 @@ spec:
 # WorkflowRun — triggers a single deletion
 # Use the same parameter values that were used to create the instance
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: azure-sql-database-delete-run
@@ -384,14 +384,14 @@ spec:
     name: azure-sql-database-delete
     parameters:
       git:
-        repoUrl: "https://github.com/openchoreo/openchoreo.git"
+        repoUrl: "https://github.com/openriti-platform/openriti.git"
         branch: "main"
         tfPath: "samples/workflows/azure-sql-database/terraform"
       azure:
         location: "eastus"
         credentialsSecret: "azure-sql-credentials"
       tfState:
-        resourceGroup: "openchoreo-tfstate-rg"
+        resourceGroup: "openriti-tfstate-rg"
         storageAccount: "ocstfstate"
       server:
         name: "my-app-sqlserver"

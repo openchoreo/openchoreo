@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package helm
@@ -42,8 +42,8 @@ func tryRenderControlPlane(t *testing.T, args ...string) (string, error) {
 	}
 
 	full := append([]string{
-		"template", "openchoreo", controlPlaneChart,
-		"--namespace", "openchoreo-control-plane",
+		"template", "openriti", controlPlaneChart,
+		"--namespace", "openriti-control-plane",
 		// Pinned so the render does not depend on a reachable cluster.
 		"--kube-version", "1.31.0",
 	}, args...)
@@ -100,8 +100,8 @@ func TestAPINetworkPolicy_PortalSelectorFollowsPortalFlag(t *testing.T) {
 	render := func(t *testing.T, overrides []string) string {
 		t.Helper()
 		args := append(append([]string{}, overrides...),
-			"--set", "openchoreoApi.networkPolicy.enabled=true",
-			"--show-only", "templates/openchoreo-api/networkpolicy.yaml")
+			"--set", "openritiApi.networkPolicy.enabled=true",
+			"--show-only", "templates/openriti-api/networkpolicy.yaml")
 		return renderControlPlane(t, args...)
 	}
 
@@ -117,7 +117,7 @@ func TestAPINetworkPolicy_PortalSelectorFollowsPortalFlag(t *testing.T) {
 // default subscriber, the portal's in-cluster Service, is dropped when the portal
 // is not installed, while endpoints of anyone else's are kept.
 func TestEventForwarder_DropsPortalEndpointWithoutPortal(t *testing.T) {
-	const portalEndpoint = "http://backstage:7007/api/events/http/openchoreo"
+	const portalEndpoint = "http://backstage:7007/api/events/http/openriti"
 	render := func(t *testing.T, overrides []string, extra ...string) string {
 		t.Helper()
 		args := append(append(append([]string{}, overrides...), extra...),

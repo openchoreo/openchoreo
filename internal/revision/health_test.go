@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -22,10 +22,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
-	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 // ─────────────────────────────────────────────────────────────
@@ -40,8 +39,8 @@ func cond(conditionType string, status metav1.ConditionStatus, reason string, ge
 
 // renderedRelease returns a RenderedRelease at generation 3 whose ResourcesApplied
 // condition was reported for appliedGen with the given status.
-func renderedRelease(appliedGen int64, applied metav1.ConditionStatus) *openchoreov1alpha1.RenderedRelease {
-	rr := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
+func renderedRelease(appliedGen int64, applied metav1.ConditionStatus) *openritiv1alpha1.RenderedRelease {
+	rr := &openritiv1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
 	if appliedGen > 0 {
 		rr.Status.Conditions = []metav1.Condition{
 			cond(renderedrelease.ConditionResourcesApplied, applied, "Applied", appliedGen),
@@ -59,58 +58,58 @@ func TestObservationHealth(t *testing.T) {
 	tests := []struct {
 		name string
 		obs  Observation
-		want openchoreov1alpha1.RevisionHealth
+		want openritiv1alpha1.RevisionHealth
 	}{
 		// ResourcesReady mapping, with current RenderedRelease health.
 		{name: "Ready is Healthy", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionTrue, "Ready")},
-			want: openchoreov1alpha1.RevisionHealthHealthy},
+			want: openritiv1alpha1.RevisionHealthHealthy},
 		{name: "ReadyWithSuspendedResources is Healthy", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionTrue, "ReadyWithSuspendedResources")},
-			want: openchoreov1alpha1.RevisionHealthHealthy},
+			want: openritiv1alpha1.RevisionHealthHealthy},
 		{name: "JobCompleted is Healthy", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionTrue, "JobCompleted")},
-			want: openchoreov1alpha1.RevisionHealthHealthy},
+			want: openritiv1alpha1.RevisionHealthHealthy},
 		{name: "ResourcesProgressing is Progressing", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "ResourcesProgressing")},
-			want: openchoreov1alpha1.RevisionHealthProgressing},
+			want: openritiv1alpha1.RevisionHealthProgressing},
 		{name: "JobRunning is Progressing", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "JobRunning")},
-			want: openchoreov1alpha1.RevisionHealthProgressing},
+			want: openritiv1alpha1.RevisionHealthProgressing},
 		{name: "ResourcesDegraded is Degraded", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "ResourcesDegraded")},
-			want: openchoreov1alpha1.RevisionHealthDegraded},
+			want: openritiv1alpha1.RevisionHealthDegraded},
 		{name: "ResourcesNotReady is Failed", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "ResourcesNotReady")},
-			want: openchoreov1alpha1.RevisionHealthFailed},
+			want: openritiv1alpha1.RevisionHealthFailed},
 		{name: "ResourceApplyFailed is Failed", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "ResourceApplyFailed")},
-			want: openchoreov1alpha1.RevisionHealthFailed},
+			want: openritiv1alpha1.RevisionHealthFailed},
 		{name: "JobFailed is Failed", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "JobFailed")},
-			want: openchoreov1alpha1.RevisionHealthFailed},
+			want: openritiv1alpha1.RevisionHealthFailed},
 		{name: "ResourcesUnknown is Unknown", obs: Observation{RenderedRelease: current, Conditions: ready(metav1.ConditionFalse, "ResourcesUnknown")},
-			want: openchoreov1alpha1.RevisionHealthUnknown},
+			want: openritiv1alpha1.RevisionHealthUnknown},
 		{name: "missing ResourcesReady is Unknown", obs: Observation{RenderedRelease: current},
-			want: openchoreov1alpha1.RevisionHealthUnknown},
+			want: openritiv1alpha1.RevisionHealthUnknown},
 
 		// Freshness: health that describes an earlier spec or generation.
 		{
 			name: "ResourcesReady computed for an earlier binding generation is Progressing",
 			obs: Observation{RenderedRelease: current, Conditions: []metav1.Condition{
 				cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen-1)}},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "old pods still serving: RenderedRelease health from an earlier generation is Progressing",
 			obs:  Observation{RenderedRelease: renderedRelease(2, metav1.ConditionTrue), Conditions: ready(metav1.ConditionTrue, "Ready")},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "RenderedRelease not yet reported on is Progressing",
 			obs:  Observation{RenderedRelease: renderedRelease(0, ""), Conditions: ready(metav1.ConditionTrue, "Ready")},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "RenderedRelease not created yet is Progressing",
 			obs:  Observation{},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "apply failure for the current generation is Failed",
 			obs:  Observation{RenderedRelease: renderedRelease(3, metav1.ConditionFalse), Conditions: ready(metav1.ConditionTrue, "Ready")},
-			want: openchoreov1alpha1.RevisionHealthFailed,
+			want: openritiv1alpha1.RevisionHealthFailed,
 		},
 
 		// The spec could not be rendered or written.
@@ -118,12 +117,12 @@ func TestObservationHealth(t *testing.T) {
 			name: "a sync failure this reconcile ran into is Failed",
 			obs: Observation{RenderedRelease: current, SyncFailed: true, Conditions: []metav1.Condition{
 				cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthFailed,
+			want: openritiv1alpha1.RevisionHealthFailed,
 		},
 		{
 			name: "a sync failure is Failed, even before a RenderedRelease exists",
 			obs:  Observation{SyncFailed: true},
-			want: openchoreov1alpha1.RevisionHealthFailed,
+			want: openritiv1alpha1.RevisionHealthFailed,
 		},
 		{
 			// The Synced condition is only set by a reconcile that gets as far as
@@ -132,7 +131,7 @@ func TestObservationHealth(t *testing.T) {
 			obs: Observation{RenderedRelease: current, Conditions: []metav1.Condition{
 				cond("ReleaseSynced", metav1.ConditionFalse, "ReleaseUpdateFailed", observedGen),
 				cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthHealthy,
+			want: openritiv1alpha1.RevisionHealthHealthy,
 		},
 		{
 			name: "a stale Synced failure in a held rollout is Progressing, not Failed",
@@ -141,19 +140,19 @@ func TestObservationHealth(t *testing.T) {
 					cond("ReleaseSynced", metav1.ConditionFalse, "RenderingFailed", observedGen),
 					cond("ConnectionsResolved", metav1.ConditionFalse, "ConnectionsPending", observedGen),
 					cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "a sync failure in a held rollout is Failed",
 			obs: Observation{RenderedRelease: current, SyncFailed: true, HoldConditions: []string{"ConnectionsResolved"},
 				Conditions: []metav1.Condition{
 					cond("ConnectionsResolved", metav1.ConditionFalse, "ConnectionsPending", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthFailed,
+			want: openritiv1alpha1.RevisionHealthFailed,
 		},
 		{
 			name: "an undeploy ignores a sync failure: its health is whether its releases are gone",
 			obs:  Observation{Undeploy: true, SyncFailed: true},
-			want: openchoreov1alpha1.RevisionHealthHealthy,
+			want: openritiv1alpha1.RevisionHealthHealthy,
 		},
 
 		// A binding holding its rollout has not evaluated its resources.
@@ -164,7 +163,7 @@ func TestObservationHealth(t *testing.T) {
 					cond("ConnectionsResolved", metav1.ConditionTrue, "AllConnectionsResolved", observedGen),
 					cond("ResourceDependenciesReady", metav1.ConditionFalse, "ResourceDependenciesPending", observedGen),
 					cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "a rollout no longer held is judged by ResourcesReady",
@@ -172,26 +171,26 @@ func TestObservationHealth(t *testing.T) {
 				Conditions: []metav1.Condition{
 					cond("ConnectionsResolved", metav1.ConditionFalse, "ConnectionsPending", observedGen-1),
 					cond("ResourcesReady", metav1.ConditionTrue, "Ready", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthHealthy,
+			want: openritiv1alpha1.RevisionHealthHealthy,
 		},
 		{
 			name: "a held rollout still reports an apply failure",
 			obs: Observation{RenderedRelease: renderedRelease(3, metav1.ConditionFalse), HoldConditions: []string{"ConnectionsResolved"},
 				Conditions: []metav1.Condition{
 					cond("ConnectionsResolved", metav1.ConditionFalse, "ConnectionsPending", observedGen)}},
-			want: openchoreov1alpha1.RevisionHealthFailed,
+			want: openritiv1alpha1.RevisionHealthFailed,
 		},
 
 		// Undeploy.
 		{
 			name: "Undeploy with resources still present is Progressing",
 			obs:  Observation{Undeploy: true, RenderedRelease: current},
-			want: openchoreov1alpha1.RevisionHealthProgressing,
+			want: openritiv1alpha1.RevisionHealthProgressing,
 		},
 		{
 			name: "Undeploy with resources gone is Healthy",
 			obs:  Observation{Undeploy: true},
-			want: openchoreov1alpha1.RevisionHealthHealthy,
+			want: openritiv1alpha1.RevisionHealthHealthy,
 		},
 	}
 
@@ -204,8 +203,8 @@ func TestObservationHealth(t *testing.T) {
 }
 
 func TestRetryable(t *testing.T) {
-	gr := schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"}
-	gk := schema.GroupKind{Group: "openchoreo.dev", Kind: "RenderedRelease"}
+	gr := schema.GroupResource{Group: "openriti.dev", Resource: "renderedreleases"}
+	gk := schema.GroupKind{Group: "openriti.dev", Kind: "RenderedRelease"}
 	tests := []struct {
 		name string
 		err  error
@@ -249,7 +248,7 @@ func newClock() *fakeClock {
 }
 
 // observeHealthFixture records r1 for a binding and returns what the tests need.
-func observeHealthFixture(t *testing.T, window time.Duration) (*Snapshotter[*openchoreov1alpha1.ReleaseBinding, *openchoreov1alpha1.ReleaseBindingRevision], *openchoreov1alpha1.ReleaseBinding, client.Client, *fakeClock) {
+func observeHealthFixture(t *testing.T, window time.Duration) (*Snapshotter[*openritiv1alpha1.ReleaseBinding, *openritiv1alpha1.ReleaseBindingRevision], *openritiv1alpha1.ReleaseBinding, client.Client, *fakeClock) {
 	t.Helper()
 	clock := newClock()
 	binding := newBinding("frontend-development")
@@ -264,22 +263,22 @@ func TestObserveHealth_KnownGoodAfterWindow(t *testing.T) {
 	ctx := context.Background()
 	s, binding, c, clock := observeHealthFixture(t, 60*time.Second)
 
-	requeue, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	requeue, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.Equal(t, 60*time.Second, requeue, "the full window is left on the first Healthy observation")
 	r1 := getRBR(t, c, "frontend-development-r1")
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthHealthy, r1.Status.Health)
+	assert.Equal(t, openritiv1alpha1.RevisionHealthHealthy, r1.Status.Health)
 	require.NotNil(t, r1.Status.HealthySince)
 	assert.False(t, r1.Status.KnownGood)
 
 	clock.Advance(45 * time.Second)
-	requeue, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	requeue, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.Equal(t, 15*time.Second, requeue, "requeue for the rest of the window, never sleep")
 	assert.False(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood)
 
 	clock.Advance(15 * time.Second)
-	requeue, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	requeue, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.Zero(t, requeue)
 	assert.True(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood)
@@ -289,18 +288,18 @@ func TestObserveHealth_LeavingHealthyRestartsTheWindow(t *testing.T) {
 	ctx := context.Background()
 	s, binding, c, clock := observeHealthFixture(t, 60*time.Second)
 
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	clock.Advance(50 * time.Second)
 
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthDegraded)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthDegraded)
 	require.NoError(t, err)
 	r1 := getRBR(t, c, "frontend-development-r1")
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthDegraded, r1.Status.Health)
+	assert.Equal(t, openritiv1alpha1.RevisionHealthDegraded, r1.Status.Health)
 	assert.Nil(t, r1.Status.HealthySince, "leaving Healthy clears healthySince")
 
 	clock.Advance(20 * time.Second)
-	requeue, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	requeue, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.Equal(t, 60*time.Second, requeue, "the window starts again from the new Healthy observation")
 	assert.False(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood)
@@ -310,12 +309,12 @@ func TestObserveHealth_KnownGoodIsSticky(t *testing.T) {
 	ctx := context.Background()
 	s, binding, c, _ := observeHealthFixture(t, 0)
 
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	require.True(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood, "a zero window marks the first Healthy observation")
 
-	for _, h := range []openchoreov1alpha1.RevisionHealth{
-		openchoreov1alpha1.RevisionHealthDegraded, openchoreov1alpha1.RevisionHealthFailed, openchoreov1alpha1.RevisionHealthUnknown,
+	for _, h := range []openritiv1alpha1.RevisionHealth{
+		openritiv1alpha1.RevisionHealthDegraded, openritiv1alpha1.RevisionHealthFailed, openritiv1alpha1.RevisionHealthUnknown,
 	} {
 		_, err := s.ObserveHealth(ctx, binding, h)
 		require.NoError(t, err)
@@ -329,12 +328,12 @@ func TestObserveHealth_ObservedAtChangesOnlyWithHealth(t *testing.T) {
 	ctx := context.Background()
 	s, binding, c, clock := observeHealthFixture(t, time.Hour)
 
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthDegraded)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthDegraded)
 	require.NoError(t, err)
 	first := getRBR(t, c, "frontend-development-r1")
 
 	clock.Advance(time.Minute)
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthDegraded)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthDegraded)
 	require.NoError(t, err)
 	again := getRBR(t, c, "frontend-development-r1")
 	assert.Equal(t, first.ResourceVersion, again.ResourceVersion, "the same health writes nothing")
@@ -345,7 +344,7 @@ func TestObserveHealth_InactiveRevisionIsFrozen(t *testing.T) {
 	ctx := context.Background()
 	s, binding, c, clock := observeHealthFixture(t, 0)
 
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 
 	// A new deploy makes r2 active; r1 keeps the health it had.
@@ -354,18 +353,18 @@ func TestObserveHealth_InactiveRevisionIsFrozen(t *testing.T) {
 	require.NoError(t, err)
 	r1Before := getRBR(t, c, "frontend-development-r1")
 	r2 := getRBR(t, c, "frontend-development-r2")
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthProgressing, r2.Status.Health, "a new revision starts at Progressing")
+	assert.Equal(t, openritiv1alpha1.RevisionHealthProgressing, r2.Status.Health, "a new revision starts at Progressing")
 
 	clock.Advance(time.Minute)
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthDegraded)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthDegraded)
 	require.NoError(t, err)
 
 	r1 := getRBR(t, c, "frontend-development-r1")
 	assert.False(t, r1.Status.Active)
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthHealthy, r1.Status.Health, "r1 is frozen at its last observed health")
+	assert.Equal(t, openritiv1alpha1.RevisionHealthHealthy, r1.Status.Health, "r1 is frozen at its last observed health")
 	assert.True(t, r1.Status.KnownGood)
 	assert.Equal(t, r1Before.Status, r1.Status)
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthDegraded, getRBR(t, c, "frontend-development-r2").Status.Health)
+	assert.Equal(t, openritiv1alpha1.RevisionHealthDegraded, getRBR(t, c, "frontend-development-r2").Status.Health)
 }
 
 func TestObserveHealth_UndeployRevisionNeverKnownGood(t *testing.T) {
@@ -376,11 +375,11 @@ func TestObserveHealth_UndeployRevisionNeverKnownGood(t *testing.T) {
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
 
-	requeue, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	requeue, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.Zero(t, requeue, "nothing to wait for")
 	r2 := getRBR(t, c, "frontend-development-r2")
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthHealthy, r2.Status.Health)
+	assert.Equal(t, openritiv1alpha1.RevisionHealthHealthy, r2.Status.Health)
 	assert.False(t, r2.Status.KnownGood)
 }
 
@@ -392,9 +391,9 @@ func TestObserveHealth_UnrecordedSpecIsIgnored(t *testing.T) {
 	changed := binding.DeepCopy()
 	bump(changed, newRelease)
 
-	_, err := s.ObserveHealth(ctx, changed, openchoreov1alpha1.RevisionHealthFailed)
+	_, err := s.ObserveHealth(ctx, changed, openritiv1alpha1.RevisionHealthFailed)
 	require.NoError(t, err)
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthProgressing, getRBR(t, c, "frontend-development-r1").Status.Health,
+	assert.Equal(t, openritiv1alpha1.RevisionHealthProgressing, getRBR(t, c, "frontend-development-r1").Status.Health,
 		"health of an unrecorded spec must not land on the previous revision")
 }
 
@@ -408,10 +407,10 @@ func TestObserveHealth_RevisionNotYetMarkedActiveIsSkipped(t *testing.T) {
 	r1.Status.Active = false
 	require.NoError(t, c.Status().Update(ctx, r1))
 
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	r1 = getRBR(t, c, "frontend-development-r1")
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthProgressing, r1.Status.Health)
+	assert.Equal(t, openritiv1alpha1.RevisionHealthProgressing, r1.Status.Health)
 	assert.False(t, r1.Status.KnownGood)
 	assert.Nil(t, r1.Status.HealthySince)
 }
@@ -423,19 +422,19 @@ func TestObserveHealth_WindowCountsFromTheStoredStart(t *testing.T) {
 	// Healthy first at .800: the start is stored, with whole seconds, as the
 	// next second, never as the second before.
 	clock.now = clock.now.Add(800 * time.Millisecond)
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	r1 := getRBR(t, c, "frontend-development-r1")
 	require.NotNil(t, r1.Status.HealthySince)
 	assert.Equal(t, clock.now.Truncate(time.Second).Add(time.Second), r1.Status.HealthySince.Time.UTC())
 
 	clock.Advance(100 * time.Millisecond) // .900: 100ms Healthy, or 900ms counted from the second before
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.False(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood, "the 500ms window has not passed")
 
 	clock.Advance(600 * time.Millisecond) // 1.500, 500ms after the stored start
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.True(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood)
 }
@@ -444,7 +443,7 @@ func TestObserveHealth_ZeroWindowMarksTheFirstHealthyObservation(t *testing.T) {
 	ctx := context.Background()
 	s, binding, c, clock := observeHealthFixture(t, 0)
 	clock.now = clock.now.Add(800 * time.Millisecond)
-	_, err := s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err := s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.True(t, getRBR(t, c, "frontend-development-r1").Status.KnownGood)
 }
@@ -456,14 +455,14 @@ func TestObserveHealth_ConflictRetrySkipsARevisionNoLongerActive(t *testing.T) {
 	c := fake.NewClientBuilder().
 		WithScheme(newTestScheme(t)).
 		WithObjects(binding.DeepCopy()).
-		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}).
+		WithStatusSubresource(&openritiv1alpha1.ReleaseBindingRevision{}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			SubResourceUpdate: func(ctx context.Context, c client.Client, sub string, obj client.Object, opts ...client.SubResourceUpdateOption) error {
-				rev, ok := obj.(*openchoreov1alpha1.ReleaseBindingRevision)
-				if ok && rev.Status.Health == openchoreov1alpha1.RevisionHealthHealthy && conflicts == 0 {
+				rev, ok := obj.(*openritiv1alpha1.ReleaseBindingRevision)
+				if ok && rev.Status.Health == openritiv1alpha1.RevisionHealthHealthy && conflicts == 0 {
 					conflicts++
 					// Another writer makes the revision inactive first.
-					other := &openchoreov1alpha1.ReleaseBindingRevision{}
+					other := &openritiv1alpha1.ReleaseBindingRevision{}
 					if err := c.Get(ctx, client.ObjectKeyFromObject(rev), other); err != nil {
 						return err
 					}
@@ -471,7 +470,7 @@ func TestObserveHealth_ConflictRetrySkipsARevisionNoLongerActive(t *testing.T) {
 					if err := c.SubResource(sub).Update(ctx, other); err != nil {
 						return err
 					}
-					return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "releasebindingrevisions"},
+					return apierrors.NewConflict(schema.GroupResource{Group: "openriti.dev", Resource: "releasebindingrevisions"},
 						rev.Name, fmt.Errorf("the object has been modified"))
 				}
 				return c.SubResource(sub).Update(ctx, obj, opts...)
@@ -483,12 +482,12 @@ func TestObserveHealth_ConflictRetrySkipsARevisionNoLongerActive(t *testing.T) {
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
 
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	require.Equal(t, 1, conflicts)
 	r1 := getRBR(t, c, "frontend-development-r1")
 	assert.False(t, r1.Status.Active)
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthProgressing, r1.Status.Health,
+	assert.Equal(t, openritiv1alpha1.RevisionHealthProgressing, r1.Status.Health,
 		"the retry does not record health on a revision that is no longer active")
 }
 
@@ -501,14 +500,14 @@ func TestObserveHealth_RetriesOnConflict(t *testing.T) {
 	c := fake.NewClientBuilder().
 		WithScheme(newTestScheme(t)).
 		WithObjects(binding.DeepCopy()).
-		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}).
+		WithStatusSubresource(&openritiv1alpha1.ReleaseBindingRevision{}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			SubResourceUpdate: func(ctx context.Context, c client.Client, sub string, obj client.Object, opts ...client.SubResourceUpdateOption) error {
-				rev, ok := obj.(*openchoreov1alpha1.ReleaseBindingRevision)
-				if ok && rev.Status.Health == openchoreov1alpha1.RevisionHealthHealthy && conflicts == 0 {
+				rev, ok := obj.(*openritiv1alpha1.ReleaseBindingRevision)
+				if ok && rev.Status.Health == openritiv1alpha1.RevisionHealthHealthy && conflicts == 0 {
 					conflicts++
 					// Someone else changes the revision first.
-					other := &openchoreov1alpha1.ReleaseBindingRevision{}
+					other := &openritiv1alpha1.ReleaseBindingRevision{}
 					if err := c.Get(ctx, client.ObjectKeyFromObject(rev), other); err != nil {
 						return err
 					}
@@ -516,7 +515,7 @@ func TestObserveHealth_RetriesOnConflict(t *testing.T) {
 					if err := c.Update(ctx, other); err != nil {
 						return err
 					}
-					return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "releasebindingrevisions"},
+					return apierrors.NewConflict(schema.GroupResource{Group: "openriti.dev", Resource: "releasebindingrevisions"},
 						rev.Name, fmt.Errorf("the object has been modified"))
 				}
 				return c.SubResource(sub).Update(ctx, obj, opts...)
@@ -527,12 +526,12 @@ func TestObserveHealth_RetriesOnConflict(t *testing.T) {
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
 
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	assert.Equal(t, 1, conflicts)
 
 	r1 := getRBR(t, c, "frontend-development-r1")
-	assert.Equal(t, openchoreov1alpha1.RevisionHealthHealthy, r1.Status.Health, "the write is retried on the fresh object")
+	assert.Equal(t, openritiv1alpha1.RevisionHealthHealthy, r1.Status.Health, "the write is retried on the fresh object")
 	assert.True(t, r1.Status.KnownGood)
 	assert.Equal(t, "yes", r1.Annotations["example.com/concurrent"], "the concurrent change survives")
 }
@@ -552,11 +551,11 @@ func TestRecord_EvictsBeyondHistoryLimit(t *testing.T) {
 	// r1 becomes known-good, then four more revisions follow.
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	for i := 2; i <= 5; i++ {
 		replicas := fmt.Sprintf(`{"replicas":%d}`, i)
-		bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+		bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) {
 			spec.ComponentTypeEnvironmentConfigs = raw(replicas)
 		})
 		_, err = s.Record(ctx, binding)
@@ -586,7 +585,7 @@ func TestRecord_LimitSparesNoKnownGoodOrUndoTarget(t *testing.T) {
 
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 	recordRevisions(t, s, binding, 2)
 
@@ -597,12 +596,12 @@ func TestRecord_LimitSparesNoKnownGoodOrUndoTarget(t *testing.T) {
 
 // recordRevisions records n new revisions of binding, each with a spec no
 // earlier revision recorded.
-func recordRevisions(t *testing.T, s *Snapshotter[*openchoreov1alpha1.ReleaseBinding, *openchoreov1alpha1.ReleaseBindingRevision],
-	binding *openchoreov1alpha1.ReleaseBinding, n int) {
+func recordRevisions(t *testing.T, s *Snapshotter[*openritiv1alpha1.ReleaseBinding, *openritiv1alpha1.ReleaseBindingRevision],
+	binding *openritiv1alpha1.ReleaseBinding, n int) {
 	t.Helper()
 	for range n {
 		replicas := fmt.Sprintf(`{"replicas":%d}`, binding.Generation+1)
-		bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+		bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) {
 			spec.ComponentTypeEnvironmentConfigs = raw(replicas)
 		})
 		_, err := s.Record(context.Background(), binding)
@@ -670,7 +669,7 @@ func TestRecord_ZeroLimitDeletesKnownGoodAndUndoTarget(t *testing.T) {
 
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
-	_, err = s.ObserveHealth(ctx, binding, openchoreov1alpha1.RevisionHealthHealthy)
+	_, err = s.ObserveHealth(ctx, binding, openritiv1alpha1.RevisionHealthHealthy)
 	require.NoError(t, err)
 
 	bump(binding, newRelease)
@@ -735,7 +734,7 @@ func TestRecord_ChangingTheLimitCreatesNoRevisionAndTrims(t *testing.T) {
 	recordRevisions(t, s, binding, 6)
 	require.Equal(t, numberRange(1, 6), revisionNumbers(t, c))
 
-	bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+	bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) {
 		spec.RevisionHistoryLimit = ptr.To(int32(2))
 	})
 	res, err := s.Record(ctx, binding)
@@ -745,7 +744,7 @@ func TestRecord_ChangingTheLimitCreatesNoRevisionAndTrims(t *testing.T) {
 	assert.Equal(t, int64(6), res.Number)
 	assert.Equal(t, numberRange(4, 6), revisionNumbers(t, c), "two old revisions and the active one remain")
 
-	bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+	bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) {
 		spec.RevisionHistoryLimit = nil
 	})
 	res, err = s.Record(ctx, binding)
@@ -778,7 +777,7 @@ func TestRecord_RevisionDoesNotRecordTheLimit(t *testing.T) {
 }
 
 func TestResourceReleaseBindingSpecHash_IgnoresTheLimit(t *testing.T) {
-	spec := openchoreov1alpha1.ResourceReleaseBindingSpec{Environment: "development", ResourceRelease: "db-abc"}
+	spec := openritiv1alpha1.ResourceReleaseBindingSpec{Environment: "development", ResourceRelease: "db-abc"}
 	spec.Owner.ProjectName, spec.Owner.ResourceName = "shop", "db"
 	withoutLimit, err := ResourceReleaseBindingSpecHash(&spec)
 	require.NoError(t, err)
@@ -792,7 +791,7 @@ func TestResourceReleaseBindingSpecHash_IgnoresTheLimit(t *testing.T) {
 }
 
 func TestEnvironmentHistoryLimit(t *testing.T) {
-	env := &openchoreov1alpha1.Environment{}
+	env := &openritiv1alpha1.Environment{}
 	for _, limit := range []EnvironmentLimit{ComponentLimit, ResourceLimit} {
 		assert.Equal(t, 7, EnvironmentHistoryLimit(nil, limit, 7), "no Environment: the controller's limit")
 		assert.Equal(t, 7, EnvironmentHistoryLimit(env, limit, 7), "unset on the Environment: the controller's limit")
@@ -812,56 +811,6 @@ func TestEnvironmentHistoryLimit(t *testing.T) {
 	env.Spec.ResourceRevisionHistoryLimit = ptr.To(int32(0))
 	assert.Equal(t, 0, EnvironmentHistoryLimit(env, ComponentLimit, 7), "an explicit 0 is a limit, not unset")
 	assert.Equal(t, 0, EnvironmentHistoryLimit(env, ResourceLimit, 7), "an explicit 0 is a limit, not unset")
-}
-
-func TestEnvironmentHistoryLimitChanged(t *testing.T) {
-	for _, kind := range []struct {
-		name  string
-		limit EnvironmentLimit
-		set   func(*openchoreov1alpha1.EnvironmentSpec, *int32)
-		other func(*openchoreov1alpha1.EnvironmentSpec, *int32)
-	}{
-		{"component", ComponentLimit,
-			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ComponentRevisionHistoryLimit = l },
-			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ResourceRevisionHistoryLimit = l }},
-		{"resource", ResourceLimit,
-			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ResourceRevisionHistoryLimit = l },
-			func(s *openchoreov1alpha1.EnvironmentSpec, l *int32) { s.ComponentRevisionHistoryLimit = l }},
-	} {
-		t.Run(kind.name, func(t *testing.T) {
-			env := func(limit *int32) *openchoreov1alpha1.Environment {
-				e := &openchoreov1alpha1.Environment{}
-				kind.set(&e.Spec, limit)
-				return e
-			}
-			p := EnvironmentHistoryLimitChanged(kind.limit)
-			tests := []struct {
-				name     string
-				old, new *int32
-				want     bool
-			}{
-				{name: "unset to unset", want: false},
-				{name: "unset to set", new: ptr.To(int32(3)), want: true},
-				{name: "set to unset", old: ptr.To(int32(3)), want: true},
-				{name: "unset to zero", new: ptr.To(int32(0)), want: true},
-				{name: "same value", old: ptr.To(int32(3)), new: ptr.To(int32(3)), want: false},
-				{name: "different value", old: ptr.To(int32(3)), new: ptr.To(int32(4)), want: true},
-			}
-			for _, tt := range tests {
-				t.Run(tt.name, func(t *testing.T) {
-					assert.Equal(t, tt.want, p.Update(event.UpdateEvent{ObjectOld: env(tt.old), ObjectNew: env(tt.new)}))
-				})
-			}
-			otherChanged := env(nil)
-			kind.other(&otherChanged.Spec, ptr.To(int32(4)))
-			assert.False(t, p.Update(event.UpdateEvent{ObjectOld: env(nil), ObjectNew: otherChanged}),
-				"a change to the other kind's limit is not this kind's change")
-			assert.True(t, p.Create(event.CreateEvent{Object: env(ptr.To(int32(3)))}),
-				"an Environment created again can set a limit its bindings have not applied")
-			assert.False(t, p.Delete(event.DeleteEvent{Object: env(ptr.To(int32(3)))}))
-			assert.False(t, p.Update(event.UpdateEvent{ObjectOld: &openchoreov1alpha1.ReleaseBinding{}, ObjectNew: env(nil)}))
-		})
-	}
 }
 
 // A revision whose number is not yet persisted in status.highestRevision is the
@@ -927,10 +876,10 @@ func TestRecord_FailedDeactivationTrimsNothing(t *testing.T) {
 	binding := newBinding("frontend-development")
 	failDeactivate := false
 	c := fake.NewClientBuilder().WithScheme(newTestScheme(t)).WithObjects(binding.DeepCopy()).
-		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}).
+		WithStatusSubresource(&openritiv1alpha1.ReleaseBindingRevision{}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			SubResourceUpdate: func(ctx context.Context, cl client.Client, sub string, obj client.Object, opts ...client.SubResourceUpdateOption) error {
-				if r, ok := obj.(*openchoreov1alpha1.ReleaseBindingRevision); ok && failDeactivate && r.Spec.Revision == 1 && !r.Status.Active {
+				if r, ok := obj.(*openritiv1alpha1.ReleaseBindingRevision); ok && failDeactivate && r.Spec.Revision == 1 && !r.Status.Active {
 					return fmt.Errorf("injected deactivation failure")
 				}
 				return cl.SubResource(sub).Update(ctx, obj, opts...)
@@ -979,7 +928,7 @@ func TestRecord_TrimsNothingWithALimitTheBindingNoLongerHas(t *testing.T) {
 	// raised it to 10.
 	read := binding.DeepCopy()
 	read.Spec.RevisionHistoryLimit = ptr.To(int32(0))
-	stored := &openchoreov1alpha1.ReleaseBinding{}
+	stored := &openritiv1alpha1.ReleaseBinding{}
 	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(binding), stored))
 	stored.Spec.RevisionHistoryLimit = ptr.To(int32(10))
 	require.NoError(t, c.Update(ctx, stored))
@@ -992,26 +941,26 @@ func TestRecord_TrimsNothingWithALimitTheBindingNoLongerHas(t *testing.T) {
 func TestRecord_KeepAnnotationDoesNotProtect(t *testing.T) {
 	ctx := context.Background()
 	binding := newBinding("frontend-development")
-	// openchoreo.dev/keep is no longer honored: a revision annotated with it is
+	// openriti.dev/keep is no longer honored: a revision annotated with it is
 	// trimmed like any other. A user annotates the revision, a main-resource
 	// write newTestClient forbids to the Snapshotter; this test needs a client
 	// that allows it.
 	c := fake.NewClientBuilder().
 		WithScheme(newTestScheme(t)).
 		WithObjects(binding.DeepCopy()).
-		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}).
+		WithStatusSubresource(&openritiv1alpha1.ReleaseBindingRevision{}).
 		Build()
 	s := NewReleaseBindingSnapshotter(c, newTestScheme(t), Options{HistoryLimit: 2})
 
 	_, err := s.Record(ctx, binding)
 	require.NoError(t, err)
 	r1 := getRBR(t, c, "frontend-development-r1")
-	r1.Annotations["openchoreo.dev/keep"] = "true"
+	r1.Annotations["openriti.dev/keep"] = "true"
 	require.NoError(t, c.Update(ctx, r1))
 
 	for i := 2; i <= 4; i++ {
 		replicas := fmt.Sprintf(`{"replicas":%d}`, i)
-		bump(binding, func(spec *openchoreov1alpha1.ReleaseBindingSpec) {
+		bump(binding, func(spec *openritiv1alpha1.ReleaseBindingSpec) {
 			spec.ComponentTypeEnvironmentConfigs = raw(replicas)
 		})
 		_, err = s.Record(ctx, binding)
@@ -1086,7 +1035,7 @@ func TestRecord_ResourceBindingLimitCountsOnlyExistingRevisions(t *testing.T) {
 	}
 	numbers := func() []int64 {
 		t.Helper()
-		var list openchoreov1alpha1.ResourceReleaseBindingRevisionList
+		var list openritiv1alpha1.ResourceReleaseBindingRevisionList
 		require.NoError(t, c.List(ctx, &list, client.InNamespace("default")))
 		out := make([]int64, 0, len(list.Items))
 		for _, r := range list.Items {
@@ -1100,7 +1049,7 @@ func TestRecord_ResourceBindingLimitCountsOnlyExistingRevisions(t *testing.T) {
 		deploy("db-r" + strconv.Itoa(i))
 	}
 	deploy("db-r1") // a rollback: r1 is active again
-	rev := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+	rev := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 	require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: "default", Name: "db-development-r3"}, rev))
 	require.NoError(t, c.Delete(ctx, rev))
 

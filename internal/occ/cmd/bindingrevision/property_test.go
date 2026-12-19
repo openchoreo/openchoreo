@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Property-based and fuzz tests for the occ revision helpers.
@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"pgregory.net/rapid"
 
-	apisvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/bindingrevision"
-	"github.com/openchoreo/openchoreo/internal/revision"
+	apisvc "github.com/openriti-platform/openriti/internal/openriti-api/services/bindingrevision"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 func TestPBT_ParseRevisionNameAcceptsEveryForm(t *testing.T) {

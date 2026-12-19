@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -41,7 +41,7 @@ func testDefaults() testConfig {
 }
 
 func TestLoader_StructDefaults(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestLoader_StructDefaults(t *testing.T) {
 func TestLoader_ConfigFileOverridesDefaults(t *testing.T) {
 	configPath := filepath.Join("testdata", "test_config.yaml")
 
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), configPath); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -91,14 +91,14 @@ func TestLoader_EnvVarsOverrideConfigFile(t *testing.T) {
 	configPath := filepath.Join("testdata", "test_config.yaml")
 
 	// Set env vars (double underscore for nesting)
-	os.Setenv("OC_TEST__SERVER__PORT", "7070")
-	os.Setenv("OC_TEST__LOGGING__LEVEL", "warn")
+	os.Setenv("OPENRITI_TEST__SERVER__PORT", "7070")
+	os.Setenv("OPENRITI_TEST__LOGGING__LEVEL", "warn")
 	defer func() {
-		os.Unsetenv("OC_TEST__SERVER__PORT")
-		os.Unsetenv("OC_TEST__LOGGING__LEVEL")
+		os.Unsetenv("OPENRITI_TEST__SERVER__PORT")
+		os.Unsetenv("OPENRITI_TEST__LOGGING__LEVEL")
 	}()
 
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), configPath); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -123,10 +123,10 @@ func TestLoader_EnvVarsOverrideConfigFile(t *testing.T) {
 
 func TestLoader_EnvVarTransformation(t *testing.T) {
 	// Test underscore preservation in field names
-	os.Setenv("OC_TEST__SERVER__READ_TIMEOUT", "45s")
-	defer os.Unsetenv("OC_TEST__SERVER__READ_TIMEOUT")
+	os.Setenv("OPENRITI_TEST__SERVER__READ_TIMEOUT", "45s")
+	defer os.Unsetenv("OPENRITI_TEST__SERVER__READ_TIMEOUT")
 
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestLoader_EnvVarTransformation(t *testing.T) {
 }
 
 func TestLoader_MissingConfigFileFails(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	err := loader.LoadWithDefaults(testDefaults(), "nonexistent.yaml")
 	if err == nil {
 		t.Fatal("expected error for missing config file")
@@ -150,14 +150,14 @@ func TestLoader_MissingConfigFileFails(t *testing.T) {
 }
 
 func TestLoader_NoConfigFileOK(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults should succeed without config file: %v", err)
 	}
 }
 
 func TestLoader_Set(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestLoader_Set(t *testing.T) {
 }
 
 func TestLoader_Raw(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -201,7 +201,7 @@ func TestLoader_Raw(t *testing.T) {
 func TestLoader_RawAt(t *testing.T) {
 	configPath := filepath.Join("testdata", "resource_tree_config.yaml")
 
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), configPath); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -238,8 +238,8 @@ func TestLoader_FlagsOverrideEnvVars(t *testing.T) {
 	configPath := filepath.Join("testdata", "test_config.yaml")
 
 	// Set env var
-	os.Setenv("OC_TEST__SERVER__PORT", "7070")
-	defer os.Unsetenv("OC_TEST__SERVER__PORT")
+	os.Setenv("OPENRITI_TEST__SERVER__PORT", "7070")
+	defer os.Unsetenv("OPENRITI_TEST__SERVER__PORT")
 
 	// Set up flags with user-friendly names
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
@@ -248,7 +248,7 @@ func TestLoader_FlagsOverrideEnvVars(t *testing.T) {
 		t.Fatalf("flags.Parse failed: %v", err)
 	}
 
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), configPath); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -271,8 +271,8 @@ func TestLoader_FlagsOverrideEnvVars(t *testing.T) {
 
 func TestLoader_FlagsNotSetDoNotOverride(t *testing.T) {
 	// Set env var
-	os.Setenv("OC_TEST__SERVER__PORT", "7070")
-	defer os.Unsetenv("OC_TEST__SERVER__PORT")
+	os.Setenv("OPENRITI_TEST__SERVER__PORT", "7070")
+	defer os.Unsetenv("OPENRITI_TEST__SERVER__PORT")
 
 	// Set up flags but don't set the port flag
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
@@ -281,7 +281,7 @@ func TestLoader_FlagsNotSetDoNotOverride(t *testing.T) {
 		t.Fatalf("flags.Parse failed: %v", err)
 	}
 
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -315,7 +315,7 @@ func (c *validatingConfig) Validate() error {
 }
 
 func TestLoader_UnmarshalAndValidate(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestLoader_UnmarshalAndValidate(t *testing.T) {
 }
 
 func TestLoader_UnmarshalAndValidate_Fails(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	// Load with invalid port
 	if err := loader.Set("server.port", 0); err != nil {
 		t.Fatalf("loader.Set failed: %v", err)
@@ -345,7 +345,7 @@ func TestLoader_UnmarshalAndValidate_Fails(t *testing.T) {
 }
 
 func TestLoader_UnmarshalStrict_Succeeds(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}
@@ -363,7 +363,7 @@ func TestLoader_UnmarshalStrict_Succeeds(t *testing.T) {
 // UnmarshalStrict exists: a key with no matching struct field must fail
 // loudly instead of being silently dropped by the lenient Unmarshal.
 func TestLoader_UnmarshalStrict_RejectsUnknownKey(t *testing.T) {
-	loader := NewLoader("OC_TEST")
+	loader := NewLoader("OPENRITI_TEST")
 	if err := loader.LoadWithDefaults(testDefaults(), ""); err != nil {
 		t.Fatalf("LoadWithDefaults failed: %v", err)
 	}

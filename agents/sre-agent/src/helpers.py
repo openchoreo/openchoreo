@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from src.auth import get_oauth2_auth
-from src.clients.openchoreo_api import get
+from src.clients.openriti_api import get
 
 logger = logging.getLogger(__name__)
 

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package alertentry
@@ -36,9 +36,9 @@ func TestSQLiteInitializeAndWriteAlertEntry(t *testing.T) {
 		Timestamp:            "2026-03-07T10:20:30Z",
 		AlertRuleName:        "high-error-rate",
 		AlertRuleCRName:      "payment-error-rule",
-		AlertRuleCRNamespace: "openchoreo-observability-plane",
+		AlertRuleCRNamespace: "openriti-observability-plane",
 		AlertValue:           "18",
-		NamespaceName:        "choreo-prod",
+		NamespaceName:        "openriti-prod",
 		ComponentName:        "payments",
 		EnvironmentName:      "prod",
 		ProjectName:          "commerce",

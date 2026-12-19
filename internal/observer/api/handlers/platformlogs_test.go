@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -16,10 +16,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	servicemocks "github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	servicemocks "github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 const platformLogsWindow = "startTime=2026-08-14T16:30:00Z&endTime=2026-08-14T17:30:00Z"
@@ -52,15 +52,15 @@ func TestParseLabelSelector(t *testing.T) {
 		{name: "empty", selector: "", want: nil},
 		{
 			name:     "single pair",
-			selector: "openchoreo.dev/plane=controlplane",
-			want:     map[string]string{"openchoreo.dev/plane": "controlplane"},
+			selector: "openriti.dev/plane=controlplane",
+			want:     map[string]string{"openriti.dev/plane": "controlplane"},
 		},
 		{
 			name:     "comma means AND",
-			selector: "openchoreo.dev/plane=dataplane,openchoreo.dev/plane-id=prod",
+			selector: "openriti.dev/plane=dataplane,openriti.dev/plane-id=prod",
 			want: map[string]string{
-				"openchoreo.dev/plane":    "dataplane",
-				"openchoreo.dev/plane-id": "prod",
+				"openriti.dev/plane":    "dataplane",
+				"openriti.dev/plane-id": "prod",
 			},
 		},
 		{
@@ -70,15 +70,15 @@ func TestParseLabelSelector(t *testing.T) {
 		},
 		{
 			name:     "empty value is a legitimate selector",
-			selector: "openchoreo.dev/plane=",
-			want:     map[string]string{"openchoreo.dev/plane": ""},
+			selector: "openriti.dev/plane=",
+			want:     map[string]string{"openriti.dev/plane": ""},
 		},
 		{
 			name:     "repeating the same pair is not a conflict",
 			selector: "tier=infra,tier=infra",
 			want:     map[string]string{"tier": "infra"},
 		},
-		{name: "missing equals", selector: "openchoreo.dev/plane", wantErr: "expected key=value"},
+		{name: "missing equals", selector: "openriti.dev/plane", wantErr: "expected key=value"},
 		{name: "empty key", selector: "=controlplane", wantErr: "key must not be empty"},
 		{name: "inequality is rejected", selector: "tier!=infra", wantErr: "only equality selectors"},
 		{name: "double equals is rejected", selector: "tier==infra", wantErr: "only equality selectors"},
@@ -213,7 +213,7 @@ func TestGetPlatformLogs_Success(t *testing.T) {
 			Timestamp:     "2026-08-14T16:31:00Z",
 			Log:           "reconcile failed",
 			Level:         "ERROR",
-			NamespaceName: "openchoreo-control-plane",
+			NamespaceName: "openriti-control-plane",
 			PodName:       "controller-manager-7f58b689b5-pwsb5",
 		}},
 		Total:  1,
@@ -241,12 +241,12 @@ func TestGetPlatformLogs_ParsesFilters(t *testing.T) {
 		Return(&types.PlatformLogsResponse{}, nil)
 
 	query := platformLogsWindow +
-		"&namespace=openchoreo-control-plane,cert-manager" +
+		"&namespace=openriti-control-plane,cert-manager" +
 		"&podName=pod-a,pod-b" +
 		"&clusterInstance=cluster1" +
 		"&containerName=manager" +
 		"&logLevels=ERROR,WARN" +
-		"&labels=openchoreo.dev%2Fplane%3Dcontrolplane" +
+		"&labels=openriti.dev%2Fplane%3Dcontrolplane" +
 		"&searchPhrase=reconcile" +
 		"&limit=25&sortOrder=asc"
 
@@ -254,12 +254,12 @@ func TestGetPlatformLogs_ParsesFilters(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 
 	require.NotNil(t, got)
-	assert.Equal(t, []string{"openchoreo-control-plane", "cert-manager"}, got.Namespaces)
+	assert.Equal(t, []string{"openriti-control-plane", "cert-manager"}, got.Namespaces)
 	assert.Equal(t, []string{"pod-a", "pod-b"}, got.PodNames)
 	assert.Equal(t, []string{"cluster1"}, got.ClusterInstances)
 	assert.Equal(t, []string{"manager"}, got.ContainerNames)
 	assert.Equal(t, []string{"ERROR", "WARN"}, got.LogLevels)
-	assert.Equal(t, map[string]string{"openchoreo.dev/plane": "controlplane"}, got.Labels)
+	assert.Equal(t, map[string]string{"openriti.dev/plane": "controlplane"}, got.Labels)
 	assert.Equal(t, "reconcile", got.SearchPhrase)
 	assert.Equal(t, 25, got.Limit)
 	assert.Equal(t, "asc", got.SortOrder)
@@ -406,12 +406,12 @@ func TestGetPlatformLogFilterValues_RebuildsQuery(t *testing.T) {
 		Return(&types.PlatformLogFilterValuesResponse{}, nil)
 
 	query := filterValuesQuery +
-		"&namespace=openchoreo-control-plane,cert-manager" +
+		"&namespace=openriti-control-plane,cert-manager" +
 		"&podName=already-selected" +
 		"&clusterInstance=cluster1" +
 		"&containerName=manager" +
 		"&logLevels=ERROR,WARN" +
-		"&labels=openchoreo.dev%2Fplane%3Dcontrolplane" +
+		"&labels=openriti.dev%2Fplane%3Dcontrolplane" +
 		"&searchPhrase=reconcile" +
 		"&valueSearch=controller&maxValues=50"
 
@@ -422,11 +422,11 @@ func TestGetPlatformLogFilterValues_RebuildsQuery(t *testing.T) {
 	assert.Equal(t, "podName", got.Filter)
 	assert.Equal(t, "controller", got.ValueSearch)
 	assert.Equal(t, 50, got.MaxValues)
-	assert.Equal(t, []string{"openchoreo-control-plane", "cert-manager"}, got.Query.Namespaces)
+	assert.Equal(t, []string{"openriti-control-plane", "cert-manager"}, got.Query.Namespaces)
 	assert.Equal(t, []string{"cluster1"}, got.Query.ClusterInstances)
 	assert.Equal(t, []string{"manager"}, got.Query.ContainerNames)
 	assert.Equal(t, []string{"ERROR", "WARN"}, got.Query.LogLevels)
-	assert.Equal(t, map[string]string{"openchoreo.dev/plane": "controlplane"}, got.Query.Labels)
+	assert.Equal(t, map[string]string{"openriti.dev/plane": "controlplane"}, got.Query.Labels)
 	assert.Equal(t, "reconcile", got.Query.SearchPhrase)
 	assert.Equal(t, []string{"already-selected"}, got.Query.PodNames)
 }

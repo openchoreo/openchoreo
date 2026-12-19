@@ -2,7 +2,7 @@
 # Component: my-api
 # Type: deployment/web-app
 # Traits: logging, networking, storage
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-api

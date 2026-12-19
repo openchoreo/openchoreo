@@ -169,6 +169,26 @@ const (
 	PlatformLogsQueryRequestSortOrderDesc PlatformLogsQueryRequestSortOrder = "desc"
 )
 
+// Defines values for ResourceEventsQueryRequestSortOrder.
+const (
+	ResourceEventsQueryRequestSortOrderAsc  ResourceEventsQueryRequestSortOrder = "asc"
+	ResourceEventsQueryRequestSortOrderDesc ResourceEventsQueryRequestSortOrder = "desc"
+)
+
+// Defines values for ResourceLogsQueryRequestLogLevels.
+const (
+	DEBUG ResourceLogsQueryRequestLogLevels = "DEBUG"
+	ERROR ResourceLogsQueryRequestLogLevels = "ERROR"
+	INFO  ResourceLogsQueryRequestLogLevels = "INFO"
+	WARN  ResourceLogsQueryRequestLogLevels = "WARN"
+)
+
+// Defines values for ResourceLogsQueryRequestSortOrder.
+const (
+	ResourceLogsQueryRequestSortOrderAsc  ResourceLogsQueryRequestSortOrder = "asc"
+	ResourceLogsQueryRequestSortOrderDesc ResourceLogsQueryRequestSortOrder = "desc"
+)
+
 // AlertRuleRequest defines model for AlertRuleRequest.
 type AlertRuleRequest struct {
 	Condition struct {
@@ -188,10 +208,10 @@ type AlertRuleRequest struct {
 		Window string `json:"window"`
 	} `json:"condition"`
 	Metadata struct {
-		// ComponentUid The OpenChoreo component UID to query
+		// ComponentUid The OpenRiti component UID to query
 		ComponentUid openapi_types.UUID `json:"componentUid"`
 
-		// EnvironmentUid The OpenChoreo environment UID to query
+		// EnvironmentUid The OpenRiti environment UID to query
 		EnvironmentUid openapi_types.UUID `json:"environmentUid"`
 
 		// Name The name of the alert rule
@@ -200,10 +220,10 @@ type AlertRuleRequest struct {
 		// Namespace The namespace of the alert rule CR
 		Namespace string `json:"namespace"`
 
-		// ProjectUid The OpenChoreo project UID to query
+		// ProjectUid The OpenRiti project UID to query
 		ProjectUid openapi_types.UUID `json:"projectUid"`
 
-		// ReleaseLineUid The UID of the component's release line the rule evaluates, filtered on the openchoreo.dev/release-line-uid label alone. Absent for the component's main line, which componentUid covers. Adapters that scope the rule to it set the OpenChoreo-Release-Line-Applied response header to "true".
+		// ReleaseLineUid The UID of the component's release line the rule evaluates, filtered on the openriti.dev/release-line-uid label alone. Absent for the component's main line, which componentUid covers. Adapters that scope the rule to it set the OpenRiti-Release-Line-Applied response header to "true".
 		ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
 	} `json:"metadata"`
 	Source struct {
@@ -234,10 +254,10 @@ type AlertRuleResponse struct {
 		Window *string `json:"window,omitempty"`
 	} `json:"condition,omitempty"`
 	Metadata *struct {
-		// ComponentUid The OpenChoreo component UID to query
+		// ComponentUid The OpenRiti component UID to query
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID to query
+		// EnvironmentUid The OpenRiti environment UID to query
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
 		// Name The name of the alert rule
@@ -246,7 +266,7 @@ type AlertRuleResponse struct {
 		// Namespace The namespace of the alert rule CR
 		Namespace *string `json:"namespace,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID to query
+		// ProjectUid The OpenRiti project UID to query
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 	} `json:"metadata,omitempty"`
 	Source *struct {
@@ -473,7 +493,7 @@ type AuditLogRecord struct {
 	// OperationId Canonical operation identifier, e.g. `CreateProject`
 	OperationId *string `json:"operation_id,omitempty"`
 
-	// Producer Emitting service, e.g. `openchoreo-api`
+	// Producer Emitting service, e.g. `openriti-api`
 	Producer *string `json:"producer,omitempty"`
 
 	// Request What the operation was asked for, on reads audited under `access`. Stored but
@@ -483,7 +503,7 @@ type AuditLogRecord struct {
 	// RequestId Correlates this record with the access log line for the same request
 	RequestId *string `json:"request_id,omitempty"`
 
-	// Resource The target resource, and the point in OpenChoreo's tree the decision was
+	// Resource The target resource, and the point in OpenRiti's tree the decision was
 	// authorized at. Absent on a rejection that resolved no operation.
 	Resource *AuditLogResource `json:"resource,omitempty"`
 
@@ -515,7 +535,7 @@ type AuditLogRequest struct {
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
 }
 
-// AuditLogResource The target resource, and the point in OpenChoreo's tree the decision was
+// AuditLogResource The target resource, and the point in OpenRiti's tree the decision was
 // authorized at. Absent on a rejection that resolved no operation.
 type AuditLogResource struct {
 	Component *string `json:"component,omitempty"`
@@ -667,7 +687,7 @@ type AuditLogsQueryRequest struct {
 	// OperationId Canonical operation identifiers, e.g. `CreateProject`
 	OperationId *[]string `json:"operation_id,omitempty"`
 
-	// Producer Emitting services, e.g. `openchoreo-api`
+	// Producer Emitting services, e.g. `openriti-api`
 	Producer *[]string `json:"producer,omitempty"`
 
 	// RequestId Correlation IDs shared with the access log, matched exactly
@@ -736,7 +756,7 @@ type AuditLogsResourceFilter struct {
 	// Name Resource names, as the handler recorded them
 	Name *[]string `json:"name,omitempty"`
 
-	// Namespace OpenChoreo namespaces
+	// Namespace OpenRiti namespaces
 	Namespace   *[]string `json:"namespace,omitempty"`
 	Project     *[]string `json:"project,omitempty"`
 	ReleaseLine *[]string `json:"release_line,omitempty"`
@@ -791,22 +811,22 @@ type ComponentLogEntry struct {
 
 	// Metadata The metadata of the log entry
 	Metadata *struct {
-		// ComponentName The OpenChoreo component name that generated the log
+		// ComponentName The OpenRiti component name that generated the log
 		ComponentName *string `json:"componentName,omitempty"`
 
-		// ComponentUid The OpenChoreo component UID that generated the log
+		// ComponentUid The OpenRiti component UID that generated the log
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
 		// ContainerName The container name that generated the log
 		ContainerName *string `json:"containerName,omitempty"`
 
-		// EnvironmentName The OpenChoreo environment name that generated the log
+		// EnvironmentName The OpenRiti environment name that generated the log
 		EnvironmentName *string `json:"environmentName,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID that generated the log
+		// EnvironmentUid The OpenRiti environment UID that generated the log
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-		// NamespaceName The OpenChoreo namespace name that generated the log
+		// NamespaceName The OpenRiti namespace name that generated the log
 		NamespaceName *string `json:"namespaceName,omitempty"`
 
 		// PodName The Kubernetes pod name that generated the log
@@ -815,16 +835,16 @@ type ComponentLogEntry struct {
 		// PodNamespace The namespace of the Kubernetes pod that generated the log
 		PodNamespace *string `json:"podNamespace,omitempty"`
 
-		// ProjectName The OpenChoreo project name that generated the log
+		// ProjectName The OpenRiti project name that generated the log
 		ProjectName *string `json:"projectName,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID that generated the log
+		// ProjectUid The OpenRiti project UID that generated the log
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 
-		// ReleaseLineName The component's release line that generated the log, from the pod's openchoreo.dev/release-line label. Absent for its main line.
+		// ReleaseLineName The component's release line that generated the log, from the pod's openriti.dev/release-line label. Absent for its main line.
 		ReleaseLineName *string `json:"releaseLineName,omitempty"`
 
-		// ReleaseLineUid The UID of the component's release line that generated the log, from the pod's openchoreo.dev/release-line-uid label. Absent for its main line.
+		// ReleaseLineUid The UID of the component's release line that generated the log, from the pod's openriti.dev/release-line-uid label. Absent for its main line.
 		ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
@@ -834,16 +854,16 @@ type ComponentLogEntry struct {
 
 // ComponentSearchScope defines model for ComponentSearchScope.
 type ComponentSearchScope struct {
-	// AllReleaseLines Covers every line of the component, its main line and its release lines: openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid, which release line pods carry instead. Has no effect without componentUid, and releaseLineUid takes precedence. Adapters that support it set the OpenChoreo-Release-Line-Applied response header to "true".
+	// AllReleaseLines Covers every line of the component, its main line and its release lines: openriti.dev/component-uid, or openriti.dev/release-line-component-uid, which release line pods carry instead. Has no effect without componentUid, and releaseLineUid takes precedence. Adapters that support it set the OpenRiti-Release-Line-Applied response header to "true".
 	AllReleaseLines *bool `json:"allReleaseLines,omitempty"`
 
-	// ComponentUid The UID of the component. On its own it covers the component's main line: openchoreo.dev/component-uid without an openchoreo.dev/release-line-uid label.
+	// ComponentUid The UID of the component. On its own it covers the component's main line: openriti.dev/component-uid without an openriti.dev/release-line-uid label.
 	ComponentUid   *string `json:"componentUid,omitempty"`
 	EnvironmentUid *string `json:"environmentUid,omitempty"`
 	Namespace      string  `json:"namespace"`
 	ProjectUid     *string `json:"projectUid,omitempty"`
 
-	// ReleaseLineUid The UID of one of the component's release lines to restrict the result to. Adapters that support it filter on the openchoreo.dev/release-line-uid label alone, since release line pods don't carry the openchoreo.dev/component-uid label, and set the OpenChoreo-Release-Line-Applied response header to "true".
+	// ReleaseLineUid The UID of one of the component's release lines to restrict the result to. Adapters that support it filter on the openriti.dev/release-line-uid label alone, since release line pods don't carry the openriti.dev/component-uid label, and set the OpenRiti-Release-Line-Applied response header to "true".
 	ReleaseLineUid *string `json:"releaseLineUid,omitempty"`
 }
 
@@ -869,19 +889,19 @@ type EventEntry struct {
 
 	// Metadata The metadata of the event
 	Metadata *struct {
-		// ComponentName The OpenChoreo component name the event is associated with
+		// ComponentName The OpenRiti component name the event is associated with
 		ComponentName *string `json:"componentName,omitempty"`
 
-		// ComponentUid The OpenChoreo component UID the event is associated with
+		// ComponentUid The OpenRiti component UID the event is associated with
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
-		// EnvironmentName The OpenChoreo environment name the event is associated with
+		// EnvironmentName The OpenRiti environment name the event is associated with
 		EnvironmentName *string `json:"environmentName,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID the event is associated with
+		// EnvironmentUid The OpenRiti environment UID the event is associated with
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-		// NamespaceName The OpenChoreo namespace name the event is associated with
+		// NamespaceName The OpenRiti namespace name the event is associated with
 		NamespaceName *string `json:"namespaceName,omitempty"`
 
 		// ObjectKind The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -893,11 +913,17 @@ type EventEntry struct {
 		// ObjectNamespace The namespace of the Kubernetes object the event involves
 		ObjectNamespace *string `json:"objectNamespace,omitempty"`
 
-		// ProjectName The OpenChoreo project name the event is associated with
+		// ProjectName The OpenRiti project name the event is associated with
 		ProjectName *string `json:"projectName,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID the event is associated with
+		// ProjectUid The OpenRiti project UID the event is associated with
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenRiti Resource name the event is associated with. Set on resource-scoped queries.
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenRiti Resource UID the event is associated with. Set on resource-scoped queries.
+		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
 	// Reason The short, machine-readable reason for the event (e.g. SawCompletedJob)
@@ -1150,6 +1176,123 @@ type PlatformLogsResponse struct {
 	Total int `json:"total"`
 }
 
+// ResourceEventsQueryRequest defines model for ResourceEventsQueryRequest.
+type ResourceEventsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Limit The maximum number of items to return
+	Limit *int `json:"limit,omitempty"`
+
+	// SearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope ResourceSearchScope `json:"searchScope"`
+
+	// SortOrder The sort order of the query
+	SortOrder *ResourceEventsQueryRequestSortOrder `json:"sortOrder,omitempty"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+}
+
+// ResourceEventsQueryRequestSortOrder The sort order of the query
+type ResourceEventsQueryRequestSortOrder string
+
+// ResourceLogEntry defines model for ResourceLogEntry.
+type ResourceLogEntry struct {
+	// Level The log level
+	Level *string `json:"level,omitempty"`
+
+	// Log The log message
+	Log string `json:"log"`
+
+	// Metadata The metadata of the log entry
+	Metadata *struct {
+		// ContainerName The container name that generated the log
+		ContainerName *string `json:"containerName,omitempty"`
+
+		// EnvironmentName The OpenRiti environment name that generated the log
+		EnvironmentName *string `json:"environmentName,omitempty"`
+
+		// EnvironmentUid The OpenRiti environment UID that generated the log
+		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
+
+		// NamespaceName The OpenRiti namespace name that generated the log
+		NamespaceName *string `json:"namespaceName,omitempty"`
+
+		// PodName The Kubernetes pod name that generated the log
+		PodName *string `json:"podName,omitempty"`
+
+		// PodNamespace The namespace of the Kubernetes pod that generated the log
+		PodNamespace *string `json:"podNamespace,omitempty"`
+
+		// ProjectName The OpenRiti project name that generated the log
+		ProjectName *string `json:"projectName,omitempty"`
+
+		// ProjectUid The OpenRiti project UID that generated the log
+		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenRiti Resource name that generated the log, from the openriti.dev/resource label
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenRiti Resource UID that generated the log, from the openriti.dev/resource-uid label
+		ResourceUid *string `json:"resourceUid,omitempty"`
+	} `json:"metadata,omitempty"`
+
+	// Timestamp The timestamp of the log entry
+	Timestamp time.Time `json:"timestamp"`
+}
+
+// ResourceLogsQueryRequest defines model for ResourceLogsQueryRequest.
+type ResourceLogsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Limit The maximum number of items to return
+	Limit        *int                                 `json:"limit,omitempty"`
+	LogLevels    *[]ResourceLogsQueryRequestLogLevels `json:"logLevels,omitempty"`
+	SearchPhrase *string                              `json:"searchPhrase,omitempty"`
+
+	// SearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope ResourceSearchScope `json:"searchScope"`
+
+	// SortOrder The sort order of the query
+	SortOrder *ResourceLogsQueryRequestSortOrder `json:"sortOrder,omitempty"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+}
+
+// ResourceLogsQueryRequestLogLevels defines model for ResourceLogsQueryRequest.LogLevels.
+type ResourceLogsQueryRequestLogLevels string
+
+// ResourceLogsQueryRequestSortOrder The sort order of the query
+type ResourceLogsQueryRequestSortOrder string
+
+// ResourceLogsQueryResponse defines model for ResourceLogsQueryResponse.
+type ResourceLogsQueryResponse struct {
+	// Logs The logs queried successfully
+	Logs *[]ResourceLogEntry `json:"logs,omitempty"`
+
+	// TookMs The time taken to query the logs in milliseconds
+	TookMs *int `json:"tookMs,omitempty"`
+
+	// Total The total number of matching log entries, capped at 1000
+	Total *int `json:"total,omitempty"`
+}
+
+// ResourceSearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+type ResourceSearchScope struct {
+	// EnvironmentUid The UID of the environment, matched on openriti.dev/environment-uid
+	EnvironmentUid string `json:"environmentUid"`
+	Namespace      string `json:"namespace"`
+
+	// ProjectUid The UID of the project that owns the Resource, matched on openriti.dev/project-uid
+	ProjectUid string `json:"projectUid"`
+
+	// ResourceUid The UID of the Resource, matched on openriti.dev/resource-uid
+	ResourceUid string `json:"resourceUid"`
+}
+
 // WorkflowLogEntry defines model for WorkflowLogEntry.
 type WorkflowLogEntry struct {
 	// Log The log message
@@ -1221,6 +1364,12 @@ type QueryPlatformLogFilterValuesJSONRequestBody = PlatformLogFilterValuesReques
 
 // QueryPlatformLogsJSONRequestBody defines body for QueryPlatformLogs for application/json ContentType.
 type QueryPlatformLogsJSONRequestBody = PlatformLogsQueryRequest
+
+// QueryResourceEventsJSONRequestBody defines body for QueryResourceEvents for application/json ContentType.
+type QueryResourceEventsJSONRequestBody = ResourceEventsQueryRequest
+
+// QueryResourceLogsJSONRequestBody defines body for QueryResourceLogs for application/json ContentType.
+type QueryResourceLogsJSONRequestBody = ResourceLogsQueryRequest
 
 // AsComponentSearchScope returns the union data inside the EventsQueryRequest_SearchScope as a ComponentSearchScope
 func (t EventsQueryRequest_SearchScope) AsComponentSearchScope() (ComponentSearchScope, error) {
@@ -1532,6 +1681,16 @@ type ClientInterface interface {
 
 	QueryPlatformLogs(ctx context.Context, body QueryPlatformLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// QueryResourceEventsWithBody request with any body
+	QueryResourceEventsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	QueryResourceEvents(ctx context.Context, body QueryResourceEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// QueryResourceLogsWithBody request with any body
+	QueryResourceLogsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	QueryResourceLogs(ctx context.Context, body QueryResourceLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// Health request
 	Health(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
@@ -1766,6 +1925,54 @@ func (c *Client) QueryPlatformLogsWithBody(ctx context.Context, contentType stri
 
 func (c *Client) QueryPlatformLogs(ctx context.Context, body QueryPlatformLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewQueryPlatformLogsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryResourceEventsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryResourceEventsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryResourceEvents(ctx context.Context, body QueryResourceEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryResourceEventsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryResourceLogsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryResourceLogsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryResourceLogs(ctx context.Context, body QueryResourceLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryResourceLogsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2289,6 +2496,86 @@ func NewQueryPlatformLogsRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewQueryResourceEventsRequest calls the generic QueryResourceEvents builder with application/json body
+func NewQueryResourceEventsRequest(server string, body QueryResourceEventsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewQueryResourceEventsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewQueryResourceEventsRequestWithBody generates requests for QueryResourceEvents with any type of body
+func NewQueryResourceEventsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1alpha1/resources/events/query")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewQueryResourceLogsRequest calls the generic QueryResourceLogs builder with application/json body
+func NewQueryResourceLogsRequest(server string, body QueryResourceLogsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewQueryResourceLogsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewQueryResourceLogsRequestWithBody generates requests for QueryResourceLogs with any type of body
+func NewQueryResourceLogsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1alpha1/resources/logs/query")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewHealthRequest generates requests for Health
 func NewHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -2409,6 +2696,16 @@ type ClientWithResponsesInterface interface {
 	QueryPlatformLogsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryPlatformLogsResp, error)
 
 	QueryPlatformLogsWithResponse(ctx context.Context, body QueryPlatformLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryPlatformLogsResp, error)
+
+	// QueryResourceEventsWithBodyWithResponse request with any body
+	QueryResourceEventsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryResourceEventsResp, error)
+
+	QueryResourceEventsWithResponse(ctx context.Context, body QueryResourceEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryResourceEventsResp, error)
+
+	// QueryResourceLogsWithBodyWithResponse request with any body
+	QueryResourceLogsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryResourceLogsResp, error)
+
+	QueryResourceLogsWithResponse(ctx context.Context, body QueryResourceLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryResourceLogsResp, error)
 
 	// HealthWithResponse request
 	HealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*HealthResp, error)
@@ -2699,6 +2996,56 @@ func (r QueryPlatformLogsResp) StatusCode() int {
 	return 0
 }
 
+type QueryResourceEventsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *EventsQueryResponse
+	JSON400      *ErrorResponse
+	JSON500      *ErrorResponse
+	JSON501      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r QueryResourceEventsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r QueryResourceEventsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type QueryResourceLogsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ResourceLogsQueryResponse
+	JSON400      *ErrorResponse
+	JSON500      *ErrorResponse
+	JSON501      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r QueryResourceLogsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r QueryResourceLogsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type HealthResp struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2896,6 +3243,40 @@ func (c *ClientWithResponses) QueryPlatformLogsWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseQueryPlatformLogsResp(rsp)
+}
+
+// QueryResourceEventsWithBodyWithResponse request with arbitrary body returning *QueryResourceEventsResp
+func (c *ClientWithResponses) QueryResourceEventsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryResourceEventsResp, error) {
+	rsp, err := c.QueryResourceEventsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryResourceEventsResp(rsp)
+}
+
+func (c *ClientWithResponses) QueryResourceEventsWithResponse(ctx context.Context, body QueryResourceEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryResourceEventsResp, error) {
+	rsp, err := c.QueryResourceEvents(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryResourceEventsResp(rsp)
+}
+
+// QueryResourceLogsWithBodyWithResponse request with arbitrary body returning *QueryResourceLogsResp
+func (c *ClientWithResponses) QueryResourceLogsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryResourceLogsResp, error) {
+	rsp, err := c.QueryResourceLogsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryResourceLogsResp(rsp)
+}
+
+func (c *ClientWithResponses) QueryResourceLogsWithResponse(ctx context.Context, body QueryResourceLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryResourceLogsResp, error) {
+	rsp, err := c.QueryResourceLogs(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryResourceLogsResp(rsp)
 }
 
 // HealthWithResponse request returning *HealthResp
@@ -3474,6 +3855,100 @@ func ParseQueryPlatformLogsResp(rsp *http.Response) (*QueryPlatformLogsResp, err
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseQueryResourceEventsResp parses an HTTP response from a QueryResourceEventsWithResponse call
+func ParseQueryResourceEventsResp(rsp *http.Response) (*QueryResourceEventsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &QueryResourceEventsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EventsQueryResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseQueryResourceLogsResp parses an HTTP response from a QueryResourceLogsWithResponse call
+func ParseQueryResourceLogsResp(rsp *http.Response) (*QueryResourceLogsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &QueryResourceLogsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResourceLogsQueryResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest ErrorResponse

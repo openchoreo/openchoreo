@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package schema
@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/internal/clone"
+	"github.com/openriti-platform/openriti/internal/clone"
 )
 
 const maxRefDepth = 64

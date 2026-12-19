@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -9,8 +9,8 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/tools/internal/auditgen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/tools/internal/auditgen"
 )
 
 func TestDeriveDefinition_Category(t *testing.T) {
@@ -46,7 +46,7 @@ func TestDeriveDefinition_Category(t *testing.T) {
 }
 
 // TestDeriveDefinition_UnknownKindErrors guards the strict exit criterion the
-// category gate promises against openchoreo-api's real config: a resource
+// category gate promises against openriti-api's real config: a resource
 // kind with no entry in resourceCategories must fail generation rather than
 // silently landing in CategoryManagement.
 func TestDeriveDefinition_UnknownKindErrors(t *testing.T) {
@@ -101,7 +101,7 @@ func TestBuildDefinitions_OrphanCategoryEntryErrors(t *testing.T) {
 //
 // GenerateRelease counts as generated, not excluded: it persists a new
 // ComponentRelease via k8sClient.Create
-// (internal/openchoreo-api/services/component/service.go), so it gets a real
+// (internal/openriti-api/services/component/service.go), so it gets a real
 // definition (generateReleaseOverride) instead of an exemption.
 func TestBuildDefinitions_AgainstLiveSpec(t *testing.T) {
 	swagger, err := gen.GetSwagger()

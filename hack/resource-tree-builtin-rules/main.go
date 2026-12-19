@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Command resource-tree-builtin-rules renders config.ResourceTreeDefaults()
@@ -7,7 +7,7 @@
 // artifact:
 //
 //	go run ./hack/resource-tree-builtin-rules \
-//	  -output install/helm/openchoreo-control-plane/files/resource-tree-builtin-rules.yaml
+//	  -output install/helm/openriti-control-plane/files/resource-tree-builtin-rules.yaml
 //
 // With no -output the rendered file goes to stdout. The output is
 // deterministic: the same defaults always yield byte identical YAML, so the
@@ -28,7 +28,7 @@ import (
 	yamlv3 "gopkg.in/yaml.v3"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
+	"github.com/openriti-platform/openriti/internal/openriti-api/config"
 )
 
 // banner heads the generated YAML. It is static so that the output stays
@@ -38,14 +38,14 @@ import (
 const banner = `# Built-in resource tree traversal rules.
 #
 # GENERATED FILE — DO NOT EDIT. Generated from config.ResourceTreeDefaults()
-# in internal/openchoreo-api/config by hack/resource-tree-builtin-rules.
-# Regenerate with: make helm-generate.openchoreo-control-plane
+# in internal/openriti-api/config by hack/resource-tree-builtin-rules.
+# Regenerate with: make helm-generate.openriti-control-plane
 #
 # These are product behavior, not an operator setting. The chart renders this
 # list into the API server's config.yaml and no Helm value can edit it. To run
 # a different set entirely, set
-# openchoreoApi.config.resourceTree.disableBuiltInRules to true in values.yaml
-# and supply the complete set through openchoreoApi.config.resourceTree.rules.
+# openritiApi.config.resourceTree.disableBuiltInRules to true in values.yaml
+# and supply the complete set through openritiApi.config.resourceTree.rules.
 `
 
 // generatedFileMode is the permission the generated chart file carries. Temp
@@ -136,7 +136,7 @@ func run(out io.Writer, program string, args []string) error {
 // renderRules marshals the built-in rules as the bare YAML list the chart's
 // fromYamlArray expects, not the wrapping ResourceTreeConfig. sigs.k8s.io/yaml
 // honors the structs' json tags, which the tag parity test in
-// internal/openchoreo-api/config pins to the koanf tags the server loads with,
+// internal/openriti-api/config pins to the koanf tags the server loads with,
 // so the emitted spellings are the ones the loader reads back.
 //
 // That marshaller sorts keys alphabetically, which reads badly: children

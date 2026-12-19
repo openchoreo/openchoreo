@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { randomUUID } from 'node:crypto';
@@ -74,18 +74,18 @@ test.describe('pe-ops: ClusterTrait lifecycle via scaffolder', () => {
           ).stdout.trim(),
         { timeout: 30_000, intervals: [2_000] },
       )
-      .toBe(`clustertrait.openchoreo.dev/${CLUSTER_TRAIT_NAME}`);
+      .toBe(`clustertrait.openriti.dev/${CLUSTER_TRAIT_NAME}`);
   });
 
   // ── 2. View ClusterTrait in catalog ────────────────────────────────────
-  test('ClusterTrait entity appears in catalog under openchoreo-cluster namespace', async ({
+  test('ClusterTrait entity appears in catalog under openriti-cluster namespace', async ({
     page,
   }) => {
     test.setTimeout(120_000);
 
     // The scaffolder action registers ClusterTraits as kind=ClusterTraitType in
-    // the "openchoreo-cluster" namespace (entityRef format:
-    // clustertraittype:openchoreo-cluster/{name}).
+    // the "openriti-cluster" namespace (entityRef format:
+    // clustertraittype:openriti-cluster/{name}).
     // Poll until the catalog provider syncs the entity: reload, then waitFor
     // (auto-waiting) the heading — a one-shot isVisible() right after goto fires
     // before the SPA paints the <h1>.
@@ -93,7 +93,7 @@ test.describe('pe-ops: ClusterTrait lifecycle via scaffolder', () => {
       .poll(
         async () => {
           await page.goto(
-            `/catalog/openchoreo-cluster/clustertraittype/${CLUSTER_TRAIT_NAME}`,
+            `/catalog/openriti-cluster/clustertraittype/${CLUSTER_TRAIT_NAME}`,
           );
           return page
             .getByRole('heading', { name: CLUSTER_TRAIT_NAME })
@@ -115,7 +115,7 @@ test.describe('pe-ops: ClusterTrait lifecycle via scaffolder', () => {
 
     // Navigate to the entity page (already confirmed to exist in test 2).
     await page.goto(
-      `/catalog/openchoreo-cluster/clustertraittype/${CLUSTER_TRAIT_NAME}`,
+      `/catalog/openriti-cluster/clustertraittype/${CLUSTER_TRAIT_NAME}`,
     );
     await page
       .getByRole('heading', { name: CLUSTER_TRAIT_NAME })

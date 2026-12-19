@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -22,7 +22,7 @@ func ClusterAuthzRoleYAML(name, labelKey, labelValue string, actions []string) s
 	for _, a := range actions {
 		actionsYAML += fmt.Sprintf("    - %q\n", a)
 	}
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   name: %s
@@ -37,7 +37,7 @@ spec:
 // entitlement claim `client_id` == subject to the named ClusterAuthzRole.
 // effect is "allow" or "deny".
 func ClusterAuthzRoleBindingYAML(name, labelKey, labelValue, roleName, subject, effect string) string {
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: %s
@@ -58,7 +58,7 @@ spec:
 // ScopedClusterAuthzRoleBindingYAML is ClusterAuthzRoleBindingYAML with a
 // `scope.namespace` restriction on the role mapping.
 func ScopedClusterAuthzRoleBindingYAML(name, labelKey, labelValue, roleName, subject, effect, scopeNamespace string) string {
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: %s

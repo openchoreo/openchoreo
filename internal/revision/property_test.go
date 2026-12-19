@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Property-based and fuzz tests for the revision package.
@@ -20,7 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"pgregory.net/rapid"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // dnsSubdomain draws a valid DNS-1123 subdomain (what binding names are).
@@ -140,7 +140,7 @@ func FuzzChangeMessage(f *testing.F) {
 	f.Add(strings.Repeat("é", 1030))
 	f.Add(strings.Repeat("a", 1023) + " b")
 	f.Fuzz(func(t *testing.T, raw string) {
-		ann := map[string]string{openchoreov1alpha1.AnnotationKeyChangeMessage: raw}
+		ann := map[string]string{openritiv1alpha1.AnnotationKeyChangeMessage: raw}
 		msg := ChangeMessage(ann)
 		if c := utf8.RuneCountInString(msg); c > MaxChangeMessageLength {
 			t.Fatalf("message has %d runes", c)
@@ -148,7 +148,7 @@ func FuzzChangeMessage(f *testing.F) {
 		if msg != strings.TrimSpace(msg) {
 			t.Fatalf("message keeps surrounding whitespace: %q", msg)
 		}
-		again := ChangeMessage(map[string]string{openchoreov1alpha1.AnnotationKeyChangeMessage: msg})
+		again := ChangeMessage(map[string]string{openritiv1alpha1.AnnotationKeyChangeMessage: msg})
 		if again != msg {
 			t.Fatalf("not idempotent: %q -> %q", msg, again)
 		}
@@ -397,7 +397,7 @@ func TestPBT_Protected(t *testing.T) {
 
 type revModel struct {
 	gen        int64 // binding generation counter
-	revs       map[int64]*openchoreov1alpha1.ReleaseBindingRevision
+	revs       map[int64]*openritiv1alpha1.ReleaseBindingRevision
 	active     int64           // currently active revision number, 0 = none
 	prevOf     map[int64]int64 // what the model says was active before each activation
 	activation []int64         // full activation sequence
@@ -407,7 +407,7 @@ func (m *revModel) activate(n int64, withPrevAnnotation bool) {
 	m.gen++
 	r, ok := m.revs[n]
 	if !ok {
-		r = &openchoreov1alpha1.ReleaseBindingRevision{}
+		r = &openritiv1alpha1.ReleaseBindingRevision{}
 		r.Name = fmt.Sprintf("b-r%d", n)
 		m.revs[n] = r
 	}
@@ -424,7 +424,7 @@ func (m *revModel) activate(n int64, withPrevAnnotation bool) {
 func TestPBT_PreviousActiveFollowsActivationHistory(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		legacy := rapid.Bool().Draw(t, "legacy") // revisions recorded before previous-revision tracking
-		m := &revModel{revs: map[int64]*openchoreov1alpha1.ReleaseBindingRevision{}, prevOf: map[int64]int64{}}
+		m := &revModel{revs: map[int64]*openritiv1alpha1.ReleaseBindingRevision{}, prevOf: map[int64]int64{}}
 		var highest int64
 		steps := rapid.IntRange(1, 15).Draw(t, "steps")
 		for i := 0; i < steps; i++ {

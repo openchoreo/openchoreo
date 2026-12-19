@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -6,10 +6,10 @@ package resource
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func NewResourceCmd(f client.NewClientFunc) *cobra.Command {
@@ -17,7 +17,7 @@ func NewResourceCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "resource",
 		Aliases: []string{"resources"},
 		Short:   "Manage resources",
-		Long:    `Manage resources for OpenChoreo.`,
+		Long:    `Manage resources for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),

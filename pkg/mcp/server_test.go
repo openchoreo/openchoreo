@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/openchoreo/openchoreo/pkg/mcp/tools"
+	"github.com/openriti-platform/openriti/pkg/mcp/tools"
 )
 
 // captureHandler is a tiny http.Handler that records the request context it

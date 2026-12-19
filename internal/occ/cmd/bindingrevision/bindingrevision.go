@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package bindingrevision holds what the releasebindingrevision and
@@ -26,10 +26,10 @@ import (
 	"golang.org/x/term"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // Output formats for get.
@@ -458,14 +458,14 @@ const maxMessageLength = 1024
 func WithChangeMessage(meta *gen.ObjectMeta, msg string) {
 	if msg == "" {
 		if meta.Annotations != nil {
-			delete(*meta.Annotations, openchoreov1alpha1.AnnotationKeyChangeMessage)
+			delete(*meta.Annotations, openritiv1alpha1.AnnotationKeyChangeMessage)
 		}
 		return
 	}
 	if meta.Annotations == nil {
 		meta.Annotations = &map[string]string{}
 	}
-	(*meta.Annotations)[openchoreov1alpha1.AnnotationKeyChangeMessage] = msg
+	(*meta.Annotations)[openritiv1alpha1.AnnotationKeyChangeMessage] = msg
 }
 
 // RollbackRequest is the request body of one rollback call. The message is only

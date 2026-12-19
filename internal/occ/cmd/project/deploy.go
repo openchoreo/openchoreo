@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"strings"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/bindingrevision"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/setoverride"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/bindingrevision"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/setoverride"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // Deploy deploys or promotes a project by managing its ProjectReleaseBinding.
@@ -149,7 +149,7 @@ func (p *Project) promoteProject(ctx context.Context, params DeployParams) (*gen
 	// Marked as created by promotion so its first revision records cause
 	// Promote (the controller removes the annotation afterwards).
 	prb.Metadata.Annotations = &map[string]string{
-		openchoreov1alpha1.AnnotationKeyRevisionCause: string(openchoreov1alpha1.RevisionCausePromote),
+		openritiv1alpha1.AnnotationKeyRevisionCause: string(openritiv1alpha1.RevisionCausePromote),
 	}
 	merged, err := applyEnvConfigOverrides(&prb, params.Set)
 	if err != nil {

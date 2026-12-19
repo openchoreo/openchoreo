@@ -1,11 +1,11 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 
 // Default to the e2e cluster context. Override with E2E_KUBECONTEXT in CI.
 export const KUBE_CONTEXT =
-  process.env.E2E_KUBECONTEXT ?? 'k3d-openchoreo-e2e';
+  process.env.E2E_KUBECONTEXT ?? 'k3d-openriti-e2e';
 
 export interface KubectlResult {
   status: number;
