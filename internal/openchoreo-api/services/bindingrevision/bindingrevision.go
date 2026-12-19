@@ -95,6 +95,10 @@ type DeleteRequest struct {
 	Binding string
 	// DryRun runs every check without deleting anything.
 	DryRun bool
+	// RevisionUID, when set, is the UID of the revision the caller authorized.
+	// A revision of that name with another UID -- one created since -- is
+	// reported as not found, and the delete is conditional on this UID.
+	RevisionUID types.UID
 }
 
 // DeleteResult describes a revision deletion, applied or dry-run.
@@ -140,9 +144,10 @@ type BindingState struct {
 // listed, so a revision made active after the checks (the controller patches
 // it when it does) is not deleted: ErrConcurrentModification. With dryRun only
 // the checks run. Revisions are owned by their binding, never the other way
-// round, so deleting one deletes nothing else.
+// round, so deleting one deletes nothing else. When req.RevisionUID is set,
+// only the revision with that UID is deleted.
 func DeleteRevision(ctx context.Context, c client.Client, name string, revs []Candidate,
-	binding BindingState, dryRun bool) (*Candidate, error) {
+	binding BindingState, req DeleteRequest) (*Candidate, error) {
 	var target *Candidate
 	active := -1
 	for i := range revs {
@@ -155,6 +160,9 @@ func DeleteRevision(ctx context.Context, c client.Client, name string, revs []Ca
 	}
 	if target == nil {
 		return nil, fmt.Errorf("%w: %q is not a revision of binding %q", ErrRevisionNotFound, name, binding.Name)
+	}
+	if req.RevisionUID != "" && target.Object.GetUID() != req.RevisionUID {
+		return nil, fmt.Errorf("%w: revision %q was replaced since it was checked", ErrRevisionNotFound, name)
 	}
 
 	candidates := make([]revision.EvictionCandidate, len(revs))
@@ -181,7 +189,7 @@ func DeleteRevision(ctx context.Context, c client.Client, name string, revs []Ca
 		return nil, &ProtectedError{Revision: target.Number,
 			Reason: "the controller has not finished recording it; retry shortly"}
 	}
-	if dryRun {
+	if req.DryRun {
 		return target, nil
 	}
 
@@ -460,8 +468,9 @@ func SpecPatch(binding client.Object, spec any, message string) (client.Patch, e
 // write without persisting it. A conflict from a change that is not to the
 // spec -- the controller writing the binding's status, say -- is retried
 // against the binding read again, as long as it is the same binding at the
-// same generation. A conflict from a spec change, or a binding replaced by
-// another of the same name, is returned.
+// same generation and no GitOps tool applies it now (ErrGitOpsManaged). A
+// conflict from a spec change, or a binding replaced by another of the same
+// name, is returned.
 func WriteSpec(ctx context.Context, c client.Client, binding client.Object, spec any, message string, dryRun bool) error {
 	var opts []client.PatchOption
 	if dryRun {
@@ -491,6 +500,11 @@ func WriteSpec(ctx context.Context, c client.Client, binding client.Object, spec
 		}
 		if live.GetUID() != binding.GetUID() || live.GetGeneration() != binding.GetGeneration() {
 			return err
+		}
+		// Labels and annotations change without a new generation: a binding
+		// a GitOps tool took over since it was checked is refused, not written.
+		if gitErr := RejectGitOpsManaged(live, "binding"); gitErr != nil {
+			return gitErr
 		}
 		read = live
 	}
