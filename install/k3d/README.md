@@ -46,3 +46,21 @@ All OpenRiti planes run in one k3d cluster.
 Each OpenRiti plane runs in its own k3d cluster.
 
 [See multi-cluster/README.md](./multi-cluster/README.md)
+
+Quick-start cluster reuse requires the same maintenance procedure: pause webhooks,
+CI/CD, automation, portal, CLI and API submissions, then rerun the complete
+installer with the original options and `OPENRITI_MAINTENANCE_WINDOW=true`.
+The installer checks the named k3d cluster and refuses reuse while any WorkflowRun
+lacks `WorkflowCompleted=True`, including rendering failures and retries.
+Keep submissions paused after any failure until recovery and verification finish.
+Verify `oauth-token-url=http://host.k3d.internal:8080/oauth2/token` and
+`oauth-host-header=thunder.openriti.localhost` in dockerfile-builder,
+ballerina-buildpack-builder, gcp-buildpacks-builder and paketo-buildpacks-builder.
+Verify endpoint reachability, Host routing and TLS trust for HTTPS endpoints.
+Only the operator should resume submissions.
+
+For reusable-template upgrades, also drain nonterminal Argo Workflows before
+changing templates: previously rendered Workflows can retain older arguments.
+While submissions remain paused, update platform-owned ClusterWorkflow OAuth
+arguments, update reusable templates, and verify the live configuration before
+resuming. Do not add an OAuth destination fallback to accommodate old Workflows.

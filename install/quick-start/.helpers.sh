@@ -129,9 +129,60 @@ helm_release_exists() {
     helm list -n "$namespace" --short | grep -q "^${release}$"
 }
 
+# Existing clusters must be quiescent before any installer mutation.
+require_drained_quick_start_cluster() {
+    [[ "${OPENRITI_MAINTENANCE_WINDOW:-}" == "true" ]] || {
+        log_error "existing cluster: pause all build submission sources, drain WorkflowRuns, then rerun with OPENRITI_MAINTENANCE_WINDOW=true; keep submissions paused until OAuth routing is verified (install/k3d/README.md)"
+        return 1
+    }
+    local crd runs
+    crd=$(kubectl get crd workflowruns.openriti.dev --ignore-not-found -o name) || {
+        log_error "cannot check WorkflowRun CRD"; return 1;
+    }
+    if [[ -n "$crd" ]]; then
+        runs=$(kubectl get workflowruns -A -o json) || {
+            log_error "cannot list WorkflowRuns"; return 1;
+        }
+        printf '%s' "$runs" | jq -e '
+          type == "object" and (.items | type) == "array" and
+          all(.items[]; type == "object" and
+            any(.status.conditions[]?; .type == "WorkflowCompleted" and .status == "True"))
+        ' >/dev/null || {
+            log_error "drain all nonterminal WorkflowRuns, including render-retrying runs, before rerunning the installer"
+            return 1
+        }
+    fi
+}
+
+# Pin all kubectl and Helm operations without changing the user's current context.
+select_quick_start_context() {
+    # Use a private kubeconfig for both checks and every subsequent mutation.
+    local target_config
+    target_config=$(mktemp) || return 1
+    if ! k3d kubeconfig get "$CLUSTER_NAME" > "$target_config"; then
+        rm -f "$target_config"
+        log_error "cannot determine target Kubernetes context"
+        return 1
+    fi
+    QUICK_START_KUBECONFIG="$target_config"
+    export KUBECONFIG="$target_config"
+    local context
+    context=$(kubectl config current-context) || return 1
+    [[ "$context" == "k3d-${CLUSTER_NAME}" ]] || { log_error "unexpected target Kubernetes context"; return 1; }
+}
+
 # Create k3d cluster with specific configuration
 create_k3d_cluster() {
-    if cluster_exists; then
+    local clusters
+    clusters=$(k3d cluster list -o json) || { log_error "cannot discover k3d clusters"; return 1; }
+    local exists
+    exists=$(printf '%s' "$clusters" | jq -er --arg name "$CLUSTER_NAME" '
+      if type != "array" or any(.[]; type != "object" or (.name | type) != "string")
+      then error("invalid cluster discovery response")
+      else any(.[]; .name == $name) | tostring end') || return 1
+    if [[ "$exists" == "true" ]]; then
+        select_quick_start_context || return 1
+        require_drained_quick_start_cluster || return 1
         log_warning "k3d cluster '$CLUSTER_NAME' already exists, skipping creation"
         return 0
     fi
@@ -182,6 +233,7 @@ create_k3d_cluster() {
     fi
 
     if [[ "$create_ok" == "true" ]]; then
+        select_quick_start_context || return 1
         log_success "k3d cluster '$CLUSTER_NAME' created successfully"
     else
         log_error "Failed to create k3d cluster '$CLUSTER_NAME'"
@@ -1314,8 +1366,8 @@ install_default_resources() {
     fi
 
     if [[ ! -f "$resources_file" ]]; then
-        log_warning "Default resources file not found, skipping"
-        return 0
+        log_error "Default resources file not found"
+        return 1
     fi
 
     # Wait for CRDs to be available
@@ -1325,8 +1377,8 @@ install_default_resources() {
     while ! kubectl get crd projects.openriti.dev >/dev/null 2>&1; do
         attempt=$((attempt + 1))
         if [[ $attempt -ge $max_attempts ]]; then
-            log_warning "Timed out waiting for CRDs, skipping default resources"
-            return 0
+            log_error "Timed out waiting for CRDs"
+            return 1
         fi
         sleep 2
     done
@@ -1387,7 +1439,7 @@ install_default_resources() {
 
     log_warning "Failed to install default resources after $apply_attempts attempts:"
     echo "$apply_output"
-    log_info "You can apply them manually: kubectl apply -f samples/getting-started/all.yaml"
+    log_error "Fix the underlying failure and rerun the complete installer with the same options and OPENRITI_MAINTENANCE_WINDOW=true. Keep all submission sources paused through recovery. Verify OAuth URL and Host values in all four default builders, endpoint reachability, Host routing and TLS trust before resuming submissions."
     return 1
 }
 
@@ -1561,6 +1613,10 @@ verify_prerequisites() {
 
     if ! command_exists kubectl; then
         missing_tools+=("kubectl")
+    fi
+
+    if ! command_exists jq; then
+        missing_tools+=("jq")
     fi
 
     if ! command_exists helm; then
