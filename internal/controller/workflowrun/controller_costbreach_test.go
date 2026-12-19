@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -17,9 +17,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
-	workflowpipeline "github.com/openchoreo/openchoreo/internal/pipeline/workflow"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
+	workflowpipeline "github.com/openriti-platform/openriti/internal/pipeline/workflow"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -87,10 +87,10 @@ var _ = Describe("WorkflowRun controller — CEL cost breach", func() {
 	}
 
 	// createWorkflow creates the ClusterWorkflow the run points at.
-	createWorkflow := func(externalRefs []openchoreodevv1alpha1.ExternalRef, runaway bool) {
-		cwf := &openchoreodevv1alpha1.ClusterWorkflow{
+	createWorkflow := func(externalRefs []openritidevv1alpha1.ExternalRef, runaway bool) {
+		cwf := &openritidevv1alpha1.ClusterWorkflow{
 			ObjectMeta: metav1.ObjectMeta{Name: workflowName},
-			Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+			Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 				RunTemplate:  runTemplate(runaway),
 				ExternalRefs: externalRefs,
 			},
@@ -103,14 +103,14 @@ var _ = Describe("WorkflowRun controller — CEL cost breach", func() {
 	// pending condition already recorded, so the next reconcile goes straight
 	// to workflow resolution and rendering.
 	createRun := func() {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{
+		wfr := &openritidevv1alpha1.WorkflowRun{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       runName,
 				Namespace:  "default",
 				Finalizers: []string{WorkflowRunCleanupFinalizer},
 			},
-			Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-				Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: workflowName},
+			Spec: openritidevv1alpha1.WorkflowRunSpec{
+				Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: workflowName},
 			},
 		}
 		Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -123,12 +123,12 @@ var _ = Describe("WorkflowRun controller — CEL cost breach", func() {
 	// The workflow plane is resolved before rendering; with no ref on the
 	// workflow the reconciler looks for the "default" ClusterWorkflowPlane.
 	BeforeEach(func() {
-		cwp := &openchoreodevv1alpha1.ClusterWorkflowPlane{
+		cwp := &openritidevv1alpha1.ClusterWorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "default"},
-			Spec: openchoreodevv1alpha1.ClusterWorkflowPlaneSpec{
+			Spec: openritidevv1alpha1.ClusterWorkflowPlaneSpec{
 				PlaneID: "cost-breach-plane",
-				ClusterAgent: openchoreodevv1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreodevv1alpha1.ValueFrom{Value: "test-ca"},
+				ClusterAgent: openritidevv1alpha1.ClusterAgentConfig{
+					ClientCA: openritidevv1alpha1.ValueFrom{Value: "test-ca"},
 				},
 			},
 		}
@@ -136,13 +136,13 @@ var _ = Describe("WorkflowRun controller — CEL cost breach", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, cwp) })
 	})
 
-	fetchRun := func() *openchoreodevv1alpha1.WorkflowRun {
-		wfr := &openchoreodevv1alpha1.WorkflowRun{}
+	fetchRun := func() *openritidevv1alpha1.WorkflowRun {
+		wfr := &openritidevv1alpha1.WorkflowRun{}
 		Expect(k8sClient.Get(ctx, nn, wfr)).To(Succeed())
 		return wfr
 	}
 
-	expectRenderingFailed := func(wfr *openchoreodevv1alpha1.WorkflowRun) {
+	expectRenderingFailed := func(wfr *openritidevv1alpha1.WorkflowRun) {
 		cond := meta.FindStatusCondition(wfr.Status.Conditions, string(ConditionWorkflowCompleted))
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
@@ -161,9 +161,9 @@ var _ = Describe("WorkflowRun controller — CEL cost breach", func() {
 	})
 
 	It("records WorkflowRenderingFailed when an externalRef name breaches the cost guard", func() {
-		createWorkflow([]openchoreodevv1alpha1.ExternalRef{{
+		createWorkflow([]openritidevv1alpha1.ExternalRef{{
 			ID:         "git-creds",
-			APIVersion: "openchoreo.dev/v1alpha1",
+			APIVersion: "openriti.dev/v1alpha1",
 			Kind:       "SecretReference",
 			Name:       hostileExpr,
 		}}, false)
@@ -187,7 +187,7 @@ var _ = Describe("WorkflowRun controller — CEL cost breach", func() {
 		expectRenderingFailed(fetchRun())
 
 		By("Fixing the ClusterWorkflow spec without touching the WorkflowRun")
-		cwf := &openchoreodevv1alpha1.ClusterWorkflow{}
+		cwf := &openritidevv1alpha1.ClusterWorkflow{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: workflowName}, cwf)).To(Succeed())
 		cwf.Spec.RunTemplate = runTemplate(false)
 		Expect(k8sClient.Update(ctx, cwf)).To(Succeed())

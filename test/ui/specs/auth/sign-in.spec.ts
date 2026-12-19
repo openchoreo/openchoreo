@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Importing from ../../fixtures/auth (not @playwright/test) gets us the
@@ -18,7 +18,7 @@ test.describe('backstage sign-in', () => {
     await page.goto('/');
 
     // Pre-login layout exposes one Sign In affordance per provider; this
-    // install only has the OpenChoreo provider, so .first() is safe.
+    // install only has the OpenRiti provider, so .first() is safe.
     await page.getByRole('button', { name: 'Sign In', exact: true }).first().click();
 
     // Thunder's gate page uses these placeholder strings — pinning to them
@@ -31,6 +31,6 @@ test.describe('backstage sign-in', () => {
     await expect(page.getByRole('link', { name: 'Home' }).first()).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page).toHaveTitle(/openchoreo|backstage/i);
+    await expect(page).toHaveTitle(/openriti|backstage/i);
   });
 });

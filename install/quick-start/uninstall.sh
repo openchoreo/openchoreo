@@ -45,13 +45,13 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-log_info "OpenChoreo Uninstall Process"
+log_info "OpenRiti Uninstall Process"
 
 if [[ "$FORCE_UNINSTALL" != "true" ]]; then
     echo ""
     echo "This will completely remove:"
     echo "  - k3d cluster '$CLUSTER_NAME'"
-    echo "  - All OpenChoreo components"
+    echo "  - All OpenRiti components"
     echo ""
     read -p "Are you sure you want to continue? (y/N): " -r
     if [[ ! ${REPLY:-} =~ ^[Yy]$ ]]; then
@@ -72,4 +72,4 @@ else
     log_warning "k3d cluster '$CLUSTER_NAME' does not exist"
 fi
 
-log_success "OpenChoreo uninstall completed successfully!"
+log_success "OpenRiti uninstall completed successfully!"

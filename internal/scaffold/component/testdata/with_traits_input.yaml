@@ -8,7 +8,7 @@ traitInstanceNames:
   logging: app-logging
   networking: app-networking
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: web-app
@@ -24,7 +24,7 @@ spec:
           type: integer
 ---
 # Multiple traits to verify deterministic ordering (alphabetical: logging, networking, storage)
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: storage
@@ -42,7 +42,7 @@ spec:
           type: string
           default: "10Gi"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: logging
@@ -60,7 +60,7 @@ spec:
             - error
           default: "info"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: networking

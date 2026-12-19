@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: doclet-frontend
@@ -13,7 +13,7 @@ spec:
   autoDeploy: true
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: doclet-frontend
@@ -42,4 +42,4 @@ spec:
         envBindings:
           address: COLLAB_SERVICE_URL
   container:
-    image: cr.openchoreo.dev/openchoreo/samples/doclet-frontend:latest
+    image: cr.openriti.dev/openriti-platform/samples/doclet-frontend:latest

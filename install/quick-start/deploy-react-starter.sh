@@ -23,7 +23,7 @@ while [[ $# -gt 0 ]]; do
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
-            echo "Deploy the React Starter sample web application to OpenChoreo."
+            echo "Deploy the React Starter sample web application to OpenRiti."
             echo ""
             echo "Options:"
             echo "  --clean        Delete the deployed application and exit"
@@ -74,19 +74,19 @@ fi
 
 # Parse and display the results
 echo "$apply_output" | while IFS= read -r line; do
-    if [[ "$line" == *"component.openchoreo.dev/${COMPONENT_NAME}"* ]]; then
+    if [[ "$line" == *"component.openriti.dev/${COMPONENT_NAME}"* ]]; then
         if [[ "$line" == *"created"* ]]; then
             log_success "Component '${COMPONENT_NAME}' created"
         elif [[ "$line" == *"configured"* ]] || [[ "$line" == *"unchanged"* ]]; then
             log_info "Component '${COMPONENT_NAME}' already exists"
         fi
-    elif [[ "$line" == *"workload.openchoreo.dev/${COMPONENT_NAME}"* ]]; then
+    elif [[ "$line" == *"workload.openriti.dev/${COMPONENT_NAME}"* ]]; then
         if [[ "$line" == *"created"* ]]; then
             log_success "Workload '${COMPONENT_NAME}' created"
         elif [[ "$line" == *"configured"* ]] || [[ "$line" == *"unchanged"* ]]; then
             log_info "Workload '${COMPONENT_NAME}' already exists"
         fi
-    elif [[ "$line" == *"releasebinding.openchoreo.dev/${RELEASE_BINDING_NAME}"* ]]; then
+    elif [[ "$line" == *"releasebinding.openriti.dev/${RELEASE_BINDING_NAME}"* ]]; then
         if [[ "$line" == *"created"* ]]; then
             log_success "ReleaseBinding '${RELEASE_BINDING_NAME}' created"
         elif [[ "$line" == *"configured"* ]] || [[ "$line" == *"unchanged"* ]]; then

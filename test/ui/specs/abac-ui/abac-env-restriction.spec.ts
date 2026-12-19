@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor, ROLES } from '../../fixtures/auth';
@@ -12,10 +12,10 @@ const PROJECT_NAME = `ui-abac-${ts}`;
 const COMPONENT_NAME = `abac-comp-${ts}`;
 const BINDING_NAME = `abac-env-${ts}`;
 // Pinned digest, same as full-lifecycle: serves HTTP on 9090 when started
-// with `--port 9090` (ghcr.io/openchoreo/sample-greeter:latest does not
+// with `--port 9090` (ghcr.io/openriti-platform/sample-greeter:latest does not
 // exist).
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 
 // PE-seeded scaffolding: project + roles/bindings exercising the
 // resource.environment ABAC predicate for the abac-developers group:
@@ -47,7 +47,7 @@ const PRE_BUILT_IMAGE =
 // developer role's view actions keep working across the scaffolder pickers;
 // the environment conditions are the thing under test.
 const seedYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: ${PROJECT_NAME}
@@ -59,46 +59,46 @@ spec:
     kind: ClusterProjectType
     name: default
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-development
   namespace: default
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: development
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: development
 spec:
   owner:
     projectName: ${PROJECT_NAME}
   environment: development
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-staging
   namespace: default
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: staging
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: staging
 spec:
   owner:
     projectName: ${PROJECT_NAME}
   environment: staging
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: ${PROJECT_NAME}-production
   namespace: default
   labels:
-    openchoreo.dev/project: ${PROJECT_NAME}
-    openchoreo.dev/environment: production
+    openriti.dev/project: ${PROJECT_NAME}
+    openriti.dev/environment: production
 spec:
   owner:
     projectName: ${PROJECT_NAME}
   environment: production
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   name: ${BINDING_NAME}-rb-role
@@ -108,7 +108,7 @@ spec:
     - releasebinding:create
     - releasebinding:update
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${BINDING_NAME}
@@ -129,7 +129,7 @@ spec:
             - releasebinding:update
           expression: resource.environment in ["default/development", "default/staging"]
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${BINDING_NAME}-deny
@@ -149,6 +149,29 @@ spec:
             - releasebinding:create
             - releasebinding:update
           expression: resource.environment == "default/production"
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata:
+  name: ${BINDING_NAME}-cct-role
+spec:
+  description: cluster-level ComponentType read, which the namespace-scoped binding above can't grant
+  actions:
+    - clustercomponenttype:view
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata:
+  name: ${BINDING_NAME}-cct
+spec:
+  entitlement:
+    claim: groups
+    value: abac-developers
+  effect: allow
+  roleMappings:
+    - roleRef:
+        kind: ClusterAuthzRole
+        name: ${BINDING_NAME}-cct-role
 `;
 
 // Skip the entire suite when the ABAC identity isn't seeded. Fresh installs
@@ -178,6 +201,8 @@ test.describe('abac-ui: env-restricted bindings, promote deny, cache eviction on
     kDelete('clusterauthzrolebinding', BINDING_NAME, '');
     kDelete('clusterauthzrolebinding', `${BINDING_NAME}-deny`, '');
     kDelete('clusterauthzrole', `${BINDING_NAME}-rb-role`, '');
+    kDelete('clusterauthzrolebinding', `${BINDING_NAME}-cct`, '');
+    kDelete('clusterauthzrole', `${BINDING_NAME}-cct-role`, '');
   });
 
   test.use({ storageState: ABAC_STATE });
@@ -197,12 +222,12 @@ test.describe('abac-ui: env-restricted bindings, promote deny, cache eviction on
       project: PROJECT_NAME,
       template: 'Web Application',
       image: PRE_BUILT_IMAGE,
-      endpointPort: 9090,
     });
 
     // Development: allowed by the binding's condition.
     await component.deployTo(COMPONENT_NAME, 'development', {
       args: ['--port', '9090'],
+      endpointPort: 9090,
     });
     await release.expectActive(COMPONENT_NAME, 'development', 120_000);
 
@@ -221,7 +246,7 @@ test.describe('abac-ui: env-restricted bindings, promote deny, cache eviction on
               '-n',
               'default',
               '-l',
-              `openchoreo.dev/component=${COMPONENT_NAME}`,
+              `openriti.dev/component=${COMPONENT_NAME}`,
               '-o',
               'jsonpath={range .items[*]}{.spec.environment}{"\\n"}{end}',
             ],
@@ -251,7 +276,7 @@ test.describe('abac-ui: env-restricted bindings, promote deny, cache eviction on
               '-n',
               'default',
               '-l',
-              `openchoreo.dev/component=${COMPONENT_NAME}`,
+              `openriti.dev/component=${COMPONENT_NAME}`,
               '-o',
               'jsonpath={range .items[*]}{.spec.environment}{"\\n"}{end}',
             ],

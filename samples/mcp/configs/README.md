@@ -1,8 +1,8 @@
-# AI Assistant Configuration for OpenChoreo MCP Server
+# AI Assistant Configuration for OpenRiti MCP Server
 
-This guide has moved to the OpenChoreo documentation site.
+This guide has moved to the OpenRiti documentation site.
 
-**[Configure MCP Servers with AI Assistants →](https://openchoreo.dev/docs/ai/mcp-servers)**
+**[Configure MCP Servers with AI Assistants →](https://openriti.dev/docs/ai/mcp-servers)**
 
 The docs site covers:
 - Browser-based OAuth authentication (recommended)

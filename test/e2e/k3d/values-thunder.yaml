@@ -16,7 +16,7 @@ configuration:
 
   passkey:
     allowedOrigins:
-      - "http://openchoreo.e2e-cp.local:28080"
+      - "http://openriti.e2e-cp.local:28080"
 
   # Playwright's globalSetup mints each role's session once into a storageState
   # file, and every test builds a fresh browser context from that file. Token
@@ -36,28 +36,28 @@ bootstrap:
       name: cors
       value:
         allowedOrigins:
-          - "http://openchoreo.e2e-cp.local:28080"
+          - "http://openriti.e2e-cp.local:28080"
 
     # Retarget the identifiers at this cluster's endpoints. Replaces the base
     # document of the same key.
-    62-openchoreo-resource-servers.yaml: |
+    62-openriti-resource-servers.yaml: |
       resource_type: resource_server
       id: 01900000-0000-7000-8001-000000000070
-      name: OpenChoreo Control Plane
-      description: OpenChoreo control plane MCP server
+      name: OpenRiti Control Plane
+      description: OpenRiti control plane MCP server
       identifier: "http://api.e2e-cp.local:28080/mcp"
       type: MCP
       ouHandle: default
       ---
       resource_type: resource_server
       id: 01900000-0000-7000-8001-000000000071
-      name: OpenChoreo Observability Plane
-      description: OpenChoreo observability plane MCP server
+      name: OpenRiti Observability Plane
+      description: OpenRiti observability plane MCP server
       identifier: "http://observer.e2e-op.local:11080/mcp"
       type: MCP
       ouHandle: default
 
-    # Add the openchoreo.e2e-cp.local:28080 redirect URI alongside the
+    # Add the openriti.e2e-cp.local:28080 redirect URI alongside the
     # single-cluster default so ThunderID accepts the OIDC redirect-back from
     # Backstage on this cluster. Replaces the base document of the same key.
     51-backstage-app.yaml: |
@@ -67,20 +67,20 @@ bootstrap:
       name: Backstage
       type: fullstack
       authFlowId: 01900000-0000-7000-8000-000000000061
-      description: OpenChoreo Backstage Portal
-      logoUrl: "https://cdn.statically.io/gh/openchoreo/openchoreo.github.io@main/static/img/openchoreo-logo.png"
+      description: OpenRiti Backstage Portal
+      logoUrl: "https://cdn.statically.io/gh/openriti-platform/website@main/static/img/openriti-logo.png"
       allowedUserTypes:
-        - openchoreo-user
+        - openriti-user
       assertion:
         validityPeriod: 3600
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-backstage-client
+            clientId: openriti-backstage-client
             clientSecret: backstage-portal-secret
             redirectUris:
-              - "http://openchoreo.localhost:8080/api/auth/openchoreo-auth/handler/frame"
-              - "http://openchoreo.e2e-cp.local:28080/api/auth/openchoreo-auth/handler/frame"
+              - "http://openriti.localhost:8080/api/auth/openriti-auth/handler/frame"
+              - "http://openriti.e2e-cp.local:28080/api/auth/openriti-auth/handler/frame"
             grantTypes:
               - authorization_code
               - client_credentials
@@ -126,11 +126,11 @@ bootstrap:
     52-abac-user.yaml: |
       resource_type: user
       id: 01900000-0000-7000-8001-000000000034
-      type: openchoreo-user
+      type: openriti-user
       ouHandle: default
       attributes:
-        username: abac-dev@openchoreo.dev
-        email: abac-dev@openchoreo.dev
+        username: abac-dev@openriti.dev
+        email: abac-dev@openriti.dev
         given_name: ABAC
         family_name: Developer
       credentials:

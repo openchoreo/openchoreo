@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -102,7 +102,7 @@ func GiteaRepoCloneURL(namespace, repoName string) string {
 }
 
 // MigrateRepo asks Gitea to clone an upstream HTTPS git URL into the admin
-// user's namespace. Suitable for mirroring openchoreo/sample-workloads into
+// user's namespace. Suitable for mirroring openriti/sample-workloads into
 // the in-cluster Gitea so the build matrix is self-contained.
 func MigrateRepo(kubeContext, giteaNamespace, repoName, cloneAddr string) error {
 	body, err := json.Marshal(map[string]any{
@@ -274,12 +274,12 @@ kind: Namespace
 metadata:
   name: %s
   labels:
-    openchoreo.dev/e2e-managed: "true"
+    openriti.dev/e2e-managed: "true"
 `, namespace)
 }
 
 // giteaWorkloadYAML is intentionally a string template so the helper has zero
-// dependency on the openchoreo API types — Gitea isn't an openchoreo concern,
+// dependency on the openriti API types — Gitea isn't an openriti concern,
 // and keeping it as raw YAML matches the texture of `coredns-custom.yaml` and
 // `secretstore.yaml` under test/e2e/k3d/.
 func giteaWorkloadYAML(namespace string) string {

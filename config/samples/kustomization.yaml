@@ -1,60 +1,60 @@
 ## Append samples of your project ##
 resources:
-  - openchoreo_v1alpha1_api.yaml
-  - openchoreo_v1alpha1_apibinding.yaml
-  - openchoreo_v1alpha1_apiclass.yaml
-  - openchoreo_v1alpha1_component.yaml
-  - openchoreo_v1alpha1_componenttype.yaml
-  - openchoreo_v1alpha1_resource.yaml
-  - openchoreo_v1alpha1_resourcetype.yaml
-  - openchoreo_v1alpha1_trait.yaml
+  - openriti_v1alpha1_api.yaml
+  - openriti_v1alpha1_apibinding.yaml
+  - openriti_v1alpha1_apiclass.yaml
+  - openriti_v1alpha1_component.yaml
+  - openriti_v1alpha1_componenttype.yaml
+  - openriti_v1alpha1_resource.yaml
+  - openriti_v1alpha1_resourcetype.yaml
+  - openriti_v1alpha1_trait.yaml
 
-  - openchoreo_v1alpha1_dataplane.yaml
-  - openchoreo_v1alpha1_deployableartifact.yaml
-  - openchoreo_v1alpha1_deployment.yaml
-  - openchoreo_v1alpha1_deploymentpipeline.yaml
+  - openriti_v1alpha1_dataplane.yaml
+  - openriti_v1alpha1_deployableartifact.yaml
+  - openriti_v1alpha1_deployment.yaml
+  - openriti_v1alpha1_deploymentpipeline.yaml
 
-  - openchoreo_v1alpha1_endpoint.yaml
-  - openchoreo_v1alpha1_environment.yaml
+  - openriti_v1alpha1_endpoint.yaml
+  - openriti_v1alpha1_environment.yaml
 
-  - openchoreo_v1alpha1_project.yaml
-  - openchoreo_v1alpha1_renderedrelease.yaml
-  - openchoreo_v1alpha1_scheduledtask.yaml
-  - openchoreo_v1alpha1_scheduledtaskbinding.yaml
-  - openchoreo_v1alpha1_scheduledtaskclass.yaml
-  - openchoreo_v1alpha1_service.yaml
-  - openchoreo_v1alpha1_servicebinding.yaml
-  - openchoreo_v1alpha1_serviceclass.yaml
-  - openchoreo_v1alpha1_webapplication.yaml
-  - openchoreo_v1alpha1_webapplicationbinding.yaml
-  - openchoreo_v1alpha1_webapplicationclass.yaml
-  - openchoreo_v1alpha1_workload.yaml
+  - openriti_v1alpha1_project.yaml
+  - openriti_v1alpha1_renderedrelease.yaml
+  - openriti_v1alpha1_scheduledtask.yaml
+  - openriti_v1alpha1_scheduledtaskbinding.yaml
+  - openriti_v1alpha1_scheduledtaskclass.yaml
+  - openriti_v1alpha1_service.yaml
+  - openriti_v1alpha1_servicebinding.yaml
+  - openriti_v1alpha1_serviceclass.yaml
+  - openriti_v1alpha1_webapplication.yaml
+  - openriti_v1alpha1_webapplicationbinding.yaml
+  - openriti_v1alpha1_webapplicationclass.yaml
+  - openriti_v1alpha1_workload.yaml
 
-  - openchoreo_v1alpha1_workflowplane.yaml
-  - openchoreo_v1alpha1_workflow.yaml
-  - openchoreo_v1alpha1_workflowrun.yaml
-  - openchoreo_v1alpha1_secretreference.yaml
-  - openchoreo_v1alpha1_componentrelease.yaml
-  - openchoreo_v1alpha1_resourcerelease.yaml
-  - openchoreo_v1alpha1_releasebinding.yaml
-  - openchoreo_v1alpha1_resourcereleasebinding.yaml
-  - openchoreo_v1alpha1_observabilityplane.yaml
+  - openriti_v1alpha1_workflowplane.yaml
+  - openriti_v1alpha1_workflow.yaml
+  - openriti_v1alpha1_workflowrun.yaml
+  - openriti_v1alpha1_secretreference.yaml
+  - openriti_v1alpha1_componentrelease.yaml
+  - openriti_v1alpha1_resourcerelease.yaml
+  - openriti_v1alpha1_releasebinding.yaml
+  - openriti_v1alpha1_resourcereleasebinding.yaml
+  - openriti_v1alpha1_observabilityplane.yaml
   - v1alpha1_observabilityalertsnotificationchannel.yaml
   - v1alpha1_observabilityalertrule.yaml
   - v1alpha1_authzrole.yaml
   - v1alpha1_authzrolebinding.yaml
   - v1alpha1_clusterauthzrole.yaml
   - v1alpha1_clusterauthzrolebinding.yaml
-  - openchoreo_v1alpha1_clusterdataplane.yaml
-  - openchoreo_v1alpha1_clusterworkflowplane.yaml
-  - openchoreo_v1alpha1_clusterobservabilityplane.yaml
-  - openchoreo_v1alpha1_clustercomponenttype.yaml
-  - openchoreo_v1alpha1_clusterresourcetype.yaml
+  - openriti_v1alpha1_clusterdataplane.yaml
+  - openriti_v1alpha1_clusterworkflowplane.yaml
+  - openriti_v1alpha1_clusterobservabilityplane.yaml
+  - openriti_v1alpha1_clustercomponenttype.yaml
+  - openriti_v1alpha1_clusterresourcetype.yaml
   - v1alpha1_projecttype.yaml
   - v1alpha1_clusterprojecttype.yaml
   - v1alpha1_projectrelease.yaml
   - v1alpha1_projectreleasebinding.yaml
-  - openchoreo_v1alpha1_clusterendpointtype.yaml
-  - openchoreo_v1alpha1_endpoint.yaml
-  - openchoreo_v1alpha1_endpointreleasebinding.yaml
+  - openriti_v1alpha1_clusterendpointtype.yaml
+  - openriti_v1alpha1_endpoint.yaml
+  - openriti_v1alpha1_endpointreleasebinding.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

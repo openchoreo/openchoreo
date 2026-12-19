@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // ── Condition helpers ────────────────────────────────────────────────────────
@@ -154,8 +154,8 @@ func TestConditionConstants(t *testing.T) {
 // ── ProjectCleanupFinalizer constant ─────────────────────────────────────────
 
 func TestProjectCleanupFinalizerConstant(t *testing.T) {
-	if ProjectCleanupFinalizer != "openchoreo.dev/project-cleanup" {
-		t.Errorf("ProjectCleanupFinalizer = %q, want %q", ProjectCleanupFinalizer, "openchoreo.dev/project-cleanup")
+	if ProjectCleanupFinalizer != "openriti.dev/project-cleanup" {
+		t.Errorf("ProjectCleanupFinalizer = %q, want %q", ProjectCleanupFinalizer, "openriti.dev/project-cleanup")
 	}
 }
 
@@ -188,13 +188,13 @@ func TestFindProjectForComponent(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := &Reconciler{}
-			comp := &openchoreov1alpha1.Component{
+			comp := &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-component",
 					Namespace: tt.namespace,
 				},
-				Spec: openchoreov1alpha1.ComponentSpec{
-					Owner: openchoreov1alpha1.ComponentOwner{
+				Spec: openritiv1alpha1.ComponentSpec{
+					Owner: openritiv1alpha1.ComponentOwner{
 						ProjectName: tt.projectName,
 					},
 				},
@@ -221,17 +221,17 @@ func TestFindProjectForComponent(t *testing.T) {
 func TestFindEnvironmentNamesFromDeploymentPipeline(t *testing.T) {
 	tests := []struct {
 		name     string
-		pipeline *openchoreov1alpha1.DeploymentPipeline
+		pipeline *openritiv1alpha1.DeploymentPipeline
 		wantEnvs map[string]bool
 	}{
 		{
 			name: "single source, no targets",
-			pipeline: &openchoreov1alpha1.DeploymentPipeline{
-				Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-					PromotionPaths: []openchoreov1alpha1.PromotionPath{
+			pipeline: &openritiv1alpha1.DeploymentPipeline{
+				Spec: openritiv1alpha1.DeploymentPipelineSpec{
+					PromotionPaths: []openritiv1alpha1.PromotionPath{
 						{
-							SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-							TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{},
+							SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: "dev"},
+							TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{},
 						},
 					},
 				},
@@ -240,12 +240,12 @@ func TestFindEnvironmentNamesFromDeploymentPipeline(t *testing.T) {
 		},
 		{
 			name: "source with targets",
-			pipeline: &openchoreov1alpha1.DeploymentPipeline{
-				Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-					PromotionPaths: []openchoreov1alpha1.PromotionPath{
+			pipeline: &openritiv1alpha1.DeploymentPipeline{
+				Spec: openritiv1alpha1.DeploymentPipelineSpec{
+					PromotionPaths: []openritiv1alpha1.PromotionPath{
 						{
-							SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-							TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+							SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "dev"},
+							TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 								{Name: "staging"},
 								{Name: "prod"},
 							},
@@ -257,18 +257,18 @@ func TestFindEnvironmentNamesFromDeploymentPipeline(t *testing.T) {
 		},
 		{
 			name: "multiple paths with deduplication",
-			pipeline: &openchoreov1alpha1.DeploymentPipeline{
-				Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-					PromotionPaths: []openchoreov1alpha1.PromotionPath{
+			pipeline: &openritiv1alpha1.DeploymentPipeline{
+				Spec: openritiv1alpha1.DeploymentPipelineSpec{
+					PromotionPaths: []openritiv1alpha1.PromotionPath{
 						{
-							SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-							TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+							SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "dev"},
+							TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 								{Name: "staging"},
 							},
 						},
 						{
-							SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "staging"},
-							TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+							SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "staging"},
+							TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 								{Name: "prod"},
 							},
 						},
@@ -279,9 +279,9 @@ func TestFindEnvironmentNamesFromDeploymentPipeline(t *testing.T) {
 		},
 		{
 			name: "empty promotion paths",
-			pipeline: &openchoreov1alpha1.DeploymentPipeline{
-				Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-					PromotionPaths: []openchoreov1alpha1.PromotionPath{},
+			pipeline: &openritiv1alpha1.DeploymentPipeline{
+				Spec: openritiv1alpha1.DeploymentPipelineSpec{
+					PromotionPaths: []openritiv1alpha1.PromotionPath{},
 				},
 			},
 			wantEnvs: map[string]bool{},
@@ -308,16 +308,16 @@ func TestFindEnvironmentNamesFromDeploymentPipeline(t *testing.T) {
 
 func TestMakeProjectContext_EmptyDeploymentPipeline(t *testing.T) {
 	s := newSeedTestScheme(t)
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
 		ObjectMeta: metav1.ObjectMeta{Name: "empty-pipeline", Namespace: "test-ns"},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{},
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{},
 		},
 	}
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-project", Namespace: "test-ns"},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "empty-pipeline"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "empty-pipeline"},
 		},
 	}
 	cli := fake.NewClientBuilder().WithScheme(s).WithObjects(pipeline, project).Build()
@@ -346,10 +346,10 @@ func TestMakeProjectContext_EmptyDeploymentPipeline(t *testing.T) {
 
 func TestMakeProjectContext_MissingDeploymentPipeline(t *testing.T) {
 	s := newSeedTestScheme(t)
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-project", Namespace: "test-ns"},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "already-gone"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "already-gone"},
 		},
 	}
 	cli := fake.NewClientBuilder().WithScheme(s).WithObjects(project).Build()
@@ -369,16 +369,16 @@ func TestMakeProjectContext_MissingDeploymentPipeline(t *testing.T) {
 
 func TestDeleteExternalResourcesAndWait_EmptyPipeline(t *testing.T) {
 	s := newSeedTestScheme(t)
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
 		ObjectMeta: metav1.ObjectMeta{Name: "empty-pipeline", Namespace: "test-ns"},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
 			PromotionPaths: nil,
 		},
 	}
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-project", Namespace: "test-ns"},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "empty-pipeline"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "empty-pipeline"},
 		},
 	}
 	cli := fake.NewClientBuilder().WithScheme(s).WithObjects(pipeline, project).Build()
@@ -410,13 +410,13 @@ func TestMakeExternalResourceHandlers(t *testing.T) {
 
 func TestFindProjectForComponentObjectKey(t *testing.T) {
 	r := &Reconciler{}
-	comp := &openchoreov1alpha1.Component{
+	comp := &openritiv1alpha1.Component{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "comp-1",
 			Namespace: "org-ns",
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{
 				ProjectName: "proj-alpha",
 			},
 		},
@@ -461,13 +461,13 @@ func TestFindProjectForProjectReleaseBinding(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := &Reconciler{}
-			binding := &openchoreov1alpha1.ProjectReleaseBinding{
+			binding := &openritiv1alpha1.ProjectReleaseBinding{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-binding",
 					Namespace: "test-ns",
 				},
-				Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-					Owner: openchoreov1alpha1.ProjectReleaseBindingOwner{
+				Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+					Owner: openritiv1alpha1.ProjectReleaseBindingOwner{
 						ProjectName: tt.projectName,
 					},
 					Environment: "development",
@@ -495,34 +495,34 @@ func TestFindProjectForProjectReleaseBinding(t *testing.T) {
 func newSeedTestScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(s); err != nil {
+	if err := openritiv1alpha1.AddToScheme(s); err != nil {
 		t.Fatalf("failed to add scheme: %v", err)
 	}
 	return s
 }
 
-func newSeedTestRelease(name, projectName string) *openchoreov1alpha1.ProjectRelease {
-	return &openchoreov1alpha1.ProjectRelease{
+func newSeedTestRelease(name, projectName string) *openritiv1alpha1.ProjectRelease {
+	return &openritiv1alpha1.ProjectRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.ProjectReleaseSpec{
-			Owner: openchoreov1alpha1.ProjectReleaseOwner{
+		Spec: openritiv1alpha1.ProjectReleaseSpec{
+			Owner: openritiv1alpha1.ProjectReleaseOwner{
 				ProjectName: projectName,
 			},
 		},
 	}
 }
 
-func newSeedTestBinding(name, projectName, env, pin string) *openchoreov1alpha1.ProjectReleaseBinding {
-	return &openchoreov1alpha1.ProjectReleaseBinding{
+func newSeedTestBinding(name, projectName, env, pin string) *openritiv1alpha1.ProjectReleaseBinding {
+	return &openritiv1alpha1.ProjectReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ProjectReleaseBindingOwner{
+		Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+			Owner: openritiv1alpha1.ProjectReleaseBindingOwner{
 				ProjectName: projectName,
 			},
 			Environment:    env,
@@ -531,15 +531,15 @@ func newSeedTestBinding(name, projectName, env, pin string) *openchoreov1alpha1.
 	}
 }
 
-func newSeedTestProject(latestRelease string) *openchoreov1alpha1.Project {
-	p := &openchoreov1alpha1.Project{
+func newSeedTestProject(latestRelease string) *openritiv1alpha1.Project {
+	p := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "my-project",
 			Namespace: "test-ns",
 		},
 	}
 	if latestRelease != "" {
-		p.Status.LatestRelease = &openchoreov1alpha1.LatestProjectRelease{
+		p.Status.LatestRelease = &openritiv1alpha1.LatestProjectRelease{
 			Name: latestRelease,
 			Hash: "abc123",
 		}
@@ -548,7 +548,7 @@ func newSeedTestProject(latestRelease string) *openchoreov1alpha1.Project {
 }
 
 func IndexComponentOwner(obj client.Object) []string {
-	component := obj.(*openchoreov1alpha1.Component)
+	component := obj.(*openritiv1alpha1.Component)
 	if component.Spec.Owner.ProjectName == "" {
 		return nil
 	}
@@ -556,7 +556,7 @@ func IndexComponentOwner(obj client.Object) []string {
 }
 
 func IndexResourceOwner(obj client.Object) []string {
-	resource := obj.(*openchoreov1alpha1.Resource)
+	resource := obj.(*openritiv1alpha1.Resource)
 	if resource.Spec.Owner.ProjectName == "" {
 		return nil
 	}
@@ -567,13 +567,13 @@ func newSeedTestClientBuilder(t *testing.T) *fake.ClientBuilder {
 	t.Helper()
 	return fake.NewClientBuilder().
 		WithScheme(newSeedTestScheme(t)).
-		WithIndex(&openchoreov1alpha1.Component{},
+		WithIndex(&openritiv1alpha1.Component{},
 			controller.IndexKeyComponentOwnerProjectName, IndexComponentOwner).
-		WithIndex(&openchoreov1alpha1.Resource{},
+		WithIndex(&openritiv1alpha1.Resource{},
 			controller.IndexKeyResourceOwnerProjectName, IndexResourceOwner).
-		WithIndex(&openchoreov1alpha1.ProjectReleaseBinding{},
+		WithIndex(&openritiv1alpha1.ProjectReleaseBinding{},
 			controller.IndexKeyProjectReleaseBindingOwner, controller.IndexProjectReleaseBindingOwner).
-		WithIndex(&openchoreov1alpha1.ProjectRelease{},
+		WithIndex(&openritiv1alpha1.ProjectRelease{},
 			controller.IndexKeyProjectReleaseOwner, controller.IndexProjectReleaseOwner)
 }
 
@@ -587,7 +587,7 @@ func TestSeedBindingPinsSkipsWithoutLatestRelease(t *testing.T) {
 		t.Fatalf("expected no error, got %v", err)
 	}
 
-	got := &openchoreov1alpha1.ProjectReleaseBinding{}
+	got := &openritiv1alpha1.ProjectReleaseBinding{}
 	if err := cli.Get(context.Background(), types.NamespacedName{Name: "b-dev", Namespace: "test-ns"}, got); err != nil {
 		t.Fatalf("get binding: %v", err)
 	}
@@ -616,7 +616,7 @@ func TestSeedBindingPins(t *testing.T) {
 		"b-other":  "",                  // different project, out of scope
 	}
 	for name, want := range wantPins {
-		got := &openchoreov1alpha1.ProjectReleaseBinding{}
+		got := &openritiv1alpha1.ProjectReleaseBinding{}
 		if err := cli.Get(context.Background(), types.NamespacedName{Name: name, Namespace: "test-ns"}, got); err != nil {
 			t.Fatalf("get binding %s: %v", name, err)
 		}
@@ -633,7 +633,7 @@ func TestSeedBindingPinsPropagatesUpdateError(t *testing.T) {
 		WithObjects(newSeedTestBinding("b-dev", "my-project", "development", "")).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding); ok {
+				if _, ok := obj.(*openritiv1alpha1.ProjectReleaseBinding); ok {
 					return errors.New("simulated update error")
 				}
 				return c.Update(ctx, obj, opts...)
@@ -651,7 +651,7 @@ func TestSeedBindingPinsListError(t *testing.T) {
 	cli := newSeedTestClientBuilder(t).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-				if _, ok := list.(*openchoreov1alpha1.ProjectReleaseBindingList); ok {
+				if _, ok := list.(*openritiv1alpha1.ProjectReleaseBindingList); ok {
 					return errors.New("simulated list error")
 				}
 				return c.List(ctx, list, opts...)
@@ -698,7 +698,7 @@ func TestDeleteProjectReleaseBindingsAndWait(t *testing.T) {
 	}
 
 	// The other project's binding must be untouched.
-	got := &openchoreov1alpha1.ProjectReleaseBinding{}
+	got := &openritiv1alpha1.ProjectReleaseBinding{}
 	if err := cli.Get(context.Background(), types.NamespacedName{Name: "b-other", Namespace: "test-ns"}, got); err != nil {
 		t.Errorf("expected other project's binding to survive, got %v", err)
 	}
@@ -709,7 +709,7 @@ func TestDeleteProjectReleaseBindingsAndWaitDeleteError(t *testing.T) {
 		WithObjects(newSeedTestBinding("b-dev", "my-project", "development", "r1")).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding); ok {
+				if _, ok := obj.(*openritiv1alpha1.ProjectReleaseBinding); ok {
 					return errors.New("simulated delete error")
 				}
 				return c.Delete(ctx, obj, opts...)
@@ -756,7 +756,7 @@ func TestDeleteProjectReleasesAndWait(t *testing.T) {
 	}
 
 	// The other project's release must be untouched.
-	got := &openchoreov1alpha1.ProjectRelease{}
+	got := &openritiv1alpha1.ProjectRelease{}
 	if err := cli.Get(context.Background(), types.NamespacedName{Name: "r-other", Namespace: "test-ns"}, got); err != nil {
 		t.Errorf("expected other project's release to survive, got %v", err)
 	}
@@ -767,7 +767,7 @@ func TestDeleteProjectReleasesAndWaitDeleteError(t *testing.T) {
 		WithObjects(newSeedTestRelease("r1", "my-project")).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.ProjectRelease); ok {
+				if _, ok := obj.(*openritiv1alpha1.ProjectRelease); ok {
 					return errors.New("simulated delete error")
 				}
 				return c.Delete(ctx, obj, opts...)
@@ -786,7 +786,7 @@ func TestDeleteProjectReleasesAndWaitListError(t *testing.T) {
 	cli := newSeedTestClientBuilder(t).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-				if _, ok := list.(*openchoreov1alpha1.ProjectReleaseList); ok {
+				if _, ok := list.(*openritiv1alpha1.ProjectReleaseList); ok {
 					return errors.New("simulated list error")
 				}
 				return c.List(ctx, list, opts...)
@@ -810,7 +810,7 @@ func TestDeleteChildAndLinkedResources_PendingBindingsSkipsReleaseDeletion(t *te
 		WithObjects(binding, release).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-				if _, ok := obj.(*openchoreov1alpha1.ProjectRelease); ok {
+				if _, ok := obj.(*openritiv1alpha1.ProjectRelease); ok {
 					releaseDeleteCalled = true
 				}
 				return c.Delete(ctx, obj, opts...)
@@ -833,7 +833,7 @@ func TestDeleteChildAndLinkedResources_PendingBindingsSkipsReleaseDeletion(t *te
 	}
 
 	// Verify ProjectRelease remains present in the store
-	relCheck := &openchoreov1alpha1.ProjectRelease{}
+	relCheck := &openritiv1alpha1.ProjectRelease{}
 	if err := cli.Get(context.Background(), client.ObjectKey{Name: release.Name, Namespace: release.Namespace}, relCheck); err != nil {
 		t.Errorf("expected ProjectRelease to remain present, got error: %v", err)
 	}
@@ -842,21 +842,21 @@ func TestDeleteChildAndLinkedResources_PendingBindingsSkipsReleaseDeletion(t *te
 // ── reconcileProjectRelease error propagation ────────────────────────────────
 
 func TestReconcileProjectReleaseSeedErrorPropagates(t *testing.T) {
-	pt := &openchoreov1alpha1.ProjectType{
+	pt := &openritiv1alpha1.ProjectType{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-pt", Namespace: "test-ns"},
 	}
-	project := &openchoreov1alpha1.Project{
+	project := &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-project", Namespace: "test-ns"},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "test-pt"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Name: "test-pt"},
 		},
 	}
 	cli := newSeedTestClientBuilder(t).
 		WithObjects(pt, project).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-				if _, ok := list.(*openchoreov1alpha1.ProjectReleaseBindingList); ok {
+				if _, ok := list.(*openritiv1alpha1.ProjectReleaseBindingList); ok {
 					return errors.New("simulated list error")
 				}
 				return c.List(ctx, list, opts...)

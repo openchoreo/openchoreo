@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -9,7 +9,7 @@ import (
 )
 
 func TestNetworkPolicyID(t *testing.T) {
-	if got := NetworkPolicyID("stable"); got != "openchoreo-networkpolicy-stable" {
+	if got := NetworkPolicyID("stable"); got != "openriti-networkpolicy-stable" {
 		t.Fatalf("short backend name = %q, want it kept as is", got)
 	}
 

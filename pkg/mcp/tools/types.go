@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -9,7 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // ToolsetType represents a type of toolset that can be enabled
@@ -167,7 +167,7 @@ func NewToolsets(handler AllToolsetsHandler, enabled map[ToolsetType]bool) *Tool
 	return t
 }
 
-// PEToolsetHandler handles platform engineering operations on openchoreo
+// PEToolsetHandler handles platform engineering operations on openriti
 type PEToolsetHandler interface {
 	// Environment operations
 	ListEnvironments(ctx context.Context, namespaceName string, opts ListOpts) (any, error)

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // testLogger returns a logger for tests
@@ -25,10 +25,10 @@ func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 }
 
-// testScheme creates a scheme with the OpenChoreo types registered
+// testScheme creates a scheme with the OpenRiti types registered
 func testScheme() *runtime.Scheme {
 	scheme := runtime.NewScheme()
-	_ = openchoreov1alpha1.AddToScheme(scheme)
+	_ = openritiv1alpha1.AddToScheme(scheme)
 	_ = corev1.AddToScheme(scheme)
 	return scheme
 }
@@ -45,12 +45,12 @@ func TestDataPlaneInfo(t *testing.T) {
 	}{
 		{
 			name: "valid DataPlane with explicit planeID",
-			obj: &openchoreov1alpha1.DataPlane{
+			obj: &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "my-dp",
 					Namespace: "test-ns",
 				},
-				Spec: openchoreov1alpha1.DataPlaneSpec{
+				Spec: openritiv1alpha1.DataPlaneSpec{
 					PlaneID: "custom-plane-id",
 				},
 			},
@@ -61,12 +61,12 @@ func TestDataPlaneInfo(t *testing.T) {
 		},
 		{
 			name: "valid DataPlane without planeID (defaults to name)",
-			obj: &openchoreov1alpha1.DataPlane{
+			obj: &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "default-dp",
 					Namespace: "test-ns",
 				},
-				Spec: openchoreov1alpha1.DataPlaneSpec{
+				Spec: openritiv1alpha1.DataPlaneSpec{
 					PlaneID: "",
 				},
 			},
@@ -77,7 +77,7 @@ func TestDataPlaneInfo(t *testing.T) {
 		},
 		{
 			name: "wrong type returns false",
-			obj: &openchoreov1alpha1.WorkflowPlane{
+			obj: &openritiv1alpha1.WorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "wp",
 					Namespace: "test-ns",
@@ -112,11 +112,11 @@ func TestClusterDataPlaneInfo(t *testing.T) {
 	}{
 		{
 			name: "valid ClusterDataPlane",
-			obj: &openchoreov1alpha1.ClusterDataPlane{
+			obj: &openritiv1alpha1.ClusterDataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "shared-dp",
 				},
-				Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+				Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 					PlaneID: "shared-plane-id",
 				},
 			},
@@ -127,7 +127,7 @@ func TestClusterDataPlaneInfo(t *testing.T) {
 		},
 		{
 			name: "wrong type returns false",
-			obj: &openchoreov1alpha1.DataPlane{
+			obj: &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "dp",
 					Namespace: "test-ns",
@@ -162,11 +162,11 @@ func TestClusterWorkflowPlaneInfo(t *testing.T) {
 	}{
 		{
 			name: "valid ClusterWorkflowPlane",
-			obj: &openchoreov1alpha1.ClusterWorkflowPlane{
+			obj: &openritiv1alpha1.ClusterWorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "shared-wp",
 				},
-				Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{
+				Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{
 					PlaneID: "shared-workflow-plane",
 				},
 			},
@@ -177,7 +177,7 @@ func TestClusterWorkflowPlaneInfo(t *testing.T) {
 		},
 		{
 			name: "wrong type returns false",
-			obj: &openchoreov1alpha1.WorkflowPlane{
+			obj: &openritiv1alpha1.WorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "wp",
 					Namespace: "test-ns",
@@ -212,11 +212,11 @@ func TestClusterObsPlaneInfo(t *testing.T) {
 	}{
 		{
 			name: "valid ClusterObservabilityPlane",
-			obj: &openchoreov1alpha1.ClusterObservabilityPlane{
+			obj: &openritiv1alpha1.ClusterObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "shared-obs",
 				},
-				Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
+				Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
 					PlaneID: "shared-obs-plane",
 				},
 			},
@@ -227,7 +227,7 @@ func TestClusterObsPlaneInfo(t *testing.T) {
 		},
 		{
 			name: "wrong type returns false",
-			obj: &openchoreov1alpha1.ObservabilityPlane{
+			obj: &openritiv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "obs",
 					Namespace: "test-ns",
@@ -260,8 +260,8 @@ func TestExtractListItems(t *testing.T) {
 	}{
 		{
 			name: "DataPlaneList with items",
-			list: &openchoreov1alpha1.DataPlaneList{
-				Items: []openchoreov1alpha1.DataPlane{
+			list: &openritiv1alpha1.DataPlaneList{
+				Items: []openritiv1alpha1.DataPlane{
 					{ObjectMeta: metav1.ObjectMeta{Name: "dp1"}},
 					{ObjectMeta: metav1.ObjectMeta{Name: "dp2"}},
 				},
@@ -271,14 +271,14 @@ func TestExtractListItems(t *testing.T) {
 		},
 		{
 			name:        "empty DataPlaneList",
-			list:        &openchoreov1alpha1.DataPlaneList{},
+			list:        &openritiv1alpha1.DataPlaneList{},
 			expectedLen: 0,
 			expectError: false,
 		},
 		{
 			name: "WorkflowPlaneList with items",
-			list: &openchoreov1alpha1.WorkflowPlaneList{
-				Items: []openchoreov1alpha1.WorkflowPlane{
+			list: &openritiv1alpha1.WorkflowPlaneList{
+				Items: []openritiv1alpha1.WorkflowPlane{
 					{ObjectMeta: metav1.ObjectMeta{Name: "wp1"}},
 				},
 			},
@@ -287,8 +287,8 @@ func TestExtractListItems(t *testing.T) {
 		},
 		{
 			name: "ObservabilityPlaneList with items",
-			list: &openchoreov1alpha1.ObservabilityPlaneList{
-				Items: []openchoreov1alpha1.ObservabilityPlane{
+			list: &openritiv1alpha1.ObservabilityPlaneList{
+				Items: []openritiv1alpha1.ObservabilityPlane{
 					{ObjectMeta: metav1.ObjectMeta{Name: "obs1"}},
 				},
 			},
@@ -297,8 +297,8 @@ func TestExtractListItems(t *testing.T) {
 		},
 		{
 			name: "ClusterDataPlaneList with items",
-			list: &openchoreov1alpha1.ClusterDataPlaneList{
-				Items: []openchoreov1alpha1.ClusterDataPlane{
+			list: &openritiv1alpha1.ClusterDataPlaneList{
+				Items: []openritiv1alpha1.ClusterDataPlane{
 					{ObjectMeta: metav1.ObjectMeta{Name: "cdp1"}},
 					{ObjectMeta: metav1.ObjectMeta{Name: "cdp2"}},
 					{ObjectMeta: metav1.ObjectMeta{Name: "cdp3"}},
@@ -309,8 +309,8 @@ func TestExtractListItems(t *testing.T) {
 		},
 		{
 			name: "ClusterWorkflowPlaneList with items",
-			list: &openchoreov1alpha1.ClusterWorkflowPlaneList{
-				Items: []openchoreov1alpha1.ClusterWorkflowPlane{
+			list: &openritiv1alpha1.ClusterWorkflowPlaneList{
+				Items: []openritiv1alpha1.ClusterWorkflowPlane{
 					{ObjectMeta: metav1.ObjectMeta{Name: "cwp1"}},
 				},
 			},
@@ -319,8 +319,8 @@ func TestExtractListItems(t *testing.T) {
 		},
 		{
 			name: "ClusterObservabilityPlaneList with items",
-			list: &openchoreov1alpha1.ClusterObservabilityPlaneList{
-				Items: []openchoreov1alpha1.ClusterObservabilityPlane{
+			list: &openritiv1alpha1.ClusterObservabilityPlaneList{
+				Items: []openritiv1alpha1.ClusterObservabilityPlane{
 					{ObjectMeta: metav1.ObjectMeta{Name: "cop1"}},
 					{ObjectMeta: metav1.ObjectMeta{Name: "cop2"}},
 				},
@@ -375,16 +375,16 @@ func TestGetAllPlaneClientCAs_DataPlane(t *testing.T) {
 	}
 
 	// Create namespace-scoped DataPlane
-	dataPlane := &openchoreov1alpha1.DataPlane{
+	dataPlane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "ns-dp",
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "shared-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name: "ca-secret",
 						Key:  "ca.crt",
 					},
@@ -394,15 +394,15 @@ func TestGetAllPlaneClientCAs_DataPlane(t *testing.T) {
 	}
 
 	// Create cluster-scoped ClusterDataPlane with the same planeID
-	clusterDataPlane := &openchoreov1alpha1.ClusterDataPlane{
+	clusterDataPlane := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "cluster-dp",
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "shared-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name:      "cluster-ca-secret",
 						Namespace: "default",
 						Key:       "ca.crt",
@@ -450,16 +450,16 @@ func TestGetAllPlaneClientCAs_OnlyNamespaceScoped(t *testing.T) {
 		},
 	}
 
-	dataPlane := &openchoreov1alpha1.DataPlane{
+	dataPlane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "default",
 			Namespace: "org-a",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "prod-cluster",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name: "ca-secret",
 						Key:  "ca.crt",
 					},
@@ -499,15 +499,15 @@ func TestGetAllPlaneClientCAs_OnlyClusterScoped(t *testing.T) {
 		},
 	}
 
-	clusterDataPlane := &openchoreov1alpha1.ClusterDataPlane{
+	clusterDataPlane := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "global-dp",
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "global-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name:      "shared-ca",
 						Namespace: "cert-manager",
 						Key:       "tls.crt",
@@ -539,21 +539,21 @@ func TestGetAllPlaneClientCAs_NoMatchingPlaneID(t *testing.T) {
 	scheme := testScheme()
 
 	// Create CRs with different planeIDs
-	dataPlane := &openchoreov1alpha1.DataPlane{
+	dataPlane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "dp1",
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "different-plane",
 		},
 	}
 
-	clusterDataPlane := &openchoreov1alpha1.ClusterDataPlane{
+	clusterDataPlane := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "cdp1",
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "another-plane",
 		},
 	}
@@ -598,16 +598,16 @@ func TestGetAllPlaneClientCAs_WorkflowPlane(t *testing.T) {
 		},
 	}
 
-	workflowPlane := &openchoreov1alpha1.WorkflowPlane{
+	workflowPlane := &openritiv1alpha1.WorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "workflow-plane",
 			Namespace: "build-ns",
 		},
-		Spec: openchoreov1alpha1.WorkflowPlaneSpec{
+		Spec: openritiv1alpha1.WorkflowPlaneSpec{
 			PlaneID: "ci-cluster",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name: "ns-ca",
 						Key:  "ca.crt",
 					},
@@ -616,15 +616,15 @@ func TestGetAllPlaneClientCAs_WorkflowPlane(t *testing.T) {
 		},
 	}
 
-	clusterWorkflowPlane := &openchoreov1alpha1.ClusterWorkflowPlane{
+	clusterWorkflowPlane := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "shared-build",
 		},
-		Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{
+		Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{
 			PlaneID: "ci-cluster",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name:      "cluster-ca",
 						Namespace: "default",
 						Key:       "ca.crt",
@@ -676,16 +676,16 @@ func TestGetAllPlaneClientCAs_ObservabilityPlane(t *testing.T) {
 		},
 	}
 
-	obsPlane := &openchoreov1alpha1.ObservabilityPlane{
+	obsPlane := &openritiv1alpha1.ObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "obs-plane",
 			Namespace: "monitoring",
 		},
-		Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
+		Spec: openritiv1alpha1.ObservabilityPlaneSpec{
 			PlaneID: "monitoring-cluster",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name: "obs-ca",
 						Key:  "ca.crt",
 					},
@@ -694,15 +694,15 @@ func TestGetAllPlaneClientCAs_ObservabilityPlane(t *testing.T) {
 		},
 	}
 
-	clusterObsPlane := &openchoreov1alpha1.ClusterObservabilityPlane{
+	clusterObsPlane := &openritiv1alpha1.ClusterObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "shared-obs",
 		},
-		Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
+		Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
 			PlaneID: "monitoring-cluster",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name:      "shared-obs-ca",
 						Namespace: "default",
 						Key:       "ca.crt",
@@ -752,29 +752,29 @@ func TestGetAllPlaneClientCAs_UnsupportedPlaneType(t *testing.T) {
 func TestGetAllPlaneClientCAs_WithInlineCA(t *testing.T) {
 	scheme := testScheme()
 
-	dataPlane := &openchoreov1alpha1.DataPlane{
+	dataPlane := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "dp-inline",
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "inline-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
 					Value: "inline-ca-certificate-data",
 				},
 			},
 		},
 	}
 
-	clusterDataPlane := &openchoreov1alpha1.ClusterDataPlane{
+	clusterDataPlane := &openritiv1alpha1.ClusterDataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "cdp-inline",
 		},
-		Spec: openchoreov1alpha1.ClusterDataPlaneSpec{
+		Spec: openritiv1alpha1.ClusterDataPlaneSpec{
 			PlaneID: "inline-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
 					Value: "cluster-inline-ca-certificate-data",
 				},
 			},
@@ -813,16 +813,16 @@ func TestExtractPlaneClientCAs(t *testing.T) {
 		},
 	}
 
-	dp1 := &openchoreov1alpha1.DataPlane{
+	dp1 := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "dp1",
 			Namespace: "ns1",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "target-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name: "agent-ca",
 						Key:  "ca.crt",
 					},
@@ -831,15 +831,15 @@ func TestExtractPlaneClientCAs(t *testing.T) {
 		},
 	}
 
-	dp2 := &openchoreov1alpha1.DataPlane{
+	dp2 := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "dp2",
 			Namespace: "ns2",
 		},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "other-plane", // Different planeID
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
 					Value: "should-not-be-included",
 				},
 			},
@@ -858,7 +858,7 @@ func TestExtractPlaneClientCAs(t *testing.T) {
 
 	ctx := context.Background()
 	result, _, err := server.extractPlaneClientCAs(ctx, planeTypeDataPlane, "target-plane",
-		&openchoreov1alpha1.DataPlaneList{}, dataPlaneInfo)
+		&openritiv1alpha1.DataPlaneList{}, dataPlaneInfo)
 
 	require.NoError(t, err)
 	assert.Len(t, result, 1)
@@ -940,12 +940,12 @@ func TestParseCACertificates_InvalidCertDER(t *testing.T) {
 // --- workflowPlaneInfo / obsPlaneInfo default planeID tests ---
 
 func TestWorkflowPlaneInfo_DefaultPlaneID(t *testing.T) {
-	obj := &openchoreov1alpha1.WorkflowPlane{
+	obj := &openritiv1alpha1.WorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "my-wp",
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.WorkflowPlaneSpec{
+		Spec: openritiv1alpha1.WorkflowPlaneSpec{
 			PlaneID: "", // Empty - should default to name
 		},
 	}
@@ -956,12 +956,12 @@ func TestWorkflowPlaneInfo_DefaultPlaneID(t *testing.T) {
 }
 
 func TestObsPlaneInfo_DefaultPlaneID(t *testing.T) {
-	obj := &openchoreov1alpha1.ObservabilityPlane{
+	obj := &openritiv1alpha1.ObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "my-obs",
 			Namespace: "test-ns",
 		},
-		Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
+		Spec: openritiv1alpha1.ObservabilityPlaneSpec{
 			PlaneID: "", // Empty - should default to name
 		},
 	}
@@ -992,7 +992,7 @@ func TestExtractCADataWithNamespace_NoValueNoSecret(t *testing.T) {
 		logger:    testLogger(),
 	}
 
-	valueFrom := &openchoreov1alpha1.ValueFrom{
+	valueFrom := &openritiv1alpha1.ValueFrom{
 		// Neither Value nor SecretKeyRef set
 	}
 
@@ -1009,7 +1009,7 @@ func TestExtractCAFromSecret_EmptyName(t *testing.T) {
 		logger:    testLogger(),
 	}
 
-	secretRef := &openchoreov1alpha1.SecretKeyReference{
+	secretRef := &openritiv1alpha1.SecretKeyReference{
 		Name: "",
 		Key:  "ca.crt",
 	}
@@ -1025,7 +1025,7 @@ func TestExtractCAFromSecret_EmptyKey(t *testing.T) {
 		logger:    testLogger(),
 	}
 
-	secretRef := &openchoreov1alpha1.SecretKeyReference{
+	secretRef := &openritiv1alpha1.SecretKeyReference{
 		Name: "my-secret",
 		Key:  "",
 	}
@@ -1049,7 +1049,7 @@ func TestExtractCAFromSecret_MissingKeyInSecret(t *testing.T) {
 		logger:    testLogger(),
 	}
 
-	secretRef := &openchoreov1alpha1.SecretKeyReference{
+	secretRef := &openritiv1alpha1.SecretKeyReference{
 		Name: "my-secret",
 		Key:  "ca.crt",
 	}
@@ -1073,7 +1073,7 @@ func TestExtractCAFromSecret_EmptyCAData(t *testing.T) {
 		logger:    testLogger(),
 	}
 
-	secretRef := &openchoreov1alpha1.SecretKeyReference{
+	secretRef := &openritiv1alpha1.SecretKeyReference{
 		Name: "my-secret",
 		Key:  "ca.crt",
 	}
@@ -1089,13 +1089,13 @@ func TestExtractPlaneClientCAs_CAExtractionError(t *testing.T) {
 	scheme := testScheme()
 
 	// DataPlane with a secret ref that doesn't exist → extractCAFromPlane will error
-	dp := &openchoreov1alpha1.DataPlane{
+	dp := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp-bad", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "target-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 						Name: "nonexistent-secret",
 						Key:  "ca.crt",
 					},
@@ -1109,7 +1109,7 @@ func TestExtractPlaneClientCAs_CAExtractionError(t *testing.T) {
 
 	ctx := context.Background()
 	result, _, err := server.extractPlaneClientCAs(ctx, planeTypeDataPlane, "target-plane",
-		&openchoreov1alpha1.DataPlaneList{}, dataPlaneInfo)
+		&openritiv1alpha1.DataPlaneList{}, dataPlaneInfo)
 
 	// Should not error — just skips the bad CR
 	require.NoError(t, err)
@@ -1126,25 +1126,25 @@ func TestExtractPlaneClientCAs_MixedGoodAndBadCRs(t *testing.T) {
 		Data:       map[string][]byte{"ca.crt": []byte("good-ca-data")},
 	}
 
-	dpGood := &openchoreov1alpha1.DataPlane{
+	dpGood := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp-good", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "shared",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: "good-ca", Key: "ca.crt"},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: "good-ca", Key: "ca.crt"},
 				},
 			},
 		},
 	}
 
-	dpBad := &openchoreov1alpha1.DataPlane{
+	dpBad := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp-bad", Namespace: "ns"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "shared",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
-					SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: "missing", Key: "ca.crt"},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
+					SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: "missing", Key: "ca.crt"},
 				},
 			},
 		},
@@ -1155,7 +1155,7 @@ func TestExtractPlaneClientCAs_MixedGoodAndBadCRs(t *testing.T) {
 
 	ctx := context.Background()
 	result, _, err := server.extractPlaneClientCAs(ctx, planeTypeDataPlane, "shared",
-		&openchoreov1alpha1.DataPlaneList{}, dataPlaneInfo)
+		&openritiv1alpha1.DataPlaneList{}, dataPlaneInfo)
 
 	require.NoError(t, err)
 	assert.Len(t, result, 1)

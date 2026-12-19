@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestBuildBindingOutputDirResolver(t *testing.T) {
@@ -25,8 +25,8 @@ func TestBuildBindingOutputDirResolver(t *testing.T) {
 		addComponent(t, idx, namespace, "my-comp", "my-proj", "/repo/projects/my-proj/components/my-comp/component.yaml")
 		addBinding(t, idx, namespace, "my-comp-dev", "my-proj", "my-comp", "dev", "/repo/projects/my-proj/components/my-comp/bindings/my-comp-dev.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, "/repo/projects/my-proj/components/my-comp/bindings", resolver("my-proj", "my-comp"))
 	})
@@ -42,8 +42,8 @@ func TestBuildBindingOutputDirResolver(t *testing.T) {
 
 		addComponent(t, idx, namespace, "my-comp", "my-proj", compFile)
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, filepath.Join(compDir, "release-bindings"), resolver("my-proj", "my-comp"))
 	})
@@ -60,16 +60,16 @@ func TestBuildBindingOutputDirResolver(t *testing.T) {
 
 		addComponent(t, idx, namespace, "my-comp", "my-proj", compFile)
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, filepath.Join(compDir, "release-bindings"), resolver("my-proj", "my-comp"))
 	})
 
 	t.Run("component not found: returns empty string", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildBindingOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildBindingOutputDirResolver(fsIndex, namespace)
 
 		assert.Empty(t, resolver("nonexistent-proj", "nonexistent-comp"))
 	})
@@ -81,7 +81,7 @@ func addComponent(t *testing.T, idx *index.Index, namespace, name, project, file
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -105,7 +105,7 @@ func addBinding(t *testing.T, idx *index.Index, namespace, name, project, compon
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ReleaseBinding",
 				"metadata": map[string]any{
 					"name":      name,

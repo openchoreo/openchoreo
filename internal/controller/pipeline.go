@@ -1,10 +1,10 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
 
 import (
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // FindRootEnvironment finds the root environment in a deployment pipeline: the
@@ -12,6 +12,6 @@ import (
 // endpoints are first deployed. See DeploymentPipeline.RootEnvironment, which
 // the rollback guard also uses, so both agree on which environment auto-deploy
 // targets.
-func FindRootEnvironment(pipeline *openchoreov1alpha1.DeploymentPipeline) (string, error) {
+func FindRootEnvironment(pipeline *openritiv1alpha1.DeploymentPipeline) (string, error) {
 	return pipeline.RootEnvironment()
 }

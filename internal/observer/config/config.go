@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,11 +22,11 @@ import (
 	"github.com/knadh/koanf/v2"
 	"gopkg.in/yaml.v3"
 
-	"github.com/openchoreo/openchoreo/internal/auditconfig"
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
+	"github.com/openriti-platform/openriti/internal/auditconfig"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	"github.com/openriti-platform/openriti/internal/observer/notifications/destination"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/subject"
 )
 
 // MaxLimit is the maximum number of results that can be returned by any query endpoint.
@@ -37,6 +38,9 @@ const (
 	storeBackendSQLite     = "sqlite"
 	storeBackendPostgreSQL = "postgresql"
 )
+
+// defaultAlertStoreDSN is the SQLite file the alert store uses by default.
+const defaultAlertStoreDSN = "file:/data/alerts.db?_journal=WAL"
 
 // Config holds all configuration for the logging service
 type Config struct {
@@ -130,7 +134,7 @@ type AlertingConfig struct {
 	RCAServiceURL string `koanf:"rca.service.url"`
 	// AIRCAEnabled controls whether AI-powered root cause analysis is enabled.
 	AIRCAEnabled bool `koanf:"ai.rca.enabled"`
-	// ObservabilityNamespace is the Kubernetes namespace where openchoreo-observability-plane is deployed.
+	// ObservabilityNamespace is the Kubernetes namespace where openriti-observability-plane is deployed.
 	// Used for creating/listing PrometheusRule CRs for metric-based alerting.
 	ObservabilityNamespace string `koanf:"observability.namespace"`
 	// AlertStoreBackend controls where fired alert entries are persisted.
@@ -197,13 +201,17 @@ type DeliveryInsightsConfig struct {
 	// incident resolutions do not bump ingestion timestamps, so pure watermark
 	// increments would miss them).
 	IncidentLookback time.Duration `koanf:"aggregation.incident.lookback"`
+	// DisabledReason is why Delivery Insights was turned off although Enabled was
+	// set: its configuration did not validate. Nil otherwise. Not loaded from
+	// anything; validation sets it, and startup logs it.
+	DisabledReason error `koanf:"-"`
 }
 
 // UIDResolverConfig holds configuration for the resource UID resolver
-// which resolves resource names to UIDs via the openchoreo-api
+// which resolves resource names to UIDs via the openriti-api
 type UIDResolverConfig struct {
-	// OpenChoreoAPIURL is the base URL for the openchoreo-api service
-	OpenChoreoAPIURL string `koanf:"openchoreo.api.url"`
+	// OpenRitiAPIURL is the base URL for the openriti-api service
+	OpenRitiAPIURL string `koanf:"openriti.api.url"`
 	// OAuthTokenURL is the OAuth2 token endpoint URL for client credentials grant
 	OAuthTokenURL string `koanf:"oauth.token.url"`
 	// OAuthClientID is the OAuth2 client ID for authentication
@@ -224,7 +232,7 @@ type UIDResolverConfig struct {
 	// Timeout is the HTTP client timeout for API calls
 	Timeout time.Duration `koanf:"timeout"`
 	// MaxAuthRetry is the maximum number of additional attempts after a 401
-	// response from openchoreo-api when resolving a resource UID.
+	// response from openriti-api when resolving a resource UID.
 	MaxAuthRetry int `koanf:"max.auth.retry"`
 }
 
@@ -317,7 +325,7 @@ func Load() (*Config, error) {
 		"METRICS_ADAPTER_TIMEOUT":                   "adapters.metrics.adapter.timeout",
 		"FINOPS_ADAPTER_URL":                        "adapters.finops.adapter.url",
 		"FINOPS_ADAPTER_TIMEOUT":                    "adapters.finops.adapter.timeout",
-		"UID_RESOLVER_OPENCHOREO_API_URL":           "uid_resolver.openchoreo.api.url",
+		"UID_RESOLVER_OPENRITI_API_URL":             "uid_resolver.openriti.api.url",
 		"UID_RESOLVER_OAUTH_TOKEN_URL":              "uid_resolver.oauth.token.url",
 		"UID_RESOLVER_OAUTH_CLIENT_ID":              "uid_resolver.oauth.client.id",
 		"UID_RESOLVER_OAUTH_CLIENT_SECRET":          "uid_resolver.oauth.client.secret",
@@ -365,9 +373,16 @@ func Load() (*Config, error) {
 		}
 	}
 
+	// Before decoding, which fails the whole Load on one unparseable value.
+	enabledMalformed, malformedDeliveryInsights := dropMalformedDeliveryInsightsValues(k)
+
 	var cfg Config
 	if err := k.Unmarshal("", &cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+	if malformedDeliveryInsights != nil && (cfg.DeliveryInsights.Enabled || enabledMalformed) {
+		cfg.DeliveryInsights.Enabled = false
+		cfg.DeliveryInsights.DisabledReason = malformedDeliveryInsights
 	}
 
 	// Parse CORS allowed origins from comma-separated env var
@@ -476,9 +491,9 @@ func getDefaults() map[string]interface{} {
 		"alerting": map[string]interface{}{
 			"rca.service.url":              "http://sre-agent:8080",
 			"ai.rca.enabled":               false,
-			"observability.namespace":      "openchoreo-observability-plane",
+			"observability.namespace":      "openriti-observability-plane",
 			"alert.store.backend":          "sqlite",
-			"alert.store.dsn":              "file:/data/alerts.db?_journal=WAL",
+			"alert.store.dsn":              defaultAlertStoreDSN,
 			"alert.suppression.window":     "1h",
 			"notification.max.attempts":    3,
 			"notification.attempt.timeout": "10s",
@@ -515,10 +530,10 @@ func getDefaults() map[string]interface{} {
 			"tracing.rawquery.burst":               5,
 		},
 		"uid_resolver": map[string]interface{}{
-			"openchoreo.api.url":       "http://api.openchoreo.localhost:9099",
-			"oauth.token.url":          "http://thunder.openchoreo.localhost:8080/oauth2/token",
-			"oauth.client.id":          "openchoreo-observer-resource-reader-client",
-			"oauth.client.secret":      "openchoreo-observer-resource-reader-client-secret",
+			"openriti.api.url":         "http://api.openriti.localhost:9099",
+			"oauth.token.url":          "http://thunder.openriti.localhost:8080/oauth2/token",
+			"oauth.client.id":          "openriti-observer-resource-reader-client",
+			"oauth.client.secret":      "openriti-observer-resource-reader-client-secret",
 			"tls.insecure.skip.verify": false,
 			"timeout":                  "30s",
 			"max.auth.retry":           2,
@@ -596,13 +611,14 @@ func (c *Config) validateAlertStore() error {
 	case "", storeBackendSQLite:
 		c.Alerting.AlertStoreBackend = storeBackendSQLite
 		if strings.TrimSpace(c.Alerting.AlertStoreDSN) == "" {
-			c.Alerting.AlertStoreDSN = "file:/data/alerts.db?_journal=WAL"
+			c.Alerting.AlertStoreDSN = defaultAlertStoreDSN
 		}
 		// The delivery insights store shares this file by default, so both handles need
 		// wait on each other's write lock rather than failing with SQLITE_BUSY.
 		c.Alerting.AlertStoreDSN = ensureSQLiteBusyTimeout(c.Alerting.AlertStoreDSN)
 	case storeBackendPostgreSQL:
-		if strings.TrimSpace(c.Alerting.AlertStoreDSN) == "" {
+		// The SQLite default still being here means no DSN was configured for PostgreSQL.
+		if dsn := strings.TrimSpace(c.Alerting.AlertStoreDSN); dsn == "" || dsn == defaultAlertStoreDSN {
 			return fmt.Errorf("alert.store.dsn is required when alert.store.backend=postgresql")
 		}
 	default:
@@ -653,6 +669,61 @@ func ensureSQLiteBusyTimeout(dsn string) string {
 	return fmt.Sprintf("%s%s_pragma=busy_timeout(%d)", dsn, separator, sqliteBusyTimeoutMs)
 }
 
+// deliveryInsightsDurationKeys are the delivery insights settings decoded as
+// durations, and deliveryInsightsEnabledKey the one decoded as a bool.
+var deliveryInsightsDurationKeys = []string{
+	"deliveryinsights.aggregation.interval",
+	"deliveryinsights.aggregation.overlap",
+	"deliveryinsights.aggregation.attribution.window",
+	"deliveryinsights.aggregation.incident.lookback",
+}
+
+const deliveryInsightsEnabledKey = "deliveryinsights.enabled"
+
+// dropMalformedDeliveryInsightsValues removes every delivery insights value that
+// would not decode, and returns what was wrong with them. Decoding fails Load on
+// a single unparseable value -- an interval of "5ss" stopped the Observer, even
+// with the feature off -- so they are taken out first and the feature turned off
+// in their place, the way an invalid but parseable value is. enabledMalformed
+// reports that the switch itself was unparseable, which turns the feature off
+// rather than leaving it as nobody set it.
+func dropMalformedDeliveryInsightsValues(k *koanf.Koanf) (enabledMalformed bool, err error) {
+	for _, key := range deliveryInsightsDurationKeys {
+		value, ok := k.Get(key).(string)
+		if !ok {
+			continue
+		}
+		if _, parseErr := time.ParseDuration(value); parseErr != nil {
+			k.Delete(key)
+			err = errors.Join(err, fmt.Errorf("%s: %q is not a duration", key, value))
+		}
+	}
+	if value, ok := k.Get(deliveryInsightsEnabledKey).(string); ok {
+		if _, parseErr := strconv.ParseBool(value); parseErr != nil {
+			k.Delete(deliveryInsightsEnabledKey)
+			err = errors.Join(err, fmt.Errorf("%s: %q is not true or false", deliveryInsightsEnabledKey, value))
+			enabledMalformed = true
+		}
+	}
+	return enabledMalformed, err
+}
+
+// disableInvalidDeliveryInsights validates the delivery insights section and, when
+// it does not validate, turns the feature off instead of failing the Observer.
+// Delivery Insights is one optional feature on by default; a typo in one of its
+// settings must not take logs, alerts, traces and MCP down with it. The error is
+// kept in DisabledReason for startup to log.
+func (c *Config) disableInvalidDeliveryInsights() {
+	err := c.validateDeliveryInsightsStore()
+	if err == nil {
+		err = c.validateDeliveryInsights()
+	}
+	if err != nil && c.DeliveryInsights.Enabled {
+		c.DeliveryInsights.Enabled = false
+		c.DeliveryInsights.DisabledReason = err
+	}
+}
+
 // validateDeliveryInsights normalizes and validates the delivery insights section.
 func (c *Config) validateDeliveryInsights() error {
 	if !c.DeliveryInsights.Enabled {
@@ -677,8 +748,8 @@ func (c *Config) validateDeliveryInsights() error {
 // validate() to keep that function under the cyclomatic limit; these six checks
 // are one cohesive group and read better together than inline.
 func (c *Config) validateUIDResolver() error {
-	if c.UIDResolver.OpenChoreoAPIURL == "" {
-		return fmt.Errorf("uid resolver openchoreo API URL is required")
+	if c.UIDResolver.OpenRitiAPIURL == "" {
+		return fmt.Errorf("uid resolver openriti API URL is required")
 	}
 	if c.UIDResolver.OAuthTokenURL == "" {
 		return fmt.Errorf("uid resolver oauth token URL is required")
@@ -757,12 +828,7 @@ func (c *Config) validate() error {
 	if err := c.validateAlertNotifications(); err != nil {
 		return err
 	}
-	if err := c.validateDeliveryInsightsStore(); err != nil {
-		return err
-	}
-	if err := c.validateDeliveryInsights(); err != nil {
-		return err
-	}
+	c.disableInvalidDeliveryInsights()
 
 	if err := c.validateTracingRawQuery(); err != nil {
 		return err

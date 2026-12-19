@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -44,6 +44,22 @@ export class WorkloadConfigPO {
         { timeout: 60_000, intervals: [3_000] },
       )
       .toBe(true);
+  }
+
+  // ── Endpoint operations ─────────────────────────────────────────────
+
+  // Needs a legacy-endpoints ComponentType; returns to the Container tab.
+  async addHttpEndpoint(port = 8080): Promise<void> {
+    await this.page.getByRole('tab', { name: /^Endpoints/ }).click();
+    await this.page
+      .getByRole('button', { name: 'Add Endpoint', exact: true })
+      .click();
+    await this.page.getByRole('spinbutton').first().fill(String(port));
+    // The button reads "Save" but its accessible name is "Save changes".
+    await this.page
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click();
+    await this.page.getByRole('tab', { name: 'Container' }).click();
   }
 
   // ── Env var operations ──────────────────────────────────────────────

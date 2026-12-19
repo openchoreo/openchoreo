@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package patch
@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/openchoreo/openchoreo/internal/clone"
+	"github.com/openriti-platform/openriti/internal/clone"
 )
 
 // mergeShallowAtPointer performs a shallow merge at the location specified by the pointer.

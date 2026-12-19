@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package casbin
@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // ============================================================================
@@ -277,11 +277,11 @@ func (ce *CasbinEnforcer) check(request *authzcore.EvaluateRequest) (*authzcore.
 		}
 		if result {
 			decision.Decision = true
-			resourceInfo := fmt.Sprintf("hierarchy '%s'", resourcePath)
+			resourceInfo := fmt.Sprintf("hierarchy %q", resourcePath)
 			if request.Resource.ID != "" {
 				resourceInfo = fmt.Sprintf("%s (id: %s)", resourceInfo, request.Resource.ID)
 			}
-			decision.Context.Reason = fmt.Sprintf("Access granted: entitlement value '%s' authorized to perform '%s' on %s", entitlementValue, request.Action, resourceInfo)
+			decision.Context.Reason = fmt.Sprintf("Access granted: entitlement value %q authorized to perform %q on %s", entitlementValue, request.Action, resourceInfo)
 			break
 		}
 	}

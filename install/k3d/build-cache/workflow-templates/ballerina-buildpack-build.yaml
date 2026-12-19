@@ -11,7 +11,7 @@ spec:
           - name: git-revision
           - name: build-env
           - name: build-cache
-            default: "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100"
+            default: "build-cache.openriti-workflow-plane.svc.cluster.local:5100"
           - name: cache-layers-mode
             default: "reuse"
       volumes:
@@ -28,7 +28,7 @@ spec:
             name: "{{workflow.parameters.workflowrun-name}}-registries-conf"
             optional: true
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.2
+        image: ghcr.io/openriti-platform/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'
@@ -59,6 +59,15 @@ spec:
               ls -la "$WORKDIR/"
               exit 1
             fi
+
+            APP_PATH_ABS=$(readlink -f -- "$WORKDIR/$APP_PATH")
+            case "${APP_PATH_ABS}/" in
+              "$(readlink -f -- "$WORKDIR")"/*) ;;
+              *)
+                echo ">> Error: The specified application path '$APP_PATH' resolves outside the repository"
+                exit 1
+                ;;
+            esac
 
             mkdir -p /storage/run /storage/graph
             cat > /etc/containers/storage.conf <<STEOF
@@ -102,10 +111,10 @@ spec:
               sleep 1
             done
 
-            # ghcr.io/openchoreo/buildpack/ballerina:18
-            BUILDER="ghcr.io/openchoreo/buildpack/ballerina@sha256:4615d47b43885210b2ae9a9b6f327cd8c10165a2d5af8e13dce6fcfefeae8a0d"
-            # ghcr.io/openchoreo/buildpack/ballerina:18-run
-            RUN_IMAGE="ghcr.io/openchoreo/buildpack/ballerina@sha256:121499416443e19dcb43a22e7acfa246d29427a978a43b29b5b4e7a8385b222c"
+            # ghcr.io/openriti-platform/buildpack/ballerina:18
+            BUILDER="ghcr.io/openriti-platform/buildpack/ballerina@sha256:4615d47b43885210b2ae9a9b6f327cd8c10165a2d5af8e13dce6fcfefeae8a0d"
+            # ghcr.io/openriti-platform/buildpack/ballerina:18-run
+            RUN_IMAGE="ghcr.io/openriti-platform/buildpack/ballerina@sha256:121499416443e19dcb43a22e7acfa246d29427a978a43b29b5b4e7a8385b222c"
 
             # Build --env flags as argv entries, not shell fragments.
             # Base64 keeps embedded newlines within a single argv entry.
@@ -152,9 +161,10 @@ spec:
               if [ "$CACHE_LAYERS_MODE" = "rebuild" ]; then CLEAR_CACHE_ARG="--clear-cache"; fi
 
               pack build "$PUBLISH_REF" \
+                --network host \
                 --builder "$BUILDER" \
                 --run-image "$RUN_IMAGE" \
-                --path "$WORKDIR/$APP_PATH" \
+                --path "$APP_PATH_ABS" \
                 --volume "/generated-artifacts:/app/generated-artifacts:rw" \
                 --pull-policy always \
                 --publish \
@@ -170,10 +180,11 @@ spec:
             fi
 
             pack build "$IMAGE" \
+              --network host \
               --builder "$BUILDER" \
               --run-image "$RUN_IMAGE" \
               --docker-host inherit \
-              --path "$WORKDIR/$APP_PATH" \
+              --path "$APP_PATH_ABS" \
               --volume "/generated-artifacts:/app/generated-artifacts:rw" \
               --pull-policy always \
               $PACK_REGISTRY_ARGS \

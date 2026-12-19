@@ -2,7 +2,7 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a WebSocket echo service in OpenChoreo from a pre-built container image. The service accepts WebSocket connections and echoes back any messages sent to it.
+This sample demonstrates how to deploy a WebSocket echo service in OpenRiti from a pre-built container image. The service accepts WebSocket connections and echoes back any messages sent to it.
 
 The service is deployed from the pre-built image:
 `jmalloc/echo-server:latest`
@@ -15,10 +15,10 @@ The service is deployed from the pre-built image:
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo:
+The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
 ```
 
 > [!NOTE]
@@ -33,7 +33,7 @@ You can test the WebSocket service using `wscat` (install via `npm install -g ws
 The service is exposed at the base path `/{component-name}-{endpoint-name}`. For this sample, the component name is `echo-websocket-service` and endpoint name is `websocket`.
 
 ```bash
-wscat -c "ws://localhost:19080/echo-websocket-service-websocket/.ws" --header "Host: development-default.openchoreoapis.localhost"
+wscat -c "ws://localhost:19080/echo-websocket-service-websocket/.ws" --header "Host: development-default.openritiapis.localhost"
 ```
 
 Once connected, type any message and press Enter. The server will echo back the same message.
@@ -64,12 +64,12 @@ If you cannot access the service:
 
 3. Verify the HTTPRoute is configured correctly:
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=echo-websocket-service -o yaml
+   kubectl get httproute -A -l openriti.dev/component=echo-websocket-service -o yaml
    ```
 
 4. Check the deployment status:
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=echo-websocket-service
+   kubectl get deployment -A -l openriti.dev/component=echo-websocket-service
    ```
 
 ## Clean Up
@@ -77,5 +77,5 @@ If you cannot access the service:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/echo-websocket-service/echo-websocket-service.yaml
 ```

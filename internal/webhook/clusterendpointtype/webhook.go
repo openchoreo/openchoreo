@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterendpointtype
@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	endpointvalidation "github.com/openchoreo/openchoreo/internal/validation/endpoint"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	endpointvalidation "github.com/openriti-platform/openriti/internal/validation/endpoint"
 )
 
 var clusterendpointtypelog = logf.Log.WithName("clusterendpointtype-resource")
@@ -24,12 +24,12 @@ var clusterendpointtypelog = logf.Log.WithName("clusterendpointtype-resource")
 // SetupClusterEndpointTypeWebhookWithManager registers the validating webhook
 // for ClusterEndpointType in the manager.
 func SetupClusterEndpointTypeWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ClusterEndpointType{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ClusterEndpointType{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-clusterendpointtype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=clusterendpointtypes,verbs=create;update,versions=v1alpha1,name=vclusterendpointtype-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-clusterendpointtype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=clusterendpointtypes,verbs=create;update,versions=v1alpha1,name=vclusterendpointtype-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates ClusterEndpointType resources.
 // +kubebuilder:object:generate=false
@@ -39,7 +39,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate runs the endpoint-type spec validator on creation.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	cet, ok := obj.(*openchoreodevv1alpha1.ClusterEndpointType)
+	cet, ok := obj.(*openritidevv1alpha1.ClusterEndpointType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterEndpointType object but got %T", obj)
 	}
@@ -51,10 +51,10 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 // snapshot of the type in their EndpointRelease, so an update affects only
 // releases cut after it; validating it here keeps those releases renderable.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	if _, ok := oldObj.(*openchoreodevv1alpha1.ClusterEndpointType); !ok {
+	if _, ok := oldObj.(*openritidevv1alpha1.ClusterEndpointType); !ok {
 		return nil, fmt.Errorf("expected a ClusterEndpointType object for the oldObj but got %T", oldObj)
 	}
-	cet, ok := newObj.(*openchoreodevv1alpha1.ClusterEndpointType)
+	cet, ok := newObj.(*openritidevv1alpha1.ClusterEndpointType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterEndpointType object for the newObj but got %T", newObj)
 	}
@@ -65,13 +65,13 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 // ValidateDelete is a no-op. Existing Endpoints keep rendering from the
 // snapshot pinned in their EndpointRelease.
 func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	if _, ok := obj.(*openchoreodevv1alpha1.ClusterEndpointType); !ok {
+	if _, ok := obj.(*openritidevv1alpha1.ClusterEndpointType); !ok {
 		return nil, fmt.Errorf("expected a ClusterEndpointType object but got %T", obj)
 	}
 	return nil, nil
 }
 
-func validate(cet *openchoreodevv1alpha1.ClusterEndpointType) error {
+func validate(cet *openritidevv1alpha1.ClusterEndpointType) error {
 	if errs := endpointvalidation.ValidateClusterEndpointTypeSpec(&cet.Spec, field.NewPath("spec")); len(errs) > 0 {
 		return apierrors.NewInvalid(cet.GroupVersionKind().GroupKind(), cet.GetName(), errs)
 	}

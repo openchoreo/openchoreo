@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflowplane_test
@@ -8,8 +8,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterworkflowplane"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/clusterworkflowplane"
 )
 
 func TestNewClusterWorkflowPlaneCreatedCondition(t *testing.T) {
@@ -78,7 +78,7 @@ func TestNewClusterWorkflowPlaneCreatedCondition_LastTransitionTimeSet(t *testin
 }
 
 func TestClusterWorkflowPlaneCleanupFinalizerValue(t *testing.T) {
-	const want = "openchoreo.dev/clusterworkflowplane-cleanup"
+	const want = "openriti.dev/clusterworkflowplane-cleanup"
 	if clusterworkflowplane.ClusterWorkflowPlaneCleanupFinalizer != want {
 		t.Errorf("ClusterWorkflowPlaneCleanupFinalizer: got %q, want %q",
 			clusterworkflowplane.ClusterWorkflowPlaneCleanupFinalizer, want)

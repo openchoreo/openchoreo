@@ -1,7 +1,7 @@
 # ClusterDataPlane CR for e2e testing
 # Cluster-scoped DataPlane that can be referenced from any control plane namespace.
 # The clusterAgent.clientCA.value is replaced at apply time by the Makefile.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterDataPlane
 metadata:
   name: e2e-shared
@@ -16,7 +16,7 @@ spec:
     ingress:
       external:
         name: gateway-default
-        namespace: openchoreo-data-plane
+        namespace: openriti-data-plane
         http:
           port: 29080
           host: e2e-dp.local
@@ -25,7 +25,7 @@ spec:
           host: e2e-dp.local
       internal:
         name: gateway-internal
-        namespace: openchoreo-data-plane
+        namespace: openriti-data-plane
         http:
           port: 18080
           host: e2e-dp-internal.local

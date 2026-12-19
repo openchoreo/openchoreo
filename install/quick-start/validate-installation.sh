@@ -36,20 +36,20 @@ validate_helm_releases() {
     log_info "Validating Helm releases..."
     
     local expected_releases=(
-        "openchoreo-data-plane:$DATA_PLANE_NS"
-        "openchoreo-control-plane:$CONTROL_PLANE_NS"
+        "openriti-data-plane:$DATA_PLANE_NS"
+        "openriti-control-plane:$CONTROL_PLANE_NS"
     )
 
     if [[ "$ENABLE_WORKFLOW_PLANE" == "true" ]]; then
         expected_releases+=(
-            "openchoreo-workflow-plane:$WORKFLOW_PLANE_NS"
+            "openriti-workflow-plane:$WORKFLOW_PLANE_NS"
             "registry:$WORKFLOW_PLANE_NS"
         )
     fi
 
     if [[ "$ENABLE_OBSERVABILITY" == "true" ]]; then
         expected_releases+=(
-            "openchoreo-observability-plane:$OBSERVABILITY_NS"
+            "openriti-observability-plane:$OBSERVABILITY_NS"
             "observability-logs-opensearch:$OBSERVABILITY_NS"
             "observability-traces-opensearch:$OBSERVABILITY_NS"
             "observability-metrics-prometheus:$OBSERVABILITY_NS"
@@ -164,7 +164,7 @@ validate_ingress() {
     log_info "Validating Kgateway ingress..."
 
     # Check if Kgateway deployment exists
-    if ! kubectl get deployment -n openchoreo-control-plane gateway-default >/dev/null 2>&1; then
+    if ! kubectl get deployment -n openriti-control-plane gateway-default >/dev/null 2>&1; then
         log_warning "Kgateway deployment not found - gateway may not be active"
         return 0
     fi
@@ -237,4 +237,4 @@ if ! run_validation; then
     exit 1
 fi
 
-log_success "OpenChoreo installation validation completed successfully!"
+log_success "OpenRiti installation validation completed successfully!"

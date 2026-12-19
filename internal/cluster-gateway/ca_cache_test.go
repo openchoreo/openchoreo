@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -19,8 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/cluster-gateway/fabric"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/cluster-gateway/fabric"
 )
 
 // sharedPlaneTenants returns n DataPlanes on plane "prod", one per namespace
@@ -47,13 +47,13 @@ func sharedPlaneTenantsWithCA(n int, ca []byte) []client.Object {
 				ObjectMeta: metav1.ObjectMeta{Name: "agent-ca", Namespace: namespace},
 				Data:       map[string][]byte{"ca.crt": tenantCA},
 			},
-			&openchoreov1alpha1.DataPlane{
+			&openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: namespace},
-				Spec: openchoreov1alpha1.DataPlaneSpec{
+				Spec: openritiv1alpha1.DataPlaneSpec{
 					PlaneID: "prod",
-					ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-						ClientCA: openchoreov1alpha1.ValueFrom{
-							SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{Name: "agent-ca", Key: "ca.crt"},
+					ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+						ClientCA: openritiv1alpha1.ValueFrom{
+							SecretKeyRef: &openritiv1alpha1.SecretKeyReference{Name: "agent-ca", Key: "ca.crt"},
 						},
 					},
 				},
@@ -158,12 +158,12 @@ func TestConnect_GoesAheadWithTheCRsReadInTime(t *testing.T) {
 	connectLookupTimeout = 150 * time.Millisecond
 	t.Cleanup(func() { connectLookupTimeout = previous })
 
-	inline := &openchoreov1alpha1.DataPlane{
+	inline := &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "inline"},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{Value: "inline ca"},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{Value: "inline ca"},
 			},
 		},
 	}
@@ -452,13 +452,13 @@ func TestRevalidation_BackoffEndsWithItsContext(t *testing.T) {
 
 // planeOf returns the DataPlane namespace/dp on plane "prod" at the given
 // generation, with caPEM as its inline client CA.
-func planeOf(namespace string, generation int64, caPEM []byte) *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{
+func planeOf(namespace string, generation int64, caPEM []byte) *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: namespace, Generation: generation},
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			PlaneID: "prod",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{Value: string(caPEM)},
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{Value: string(caPEM)},
 			},
 		},
 	}
@@ -469,7 +469,7 @@ func crGetCountingClient(crGets *atomic.Int32, objects ...client.Object) client.
 	return fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(objects...).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-				if _, isPlane := obj.(*openchoreov1alpha1.DataPlane); isPlane {
+				if _, isPlane := obj.(*openritiv1alpha1.DataPlane); isPlane {
 					crGets.Add(1)
 				}
 				return c.Get(ctx, key, obj, opts...)
@@ -677,7 +677,7 @@ func TestRevalidation_DoesNotApplyACAFetchedBeforeANewerOneWasApplied(t *testing
 		"the CA is changed in the CR": {
 			objects: []client.Object{planeOf("ns1", 1, oldPEM)}, namespace: "ns1", name: "dp",
 			change: func(t *testing.T, live client.Client) {
-				plane := &openchoreov1alpha1.DataPlane{}
+				plane := &openritiv1alpha1.DataPlane{}
 				require.NoError(t, live.Get(ctx, client.ObjectKey{Namespace: "ns1", Name: "dp"}, plane))
 				plane.Spec.ClusterAgent.ClientCA.Value = string(newPEM)
 				require.NoError(t, live.Update(ctx, plane))
@@ -752,7 +752,7 @@ func TestRevalidation_DoesNotApplyACAFetchedBeforeAnAgentConnected(t *testing.T)
 
 	// The CA is rotated, and an agent holding a certificate of the old CA
 	// connects. The connect reads the rotated CR and leaves it out.
-	rotated := &openchoreov1alpha1.DataPlane{}
+	rotated := &openritiv1alpha1.DataPlane{}
 	require.NoError(t, live.Get(ctx, client.ObjectKey{Namespace: "ns1", Name: "dp"}, rotated))
 	rotated.Spec.ClusterAgent.ClientCA.Value = string(newPEM)
 	require.NoError(t, live.Update(ctx, rotated))
@@ -787,7 +787,7 @@ func TestRevalidation_FetchesAgainWhenItsCAIsOutdated(t *testing.T) {
 			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
 				// While the first fetch is under way, another re-validation of
 				// the same CR runs from start to end.
-				if _, isPlane := obj.(*openchoreov1alpha1.DataPlane); isPlane && crGets.Add(1) == 1 {
+				if _, isPlane := obj.(*openritiv1alpha1.DataPlane); isPlane && crGets.Add(1) == 1 {
 					_, _, err := s.revalidateCRFromAPIServer(ctx, planeTypeDataPlane, "prod", "ns1", "dp", 0)
 					require.NoError(t, err)
 				}
@@ -828,7 +828,7 @@ func TestConnect_AppliesANotificationThatArrivedWhileItWasUnderWay(t *testing.T)
 
 	// The CA is rotated and the notification is handled before the connection
 	// is registered.
-	rotated := &openchoreov1alpha1.DataPlane{}
+	rotated := &openritiv1alpha1.DataPlane{}
 	require.NoError(t, live.Get(context.Background(), client.ObjectKey{Namespace: "ns1", Name: "dp"}, rotated))
 	rotated.Spec.ClusterAgent.ClientCA.Value = string(encodeCertToPEM(t, newCA))
 	require.NoError(t, live.Update(context.Background(), rotated))

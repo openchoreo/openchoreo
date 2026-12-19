@@ -1,0 +1,43 @@
+{{- if .Values.tls.enabled }}
+{{- $dnsNames := .Values.tls.dnsNames -}}
+{{- if not $dnsNames -}}
+{{- fail "Set tls.dnsNames when tls.enabled=true" -}}
+{{- end -}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openriti-observability-plane-ca
+  namespace: {{ .Release.Namespace }}
+spec:
+  isCA: true
+  commonName: "OpenRiti Observability Plane CA"
+  subject:
+    organizations:
+      - OpenRiti
+  secretName: openriti-observability-plane-ca
+  duration: 87600h # 10 years
+  renewBefore: 720h # 30 days
+  privateKey:
+    algorithm: RSA
+    size: 4096
+  issuerRef:
+    name: self-signed-issuer
+    kind: Issuer
+    group: cert-manager.io
+
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openriti-observability-plane-wildcard
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: openriti-observability-plane-wildcard
+  issuerRef:
+    name: openriti-observability-plane-ca-issuer
+    kind: Issuer
+  dnsNames:
+  {{- range $dnsName := $dnsNames }}
+  - {{ $dnsName | quote }}
+  {{- end }}
+{{- end }}

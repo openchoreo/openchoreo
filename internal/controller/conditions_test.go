@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -10,8 +10,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/template"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 func TestNeedConditionUpdate(t *testing.T) {
@@ -319,7 +319,7 @@ func TestNewConditionBoundKeepsValidUTF8(t *testing.T) {
 // The bound applies through the Mark* helpers too, which is how reconcilers actually
 // record a render failure.
 func TestMarkFalseConditionBoundsTheMessage(t *testing.T) {
-	rb := &openchoreov1alpha1.ReleaseBinding{}
+	rb := &openritiv1alpha1.ReleaseBinding{}
 
 	MarkFalseCondition(rb, "ReleaseSynced", "RenderingFailed", strings.Repeat("y", 100_000))
 

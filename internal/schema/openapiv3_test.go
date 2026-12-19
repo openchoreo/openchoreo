@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package schema
@@ -576,7 +576,7 @@ func TestOpenAPIV3ToResolvedSchema_PreservesVendorExtensions(t *testing.T) {
 			"replicas": map[string]any{
 				"type":    "integer",
 				"default": float64(1),
-				"x-openchoreo-backstage-portal": map[string]any{
+				"x-openriti-backstage-portal": map[string]any{
 					"ui:field": "RepoUrlPicker",
 					"ui:options": map[string]any{
 						"allowedHosts": []any{"github.com"},
@@ -586,7 +586,7 @@ func TestOpenAPIV3ToResolvedSchema_PreservesVendorExtensions(t *testing.T) {
 			"imagePullPolicy": map[string]any{
 				"type":    "string",
 				"default": "IfNotPresent",
-				"x-openchoreo-pull-portal": map[string]any{
+				"x-openriti-pull-portal": map[string]any{
 					"ui:field": "RepoUrlPicker",
 				},
 			},
@@ -600,21 +600,21 @@ func TestOpenAPIV3ToResolvedSchema_PreservesVendorExtensions(t *testing.T) {
 
 	props := resolved["properties"].(map[string]any)
 
-	// Verify x-openchoreo-backstage-portal is preserved on replicas
+	// Verify x-openriti-backstage-portal is preserved on replicas
 	replicas := props["replicas"].(map[string]any)
-	ext, ok := replicas["x-openchoreo-backstage-portal"].(map[string]any)
+	ext, ok := replicas["x-openriti-backstage-portal"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-backstage-portal on replicas")
+		t.Fatal("expected x-openriti-backstage-portal on replicas")
 	}
 	if ext["ui:field"] != "RepoUrlPicker" {
 		t.Fatalf("expected ui:field=RepoUrlPicker, got %v", ext["ui:field"])
 	}
 
-	// Verify x-openchoreo-pull-portal is preserved on imagePullPolicy
+	// Verify x-openriti-pull-portal is preserved on imagePullPolicy
 	ipp := props["imagePullPolicy"].(map[string]any)
-	ext2, ok := ipp["x-openchoreo-pull-portal"].(map[string]any)
+	ext2, ok := ipp["x-openriti-pull-portal"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-pull-portal on imagePullPolicy")
+		t.Fatal("expected x-openriti-pull-portal on imagePullPolicy")
 	}
 	if ext2["ui:field"] != "RepoUrlPicker" {
 		t.Fatalf("expected ui:field=RepoUrlPicker, got %v", ext2["ui:field"])
@@ -643,7 +643,7 @@ func TestOpenAPIV3ToResolvedSchema_VendorExtensionsWithRefSiblings(t *testing.T)
 		"properties": map[string]any{
 			"resources": map[string]any{
 				"$ref": "#/$defs/ResourceRequirements",
-				"x-openchoreo-resources-portal": map[string]any{
+				"x-openriti-resources-portal": map[string]any{
 					"ui:field": "ResourcePicker",
 				},
 			},
@@ -673,9 +673,9 @@ func TestOpenAPIV3ToResolvedSchema_VendorExtensionsWithRefSiblings(t *testing.T)
 	}
 
 	// x-* sibling should be preserved after $ref resolution
-	ext, ok := resources["x-openchoreo-resources-portal"].(map[string]any)
+	ext, ok := resources["x-openriti-resources-portal"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-resources-portal preserved as $ref sibling")
+		t.Fatal("expected x-openriti-resources-portal preserved as $ref sibling")
 	}
 	if ext["ui:field"] != "ResourcePicker" {
 		t.Fatalf("expected ui:field=ResourcePicker, got %v", ext["ui:field"])
@@ -690,14 +690,14 @@ func TestOpenAPIV3ToResolvedSchema_NestedVendorExtensions(t *testing.T) {
 				"type": "object",
 				"properties": map[string]any{
 					"host": map[string]any{
-						"type":            "string",
-						"x-openchoreo-ui": map[string]any{"widget": "text"},
+						"type":          "string",
+						"x-openriti-ui": map[string]any{"widget": "text"},
 					},
 				},
-				"x-openchoreo-section": "advanced",
+				"x-openriti-section": "advanced",
 			},
 		},
-		"x-openchoreo-form-layout": "tabs",
+		"x-openriti-form-layout": "tabs",
 	}
 
 	resolved, err := OpenAPIV3ToResolvedSchema(schema)
@@ -706,23 +706,23 @@ func TestOpenAPIV3ToResolvedSchema_NestedVendorExtensions(t *testing.T) {
 	}
 
 	// Top-level extension
-	if resolved["x-openchoreo-form-layout"] != "tabs" {
-		t.Fatalf("expected top-level x-openchoreo-form-layout=tabs, got %v", resolved["x-openchoreo-form-layout"])
+	if resolved["x-openriti-form-layout"] != "tabs" {
+		t.Fatalf("expected top-level x-openriti-form-layout=tabs, got %v", resolved["x-openriti-form-layout"])
 	}
 
 	// Nested object-level extension
 	props := resolved["properties"].(map[string]any)
 	db := props["database"].(map[string]any)
-	if db["x-openchoreo-section"] != "advanced" {
-		t.Fatalf("expected x-openchoreo-section=advanced, got %v", db["x-openchoreo-section"])
+	if db["x-openriti-section"] != "advanced" {
+		t.Fatalf("expected x-openriti-section=advanced, got %v", db["x-openriti-section"])
 	}
 
 	// Deeply nested property-level extension
 	dbProps := db["properties"].(map[string]any)
 	host := dbProps["host"].(map[string]any)
-	hostExt, ok := host["x-openchoreo-ui"].(map[string]any)
+	hostExt, ok := host["x-openriti-ui"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-ui on host")
+		t.Fatal("expected x-openriti-ui on host")
 	}
 	if hostExt["widget"] != "text" {
 		t.Fatalf("expected widget=text, got %v", hostExt["widget"])
@@ -737,8 +737,8 @@ func TestOpenAPIV3ToResolvedSchema_DoesNotMutateInput(t *testing.T) {
 		},
 		"properties": map[string]any{
 			"port": map[string]any{
-				"$ref":            "#/$defs/Port",
-				"x-openchoreo-ui": "port-picker",
+				"$ref":          "#/$defs/Port",
+				"x-openriti-ui": "port-picker",
 			},
 		},
 	}
@@ -1111,7 +1111,7 @@ func TestStripVendorExtensions_PreservesXKubernetes(t *testing.T) {
 		"properties": map[string]any{
 			"data": map[string]any{
 				"type":                  "object",
-				"x-openchoreo-ui":       "custom",
+				"x-openriti-ui":         "custom",
 				"x-kubernetes-map-type": "granular",
 				"additionalProperties":  map[string]any{"type": "string"},
 			},
@@ -1146,8 +1146,8 @@ func TestStripVendorExtensions_PreservesXKubernetes(t *testing.T) {
 
 	// Nested: custom stripped, x-kubernetes-* preserved
 	data := props["data"].(map[string]any)
-	if _, ok := data["x-openchoreo-ui"]; ok {
-		t.Fatal("expected x-openchoreo-ui to be stripped")
+	if _, ok := data["x-openriti-ui"]; ok {
+		t.Fatal("expected x-openriti-ui to be stripped")
 	}
 	if v, ok := data["x-kubernetes-map-type"]; !ok || v != "granular" {
 		t.Fatal("expected x-kubernetes-map-type to be preserved")

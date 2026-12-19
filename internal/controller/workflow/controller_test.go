@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflow
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("Workflow Controller", func() {
@@ -27,19 +27,19 @@ var _ = Describe("Workflow Controller", func() {
 			Name:      resourceName,
 			Namespace: "default", // TODO(user):Modify as needed
 		}
-		workflow := &openchoreodevv1alpha1.Workflow{}
+		workflow := &openritidevv1alpha1.Workflow{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind Workflow")
 			err := k8sClient.Get(ctx, typeNamespacedName, workflow)
 			if err != nil && errors.IsNotFound(err) {
 				// Create a minimal valid Workflow with required resource.template
-				resource := &openchoreodevv1alpha1.Workflow{
+				resource := &openritidevv1alpha1.Workflow{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreodevv1alpha1.WorkflowSpec{
+					Spec: openritidevv1alpha1.WorkflowSpec{
 						RunTemplate: &runtime.RawExtension{
 							Raw: []byte(`{
 								"apiVersion": "argoproj.io/v1alpha1",
@@ -68,7 +68,7 @@ var _ = Describe("Workflow Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &openchoreodevv1alpha1.Workflow{}
+			resource := &openritidevv1alpha1.Workflow{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

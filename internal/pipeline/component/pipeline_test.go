@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -15,9 +15,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/context"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/renderer"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/context"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/renderer"
 )
 
 // testSnapshot is a test-only struct for parsing legacy ComponentEnvSnapshot YAML in tests
@@ -52,7 +52,7 @@ func resourceKindName(resource map[string]any) string {
 
 func TestPipeline_Render(t *testing.T) {
 	devEnvironmentYAML := `
-    apiVersion: openchoreo.dev/v1alpha1
+    apiVersion: openriti.dev/v1alpha1
     kind: Environment
     metadata:
       name: dev
@@ -68,7 +68,7 @@ func TestPipeline_Render(t *testing.T) {
           remoteJwks:
             uri: https://auth.example.com/.well-known/jwks.json`
 	devDataplaneYAML := `
-    apiVersion: openchoreo.dev/v1alpha1
+    apiVersion: openriti.dev/v1alpha1
     kind: DataPlane
     metadata:
       name: dev-dataplane
@@ -121,7 +121,7 @@ func TestPipeline_Render(t *testing.T) {
 			name:         "simple component without traits",
 			wantMetadata: &RenderMetadata{ResourceCount: 1, BaseResourceCount: 1, TraitCount: 0, TraitResourceCount: 0, Warnings: []string{}},
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -158,13 +158,13 @@ spec:
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   spec:
     replicas: 2
 `,
@@ -173,7 +173,7 @@ spec:
 		{
 			name: "component with includeWhen",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -215,32 +215,32 @@ spec:
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 - apiVersion: v1
   kind: Service
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 `,
 			wantErr: false,
 		},
 		{
 			name: "component with forEach",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -281,25 +281,25 @@ spec:
   metadata:
     name: secret1
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 - apiVersion: v1
   kind: Secret
   metadata:
     name: secret2
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 `,
 			wantErr: false,
 		},
@@ -308,7 +308,7 @@ spec:
 			wantMetadata:     &RenderMetadata{ResourceCount: 2, BaseResourceCount: 1, TraitCount: 1, TraitResourceCount: 1, Warnings: []string{}},
 			wantTargetPlanes: []string{v1alpha1.TargetPlaneDataPlane, v1alpha1.TargetPlaneObservabilityPlane},
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -361,25 +361,25 @@ spec:
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 - apiVersion: v1
   kind: Secret
   metadata:
     name: db-1-secret
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   data:
     database: mydb
 `,
@@ -389,7 +389,7 @@ spec:
 			name:         "component with trait patches",
 			wantMetadata: &RenderMetadata{ResourceCount: 1, BaseResourceCount: 1, TraitCount: 1, TraitResourceCount: 0, Warnings: []string{}},
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -442,13 +442,13 @@ spec:
     name: app
     labels:
       monitoring: enabled
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   spec:
     template:
       spec:
@@ -461,7 +461,7 @@ spec:
 		{
 			name: "embedded trait creates new resources",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -526,25 +526,25 @@ spec:
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 - apiVersion: v1
   kind: PersistentVolumeClaim
   metadata:
     name: app-data
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   spec:
     accessModes:
       - ReadWriteOnce
@@ -557,7 +557,7 @@ spec:
 		{
 			name: "embedded trait patches base resources",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -609,13 +609,13 @@ spec:
     name: app
     labels:
       monitoring: enabled
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   spec:
     template:
       spec:
@@ -628,7 +628,7 @@ spec:
 		{
 			name: "both embedded and component-level traits",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -700,13 +700,13 @@ spec:
   metadata:
     name: monitoring-config
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   data:
     enabled: "true"
 - apiVersion: apps/v1
@@ -714,25 +714,25 @@ spec:
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 - apiVersion: v1
   kind: Secret
   metadata:
     name: db-1-secret
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   data:
     database: mydb
 `,
@@ -741,7 +741,7 @@ spec:
 		{
 			name: "embedded trait with CEL bindings resolved from component parameters",
 			snapshotYAML: `
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentEnvSnapshot
 spec:
   environment: dev
@@ -805,25 +805,25 @@ spec:
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
 - apiVersion: v1
   kind: Service
   metadata:
     name: test-component-dev-12345678
     labels:
-      openchoreo.dev/component: test-app
-      openchoreo.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
-      openchoreo.dev/environment: dev
-      openchoreo.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
-      openchoreo.dev/namespace: test-namespace
-      openchoreo.dev/project: test-project
-      openchoreo.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
+      openriti.dev/component: test-app
+      openriti.dev/component-uid: a1b2c3d4-5678-90ab-cdef-1234567890ab
+      openriti.dev/environment: dev
+      openriti.dev/environment-uid: d4e5f6a7-8901-23de-f012-4567890abcde
+      openriti.dev/namespace: test-namespace
+      openriti.dev/project: test-project
+      openriti.dev/project-uid: b2c3d4e5-6789-01bc-def0-234567890abc
   spec:
     ports:
       - port: 8080
@@ -930,23 +930,23 @@ spec:
 					EnvironmentName:    "dev",
 					EnvironmentUID:     "d4e5f6a7-8901-23de-f012-4567890abcde",
 					Labels: map[string]string{
-						"openchoreo.dev/namespace":       "test-namespace",
-						"openchoreo.dev/project":         "test-project",
-						"openchoreo.dev/component":       "test-app",
-						"openchoreo.dev/environment":     "dev",
-						"openchoreo.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
-						"openchoreo.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
-						"openchoreo.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
+						"openriti.dev/namespace":       "test-namespace",
+						"openriti.dev/project":         "test-project",
+						"openriti.dev/component":       "test-app",
+						"openriti.dev/environment":     "dev",
+						"openriti.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
+						"openriti.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
 					},
 					Annotations: map[string]string{},
 					PodSelectors: map[string]string{
-						"openchoreo.dev/namespace":       "test-namespace",
-						"openchoreo.dev/project":         "test-project",
-						"openchoreo.dev/component":       "test-app",
-						"openchoreo.dev/environment":     "dev",
-						"openchoreo.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
-						"openchoreo.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
-						"openchoreo.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
+						"openriti.dev/namespace":       "test-namespace",
+						"openriti.dev/project":         "test-project",
+						"openriti.dev/component":       "test-app",
+						"openriti.dev/environment":     "dev",
+						"openriti.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
+						"openriti.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
 					},
 				},
 			}
@@ -1848,7 +1848,7 @@ func TestPipeline_DPResourceHashAnnotation(t *testing.T) {
 			templateMeta, _ := template["metadata"].(map[string]any)
 			annotations, _ := templateMeta["annotations"].(map[string]any)
 
-			hashValue, hasAnnotation := annotations["openchoreo.dev/dp-resource-hash"].(string)
+			hashValue, hasAnnotation := annotations["openriti.dev/dp-resource-hash"].(string)
 
 			if tt.wantAnnotation && !hasAnnotation {
 				t.Error("expected hash annotation but not found")
@@ -2009,7 +2009,7 @@ func getHashFromDeployment(resources []renderer.RenderedResource) string {
 			templateMeta := template["metadata"].(map[string]any)
 			annotations, _ := templateMeta["annotations"].(map[string]any)
 			if annotations != nil {
-				return annotations["openchoreo.dev/dp-resource-hash"].(string)
+				return annotations["openriti.dev/dp-resource-hash"].(string)
 			}
 		}
 	}
@@ -2139,7 +2139,7 @@ func computeTestHash(content []map[string]any) string {
 	templateMeta := template["metadata"].(map[string]any)
 	annotations := templateMeta["annotations"].(map[string]any)
 
-	return annotations["openchoreo.dev/dp-resource-hash"].(string)
+	return annotations["openriti.dev/dp-resource-hash"].(string)
 }
 
 // TestDPResourceHashDefaultCoversAllResources checks that without referenced-config rollout the
@@ -2593,7 +2593,7 @@ metadata: {name: dev-dataplane, namespace: test-namespace}
 spec: {secretStoreRef: {name: dev-vault-store}}`), dataplane); err != nil {
 			t.Fatalf("Failed to parse dataplane YAML: %v", err)
 		}
-		podSelectors := map[string]string{"openchoreo.dev/component": "test-app", "openchoreo.dev/environment": "dev"}
+		podSelectors := map[string]string{"openriti.dev/component": "test-app", "openriti.dev/environment": "dev"}
 
 		output, err := NewPipeline(WithReferencedConfigRollout(true)).Render(t.Context(), &RenderInput{
 			ComponentType:    &snapshot.Spec.ComponentType,
@@ -2752,8 +2752,8 @@ func TestDPResourceHashRestartOnChangeInvalid(t *testing.T) {
 		value any
 		want  string
 	}{
-		{name: "unknown string", value: "yes", want: `ConfigMap "app-env": annotation openchoreo.dev/restart-on-change must be "true" or "false", got "yes"`},
-		{name: "unquoted boolean", value: true, want: `ConfigMap "app-env": annotation openchoreo.dev/restart-on-change must be the string "true" or "false", got true (bool)`},
+		{name: "unknown string", value: "yes", want: `ConfigMap "app-env": annotation openriti.dev/restart-on-change must be "true" or "false", got "yes"`},
+		{name: "unquoted boolean", value: true, want: `ConfigMap "app-env": annotation openriti.dev/restart-on-change must be the string "true" or "false", got true (bool)`},
 	}
 
 	for _, tt := range tests {
@@ -2773,7 +2773,7 @@ func TestDPResourceHashRestartOnChangeInvalid(t *testing.T) {
 // withRestartOnChange sets the restart-on-change annotation on a resource and returns it.
 func withRestartOnChange(resource map[string]any, value any) map[string]any {
 	metadata := resource["metadata"].(map[string]any)
-	metadata["annotations"] = map[string]any{"openchoreo.dev/restart-on-change": value}
+	metadata["annotations"] = map[string]any{"openriti.dev/restart-on-change": value}
 	return resource
 }
 
@@ -2789,7 +2789,7 @@ func withPodTemplateHash(workload map[string]any, value string) map[string]any {
 		annotations = map[string]any{}
 		templateMeta["annotations"] = annotations
 	}
-	annotations["openchoreo.dev/dp-resource-hash"] = value
+	annotations["openriti.dev/dp-resource-hash"] = value
 	return workload
 }
 
@@ -2876,7 +2876,7 @@ func hashTestInput(previous []map[string]any) *RenderInput {
 
 // podTemplateHash returns the dp-resource-hash annotation on the workload's pod template, or "".
 func podTemplateHash(workload map[string]any) string {
-	value, _ := podTemplateAnnotation(workload, "openchoreo.dev/dp-resource-hash")
+	value, _ := podTemplateAnnotation(workload, "openriti.dev/dp-resource-hash")
 	return value
 }
 

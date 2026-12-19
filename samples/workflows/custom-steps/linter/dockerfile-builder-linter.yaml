@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflow
 metadata:
   name: dockerfile-builder-linter
   labels:
-    openchoreo.dev/workflow-type: "component"
+    openriti.dev/workflow-type: "component"
   annotations:
-    openchoreo.dev/description: "Lint API specs with Spectral, then build with a provided Dockerfile/Containerfile/Podmanfile"
+    openriti.dev/description: "Lint API specs with Spectral, then build with a provided Dockerfile/Containerfile/Podmanfile"
 spec:
   workflowPlaneRef:
     kind: ClusterWorkflowPlane
@@ -26,12 +26,12 @@ spec:
             url:
               type: string
               description: "Git repository URL"
-              x-openchoreo-component-parameter-repository-url: true
+              x-openriti-component-parameter-repository-url: true
             secretRef:
               type: string
               default: ""
               description: "Secret reference name for Git credentials"
-              x-openchoreo-component-parameter-repository-secret-ref: true
+              x-openriti-component-parameter-repository-secret-ref: true
             revision:
               type: object
               default: {}
@@ -40,17 +40,17 @@ spec:
                   type: string
                   default: main
                   description: "Git branch to checkout"
-                  x-openchoreo-component-parameter-repository-branch: true
+                  x-openriti-component-parameter-repository-branch: true
                 commit:
                   type: string
                   default: ""
                   description: "Git commit SHA or reference (optional, defaults to latest)"
-                  x-openchoreo-component-parameter-repository-commit: true
+                  x-openriti-component-parameter-repository-commit: true
             appPath:
               type: string
               default: "."
               description: "Path to the application directory within the repository"
-              x-openchoreo-component-parameter-repository-app-path: true
+              x-openriti-component-parameter-repository-app-path: true
         docker:
           type: object
           default: {}
@@ -101,13 +101,13 @@ spec:
               type: string
               default: "./openapi.yaml"
               description: "Path to the OpenAPI/AsyncAPI spec file relative to the repository root"
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:widget: text
             rulesetPath:
               type: string
               default: ""
               description: "Path to a custom Spectral ruleset file relative to the repository root (optional, uses Spectral defaults if not provided)"
-              x-openchoreo-backstage-portal:
+              x-openriti-backstage-portal:
                 ui:widget: text
   runTemplate:
     apiVersion: argoproj.io/v1alpha1
@@ -119,13 +119,13 @@ spec:
       arguments:
         parameters:
           - name: component-name
-            value: ${metadata.labels['openchoreo.dev/component']}
+            value: ${metadata.labels['openriti.dev/component']}
           - name: project-name
-            value: ${metadata.labels['openchoreo.dev/project']}
+            value: ${metadata.labels['openriti.dev/project']}
           - name: workflowrun-name
             value: ${metadata.workflowRunName}
           - name: release-line
-            value: "${'openchoreo.dev/release-line' in metadata.labels ? metadata.labels['openchoreo.dev/release-line'] : ''}"
+            value: "${'openriti.dev/release-line' in metadata.labels ? metadata.labels['openriti.dev/release-line'] : ''}"
           - name: namespace-name
             value: ${metadata.namespaceName}
           - name: git-repo
@@ -145,9 +145,9 @@ spec:
           - name: build-args
             value: ${parameters.buildArgs}
           - name: image-name
-            value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+            value: ${metadata.namespaceName}-${metadata.labels['openriti.dev/project']}-${metadata.labels['openriti.dev/component']}
           - name: image-tag
-            value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
+            value: "${'openriti.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openriti.dev/release-line'] : 'v1'}"
           - name: git-secret
             value: ${metadata.workflowRunName}-git-secret
           - name: registry-push-secret
@@ -233,7 +233,7 @@ spec:
                 storage: 2Gi
   externalRefs:
     - id: git-secret-reference
-      apiVersion: openchoreo.dev/v1alpha1
+      apiVersion: openriti.dev/v1alpha1
       kind: SecretReference
       name: ${parameters.repository.secretRef}
   resources:
@@ -260,7 +260,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret

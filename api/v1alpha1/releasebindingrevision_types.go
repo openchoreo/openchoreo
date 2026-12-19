@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
@@ -27,7 +27,7 @@ type ReleaseBindingRevisionSpec struct {
 	SnapshotHash string `json:"snapshotHash"`
 
 	// Message is the optional reason given for the change this revision records,
-	// copied from the binding's openchoreo.dev/change-message annotation.
+	// copied from the binding's openriti.dev/change-message annotation.
 	// +optional
 	// +kubebuilder:validation:MaxLength=1024
 	Message string `json:"message,omitempty"`
@@ -61,7 +61,7 @@ type RevisionActivation struct {
 	ReplacedRevision int64 `json:"replacedRevision,omitempty"`
 
 	// Message is the reason given for the change that made the revision
-	// active, taken from the binding's openchoreo.dev/change-message
+	// active, taken from the binding's openriti.dev/change-message
 	// annotation: for a rollback, the rollback's message.
 	// +optional
 	// +kubebuilder:validation:MaxLength=1024

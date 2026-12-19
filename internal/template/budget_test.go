@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -207,7 +207,7 @@ func TestCostLimitBreachTakesPrecedenceOverBudget(t *testing.T) {
 	}
 }
 
-// oc_omit() returns the sentinel through the error path, so it is the one success path that
+// riti_omit() returns the sentinel through the error path, so it is the one success path that
 // could swallow a budget breach and let a template keep rendering past its allowance.
 func TestOmitDoesNotSwallowABudgetBreach(t *testing.T) {
 	e := NewEngine()
@@ -217,7 +217,7 @@ func TestOmitDoesNotSwallowABudgetBreach(t *testing.T) {
 		t.Fatalf("expected the heavy expression to exhaust the budget, got: %v", err)
 	}
 
-	got, err := e.Render(ctx, "${oc_omit()}", emptyInputs())
+	got, err := e.Render(ctx, "${riti_omit()}", emptyInputs())
 	if !errors.Is(err, ErrCostBudgetExceeded) {
 		t.Fatalf("omit must surface the exhausted budget rather than the sentinel, got=%v err=%v", got, err)
 	}

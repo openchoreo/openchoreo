@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Compress observability tool responses before they hit the LLM.
@@ -188,9 +188,9 @@ def _build_span_tree(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "spanId": span["spanId"],
                 "spanName": span["spanName"],
                 "serviceName": resource_attrs.get("service.name", "unknown"),
-                "component": resource_attrs.get("openchoreo.dev/component"),
-                "project": resource_attrs.get("openchoreo.dev/project"),
-                "namespace": resource_attrs.get("openchoreo.dev/namespace"),
+                "component": resource_attrs.get("openriti.dev/component"),
+                "project": resource_attrs.get("openriti.dev/project"),
+                "namespace": resource_attrs.get("openriti.dev/namespace"),
                 "durationNs": span.get("durationNs", 0),
                 "startTime": span.get("startTime"),
                 "depth": depth,
@@ -247,7 +247,7 @@ def _extract_content(content: Any) -> dict[str, Any] | None:
 
       1. **dict** — the adapter parsed structured JSON for us.
       2. **str** — the raw JSON text, unparsed. This is what the
-         openchoreo observer MCP actually returns today; without this
+         openriti observer MCP actually returns today; without this
          branch the middleware silently passes through every
          observability call and the "60% token savings" the benchmark
          predicted never materialise in production. The

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcepipeline
@@ -12,19 +12,24 @@ import (
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-// loadValkeySampleSpec reads the getting-started valkey ClusterResourceType
-// sample and returns its Spec as a ResourceTypeSpec. ClusterResourceTypeSpec
-// and ResourceTypeSpec are structurally identical (see
-// api/v1alpha1/clusterresourcetype_types.go), so a JSON round-trip is a
-// faithful conversion for exercising the sample through this package's
-// ResourceType-shaped RenderInput.
+// loadValkeySampleSpec reads the getting-started valkey ClusterResourceType sample.
 func loadValkeySampleSpec(t *testing.T) v1alpha1.ResourceTypeSpec {
 	t.Helper()
+	return loadSampleSpec(t, "valkey.yaml")
+}
 
-	path := filepath.Join("..", "..", "..", "samples", "getting-started", "cluster-resource-types", "valkey.yaml")
+// loadSampleSpec reads a getting-started ClusterResourceType sample and returns
+// its Spec as a ResourceTypeSpec. ClusterResourceTypeSpec and ResourceTypeSpec
+// are structurally identical (see api/v1alpha1/clusterresourcetype_types.go),
+// so a JSON round-trip is a faithful conversion for exercising the sample
+// through this package's ResourceType-shaped RenderInput.
+func loadSampleSpec(t *testing.T, file string) v1alpha1.ResourceTypeSpec {
+	t.Helper()
+
+	path := filepath.Join("..", "..", "..", "samples", "getting-started", "cluster-resource-types", file)
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
 

@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from pydantic import model_validator
@@ -6,8 +6,8 @@ from pydantic_settings import SettingsConfigDict
 
 from common.config import CommonSettings
 
-LABEL_ENVIRONMENT_UID = "openchoreo.dev/environment-uid"
-LABEL_PROJECT_UID = "openchoreo.dev/project-uid"
+LABEL_ENVIRONMENT_UID = "openriti.dev/environment-uid"
+LABEL_PROJECT_UID = "openriti.dev/project-uid"
 
 
 class Settings(CommonSettings):
@@ -28,14 +28,14 @@ class Settings(CommonSettings):
         return f"{self.observer_api_url.rstrip('/')}/mcp"
 
     @property
-    def openchoreo_mcp_url(self) -> str:
-        return f"{self.openchoreo_api_url.rstrip('/')}/mcp"
+    def openriti_mcp_url(self) -> str:
+        return f"{self.openriti_api_url.rstrip('/')}/mcp"
 
     report_backend: str = "sqlite"
     sql_backend_uri: str = ""
 
 
-    extensions_dir: str = "/etc/openchoreo/sre-agent"
+    extensions_dir: str = "/etc/openriti/sre-agent"
 
     max_concurrent_analyses: int = 5
     analysis_timeout_seconds: int = 1500

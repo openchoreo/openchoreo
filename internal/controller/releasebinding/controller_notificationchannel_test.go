@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestGetDefaultNotificationChannelName(t *testing.T) {
@@ -23,16 +23,16 @@ func TestGetDefaultNotificationChannelName(t *testing.T) {
 	t0 := metav1.NewTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	t1 := metav1.NewTime(t0.Add(time.Hour))
 
-	channel := func(name, environment string, isDefault bool, created metav1.Time) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
-		return &openchoreov1alpha1.ObservabilityAlertsNotificationChannel{
+	channel := func(name, environment string, isDefault bool, created metav1.Time) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
+		return &openritiv1alpha1.ObservabilityAlertsNotificationChannel{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns, CreationTimestamp: created},
-			Spec: openchoreov1alpha1.ObservabilityAlertsNotificationChannelSpec{
+			Spec: openritiv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 				Environment:  environment,
 				IsEnvDefault: isDefault,
 			},
 		}
 	}
-	deleting := func(ch *openchoreov1alpha1.ObservabilityAlertsNotificationChannel) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
+	deleting := func(ch *openritiv1alpha1.ObservabilityAlertsNotificationChannel) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
 		ch.DeletionTimestamp = &t1
 		ch.Finalizers = []string{"test/hold"}
 		return ch
@@ -55,7 +55,7 @@ func TestGetDefaultNotificationChannelName(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			scheme := runtime.NewScheme()
-			require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+			require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 			r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(tc.channels...).Build()}
 
 			got, err := r.getDefaultNotificationChannelName(context.Background(), ns, env)

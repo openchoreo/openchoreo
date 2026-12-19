@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -6,7 +6,7 @@ package e2e
 import (
 	"fmt"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const (
@@ -20,12 +20,12 @@ kind: Namespace
 metadata:
   name: %s
   labels:
-    openchoreo.dev/control-plane: "true"
+    openriti.dev/control-plane: "true"
 `, ns)
 }
 
 func platformResourcesYAML(ns string) string {
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: DeploymentPipeline
 metadata:
   name: default
@@ -37,7 +37,7 @@ spec:
       targetEnvironmentRefs:
         - name: staging
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: development
@@ -48,7 +48,7 @@ spec:
     name: default
   isProduction: false
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: staging
@@ -59,13 +59,13 @@ spec:
     name: default
   isProduction: false
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: %[2]s
   namespace: %[1]s
   labels:
-    openchoreo.dev/name: %[2]s
+    openriti.dev/name: %[2]s
 spec:
   deploymentPipelineRef:
     name: default
@@ -79,7 +79,7 @@ spec:
 // test subject (customer-portal-client) to the given ClusterAuthzRole.
 func clusterAuthzRoleBindingYAML(name, roleName, effect string) string {
 	labels := testLabel()
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: %s
@@ -100,7 +100,7 @@ spec:
 // scopedClusterAuthzRoleBindingYAML creates a ClusterAuthzRoleBinding scoped to a specific namespace.
 func scopedClusterAuthzRoleBindingYAML(name, roleName, effect, scopeNs string) string {
 	labels := testLabel()
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: %s
@@ -127,7 +127,7 @@ func clusterAuthzRoleYAML(name string, actions []string) string {
 	for _, a := range actions {
 		actionsYAML += fmt.Sprintf("    - %q\n", a)
 	}
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   name: %s
@@ -144,7 +144,7 @@ func authzRoleYAML(ns, name string, actions []string) string {
 	for _, a := range actions {
 		actionsYAML += fmt.Sprintf("    - %q\n", a)
 	}
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: AuthzRole
 metadata:
   name: %s
@@ -156,7 +156,7 @@ spec:
 
 // authzRoleBindingYAML creates a namespace-scoped AuthzRoleBinding.
 func authzRoleBindingYAML(ns, name, roleName, effect string) string {
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: AuthzRoleBinding
 metadata:
   name: %s
@@ -210,7 +210,7 @@ func newComponentWithType(name, project, typeName string, typeKind gen.Component
 }
 
 func componentTypeYAML(ns, name string) string {
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: %s
@@ -243,7 +243,7 @@ spec:
 // with a CEL condition on specific actions.
 func clusterAuthzRoleBindingWithConditionsYAML(name, roleName, effect, condActions, condExpr string) string {
 	labels := testLabel()
-	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+	return fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: %s

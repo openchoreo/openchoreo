@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -10,10 +10,10 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	argo "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
-	ciliumv2 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/cilium.io/v2"
-	csisecretv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/secretstorecsi/v1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	argo "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/argoproj.io/workflow/v1alpha1"
+	ciliumv2 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/cilium.io/v2"
+	csisecretv1 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/secretstorecsi/v1"
 )
 
 // ProxyTLSConfig holds TLS configuration for HTTP proxy connections to the cluster gateway
@@ -51,7 +51,7 @@ func NewManagerWithProxyTLS(tlsConfig *ProxyTLSConfig) *KubeMultiClientManager {
 
 func init() {
 	_ = scheme.AddToScheme(scheme.Scheme)
-	_ = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	_ = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	_ = ciliumv2.AddToScheme(scheme.Scheme)
 	_ = csisecretv1.Install(scheme.Scheme)
 	_ = argo.AddToScheme(scheme.Scheme)
@@ -94,7 +94,7 @@ func (m *KubeMultiClientManager) RemoveClient(key string) {
 // Note: Cache key includes CR for isolation, but planeIdentifier for proxy uses only planeID
 func GetK8sClientFromDataPlane(
 	clientMgr *KubeMultiClientManager,
-	dataplane *openchoreov1alpha1.DataPlane,
+	dataplane *openritiv1alpha1.DataPlane,
 	gatewayURL string,
 ) (client.Client, error) {
 	if gatewayURL == "" {
@@ -128,7 +128,7 @@ func GetK8sClientFromDataPlane(
 // Note: Cache key includes CR for isolation, but planeIdentifier for proxy uses only planeID
 func GetK8sClientFromWorkflowPlane(
 	clientMgr *KubeMultiClientManager,
-	workflowPlane *openchoreov1alpha1.WorkflowPlane,
+	workflowPlane *openritiv1alpha1.WorkflowPlane,
 	gatewayURL string,
 ) (client.Client, error) {
 	if gatewayURL == "" {
@@ -162,7 +162,7 @@ func GetK8sClientFromWorkflowPlane(
 // Note: Cache key includes CR for isolation, but planeIdentifier for proxy uses only planeID
 func GetK8sClientFromClusterWorkflowPlane(
 	clientMgr *KubeMultiClientManager,
-	clusterWorkflowPlane *openchoreov1alpha1.ClusterWorkflowPlane,
+	clusterWorkflowPlane *openritiv1alpha1.ClusterWorkflowPlane,
 	gatewayURL string,
 ) (client.Client, error) {
 	if gatewayURL == "" {
@@ -195,7 +195,7 @@ func GetK8sClientFromClusterWorkflowPlane(
 // Note: Cache key includes CR for isolation, but planeIdentifier for proxy uses only planeID
 func GetK8sClientFromClusterDataPlane(
 	clientMgr *KubeMultiClientManager,
-	clusterDataplane *openchoreov1alpha1.ClusterDataPlane,
+	clusterDataplane *openritiv1alpha1.ClusterDataPlane,
 	gatewayURL string,
 ) (client.Client, error) {
 	if gatewayURL == "" {
@@ -227,7 +227,7 @@ func GetK8sClientFromClusterDataPlane(
 // Currently only supports agent mode (via HTTP proxy through cluster gateway).
 func GetK8sClientFromObservabilityPlane(
 	clientMgr *KubeMultiClientManager,
-	observabilityPlane *openchoreov1alpha1.ObservabilityPlane,
+	observabilityPlane *openritiv1alpha1.ObservabilityPlane,
 	gatewayURL string,
 ) (client.Client, error) {
 	// Include plane type in cache key to avoid collision with DataPlane and WorkflowPlane
@@ -270,7 +270,7 @@ func GetK8sClientFromObservabilityPlane(
 // Only supports agent mode (via HTTP proxy through cluster gateway).
 func GetK8sClientFromClusterObservabilityPlane(
 	clientMgr *KubeMultiClientManager,
-	clusterObsPlane *openchoreov1alpha1.ClusterObservabilityPlane,
+	clusterObsPlane *openritiv1alpha1.ClusterObservabilityPlane,
 	gatewayURL string,
 ) (client.Client, error) {
 	// Include plane type in cache key to avoid collision with other plane types

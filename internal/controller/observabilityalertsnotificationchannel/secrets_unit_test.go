@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
@@ -25,11 +25,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	esv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/externalsecrets/v1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
+	"github.com/openriti-platform/openriti/internal/controller"
+	esv1 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/externalsecrets/v1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
@@ -46,14 +46,14 @@ const (
 
 var testRemoteKeys = RemoteKeyFormat{Prefix: "secret", Separator: "/"}
 
-func newSecretReference(name string, entries map[string]string) *openchoreov1alpha1.SecretReference {
-	sr := &openchoreov1alpha1.SecretReference{
+func newSecretReference(name string, entries map[string]string) *openritiv1alpha1.SecretReference {
+	sr := &openritiv1alpha1.SecretReference{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
 	}
 	for secretKey, property := range entries {
-		sr.Spec.Data = append(sr.Spec.Data, openchoreov1alpha1.SecretDataSource{
+		sr.Spec.Data = append(sr.Spec.Data, openritiv1alpha1.SecretDataSource{
 			SecretKey: secretKey,
-			RemoteRef: openchoreov1alpha1.RemoteReference{Key: "secret/default/generic/" + name, Property: property},
+			RemoteRef: openritiv1alpha1.RemoteReference{Key: "secret/default/generic/" + name, Property: property},
 		})
 	}
 	return sr
@@ -70,41 +70,41 @@ func newKubernetesSecret(name string, data map[string]string) *corev1.Secret {
 	return secret
 }
 
-func newWebhookChannelWithHeaderRef(name, secretName string) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
+func newWebhookChannelWithHeaderRef(name, secretName string) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
 	channel := newWebhookChannel(name, "dev")
-	channel.Spec.WebhookConfig.Headers = map[string]openchoreov1alpha1.WebhookHeaderValue{
+	channel.Spec.WebhookConfig.Headers = map[string]openritiv1alpha1.WebhookHeaderValue{
 		"Content-Type": {Value: strPtr("application/json")},
-		"X-API-Key": {ValueFrom: &openchoreov1alpha1.SecretValueFrom{
-			SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: secretName, Key: testHeaderKey},
+		"X-API-Key": {ValueFrom: &openritiv1alpha1.SecretValueFrom{
+			SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: secretName, Key: testHeaderKey},
 		}},
 	}
 	return channel
 }
 
-func newWebhookChannelWithURLRef(name, secretName string) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
+func newWebhookChannelWithURLRef(name, secretName string) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
 	channel := newWebhookChannel(name, "dev")
 	channel.Spec.WebhookConfig.URL = ""
-	channel.Spec.WebhookConfig.URLFrom = &openchoreov1alpha1.SecretValueFrom{
-		SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: secretName, Key: testURLKey},
+	channel.Spec.WebhookConfig.URLFrom = &openritiv1alpha1.SecretValueFrom{
+		SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: secretName, Key: testURLKey},
 	}
 	return channel
 }
 
-func newEmailChannelWithAuthRefs(username, password openchoreov1alpha1.SecretKeyRef) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
+func newEmailChannelWithAuthRefs(username, password openritiv1alpha1.SecretKeyRef) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
 	channel := newEmailChannel(testChannel, "dev")
-	channel.Spec.EmailConfig.SMTP.Auth = &openchoreov1alpha1.SMTPAuth{
-		Username: &openchoreov1alpha1.SecretValueFrom{SecretKeyRef: &username},
-		Password: &openchoreov1alpha1.SecretValueFrom{SecretKeyRef: &password},
+	channel.Spec.EmailConfig.SMTP.Auth = &openritiv1alpha1.SMTPAuth{
+		Username: &openritiv1alpha1.SecretValueFrom{SecretKeyRef: &username},
+		Password: &openritiv1alpha1.SecretValueFrom{SecretKeyRef: &password},
 	}
 	return channel
 }
 
 func newObservabilityPlaneResult(secretStore string) *controller.ObservabilityPlaneResult {
-	op := &openchoreov1alpha1.ObservabilityPlane{
+	op := &openritiv1alpha1.ObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: testNamespace},
 	}
 	if secretStore != "" {
-		op.Spec.SecretStoreRef = &openchoreov1alpha1.SecretStoreRef{Name: secretStore}
+		op.Spec.SecretStoreRef = &openritiv1alpha1.SecretStoreRef{Name: secretStore}
 	}
 	return &controller.ObservabilityPlaneResult{ObservabilityPlane: op}
 }
@@ -125,8 +125,8 @@ func requireInvalidSecrets(t *testing.T, err error, reason controller.ConditionR
 // ---------------------------------------------------------------------------
 
 func TestChannelSecretRefs_Email(t *testing.T) {
-	channel := newEmailChannelWithAuthRefs(openchoreov1alpha1.SecretKeyRef{Name: "smtp", Key: "user"},
-		openchoreov1alpha1.SecretKeyRef{Name: "smtp", Key: "pass"})
+	channel := newEmailChannelWithAuthRefs(openritiv1alpha1.SecretKeyRef{Name: "smtp", Key: "user"},
+		openritiv1alpha1.SecretKeyRef{Name: "smtp", Key: "pass"})
 
 	refs := channelSecretRefs(channel)
 	if len(refs) != 2 {
@@ -155,8 +155,8 @@ func TestChannelSecretRefs_WebhookSkipsInlineHeaders(t *testing.T) {
 func TestChannelSecretRefs_WebhookURLFrom(t *testing.T) {
 	channel := newWebhookChannelWithHeaderRef("ch", "webhook-auth")
 	channel.Spec.WebhookConfig.URL = ""
-	channel.Spec.WebhookConfig.URLFrom = &openchoreov1alpha1.SecretValueFrom{
-		SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "webhook-url", Key: testURLKey},
+	channel.Spec.WebhookConfig.URLFrom = &openritiv1alpha1.SecretValueFrom{
+		SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "webhook-url", Key: testURLKey},
 	}
 
 	refs := channelSecretRefs(channel)
@@ -211,7 +211,7 @@ func TestRemoteKeyFormat_SecretKey(t *testing.T) {
 		{RemoteKeyFormat{Prefix: "secret", Separator: "/"}, corev1.SecretTypeDockerConfigJson, "secret/team/registry/creds"},
 		{RemoteKeyFormat{Prefix: "secret", Separator: "/"}, corev1.SecretTypeTLS, "secret/team/tls/creds"},
 		{RemoteKeyFormat{Prefix: "", Separator: "/"}, corev1.SecretTypeOpaque, "team/generic/creds"},
-		{RemoteKeyFormat{Prefix: "oc/secrets", Separator: "-"}, corev1.SecretTypeOpaque, "oc-secrets-team-generic-creds"},
+		{RemoteKeyFormat{Prefix: "openriti/secrets", Separator: "-"}, corev1.SecretTypeOpaque, "openriti-secrets-team-generic-creds"},
 	}
 	for _, tt := range tests {
 		if got := tt.format.secretKey("team", tt.secretType, "creds"); got != tt.want {
@@ -317,8 +317,8 @@ func TestResolveSecrets_FallsBackToKubernetesSecret(t *testing.T) {
 	secret := newKubernetesSecret("smtp", map[string]string{"user": "u", "pass": "p"})
 	r := newReconcilerWithObjects(t, secret)
 
-	channel := newEmailChannelWithAuthRefs(openchoreov1alpha1.SecretKeyRef{Name: "smtp", Key: "user"},
-		openchoreov1alpha1.SecretKeyRef{Name: "smtp", Key: "pass"})
+	channel := newEmailChannelWithAuthRefs(openritiv1alpha1.SecretKeyRef{Name: "smtp", Key: "user"},
+		openritiv1alpha1.SecretKeyRef{Name: "smtp", Key: "pass"})
 	resolved, err := r.resolveSecrets(context.Background(), channel)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -346,7 +346,7 @@ func TestResolveSecrets_Invalid(t *testing.T) {
 	tests := []struct {
 		name    string
 		objs    []client.Object
-		channel *openchoreov1alpha1.ObservabilityAlertsNotificationChannel
+		channel *openritiv1alpha1.ObservabilityAlertsNotificationChannel
 		reason  controller.ConditionReason
 	}{
 		{
@@ -372,8 +372,8 @@ func TestResolveSecrets_Invalid(t *testing.T) {
 				newSecretReference("smtp-user", map[string]string{"user": "user"}),
 				newKubernetesSecret("smtp-pass", map[string]string{"pass": "p"}),
 			},
-			channel: newEmailChannelWithAuthRefs(openchoreov1alpha1.SecretKeyRef{Name: "smtp-user", Key: "user"},
-				openchoreov1alpha1.SecretKeyRef{Name: "smtp-pass", Key: "pass"}),
+			channel: newEmailChannelWithAuthRefs(openritiv1alpha1.SecretKeyRef{Name: "smtp-user", Key: "user"},
+				openritiv1alpha1.SecretKeyRef{Name: "smtp-pass", Key: "pass"}),
 			reason: ReasonMixedSecretSources,
 		},
 	}
@@ -390,14 +390,14 @@ func TestResolveSecrets_Invalid(t *testing.T) {
 // validateSecretReferences
 // ---------------------------------------------------------------------------
 
-func resolvedFor(sr *openchoreov1alpha1.SecretReference) *resolvedSecrets {
+func resolvedFor(sr *openritiv1alpha1.SecretReference) *resolvedSecrets {
 	remoteRef, _ := findRemoteRef(sr, testHeaderKey)
 	return &resolvedSecrets{
 		source: secretSourceSecretReference,
 		refs: []resolvedSecretRef{{
 			channelSecretRef: channelSecretRef{
 				secretKey: testHeaderSecretKey,
-				ref:       &openchoreov1alpha1.SecretKeyRef{Name: sr.Name, Key: testHeaderKey},
+				ref:       &openritiv1alpha1.SecretKeyRef{Name: sr.Name, Key: testHeaderKey},
 			},
 			secretReference: sr,
 			remoteRef:       remoteRef,
@@ -418,7 +418,7 @@ func TestValidateSecretReferences(t *testing.T) {
 
 	t.Run("valid with the channel's observability plane as targetPlane", func(t *testing.T) {
 		sr := newSecretReference("webhook-auth", map[string]string{"api-key": "api-key"})
-		sr.Spec.TargetPlane = &openchoreov1alpha1.TargetPlaneRef{Kind: "ObservabilityPlane", Name: "default"}
+		sr.Spec.TargetPlane = &openritiv1alpha1.TargetPlaneRef{Kind: "ObservabilityPlane", Name: "default"}
 		if err := r.validateSecretReferences(channel, newObservabilityPlaneResult(testStore), resolvedFor(sr)); err != nil {
 			t.Errorf("unexpected error: %v", err)
 		}
@@ -426,11 +426,11 @@ func TestValidateSecretReferences(t *testing.T) {
 
 	t.Run("valid with a ClusterObservabilityPlane as targetPlane", func(t *testing.T) {
 		sr := newSecretReference("webhook-auth", map[string]string{"api-key": "api-key"})
-		sr.Spec.TargetPlane = &openchoreov1alpha1.TargetPlaneRef{Kind: "ClusterObservabilityPlane", Name: "shared"}
-		obsPlane := &controller.ObservabilityPlaneResult{ClusterObservabilityPlane: &openchoreov1alpha1.ClusterObservabilityPlane{
+		sr.Spec.TargetPlane = &openritiv1alpha1.TargetPlaneRef{Kind: "ClusterObservabilityPlane", Name: "shared"}
+		obsPlane := &controller.ObservabilityPlaneResult{ClusterObservabilityPlane: &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "shared"},
-			Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
-				SecretStoreRef: &openchoreov1alpha1.SecretStoreRef{Name: testStore},
+			Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
+				SecretStoreRef: &openritiv1alpha1.SecretStoreRef{Name: testStore},
 			},
 		}}
 		if err := r.validateSecretReferences(channel, obsPlane, resolvedFor(sr)); err != nil {
@@ -447,7 +447,7 @@ func TestValidateSecretReferences(t *testing.T) {
 	t.Run("valid with another plane as targetPlane", func(t *testing.T) {
 		// Planes can share one secret store, so a value pushed to another plane's store may be
 		// readable through the observability plane's store too.
-		for _, target := range []openchoreov1alpha1.TargetPlaneRef{
+		for _, target := range []openritiv1alpha1.TargetPlaneRef{
 			{Kind: "DataPlane", Name: "default"},
 			{Kind: "ClusterWorkflowPlane", Name: "shared"},
 			{Kind: "ObservabilityPlane", Name: "other"},
@@ -462,7 +462,7 @@ func TestValidateSecretReferences(t *testing.T) {
 
 	t.Run("another plane as targetPlane does not lift the remote key check", func(t *testing.T) {
 		sr := newSecretReference("webhook-auth", map[string]string{"api-key": "api-key"})
-		sr.Spec.TargetPlane = &openchoreov1alpha1.TargetPlaneRef{Kind: "DataPlane", Name: "default"}
+		sr.Spec.TargetPlane = &openritiv1alpha1.TargetPlaneRef{Kind: "DataPlane", Name: "default"}
 		sr.Spec.Data[0].RemoteRef.Key = "secret/other/generic/webhook-auth"
 		err := r.validateSecretReferences(channel, newObservabilityPlaneResult(testStore), resolvedFor(sr))
 		requireInvalidSecrets(t, err, ReasonRemoteKeyNotAllowed)
@@ -544,8 +544,8 @@ func TestValidateSecretReferences(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestBuildExternalSecret(t *testing.T) {
-	channel := newEmailChannelWithAuthRefs(openchoreov1alpha1.SecretKeyRef{Name: "smtp", Key: "user"},
-		openchoreov1alpha1.SecretKeyRef{Name: "smtp", Key: "pass"})
+	channel := newEmailChannelWithAuthRefs(openritiv1alpha1.SecretKeyRef{Name: "smtp", Key: "user"},
+		openritiv1alpha1.SecretKeyRef{Name: "smtp", Key: "pass"})
 	slow := newSecretReference("smtp", map[string]string{"user": "username", "pass": "password"})
 	slow.Spec.RefreshInterval = &metav1.Duration{Duration: time.Hour}
 	fast := slow.DeepCopy()
@@ -695,19 +695,19 @@ func newOPScheme(t *testing.T) *runtime.Scheme {
 
 func newReconcileFixture(t *testing.T, cpObjs []client.Object, opObjs ...client.Object) *reconcileFixture {
 	t.Helper()
-	env := &openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: testNamespace}}
-	dp := &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: testNamespace}}
-	op := &openchoreov1alpha1.ObservabilityPlane{
+	env := &openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: testNamespace}}
+	dp := &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: testNamespace}}
+	op := &openritiv1alpha1.ObservabilityPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
-			SecretStoreRef: &openchoreov1alpha1.SecretStoreRef{Name: testStore},
+		Spec: openritiv1alpha1.ObservabilityPlaneSpec{
+			SecretStoreRef: &openritiv1alpha1.SecretStoreRef{Name: testStore},
 		},
 	}
 
 	s := newTestScheme(t)
 	cp := fake.NewClientBuilder().WithScheme(s).
 		WithObjects(append([]client.Object{env, dp, op}, cpObjs...)...).
-		WithStatusSubresource(&openchoreov1alpha1.ObservabilityAlertsNotificationChannel{}).
+		WithStatusSubresource(&openritiv1alpha1.ObservabilityAlertsNotificationChannel{}).
 		Build()
 	// Like the cluster gateway proxy client, report deleting an object that does not exist as a success.
 	opClient := fake.NewClientBuilder().WithScheme(newOPScheme(t)).WithObjects(opObjs...).
@@ -748,9 +748,9 @@ func (f *reconcileFixture) reconcile(t *testing.T) ctrl.Result {
 	return result
 }
 
-func (f *reconcileFixture) channel(t *testing.T) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
+func (f *reconcileFixture) channel(t *testing.T) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
 	t.Helper()
-	channel := &openchoreov1alpha1.ObservabilityAlertsNotificationChannel{}
+	channel := &openritiv1alpha1.ObservabilityAlertsNotificationChannel{}
 	if err := f.cp.Get(context.Background(), types.NamespacedName{Name: testChannel, Namespace: testNamespace}, channel); err != nil {
 		t.Fatalf("get channel: %v", err)
 	}
@@ -770,7 +770,7 @@ func (f *reconcileFixture) externalSecret(t *testing.T) (*unstructured.Unstructu
 	return es, true
 }
 
-func requireCondition(t *testing.T, channel *openchoreov1alpha1.ObservabilityAlertsNotificationChannel,
+func requireCondition(t *testing.T, channel *openritiv1alpha1.ObservabilityAlertsNotificationChannel,
 	ct controller.ConditionType, status metav1.ConditionStatus, reason controller.ConditionReason) {
 	t.Helper()
 	cond := meta.FindStatusCondition(channel.Status.Conditions, string(ct))
@@ -894,8 +894,8 @@ func TestReconcile_WebhookURLMovesFromConfigMapToExternalSecret(t *testing.T) {
 
 	updated := f.channel(t)
 	updated.Spec.WebhookConfig.URL = ""
-	updated.Spec.WebhookConfig.URLFrom = &openchoreov1alpha1.SecretValueFrom{
-		SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "webhook-auth", Key: testURLKey},
+	updated.Spec.WebhookConfig.URLFrom = &openritiv1alpha1.SecretValueFrom{
+		SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "webhook-auth", Key: testURLKey},
 	}
 	if err := f.cp.Update(context.Background(), updated); err != nil {
 		t.Fatalf("update channel: %v", err)
@@ -1032,7 +1032,7 @@ func TestReconcile_PlaneConfigurationProblemsArePolled(t *testing.T) {
 	channel := newWebhookChannelWithHeaderRef(testChannel, "webhook-auth")
 	sr := newSecretReference("webhook-auth", map[string]string{testHeaderKey: testHeaderKey})
 	f := newReconcileFixture(t, []client.Object{channel, sr})
-	op := &openchoreov1alpha1.ObservabilityPlane{}
+	op := &openritiv1alpha1.ObservabilityPlane{}
 	if err := f.cp.Get(context.Background(), types.NamespacedName{Name: "default", Namespace: testNamespace}, op); err != nil {
 		t.Fatalf("get ObservabilityPlane: %v", err)
 	}
@@ -1056,7 +1056,7 @@ func TestReconcile_PlaneConfigurationProblemsArePolled(t *testing.T) {
 func TestReconcile_SecretReferenceOfAnotherPlaneIsSyncedThroughTheObservabilityPlaneStore(t *testing.T) {
 	channel := newWebhookChannelWithHeaderRef(testChannel, "webhook-auth")
 	sr := newSecretReference("webhook-auth", map[string]string{testHeaderKey: testHeaderKey})
-	sr.Spec.TargetPlane = &openchoreov1alpha1.TargetPlaneRef{Kind: "DataPlane", Name: "default"}
+	sr.Spec.TargetPlane = &openritiv1alpha1.TargetPlaneRef{Kind: "DataPlane", Name: "default"}
 	f := newReconcileFixture(t, []client.Object{channel, sr})
 
 	f.reconcile(t)
@@ -1086,12 +1086,12 @@ func TestReconcile_RemoteKeyOutsideNamespaceIsRejected(t *testing.T) {
 func TestReconcile_InvalidReferenceRemovesTheExternalSecret(t *testing.T) {
 	tests := []struct {
 		name       string
-		invalidate func(t *testing.T, cp client.Client, sr *openchoreov1alpha1.SecretReference)
+		invalidate func(t *testing.T, cp client.Client, sr *openritiv1alpha1.SecretReference)
 		reason     controller.ConditionReason
 	}{
 		{
 			name: "remote key no longer allowed",
-			invalidate: func(t *testing.T, cp client.Client, sr *openchoreov1alpha1.SecretReference) {
+			invalidate: func(t *testing.T, cp client.Client, sr *openritiv1alpha1.SecretReference) {
 				sr.Spec.Data[0].RemoteRef.Key = "observer-oauth-client-secret"
 				if err := cp.Update(context.Background(), sr); err != nil {
 					t.Fatalf("update SecretReference: %v", err)
@@ -1101,7 +1101,7 @@ func TestReconcile_InvalidReferenceRemovesTheExternalSecret(t *testing.T) {
 		},
 		{
 			name: "SecretReference deleted",
-			invalidate: func(t *testing.T, cp client.Client, sr *openchoreov1alpha1.SecretReference) {
+			invalidate: func(t *testing.T, cp client.Client, sr *openritiv1alpha1.SecretReference) {
 				if err := cp.Delete(context.Background(), sr); err != nil {
 					t.Fatalf("delete SecretReference: %v", err)
 				}
@@ -1120,7 +1120,7 @@ func TestReconcile_InvalidReferenceRemovesTheExternalSecret(t *testing.T) {
 				t.Fatal("ExternalSecret was not applied to the observability plane")
 			}
 
-			current := &openchoreov1alpha1.SecretReference{}
+			current := &openritiv1alpha1.SecretReference{}
 			if err := f.cp.Get(context.Background(), client.ObjectKeyFromObject(sr), current); err != nil {
 				t.Fatalf("get SecretReference: %v", err)
 			}

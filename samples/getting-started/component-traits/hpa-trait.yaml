@@ -1,5 +1,5 @@
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: horizontal-pod-autoscaler
@@ -7,7 +7,7 @@ spec:
   parameters:
     openAPIV3Schema:
       type: object
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - replicas
           - targetUtilization
@@ -16,7 +16,7 @@ spec:
           type: object
           default: {}
           title: Replicas
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - min
               - max
@@ -39,7 +39,7 @@ spec:
           default: {}
           title: Target utilization
           description: "Target utilization levels the autoscaler maintains by adding or removing replicas."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:order:
               - cpu
               - memory
@@ -61,7 +61,7 @@ spec:
   environmentConfigs:
     openAPIV3Schema:
       type: object
-      x-openchoreo-backstage-portal:
+      x-openriti-backstage-portal:
         ui:order:
           - enabled
           - minReplicas
@@ -71,19 +71,19 @@ spec:
           type: boolean
           default: true
           description: "Controls whether autoscaling is active in this environment. When disabled, no HorizontalPodAutoscaler is created."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:widget: radio
         minReplicas:
           type: integer
           minimum: 1
           description: "Optional per-environment override for the lower replica bound."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:placeholder: "Defaults to the value set in parameters"
         maxReplicas:
           type: integer
           minimum: 1
           description: "Optional per-environment override for the upper replica bound."
-          x-openchoreo-backstage-portal:
+          x-openriti-backstage-portal:
             ui:placeholder: "Defaults to the value set in parameters"
 
   validations:

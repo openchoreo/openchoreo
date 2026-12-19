@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logformat
@@ -15,7 +15,7 @@ import (
 func TestValidate(t *testing.T) {
 	for _, format := range []string{
 		"", "text", "json", "custom-columns=log", "custom-columns=timestamp,level,metadata.podName,log",
-		`custom-columns=labels.openchoreo\.dev/plane,log`, `custom-columns=labels.path\\key`,
+		`custom-columns=labels.openriti\.dev/plane,log`, `custom-columns=labels.path\\key`,
 	} {
 		assert.NoError(t, Validate(format), format)
 	}
@@ -23,7 +23,7 @@ func TestValidate(t *testing.T) {
 		"yaml", "custom-columns", "custom-columns=", "custom-columns=,log", "custom-columns=timestamp,",
 		"custom-columns=timestamp,,log", "custom-columns=metadata..podName", "custom-columns=.log",
 		"custom-columns=metadata.", "custom-columns=metadata. podName", "custom-columns=log message",
-		`custom-columns=labels.openchoreo\`, `custom-columns=labels.openchoreo\q`,
+		`custom-columns=labels.openriti\`, `custom-columns=labels.openriti\q`,
 	} {
 		assert.Error(t, Validate(format), format)
 	}
@@ -54,9 +54,9 @@ func TestColumnsPrint_EscapedPaths(t *testing.T) {
 	entry := map[string]any{
 		"log": "request handled",
 		"labels": map[string]any{
-			"openchoreo.dev/plane": "controlplane",
-			"openchoreo":           map[string]any{"dev/plane": "nested-plane"},
-			`path\key`:             "backslash",
+			"openriti.dev/plane": "controlplane",
+			"openriti":           map[string]any{"dev/plane": "nested-plane"},
+			`path\key`:           "backslash",
 		},
 		"literal.key": map[string]any{"name.with.dots": "value"},
 	}
@@ -65,8 +65,8 @@ func TestColumnsPrint_EscapedPaths(t *testing.T) {
 		format string
 		want   string
 	}{
-		{"literal label key", `custom-columns=labels.openchoreo\.dev/plane,log`, "controlplane\trequest handled\n"},
-		{"unescaped periods remain nested", "custom-columns=labels.openchoreo.dev/plane,log", "nested-plane\trequest handled\n"},
+		{"literal label key", `custom-columns=labels.openriti\.dev/plane,log`, "controlplane\trequest handled\n"},
+		{"unescaped periods remain nested", "custom-columns=labels.openriti.dev/plane,log", "nested-plane\trequest handled\n"},
 		{"multiple literal keys", `custom-columns=literal\.key.name\.with\.dots`, "value\n"},
 		{"literal backslash", `custom-columns=labels.path\\key`, "backslash\n"},
 		{"missing literal key", `custom-columns=labels.missing\.key,log`, "-\trequest handled\n"},

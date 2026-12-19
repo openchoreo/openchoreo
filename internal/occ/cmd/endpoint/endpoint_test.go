@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 func endpointTypeKindPtr(k gen.EndpointTypeRefKind) *gen.EndpointTypeRefKind {
@@ -361,6 +361,26 @@ func TestPromote_FiltersByEndpoint(t *testing.T) {
 
 	assert.Contains(t, out, "orders-api-dev")
 	assert.Contains(t, out, "orders-api-abc123")
+}
+
+func TestPromote_DuplicateBindingsError(t *testing.T) {
+	mc := mocks.NewMockInterface(t)
+	mc.EXPECT().GetEndpoint(mock.Anything, "my-org", "orders-api").Return(
+		endpointWithLatestRelease(), nil)
+	mc.EXPECT().ListEndpointReleaseBindings(mock.Anything, "my-org", mock.Anything).Return(&gen.EndpointReleaseBindingList{
+		Items: []gen.EndpointReleaseBinding{
+			bindingForEnv("orders-api-dev-1", "dev"),
+			bindingForEnv("orders-api-dev-2", "dev"),
+		},
+		Pagination: gen.Pagination{},
+	}, nil)
+
+	r := New(mc)
+	err := r.Promote(PromoteParams{Namespace: "my-org", EndpointName: "orders-api", Environment: "dev"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "multiple EndpointReleaseBindings")
+	assert.Contains(t, err.Error(), "orders-api-dev-1")
+	assert.Contains(t, err.Error(), "orders-api-dev-2")
 }
 
 func TestPromote_UpdateError(t *testing.T) {

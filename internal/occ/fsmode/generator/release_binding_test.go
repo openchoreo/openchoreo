@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/pipeline"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/pipeline"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 // newTestPipelineInfo creates a simple pipeline with "dev" as the single root environment.
@@ -80,8 +80,8 @@ func TestGenerateBindingWithInfo_Create(t *testing.T) {
 	}
 	require.NoError(t, idx.Add(releaseEntry))
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	info, err := gen.GenerateBindingWithInfo(BindingOptions{
 		ProjectName:   projectName,
@@ -120,7 +120,7 @@ func TestGenerateBindingWithInfo_Update(t *testing.T) {
 	bindingFile := filepath.Join(tmpDir, "my-comp-dev.yaml")
 
 	// Write a binding file on disk with extra fields that must be preserved
-	existingYAML := `apiVersion: openchoreo.dev/v1alpha1
+	existingYAML := `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: my-comp-dev
@@ -165,8 +165,8 @@ spec:
 	addReleaseBinding(t, idx, namespace, componentName+"-"+targetEnv, projectName, componentName, targetEnv,
 		oldRelease, bindingFile)
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	info, err := gen.GenerateBindingWithInfo(BindingOptions{
 		ProjectName:   projectName,
@@ -210,8 +210,8 @@ func TestSelectComponentRelease_GenerateReleaseFailure(t *testing.T) {
 		"ComponentType",
 		"/repo/projects/my-proj/components/my-comp.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	_, err := gen.GenerateBinding(BindingOptions{
 		ProjectName:   "my-proj",
@@ -237,8 +237,8 @@ func TestSelectComponentRelease_NoReleasesFound(t *testing.T) {
 		map[string]any{"container": map[string]any{"image": "img:v1"}},
 		"/repo/projects/my-proj/components/my-comp/workload.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	_, err := gen.GenerateBinding(BindingOptions{
 		ProjectName:   "my-proj",
@@ -268,7 +268,7 @@ func TestSelectComponentRelease_NoMatchingRelease(t *testing.T) {
 	staleRelease := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      "my-comp-20260101-0",
@@ -289,8 +289,8 @@ func TestSelectComponentRelease_NoMatchingRelease(t *testing.T) {
 	}
 	require.NoError(t, idx.Add(staleRelease))
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	_, err := gen.GenerateBinding(BindingOptions{
 		ProjectName:   "my-proj",
@@ -320,7 +320,7 @@ func TestSelectComponentRelease_CompareSpecsError(t *testing.T) {
 	release := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      "my-comp-20260101-0",
@@ -338,13 +338,13 @@ func TestSelectComponentRelease_CompareSpecsError(t *testing.T) {
 	}
 	require.NoError(t, idx.Add(release))
 
-	ocIndex := fsmode.WrapIndex(idx)
+	fsIndex := fsmode.WrapIndex(idx)
 
 	// After indexing, remove the spec from the release resource so CompareReleaseSpecs
 	// will fail with "spec not found". The specialized index still holds the reference.
 	delete(release.Resource.Object, "spec")
 
-	gen := NewBindingGenerator(ocIndex)
+	gen := NewBindingGenerator(fsIndex)
 
 	_, err := gen.GenerateBinding(BindingOptions{
 		ProjectName:   "my-proj",
@@ -359,8 +359,8 @@ func TestSelectComponentRelease_CompareSpecsError(t *testing.T) {
 
 func TestGenerateBinding_ValidationErrors(t *testing.T) {
 	idx := index.New("/repo")
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	pipelineInfo := newTestPipelineInfo()
 
@@ -433,7 +433,7 @@ func TestSelectComponentRelease_ExplicitRelease(t *testing.T) {
 	releaseEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata":   map[string]any{"name": releaseName, "namespace": namespace},
 				"spec": map[string]any{
@@ -448,8 +448,8 @@ func TestSelectComponentRelease_ExplicitRelease(t *testing.T) {
 	}
 	require.NoError(t, idx.Add(releaseEntry))
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	t.Run("explicit release found", func(t *testing.T) {
 		binding, err := gen.GenerateBinding(BindingOptions{
@@ -508,8 +508,8 @@ func TestSelectComponentRelease_NonRootEnvPromotion(t *testing.T) {
 		addReleaseBinding(t, idx, namespace, componentName+"-dev", projectName, componentName, "dev",
 			releaseName, "/repo/bindings/dev.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		binding, err := gen.GenerateBinding(BindingOptions{
 			ProjectName:   projectName,
@@ -531,8 +531,8 @@ func TestSelectComponentRelease_NonRootEnvPromotion(t *testing.T) {
 		addWorkload(t, idx, namespace, componentName+"-workload", projectName, componentName,
 			map[string]any{"container": map[string]any{"image": "img:v1"}}, "/repo/wl.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		_, err := gen.GenerateBinding(BindingOptions{
 			ProjectName:   projectName,
@@ -557,8 +557,8 @@ func TestSelectComponentRelease_NonRootEnvPromotion(t *testing.T) {
 		addReleaseBinding(t, idx, namespace, componentName+"-dev", projectName, componentName, "dev",
 			"", "/repo/bindings/dev.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		_, err := gen.GenerateBinding(BindingOptions{
 			ProjectName:   projectName,
@@ -581,8 +581,8 @@ func TestGenerateBulkBindings(t *testing.T) {
 
 	t.Run("validation errors", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		_, err := gen.GenerateBulkBindings(BulkBindingOptions{All: true, Namespace: "ns", PipelineInfo: pipelineInfo})
 		// TargetEnv is missing
@@ -626,8 +626,8 @@ func TestGenerateBulkBindings(t *testing.T) {
 			}))
 		}
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		result, err := gen.GenerateBulkBindings(BulkBindingOptions{
 			All:          true,
@@ -662,8 +662,8 @@ func TestGenerateBulkBindings(t *testing.T) {
 			}))
 		}
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		result, err := gen.GenerateBulkBindings(BulkBindingOptions{
 			ProjectName:  "proj-a",
@@ -703,8 +703,8 @@ func TestGenerateBulkBindings(t *testing.T) {
 			}))
 		}
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		result, err := gen.GenerateBulkBindings(BulkBindingOptions{
 			All:          true,
@@ -744,8 +744,8 @@ func TestGenerateBulkBindings(t *testing.T) {
 			FilePath: "/repo/releases/comp-a-20260101-0.yaml",
 		}))
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewBindingGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewBindingGenerator(fsIndex)
 
 		result, err := gen.GenerateBulkBindings(BulkBindingOptions{
 			ProjectName:  "proj-a",
@@ -771,7 +771,7 @@ func addTraitUsingComponent(t *testing.T, idx *index.Index, namespace, projectNa
 	componentEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      componentName,
@@ -796,7 +796,7 @@ func addTraitUsingComponent(t *testing.T, idx *index.Index, namespace, projectNa
 	ctEntry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentType",
 				"metadata": map[string]any{
 					"name":      componentTypeName,
@@ -888,8 +888,8 @@ func TestSelectComponentRelease_LegacyFormatRelease(t *testing.T) {
 		FilePath: "/repo/projects/my-proj/components/my-comp/releases/" + releaseName + ".yaml",
 	}))
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	_, err := gen.GenerateBinding(BindingOptions{
 		ProjectName:   projectName,
@@ -930,8 +930,8 @@ func TestSelectComponentRelease_DifferentReleaseNotLegacy(t *testing.T) {
 		FilePath: "/repo/projects/my-proj/components/my-comp/releases/" + releaseName + ".yaml",
 	}))
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewBindingGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewBindingGenerator(fsIndex)
 
 	_, err := gen.GenerateBinding(BindingOptions{
 		ProjectName:   projectName,
@@ -952,7 +952,7 @@ func addReleaseBinding(t *testing.T, idx *index.Index, namespace, name, project,
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ReleaseBinding",
 				"metadata": map[string]any{
 					"name":      name,

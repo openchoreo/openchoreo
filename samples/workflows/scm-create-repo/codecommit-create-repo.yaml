@@ -99,15 +99,15 @@ spec:
 
 ---
 # ============================================================
-# Workflow — OpenChoreo CR defining the parameter schema
+# Workflow — OpenRiti CR defining the parameter schema
 # Deploy this to the Control Plane cluster
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflow
 metadata:
   name: scm-codecommit-create-repo
   annotations:
-    openchoreo.dev/description: "Create a new AWS CodeCommit repository in a specified region"
+    openriti.dev/description: "Create a new AWS CodeCommit repository in a specified region"
 spec:
   # Template Variable Reference (processed by controller):
   # ${metadata.workflowRunName}  - WorkflowRun CR name
@@ -170,7 +170,7 @@ spec:
 # WorkflowRun — triggers a single execution
 # Edit the parameters below and apply to run the workflow
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: scm-codecommit-create-repo-run-01
@@ -184,4 +184,4 @@ spec:
         credentialsSecret: "aws-credentials"
       repo:
         name: "my-new-repo"
-        description: "My new repository created via OpenChoreo workflow"
+        description: "My new repository created via OpenRiti workflow"

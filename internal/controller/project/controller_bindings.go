@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -10,8 +10,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	controllerpkg "github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	controllerpkg "github.com/openriti-platform/openriti/internal/controller"
 )
 
 // seedBindingPins fills spec.projectRelease on every ProjectReleaseBinding of
@@ -20,14 +20,14 @@ import (
 // API) create bindings without a pin because the first ProjectRelease name is
 // not knowable at creation time (it embeds a controller-computed hash). A
 // non-empty pin is never touched — advancing it (promotion) stays external.
-func (r *Reconciler) seedBindingPins(ctx context.Context, project *openchoreov1alpha1.Project) error {
+func (r *Reconciler) seedBindingPins(ctx context.Context, project *openritiv1alpha1.Project) error {
 	if project.Status.LatestRelease == nil {
 		// No release cut yet; nothing to seed. The next reconcile after the
 		// release lands picks these bindings up.
 		return nil
 	}
 
-	bindings := &openchoreov1alpha1.ProjectReleaseBindingList{}
+	bindings := &openritiv1alpha1.ProjectReleaseBindingList{}
 	if err := r.List(ctx, bindings,
 		client.InNamespace(project.Namespace),
 		client.MatchingFields{controllerpkg.IndexKeyProjectReleaseBindingOwner: project.Name}); err != nil {

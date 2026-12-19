@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workload
@@ -11,14 +11,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 const expectedLineWorkloadYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-svc-next-1ddb7a65-workload
@@ -38,7 +38,7 @@ func setupRepoWithReleaseLine(t *testing.T, withLineWorkload bool) string {
 	repoDir := setupRepoWithWorkload(t)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-svc/release-line-next.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseLine
 metadata:
   name: next
@@ -50,7 +50,7 @@ spec:
 `)
 	if withLineWorkload {
 		testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-svc/next/workload.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-svc-next-1ddb7a65-workload

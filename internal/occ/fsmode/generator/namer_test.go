@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestParseReleaseName(t *testing.T) {
@@ -79,7 +79,7 @@ func makeTestIndex(t *testing.T, releaseNames []string) *fsmode.Index {
 		entry := &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{
 				Object: map[string]interface{}{
-					"apiVersion": "openchoreo.dev/v1alpha1",
+					"apiVersion": "openriti.dev/v1alpha1",
 					"kind":       "ComponentRelease",
 					"metadata":   map[string]interface{}{"name": name},
 				},
