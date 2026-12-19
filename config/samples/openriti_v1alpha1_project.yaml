@@ -1,0 +1,13 @@
+apiVersion: openriti.dev/v1alpha1
+kind: Project
+metadata:
+  name: internal-apps
+  namespace: default
+  annotations:
+    openriti.dev/display-name: Internal Applications
+    openriti.dev/description: This project contains components that are used by companies internal applications
+  labels:
+    openriti.dev/name: internal-apps
+spec:
+  deploymentPipelineRef:
+    name: default-deployment-pipeline

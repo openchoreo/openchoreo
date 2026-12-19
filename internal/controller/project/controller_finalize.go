@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -15,20 +15,20 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	k8sintegrations "github.com/openchoreo/openchoreo/internal/controller/project/integrations/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/dataplane"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	k8sintegrations "github.com/openriti-platform/openriti/internal/controller/project/integrations/kubernetes"
+	"github.com/openriti-platform/openriti/internal/dataplane"
 )
 
 const (
 	// ProjectCleanupFinalizer is the finalizer that is used to clean up project resources.
-	ProjectCleanupFinalizer = "openchoreo.dev/project-cleanup"
+	ProjectCleanupFinalizer = "openriti.dev/project-cleanup"
 )
 
 // ensureFinalizer ensures that the finalizer is added to the project.
 // The first return value indicates whether the finalizer was added to the project.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	// If the project is being deleted, no need to add the finalizer
 	if !project.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -42,7 +42,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, project *openchoreov1a
 }
 
 // finalize cleans up the resources associated with the project.
-func (r *Reconciler) finalize(ctx context.Context, old, project *openchoreov1alpha1.Project) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, project *openritiv1alpha1.Project) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
 	if !controllerutil.ContainsFinalizer(project, ProjectCleanupFinalizer) {
@@ -87,7 +87,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, project *openchoreov1alp
 	return ctrl.Result{}, nil
 }
 
-func (r *Reconciler) deleteChildAndLinkedResources(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) deleteChildAndLinkedResources(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
 	// Clean up components
@@ -147,11 +147,11 @@ func (r *Reconciler) deleteChildAndLinkedResources(ctx context.Context, project 
 
 // deleteComponentsAndWait checks if any Components owned by this Project still exist,
 // and deletes them if they exist.
-func (r *Reconciler) deleteComponentsAndWait(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) deleteComponentsAndWait(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
 	// List Components owned by this Project using shared field index
-	componentsList := &openchoreov1alpha1.ComponentList{}
+	componentsList := &openritiv1alpha1.ComponentList{}
 	if err := r.List(ctx, componentsList,
 		client.InNamespace(project.Namespace),
 		client.MatchingFields{controller.IndexKeyComponentOwnerProjectName: project.Name}); err != nil {
@@ -180,11 +180,11 @@ func (r *Reconciler) deleteComponentsAndWait(ctx context.Context, project *openc
 
 // deleteResourcesAndWait checks if any Resources owned by this Project still exist,
 // and deletes them if they exist.
-func (r *Reconciler) deleteResourcesAndWait(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) deleteResourcesAndWait(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
 	// List Resources owned by this Project using shared field index
-	resourcesList := &openchoreov1alpha1.ResourceList{}
+	resourcesList := &openritiv1alpha1.ResourceList{}
 	if err := r.List(ctx, resourcesList,
 		client.InNamespace(project.Namespace),
 		client.MatchingFields{controller.IndexKeyResourceOwnerProjectName: project.Name}); err != nil {
@@ -218,10 +218,10 @@ func (r *Reconciler) deleteResourcesAndWait(ctx context.Context, project *opench
 // binding without its project is meaningless (the owner tuple is immutable).
 // Deleting a binding tears down its downstream state via the K8s GC walking the
 // binding's RenderedRelease to the applied manifests.
-func (r *Reconciler) deleteProjectReleaseBindingsAndWait(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) deleteProjectReleaseBindingsAndWait(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
-	bindingsList := &openchoreov1alpha1.ProjectReleaseBindingList{}
+	bindingsList := &openritiv1alpha1.ProjectReleaseBindingList{}
 	if err := r.List(ctx, bindingsList,
 		client.InNamespace(project.Namespace),
 		client.MatchingFields{controller.IndexKeyProjectReleaseBindingOwner: project.Name}); err != nil {
@@ -251,13 +251,13 @@ func (r *Reconciler) deleteProjectReleaseBindingsAndWait(ctx context.Context, pr
 // still exist, and deletes them if they exist. ProjectReleases are deleted after
 // ProjectReleaseBindings have been successfully deleted, since a live binding pins
 // a ProjectRelease by name via spec.projectRelease.
-func (r *Reconciler) deleteProjectReleasesAndWait(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) deleteProjectReleasesAndWait(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
 	timeoutCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	releasesList := &openchoreov1alpha1.ProjectReleaseList{}
+	releasesList := &openritiv1alpha1.ProjectReleaseList{}
 	if err := r.List(timeoutCtx, releasesList,
 		client.InNamespace(project.Namespace),
 		client.MatchingFields{controller.IndexKeyProjectReleaseOwner: project.Name}); err != nil {
@@ -281,7 +281,7 @@ func (r *Reconciler) deleteProjectReleasesAndWait(ctx context.Context, project *
 }
 
 // deleteExternalResourcesAndWait cleans up any resources that are dependent on this Project
-func (r *Reconciler) deleteExternalResourcesAndWait(ctx context.Context, project *openchoreov1alpha1.Project) (bool, error) {
+func (r *Reconciler) deleteExternalResourcesAndWait(ctx context.Context, project *openritiv1alpha1.Project) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("project", project.Name)
 
 	// Create the project context for external resource deletions

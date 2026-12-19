@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflow
@@ -16,19 +16,19 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterWorkflow Controller", func() {
 	const timeout = time.Second * 10
 	const interval = time.Millisecond * 500
 
-	createClusterWorkflow := func(name string) *openchoreov1alpha1.ClusterWorkflow {
-		return &openchoreov1alpha1.ClusterWorkflow{
+	createClusterWorkflow := func(name string) *openritiv1alpha1.ClusterWorkflow {
+		return &openritiv1alpha1.ClusterWorkflow{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name,
 			},
-			Spec: openchoreov1alpha1.ClusterWorkflowSpec{
+			Spec: openritiv1alpha1.ClusterWorkflowSpec{
 				RunTemplate: &runtime.RawExtension{
 					Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"generateName":"test-"}}`),
 				},
@@ -37,7 +37,7 @@ var _ = Describe("ClusterWorkflow Controller", func() {
 	}
 
 	cleanupClusterWorkflow := func(name string) {
-		cw := &openchoreov1alpha1.ClusterWorkflow{}
+		cw := &openritiv1alpha1.ClusterWorkflow{}
 		err := k8sClient.Get(ctx, types.NamespacedName{Name: name}, cw)
 		if err == nil {
 			Expect(k8sClient.Delete(ctx, cw)).To(Succeed())
@@ -111,7 +111,7 @@ var _ = Describe("ClusterWorkflow Controller", func() {
 			cw := createClusterWorkflow(name)
 			Expect(k8sClient.Create(ctx, cw)).To(Succeed())
 
-			fetched := &openchoreov1alpha1.ClusterWorkflow{}
+			fetched := &openritiv1alpha1.ClusterWorkflow{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name}, fetched)).To(Succeed())
 			Expect(fetched.Namespace).To(BeEmpty())
 		})

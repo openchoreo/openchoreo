@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -20,7 +20,7 @@ import (
 	"github.com/google/cel-go/interpreter"
 	"github.com/google/cel-go/parser"
 
-	"github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 // maxListsRangeSize bounds lists.range so a single call cannot materialize more than
@@ -37,9 +37,9 @@ import (
 // the residual routes are the cumulative reconcile budget and the opt-in render timeout.
 const maxListsRangeSize int64 = 10_000
 
-// BaseCELExtensions returns the CEL extensions used across OpenChoreo.
+// BaseCELExtensions returns the CEL extensions used across OpenRiti.
 // This includes optional types, common utility extensions for strings, encoding,
-// math, lists, sets, two-variable comprehensions, and OpenChoreo custom functions.
+// math, lists, sets, two-variable comprehensions, and OpenRiti custom functions.
 func BaseCELExtensions() []cel.EnvOption {
 	opts := []cel.EnvOption{
 		cel.OptionalTypes(),
@@ -63,7 +63,7 @@ const omitErrMsg = "__OC_RENDERER_OMIT__"
 
 // omitCELValue is a CEL value type that represents an omitted value.
 //
-// This internal type allows oc_omit() to return a valid CEL value (rather than an error)
+// This internal type allows riti_omit() to return a valid CEL value (rather than an error)
 // that can be safely used inside map literals and arrays. The template engine's post-processing
 // phase detects the omitSentinel and removes the containing field, map key, or array element
 // from the final rendered output.
@@ -108,33 +108,33 @@ func (o *omitCELValue) Value() interface{} {
 // CustomFunctions returns the CEL environment options for custom template functions.
 //
 // These functions provide additional capabilities beyond the standard CEL-go extensions,
-// designed for use in CEL-based templates throughout OpenChoreo. All custom functions use
-// the "oc_" prefix to avoid potential conflicts with upstream CEL-go.
+// designed for use in CEL-based templates throughout OpenRiti. All custom functions use
+// the "riti_" prefix to avoid potential conflicts with upstream CEL-go.
 //
 // # Available Functions
 //
-// oc_omit() - Remove fields, map keys, or array items from rendered output
+// riti_omit() - Remove fields, map keys, or array items from rendered output
 //
-// oc_merge(map1, map2, ...mapN) - Shallow merge of multiple maps
+// riti_merge(map1, map2, ...mapN) - Shallow merge of multiple maps
 //
-// oc_generate_name(...strings) - Generate valid Kubernetes resource names (≤253 chars)
+// riti_generate_name(...strings) - Generate valid Kubernetes resource names (≤253 chars)
 //
-// oc_dns_label(...strings) - Generate valid Kubernetes DNS label names (≤63 chars)
+// riti_dns_label(...strings) - Generate valid Kubernetes DNS label names (≤63 chars)
 //
-// oc_generate_name_limit(int, ...strings) - Generate valid Kubernetes names within a given length
+// riti_generate_name_limit(int, ...strings) - Generate valid Kubernetes names within a given length
 //
-// oc_hash(string) - Generate 8-character hash from input string
+// riti_hash(string) - Generate 8-character hash from input string
 //
-// # oc_omit() - Conditional Omission
+// # riti_omit() - Conditional Omission
 //
 // Returns a sentinel value that is removed during post-processing. Supports two use cases:
 //
 // Use Case 1: Remove entire fields from YAML/JSON structure
 //
 //	metadata:
-//	  annotations: ${has(spec.annotations) ? spec.annotations : oc_omit()}
+//	  annotations: ${has(spec.annotations) ? spec.annotations : riti_omit()}
 //	  labels:
-//	    version: ${has(spec.version) ? spec.version : oc_omit()}
+//	    version: ${has(spec.version) ? spec.version : riti_omit()}
 //
 // Result when spec.annotations and spec.version are undefined:
 //
@@ -144,24 +144,24 @@ func (o *omitCELValue) Value() interface{} {
 // Use Case 2: Remove map keys or array items within CEL expressions
 //
 //	# Conditional map keys
-//	labels: ${{"app": metadata.name, "env": has(spec.env) ? spec.env : oc_omit()}}
+//	labels: ${{"app": metadata.name, "env": has(spec.env) ? spec.env : riti_omit()}}
 //
 //	# Conditional array items
-//	args: ${["--port=8080", spec.debug ? "--debug" : oc_omit(), "--log=info"]}
+//	args: ${["--port=8080", spec.debug ? "--debug" : riti_omit(), "--log=info"]}
 //
-// # oc_merge() - Shallow Map Merge
+// # riti_merge() - Shallow Map Merge
 //
 // Merges multiple maps left-to-right, with later maps overriding earlier ones.
 // IMPORTANT: This is a shallow merge - nested maps are replaced, not merged recursively.
 //
 //	# Basic merge
-//	env: ${oc_merge(defaults, spec.env, environmentConfigs)}
+//	env: ${riti_merge(defaults, spec.env, environmentConfigs)}
 //
 //	# Inline map literals
-//	resources: ${oc_merge({cpu: "100m", memory: "128Mi"}, spec.resources)}
+//	resources: ${riti_merge({cpu: "100m", memory: "128Mi"}, spec.resources)}
 //
 //	# Variadic merge (3+ maps)
-//	config: ${oc_merge(base, layer1, layer2, layer3)}
+//	config: ${riti_merge(base, layer1, layer2, layer3)}
 //
 // Shallow merge behavior:
 //
@@ -170,60 +170,60 @@ func (o *omitCELValue) Value() interface{} {
 //	result = {resources: {cpu: "200m"}, replicas: 1}
 //	# Note: memory is LOST because resources map was replaced entirely
 //
-// # oc_generate_name() - Kubernetes Name Generation
+// # riti_generate_name() - Kubernetes Name Generation
 //
 // Generates valid Kubernetes DNS subdomain names from arbitrary strings.
 // Names are sanitized, truncated to 253 characters, and include an 8-character
 // hash suffix for uniqueness.
 //
 //	# Variadic arguments
-//	name: ${oc_generate_name(component.name, environment, "cache")}
+//	name: ${riti_generate_name(component.name, environment, "cache")}
 //	# "payment-service", "prod", "cache" -> "payment-service-prod-cache-a1b2c3d4"
 //
 //	# Array input
-//	name: ${oc_generate_name([metadata.namespace, metadata.name, "worker"])}
+//	name: ${riti_generate_name([metadata.namespace, metadata.name, "worker"])}
 //
 //	# Single string (sanitized)
-//	name: ${oc_generate_name("My App!")}
+//	name: ${riti_generate_name("My App!")}
 //	# "My App!" -> "my-app-e5f6g7h8"
 //
 // Hash suffix ensures uniqueness even when inputs sanitize to the same string:
 //
-//	oc_generate_name("my-app")   -> "my-app-abc12345"
-//	oc_generate_name("My App!")  -> "my-app-def67890"  # Different hash
+//	riti_generate_name("my-app")   -> "my-app-abc12345"
+//	riti_generate_name("My App!")  -> "my-app-def67890"  # Different hash
 //
-// # oc_dns_label() - Kubernetes DNS Label Name Generation
+// # riti_dns_label() - Kubernetes DNS Label Name Generation
 //
-// Same as oc_generate_name() but enforces a ≤63 character limit, suitable for
+// Same as riti_generate_name() but enforces a ≤63 character limit, suitable for
 // Kubernetes DNS label names (e.g., hostname subdomain labels).
 //
 //	# Webapp hostname subdomain (≤63 chars)
 //	hostnames:
-//	  - ${oc_dns_label(endpointName, metadata.componentName, metadata.environmentName, metadata.componentNamespace)}.example.com
+//	  - ${riti_dns_label(endpointName, metadata.componentName, metadata.environmentName, metadata.componentNamespace)}.example.com
 //
-// # oc_generate_name_limit() - Kubernetes Name Generation with a Custom Length
+// # riti_generate_name_limit() - Kubernetes Name Generation with a Custom Length
 //
-// Same as oc_generate_name() but truncates to the length given as the first argument.
+// Same as riti_generate_name() but truncates to the length given as the first argument.
 // The length must be at most 253 and leave one character and one hyphen per name part
 // plus the 8-character hash; anything else is an evaluation error.
 //
 //	# CronJob names (≤52 chars)
-//	name: ${oc_generate_name_limit(52, metadata.componentName, metadata.environmentName)}
+//	name: ${riti_generate_name_limit(52, metadata.componentName, metadata.environmentName)}
 //
 //	# Array input
-//	name: ${oc_generate_name_limit(52, [metadata.componentName, "backup"])}
+//	name: ${riti_generate_name_limit(52, [metadata.componentName, "backup"])}
 //
-// # oc_hash() - String Hashing
+// # riti_hash() - String Hashing
 //
 // Generates an 8-character hexadecimal hash from an input string using the FNV-32a
 // algorithm. Useful for creating stable, deterministic identifiers or suffixes.
 //
 // The hash is deterministic - the same input always produces the same output:
 //
-//	oc_hash("test")  -> "4fdcca5d"  # Always produces this hash
-//	oc_hash("test")  -> "4fdcca5d"  # Same input, same output
+//	riti_hash("test")  -> "4fdcca5d"  # Always produces this hash
+//	riti_hash("test")  -> "4fdcca5d"  # Same input, same output
 //
-// All custom functions use the "oc_" prefix to avoid potential conflicts with upstream CEL-go.
+// All custom functions use the "riti_" prefix to avoid potential conflicts with upstream CEL-go.
 //
 // Any new oc_* function that does size-proportional work must also get a CallCost case in
 // customFunctionCostEstimator below; otherwise cel-go meters it at a flat one cost unit and
@@ -231,62 +231,62 @@ func (o *omitCELValue) Value() interface{} {
 func CustomFunctions() []cel.EnvOption {
 	return []cel.EnvOption{
 		cel.Macros(generateNameMacro, dnslabelMacro, generateNameLimitMacro, mergeMacro),
-		cel.Function("oc_omit",
-			cel.Overload("oc_omit", []*cel.Type{}, cel.DynType,
+		cel.Function("riti_omit",
+			cel.Overload("riti_omit", []*cel.Type{}, cel.DynType,
 				cel.FunctionBinding(func(values ...ref.Val) ref.Val {
 					return omitCEL
 				}),
 			),
 		),
-		cel.Function("oc_merge",
-			cel.Overload("oc_merge_map_map",
+		cel.Function("riti_merge",
+			cel.Overload("riti_merge_map_map",
 				[]*cel.Type{cel.MapType(cel.StringType, cel.DynType), cel.MapType(cel.StringType, cel.DynType)},
 				cel.MapType(cel.StringType, cel.DynType),
 				cel.BinaryBinding(mergeMapFunction),
 			),
 		),
-		cel.Function("oc_generate_name",
-			cel.Overload("oc_generate_name_string",
+		cel.Function("riti_generate_name",
+			cel.Overload("riti_generate_name_string",
 				[]*cel.Type{cel.StringType},
 				cel.StringType,
 				cel.UnaryBinding(func(arg ref.Val) ref.Val {
 					return generateK8sNameFromStrings([]string{arg.Value().(string)})
 				}),
 			),
-			cel.Overload("oc_generate_name_list",
+			cel.Overload("riti_generate_name_list",
 				[]*cel.Type{cel.ListType(cel.StringType)},
 				cel.StringType,
 				cel.UnaryBinding(generateK8sName),
 			),
 		),
-		cel.Function("oc_dns_label",
-			cel.Overload("oc_dns_label_string",
+		cel.Function("riti_dns_label",
+			cel.Overload("riti_dns_label_string",
 				[]*cel.Type{cel.StringType},
 				cel.StringType,
 				cel.UnaryBinding(func(arg ref.Val) ref.Val {
 					return generateK8sDNSLabelFromStrings([]string{arg.Value().(string)})
 				}),
 			),
-			cel.Overload("oc_dns_label_list",
+			cel.Overload("riti_dns_label_list",
 				[]*cel.Type{cel.ListType(cel.StringType)},
 				cel.StringType,
 				cel.UnaryBinding(generateK8sDNSLabel),
 			),
 		),
-		cel.Function("oc_generate_name_limit",
-			cel.Overload("oc_generate_name_limit_int_string",
+		cel.Function("riti_generate_name_limit",
+			cel.Overload("riti_generate_name_limit_int_string",
 				[]*cel.Type{cel.IntType, cel.StringType},
 				cel.StringType,
 				cel.BinaryBinding(generateK8sNameWithLimit),
 			),
-			cel.Overload("oc_generate_name_limit_int_list",
+			cel.Overload("riti_generate_name_limit_int_list",
 				[]*cel.Type{cel.IntType, cel.ListType(cel.StringType)},
 				cel.StringType,
 				cel.BinaryBinding(generateK8sNameWithLimit),
 			),
 		),
-		cel.Function("oc_hash",
-			cel.Overload("oc_hash_string", []*cel.Type{cel.StringType}, cel.StringType,
+		cel.Function("riti_hash",
+			cel.Overload("riti_hash_string", []*cel.Type{cel.StringType}, cel.StringType,
 				cel.UnaryBinding(func(arg ref.Val) ref.Val {
 					input := arg.Value().(string)
 					h := fnv.New32a()
@@ -298,13 +298,13 @@ func CustomFunctions() []cel.EnvOption {
 	}
 }
 
-// mergeMapFunction implements the binary oc_merge() CEL function.
+// mergeMapFunction implements the binary riti_merge() CEL function.
 //
 // Performs a shallow merge of two maps, with values from rhs overriding values from lhs.
 // Nested maps are replaced entirely, not merged recursively.
 //
 // The mergeMacro expands variadic calls into nested binary calls:
-//   - oc_merge(a, b, c) → oc_merge(oc_merge(a, b), c)
+//   - riti_merge(a, b, c) → riti_merge(riti_merge(a, b), c)
 //
 // See CustomFunctions() for detailed usage examples.
 func mergeMapFunction(lhs, rhs ref.Val) ref.Val {
@@ -364,13 +364,13 @@ func generateK8sDNSLabelFromStrings(parts []string) ref.Val {
 	return types.String(result)
 }
 
-// generateK8sDNSLabel is the CEL binding for oc_dns_label().
+// generateK8sDNSLabel is the CEL binding for riti_dns_label().
 // Same as generateK8sName but enforces a ≤63 character limit.
 func generateK8sDNSLabel(arg ref.Val) ref.Val {
 	return generateK8sDNSLabelFromStrings(nameParts(arg))
 }
 
-// generateK8sName is the CEL binding for oc_generate_name().
+// generateK8sName is the CEL binding for riti_generate_name().
 //
 // Handles multiple input formats (single string, array, variadic via macro).
 // Non-string list items are silently ignored, allowing mixed-type lists.
@@ -380,7 +380,7 @@ func generateK8sName(arg ref.Val) ref.Val {
 	return generateK8sNameFromStrings(nameParts(arg))
 }
 
-// generateK8sNameWithLimit is the CEL binding for oc_generate_name_limit().
+// generateK8sNameWithLimit is the CEL binding for riti_generate_name_limit().
 // Same as generateK8sName but truncates to a caller-supplied limit, rejecting limits that
 // cannot fit every part and the hash suffix or that exceed the DNS subdomain maximum.
 func generateK8sNameWithLimit(limitArg, partsArg ref.Val) ref.Val {
@@ -390,11 +390,11 @@ func generateK8sNameWithLimit(limitArg, partsArg ref.Val) ref.Val {
 	}
 	parts := nameParts(partsArg)
 	if len(parts) == 0 {
-		return types.NewErr("oc_generate_name_limit requires at least one name part")
+		return types.NewErr("riti_generate_name_limit requires at least one name part")
 	}
 	minLimit := kubernetes.MinK8sNameLength(len(parts))
 	if int64(limit) < int64(minLimit) || int64(limit) > kubernetes.MaxResourceNameLength {
-		return types.NewErr("oc_generate_name_limit: maxLength %d is outside [%d, %d] for %d name part(s)",
+		return types.NewErr("riti_generate_name_limit: maxLength %d is outside [%d, %d] for %d name part(s)",
 			int64(limit), minLimit, kubernetes.MaxResourceNameLength, len(parts))
 	}
 	return types.String(kubernetes.GenerateK8sNameWithLengthLimit(int(limit), parts...))
@@ -424,91 +424,91 @@ func nameParts(arg ref.Val) []string {
 	return parts
 }
 
-// generateNameMacro enables variadic syntax for oc_generate_name in templates.
+// generateNameMacro enables variadic syntax for riti_generate_name in templates.
 //
 // This macro transforms variadic calls into list-based calls that the runtime function can handle:
-//   - oc_generate_name("a", "b", "c") → oc_generate_name(["a", "b", "c"])
-//   - oc_generate_name() → oc_generate_name([])
-//   - oc_generate_name("single") → passes through unchanged (no macro expansion needed)
+//   - riti_generate_name("a", "b", "c") → riti_generate_name(["a", "b", "c"])
+//   - riti_generate_name() → riti_generate_name([])
+//   - riti_generate_name("single") → passes through unchanged (no macro expansion needed)
 //
-// This allows template authors to use natural syntax like ${oc_generate_name(component.name, "-", environment)}
-// instead of the more verbose ${oc_generate_name([component.name, "-", environment])}.
-var generateNameMacro = cel.GlobalVarArgMacro("oc_generate_name",
+// This allows template authors to use natural syntax like ${riti_generate_name(component.name, "-", environment)}
+// instead of the more verbose ${riti_generate_name([component.name, "-", environment])}.
+var generateNameMacro = cel.GlobalVarArgMacro("riti_generate_name",
 	func(eh parser.ExprHelper, target ast.Expr, args []ast.Expr) (ast.Expr, *common.Error) {
 		switch len(args) {
 		case 0:
 			// No args: convert to empty list
-			return eh.NewCall("oc_generate_name", eh.NewList()), nil
+			return eh.NewCall("riti_generate_name", eh.NewList()), nil
 		case 1:
 			// Single arg: no macro expansion needed, pass through to function
 			return nil, nil
 		default:
 			// Multiple args: wrap in list for function to process
-			return eh.NewCall("oc_generate_name", eh.NewList(args...)), nil
+			return eh.NewCall("riti_generate_name", eh.NewList(args...)), nil
 		}
 	})
 
-// dnslabelMacro enables variadic syntax for oc_dns_label in templates.
-// Same expansion logic as generateNameMacro but targets oc_dns_label.
-var dnslabelMacro = cel.GlobalVarArgMacro("oc_dns_label",
+// dnslabelMacro enables variadic syntax for riti_dns_label in templates.
+// Same expansion logic as generateNameMacro but targets riti_dns_label.
+var dnslabelMacro = cel.GlobalVarArgMacro("riti_dns_label",
 	func(eh parser.ExprHelper, target ast.Expr, args []ast.Expr) (ast.Expr, *common.Error) {
 		switch len(args) {
 		case 0:
-			return eh.NewCall("oc_dns_label", eh.NewList()), nil
+			return eh.NewCall("riti_dns_label", eh.NewList()), nil
 		case 1:
 			return nil, nil
 		default:
-			return eh.NewCall("oc_dns_label", eh.NewList(args...)), nil
+			return eh.NewCall("riti_dns_label", eh.NewList(args...)), nil
 		}
 	})
 
-// generateNameLimitMacro enables variadic syntax for oc_generate_name_limit in templates.
+// generateNameLimitMacro enables variadic syntax for riti_generate_name_limit in templates.
 // The first argument is the length limit; the remaining name parts are wrapped in a list:
-//   - oc_generate_name_limit(52, "a", "b") → oc_generate_name_limit(52, ["a", "b"])
-//   - oc_generate_name_limit(52, "a") → passes through unchanged
-var generateNameLimitMacro = cel.GlobalVarArgMacro("oc_generate_name_limit",
+//   - riti_generate_name_limit(52, "a", "b") → riti_generate_name_limit(52, ["a", "b"])
+//   - riti_generate_name_limit(52, "a") → passes through unchanged
+var generateNameLimitMacro = cel.GlobalVarArgMacro("riti_generate_name_limit",
 	func(eh parser.ExprHelper, target ast.Expr, args []ast.Expr) (ast.Expr, *common.Error) {
 		switch len(args) {
 		case 0, 1:
 			return nil, &common.Error{
-				Message: "oc_generate_name_limit requires a length limit and at least one name part",
+				Message: "riti_generate_name_limit requires a length limit and at least one name part",
 			}
 		case 2:
 			return nil, nil
 		default:
-			return eh.NewCall("oc_generate_name_limit", args[0], eh.NewList(args[1:]...)), nil
+			return eh.NewCall("riti_generate_name_limit", args[0], eh.NewList(args[1:]...)), nil
 		}
 	})
 
-// mergeMacro enables variadic syntax for oc_merge in templates.
+// mergeMacro enables variadic syntax for riti_merge in templates.
 //
 // This macro transforms variadic calls into nested binary calls that chain the merges:
-//   - oc_merge(a, b) → passes through unchanged (binary function handles it)
-//   - oc_merge(a, b, c) → oc_merge(oc_merge(a, b), c)
-//   - oc_merge(a, b, c, d) → oc_merge(oc_merge(oc_merge(a, b), c), d)
+//   - riti_merge(a, b) → passes through unchanged (binary function handles it)
+//   - riti_merge(a, b, c) → riti_merge(riti_merge(a, b), c)
+//   - riti_merge(a, b, c, d) → riti_merge(riti_merge(riti_merge(a, b), c), d)
 //
 // This allows template authors to merge multiple maps in a single call:
 //
-//	${oc_merge(defaults, component.spec, env.overrides)}
+//	${riti_merge(defaults, component.spec, env.overrides)}
 //
 // The merge is left-associative, meaning later arguments override earlier ones.
-var mergeMacro = cel.GlobalVarArgMacro("oc_merge",
+var mergeMacro = cel.GlobalVarArgMacro("riti_merge",
 	func(eh parser.ExprHelper, target ast.Expr, args []ast.Expr) (ast.Expr, *common.Error) {
 		switch len(args) {
 		case 0, 1:
 			// Need at least 2 arguments for merge
 			return nil, &common.Error{
-				Message: "oc_merge requires at least 2 arguments",
+				Message: "riti_merge requires at least 2 arguments",
 			}
 		case 2:
 			// Binary call: no macro expansion needed, pass through to function
 			return nil, nil
 		default:
 			// Variadic call: chain merges left-to-right
-			// oc_merge(a, b, c, d) becomes oc_merge(oc_merge(oc_merge(a, b), c), d)
-			result := eh.NewCall("oc_merge", args[0], args[1])
+			// riti_merge(a, b, c, d) becomes riti_merge(riti_merge(riti_merge(a, b), c), d)
+			result := eh.NewCall("riti_merge", args[0], args[1])
 			for i := 2; i < len(args); i++ {
-				result = eh.NewCall("oc_merge", result, args[i])
+				result = eh.NewCall("riti_merge", result, args[i])
 			}
 			return result, nil
 		}
@@ -520,7 +520,7 @@ var mergeMacro = cel.GlobalVarArgMacro("oc_merge",
 // cel-go charges one cost unit for any overload it does not recognize, so without this
 // estimator every oc_* call is metered as O(1) no matter how much data it walks. That makes
 // the per-expression cost limit and the reconcile budget blind to the one class of work a
-// template author fully controls: `${oc_hash(hugeParameter)}` repeated across a large
+// template author fully controls: `${riti_hash(hugeParameter)}` repeated across a large
 // template traverses gigabytes while spending a handful of cost units.
 //
 // Each case below charges for the input the function actually traverses, using cel-go's own
@@ -534,12 +534,12 @@ var mergeMacro = cel.GlobalVarArgMacro("oc_merge",
 //
 // Dispatch is by function name rather than overload ID. Template inputs are declared as
 // cel.DynType, so the checker cannot always pick a single overload for a function that
-// declares more than one — oc_generate_name, oc_dns_label and oc_generate_name_limit each
+// declares more than one — riti_generate_name, riti_dns_label and riti_generate_name_limit each
 // declare a string and a list form — and an overload-keyed tracker silently misses those
 // calls. The function name is always known, and the argument's own type tells the two forms
 // apart.
 //
-// oc_omit takes no arguments and does no proportional work, so it falls through to cel-go's
+// riti_omit takes no arguments and does no proportional work, so it falls through to cel-go's
 // default cost of one.
 type customFunctionCostEstimator struct{}
 
@@ -550,16 +550,16 @@ func (customFunctionCostEstimator) CallCost(function, _ string, args []ref.Val, 
 	cost := uint64(1)
 
 	switch function {
-	case "oc_hash":
+	case "riti_hash":
 		cost = saturatingAdd(cost, traversalCost(stringBytes(args[0])))
 
-	case "oc_generate_name", "oc_dns_label":
+	case "riti_generate_name", "riti_dns_label":
 		cost = saturatingAdd(cost, nameInputCost(args[0]))
 
-	case "oc_generate_name_limit":
+	case "riti_generate_name_limit":
 		cost = saturatingAdd(cost, nameInputCost(args[1]))
 
-	case "oc_merge":
+	case "riti_merge":
 		for _, arg := range args {
 			cost = saturatingAdd(cost, collectionSize(arg))
 		}

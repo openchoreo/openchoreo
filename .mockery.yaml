@@ -4,156 +4,156 @@ dir: "{{.InterfaceDir}}/mocks"
 outpkg: mocks
 structname: "{{.InterfaceName}}"
 packages:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/authz:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/authz:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/occ/resources/client:
+  github.com/openriti-platform/openriti/internal/occ/resources/client:
     interfaces:
       Interface:
         config:
           dir: "internal/occ/resources/client/mocks"
           outpkg: mocks
           filename: "client.go"
-  github.com/openchoreo/openchoreo/internal/authz/core:
+  github.com/openriti-platform/openriti/internal/authz/core:
     interfaces:
       PDP:
       PAP:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clustercomponenttype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clustercomponenttype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterendpointtype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterendpointtype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterdataplane:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterdataplane:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterobservabilityplane:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterobservabilityplane:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterprojecttype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterprojecttype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterresourcetype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterresourcetype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clustertrait:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clustertrait:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterworkflow:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterworkflow:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterworkflowplane:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/clusterworkflowplane:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/componentrelease:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/componentrelease:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/component:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/component:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/componenttype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/componenttype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/dataplane:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/dataplane:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/deploymentpipeline:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/deploymentpipeline:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/endpoint:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/endpoint:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/endpointrelease:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/endpointrelease:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/endpointreleasebinding:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/endpointreleasebinding:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/endpointtype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/endpointtype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/environment:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/environment:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/gitsecret:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/gitsecret:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/k8sresources:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/k8sresources:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/namespace:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/namespace:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/observabilityalertsnotificationchannel:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/observabilityalertsnotificationchannel:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/observabilityplane:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/observabilityplane:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/project:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/project:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/projectrelease:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/projectrelease:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/projectreleasebinding:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/projectreleasebinding:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/projecttype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/projecttype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/releasebinding:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/releasebinding:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/releaseline:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/releaseline:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resource:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/resource:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resourcerelease:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/resourcerelease:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resourcereleasebinding:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/resourcereleasebinding:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/resourcetype:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/resourcetype:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/secret:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/secret:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/secretreference:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/secretreference:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/trait:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/trait:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/workflow:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/workflow:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/workflowplane:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/workflowplane:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/workflowrun:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/workflowrun:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/workload:
+  github.com/openriti-platform/openriti/internal/openriti-api/services/workload:
     interfaces:
       Service:
-  github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen:
+  github.com/openriti-platform/openriti/internal/openriti-api/api/gen:
     interfaces:
       ClientWithResponsesInterface:
         config:
           dir: "internal/occ/resources/client/mocks"
           outpkg: mocks
-  github.com/openchoreo/openchoreo/internal/clients/kubernetes:
+  github.com/openriti-platform/openriti/internal/clients/kubernetes:
     interfaces:
       DataPlaneClientProvider:
       ObservabilityPlaneClientProvider:
       WorkflowPlaneClientProvider:
       PlaneClientProvider:
-  github.com/openchoreo/openchoreo/internal/observer/service:
+  github.com/openriti-platform/openriti/internal/observer/service:
     interfaces:
       HealthChecker:
       LogsQuerier:

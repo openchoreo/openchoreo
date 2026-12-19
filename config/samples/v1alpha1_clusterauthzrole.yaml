@@ -1,9 +1,9 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   labels:
-    app.kubernetes.io/name: openchoreo
-    openchoreo.dev/internal: "false"
+    app.kubernetes.io/name: openriti
+    openriti.dev/internal: "false"
   name: platform-admin
 spec:
   description: "Platform administrator with full access to all resources"

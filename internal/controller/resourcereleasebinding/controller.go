@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -17,19 +17,22 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/localdevaddresses"
-	resourcepipeline "github.com/openchoreo/openchoreo/internal/pipeline/resource"
-	"github.com/openchoreo/openchoreo/internal/template"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/projectreleasebinding"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/localdevaddresses"
+	resourcepipeline "github.com/openriti-platform/openriti/internal/pipeline/resource"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 const ownershipConflictMarker = "RenderedRelease exists but is not owned by this binding"
@@ -55,20 +58,21 @@ type Reconciler struct {
 	RenderTimeout time.Duration
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcereleasebindings,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcereleasebindings/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcereleasebindings/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=resourcereleases,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=dataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterdataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcereleasebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcereleasebindings/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcereleasebindings/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=resourcereleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=dataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterdataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile is part of the main kubernetes reconciliation loop.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	binding := &openchoreov1alpha1.ResourceReleaseBinding{}
+	binding := &openritiv1alpha1.ResourceReleaseBinding{}
 	if err := r.Get(ctx, req.NamespacedName, binding); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -90,9 +94,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return r.reconcile(ctx, old, binding)
 }
 
-// reconcile is the live-object path: validate, render, emit RenderedRelease,
-// resolve outputs and readiness.
-func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1alpha1.ResourceReleaseBinding) (result ctrl.Result, rErr error) {
+// reconcile is the live-object path. Observe mode goes to reconcileObserve;
+// Manage mode validates, renders, emits the RenderedRelease, and resolves
+// outputs and readiness.
+func (r *Reconciler) reconcile(ctx context.Context, old, binding *openritiv1alpha1.ResourceReleaseBinding) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	// Deferred status write: aggregate Ready (so every exit path produces it),
@@ -111,13 +116,32 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		}
 	}()
 
+	if binding.Spec.IsObserve() {
+		return ctrl.Result{}, r.reconcileObserve(ctx, binding)
+	}
+	if err := r.stopObservingUnlessAllowed(ctx, binding); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// The namespace comes from the project's ProjectReleaseBinding. Under an
+	// observed one, or while it is unsettled, nothing is rendered or applied.
+	dataPlaneNamespace, held, why, err := projectreleasebinding.ManagedNamespace(ctx, r.Client,
+		binding.Namespace, binding.Spec.Owner.ProjectName, binding.Spec.Environment)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if dataPlaneNamespace == "" {
+		markSyncedFalse(binding, held, why)
+		return ctrl.Result{}, nil
+	}
+
 	if binding.Spec.ResourceRelease == "" {
 		markSyncedFalse(binding, ReasonResourceReleaseNotSet,
 			"spec.resourceRelease is unset; pin a ResourceRelease to deploy this binding")
 		return ctrl.Result{}, nil
 	}
 
-	release := &openchoreov1alpha1.ResourceRelease{}
+	release := &openritiv1alpha1.ResourceRelease{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      binding.Spec.ResourceRelease,
 		Namespace: binding.Namespace,
@@ -136,7 +160,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		return ctrl.Result{}, nil
 	}
 
-	environment := &openchoreov1alpha1.Environment{}
+	environment := &openritiv1alpha1.Environment{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      binding.Spec.Environment,
 		Namespace: binding.Namespace,
@@ -165,7 +189,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	// Fetch owning Resource and Project for their UIDs (used in label
 	// metadata exposed to PE templates and applied to DP-side objects).
 	// Mirrors the releasebinding precedent at controller.go:178-209.
-	resource := &openchoreov1alpha1.Resource{}
+	resource := &openritiv1alpha1.Resource{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      binding.Spec.Owner.ResourceName,
 		Namespace: binding.Namespace,
@@ -179,7 +203,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		return ctrl.Result{}, err
 	}
 
-	project := &openchoreov1alpha1.Project{}
+	project := &openritiv1alpha1.Project{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      binding.Spec.Owner.ProjectName,
 		Namespace: binding.Namespace,
@@ -199,7 +223,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	// needing a second context threaded to whatever renders.
 	ctx = template.WithReconcileBudget(ctx, r.CELCostLimit)
 
-	rr, err := r.renderAndEmit(ctx, binding, release, environment, dataPlane, resource, project)
+	rr, err := r.renderAndEmit(ctx, binding, release, environment, dataPlane, resource, project, dataPlaneNamespace)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -208,7 +232,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 		return ctrl.Result{}, nil
 	}
 
-	retryAfter := r.evaluateReadiness(ctx, binding, release, environment, dataPlane, resource, project, rr)
+	retryAfter := r.evaluateReadiness(ctx, binding, release, environment, dataPlane, resource, project, dataPlaneNamespace, rr)
 	return ctrl.Result{RequeueAfter: retryAfter}, nil
 }
 
@@ -219,18 +243,19 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 // returned to the caller for requeue.
 func (r *Reconciler) renderAndEmit(
 	ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	release *openchoreov1alpha1.ResourceRelease,
-	environment *openchoreov1alpha1.Environment,
-	dataPlane *openchoreov1alpha1.DataPlane,
-	resource *openchoreov1alpha1.Resource,
-	project *openchoreov1alpha1.Project,
-) (*openchoreov1alpha1.RenderedRelease, error) {
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	release *openritiv1alpha1.ResourceRelease,
+	environment *openritiv1alpha1.Environment,
+	dataPlane *openritiv1alpha1.DataPlane,
+	resource *openritiv1alpha1.Resource,
+	project *openritiv1alpha1.Project,
+	dataPlaneNamespace string,
+) (*openritiv1alpha1.RenderedRelease, error) {
 	logger := log.FromContext(ctx)
 
 	resourceType := buildResourceTypeFromRelease(release)
 	snapshotResource := buildResourceFromRelease(release)
-	metadataCtx := buildMetadataContext(binding, environment, dataPlane, resource, project)
+	metadataCtx := buildMetadataContext(binding, environment, dataPlane, resource, project, dataPlaneNamespace)
 	dpCtx := resourcepipeline.BuildDataPlaneContext(dataPlane)
 	envCtx := resourcepipeline.BuildEnvironmentContext(environment, dataPlane)
 
@@ -262,7 +287,7 @@ func (r *Reconciler) renderAndEmit(
 	}
 
 	rrName := makeRenderedReleaseName(binding)
-	rr := &openchoreov1alpha1.RenderedRelease{
+	rr := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      rrName,
 			Namespace: binding.Namespace,
@@ -286,13 +311,13 @@ func (r *Reconciler) renderAndEmit(
 			labels.LabelKeyResourceName:    binding.Spec.Owner.ResourceName,
 			labels.LabelKeyEnvironmentName: binding.Spec.Environment,
 		}
-		rr.Spec = openchoreov1alpha1.RenderedReleaseSpec{
-			Owner: openchoreov1alpha1.RenderedReleaseOwner{
+		rr.Spec = openritiv1alpha1.RenderedReleaseSpec{
+			Owner: openritiv1alpha1.RenderedReleaseOwner{
 				ProjectName:  binding.Spec.Owner.ProjectName,
 				ResourceName: binding.Spec.Owner.ResourceName,
 			},
 			EnvironmentName: binding.Spec.Environment,
-			TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+			TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 			Mode:            renderedrelease.ManageMode(rr.Spec.Mode),
 			Resources:       manifests,
 		}
@@ -326,7 +351,7 @@ func (r *Reconciler) renderAndEmit(
 // RenderedRelease object name is collision-safe against (a) component-side
 // RenderedReleases and (b) other Resource bindings whose hyphenated
 // resource/env names would otherwise produce the same flat join.
-func makeRenderedReleaseName(binding *openchoreov1alpha1.ResourceReleaseBinding) string {
+func makeRenderedReleaseName(binding *openritiv1alpha1.ResourceReleaseBinding) string {
 	return dpkubernetes.GenerateK8sName("r_"+binding.Spec.Owner.ResourceName, binding.Spec.Environment)
 }
 
@@ -334,14 +359,14 @@ func makeRenderedReleaseName(binding *openchoreov1alpha1.ResourceReleaseBinding)
 // RenderedManifest with its ID preserved verbatim. The pipeline already
 // supplies IDs from ResourceType.spec.resources[].id; this controller does
 // not regenerate them from kind/name.
-func convertEntriesToManifests(entries []resourcepipeline.RenderedEntry) ([]openchoreov1alpha1.RenderedManifest, error) {
-	manifests := make([]openchoreov1alpha1.RenderedManifest, 0, len(entries))
+func convertEntriesToManifests(entries []resourcepipeline.RenderedEntry) ([]openritiv1alpha1.RenderedManifest, error) {
+	manifests := make([]openritiv1alpha1.RenderedManifest, 0, len(entries))
 	for i := range entries {
 		raw, err := json.Marshal(entries[i].Object)
 		if err != nil {
 			return nil, fmt.Errorf("marshal rendered manifest %q: %w", entries[i].ID, err)
 		}
-		manifests = append(manifests, openchoreov1alpha1.RenderedManifest{
+		manifests = append(manifests, openritiv1alpha1.RenderedManifest{
 			ID:     entries[i].ID,
 			Object: &runtime.RawExtension{Raw: raw},
 		})
@@ -353,12 +378,12 @@ func convertEntriesToManifests(entries []resourcepipeline.RenderedEntry) ([]open
 // snapshot. Name is a placeholder; the pipeline does not consume it.
 // Mirrors releasebinding.buildComponentTypeFromRelease. The local-dev-addresses
 // annotation comes across so the pipeline resolves what the release was cut with.
-func buildResourceTypeFromRelease(release *openchoreov1alpha1.ResourceRelease) *openchoreov1alpha1.ResourceType {
+func buildResourceTypeFromRelease(release *openritiv1alpha1.ResourceRelease) *openritiv1alpha1.ResourceType {
 	var annotations map[string]string
 	if value, ok := release.Annotations[localdevaddresses.AnnotationKey]; ok {
 		annotations = map[string]string{localdevaddresses.AnnotationKey: value}
 	}
-	return &openchoreov1alpha1.ResourceType{
+	return &openritiv1alpha1.ResourceType{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        "from-release",
 			Namespace:   release.Namespace,
@@ -372,17 +397,17 @@ func buildResourceTypeFromRelease(release *openchoreov1alpha1.ResourceRelease) *
 // Carries the owner project, the original type ref, and the snapshotted
 // parameters so the pipeline sees the same surface a live Resource would
 // expose.
-func buildResourceFromRelease(release *openchoreov1alpha1.ResourceRelease) *openchoreov1alpha1.Resource {
-	return &openchoreov1alpha1.Resource{
+func buildResourceFromRelease(release *openritiv1alpha1.ResourceRelease) *openritiv1alpha1.Resource {
+	return &openritiv1alpha1.Resource{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      release.Spec.Owner.ResourceName,
 			Namespace: release.Namespace,
 		},
-		Spec: openchoreov1alpha1.ResourceSpec{
-			Owner: openchoreov1alpha1.ResourceOwner{
+		Spec: openritiv1alpha1.ResourceSpec{
+			Owner: openritiv1alpha1.ResourceOwner{
 				ProjectName: release.Spec.Owner.ProjectName,
 			},
-			Type: openchoreov1alpha1.ResourceTypeRef{
+			Type: openritiv1alpha1.ResourceTypeRef{
 				Kind: release.Spec.ResourceType.Kind,
 				Name: release.Spec.ResourceType.Name,
 			},
@@ -392,9 +417,10 @@ func buildResourceFromRelease(release *openchoreov1alpha1.ResourceRelease) *open
 }
 
 // buildMetadataContext computes the platform-injected metadata surface
-// exposed to CEL templates. Name and Namespace follow the platform naming
-// scheme; the remaining fields are populated from the binding, environment,
-// dataplane, owning Resource, and owning Project.
+// exposed to CEL templates. Name follows the platform naming scheme, and
+// Namespace is dataPlaneNamespace, the namespace the project's
+// ProjectReleaseBinding reports; the remaining fields are populated from the
+// binding, environment, dataplane, owning Resource, and owning Project.
 //
 // The base name uses an "r_" discriminator on the first hash input. The
 // underscore is non-alphanumeric, so dpkubernetes.sanitizeName replaces it
@@ -405,11 +431,12 @@ func buildResourceFromRelease(release *openchoreov1alpha1.ResourceRelease) *open
 // final name despite the matching visible base. Operators distinguish
 // owners further via labels.
 func buildMetadataContext(
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	environment *openchoreov1alpha1.Environment,
-	dataPlane *openchoreov1alpha1.DataPlane,
-	resource *openchoreov1alpha1.Resource,
-	project *openchoreov1alpha1.Project,
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	environment *openritiv1alpha1.Environment,
+	dataPlane *openritiv1alpha1.DataPlane,
+	resource *openritiv1alpha1.Resource,
+	project *openritiv1alpha1.Project,
+	dataPlaneNamespace string,
 ) resourcepipeline.MetadataContext {
 	resourceName := binding.Spec.Owner.ResourceName
 	projectName := binding.Spec.Owner.ProjectName
@@ -417,10 +444,6 @@ func buildMetadataContext(
 	bindingNamespace := binding.Namespace
 
 	baseName := dpkubernetes.GenerateK8sName("r_"+resourceName, envName)
-	dpNamespace := dpkubernetes.GenerateK8sNameWithLengthLimit(
-		dpkubernetes.MaxNamespaceNameLength,
-		"dp", bindingNamespace, projectName, envName,
-	)
 
 	standardLabels := map[string]string{
 		labels.LabelKeyNamespaceName:   bindingNamespace,
@@ -434,7 +457,7 @@ func buildMetadataContext(
 
 	return resourcepipeline.MetadataContext{
 		Name:              baseName,
-		Namespace:         dpNamespace,
+		Namespace:         dataPlaneNamespace,
 		ResourceNamespace: bindingNamespace,
 		ResourceName:      resourceName,
 		ResourceUID:       string(resource.UID),
@@ -453,7 +476,7 @@ func buildMetadataContext(
 // ResourceRelease agree on which Resource they belong to. A mismatch usually
 // means the binding's spec.resourceRelease points at a release cut for a
 // different Resource (typo, copy-paste mistake, or stale reference).
-func validateReleaseOwner(release *openchoreov1alpha1.ResourceRelease, binding *openchoreov1alpha1.ResourceReleaseBinding) error {
+func validateReleaseOwner(release *openritiv1alpha1.ResourceRelease, binding *openritiv1alpha1.ResourceReleaseBinding) error {
 	if release.Spec.Owner.ProjectName != binding.Spec.Owner.ProjectName ||
 		release.Spec.Owner.ResourceName != binding.Spec.Owner.ResourceName {
 		return fmt.Errorf("binding owner (project: %q, resource: %q) does not match ResourceRelease owner (project: %q, resource: %q)",
@@ -475,6 +498,17 @@ func validateReleaseOwner(release *openchoreov1alpha1.ResourceRelease, binding *
 //     live binding's pinned release is removed; in the normal teardown
 //     path bindings are already deleting under their own finalizer by
 //     the time the Resource finalizer cascades the snapshot.
+//   - Watches: Resource, on create and delete — a binding in Observe mode
+//     needs its Resource and has no ResourceRelease whose creation would
+//     wake it, so it waits on the Resource directly.
+//   - Watches: ProjectReleaseBinding — the binding takes its namespace from the
+//     ProjectReleaseBinding of its project and environment, and renders
+//     nothing while that one is observed, unsettled, or one of several.
+//   - Watches: Environment, DataPlane, ClusterDataPlane — wakes bindings
+//     stuck on EnvironmentNotFound / DataPlaneNotFound when the missing
+//     object lands, and re-renders when environment or data plane spec
+//     (gateway, secret store) changes. All three ignore updates that leave
+//     the spec unchanged (status, finalizers).
 //
 // (Cluster)ResourceType is intentionally not watched. Rendering reads from
 // the immutable ResourceRelease.spec.resourceType.spec snapshot, so live
@@ -493,11 +527,35 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return fmt.Errorf("setup ResourceRelease ref index: %w", err)
 	}
 
+	if err := r.setupEnvironmentRefIndex(context.Background(), mgr); err != nil {
+		return fmt.Errorf("setup Environment ref index: %w", err)
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ResourceReleaseBinding{}).
-		Owns(&openchoreov1alpha1.RenderedRelease{}).
-		Watches(&openchoreov1alpha1.ResourceRelease{},
+		For(&openritiv1alpha1.ResourceReleaseBinding{}).
+		Owns(&openritiv1alpha1.RenderedRelease{}).
+		Watches(&openritiv1alpha1.ResourceRelease{},
 			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForResourceRelease)).
+		Watches(&openritiv1alpha1.Resource{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForResource),
+			builder.WithPredicates(createOrDeletePredicate())).
+		Watches(&openritiv1alpha1.ProjectReleaseBinding{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForProjectReleaseBinding),
+			builder.WithPredicates(projectreleasebinding.ObserveChangedPredicate())).
+		// The Environment and plane controllers write status and finalizers that
+		// rendering never reads, and plane status is rewritten every
+		// StatusUpdateInterval. Only create/delete and spec changes (generation
+		// bumps) can affect rendering or unstick a *NotFound binding, so skip
+		// the rest.
+		Watches(&openritiv1alpha1.Environment{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForEnvironment),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(&openritiv1alpha1.DataPlane{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForDataPlane),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(&openritiv1alpha1.ClusterDataPlane{},
+			handler.EnqueueRequestsFromMapFunc(r.listResourceReleaseBindingsForClusterDataPlane),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("resourcereleasebinding").
 		Complete(r)
 }

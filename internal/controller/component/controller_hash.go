@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -9,8 +9,8 @@ import (
 
 	"k8s.io/utils/dump"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/pkg/hash"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/pkg/hash"
 )
 
 // ReleaseSpec represents the immutable data that defines a ComponentRelease.
@@ -18,16 +18,16 @@ import (
 // configuration of a component ready for release.
 type ReleaseSpec struct {
 	// ComponentType is the frozen ComponentType snapshot (kind, name, and spec)
-	ComponentType openchoreov1alpha1.ComponentReleaseComponentType `json:"componentType"`
+	ComponentType openritiv1alpha1.ComponentReleaseComponentType `json:"componentType"`
 
 	// Traits holds the frozen trait specifications, sorted by (Kind, Name) for deterministic hashing.
-	Traits []openchoreov1alpha1.ComponentReleaseTrait `json:"traits,omitempty"`
+	Traits []openritiv1alpha1.ComponentReleaseTrait `json:"traits,omitempty"`
 
 	// ComponentProfile contains parameter values and trait configurations
-	ComponentProfile *openchoreov1alpha1.ComponentProfile `json:"componentProfile,omitempty"`
+	ComponentProfile *openritiv1alpha1.ComponentProfile `json:"componentProfile,omitempty"`
 
 	// Workload is the embedded Workload template specification
-	Workload openchoreov1alpha1.WorkloadTemplateSpec `json:"workload"`
+	Workload openritiv1alpha1.WorkloadTemplateSpec `json:"workload"`
 }
 
 // ComputeReleaseHash returns a hash value calculated from the release spec and
@@ -70,8 +70,8 @@ func EqualReleaseTemplate(lhs, rhs *ReleaseSpec) bool {
 // excluding the Owner field to preserve hash compatibility.
 // Traits are sorted by (Kind, Name) to ensure the hash is deterministic regardless of
 // the order in which traits were collected.
-func ReleaseSpecFromComponentReleaseSpec(spec *openchoreov1alpha1.ComponentReleaseSpec) *ReleaseSpec {
-	sortedTraits := make([]openchoreov1alpha1.ComponentReleaseTrait, len(spec.Traits))
+func ReleaseSpecFromComponentReleaseSpec(spec *openritiv1alpha1.ComponentReleaseSpec) *ReleaseSpec {
+	sortedTraits := make([]openritiv1alpha1.ComponentReleaseTrait, len(spec.Traits))
 	copy(sortedTraits, spec.Traits)
 	sort.Slice(sortedTraits, func(i, j int) bool {
 		ki, kj := string(sortedTraits[i].Kind), string(sortedTraits[j].Kind)

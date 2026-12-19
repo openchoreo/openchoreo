@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -8,8 +8,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 func TestParseComponentType(t *testing.T) {
@@ -69,16 +69,16 @@ func TestParseComponentType(t *testing.T) {
 }
 
 func TestFindRootEnvironment(t *testing.T) {
-	makePipeline := func(paths []openchoreov1alpha1.PromotionPath) *openchoreov1alpha1.DeploymentPipeline {
-		return &openchoreov1alpha1.DeploymentPipeline{
+	makePipeline := func(paths []openritiv1alpha1.PromotionPath) *openritiv1alpha1.DeploymentPipeline {
+		return &openritiv1alpha1.DeploymentPipeline{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-pipeline"},
-			Spec:       openchoreov1alpha1.DeploymentPipelineSpec{PromotionPaths: paths},
+			Spec:       openritiv1alpha1.DeploymentPipelineSpec{PromotionPaths: paths},
 		}
 	}
 
 	tests := []struct {
 		name    string
-		paths   []openchoreov1alpha1.PromotionPath
+		paths   []openritiv1alpha1.PromotionPath
 		wantEnv string
 		wantErr bool
 	}{
@@ -89,10 +89,10 @@ func TestFindRootEnvironment(t *testing.T) {
 		},
 		{
 			name: "single path dev to staging",
-			paths: []openchoreov1alpha1.PromotionPath{
+			paths: []openritiv1alpha1.PromotionPath{
 				{
-					SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+					SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "dev"},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 						{Name: "staging"},
 					},
 				},
@@ -101,16 +101,16 @@ func TestFindRootEnvironment(t *testing.T) {
 		},
 		{
 			name: "linear chain dev to staging to prod",
-			paths: []openchoreov1alpha1.PromotionPath{
+			paths: []openritiv1alpha1.PromotionPath{
 				{
-					SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+					SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "dev"},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 						{Name: "staging"},
 					},
 				},
 				{
-					SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "staging"},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+					SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "staging"},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 						{Name: "prod"},
 					},
 				},
@@ -119,10 +119,10 @@ func TestFindRootEnvironment(t *testing.T) {
 		},
 		{
 			name: "circular all sources are targets",
-			paths: []openchoreov1alpha1.PromotionPath{
+			paths: []openritiv1alpha1.PromotionPath{
 				{
-					SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "staging"},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+					SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "staging"},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 						{Name: "staging"},
 					},
 				},
@@ -131,10 +131,10 @@ func TestFindRootEnvironment(t *testing.T) {
 		},
 		{
 			name: "empty source ref is skipped",
-			paths: []openchoreov1alpha1.PromotionPath{
+			paths: []openritiv1alpha1.PromotionPath{
 				{
-					SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: ""},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+					SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: ""},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 						{Name: "staging"},
 					},
 				},

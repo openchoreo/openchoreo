@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,21 +12,21 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // providerRBFixture builds a provider ReleaseBinding that is discoverable through
 // the owner/env field index. Providers carry no finalizer so that AfterEach deletion
 // completes immediately; with a finalizer the delete would hang in Terminating, since
 // nothing reconciles these providers to remove it.
-func providerRBFixture(name, project, component, envName string) *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func providerRBFixture(name, project, component, envName string) *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ns,
 		},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
@@ -38,9 +38,9 @@ func providerRBFixture(name, project, component, envName string) *openchoreov1al
 
 // setProviderEndpoints writes the provider RB's status.endpoints via the status
 // subresource so the resolver can read them through the cache.
-func setProviderEndpoints(rb *openchoreov1alpha1.ReleaseBinding, endpoints []openchoreov1alpha1.EndpointURLStatus) {
+func setProviderEndpoints(rb *openritiv1alpha1.ReleaseBinding, endpoints []openritiv1alpha1.EndpointURLStatus) {
 	GinkgoHelper()
-	fetched := &openchoreov1alpha1.ReleaseBinding{}
+	fetched := &openritiv1alpha1.ReleaseBinding{}
 	Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rb.Name}, fetched)).To(Succeed())
 	fetched.Status.Endpoints = endpoints
 	Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
@@ -49,7 +49,7 @@ func setProviderEndpoints(rb *openchoreov1alpha1.ReleaseBinding, endpoints []ope
 // hasPendingReason reports whether any of the RB's PendingConnections carries a
 // Reason containing substr. Used to wait for an EXPECTED terminal pending shape
 // rather than any transient pending state surfaced by the cached client.
-func hasPendingReason(rb *openchoreov1alpha1.ReleaseBinding, substr string) bool {
+func hasPendingReason(rb *openritiv1alpha1.ReleaseBinding, substr string) bool {
 	for _, pc := range rb.Status.PendingConnections {
 		if strings.Contains(pc.Reason, substr) {
 			return true
@@ -92,19 +92,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 		AfterEach(func() {
 			forceDelete(rbName)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -118,13 +118,13 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating ComponentRelease with a connection (empty Project => default fallback)")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -137,7 +137,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the not-found pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "ReleaseBinding not found")
 			})
 
@@ -194,19 +194,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(provA)
 			forceDelete(provB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -224,14 +224,14 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating ComponentRelease with a connection to the duplicated provider")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -244,7 +244,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the multiple-bindings pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "multiple ReleaseBindings found")
 			})
 
@@ -280,19 +280,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -306,19 +306,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating an undeployed provider RB")
 			prov := providerRBFixture(provRB, projName, provComp, envName)
-			prov.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+			prov.Spec.State = openritiv1alpha1.ReleaseStateUndeploy
 			Expect(k8sClient.Create(ctx, prov)).To(Succeed())
 
 			By("Creating ComponentRelease with a connection to the undeployed provider")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -331,7 +331,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the undeployed pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "component is undeployed")
 			})
 
@@ -367,19 +367,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -393,21 +393,21 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating a deployed provider RB whose status has a different endpoint name")
 			Expect(k8sClient.Create(ctx, providerRBFixture(provRB, projName, provComp, envName))).To(Succeed())
-			setProviderEndpoints(&openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
-				[]openchoreov1alpha1.EndpointURLStatus{
-					{Name: "other", ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: "svc", Port: 8080}},
+			setProviderEndpoints(&openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
+				[]openritiv1alpha1.EndpointURLStatus{
+					{Name: "other", ServiceURL: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: "svc", Port: 8080}},
 				})
 
 			By("Creating ComponentRelease with a connection to the missing endpoint")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -420,7 +420,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the not-yet-resolved pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "not yet resolved")
 			})
 
@@ -457,19 +457,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -483,27 +483,27 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating a deployed provider RB whose endpoint is external-only (nil internal ServiceURL)")
 			Expect(k8sClient.Create(ctx, providerRBFixture(provRB, projName, provComp, envName))).To(Succeed())
-			setProviderEndpoints(&openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
-				[]openchoreov1alpha1.EndpointURLStatus{
+			setProviderEndpoints(&openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
+				[]openritiv1alpha1.EndpointURLStatus{
 					{
 						Name:       epName,
 						ServiceURL: nil,
-						ExternalURLs: &openchoreov1alpha1.EndpointGatewayURLs{
-							HTTP: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: "public.example.com", Port: 80},
+						ExternalURLs: &openritiv1alpha1.EndpointGatewayURLs{
+							HTTP: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: "public.example.com", Port: 80},
 						},
 					},
 				})
 
 			By("Creating ComponentRelease with a namespace-visibility connection")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityNamespace),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityNamespace),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -516,7 +516,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the no-URL-for-visibility pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "has no URL for visibility")
 			})
 
@@ -554,19 +554,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -583,14 +583,14 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating ComponentRelease with a project-visibility connection")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -603,18 +603,18 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the not-yet-resolved pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "not yet resolved")
 			})
 
 			By("Adding the endpoint with a ServiceURL to the provider status")
-			setProviderEndpoints(&openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
-				[]openchoreov1alpha1.EndpointURLStatus{
-					{Name: epName, ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
+			setProviderEndpoints(&openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
+				[]openritiv1alpha1.EndpointURLStatus{
+					{Name: epName, ServiceURL: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
 				})
 
 			By("Reconciling until ConnectionsResolved=True")
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				cond := conditionFor(rb, string(ConditionConnectionsResolved))
 				return cond != nil && cond.Status == metav1.ConditionTrue
 			})
@@ -655,22 +655,22 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: provProj},
 			})
 		})
@@ -688,14 +688,14 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating ComponentRelease with a namespace-visibility connection (explicit provider project)")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     provProj,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityNamespace),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityNamespace),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -708,18 +708,18 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the not-yet-resolved pending connection is surfaced")
 			r := testReconcilerWithCachedClient()
-			reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return hasPendingReason(rb, "not yet resolved")
 			})
 
 			By("Adding the endpoint with a ServiceURL to the provider status")
-			setProviderEndpoints(&openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
-				[]openchoreov1alpha1.EndpointURLStatus{
-					{Name: epName, ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
+			setProviderEndpoints(&openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
+				[]openritiv1alpha1.EndpointURLStatus{
+					{Name: epName, ServiceURL: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
 				})
 
 			By("Reconciling until ConnectionsResolved=True")
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				cond := conditionFor(rb, string(ConditionConnectionsResolved))
 				return cond != nil && cond.Status == metav1.ConditionTrue
 			})
@@ -728,7 +728,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			Expect(rb.Status.ResolvedConnections).To(HaveLen(1))
 			Expect(rb.Status.ResolvedConnections[0].Project).To(Equal(provProj))
 			Expect(rb.Status.ResolvedConnections[0].URL.Host).To(Equal(svcHost))
-			Expect(rb.Status.ResolvedConnections[0].Visibility).To(Equal(openchoreov1alpha1.EndpointVisibilityNamespace))
+			Expect(rb.Status.ResolvedConnections[0].Visibility).To(Equal(openritiv1alpha1.EndpointVisibilityNamespace))
 			Expect(rb.Status.PendingConnections).To(BeEmpty())
 
 			By("ConditionConnectionsResolved=True/AllConnectionsResolved")
@@ -761,19 +761,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRB)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -787,22 +787,22 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating a deployed provider RB exposing the endpoint via ServiceURL")
 			Expect(k8sClient.Create(ctx, providerRBFixture(provRB, projName, provComp, envName))).To(Succeed())
-			setProviderEndpoints(&openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
-				[]openchoreov1alpha1.EndpointURLStatus{
-					{Name: epName, ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
+			setProviderEndpoints(&openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRB}},
+				[]openritiv1alpha1.EndpointURLStatus{
+					{Name: epName, ServiceURL: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
 				})
 
 			By("Creating ComponentRelease with a connection and a template projecting dependencies.envVars")
 			cr := crFixture(crName, projName, compName)
 			cr.Spec.ComponentType.Spec.Resources[0].Template = depEnvTemplate
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provComp,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_HOST"},
 					},
 				},
 			}
@@ -815,7 +815,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until ConnectionsResolved=True")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				cond := conditionFor(rb, string(ConditionConnectionsResolved))
 				return cond != nil && cond.Status == metav1.ConditionTrue
 			})
@@ -830,7 +830,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			Expect(cond.Reason).To(Equal(string(ReasonAllConnectionsResolved)))
 
 			By("Fetching the rendered Release and parsing its Deployment manifest")
-			rendered := &openchoreov1alpha1.RenderedRelease{}
+			rendered := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx,
 				types.NamespacedName{Namespace: ns, Name: compName + "-" + envName},
 				rendered,
@@ -870,19 +870,19 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			forceDelete(rbName)
 			forceDelete(provRBA)
 			forceDeleteRelease(compName + "-" + envName)
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+			_ = k8sClient.Delete(ctx, &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
 			})
 		})
@@ -896,28 +896,28 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Creating a deployed provider RB for connection A (resolvable)")
 			Expect(k8sClient.Create(ctx, providerRBFixture(provRBA, projName, provCompA, envName))).To(Succeed())
-			setProviderEndpoints(&openchoreov1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRBA}},
-				[]openchoreov1alpha1.EndpointURLStatus{
-					{Name: epName, ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
+			setProviderEndpoints(&openritiv1alpha1.ReleaseBinding{ObjectMeta: metav1.ObjectMeta{Name: provRBA}},
+				[]openritiv1alpha1.EndpointURLStatus{
+					{Name: epName, ServiceURL: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8080}},
 				})
 
 			By("Creating ComponentRelease with two connections (B has no provider)")
 			cr := crFixture(crName, projName, compName)
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Endpoints: []openritiv1alpha1.WorkloadConnection{
 					{
 						Project:     projName,
 						Component:   provCompA,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_A_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_A_HOST"},
 					},
 					{
 						Project:     projName,
 						Component:   provCompB,
 						Name:        epName,
-						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Host: "DEP_B_HOST"},
+						Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Host: "DEP_B_HOST"},
 					},
 				},
 			}
@@ -930,7 +930,7 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 
 			By("Reconciling until the terminal shape (A resolved, B pending) is reached")
 			r := testReconcilerWithCachedClient()
-			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			rb := reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				if len(rb.Status.ResolvedConnections) != 1 || len(rb.Status.PendingConnections) != 1 {
 					return false
 				}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package helm
@@ -15,7 +15,7 @@ import (
 // backstageGuardOverrides clear the chart's placeholder-domain and
 // required-value guards with Backstage enabled, so its Deployment renders.
 var backstageGuardOverrides = []string{
-	"--set", "openchoreoApi.http.hostnames[0]=api.example.com",
+	"--set", "openritiApi.http.hostnames[0]=api.example.com",
 	"--set", "gateway.tls.hostname=example.com",
 	"--set", "security.oidc.issuer=https://idp.example.com",
 	"--set", "backstage.http.hostnames[0]=portal.example.com",
@@ -55,8 +55,8 @@ func renderBackstageContainer(t *testing.T, extraArgs ...string) renderedContain
 	}
 
 	args := append([]string{
-		"template", "openchoreo", controlPlaneChart,
-		"--namespace", "openchoreo-control-plane",
+		"template", "openriti", controlPlaneChart,
+		"--namespace", "openriti-control-plane",
 		"--show-only", "templates/backstage/deployment.yaml",
 	}, backstageGuardOverrides...)
 	args = append(args, extraArgs...)
@@ -100,7 +100,7 @@ func TestBackstageDeployment_StartupProbeByDefault(t *testing.T) {
 		t.Fatal("the Backstage container must have a startup probe by default")
 	}
 	want := renderedProbe{PeriodSeconds: 10, TimeoutSeconds: 10, FailureThreshold: 30}
-	want.HTTPGet.Path = "/healthcheck"
+	want.HTTPGet.Path = backstageReadinessPath
 	want.HTTPGet.Port = "http"
 	if diff := cmp.Diff(want, *c.StartupProbe); diff != "" {
 		t.Errorf("unexpected default startup probe (-want +got):\n%s", diff)
@@ -167,8 +167,8 @@ func TestBackstageSchema_StartupProbeFitsInt32(t *testing.T) {
 	for _, field := range []string{"periodSeconds", "timeoutSeconds", "failureThreshold"} {
 		t.Run(field, func(t *testing.T) {
 			args := append([]string{
-				"template", "openchoreo", controlPlaneChart,
-				"--namespace", "openchoreo-control-plane",
+				"template", "openriti", controlPlaneChart,
+				"--namespace", "openriti-control-plane",
 				"--show-only", "templates/backstage/deployment.yaml",
 			}, backstageGuardOverrides...)
 
@@ -188,5 +188,135 @@ func TestBackstageSchema_StartupProbeFitsInt32(t *testing.T) {
 				t.Errorf("%s=2147483648 must fail on the schema maximum, got:\n%s", field, out)
 			}
 		})
+	}
+}
+
+// Backstage backend health endpoints, served by @backstage/backend-defaults.
+const (
+	backstageLivenessPath  = "/.backstage/health/v1/liveness"
+	backstageReadinessPath = "/.backstage/health/v1/readiness"
+)
+
+// healthProbe returns a probe on the given Backstage health endpoint.
+func healthProbe(path string, initialDelay, period, timeout, failureThreshold int) renderedProbe {
+	p := renderedProbe{
+		InitialDelaySeconds: initialDelay,
+		PeriodSeconds:       period,
+		TimeoutSeconds:      timeout,
+		FailureThreshold:    failureThreshold,
+	}
+	p.HTTPGet.Path = path
+	p.HTTPGet.Port = "http"
+	return p
+}
+
+// TestBackstageDeployment_LivenessReadinessProbesByDefault pins the default
+// liveness and readiness probes to the values the chart rendered before they
+// were configurable (timeoutSeconds and failureThreshold were the Kubernetes
+// defaults), so existing installs keep the same Deployment.
+func TestBackstageDeployment_LivenessReadinessProbesByDefault(t *testing.T) {
+	c := renderBackstageContainer(t)
+
+	if c.LivenessProbe == nil || c.ReadinessProbe == nil {
+		t.Fatal("the Backstage container must have liveness and readiness probes by default")
+	}
+	if diff := cmp.Diff(healthProbe(backstageLivenessPath, 30, 10, 1, 3), *c.LivenessProbe); diff != "" {
+		t.Errorf("unexpected default liveness probe (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(healthProbe(backstageReadinessPath, 10, 5, 1, 3), *c.ReadinessProbe); diff != "" {
+		t.Errorf("unexpected default readiness probe (-want +got):\n%s", diff)
+	}
+}
+
+// TestBackstageDeployment_LivenessReadinessProbeOverrides checks that every
+// liveness and readiness probe value reaches the Deployment.
+func TestBackstageDeployment_LivenessReadinessProbeOverrides(t *testing.T) {
+	c := renderBackstageContainer(t,
+		"--set", "backstage.livenessProbe.initialDelaySeconds=0",
+		"--set", "backstage.livenessProbe.periodSeconds=20",
+		"--set", "backstage.livenessProbe.timeoutSeconds=5",
+		"--set", "backstage.livenessProbe.failureThreshold=6",
+		"--set", "backstage.readinessProbe.initialDelaySeconds=15",
+		"--set", "backstage.readinessProbe.periodSeconds=10",
+		"--set", "backstage.readinessProbe.timeoutSeconds=5",
+		"--set", "backstage.readinessProbe.failureThreshold=10",
+	)
+
+	if c.LivenessProbe == nil || c.ReadinessProbe == nil {
+		t.Fatal("the Backstage container must have liveness and readiness probes")
+	}
+	if diff := cmp.Diff(healthProbe(backstageLivenessPath, 0, 20, 5, 6), *c.LivenessProbe); diff != "" {
+		t.Errorf("unexpected liveness probe (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(healthProbe(backstageReadinessPath, 15, 10, 5, 10), *c.ReadinessProbe); diff != "" {
+		t.Errorf("unexpected readiness probe (-want +got):\n%s", diff)
+	}
+}
+
+// TestBackstageDeployment_LivenessReadinessProbeNull checks that clearing the
+// whole livenessProbe or readinessProbe object with null renders the
+// Deployment without that probe instead of failing on a nil value, and leaves
+// the other probes in place.
+func TestBackstageDeployment_LivenessReadinessProbeNull(t *testing.T) {
+	t.Run("livenessProbe", func(t *testing.T) {
+		c := renderBackstageContainer(t, "--set", "backstage.livenessProbe=null")
+
+		if c.LivenessProbe != nil {
+			t.Errorf("backstage.livenessProbe=null must not render a liveness probe, got %+v", *c.LivenessProbe)
+		}
+		if c.StartupProbe == nil || c.ReadinessProbe == nil {
+			t.Error("the startup and readiness probes must still be rendered")
+		}
+	})
+
+	t.Run("readinessProbe", func(t *testing.T) {
+		c := renderBackstageContainer(t, "--set", "backstage.readinessProbe=null")
+
+		if c.ReadinessProbe != nil {
+			t.Errorf("backstage.readinessProbe=null must not render a readiness probe, got %+v", *c.ReadinessProbe)
+		}
+		if c.StartupProbe == nil || c.LivenessProbe == nil {
+			t.Error("the startup and liveness probes must still be rendered")
+		}
+	})
+}
+
+// TestBackstageSchema_LivenessReadinessProbesFitInt32 checks that the schema
+// rejects liveness and readiness probe values Kubernetes cannot store (probe
+// fields are int32), so they fail at render time instead of when the
+// Deployment is applied.
+func TestBackstageSchema_LivenessReadinessProbesFitInt32(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Skip("helm is not installed; skipping the liveness and readiness probe schema check")
+	}
+
+	for _, probe := range []string{"livenessProbe", "readinessProbe"} {
+		for _, field := range []string{"initialDelaySeconds", "periodSeconds", "timeoutSeconds", "failureThreshold"} {
+			t.Run(probe+"."+field, func(t *testing.T) {
+				args := append([]string{
+					"template", "openriti", controlPlaneChart,
+					"--namespace", "openriti-control-plane",
+					"--show-only", "templates/backstage/deployment.yaml",
+				}, backstageGuardOverrides...)
+				key := "backstage." + probe + "." + field
+
+				ok := exec.CommandContext(t.Context(), helm,
+					append(args, "--set", key+"=2147483647")...)
+				if out, err := ok.CombinedOutput(); err != nil {
+					t.Fatalf("%s=2147483647 must be accepted: %v\n%s", key, err, out)
+				}
+
+				tooBig := exec.CommandContext(t.Context(), helm,
+					append(args, "--set", key+"=2147483648")...)
+				out, err := tooBig.CombinedOutput()
+				if err == nil {
+					t.Fatalf("%s=2147483648 must be rejected by the schema, got:\n%s", key, out)
+				}
+				if !bytes.Contains(out, []byte("maximum")) {
+					t.Errorf("%s=2147483648 must fail on the schema maximum, got:\n%s", key, out)
+				}
+			})
+		}
 	}
 }

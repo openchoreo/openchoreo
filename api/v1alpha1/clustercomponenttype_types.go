@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
@@ -100,7 +100,7 @@ func (s *ClusterComponentTypeSpec) EffectivePreRenderValidations() []ValidationR
 // ComponentTypeSpec, mapping the cluster-scoped ref/trait element types to their
 // namespace-scoped equivalents. The two specs are not directly convertible (their
 // AllowedWorkflows/Traits/AllowedTraits element types differ), so both the component
-// controller (release freeze) and the openchoreo-api service call this single method
+// controller (release freeze) and the openriti-api service call this single method
 // to keep the field mapping in one place.
 func (s *ClusterComponentTypeSpec) ToComponentTypeSpec() ComponentTypeSpec {
 	allowedTraits := make([]TraitRef, len(s.AllowedTraits))

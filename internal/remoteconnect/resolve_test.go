@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remoteconnect
@@ -93,6 +93,9 @@ func TestComposeAddress(t *testing.T) {
 		if got := ComposeAddress(c.scheme, localHostStr, 8080, c.basePath); got != c.want {
 			t.Errorf("ComposeAddress(%q,%q) = %q, want %q", c.scheme, c.basePath, got, c.want)
 		}
+	}
+	if got := ComposeAddress("http", "fd00::1", 8080, ""); got != "http://[fd00::1]:8080" {
+		t.Errorf("ComposeAddress with an IPv6 host = %q, want it bracketed", got)
 	}
 }
 

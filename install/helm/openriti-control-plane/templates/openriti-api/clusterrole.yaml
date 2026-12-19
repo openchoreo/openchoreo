@@ -1,0 +1,155 @@
+{{- if .Values.openritiApi.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+rules:
+- apiGroups:
+  - openriti.dev
+  resources:
+  - clusterauthzrolebindings
+  - clusterauthzroles
+  - authzrolebindings
+  - authzroles
+  - apibindings
+  - apiclasses
+  - apis
+  - workflowplanes
+  - clusterworkflowplanes
+  - clustercomponenttypes
+  - clusterdataplanes
+  - clusterendpointtypes
+  - clusterprojecttypes
+  - clusterresourcetypes
+  - clustertraits
+  - clusterobservabilityplanes
+  - clustertraits
+  - clusterworkflows
+  - componentreleases
+  - components
+  - componenttypes
+  - dataplanes
+  - deployableartifacts
+  - deploymentpipelines
+  - deployments
+  - endpointreleasebindings
+  - endpointreleases
+  - endpoints
+  - endpointtypes
+  - environments
+  - gitrepositorywebhooks
+  - observabilityalertsnotificationchannels
+  - observabilityplanes
+  - projects
+  - projecttypes
+  - projectreleases
+  - projectreleasebindings
+  - releasebindings
+  - releaselines
+  - renderedreleases
+  - resources
+  - resourcereleases
+  - resourcereleasebindings
+  - resourcetypes
+  - scheduledtaskbindings
+  - scheduledtaskclasses
+  - scheduledtasks
+  - servicebindings
+  - serviceclasses
+  - services
+  - traits
+  - webapplicationbindings
+  - webapplicationclasses
+  - webapplications
+  - workflows
+  - workflowruns
+  - workloads
+  - secretreferences
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - namespaces
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - openriti.dev
+  resources:
+  - apibindings/status
+  - apiclasses/status
+  - apis/status
+  - workflowplanes/status
+  - clusterworkflowplanes/status
+  - clustercomponenttypes/status
+  - clusterdataplanes/status
+  - clusterendpointtypes/status
+  - clustertraits/status
+  - clusterobservabilityplanes/status
+  - clustertraits/status
+  - clusterworkflows/status
+  - componentreleases/status
+  - components/status
+  - componenttypes/status
+  - dataplanes/status
+  - deployableartifacts/status
+  - deploymentpipelines/status
+  - deployments/status
+  - endpointreleasebindings/status
+  - endpointreleases/status
+  - endpoints/status
+  - endpointtypes/status
+  - environments/status
+  - gitrepositorywebhooks/status
+  - observabilityalertsnotificationchannels/status
+  - observabilityplanes/status
+  - projects/status
+  - projecttypes/status
+  - projectreleases/status
+  - projectreleasebindings/status
+  - releasebindings/status
+  - releaselines/status
+  - renderedreleases/status
+  - resources/status
+  - resourcereleases/status
+  - resourcereleasebindings/status
+  - resourcetypes/status
+  - scheduledtaskbindings/status
+  - scheduledtaskclasses/status
+  - scheduledtasks/status
+  - servicebindings/status
+  - serviceclasses/status
+  - services/status
+  - traits/status
+  - webapplicationbindings/status
+  - webapplicationclasses/status
+  - webapplications/status
+  - workloads/status
+  - secretreferences/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+{{- end }}

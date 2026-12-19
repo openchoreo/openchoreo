@@ -1,0 +1,28 @@
+{{- if not .Values.clusterGateway.tls.existingSecret }}
+---
+# CA Certificate for signing agent client certificates
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "openriti-control-plane.clusterGateway.name" . }}-ca
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: cluster-gateway
+spec:
+  isCA: true
+  commonName: openriti-cluster-gateway-ca
+  subject:
+    organizations:
+      - OpenRiti
+  secretName: cluster-gateway-ca
+  duration: 87600h # 10 years
+  renewBefore: 720h # 30 days
+  privateKey:
+    algorithm: RSA
+    size: 4096
+    rotationPolicy: Always
+  issuerRef:
+    name: {{ include "openriti-control-plane.clusterGateway.name" . }}-ca-issuer
+    kind: Issuer
+{{- end }}

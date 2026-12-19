@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package platformlogs
@@ -17,11 +17,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	obsgen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	obsgen "github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const observerTestURL = "http://observer.test"
@@ -29,12 +29,12 @@ const observerTestURL = "http://observer.test"
 func TestPrintLogs_CustomColumns(t *testing.T) {
 	timestamp := time.Date(2026, 11, 10, 8, 21, 4, 512000000, time.UTC)
 	pod, level := "controller-manager-abc", "INFO"
-	labels := map[string]string{"openchoreo.dev/plane": "controlplane"}
+	labels := map[string]string{"openriti.dev/plane": "controlplane"}
 	out := testutil.CaptureStdout(t, func() {
 		require.NoError(t, printLogs([]obsgen.PlatformLog{
 			{Timestamp: timestamp, Level: &level, PodName: &pod, Log: "request handled", Labels: &labels},
 			{Timestamp: timestamp.Add(time.Second), PodName: &pod, Log: "follow-up request"},
-		}, `custom-columns=timestamp,level,podName,labels.openchoreo\.dev/plane,log`))
+		}, `custom-columns=timestamp,level,podName,labels.openriti\.dev/plane,log`))
 	})
 	assert.Equal(t,
 		"2026-11-10T08:21:04.512Z\tINFO\tcontroller-manager-abc\tcontrolplane\trequest handled\n"+
@@ -119,10 +119,10 @@ func TestLogs_SendsFiltersAndPrintsEntries(t *testing.T) {
 			PlaneKind:     ClusterPlane,
 			PlaneName:     "default",
 			Clusters:      []string{"clusterX", "clusterY"},
-			PodNamespaces: []string{"openchoreo-control-plane"},
+			PodNamespaces: []string{"openriti-control-plane"},
 			Pods:          []string{"controller-manager-abc"},
 			Containers:    []string{"manager"},
-			Selector:      "openchoreo.dev/plane=controlplane",
+			Selector:      "openriti.dev/plane=controlplane",
 			Levels:        []string{"error", "warn"},
 			Search:        "reconcile",
 			Since:         "10m",
@@ -132,10 +132,10 @@ func TestLogs_SendsFiltersAndPrintsEntries(t *testing.T) {
 	})
 
 	assert.Equal(t, "clusterX,clusterY", got.Get("clusterInstance"))
-	assert.Equal(t, "openchoreo-control-plane", got.Get("namespace"))
+	assert.Equal(t, "openriti-control-plane", got.Get("namespace"))
 	assert.Equal(t, "controller-manager-abc", got.Get("podName"))
 	assert.Equal(t, "manager", got.Get("containerName"))
-	assert.Equal(t, "openchoreo.dev/plane=controlplane", got.Get("labels"))
+	assert.Equal(t, "openriti.dev/plane=controlplane", got.Get("labels"))
 	assert.Equal(t, "ERROR,WARN", got.Get("logLevels"))
 	assert.Equal(t, "reconcile", got.Get("searchPhrase"))
 	assert.Equal(t, "25", got.Get("limit"))
@@ -180,7 +180,7 @@ func TestLogs_MultiKeySelectorIsSentIntact(t *testing.T) {
 	setupLogsConfig(t)
 	mc := mockClusterPlane(t)
 
-	const selector = "openchoreo.dev/plane=dataplane,openchoreo.dev/plane-id=eu-1"
+	const selector = "openriti.dev/plane=dataplane,openriti.dev/plane-id=eu-1"
 
 	var got url.Values
 	testutil.SetTransport(t, testutil.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -209,7 +209,7 @@ func TestLogs_JSONOutputEmitsOneRecordPerLine(t *testing.T) {
 			Log:             "starting manager",
 			ClusterInstance: strPtr("clusterX"),
 			NodeName:        strPtr("node-1"),
-			Labels:          &map[string]string{"openchoreo.dev/plane": "controlplane"},
+			Labels:          &map[string]string{"openriti.dev/plane": "controlplane"},
 		}), nil
 	}))
 
@@ -221,7 +221,7 @@ func TestLogs_JSONOutputEmitsOneRecordPerLine(t *testing.T) {
 
 	assert.Contains(t, out, `"clusterInstance":"clusterX"`)
 	assert.Contains(t, out, `"nodeName":"node-1"`)
-	assert.Contains(t, out, `"openchoreo.dev/plane":"controlplane"`)
+	assert.Contains(t, out, `"openriti.dev/plane":"controlplane"`)
 	assert.Equal(t, 1, len(splitNonEmptyLines(out)))
 }
 

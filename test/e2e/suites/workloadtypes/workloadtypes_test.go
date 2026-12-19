@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -12,17 +12,17 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 const (
 	// Image references for the 3 workload types. greeter-service and
-	// github-issue-reporter come from the public OpenChoreo sample images;
+	// github-issue-reporter come from the public OpenRiti sample images;
 	// the web-app slot uses hashicorp/http-echo because the react sample
 	// image is not consistently reachable from CI.
-	imageService   = "ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
+	imageService   = "ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
 	imageWebApp    = "hashicorp/http-echo:1.0.0"
-	imageScheduled = "ghcr.io/openchoreo/samples/github-issue-reporter:latest"
+	imageScheduled = "ghcr.io/openriti-platform/samples/github-issue-reporter:latest"
 )
 
 var dpNs string
@@ -118,13 +118,13 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 			By("workload pod is Running")
 			Eventually(func(g Gomega) {
 				framework.AssertPodsRunning(g, kubeContext, dpNs,
-					"openchoreo.dev/component="+componentService)
+					"openriti.dev/component="+componentService)
 			}, 3*time.Minute, 2*time.Second).Should(Succeed())
 
 			By("workload pod runs as its own ServiceAccount without an API token")
 			Eventually(func(g Gomega) {
 				saName := framework.AssertDedicatedServiceAccount(g, kubeContext, dpNs, "pod",
-					"openchoreo.dev/component="+componentService, ".spec")
+					"openriti.dev/component="+componentService, ".spec")
 				pullSecrets, err := framework.KubectlGetJsonpath(kubeContext, dpNs, "serviceaccount", saName,
 					"{.imagePullSecrets}")
 				g.Expect(err).NotTo(HaveOccurred())
@@ -151,17 +151,17 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 			By("workload pod is Running")
 			Eventually(func(g Gomega) {
 				framework.AssertPodsRunning(g, kubeContext, dpNs,
-					"openchoreo.dev/component="+componentWebApp)
+					"openriti.dev/component="+componentWebApp)
 			}, 3*time.Minute, 2*time.Second).Should(Succeed())
 
 			By("workload pod runs as its own ServiceAccount without an API token")
 			Eventually(func(g Gomega) {
 				saName := framework.AssertDedicatedServiceAccount(g, kubeContext, dpNs, "pod",
-					"openchoreo.dev/component="+componentWebApp, ".spec")
+					"openriti.dev/component="+componentWebApp, ".spec")
 				serviceSAName, err := framework.Kubectl(kubeContext,
 					"get", "pod",
 					"-n", dpNs,
-					"-l", "openchoreo.dev/component="+componentService,
+					"-l", "openriti.dev/component="+componentService,
 					"-o", "jsonpath={.items[0].spec.serviceAccountName}",
 				)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -191,7 +191,7 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 				out, err := framework.Kubectl(kubeContext,
 					"get", "cronjob",
 					"-n", dpNs,
-					"-l", "openchoreo.dev/component="+componentScheduled,
+					"-l", "openriti.dev/component="+componentScheduled,
 					"-o", "jsonpath={.items[0].metadata.name}",
 				)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -201,7 +201,7 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 			By("CronJob pods run as their own ServiceAccount without an API token, with the ReleaseBinding's image pull secrets")
 			Eventually(func(g Gomega) {
 				saName := framework.AssertDedicatedServiceAccount(g, kubeContext, dpNs, "cronjob",
-					"openchoreo.dev/component="+componentScheduled, ".spec.jobTemplate.spec.template.spec")
+					"openriti.dev/component="+componentScheduled, ".spec.jobTemplate.spec.template.spec")
 				pullSecrets, err := framework.KubectlGetJsonpath(kubeContext, dpNs, "serviceaccount", saName,
 					"{.imagePullSecrets[*].name}")
 				g.Expect(err).NotTo(HaveOccurred())
@@ -217,7 +217,7 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 				out, err := framework.Kubectl(kubeContext,
 					"get", "cronjob",
 					"-n", dpNs,
-					"-l", "openchoreo.dev/component="+componentScheduled,
+					"-l", "openriti.dev/component="+componentScheduled,
 					"-o", "jsonpath={.items[0].status.lastScheduleTime}",
 				)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -280,7 +280,7 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 				out, err := framework.Kubectl(kubeContext,
 					"get", "deployment",
 					"-n", dpNs,
-					"-l", "openchoreo.dev/component="+componentWebApp,
+					"-l", "openriti.dev/component="+componentWebApp,
 					"-o", "jsonpath={.items[*].metadata.name}",
 				)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -293,7 +293,7 @@ var _ = Describe("Workload Type Matrix", Ordered, Label("tier1"), func() {
 				out, err := framework.Kubectl(kubeContext,
 					"get", "serviceaccount",
 					"-n", dpNs,
-					"-l", "openchoreo.dev/component="+componentWebApp,
+					"-l", "openriti.dev/component="+componentWebApp,
 					"-o", "jsonpath={.items[*].metadata.name}",
 				)
 				g.Expect(err).NotTo(HaveOccurred())

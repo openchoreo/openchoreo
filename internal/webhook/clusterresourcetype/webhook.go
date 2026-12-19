@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterresourcetype
@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	resourcevalidation "github.com/openchoreo/openchoreo/internal/validation/resource"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	resourcevalidation "github.com/openriti-platform/openriti/internal/validation/resource"
 )
 
 //nolint:unused // exported via webhook bootstrap; keeps parity with sibling webhooks
@@ -25,12 +25,12 @@ var clusterresourcetypelog = logf.Log.WithName("clusterresourcetype-resource")
 // SetupClusterResourceTypeWebhookWithManager registers the validating webhook
 // for ClusterResourceType in the manager.
 func SetupClusterResourceTypeWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ClusterResourceType{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ClusterResourceType{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-clusterresourcetype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=clusterresourcetypes,verbs=create;update,versions=v1alpha1,name=vclusterresourcetype-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-clusterresourcetype,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=clusterresourcetypes,verbs=create;update,versions=v1alpha1,name=vclusterresourcetype-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates ClusterResourceType resources.
 // +kubebuilder:object:generate=false
@@ -40,7 +40,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate runs the cluster-scoped resource-type spec validator.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	crt, ok := obj.(*openchoreodevv1alpha1.ClusterResourceType)
+	crt, ok := obj.(*openritidevv1alpha1.ClusterResourceType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterResourceType object but got %T", obj)
 	}
@@ -59,10 +59,10 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 // for individual fields is enforced by CRD CEL markers; the rest of the spec
 // is re-validated to catch CEL drift introduced by an update.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	if _, ok := oldObj.(*openchoreodevv1alpha1.ClusterResourceType); !ok {
+	if _, ok := oldObj.(*openritidevv1alpha1.ClusterResourceType); !ok {
 		return nil, fmt.Errorf("expected a ClusterResourceType object for the oldObj but got %T", oldObj)
 	}
-	crt, ok := newObj.(*openchoreodevv1alpha1.ClusterResourceType)
+	crt, ok := newObj.(*openritidevv1alpha1.ClusterResourceType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterResourceType object for the newObj but got %T", newObj)
 	}
@@ -81,7 +81,7 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 // and the runtime impact is bounded by the existing finalizer logic on
 // consumers.
 func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	crt, ok := obj.(*openchoreodevv1alpha1.ClusterResourceType)
+	crt, ok := obj.(*openritidevv1alpha1.ClusterResourceType)
 	if !ok {
 		return nil, fmt.Errorf("expected a ClusterResourceType object but got %T", obj)
 	}

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -25,7 +25,7 @@ var (
 	flagHolder = flag.String(
 		"c",
 		"",
-		`Copyright holder, e.g. "The OpenChoreo Authors"`,
+		`Copyright holder, e.g. "The OpenRiti Authors"`,
 	)
 )
 
@@ -183,14 +183,14 @@ USAGE
 
 FLAGS
   -check-only    Only report non-compliant files; do not modify them (default: false)
-  -c <holder>    Copyright holder (e.g. "The OpenChoreo Authors")
+  -c <holder>    Copyright holder (e.g. "The OpenRiti Authors")
 
 EXAMPLES
   # Check license compliance in all Go files under the current directory
-  go run ./tools/licenser/main.go -check-only -c "The OpenChoreo Authors" .
+  go run ./tools/licenser/main.go -check-only -c "The OpenRiti Authors" .
 
   # Add/fix license headers in place
-  go run ./tools/licenser/main.go -c "The OpenChoreo Authors" .
+  go run ./tools/licenser/main.go -c "The OpenRiti Authors" .
 
 LEARN MORE
   SPDX License Identifiers: https://spdx.org/licenses/

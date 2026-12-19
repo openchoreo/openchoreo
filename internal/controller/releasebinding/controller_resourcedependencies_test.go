@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -18,9 +18,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/resourcereleasebinding"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/resourcereleasebinding"
 )
 
 func TestBuildResourceDependencyTargets(t *testing.T) {
@@ -32,13 +32,13 @@ func TestBuildResourceDependencyTargets(t *testing.T) {
 
 	t.Run("returns_one_target_per_dep", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns1", "proj1", "comp1", "dev")
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{
+		deps := []openritiv1alpha1.WorkloadResourceDependency{
 			{Ref: "orders-db"},
 			{Ref: "cache"},
 		}
 
 		got := buildResourceDependencyTargets(rb, deps)
-		want := []openchoreov1alpha1.ResourceDependencyTarget{
+		want := []openritiv1alpha1.ResourceDependencyTarget{
 			{Namespace: "ns1", Project: "proj1", ResourceName: "orders-db", Environment: "dev"},
 			{Namespace: "ns1", Project: "proj1", ResourceName: "cache", Environment: "dev"},
 		}
@@ -51,10 +51,10 @@ func TestBuildResourceDependencyTargets(t *testing.T) {
 		// Resource dependencies are project-bound: target namespace + project +
 		// environment all come from the consuming ReleaseBinding, not from the dep itself.
 		rb := newRBForResourceDeps("alt-ns", "alt-proj", "comp1", "prod")
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "shared-db"}}
+		deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "shared-db"}}
 
 		got := buildResourceDependencyTargets(rb, deps)
-		want := []openchoreov1alpha1.ResourceDependencyTarget{
+		want := []openritiv1alpha1.ResourceDependencyTarget{
 			{Namespace: "alt-ns", Project: "alt-proj", ResourceName: "shared-db", Environment: "prod"},
 		}
 		if diff := cmp.Diff(want, got); diff != "" {
@@ -64,7 +64,7 @@ func TestBuildResourceDependencyTargets(t *testing.T) {
 
 	t.Run("preserves_dep_declaration_order", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns1", "proj1", "comp1", "dev")
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{
+		deps := []openritiv1alpha1.WorkloadResourceDependency{
 			{Ref: "z-last"},
 			{Ref: "a-first"},
 			{Ref: "m-middle"},
@@ -85,16 +85,16 @@ func TestAllResourceDependenciesResolved(t *testing.T) {
 
 	t.Run("returns_true_when_pending_list_empty", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "db"}}
+		deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "db"}}
 		assert.True(t, allResourceDependenciesResolved(rb, deps))
 	})
 
 	t.Run("returns_false_when_any_dep_pending", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		rb.Status.PendingResourceDependencies = []openchoreov1alpha1.PendingResourceDependency{
+		rb.Status.PendingResourceDependencies = []openritiv1alpha1.PendingResourceDependency{
 			{Namespace: "ns", Project: "proj", ResourceName: "db", Reason: "BindingNotFound"},
 		}
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "db"}}
+		deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "db"}}
 		assert.False(t, allResourceDependenciesResolved(rb, deps))
 	})
 }
@@ -112,7 +112,7 @@ func TestSetResourceDependenciesCondition(t *testing.T) {
 
 	t.Run("all_resolved_marks_true_with_all_ready_reason", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		rb.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+		rb.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 			{Namespace: "ns", Project: "proj", ResourceName: "db", Environment: "dev"},
 		}
 		setResourceDependenciesCondition(rb, true)
@@ -125,11 +125,11 @@ func TestSetResourceDependenciesCondition(t *testing.T) {
 
 	t.Run("pending_marks_false_with_pending_reason", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		rb.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+		rb.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 			{Namespace: "ns", Project: "proj", ResourceName: "db", Environment: "dev"},
 			{Namespace: "ns", Project: "proj", ResourceName: "cache", Environment: "dev"},
 		}
-		rb.Status.PendingResourceDependencies = []openchoreov1alpha1.PendingResourceDependency{
+		rb.Status.PendingResourceDependencies = []openritiv1alpha1.PendingResourceDependency{
 			{Namespace: "ns", Project: "proj", ResourceName: "db", Reason: "BindingNotFound"},
 		}
 		setResourceDependenciesCondition(rb, false)
@@ -142,12 +142,12 @@ func TestSetResourceDependenciesCondition(t *testing.T) {
 
 	t.Run("message_includes_pending_and_resolved_counts", func(t *testing.T) {
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		rb.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+		rb.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 			{Namespace: "ns", Project: "proj", ResourceName: "a", Environment: "dev"},
 			{Namespace: "ns", Project: "proj", ResourceName: "b", Environment: "dev"},
 			{Namespace: "ns", Project: "proj", ResourceName: "c", Environment: "dev"},
 		}
-		rb.Status.PendingResourceDependencies = []openchoreov1alpha1.PendingResourceDependency{
+		rb.Status.PendingResourceDependencies = []openritiv1alpha1.PendingResourceDependency{
 			{Namespace: "ns", Project: "proj", ResourceName: "a", Reason: "BindingNotFound"},
 		}
 		setResourceDependenciesCondition(rb, false)
@@ -165,10 +165,10 @@ func TestMakeResourceReleaseBindingOwnerEnvKey(t *testing.T) {
 }
 
 func TestIsResourceReleaseBindingReady(t *testing.T) {
-	makeRRB := func(generation int64, ready metav1.ConditionStatus, observedGen int64) *openchoreov1alpha1.ResourceReleaseBinding {
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+	makeRRB := func(generation int64, ready metav1.ConditionStatus, observedGen int64) *openritiv1alpha1.ResourceReleaseBinding {
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Generation: generation},
-			Status: openchoreov1alpha1.ResourceReleaseBindingStatus{
+			Status: openritiv1alpha1.ResourceReleaseBindingStatus{
 				Conditions: []metav1.Condition{{
 					Type:               string(resourcereleasebinding.ConditionReady),
 					Status:             ready,
@@ -190,7 +190,7 @@ func TestIsResourceReleaseBindingReady(t *testing.T) {
 		assert.False(t, isResourceReleaseBindingReady(makeRRB(2, metav1.ConditionFalse, 2)))
 	})
 	t.Run("missing_condition", func(t *testing.T) {
-		rrb := &openchoreov1alpha1.ResourceReleaseBinding{
+		rrb := &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Generation: 1},
 		}
 		assert.False(t, isResourceReleaseBindingReady(rrb))
@@ -198,8 +198,8 @@ func TestIsResourceReleaseBindingReady(t *testing.T) {
 }
 
 func TestIsResourceReleaseBindingOnlyApplyFailing(t *testing.T) {
-	makeRRB := func(generation int64, resources, outputs *metav1.Condition) *openchoreov1alpha1.ResourceReleaseBinding {
-		rrb := &openchoreov1alpha1.ResourceReleaseBinding{ObjectMeta: metav1.ObjectMeta{Generation: generation}}
+	makeRRB := func(generation int64, resources, outputs *metav1.Condition) *openritiv1alpha1.ResourceReleaseBinding {
+		rrb := &openritiv1alpha1.ResourceReleaseBinding{ObjectMeta: metav1.ObjectMeta{Generation: generation}}
 		for _, c := range []*metav1.Condition{resources, outputs} {
 			if c != nil {
 				rrb.Status.Conditions = append(rrb.Status.Conditions, *c)
@@ -253,8 +253,8 @@ func TestIsResourceReleaseBindingOnlyApplyFailing(t *testing.T) {
 func TestWasResourceDependencyResolved(t *testing.T) {
 	rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
 	rb.Status.ResourceDependencyTargets = buildResourceDependencyTargets(rb,
-		[]openchoreov1alpha1.WorkloadResourceDependency{{Ref: "db"}, {Ref: "cache"}})
-	rb.Status.PendingResourceDependencies = []openchoreov1alpha1.PendingResourceDependency{{ResourceName: "cache"}}
+		[]openritiv1alpha1.WorkloadResourceDependency{{Ref: "db"}, {Ref: "cache"}})
+	rb.Status.PendingResourceDependencies = []openritiv1alpha1.PendingResourceDependency{{ResourceName: "cache"}}
 
 	assert.True(t, wasResourceDependencyResolved(rb, "db"), "declared and not pending")
 	assert.False(t, wasResourceDependencyResolved(rb, "cache"), "declared but pending")
@@ -277,7 +277,7 @@ func TestPopulateResourceDependencyStatus_ResolverErrorLeavesStatusUntouched(t *
 		}).
 		Build()
 	rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-	deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}}
+	deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}}
 
 	items, err := r.populateResourceDependencyStatus(context.Background(), rb, deps)
 	require.ErrorIs(t, err, listErr)
@@ -291,10 +291,10 @@ func TestPopulateResourceDependencyStatus_ReadsPreviousResultBeforeOverwriting(t
 	// the previous reconcile's status. Writing the new targets first would make a dependency
 	// added in this reconcile look as if it had been resolved before.
 	rrb := newApplyFailedProviderRRB(true,
-		[]openchoreov1alpha1.ResolvedResourceOutput{{Name: "host", Value: "10.0.0.5"}})
+		[]openritiv1alpha1.ResolvedResourceOutput{{Name: "host", Value: "10.0.0.5"}})
 	r := newResourceDepReconciler(t, rrb)
 	rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-	deps := []openchoreov1alpha1.WorkloadResourceDependency{
+	deps := []openritiv1alpha1.WorkloadResourceDependency{
 		{Ref: "orders-db", EnvBindings: map[string]string{"host": "DB_HOST"}},
 	}
 
@@ -319,16 +319,16 @@ func TestPopulateResourceDependencyStatus_ReadsPreviousResultBeforeOverwriting(t
 // lookup silently returns no provider.
 func TestResourceDependencyTargetIndexKeyRoundTrip(t *testing.T) {
 	rb := newRBForResourceDeps("ns1", "proj1", "comp1", "prod")
-	deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}}
+	deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}}
 	target := buildResourceDependencyTargets(rb, deps)[0]
 
 	consumerKey := controller.MakeResourceReleaseBindingOwnerEnvKey(
 		target.Project, target.ResourceName, target.Environment,
 	)
 
-	provider := &openchoreov1alpha1.ResourceReleaseBinding{
-		Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+	provider := &openritiv1alpha1.ResourceReleaseBinding{
+		Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+			Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 				ProjectName:  "proj1",
 				ResourceName: "orders-db",
 			},
@@ -344,7 +344,7 @@ func TestResolveResourceDependency(t *testing.T) {
 	t.Run("binding_not_found_returns_pending", func(t *testing.T) {
 		r := newResourceDepReconciler(t)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
+		dep := openritiv1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
 
 		item, pending, err := r.resolveResourceDependency(context.Background(), rb, dep)
 		require.NoError(t, err)
@@ -361,7 +361,7 @@ func TestResolveResourceDependency(t *testing.T) {
 		dup2 := newProviderRRB("orders-db", "rrb2", true, nil)
 		r := newResourceDepReconciler(t, dup1, dup2)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
+		dep := openritiv1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
 
 		item, pending, err := r.resolveResourceDependency(context.Background(), rb, dep)
 		require.NoError(t, err)
@@ -374,7 +374,7 @@ func TestResolveResourceDependency(t *testing.T) {
 		rrb := newProviderRRB("orders-db", "rrb1", false, nil)
 		r := newResourceDepReconciler(t, rrb)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
+		dep := openritiv1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
 
 		item, pending, err := r.resolveResourceDependency(context.Background(), rb, dep)
 		require.NoError(t, err)
@@ -387,12 +387,12 @@ func TestResolveResourceDependency(t *testing.T) {
 		// The data plane disconnect case: rendering the dependency out here would roll the
 		// consumer out without DB_HOST until the provider's next successful apply.
 		rrb := newApplyFailedProviderRRB(true,
-			[]openchoreov1alpha1.ResolvedResourceOutput{{Name: "host", Value: "10.0.0.5"}})
+			[]openritiv1alpha1.ResolvedResourceOutput{{Name: "host", Value: "10.0.0.5"}})
 		r := newResourceDepReconciler(t, rrb)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
 		rb.Status.ResourceDependencyTargets = buildResourceDependencyTargets(rb,
-			[]openchoreov1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}})
-		dep := openchoreov1alpha1.WorkloadResourceDependency{
+			[]openritiv1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}})
+		dep := openritiv1alpha1.WorkloadResourceDependency{
 			Ref:         "orders-db",
 			EnvBindings: map[string]string{"host": "DB_HOST"},
 		}
@@ -411,9 +411,9 @@ func TestResolveResourceDependency(t *testing.T) {
 		// A consumer that never used the dependency must not wire against resources that may
 		// not exist on the data plane yet: it waits for Ready, as for any new provider.
 		rrb := newApplyFailedProviderRRB(true,
-			[]openchoreov1alpha1.ResolvedResourceOutput{{Name: "host", Value: "10.0.0.5"}})
+			[]openritiv1alpha1.ResolvedResourceOutput{{Name: "host", Value: "10.0.0.5"}})
 		r := newResourceDepReconciler(t, rrb)
-		dep := openchoreov1alpha1.WorkloadResourceDependency{
+		dep := openritiv1alpha1.WorkloadResourceDependency{
 			Ref:         "orders-db",
 			EnvBindings: map[string]string{"host": "DB_HOST"},
 		}
@@ -428,8 +428,8 @@ func TestResolveResourceDependency(t *testing.T) {
 		t.Run("pending_before", func(t *testing.T) {
 			rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
 			rb.Status.ResourceDependencyTargets = buildResourceDependencyTargets(rb,
-				[]openchoreov1alpha1.WorkloadResourceDependency{dep})
-			rb.Status.PendingResourceDependencies = []openchoreov1alpha1.PendingResourceDependency{{ResourceName: "orders-db"}}
+				[]openritiv1alpha1.WorkloadResourceDependency{dep})
+			rb.Status.PendingResourceDependencies = []openritiv1alpha1.PendingResourceDependency{{ResourceName: "orders-db"}}
 			item, pending, err := r.resolveResourceDependency(context.Background(), rb, dep)
 			require.NoError(t, err)
 			assert.Nil(t, item)
@@ -443,7 +443,7 @@ func TestResolveResourceDependency(t *testing.T) {
 		rrb := newApplyFailedProviderRRB(false, nil)
 		r := newResourceDepReconciler(t, rrb)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{
+		dep := openritiv1alpha1.WorkloadResourceDependency{
 			Ref:         "orders-db",
 			EnvBindings: map[string]string{"host": "DB_HOST"},
 		}
@@ -458,12 +458,12 @@ func TestResolveResourceDependency(t *testing.T) {
 	t.Run("provider_ready_but_referenced_output_missing_returns_pending", func(t *testing.T) {
 		// Provider is Ready but its outputs[] doesn't include the binding's referenced name.
 		rrb := newProviderRRB("orders-db", "rrb1", true,
-			[]openchoreov1alpha1.ResolvedResourceOutput{
+			[]openritiv1alpha1.ResolvedResourceOutput{
 				{Name: "host", Value: "10.0.0.5"},
 			})
 		r := newResourceDepReconciler(t, rrb)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{
+		dep := openritiv1alpha1.WorkloadResourceDependency{
 			Ref:         "orders-db",
 			EnvBindings: map[string]string{"password": "DB_PASS"},
 		}
@@ -477,12 +477,12 @@ func TestResolveResourceDependency(t *testing.T) {
 
 	t.Run("provider_ready_with_outputs_returns_item", func(t *testing.T) {
 		rrb := newProviderRRB("orders-db", "rrb1", true,
-			[]openchoreov1alpha1.ResolvedResourceOutput{
+			[]openritiv1alpha1.ResolvedResourceOutput{
 				{Name: "host", Value: "10.0.0.5"},
 			})
 		r := newResourceDepReconciler(t, rrb)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{
+		dep := openritiv1alpha1.WorkloadResourceDependency{
 			Ref:         "orders-db",
 			EnvBindings: map[string]string{"host": "DB_HOST"},
 		}
@@ -503,12 +503,12 @@ func TestResolveResourceDependency(t *testing.T) {
 		r := newResourceDepReconciler(t)
 		r.Client = fake.NewClientBuilder().
 			WithScheme(r.Scheme).
-			WithIndex(&openchoreov1alpha1.ResourceReleaseBinding{},
+			WithIndex(&openritiv1alpha1.ResourceReleaseBinding{},
 				controller.IndexKeyResourceReleaseBindingOwnerEnv,
 				controller.IndexResourceReleaseBindingOwnerEnv).
 			WithInterceptorFuncs(interceptor.Funcs{
 				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-					if _, ok := list.(*openchoreov1alpha1.ResourceReleaseBindingList); ok {
+					if _, ok := list.(*openritiv1alpha1.ResourceReleaseBindingList); ok {
 						return listErr
 					}
 					return c.List(ctx, list, opts...)
@@ -516,7 +516,7 @@ func TestResolveResourceDependency(t *testing.T) {
 			}).
 			Build()
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		dep := openchoreov1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
+		dep := openritiv1alpha1.WorkloadResourceDependency{Ref: "orders-db"}
 
 		_, _, err := r.resolveResourceDependency(context.Background(), rb, dep)
 		require.Error(t, err)
@@ -538,10 +538,10 @@ func TestResolveResourceDependencies(t *testing.T) {
 	t.Run("mixed_resolved_and_pending", func(t *testing.T) {
 		// db is resolved, cache has no provider RRB.
 		dbRRB := newProviderRRB("db", "db-binding", true,
-			[]openchoreov1alpha1.ResolvedResourceOutput{{Name: "host", Value: "h"}})
+			[]openritiv1alpha1.ResolvedResourceOutput{{Name: "host", Value: "h"}})
 		r := newResourceDepReconciler(t, dbRRB)
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{
+		deps := []openritiv1alpha1.WorkloadResourceDependency{
 			{Ref: "db", EnvBindings: map[string]string{"host": "DB_HOST"}},
 			{Ref: "cache"},
 		}
@@ -558,15 +558,15 @@ func TestResolveResourceDependencies(t *testing.T) {
 		// One dep's lookup fails transiently → orchestrator returns error.
 		listErr := errors.New("etcd down")
 		scheme := runtime.NewScheme()
-		require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+		require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 		c := fake.NewClientBuilder().
 			WithScheme(scheme).
-			WithIndex(&openchoreov1alpha1.ResourceReleaseBinding{},
+			WithIndex(&openritiv1alpha1.ResourceReleaseBinding{},
 				controller.IndexKeyResourceReleaseBindingOwnerEnv,
 				controller.IndexResourceReleaseBindingOwnerEnv).
 			WithInterceptorFuncs(interceptor.Funcs{
 				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-					if _, ok := list.(*openchoreov1alpha1.ResourceReleaseBindingList); ok {
+					if _, ok := list.(*openritiv1alpha1.ResourceReleaseBindingList); ok {
 						return listErr
 					}
 					return c.List(ctx, list, opts...)
@@ -575,7 +575,7 @@ func TestResolveResourceDependencies(t *testing.T) {
 			Build()
 		r := &Reconciler{Client: c, Scheme: scheme}
 		rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-		deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "db"}}
+		deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "db"}}
 
 		_, _, err := r.resolveResourceDependencies(context.Background(), rb, deps)
 		require.Error(t, err)
@@ -592,7 +592,7 @@ func TestSetupResourceDependencyTargetsIndex_indexerEmitsOneKeyPerTarget(t *test
 	// indexer emits both composite keys. The fake client's index is what production
 	// uses to reverse-lookup consumers from a provider RRB event.
 	rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-	rb.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+	rb.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 		{Namespace: "ns", Project: "proj", ResourceName: "db", Environment: "dev"},
 		{Namespace: "ns", Project: "proj", ResourceName: "cache", Environment: "dev"},
 	}
@@ -605,7 +605,7 @@ func TestSetupResourceDependencyTargetsIndex_indexerEmitsOneKeyPerTarget(t *test
 
 func TestSetupResourceDependencyTargetsIndex_dedupesIdenticalTargets(t *testing.T) {
 	rb := newRBForResourceDeps("ns", "proj", "comp", "dev")
-	rb.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+	rb.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 		{Namespace: "ns", Project: "proj", ResourceName: "db", Environment: "dev"},
 		{Namespace: "ns", Project: "proj", ResourceName: "db", Environment: "dev"},
 	}
@@ -623,32 +623,32 @@ func TestFindConsumerReleaseBindingsForResourceReleaseBinding(t *testing.T) {
 	// One consumer RB with a target pointing at provider (proj, db, dev) — should be enqueued.
 	consumer := newRBForResourceDeps("ns", "proj", "consumer", "dev")
 	consumer.Name = "consumer-rb"
-	consumer.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+	consumer.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 		{Namespace: "ns", Project: "proj", ResourceName: "db", Environment: "dev"},
 	}
 	// Another RB whose target points at a different resource — should NOT be enqueued.
 	unrelated := newRBForResourceDeps("ns", "proj", "other", "dev")
 	unrelated.Name = "other-rb"
-	unrelated.Status.ResourceDependencyTargets = []openchoreov1alpha1.ResourceDependencyTarget{
+	unrelated.Status.ResourceDependencyTargets = []openritiv1alpha1.ResourceDependencyTarget{
 		{Namespace: "ns", Project: "proj", ResourceName: "cache", Environment: "dev"},
 	}
 
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(consumer, unrelated).
-		WithIndex(&openchoreov1alpha1.ReleaseBinding{},
+		WithIndex(&openritiv1alpha1.ReleaseBinding{},
 			resourceDependencyTargetsIndex, func(obj client.Object) []string {
-				return indexResourceDependencyTargets(obj.(*openchoreov1alpha1.ReleaseBinding))
+				return indexResourceDependencyTargets(obj.(*openritiv1alpha1.ReleaseBinding))
 			}).
 		Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 
-	provider := &openchoreov1alpha1.ResourceReleaseBinding{
+	provider := &openritiv1alpha1.ResourceReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "db-binding", Namespace: "ns"},
-		Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+		Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+			Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 				ProjectName: "proj", ResourceName: "db",
 			},
 			Environment: "dev",
@@ -661,20 +661,20 @@ func TestFindConsumerReleaseBindingsForResourceReleaseBinding(t *testing.T) {
 
 func TestFindConsumerReleaseBindingsForResourceReleaseBinding_noConsumers(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithIndex(&openchoreov1alpha1.ReleaseBinding{},
+		WithIndex(&openritiv1alpha1.ReleaseBinding{},
 			resourceDependencyTargetsIndex, func(obj client.Object) []string {
-				return indexResourceDependencyTargets(obj.(*openchoreov1alpha1.ReleaseBinding))
+				return indexResourceDependencyTargets(obj.(*openritiv1alpha1.ReleaseBinding))
 			}).
 		Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 
-	provider := &openchoreov1alpha1.ResourceReleaseBinding{
+	provider := &openritiv1alpha1.ResourceReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "orphan", Namespace: "ns"},
-		Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "p", ResourceName: "r"},
+		Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "p", ResourceName: "r"},
 			Environment: "e",
 		},
 	}
@@ -685,7 +685,7 @@ func TestFindConsumerReleaseBindingsForResourceReleaseBinding_noConsumers(t *tes
 func TestFindConsumerReleaseBindingsForResourceReleaseBinding_wrongType(t *testing.T) {
 	r := newResourceDepReconciler(t)
 	got := r.findConsumerReleaseBindingsForResourceReleaseBinding(context.Background(),
-		&openchoreov1alpha1.ReleaseBinding{}) // wrong type
+		&openritiv1alpha1.ReleaseBinding{}) // wrong type
 	assert.Nil(t, got)
 }
 
@@ -695,23 +695,23 @@ func TestFindConsumerReleaseBindingsForResourceReleaseBinding_skipsMalformedRRB(
 	r := newResourceDepReconciler(t)
 	cases := []struct {
 		name string
-		rrb  *openchoreov1alpha1.ResourceReleaseBinding
+		rrb  *openritiv1alpha1.ResourceReleaseBinding
 	}{
-		{"empty_project", &openchoreov1alpha1.ResourceReleaseBinding{
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ResourceReleaseBindingOwner{ResourceName: "db"},
+		{"empty_project", &openritiv1alpha1.ResourceReleaseBinding{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ResourceReleaseBindingOwner{ResourceName: "db"},
 				Environment: "dev",
 			},
 		}},
-		{"empty_resource", &openchoreov1alpha1.ResourceReleaseBinding{
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "p"},
+		{"empty_resource", &openritiv1alpha1.ResourceReleaseBinding{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "p"},
 				Environment: "dev",
 			},
 		}},
-		{"empty_environment", &openchoreov1alpha1.ResourceReleaseBinding{
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "p", ResourceName: "db"},
+		{"empty_environment", &openritiv1alpha1.ResourceReleaseBinding{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "p", ResourceName: "db"},
 			},
 		}},
 	}
@@ -731,25 +731,25 @@ func TestFindConsumerReleaseBindingsForResourceReleaseBinding_skipsMalformedRRB(
 func TestReverseWatchKeyRoundTrip(t *testing.T) {
 	consumer := newRBForResourceDeps("ns", "proj", "consumer", "prod")
 	consumer.Name = "consumer-rb"
-	deps := []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}}
+	deps := []openritiv1alpha1.WorkloadResourceDependency{{Ref: "orders-db"}}
 	consumer.Status.ResourceDependencyTargets = buildResourceDependencyTargets(consumer, deps)
 
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(consumer).
-		WithIndex(&openchoreov1alpha1.ReleaseBinding{},
+		WithIndex(&openritiv1alpha1.ReleaseBinding{},
 			resourceDependencyTargetsIndex, func(obj client.Object) []string {
-				return indexResourceDependencyTargets(obj.(*openchoreov1alpha1.ReleaseBinding))
+				return indexResourceDependencyTargets(obj.(*openritiv1alpha1.ReleaseBinding))
 			}).
 		Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 
-	provider := &openchoreov1alpha1.ResourceReleaseBinding{
+	provider := &openritiv1alpha1.ResourceReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: "orders-db-rrb", Namespace: "ns"},
-		Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+		Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+			Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 				ProjectName: "proj", ResourceName: "orders-db",
 			},
 			Environment: "prod",
@@ -764,21 +764,21 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 	pred := resourceReleaseBindingOutputsChangedPredicate()
 
 	t.Run("fires_on_create", func(t *testing.T) {
-		assert.True(t, pred.Create(event.CreateEvent{Object: &openchoreov1alpha1.ResourceReleaseBinding{}}))
+		assert.True(t, pred.Create(event.CreateEvent{Object: &openritiv1alpha1.ResourceReleaseBinding{}}))
 	})
 
 	t.Run("fires_on_delete", func(t *testing.T) {
-		assert.True(t, pred.Delete(event.DeleteEvent{Object: &openchoreov1alpha1.ResourceReleaseBinding{}}))
+		assert.True(t, pred.Delete(event.DeleteEvent{Object: &openritiv1alpha1.ResourceReleaseBinding{}}))
 	})
 
 	t.Run("does_not_fire_on_generic_event", func(t *testing.T) {
-		assert.False(t, pred.Generic(event.GenericEvent{Object: &openchoreov1alpha1.ResourceReleaseBinding{}}))
+		assert.False(t, pred.Generic(event.GenericEvent{Object: &openritiv1alpha1.ResourceReleaseBinding{}}))
 	})
 
 	t.Run("fires_on_outputs_change", func(t *testing.T) {
-		old := &openchoreov1alpha1.ResourceReleaseBinding{
-			Status: openchoreov1alpha1.ResourceReleaseBindingStatus{
-				Outputs: []openchoreov1alpha1.ResolvedResourceOutput{{Name: "host", Value: "1.1.1.1"}},
+		old := &openritiv1alpha1.ResourceReleaseBinding{
+			Status: openritiv1alpha1.ResourceReleaseBindingStatus{
+				Outputs: []openritiv1alpha1.ResolvedResourceOutput{{Name: "host", Value: "1.1.1.1"}},
 			},
 		}
 		new := old.DeepCopy()
@@ -787,8 +787,8 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 	})
 
 	t.Run("fires_on_ready_condition_flip", func(t *testing.T) {
-		old := &openchoreov1alpha1.ResourceReleaseBinding{
-			Status: openchoreov1alpha1.ResourceReleaseBindingStatus{
+		old := &openritiv1alpha1.ResourceReleaseBinding{
+			Status: openritiv1alpha1.ResourceReleaseBindingStatus{
 				Conditions: []metav1.Condition{
 					{Type: "Ready", Status: metav1.ConditionFalse, Reason: "Pending", LastTransitionTime: metav1.Now()},
 				},
@@ -804,7 +804,7 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 		// PE edits the provider's spec → Generation advances. Even if the status hasn't
 		// caught up, consumers must re-evaluate (the new check in
 		// isResourceReleaseBindingReady will gate them off until ObservedGeneration matches).
-		old := &openchoreov1alpha1.ResourceReleaseBinding{
+		old := &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Generation: 1},
 		}
 		new := old.DeepCopy()
@@ -815,9 +815,9 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 	t.Run("fires_on_ready_observed_generation_change", func(t *testing.T) {
 		// Provider catches up to a new generation: Ready=True stays, but ObservedGeneration
 		// advances. Consumers were gated off (stale OG) and must now re-evaluate.
-		old := &openchoreov1alpha1.ResourceReleaseBinding{
+		old := &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Generation: 2},
-			Status: openchoreov1alpha1.ResourceReleaseBindingStatus{
+			Status: openritiv1alpha1.ResourceReleaseBindingStatus{
 				Conditions: []metav1.Condition{
 					{Type: "Ready", Status: metav1.ConditionTrue, ObservedGeneration: 1, Reason: "Ready", LastTransitionTime: metav1.Now()},
 				},
@@ -831,9 +831,9 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 	t.Run("does_not_fire_on_unrelated_status_change", func(t *testing.T) {
 		// Same outputs, same Ready condition status. Some other condition (e.g., Synced)
 		// changed — predicate should NOT fire because consumers don't care about that.
-		old := &openchoreov1alpha1.ResourceReleaseBinding{
-			Status: openchoreov1alpha1.ResourceReleaseBindingStatus{
-				Outputs: []openchoreov1alpha1.ResolvedResourceOutput{{Name: "host", Value: "1.1.1.1"}},
+		old := &openritiv1alpha1.ResourceReleaseBinding{
+			Status: openritiv1alpha1.ResourceReleaseBindingStatus{
+				Outputs: []openritiv1alpha1.ResolvedResourceOutput{{Name: "host", Value: "1.1.1.1"}},
 				Conditions: []metav1.Condition{
 					{Type: "Ready", Status: metav1.ConditionTrue, Reason: "Ready", LastTransitionTime: metav1.Now()},
 					{Type: "Synced", Status: metav1.ConditionTrue, Reason: "ReleaseSynced", LastTransitionTime: metav1.Now()},
@@ -846,7 +846,7 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 	})
 
 	t.Run("does_not_fire_when_ready_absent_on_both_sides", func(t *testing.T) {
-		old := &openchoreov1alpha1.ResourceReleaseBinding{}
+		old := &openritiv1alpha1.ResourceReleaseBinding{}
 		new := old.DeepCopy()
 		assert.False(t, pred.Update(event.UpdateEvent{ObjectOld: old, ObjectNew: new}))
 	})
@@ -854,8 +854,8 @@ func TestResourceReleaseBindingOutputsChangedPredicate(t *testing.T) {
 	t.Run("rejects_wrong_type", func(t *testing.T) {
 		// Defensive: predicate must not panic if an unexpected object kind arrives.
 		assert.False(t, pred.Update(event.UpdateEvent{
-			ObjectOld: &openchoreov1alpha1.ReleaseBinding{},
-			ObjectNew: &openchoreov1alpha1.ReleaseBinding{},
+			ObjectOld: &openritiv1alpha1.ReleaseBinding{},
+			ObjectNew: &openritiv1alpha1.ReleaseBinding{},
 		}))
 	})
 }
@@ -957,10 +957,10 @@ func TestSetReadyConditionWithResourceDependencies(t *testing.T) {
 func newResourceDepReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	builder := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithIndex(&openchoreov1alpha1.ResourceReleaseBinding{},
+		WithIndex(&openritiv1alpha1.ResourceReleaseBinding{},
 			controller.IndexKeyResourceReleaseBindingOwnerEnv,
 			controller.IndexResourceReleaseBindingOwnerEnv)
 	if len(objs) > 0 {
@@ -972,7 +972,7 @@ func newResourceDepReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 // newProviderRRB builds a fixture in the canonical (ns, proj, dev) namespace/project/env
 // triple that the resolver tests share. Vary `resource` and `name` per test case.
 func newProviderRRB(resource, name string, ready bool,
-	outputs []openchoreov1alpha1.ResolvedResourceOutput) *openchoreov1alpha1.ResourceReleaseBinding {
+	outputs []openritiv1alpha1.ResolvedResourceOutput) *openritiv1alpha1.ResourceReleaseBinding {
 	cond := metav1.Condition{
 		Type:               string(resourcereleasebinding.ConditionReady),
 		Status:             metav1.ConditionFalse,
@@ -985,16 +985,16 @@ func newProviderRRB(resource, name string, ready bool,
 		cond.Reason = "Ready"
 		cond.Message = "ResourceReleaseBinding is ready"
 	}
-	return &openchoreov1alpha1.ResourceReleaseBinding{
+	return &openritiv1alpha1.ResourceReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"},
-		Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+		Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+			Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 				ProjectName:  "proj",
 				ResourceName: resource,
 			},
 			Environment: "dev",
 		},
-		Status: openchoreov1alpha1.ResourceReleaseBindingStatus{
+		Status: openritiv1alpha1.ResourceReleaseBindingStatus{
 			Conditions: []metav1.Condition{cond},
 			Outputs:    outputs,
 		},
@@ -1005,7 +1005,7 @@ func newProviderRRB(resource, name string, ready bool,
 // failing for its current generation, as the provider controller reports a data plane
 // disconnect, and OutputsResolved set to outputsResolved.
 func newApplyFailedProviderRRB(outputsResolved bool,
-	outputs []openchoreov1alpha1.ResolvedResourceOutput) *openchoreov1alpha1.ResourceReleaseBinding {
+	outputs []openritiv1alpha1.ResolvedResourceOutput) *openritiv1alpha1.ResourceReleaseBinding {
 	rrb := newProviderRRB("orders-db", "rrb1", false, outputs)
 	applyFailed := string(resourcereleasebinding.ReasonResourceApplyFailed)
 	rrb.Status.Conditions[0].Reason = applyFailed
@@ -1030,14 +1030,14 @@ func newApplyFailedProviderRRB(outputsResolved bool,
 	return rrb
 }
 
-func newRBForResourceDeps(namespace, project, component, environment string) *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func newRBForResourceDeps(namespace, project, component, environment string) *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      component + "-" + environment,
 			Namespace: namespace,
 		},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},

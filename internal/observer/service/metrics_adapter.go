@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -14,8 +14,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 var (
@@ -138,7 +138,7 @@ var (
 	// project). Maps to HTTP 400.
 	ErrRuntimeTopologyInvalidRequest = errors.New("invalid runtime topology request")
 	// ErrRuntimeTopologyResolveSearchScope indicates a failure while resolving
-	// a name in searchScope to a UID. Typically a 5xx from the OpenChoreo API.
+	// a name in searchScope to a UID. Typically a 5xx from the OpenRiti API.
 	ErrRuntimeTopologyResolveSearchScope = errors.New("runtime topology search scope resolution failed")
 	// ErrRuntimeTopologyRetrieval indicates the underlying metrics backend
 	// failed to return data.
@@ -166,6 +166,9 @@ func NewMetricsAdapter(baseURL string, timeout time.Duration, resolver *Resource
 func (a *MetricsAdapter) QueryMetrics(ctx context.Context, req *types.MetricsQueryRequest) (any, error) {
 	if req == nil {
 		return nil, fmt.Errorf("%w: request must not be nil", ErrMetricsInvalidRequest)
+	}
+	if req.ResourceScope != nil {
+		return a.queryResourceMetrics(ctx, req)
 	}
 
 	scope := &req.SearchScope
@@ -265,6 +268,87 @@ func (a *MetricsAdapter) QueryMetrics(ctx context.Context, req *types.MetricsQue
 		return nil, fmt.Errorf("%w: failed to decode metrics adapter response: %w", ErrMetricsRetrieval, err)
 	}
 
+	return result, nil
+}
+
+// resourceMetricsAdapterRequest is the request payload of the metrics adapter's resource
+// metrics endpoint.
+type resourceMetricsAdapterRequest struct {
+	Metric      string                            `json:"metric"`
+	StartTime   string                            `json:"startTime"`
+	EndTime     string                            `json:"endTime"`
+	Step        *string                           `json:"step,omitempty"`
+	SearchScope resourceMetricsAdapterSearchScope `json:"searchScope"`
+}
+
+// resourceMetricsAdapterSearchScope matches the adapter's ResourceSearchScope schema.
+type resourceMetricsAdapterSearchScope struct {
+	Namespace      string `json:"namespace"`
+	ProjectUID     string `json:"projectUid"`
+	ResourceUID    string `json:"resourceUid"`
+	EnvironmentUID string `json:"environmentUid"`
+}
+
+// queryResourceMetrics resolves a resource scope to UIDs and forwards the query to the adapter's
+// resource metrics endpoint, returning the raw JSON response.
+func (a *MetricsAdapter) queryResourceMetrics(ctx context.Context, req *types.MetricsQueryRequest) (any, error) {
+	if req.Metric != types.MetricTypeResource {
+		return nil, fmt.Errorf("%w: a resource searchScope supports only metric %s",
+			ErrMetricsInvalidRequest, types.MetricTypeResource)
+	}
+	scope, err := resolveResourceScope(ctx, a.resolver, req.ResourceScope)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMetricsResolveSearchScope, err)
+	}
+
+	body, err := json.Marshal(resourceMetricsAdapterRequest{
+		Metric:    req.Metric,
+		StartTime: req.StartTime,
+		EndTime:   req.EndTime,
+		Step:      req.Step,
+		SearchScope: resourceMetricsAdapterSearchScope{
+			Namespace:      scope.NamespaceName,
+			ProjectUID:     scope.ProjectUID,
+			ResourceUID:    scope.ResourceUID,
+			EnvironmentUID: scope.EnvironmentUID,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal resource metrics query request: %w", err)
+	}
+
+	a.logger.Debug("Forwarding resource metrics query to adapter",
+		"metric", req.Metric,
+		"namespace", scope.NamespaceName,
+		"projectUID", scope.ProjectUID,
+		"resourceUID", scope.ResourceUID,
+		"environmentUID", scope.EnvironmentUID,
+	)
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		a.baseURL+"/api/v1alpha1/resources/metrics/query", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create metrics adapter request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	resp, err := a.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMetricsRetrieval, err)
+	}
+	defer resp.Body.Close()
+
+	if err := resourceScopeHTTPError(resp, "metrics adapter"); err != nil {
+		if errors.Is(err, ErrResourceScopeNotSupported) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %w", ErrMetricsRetrieval, err)
+	}
+
+	var result json.RawMessage
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("%w: failed to decode metrics adapter response: %w", ErrMetricsRetrieval, err)
+	}
 	return result, nil
 }
 

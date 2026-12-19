@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // nolint:unused
@@ -35,17 +35,17 @@ func SetupReleaseBindingWebhookWithManager(mgr ctrl.Manager) error {
 		},
 	}
 	mgr.GetWebhookServer().Register(
-		"/mutate-openchoreo-dev-v1alpha1-releasebinding",
+		"/mutate-openriti-dev-v1alpha1-releasebinding",
 		mutatingWebhook,
 	)
 
 	// Register validating webhook
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ReleaseBinding{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ReleaseBinding{}).
 		WithCustomValidator(&Validator{Client: mgr.GetClient()}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/mutate-openchoreo-dev-v1alpha1-releasebinding,mutating=true,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=releasebindings,verbs=create;update,versions=v1alpha1,name=mreleasebinding-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/mutate-openriti-dev-v1alpha1-releasebinding,mutating=true,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=releasebindings,verbs=create;update,versions=v1alpha1,name=mreleasebinding-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Defaulter struct is responsible for setting default values on the custom resource of the
 // Kind ReleaseBinding when those are created or updated.
@@ -60,7 +60,7 @@ var _ admission.Handler = &Defaulter{}
 
 // Handle implements admission.Handler for custom defaulting logic with access to old object.
 func (d *Defaulter) Handle(ctx context.Context, req admission.Request) admission.Response {
-	releasebinding := &openchoreodevv1alpha1.ReleaseBinding{}
+	releasebinding := &openritidevv1alpha1.ReleaseBinding{}
 
 	err := d.decoder.Decode(req, releasebinding)
 	if err != nil {
@@ -69,7 +69,7 @@ func (d *Defaulter) Handle(ctx context.Context, req admission.Request) admission
 
 	// For updates, preserve releaseName from old object if not specified in new object
 	if req.Operation == "UPDATE" && len(req.OldObject.Raw) > 0 {
-		oldBinding := &openchoreodevv1alpha1.ReleaseBinding{}
+		oldBinding := &openritidevv1alpha1.ReleaseBinding{}
 		if err := d.decoder.DecodeRaw(req.OldObject, oldBinding); err != nil {
 			return admission.Errored(http.StatusBadRequest, err)
 		}
@@ -93,7 +93,7 @@ func (d *Defaulter) Handle(ctx context.Context, req admission.Request) admission
 // TODO(user): change verbs to "verbs=create;update;delete" if you want to enable deletion component.
 // NOTE: The 'path' attribute must follow a specific pattern and should not be modified directly here.
 // Modifying the path for an invalid path can cause API server errors; failing to locate the webhook.
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-releasebinding,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=releasebindings,verbs=create;update,versions=v1alpha1,name=vreleasebinding-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-releasebinding,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=releasebindings,verbs=create;update,versions=v1alpha1,name=vreleasebinding-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator struct is responsible for validating the ReleaseBinding resource
 // when it is created, updated, or deleted.

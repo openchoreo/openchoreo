@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,24 +13,24 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
-func componentReleaseObj(name, component string) *openchoreov1alpha1.ComponentRelease {
-	return &openchoreov1alpha1.ComponentRelease{
+func componentReleaseObj(name, component string) *openritiv1alpha1.ComponentRelease {
+	return &openritiv1alpha1.ComponentRelease{
 		ObjectMeta: metav1.ObjectMeta{Namespace: "org", Name: name},
-		Spec: openchoreov1alpha1.ComponentReleaseSpec{
-			Owner: openchoreov1alpha1.ComponentReleaseOwner{ProjectName: "proj", ComponentName: component},
+		Spec: openritiv1alpha1.ComponentReleaseSpec{
+			Owner: openritiv1alpha1.ComponentReleaseOwner{ProjectName: "proj", ComponentName: component},
 		},
 	}
 }
 
-func ownedBinding(ns, name, component, releaseName string) *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func ownedBinding(ns, name, component, releaseName string) *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: component},
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: component},
 			Environment: "development",
 			ReleaseName: releaseName,
 		},
@@ -44,9 +44,9 @@ func newReconcilerWithOwnerIndex(t *testing.T, objs ...client.Object) *Reconcile
 	c := fake.NewClientBuilder().
 		WithScheme(watchTestScheme(t)).
 		WithObjects(objs...).
-		WithIndex(&openchoreov1alpha1.ReleaseBinding{}, controller.IndexKeyReleaseBindingOwnerComponentName,
+		WithIndex(&openritiv1alpha1.ReleaseBinding{}, controller.IndexKeyReleaseBindingOwnerComponentName,
 			func(obj client.Object) []string {
-				rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+				rb := obj.(*openritiv1alpha1.ReleaseBinding)
 				if rb.Spec.Owner.ComponentName == "" {
 					return nil
 				}

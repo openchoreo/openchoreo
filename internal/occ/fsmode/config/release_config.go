@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -124,8 +124,8 @@ func (c *ReleaseConfig) Validate() error {
 	if c.APIVersion == "" {
 		return fmt.Errorf("apiVersion is required")
 	}
-	if c.APIVersion != "openchoreo.dev/v1alpha1" {
-		return fmt.Errorf("unsupported apiVersion: %s (expected openchoreo.dev/v1alpha1)", c.APIVersion)
+	if c.APIVersion != "openriti.dev/v1alpha1" {
+		return fmt.Errorf("unsupported apiVersion: %s (expected openriti.dev/v1alpha1)", c.APIVersion)
 	}
 
 	if c.Kind == "" {

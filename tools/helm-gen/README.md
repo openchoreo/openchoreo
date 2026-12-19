@@ -8,10 +8,10 @@ A tool for generating Helm template files from Kubebuilder-generated manifests.
 
 ```bash
 # Basic usage
-helm-gen -config-dir ./config -chart-dir ./install/helm/openchoreo-control-plane
+helm-gen -config-dir ./config -chart-dir ./install/helm/openriti-control-plane
 
 # With custom controller subdirectory
-helm-gen -config-dir ./config -chart-dir ./install/helm/openchoreo-control-plane -controller-subdir controller-manager
+helm-gen -config-dir ./config -chart-dir ./install/helm/openriti-control-plane -controller-subdir controller-manager
 ```
 
 ### Makefile Integration
@@ -20,7 +20,7 @@ The tool is integrated into the project's build system:
 
 ```bash
 # Generate helm chart
-make helm-generate.openchoreo-control-plane
+make helm-generate.openriti-control-plane
 
 # The makefile runs:
 # 1. make manifests (to generate CRDs and RBAC)

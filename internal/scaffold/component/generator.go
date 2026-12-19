@@ -1,12 +1,12 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package component provides scaffolding generators for OpenChoreo Component YAML files.
+// Package component provides scaffolding generators for OpenRiti Component YAML files.
 //
 // # Generator Implementation
 //
 // Generator uses the ApplyDefaults approach to ensure generated YAML accurately reflects
-// runtime behavior. Default values in scaffolded YAML match exactly what the OpenChoreo
+// runtime behavior. Default values in scaffolded YAML match exactly what the OpenRiti
 // component rendering pipeline applies when processing Component definitions.
 //
 // # Output Format
@@ -85,14 +85,14 @@
 //
 // # High-Level Flow
 //
-//  1. Schema Conversion - Convert OpenChoreo schema (shorthand syntax like "integer | default=8080")
+//  1. Schema Conversion - Convert OpenRiti schema (shorthand syntax like "integer | default=8080")
 //     to OpenAPI v3 JSON Schema, then to Kubernetes Structural Schema format.
 //
 //  2. Empty Structure Building - Create a minimal object structure with empty arrays/objects
 //     at all levels where defaults need to be resolved.
 //
 //  3. ApplyDefaults - Use Kubernetes apiextensions-apiserver's defaulting logic to populate
-//     defaults. This matches the OpenChoreo component rendering pipeline at runtime.
+//     defaults. This matches the OpenRiti component rendering pipeline at runtime.
 //
 //  4. YAML Generation - Traverse schema and defaulted object together, applying the
 //     field ordering and rendering rules described above.
@@ -117,8 +117,8 @@ import (
 	"gopkg.in/yaml.v3"
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
-	corev1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	openchoreoschema "github.com/openchoreo/openchoreo/internal/schema"
+	corev1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	openritischema "github.com/openriti-platform/openriti/internal/schema"
 )
 
 // Structural comment constants for consistent messaging across generated YAML.
@@ -195,14 +195,14 @@ func NewGenerator(
 	workflow *corev1alpha1.Workflow,
 	opts *Options,
 ) (*Generator, error) {
-	componentSchema, err := openchoreoschema.SectionToJSONSchema(componentType.Spec.Parameters)
+	componentSchema, err := openritischema.SectionToJSONSchema(componentType.Spec.Parameters)
 	if err != nil {
 		return nil, fmt.Errorf("processing component schema: %w", err)
 	}
 
 	traitSchemas := make(map[string]*extv1.JSONSchemaProps)
 	for _, trait := range traits {
-		traitSchema, err := openchoreoschema.SectionToJSONSchema(trait.Spec.Parameters)
+		traitSchema, err := openritischema.SectionToJSONSchema(trait.Spec.Parameters)
 		if err != nil {
 			return nil, fmt.Errorf("processing trait %s schema: %w", trait.Name, err)
 		}
@@ -214,7 +214,7 @@ func NewGenerator(
 	if workflow != nil {
 		workflowName = workflow.Name
 		if workflow.Spec.Parameters.GetRaw() != nil {
-			workflowSchema, err = openchoreoschema.SectionToJSONSchema(workflow.Spec.Parameters)
+			workflowSchema, err = openritischema.SectionToJSONSchema(workflow.Spec.Parameters)
 			if err != nil {
 				return nil, fmt.Errorf("processing workflow schema: %w", err)
 			}
@@ -342,7 +342,7 @@ func (g *Generator) generateHeader(b *YAMLBuilder) {
 
 // generateMetadata generates the metadata section.
 func (g *Generator) generateMetadata(b *YAMLBuilder) {
-	b.AddField("apiVersion", "openchoreo.dev/v1alpha1")
+	b.AddField("apiVersion", "openriti.dev/v1alpha1")
 	b.AddField("kind", "Component")
 
 	b.InMapping("metadata", func(b *YAMLBuilder) {

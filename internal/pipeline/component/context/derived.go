@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package context
@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 const (

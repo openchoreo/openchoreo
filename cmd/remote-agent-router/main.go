@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -12,11 +12,11 @@ import (
 
 	"github.com/spf13/pflag"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/logging"
-	remoteagentrouter "github.com/openchoreo/openchoreo/internal/remote-agent-router"
-	"github.com/openchoreo/openchoreo/internal/remote-agent-router/config"
-	"github.com/openchoreo/openchoreo/internal/version"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/logging"
+	remoteagentrouter "github.com/openriti-platform/openriti/internal/remote-agent-router"
+	"github.com/openriti-platform/openriti/internal/remote-agent-router/config"
+	"github.com/openriti-platform/openriti/internal/version"
 )
 
 // cliFlags holds flags consumed directly rather than through the config loader.

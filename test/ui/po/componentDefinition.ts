@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, type Page } from '@playwright/test';
@@ -8,7 +8,7 @@ import { expect, type Page } from '@playwright/test';
 // The Definition tab renders the component's full Kubernetes CR as a
 // CodeMirror v6 editor (contenteditable="true", role="textbox"). The user
 // can replace the YAML content and click the Save button; the portal calls
-// the OpenChoreo API to patch the resource and shows a success banner once
+// the OpenRiti API to patch the resource and shows a success banner once
 // the call returns.
 //
 // Locator notes:

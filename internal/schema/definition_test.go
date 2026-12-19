@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package schema
@@ -13,7 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -513,7 +513,7 @@ func TestSectionToJSONSchema_PreservesVendorExtensions(t *testing.T) {
 			"url": map[string]any{
 				"type":        "string",
 				"description": "Git repository URL",
-				"x-openchoreo-backstage-portal": map[string]any{
+				"x-openriti-backstage-portal": map[string]any{
 					"ui:field": repoURLPicker,
 					"ui:options": map[string]any{
 						"allowedHosts": []any{"github.com"},
@@ -766,7 +766,7 @@ func TestSectionToRawJSONSchema_OpenAPIV3_PreservesVendorExtensions(t *testing.T
     "replicas": {
       "type": "integer",
       "default": 1,
-      "x-openchoreo-backstage-portal": {
+      "x-openriti-backstage-portal": {
         "ui:field": "RepoUrlPicker",
         "ui:options": {
           "allowedHosts": ["github.com"]
@@ -776,7 +776,7 @@ func TestSectionToRawJSONSchema_OpenAPIV3_PreservesVendorExtensions(t *testing.T
     "imagePullPolicy": {
       "type": "string",
       "default": "IfNotPresent",
-      "x-openchoreo-pull-portal": {
+      "x-openriti-pull-portal": {
         "ui:field": "RepoUrlPicker"
       }
     }
@@ -794,21 +794,21 @@ func TestSectionToRawJSONSchema_OpenAPIV3_PreservesVendorExtensions(t *testing.T
 
 	props := result["properties"].(map[string]any)
 
-	// x-openchoreo-backstage-portal preserved
+	// x-openriti-backstage-portal preserved
 	replicas := props["replicas"].(map[string]any)
-	ext, ok := replicas["x-openchoreo-backstage-portal"].(map[string]any)
+	ext, ok := replicas["x-openriti-backstage-portal"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-backstage-portal on replicas")
+		t.Fatal("expected x-openriti-backstage-portal on replicas")
 	}
 	if ext["ui:field"] != repoURLPicker {
 		t.Fatalf("expected ui:field=RepoUrlPicker, got %v", ext["ui:field"])
 	}
 
-	// x-openchoreo-pull-portal preserved
+	// x-openriti-pull-portal preserved
 	ipp := props["imagePullPolicy"].(map[string]any)
-	ext2, ok := ipp["x-openchoreo-pull-portal"].(map[string]any)
+	ext2, ok := ipp["x-openriti-pull-portal"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-pull-portal on imagePullPolicy")
+		t.Fatal("expected x-openriti-pull-portal on imagePullPolicy")
 	}
 	if ext2["ui:field"] != repoURLPicker {
 		t.Fatalf("expected ui:field=RepoUrlPicker, got %v", ext2["ui:field"])
@@ -833,7 +833,7 @@ func TestSectionToRawJSONSchema_OpenAPIV3_RefWithVendorExtension(t *testing.T) {
   "properties": {
     "resources": {
       "$ref": "#/$defs/ResourceRequirements",
-      "x-openchoreo-resources-portal": {
+      "x-openriti-resources-portal": {
         "ui:field": "ResourcePicker"
       }
     }
@@ -863,9 +863,9 @@ func TestSectionToRawJSONSchema_OpenAPIV3_RefWithVendorExtension(t *testing.T) {
 	}
 
 	// Vendor extension preserved as sibling
-	ext, ok := resources["x-openchoreo-resources-portal"].(map[string]any)
+	ext, ok := resources["x-openriti-resources-portal"].(map[string]any)
 	if !ok {
-		t.Fatal("expected x-openchoreo-resources-portal on resources")
+		t.Fatal("expected x-openriti-resources-portal on resources")
 	}
 	if ext["ui:field"] != "ResourcePicker" {
 		t.Fatalf("expected ui:field=ResourcePicker, got %v", ext["ui:field"])

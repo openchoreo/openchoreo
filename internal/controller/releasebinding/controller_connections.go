@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -11,33 +11,33 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	pipelinecontext "github.com/openriti-platform/openriti/internal/pipeline/component/context"
 )
 
 // buildConnectionTargets extracts ConnectionTarget entries from workload connections.
 // This is a pure function with no API calls.
 func buildConnectionTargets(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	connections []openchoreov1alpha1.WorkloadConnection,
-) []openchoreov1alpha1.ConnectionTarget {
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	connections []openritiv1alpha1.WorkloadConnection,
+) []openritiv1alpha1.ConnectionTarget {
 	if len(connections) == 0 {
 		return nil
 	}
-	targets := make([]openchoreov1alpha1.ConnectionTarget, 0, len(connections))
+	targets := make([]openritiv1alpha1.ConnectionTarget, 0, len(connections))
 	for _, conn := range connections {
 		project := conn.Project
 		if project == "" {
 			project = releaseBinding.Spec.Owner.ProjectName
 		}
-		targets = append(targets, openchoreov1alpha1.ConnectionTarget{
+		targets = append(targets, openritiv1alpha1.ConnectionTarget{
 			Namespace:   releaseBinding.Namespace,
 			Project:     project,
 			Component:   conn.Component,
 			ReleaseLine: conn.ReleaseLine,
 			Endpoint:    conn.Name,
-			Visibility:  openchoreov1alpha1.EndpointVisibility(conn.Visibility),
+			Visibility:  openritiv1alpha1.EndpointVisibility(conn.Visibility),
 			Environment: releaseBinding.Spec.Environment,
 		})
 	}
@@ -48,14 +48,14 @@ func buildConnectionTargets(
 // ReleaseBindings and extracting endpoint URLs from their status.
 func (r *Reconciler) resolveConnections(
 	ctx context.Context,
-	targets []openchoreov1alpha1.ConnectionTarget,
-) ([]openchoreov1alpha1.ResolvedConnection, []openchoreov1alpha1.PendingConnection, error) {
+	targets []openritiv1alpha1.ConnectionTarget,
+) ([]openritiv1alpha1.ResolvedConnection, []openritiv1alpha1.PendingConnection, error) {
 	if len(targets) == 0 {
 		return nil, nil, nil
 	}
 
-	var resolved []openchoreov1alpha1.ResolvedConnection
-	var pending []openchoreov1alpha1.PendingConnection
+	var resolved []openritiv1alpha1.ResolvedConnection
+	var pending []openritiv1alpha1.PendingConnection
 
 	for _, target := range targets {
 		resolvedConn, pendingConn, err := r.resolveConnection(ctx, target)
@@ -77,11 +77,11 @@ func (r *Reconciler) resolveConnections(
 // It returns a non-nil error only for transient API failures that should trigger a requeue.
 func (r *Reconciler) resolveConnection(
 	ctx context.Context,
-	conn openchoreov1alpha1.ConnectionTarget,
-) (*openchoreov1alpha1.ResolvedConnection, *openchoreov1alpha1.PendingConnection, error) {
+	conn openritiv1alpha1.ConnectionTarget,
+) (*openritiv1alpha1.ResolvedConnection, *openritiv1alpha1.PendingConnection, error) {
 	indexKey := controller.MakeReleaseBindingOwnerEnvKey(conn.Project, conn.Component, conn.Environment)
 
-	var rbList openchoreov1alpha1.ReleaseBindingList
+	var rbList openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &rbList,
 		client.InNamespace(conn.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerEnv: indexKey}); err != nil {
@@ -94,7 +94,7 @@ func (r *Reconciler) resolveConnection(
 		if err != nil {
 			return nil, nil, err
 		}
-		return nil, &openchoreov1alpha1.PendingConnection{
+		return nil, &openritiv1alpha1.PendingConnection{
 			Namespace:   conn.Namespace,
 			Project:     conn.Project,
 			Component:   conn.Component,
@@ -105,7 +105,7 @@ func (r *Reconciler) resolveConnection(
 	}
 
 	if len(rbList.Items) > 1 {
-		return nil, &openchoreov1alpha1.PendingConnection{
+		return nil, &openritiv1alpha1.PendingConnection{
 			Namespace:   conn.Namespace,
 			Project:     conn.Project,
 			Component:   conn.Component,
@@ -117,8 +117,8 @@ func (r *Reconciler) resolveConnection(
 
 	rb := &rbList.Items[0]
 
-	if rb.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy {
-		return nil, &openchoreov1alpha1.PendingConnection{
+	if rb.Spec.State == openritiv1alpha1.ReleaseStateUndeploy {
+		return nil, &openritiv1alpha1.PendingConnection{
 			Namespace:   conn.Namespace,
 			Project:     conn.Project,
 			Component:   conn.Component,
@@ -134,7 +134,7 @@ func (r *Reconciler) resolveConnection(
 		}
 		url := resolveURLForVisibility(ep, conn.Visibility)
 		if url == nil {
-			return nil, &openchoreov1alpha1.PendingConnection{
+			return nil, &openritiv1alpha1.PendingConnection{
 				Namespace:   conn.Namespace,
 				Project:     conn.Project,
 				Component:   conn.Component,
@@ -143,7 +143,7 @@ func (r *Reconciler) resolveConnection(
 				Reason:      fmt.Sprintf("endpoint %q has no URL for visibility %s", conn.Endpoint, conn.Visibility),
 			}, nil
 		}
-		return &openchoreov1alpha1.ResolvedConnection{
+		return &openritiv1alpha1.ResolvedConnection{
 			Namespace:   conn.Namespace,
 			Project:     conn.Project,
 			Component:   conn.Component,
@@ -154,7 +154,7 @@ func (r *Reconciler) resolveConnection(
 		}, nil, nil
 	}
 
-	return nil, &openchoreov1alpha1.PendingConnection{
+	return nil, &openritiv1alpha1.PendingConnection{
 		Namespace:   conn.Namespace,
 		Project:     conn.Project,
 		Component:   conn.Component,
@@ -165,7 +165,7 @@ func (r *Reconciler) resolveConnection(
 }
 
 // missingBindingReason explains why no ReleaseBinding matches the target.
-func (r *Reconciler) missingBindingReason(ctx context.Context, conn openchoreov1alpha1.ConnectionTarget) (string, error) {
+func (r *Reconciler) missingBindingReason(ctx context.Context, conn openritiv1alpha1.ConnectionTarget) (string, error) {
 	reason, err := controller.ReleaseLineDependencyProblem(ctx, r.Client,
 		conn.Namespace, conn.Project, conn.Component, conn.ReleaseLine, conn.Environment)
 	if err != nil || reason != "" {
@@ -177,13 +177,13 @@ func (r *Reconciler) missingBindingReason(ctx context.Context, conn openchoreov1
 // resolveURLForVisibility extracts the appropriate URL from an EndpointURLStatus
 // based on the requested visibility level.
 func resolveURLForVisibility(
-	ep openchoreov1alpha1.EndpointURLStatus,
-	visibility openchoreov1alpha1.EndpointVisibility,
-) *openchoreov1alpha1.EndpointURL {
+	ep openritiv1alpha1.EndpointURLStatus,
+	visibility openritiv1alpha1.EndpointVisibility,
+) *openritiv1alpha1.EndpointURL {
 	switch visibility {
-	case openchoreov1alpha1.EndpointVisibilityProject, openchoreov1alpha1.EndpointVisibilityNamespace:
+	case openritiv1alpha1.EndpointVisibilityProject, openritiv1alpha1.EndpointVisibilityNamespace:
 		return ep.ServiceURL
-	case openchoreov1alpha1.EndpointVisibilityExternal:
+	case openritiv1alpha1.EndpointVisibilityExternal:
 		if ep.ExternalURLs != nil {
 			if ep.ExternalURLs.HTTPS != nil {
 				return ep.ExternalURLs.HTTPS
@@ -204,15 +204,15 @@ func resolveURLForVisibility(
 // buildConnectionItems builds a list of ConnectionItem from workload connections,
 // each carrying its own pre-computed env vars from the resolved connections in ReleaseBinding status.
 func buildConnectionItems(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	connections []openchoreov1alpha1.WorkloadConnection,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	connections []openritiv1alpha1.WorkloadConnection,
 ) []pipelinecontext.ConnectionItem {
 	if len(connections) == 0 {
 		return nil
 	}
 
 	// Build lookup: "namespace/project/component/releaseLine/endpoint/visibility" → ResolvedConnection
-	resolved := make(map[string]openchoreov1alpha1.ResolvedConnection, len(releaseBinding.Status.ResolvedConnections))
+	resolved := make(map[string]openritiv1alpha1.ResolvedConnection, len(releaseBinding.Status.ResolvedConnections))
 	for _, rc := range releaseBinding.Status.ResolvedConnections {
 		resolved[connectionKey(rc.Namespace, rc.Project, rc.Component, rc.ReleaseLine, rc.Endpoint, string(rc.Visibility))] = rc
 	}
@@ -244,8 +244,8 @@ func buildConnectionItems(
 
 // buildEnvVarsForConnection builds the env var list for a single resolved connection.
 func buildEnvVarsForConnection(
-	conn openchoreov1alpha1.WorkloadConnection,
-	rc openchoreov1alpha1.ResolvedConnection,
+	conn openritiv1alpha1.WorkloadConnection,
+	rc openritiv1alpha1.ResolvedConnection,
 ) []pipelinecontext.EnvVarEntry {
 	envVars := make([]pipelinecontext.EnvVarEntry, 0, 4)
 
@@ -287,7 +287,7 @@ func buildEnvVarsForConnection(
 // formatEndpointAddress formats an EndpointURL into a protocol-appropriate connection string.
 // For schemes that use URL format (http, https, ws, wss, tls): scheme://host:port/path
 // For schemes without URL format (grpc, tcp, udp) or empty: host:port
-func formatEndpointAddress(url openchoreov1alpha1.EndpointURL) string {
+func formatEndpointAddress(url openritiv1alpha1.EndpointURL) string {
 	var sb strings.Builder
 
 	if schemeUsesURLFormat(url.Scheme) {
@@ -325,8 +325,8 @@ func schemeUsesURLFormat(scheme string) bool {
 
 // allConnectionsResolved checks whether all connection targets have been resolved.
 func allConnectionsResolved(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	connections []openchoreov1alpha1.WorkloadConnection,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	connections []openritiv1alpha1.WorkloadConnection,
 ) bool {
 	if len(connections) == 0 {
 		return true
@@ -354,7 +354,7 @@ func connectionKey(namespace, project, component, releaseLine, endpoint, visibil
 
 // setConnectionsCondition sets the ConnectionsResolved condition on the ReleaseBinding.
 func setConnectionsCondition(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
 	allResolved bool,
 ) {
 	if len(releaseBinding.Status.ConnectionTargets) == 0 {

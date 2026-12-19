@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -13,10 +13,10 @@ import (
 // an EndpointReleaseBinding renders for each backend. EndpointType authors
 // choose their own resource IDs, so the platform reserves this prefix: a type
 // resource with such an ID would collide with a generated policy.
-const NetworkPolicyIDPrefix = "openchoreo-networkpolicy-"
+const NetworkPolicyIDPrefix = "openriti-networkpolicy-"
 
 // maxResourceIDLength is the longest RenderedRelease resource ID. The ID is
-// copied into the openchoreo.dev/rendered-release-resource-id label on the
+// copied into the openriti.dev/rendered-release-resource-id label on the
 // applied object, so it must fit a label value.
 const maxResourceIDLength = 63
 

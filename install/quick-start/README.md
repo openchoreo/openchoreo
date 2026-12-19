@@ -1,14 +1,14 @@
-# OpenChoreo Quick-Start
+# OpenRiti Quick-Start
 
-A containerized environment to quickly try OpenChoreo without installing any tools on your machine. Everything you need
+A containerized environment to quickly try OpenRiti without installing any tools on your machine. Everything you need
 is pre-configured inside a Docker container.
 
 ## What's Included
 
 - **Pre-installed Tools**: k3d, kubectl and helm
 - **Interactive Environment**: Bash shell with helpful aliases and auto-completion
-- **Sample Applications**: Ready-to-deploy examples to explore OpenChoreo capabilities
-- **Installation Scripts**: Automated setup for local k3d cluster with OpenChoreo
+- **Sample Applications**: Ready-to-deploy examples to explore OpenRiti capabilities
+- **Installation Scripts**: Automated setup for local k3d cluster with OpenRiti
 - **Optional Workflow Plane**: Argo Workflows + Container Registry for building from source
 
 ## Prerequisites
@@ -23,11 +23,11 @@ Run the following command to start the containerized environment:
 
 ```bash
 docker run -it --rm \
-  --name openchoreo-quick-start \
+  --name openriti-quick-start \
   --privileged \
   --network=host \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  cr.openchoreo.dev/openchoreo/quick-start:latest
+  cr.openriti.dev/openriti-platform/quick-start:latest
 ```
 
 **Important:** The `--privileged` flag is required for k3d to run properly inside the container (Docker-in-Docker with containerd). This is especially necessary when using Colima or other container runtimes with cgroup v2.
@@ -40,7 +40,7 @@ docker run -it --rm \
 
 You'll see a welcome message with quick commands to get started.
 
-### 2. Install OpenChoreo
+### 2. Install OpenRiti
 
 Inside the container, run the installation script:
 
@@ -58,7 +58,7 @@ Installation typically takes 5-10 minutes depending on your network speed.
 - `./install.sh --with-build --with-observability` - Install full platform with all optional components
 - `./install.sh --without-portal` - Install without the bundled Backstage portal; drive the
   platform through the `occ` CLI, the API, or your own Backstage instance
-- `./install.sh --version v0.4.0` - Install a specific OpenChoreo version
+- `./install.sh --version v0.4.0` - Install a specific OpenRiti version
 - `./install.sh --version latest-dev --debug` - Install latest development build with verbose logging
 - `./install.sh --skip-preload` - Skip image preloading from local Docker to k3d
 - `./install.sh --debug` - Enable verbose logging
@@ -67,15 +67,15 @@ Installation typically takes 5-10 minutes depending on your network speed.
 The installer will:
 
 - Create a local k3d Kubernetes cluster
-- Install OpenChoreo Control Plane
-- Install OpenChoreo Data Plane
+- Install OpenRiti Control Plane
+- Install OpenRiti Data Plane
 - Optionally install Workflow Plane (for building from source)
 - Optionally install Observability Plane (for monitoring and logs)
 - Configure the environment for sample deployments
 
 ### 3. Try a Sample Application
 
-After installation completes, deploy a sample application to see OpenChoreo in action.
+After installation completes, deploy a sample application to see OpenRiti in action.
 
 #### Deploy from Pre-built Images
 
@@ -131,17 +131,17 @@ If the k3d cluster creation gets stuck at "Injecting records for hostAliases..."
 
 ```bash
 docker run -it --rm \
-  --name openchoreo-quick-start \
+  --name openriti-quick-start \
   --privileged \
   --network=host \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  cr.openchoreo.dev/openchoreo/quick-start:latest
+  cr.openriti.dev/openriti-platform/quick-start:latest
 ```
 
 If the cluster is already broken, delete it and recreate:
 
 ```bash
-k3d cluster delete openchoreo-quick-start
+k3d cluster delete openriti-quick-start
 ./install.sh
 ```
 
@@ -154,8 +154,8 @@ In single-cluster setups, the cluster agent should start automatically after Hel
 If the agent pod is stuck, check the Helm job logs:
 
 ```bash
-kubectl get jobs -n openchoreo-data-plane
-kubectl logs job/<job-name> -n openchoreo-data-plane
+kubectl get jobs -n openriti-data-plane
+kubectl logs job/<job-name> -n openriti-data-plane
 ```
 
 ## Cleaning Up
@@ -168,13 +168,13 @@ kubectl logs job/<job-name> -n openchoreo-data-plane
 ./build-deploy-greeter.sh --clean
 ```
 
-**Uninstall OpenChoreo:**
+**Uninstall OpenRiti:**
 
 ```bash
 ./uninstall.sh
 ```
 
-This removes the k3d cluster and all OpenChoreo components.
+This removes the k3d cluster and all OpenRiti components.
 
 **Exit the Container:**
 

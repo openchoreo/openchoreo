@@ -1,8 +1,8 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // External IdP configuration spec.
-// Validates that OpenChoreo can be configured to use an external OIDC provider
+// Validates that OpenRiti can be configured to use an external OIDC provider
 // (Dex) instead of the built-in Thunder IdP, and that a user with the "admins"
 // group from that provider receives admin-level access.
 //
@@ -16,7 +16,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { cryptoUUIDPolyfill } from '../../fixtures/auth';
 import { CatalogTablePO } from '../../po/catalogTable';
 
-const DEX_ADMIN_EMAIL = 'admin@openchoreo.dev';
+const DEX_ADMIN_EMAIL = 'admin@openriti.dev';
 const DEX_ADMIN_PASSWORD = 'Admin@123';
 
 // Drive sign-in through Dex's local login page.

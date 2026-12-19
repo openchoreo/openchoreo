@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package localdevaddresses
@@ -48,7 +48,7 @@ func TestFromAnnotations(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 
-	got, err = FromAnnotations(map[string]string{"openchoreo.dev/description": "unrelated"})
+	got, err = FromAnnotations(map[string]string{"openriti.dev/description": "unrelated"})
 	require.NoError(t, err)
 	require.Empty(t, got)
 

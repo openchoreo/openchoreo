@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -11,7 +11,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/openchoreo/openchoreo/internal/logging"
+	"github.com/openriti-platform/openriti/internal/logging"
 )
 
 // Config holds the event-forwarder configuration.
@@ -56,7 +56,7 @@ type LoggingConfig struct {
 
 // ToLoggingConfig converts the YAML-shaped LoggingConfig into the
 // shared logging package's Config so the event-forwarder uses the same
-// logger construction as every other OpenChoreo binary.
+// logger construction as every other OpenRiti binary.
 func (l LoggingConfig) ToLoggingConfig() logging.Config {
 	return logging.Config{Level: l.Level, Format: l.Format}
 }

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package bindingrevision validates updates to ReleaseBindingRevisions and
@@ -33,7 +33,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // ImmutableSpecMessage is the message an update that changes a revision's
@@ -43,31 +43,31 @@ const ImmutableSpecMessage = "revision spec is immutable; only status may change
 // Paths the webhooks are served at. They match the kubebuilder markers below,
 // from which config/webhook/manifests.yaml is generated.
 const (
-	releaseBindingRevisionPath         = "/validate-openchoreo-dev-v1alpha1-releasebindingrevision"
-	resourceReleaseBindingRevisionPath = "/validate-openchoreo-dev-v1alpha1-resourcereleasebindingrevision"
+	releaseBindingRevisionPath         = "/validate-openriti-dev-v1alpha1-releasebindingrevision"
+	resourceReleaseBindingRevisionPath = "/validate-openriti-dev-v1alpha1-resourcereleasebindingrevision"
 )
 
 // Only updates can change a spec. Status is written through the status
 // subresource, which these rules do not match.
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-releasebindingrevision,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=releasebindingrevisions,verbs=update,versions=v1alpha1,name=vreleasebindingrevision-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-releasebindingrevision,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=releasebindingrevisions,verbs=update,versions=v1alpha1,name=vreleasebindingrevision-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // SetupReleaseBindingRevisionWebhookWithManager registers the validating
 // webhook for ReleaseBindingRevision in the manager.
 func SetupReleaseBindingRevisionWebhookWithManager(mgr ctrl.Manager) error {
 	mgr.GetWebhookServer().Register(releaseBindingRevisionPath, &webhook.Admission{
-		Handler: NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ReleaseBindingRevision").GroupKind()),
+		Handler: NewSpecGuard(openritiv1alpha1.GroupVersion.WithKind("ReleaseBindingRevision").GroupKind()),
 	})
 	return nil
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-resourcereleasebindingrevision,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=resourcereleasebindingrevisions,verbs=update,versions=v1alpha1,name=vresourcereleasebindingrevision-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-resourcereleasebindingrevision,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=resourcereleasebindingrevisions,verbs=update,versions=v1alpha1,name=vresourcereleasebindingrevision-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // SetupResourceReleaseBindingRevisionWebhookWithManager registers the
 // validating webhook for ResourceReleaseBindingRevision in the manager.
 func SetupResourceReleaseBindingRevisionWebhookWithManager(mgr ctrl.Manager) error {
 	mgr.GetWebhookServer().Register(resourceReleaseBindingRevisionPath, &webhook.Admission{
-		Handler: NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ResourceReleaseBindingRevision").GroupKind()),
+		Handler: NewSpecGuard(openritiv1alpha1.GroupVersion.WithKind("ResourceReleaseBindingRevision").GroupKind()),
 	})
 	return nil
 }

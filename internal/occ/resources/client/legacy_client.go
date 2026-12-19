@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package client
@@ -11,7 +11,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
 )
 
 // APIClient provides HTTP client for API servers (used by ObserverClient)

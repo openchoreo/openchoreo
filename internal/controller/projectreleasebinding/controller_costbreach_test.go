@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	projectpipeline "github.com/openchoreo/openchoreo/internal/pipeline/project"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -54,15 +54,15 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 	}
 
 	createRelease := func(name string, runaway bool) {
-		release := &openchoreov1alpha1.ProjectRelease{
+		release := &openritiv1alpha1.ProjectRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ProjectReleaseSpec{
-				Owner: openchoreov1alpha1.ProjectReleaseOwner{ProjectName: "cost-project"},
-				ProjectType: openchoreov1alpha1.ProjectReleaseProjectType{
-					Kind: openchoreov1alpha1.ProjectTypeRefKindProjectType,
+			Spec: openritiv1alpha1.ProjectReleaseSpec{
+				Owner: openritiv1alpha1.ProjectReleaseOwner{ProjectName: "cost-project"},
+				ProjectType: openritiv1alpha1.ProjectReleaseProjectType{
+					Kind: openritiv1alpha1.ProjectTypeRefKindProjectType,
 					Name: "default",
-					Spec: openchoreov1alpha1.ProjectTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTemplate{
+					Spec: openritiv1alpha1.ProjectTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTemplate{
 							{ID: "cell-namespace", Template: namespaceTemplate(runaway)},
 						},
 					},
@@ -76,11 +76,11 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 	// makeSupportingResources creates the Project, DataPlane, and Environment
 	// the reconcile chain resolves before it renders.
 	makeSupportingResources := func(prefix string) string {
-		project := &openchoreov1alpha1.Project{
+		project := &openritiv1alpha1.Project{
 			ObjectMeta: metav1.ObjectMeta{Name: "cost-project", Namespace: "default"},
-			Spec: openchoreov1alpha1.ProjectSpec{
-				DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-				Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+			Spec: openritiv1alpha1.ProjectSpec{
+				DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+				Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 			},
 		}
 		if err := k8sClient.Create(ctx, project); err != nil {
@@ -88,17 +88,17 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(project), project)).To(Succeed())
 		}
 
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-dp", Namespace: "default"},
 		}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dp.Name,
 				},
 			},
@@ -108,15 +108,15 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 		return env.Name
 	}
 
-	makeBinding := func(name, releaseName, env string) *openchoreov1alpha1.ProjectReleaseBinding {
-		b := &openchoreov1alpha1.ProjectReleaseBinding{
+	makeBinding := func(name, releaseName, env string) *openritiv1alpha1.ProjectReleaseBinding {
+		b := &openritiv1alpha1.ProjectReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       name,
 				Namespace:  "default",
 				Finalizers: []string{ProjectReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:          openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "cost-project"},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:          openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: "cost-project"},
 				Environment:    env,
 				ProjectRelease: releaseName,
 			},
@@ -131,12 +131,12 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 		return b
 	}
 
-	reconcileBinding := func(b *openchoreov1alpha1.ProjectReleaseBinding) (reconcile.Result, *openchoreov1alpha1.ProjectReleaseBinding) {
+	reconcileBinding := func(b *openritiv1alpha1.ProjectReleaseBinding) (reconcile.Result, *openritiv1alpha1.ProjectReleaseBinding) {
 		result, err := reconciler.Reconcile(ctx, reconcile.Request{
 			NamespacedName: client.ObjectKeyFromObject(b),
 		})
 		Expect(err).NotTo(HaveOccurred())
-		updated := &openchoreov1alpha1.ProjectReleaseBinding{}
+		updated := &openritiv1alpha1.ProjectReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		return result, updated
 	}

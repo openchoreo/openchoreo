@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remoteconnect
@@ -17,7 +17,7 @@ var capabilitySigningMethod = jwt.SigningMethodEdDSA
 
 // CapabilityAudience is the JWT audience for remote-connect capabilities — a
 // defense-in-depth check against token reuse across unrelated JWT purposes.
-const CapabilityAudience = "openchoreo-api:remote-connect"
+const CapabilityAudience = "openriti-api:remote-connect"
 
 // ComponentRef identifies the consuming component a capability is scoped to.
 type ComponentRef struct {

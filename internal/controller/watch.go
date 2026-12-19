@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -11,7 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // Shared field index keys for use across controllers.
@@ -80,12 +80,12 @@ func MakeReleaseLineOwnerKey(projectName, componentName string) string {
 
 // IndexReleaseLineOwner is the index function for IndexKeyReleaseLineOwner.
 func IndexReleaseLineOwner(obj client.Object) []string {
-	line := obj.(*openchoreov1alpha1.ReleaseLine)
+	line := obj.(*openritiv1alpha1.ReleaseLine)
 	return []string{MakeReleaseLineOwnerKey(line.Spec.Owner.ProjectName, line.Spec.Owner.ComponentName)}
 }
 
 // FilterReleaseBindingsByLine returns the bindings on the given release line ("" for bindings without one).
-func FilterReleaseBindingsByLine(items []openchoreov1alpha1.ReleaseBinding, line string) []openchoreov1alpha1.ReleaseBinding {
+func FilterReleaseBindingsByLine(items []openritiv1alpha1.ReleaseBinding, line string) []openritiv1alpha1.ReleaseBinding {
 	out := items[:0:0]
 	for i := range items {
 		if items[i].Spec.Owner.ReleaseLine == line {
@@ -105,9 +105,9 @@ func MakeResourceReleaseBindingOwnerEnvKey(projectName, resourceName, environmen
 // SetupSharedIndexes registers field indexes that are shared across multiple controllers.
 // This must be called before any controllers are set up with the manager.
 func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		IndexKeyReleaseBindingOwnerComponentName, func(obj client.Object) []string {
-			binding := obj.(*openchoreov1alpha1.ReleaseBinding)
+			binding := obj.(*openritiv1alpha1.ReleaseBinding)
 			if binding.Spec.Owner.ComponentName == "" {
 				return nil
 			}
@@ -116,19 +116,19 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup ReleaseBinding owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseBinding{},
 		IndexKeyReleaseBindingOwnerEnv, IndexReleaseBindingOwnerEnv); err != nil {
 		return fmt.Errorf("failed to setup ReleaseBinding owner+env index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseLine{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ReleaseLine{},
 		IndexKeyReleaseLineOwner, IndexReleaseLineOwner); err != nil {
 		return fmt.Errorf("failed to setup ReleaseLine owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Component{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Component{},
 		IndexKeyComponentOwnerProjectName, func(obj client.Object) []string {
-			component := obj.(*openchoreov1alpha1.Component)
+			component := obj.(*openritiv1alpha1.Component)
 			if component.Spec.Owner.ProjectName == "" {
 				return nil
 			}
@@ -137,9 +137,9 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup Component owner project index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Resource{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Resource{},
 		IndexKeyResourceOwnerProjectName, func(obj client.Object) []string {
-			resource := obj.(*openchoreov1alpha1.Resource)
+			resource := obj.(*openritiv1alpha1.Resource)
 			if resource.Spec.Owner.ProjectName == "" {
 				return nil
 			}
@@ -148,9 +148,9 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup Resource owner project index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Project{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Project{},
 		IndexKeyProjectDeploymentPipelineRef, func(obj client.Object) []string {
-			project := obj.(*openchoreov1alpha1.Project)
+			project := obj.(*openritiv1alpha1.Project)
 			if project.Spec.DeploymentPipelineRef.Name == "" {
 				return nil
 			}
@@ -159,9 +159,9 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup Project deploymentPipelineRef index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.DeploymentPipeline{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.DeploymentPipeline{},
 		IndexKeyDeploymentPipelineEnvironmentRef, func(obj client.Object) []string {
-			pipeline := obj.(*openchoreov1alpha1.DeploymentPipeline)
+			pipeline := obj.(*openritiv1alpha1.DeploymentPipeline)
 			envNames := make(map[string]struct{})
 			for _, path := range pipeline.Spec.PromotionPaths {
 				if path.SourceEnvironmentRef.Name != "" {
@@ -182,37 +182,37 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup DeploymentPipeline environment ref index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ResourceRelease{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ResourceRelease{},
 		IndexKeyResourceReleaseOwnerResourceName, IndexResourceReleaseOwner); err != nil {
 		return fmt.Errorf("failed to setup ResourceRelease owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ResourceReleaseBinding{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ResourceReleaseBinding{},
 		IndexKeyResourceReleaseBindingOwnerResourceName, IndexResourceReleaseBindingOwner); err != nil {
 		return fmt.Errorf("failed to setup ResourceReleaseBinding owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ResourceReleaseBinding{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ResourceReleaseBinding{},
 		IndexKeyResourceReleaseBindingOwnerEnv, IndexResourceReleaseBindingOwnerEnv); err != nil {
 		return fmt.Errorf("failed to setup ResourceReleaseBinding owner+env index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ProjectReleaseBinding{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ProjectReleaseBinding{},
 		IndexKeyProjectReleaseBindingOwner, IndexProjectReleaseBindingOwner); err != nil {
 		return fmt.Errorf("failed to setup ProjectReleaseBinding owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ProjectRelease{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ProjectRelease{},
 		IndexKeyProjectReleaseOwner, IndexProjectReleaseOwner); err != nil {
 		return fmt.Errorf("failed to setup ProjectRelease owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.EndpointRelease{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.EndpointRelease{},
 		IndexKeyEndpointReleaseOwnerEndpointName, IndexEndpointReleaseOwner); err != nil {
 		return fmt.Errorf("failed to setup EndpointRelease owner index: %w", err)
 	}
 
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.EndpointReleaseBinding{},
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.EndpointReleaseBinding{},
 		IndexKeyEndpointReleaseBindingOwnerEndpointName, IndexEndpointReleaseBindingOwner); err != nil {
 		return fmt.Errorf("failed to setup EndpointReleaseBinding owner index: %w", err)
 	}
@@ -224,7 +224,7 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 // EndpointRelease. Exported for fake-client tests so they can register the
 // same indexer the production setup uses.
 func IndexEndpointReleaseOwner(obj client.Object) []string {
-	er := obj.(*openchoreov1alpha1.EndpointRelease)
+	er := obj.(*openritiv1alpha1.EndpointRelease)
 	if er.Spec.Owner.EndpointName == "" {
 		return nil
 	}
@@ -235,7 +235,7 @@ func IndexEndpointReleaseOwner(obj client.Object) []string {
 // EndpointReleaseBinding. Exported for fake-client tests so they can register
 // the same indexer the production setup uses.
 func IndexEndpointReleaseBindingOwner(obj client.Object) []string {
-	erb := obj.(*openchoreov1alpha1.EndpointReleaseBinding)
+	erb := obj.(*openritiv1alpha1.EndpointReleaseBinding)
 	if erb.Spec.Owner.EndpointName == "" {
 		return nil
 	}
@@ -246,7 +246,7 @@ func IndexEndpointReleaseBindingOwner(obj client.Object) []string {
 // environment) index key from a ReleaseBinding. Exported for fake-client tests
 // so they can register the same indexer the production setup uses.
 func IndexReleaseBindingOwnerEnv(obj client.Object) []string {
-	rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+	rb := obj.(*openritiv1alpha1.ReleaseBinding)
 	if rb.Spec.Owner.ProjectName == "" || rb.Spec.Owner.ComponentName == "" || rb.Spec.Environment == "" {
 		return nil
 	}
@@ -261,7 +261,7 @@ func IndexReleaseBindingOwnerEnv(obj client.Object) []string {
 // ResourceRelease. Exported for fake-client tests so they can register the
 // same indexer the production setup uses.
 func IndexResourceReleaseOwner(obj client.Object) []string {
-	rr := obj.(*openchoreov1alpha1.ResourceRelease)
+	rr := obj.(*openritiv1alpha1.ResourceRelease)
 	if rr.Spec.Owner.ResourceName == "" {
 		return nil
 	}
@@ -272,7 +272,7 @@ func IndexResourceReleaseOwner(obj client.Object) []string {
 // ResourceReleaseBinding. Exported for fake-client tests so they can register
 // the same indexer the production setup uses.
 func IndexResourceReleaseBindingOwner(obj client.Object) []string {
-	rrb := obj.(*openchoreov1alpha1.ResourceReleaseBinding)
+	rrb := obj.(*openritiv1alpha1.ResourceReleaseBinding)
 	if rrb.Spec.Owner.ResourceName == "" {
 		return nil
 	}
@@ -283,7 +283,7 @@ func IndexResourceReleaseBindingOwner(obj client.Object) []string {
 // index key from a ResourceReleaseBinding. Exported for fake-client tests so they can
 // register the same indexer the production setup uses.
 func IndexResourceReleaseBindingOwnerEnv(obj client.Object) []string {
-	rrb := obj.(*openchoreov1alpha1.ResourceReleaseBinding)
+	rrb := obj.(*openritiv1alpha1.ResourceReleaseBinding)
 	if rrb.Spec.Owner.ProjectName == "" || rrb.Spec.Owner.ResourceName == "" || rrb.Spec.Environment == "" {
 		return nil
 	}
@@ -298,7 +298,7 @@ func IndexResourceReleaseBindingOwnerEnv(obj client.Object) []string {
 // ProjectReleaseBinding. Exported for fake-client tests so they can register
 // the same indexer the production setup uses.
 func IndexProjectReleaseBindingOwner(obj client.Object) []string {
-	prb := obj.(*openchoreov1alpha1.ProjectReleaseBinding)
+	prb := obj.(*openritiv1alpha1.ProjectReleaseBinding)
 	if prb.Spec.Owner.ProjectName == "" {
 		return nil
 	}
@@ -309,7 +309,7 @@ func IndexProjectReleaseBindingOwner(obj client.Object) []string {
 // ProjectRelease. Exported for fake-client tests so they can register
 // the same indexer the production setup uses.
 func IndexProjectReleaseOwner(obj client.Object) []string {
-	pr := obj.(*openchoreov1alpha1.ProjectRelease)
+	pr := obj.(*openritiv1alpha1.ProjectRelease)
 	if pr.Spec.Owner.ProjectName == "" {
 		return nil
 	}

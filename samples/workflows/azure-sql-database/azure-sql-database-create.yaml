@@ -362,16 +362,16 @@ spec:
 
 ---
 # ============================================================
-# Workflow — OpenChoreo CR defining the parameter schema
+# Workflow — OpenRiti CR defining the parameter schema
 # Deploy this to the Control Plane cluster
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workflow
 metadata:
   name: azure-sql-database-create
   namespace: default
   annotations:
-    openchoreo.dev/description: "Provision an Azure SQL Database using Terraform with state stored in Azure Blob Storage"
+    openriti.dev/description: "Provision an Azure SQL Database using Terraform with state stored in Azure Blob Storage"
 spec:
   # Template Variable Reference (processed by controller):
   # ${metadata.workflowRunName}  - WorkflowRun CR name
@@ -391,7 +391,7 @@ spec:
           properties:
             repoUrl:
               type: string
-              default: "https://github.com/openchoreo/openchoreo.git"
+              default: "https://github.com/openriti-platform/openriti.git"
               description: "Git repository URL to clone at runtime (HTTPS). Override this to point to your own repo."
             branch:
               type: string
@@ -419,7 +419,7 @@ spec:
           properties:
             resourceGroup:
               type: string
-              default: "openchoreo-tfstate-rg"
+              default: "openriti-tfstate-rg"
               description: "Azure Resource Group for the Terraform state storage account. Created automatically on first run if it does not exist."
             storageAccount:
               type: string
@@ -497,7 +497,7 @@ spec:
 # WorkflowRun — triggers a single execution
 # Edit the parameters below and apply to run the workflow
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: azure-sql-database-create-run
@@ -506,14 +506,14 @@ spec:
     name: azure-sql-database-create
     parameters:
       git:
-        repoUrl: "https://github.com/openchoreo/openchoreo.git"
+        repoUrl: "https://github.com/openriti-platform/openriti.git"
         branch: "main"
         tfPath: "samples/workflows/azure-sql-database/terraform"
       azure:
         location: "eastus"
         credentialsSecret: "azure-sql-credentials"
       tfState:
-        resourceGroup: "openchoreo-tfstate-rg"
+        resourceGroup: "openriti-tfstate-rg"
         storageAccount: "ocstfstate"
       server:
         name: "my-app-sqlserver"

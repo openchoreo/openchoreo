@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package index
@@ -54,7 +54,7 @@ func TestNewIndex(t *testing.T) {
 func TestIndexAdd(t *testing.T) {
 	idx := New("/test/path")
 
-	entry := createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "test-component", "/test/file.yaml")
+	entry := createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "test-component", "/test/file.yaml")
 
 	err := idx.Add(entry)
 	if err != nil {
@@ -62,7 +62,7 @@ func TestIndexAdd(t *testing.T) {
 	}
 
 	// Verify resource was added to GVK index
-	gvk := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "Component"}
+	gvk := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "Component"}
 	retrieved, ok := idx.Get(gvk, "default", "test-component")
 	if !ok {
 		t.Error("resource not found in index after Add()")
@@ -102,10 +102,10 @@ func TestIndexAddNil(t *testing.T) {
 func TestIndexGet(t *testing.T) {
 	idx := New("/test/path")
 
-	entry := createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "test-component", "/test/file.yaml")
+	entry := createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "test-component", "/test/file.yaml")
 	_ = idx.Add(entry)
 
-	gvk := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "Component"}
+	gvk := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "Component"}
 
 	tests := []struct {
 		name      string
@@ -133,10 +133,10 @@ func TestIndexGetClusterScoped(t *testing.T) {
 	idx := New("/test/path")
 
 	// Create a cluster-scoped resource (no namespace)
-	entry := createTestEntry("openchoreo.dev", "v1alpha1", "ComponentType", "", "http-service", "/test/file.yaml")
+	entry := createTestEntry("openriti.dev", "v1alpha1", "ComponentType", "", "http-service", "/test/file.yaml")
 	_ = idx.Add(entry)
 
-	gvk := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "ComponentType"}
+	gvk := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "ComponentType"}
 
 	// Should find with empty namespace
 	_, found := idx.Get(gvk, "", "http-service")
@@ -148,16 +148,16 @@ func TestIndexGetClusterScoped(t *testing.T) {
 func TestIndexList(t *testing.T) {
 	idx := New("/test/path")
 
-	componentGVK := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "Component"}
-	traitGVK := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "Trait"}
+	componentGVK := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "Component"}
+	traitGVK := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "Trait"}
 
 	// Add multiple components
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp1", "/f1.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp2", "/f2.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "other", "comp3", "/f3.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp1", "/f1.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp2", "/f2.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "other", "comp3", "/f3.yaml"))
 
 	// Add a trait
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Trait", "", "volume", "/f4.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Trait", "", "volume", "/f4.yaml"))
 
 	components := idx.List(componentGVK)
 	if len(components) != 3 {
@@ -180,8 +180,8 @@ func TestIndexList(t *testing.T) {
 func TestIndexListAll(t *testing.T) {
 	idx := New("/test/path")
 
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp1", "/f1.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Trait", "", "trait1", "/f2.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp1", "/f1.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Trait", "", "trait1", "/f2.yaml"))
 	_ = idx.Add(createTestEntry("apps", "v1", "Deployment", "default", "deploy1", "/f3.yaml"))
 
 	all := idx.ListAll()
@@ -194,11 +194,11 @@ func TestIndexGetByFile(t *testing.T) {
 	idx := New("/test/path")
 
 	// Add multiple resources from same file
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp1", "/multi.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Workload", "default", "workload1", "/multi.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp1", "/multi.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Workload", "default", "workload1", "/multi.yaml"))
 
 	// Add resource from different file
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp2", "/other.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp2", "/other.yaml"))
 
 	multiEntries := idx.GetByFile("/multi.yaml")
 	if len(multiEntries) != 2 {
@@ -220,11 +220,11 @@ func TestIndexGetByFile(t *testing.T) {
 func TestIndexRemoveEntriesForFile(t *testing.T) {
 	idx := New("/test/path")
 
-	componentGVK := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "Component"}
+	componentGVK := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "Component"}
 
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp1", "/file1.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp2", "/file1.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp3", "/file2.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp1", "/file1.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp2", "/file1.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp3", "/file2.yaml"))
 
 	// Verify initial state
 	if len(idx.List(componentGVK)) != 3 {
@@ -267,13 +267,13 @@ func TestIndexRemoveEntriesForFile(t *testing.T) {
 func TestIndexRemoveEntriesForNonexistentFile(t *testing.T) {
 	idx := New("/test/path")
 
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp1", "/file1.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp1", "/file1.yaml"))
 
 	// Should not panic or error
 	idx.RemoveEntriesForFile("/nonexistent.yaml")
 
 	// Original entry should still exist
-	componentGVK := schema.GroupVersionKind{Group: "openchoreo.dev", Version: "v1alpha1", Kind: "Component"}
+	componentGVK := schema.GroupVersionKind{Group: "openriti.dev", Version: "v1alpha1", Kind: "Component"}
 	if len(idx.List(componentGVK)) != 1 {
 		t.Error("existing entries should not be affected")
 	}
@@ -282,9 +282,9 @@ func TestIndexRemoveEntriesForNonexistentFile(t *testing.T) {
 func TestIndexStats(t *testing.T) {
 	idx := New("/test/path")
 
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp1", "/f1.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default", "comp2", "/f2.yaml"))
-	_ = idx.Add(createTestEntry("openchoreo.dev", "v1alpha1", "Trait", "", "trait1", "/f3.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp1", "/f1.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Component", "default", "comp2", "/f2.yaml"))
+	_ = idx.Add(createTestEntry("openriti.dev", "v1alpha1", "Trait", "", "trait1", "/f3.yaml"))
 
 	stats := idx.Stats()
 
@@ -337,7 +337,7 @@ func TestIndexConcurrentAccess(t *testing.T) {
 		wg.Add(1)
 		go func(n int) {
 			defer wg.Done()
-			entry := createTestEntry("openchoreo.dev", "v1alpha1", "Component", "default",
+			entry := createTestEntry("openriti.dev", "v1alpha1", "Component", "default",
 				fmt.Sprintf("comp%d", n%10), "/file.yaml")
 			_ = idx.Add(entry)
 		}(i)

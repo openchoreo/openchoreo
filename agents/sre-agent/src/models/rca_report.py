@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from enum import StrEnum
@@ -275,7 +275,7 @@ RCAResult = Annotated[RootCauseIdentified | NoRootCauseIdentified, Discriminator
 
 
 class RCAReport(BaseModel):
-    """Complete Root Cause Analysis Report OpenChoreo incidents"""
+    """Complete Root Cause Analysis Report OpenRiti incidents"""
 
     alert_context: ReportAlertContext = Field(..., description="The alert that triggered this RCA")
 

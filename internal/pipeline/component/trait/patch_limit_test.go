@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package trait
@@ -11,9 +11,9 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/renderer"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/renderer"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // buildTargets returns n distinct ConfigMaps for a patch to match.
@@ -41,7 +41,7 @@ func forEachPatchTrait(t *testing.T, itemCount int) *v1alpha1.Trait {
 		items[i] = fmt.Sprintf("%q", fmt.Sprintf("k%d", i))
 	}
 	traitYAML := fmt.Sprintf(`
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: fanout

@@ -1,6 +1,6 @@
 ---
 # Example email Notification Channel for development environment
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   name: email-notification-channel-development
@@ -11,10 +11,10 @@ spec:
   isEnvDefault: true
   type: email
   emailConfig:
-    from: notifications@openchoreo.dev    # Replace with your SMTP sender email address
-    fromName: OpenChoreo Alerts           # Optional sender display name shown in the From header
+    from: notifications@openriti.dev    # Replace with your SMTP sender email address
+    fromName: OpenRiti Alerts           # Optional sender display name shown in the From header
     to:
-      - openchoreo-devops-group@acme.com  # Replace with your recipients' email addresses
+      - openriti-devops-group@acme.com  # Replace with your recipients' email addresses
     smtp:
       host: mail.acme.com                 # Replace with your SMTP host
       port: 587                           # Replace with your SMTP port
@@ -36,9 +36,9 @@ spec:
         insecureSkipVerify: true
     template:
       # Modify as needed with CEL expressions
-      subject: "OpenChoreo Observability Alert Notification - ${alertName}"
+      subject: "OpenRiti Observability Alert Notification - ${alertName}"
       body: |
-        Alert triggered for your OpenChoreo observability alert rule: ${alertName}
+        Alert triggered for your OpenRiti observability alert rule: ${alertName}
         Triggered at: ${alertTimestamp} UTC
         Severity: ${alertSeverity}
         Description: ${alertDescription}
@@ -52,7 +52,7 @@ spec:
 
 ---
 # Example webhook Notification Channel for development environment
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   name: webhook-notification-channel-development
@@ -93,7 +93,7 @@ spec:
             "type": "header",
             "text": {
               "type": "plain_text",
-              "text": "🚨 OpenChoreo Alert: ${alertName}"
+              "text": "🚨 OpenRiti Alert: ${alertName}"
             }
           },
           {

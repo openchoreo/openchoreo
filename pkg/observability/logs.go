@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package observability provides public interfaces for component observability.
@@ -21,7 +21,7 @@ const LogTimestampFormat = time.RFC3339Nano
 // ReleaseLineAppliedHeader is the response header with which an adapter confirms that it applied
 // the release line part of a component scope. Adapters without release line support omit it, and
 // the result then covers the component's main line only.
-const ReleaseLineAppliedHeader = "OpenChoreo-Release-Line-Applied"
+const ReleaseLineAppliedHeader = "OpenRiti-Release-Line-Applied"
 
 // ReleaseLineApplied reports whether an adapter response confirms it filtered by release line.
 func ReleaseLineApplied(header http.Header) bool {
@@ -46,6 +46,20 @@ type ComponentApplicationLogsParams struct {
 	ReleaseLineID string `json:"releaseLineId,omitempty"`
 	// AllReleaseLines covers every line of the component instead of its main line.
 	AllReleaseLines bool `json:"allReleaseLines,omitempty"`
+}
+
+// ResourceLogsParams holds parameters for the log queries of one Resource in one environment.
+type ResourceLogsParams struct {
+	ResourceID    string    `json:"resourceId"`
+	EnvironmentID string    `json:"environmentId"`
+	ProjectID     string    `json:"projectId"`
+	Namespace     string    `json:"namespace"`
+	StartTime     time.Time `json:"startTime"`
+	EndTime       time.Time `json:"endTime"`
+	SearchPhrase  string    `json:"searchPhrase"`
+	LogLevels     []string  `json:"logLevels"`
+	Limit         int       `json:"limit"`
+	SortOrder     string    `json:"sortOrder"`
 }
 
 // WorkflowLogsParams holds parameters for workflow log queries
@@ -85,6 +99,9 @@ type LogEntry struct {
 	// ReleaseLineName and ReleaseLineID identify the release line, empty for the main line.
 	ReleaseLineName string `json:"releaseLineName,omitempty"`
 	ReleaseLineID   string `json:"releaseLineId,omitempty"`
+	// ResourceName and ResourceID identify the Resource, set for resource logs.
+	ResourceName string `json:"resourceName,omitempty"`
+	ResourceID   string `json:"resourceId,omitempty"`
 }
 
 // WorkflowLogEntry represents a parsed log entry for workflow logs
@@ -106,6 +123,13 @@ type ComponentApplicationLogsResult struct {
 	Took       int        `json:"took"`
 	// ReleaseLineApplied is true when the adapter applied the release line part of the scope.
 	ReleaseLineApplied bool `json:"releaseLineApplied,omitempty"`
+}
+
+// ResourceLogsResult represents the result of a Resource log query
+type ResourceLogsResult struct {
+	Logs       []LogEntry `json:"logs"`
+	TotalCount int        `json:"totalCount"`
+	Took       int        `json:"took"`
 }
 
 // WorkflowLogsResult represents the result of a workflow log query
@@ -161,6 +185,14 @@ type LogsAdapter interface {
 	// GetWorkflowLogs retrieves workflow run logs
 	GetWorkflowLogs(ctx context.Context,
 		params WorkflowLogsParams) (*WorkflowLogsResult, error)
+}
+
+// ResourceLogsAdapter is implemented by logs adapters that can query the logs of a Resource.
+// It is separate from LogsAdapter so existing implementations keep compiling, and the Observer
+// reports resource scopes as not supported by an adapter that doesn't implement it.
+type ResourceLogsAdapter interface {
+	// GetResourceLogs retrieves the logs of one Resource in one environment
+	GetResourceLogs(ctx context.Context, params ResourceLogsParams) (*ResourceLogsResult, error)
 }
 
 // PlatformLogFilterValuesParams asks what values one filter takes under a query.

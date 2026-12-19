@@ -24,15 +24,15 @@ WorkflowRun
 | File | Kind | Description |
 |------|------|-------------|
 | `cluster-workflow-template-github-stats-report.yaml` | `ClusterWorkflowTemplate` | Argo Workflows template with the three execution steps |
-| `workflow-github-stats-report.yaml` | `Workflow` | OpenChoreo CR — defines the parameter schema and references the template |
+| `workflow-github-stats-report.yaml` | `Workflow` | OpenRiti CR — defines the parameter schema and references the template |
 | `workflow-run-github-stats-report.yaml` | `WorkflowRun` | Triggers a run with specific parameter values |
 
 ## Parameters
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `source.org` | `openchoreo` | GitHub organization name |
-| `source.repo` | `openchoreo` | GitHub repository name |
+| `source.org` | `openriti` | GitHub organization name |
+| `source.repo` | `openriti` | GitHub repository name |
 | `output.format` | `table` | Output format: `table` (human-readable) or `json` (machine-readable) |
 
 ## How to Run
@@ -53,7 +53,7 @@ kubectl apply -f workflow-run-github-stats-report.yaml
 To report on a different repository, override the parameters in your `WorkflowRun`:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: my-stats-run
@@ -74,8 +74,8 @@ spec:
 =============================
   GitHub Repository Report
 =============================
-Name:         openchoreo/openchoreo
-Description:  The OpenChoreo internal developer platform
+Name:         openriti-platform/openriti
+Description:  The OpenRiti internal developer platform
 Language:     Go
 Stars:        312
 Forks:        48

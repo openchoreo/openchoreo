@@ -1,4 +1,4 @@
-# Helm values for OpenChoreo Workflow Plane in k3d single-cluster setup
+# Helm values for OpenRiti Workflow Plane in k3d single-cluster setup
 # This file contains overrides specific to running the workflow plane in a k3d environment
 
 argo-workflows:

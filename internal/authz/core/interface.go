@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package core
@@ -6,7 +6,7 @@ package core
 import (
 	"context"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // PaginatedList holds a page of items along with pagination metadata.
@@ -36,52 +36,52 @@ type PAP interface {
 	// Roles - Cluster scoped
 
 	// CreateClusterRole creates a new cluster-scoped role and returns the full CRD object
-	CreateClusterRole(ctx context.Context, role *openchoreov1alpha1.ClusterAuthzRole) (*openchoreov1alpha1.ClusterAuthzRole, error)
+	CreateClusterRole(ctx context.Context, role *openritiv1alpha1.ClusterAuthzRole) (*openritiv1alpha1.ClusterAuthzRole, error)
 	// GetClusterRole retrieves a cluster-scoped role by name
-	GetClusterRole(ctx context.Context, name string) (*openchoreov1alpha1.ClusterAuthzRole, error)
+	GetClusterRole(ctx context.Context, name string) (*openritiv1alpha1.ClusterAuthzRole, error)
 	// ListClusterRoles lists all cluster-scoped roles
-	ListClusterRoles(ctx context.Context, limit int, cursor string) (*PaginatedList[openchoreov1alpha1.ClusterAuthzRole], error)
+	ListClusterRoles(ctx context.Context, limit int, cursor string) (*PaginatedList[openritiv1alpha1.ClusterAuthzRole], error)
 	// UpdateClusterRole updates a cluster-scoped role and returns the updated CRD object
-	UpdateClusterRole(ctx context.Context, role *openchoreov1alpha1.ClusterAuthzRole) (*openchoreov1alpha1.ClusterAuthzRole, error)
+	UpdateClusterRole(ctx context.Context, role *openritiv1alpha1.ClusterAuthzRole) (*openritiv1alpha1.ClusterAuthzRole, error)
 	// DeleteClusterRole deletes a cluster-scoped role by name
 	DeleteClusterRole(ctx context.Context, name string) error
 
 	// Roles - Namespace scoped
 
 	// CreateNamespacedRole creates a new namespace-scoped role and returns the full CRD object
-	CreateNamespacedRole(ctx context.Context, role *openchoreov1alpha1.AuthzRole) (*openchoreov1alpha1.AuthzRole, error)
+	CreateNamespacedRole(ctx context.Context, role *openritiv1alpha1.AuthzRole) (*openritiv1alpha1.AuthzRole, error)
 	// GetNamespacedRole retrieves a namespace-scoped role by name and namespace
-	GetNamespacedRole(ctx context.Context, name string, namespace string) (*openchoreov1alpha1.AuthzRole, error)
+	GetNamespacedRole(ctx context.Context, name string, namespace string) (*openritiv1alpha1.AuthzRole, error)
 	// ListNamespacedRoles lists namespace-scoped roles in the given namespace
-	ListNamespacedRoles(ctx context.Context, namespace string, limit int, cursor string) (*PaginatedList[openchoreov1alpha1.AuthzRole], error)
+	ListNamespacedRoles(ctx context.Context, namespace string, limit int, cursor string) (*PaginatedList[openritiv1alpha1.AuthzRole], error)
 	// UpdateNamespacedRole updates a namespace-scoped role and returns the updated CRD object
-	UpdateNamespacedRole(ctx context.Context, role *openchoreov1alpha1.AuthzRole) (*openchoreov1alpha1.AuthzRole, error)
+	UpdateNamespacedRole(ctx context.Context, role *openritiv1alpha1.AuthzRole) (*openritiv1alpha1.AuthzRole, error)
 	// DeleteNamespacedRole deletes a namespace-scoped role by name and namespace
 	DeleteNamespacedRole(ctx context.Context, name string, namespace string) error
 
 	// Bindings - Cluster scoped
 
 	// CreateClusterRoleBinding creates a new cluster-scoped role binding and returns the full CRD object
-	CreateClusterRoleBinding(ctx context.Context, binding *openchoreov1alpha1.ClusterAuthzRoleBinding) (*openchoreov1alpha1.ClusterAuthzRoleBinding, error)
+	CreateClusterRoleBinding(ctx context.Context, binding *openritiv1alpha1.ClusterAuthzRoleBinding) (*openritiv1alpha1.ClusterAuthzRoleBinding, error)
 	// GetClusterRoleBinding retrieves a cluster-scoped role binding by name
-	GetClusterRoleBinding(ctx context.Context, name string) (*openchoreov1alpha1.ClusterAuthzRoleBinding, error)
+	GetClusterRoleBinding(ctx context.Context, name string) (*openritiv1alpha1.ClusterAuthzRoleBinding, error)
 	// ListClusterRoleBindings lists all cluster-scoped role bindings
-	ListClusterRoleBindings(ctx context.Context, limit int, cursor string) (*PaginatedList[openchoreov1alpha1.ClusterAuthzRoleBinding], error)
+	ListClusterRoleBindings(ctx context.Context, limit int, cursor string) (*PaginatedList[openritiv1alpha1.ClusterAuthzRoleBinding], error)
 	// UpdateClusterRoleBinding updates a cluster-scoped role binding and returns the updated CRD object
-	UpdateClusterRoleBinding(ctx context.Context, binding *openchoreov1alpha1.ClusterAuthzRoleBinding) (*openchoreov1alpha1.ClusterAuthzRoleBinding, error)
+	UpdateClusterRoleBinding(ctx context.Context, binding *openritiv1alpha1.ClusterAuthzRoleBinding) (*openritiv1alpha1.ClusterAuthzRoleBinding, error)
 	// DeleteClusterRoleBinding deletes a cluster-scoped role binding by name
 	DeleteClusterRoleBinding(ctx context.Context, name string) error
 
 	// Bindings - Namespace scoped
 
 	// CreateNamespacedRoleBinding creates a new namespace-scoped role binding and returns the full CRD object
-	CreateNamespacedRoleBinding(ctx context.Context, binding *openchoreov1alpha1.AuthzRoleBinding) (*openchoreov1alpha1.AuthzRoleBinding, error)
+	CreateNamespacedRoleBinding(ctx context.Context, binding *openritiv1alpha1.AuthzRoleBinding) (*openritiv1alpha1.AuthzRoleBinding, error)
 	// GetNamespacedRoleBinding retrieves a namespace-scoped role binding by name and namespace
-	GetNamespacedRoleBinding(ctx context.Context, name string, namespace string) (*openchoreov1alpha1.AuthzRoleBinding, error)
+	GetNamespacedRoleBinding(ctx context.Context, name string, namespace string) (*openritiv1alpha1.AuthzRoleBinding, error)
 	// ListNamespacedRoleBindings lists namespace-scoped role bindings in the given namespace
-	ListNamespacedRoleBindings(ctx context.Context, namespace string, limit int, cursor string) (*PaginatedList[openchoreov1alpha1.AuthzRoleBinding], error)
+	ListNamespacedRoleBindings(ctx context.Context, namespace string, limit int, cursor string) (*PaginatedList[openritiv1alpha1.AuthzRoleBinding], error)
 	// UpdateNamespacedRoleBinding updates a namespace-scoped role binding and returns the updated CRD object
-	UpdateNamespacedRoleBinding(ctx context.Context, binding *openchoreov1alpha1.AuthzRoleBinding) (*openchoreov1alpha1.AuthzRoleBinding, error)
+	UpdateNamespacedRoleBinding(ctx context.Context, binding *openritiv1alpha1.AuthzRoleBinding) (*openritiv1alpha1.AuthzRoleBinding, error)
 	// DeleteNamespacedRoleBinding deletes a namespace-scoped role binding by name and namespace
 	DeleteNamespacedRoleBinding(ctx context.Context, name string, namespace string) error
 }

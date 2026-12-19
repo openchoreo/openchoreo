@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -21,15 +21,15 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	choreoapis "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/notifications"
-	"github.com/openchoreo/openchoreo/internal/observer/store/alertentry"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
-	legacytypes "github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/notifications"
+	"github.com/openriti-platform/openriti/internal/observer/store/alertentry"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
+	legacytypes "github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 const (
@@ -298,8 +298,8 @@ func (s *AlertService) validateWebhookRequest(req internalgen.AlertWebhookReques
 }
 
 // fetchAlertRule fetches the ObservabilityAlertRule CR from Kubernetes.
-func (s *AlertService) fetchAlertRule(ctx context.Context, ruleName, ruleNamespace string) (*choreoapis.ObservabilityAlertRule, error) {
-	alertRule := &choreoapis.ObservabilityAlertRule{}
+func (s *AlertService) fetchAlertRule(ctx context.Context, ruleName, ruleNamespace string) (*openritiv1alpha1.ObservabilityAlertRule, error) {
+	alertRule := &openritiv1alpha1.ObservabilityAlertRule{}
 	if err := s.k8sClient.Get(ctx, client.ObjectKey{
 		Name:      ruleName,
 		Namespace: ruleNamespace,
@@ -310,7 +310,7 @@ func (s *AlertService) fetchAlertRule(ctx context.Context, ruleName, ruleNamespa
 }
 
 // checkAlertSuppression checks if the alert should be suppressed based on the suppression window.
-func (s *AlertService) checkAlertSuppression(ctx context.Context, ruleName, ruleNamespace string, alertRule *choreoapis.ObservabilityAlertRule) (bool, *internalgen.AlertWebhookResponse) {
+func (s *AlertService) checkAlertSuppression(ctx context.Context, ruleName, ruleNamespace string, alertRule *openritiv1alpha1.ObservabilityAlertRule) (bool, *internalgen.AlertWebhookResponse) {
 	if s.config.Alerting.AlertSuppressionWindow <= 0 {
 		return false, nil
 	}
@@ -345,7 +345,7 @@ func (s *AlertService) checkAlertSuppression(ctx context.Context, ruleName, rule
 }
 
 // buildAlertDetails enriches alert details from the webhook request and alert rule CR.
-func (s *AlertService) buildAlertDetails(req internalgen.AlertWebhookRequest, alertRule *choreoapis.ObservabilityAlertRule) *legacytypes.AlertDetails {
+func (s *AlertService) buildAlertDetails(req internalgen.AlertWebhookRequest, alertRule *openritiv1alpha1.ObservabilityAlertRule) *legacytypes.AlertDetails {
 	var alertValue string
 	if req.AlertValue != nil {
 		alertValue = strconv.FormatFloat(float64(*req.AlertValue), 'f', -1, 64)
@@ -399,7 +399,7 @@ func (s *AlertService) buildAlertDetails(req internalgen.AlertWebhookRequest, al
 }
 
 // buildAlertEntry constructs an AlertEntry for storage.
-func (s *AlertService) buildAlertEntry(alertDetails *legacytypes.AlertDetails, ruleName, ruleNamespace string, alertRule *choreoapis.ObservabilityAlertRule) *alertentry.AlertEntry {
+func (s *AlertService) buildAlertEntry(alertDetails *legacytypes.AlertDetails, ruleName, ruleNamespace string, alertRule *openritiv1alpha1.ObservabilityAlertRule) *alertentry.AlertEntry {
 	var notificationChannelsJSON string
 	if len(alertDetails.NotificationChannels) > 0 {
 		if b, err := json.Marshal(alertDetails.NotificationChannels); err == nil {
@@ -451,7 +451,7 @@ func (s *AlertService) buildAlertEntry(alertDetails *legacytypes.AlertDetails, r
 }
 
 // triggerBackgroundTasks spawns background goroutines for incident storage, notifications, and analysis.
-func (s *AlertService) triggerBackgroundTasks(alertID string, alertDetails *legacytypes.AlertDetails, alertRule *choreoapis.ObservabilityAlertRule) {
+func (s *AlertService) triggerBackgroundTasks(alertID string, alertDetails *legacytypes.AlertDetails, alertRule *openritiv1alpha1.ObservabilityAlertRule) {
 	if alertDetails.IncidentEnabled {
 		go s.storeIncidentEntry(alertID, alertDetails)
 	}
@@ -623,7 +623,7 @@ func (s *AlertService) getNotificationChannelConfig(ctx context.Context, namespa
 }
 
 // triggerRCAAnalysis sends an AI RCA analysis request to the configured RCA service.
-func (s *AlertService) triggerRCAAnalysis(alertID string, alertDetails *legacytypes.AlertDetails, alertRule *choreoapis.ObservabilityAlertRule) {
+func (s *AlertService) triggerRCAAnalysis(alertID string, alertDetails *legacytypes.AlertDetails, alertRule *openritiv1alpha1.ObservabilityAlertRule) {
 	ruleInfo := map[string]interface{}{
 		"name": alertDetails.AlertName,
 	}
@@ -684,7 +684,7 @@ func (s *AlertService) triggerRCAAnalysis(alertID string, alertDetails *legacyty
 }
 
 // triggerFinOpsAnalysis sends an AI cost analysis request to the configured FinOps agent.
-func (s *AlertService) triggerFinOpsAnalysis(alertID string, alertDetails *legacytypes.AlertDetails, alertRule *choreoapis.ObservabilityAlertRule) {
+func (s *AlertService) triggerFinOpsAnalysis(alertID string, alertDetails *legacytypes.AlertDetails, alertRule *openritiv1alpha1.ObservabilityAlertRule) {
 	// Parse alertValue to float
 	alertValueFloat := 0.0
 	if alertDetails.AlertValue != "" {

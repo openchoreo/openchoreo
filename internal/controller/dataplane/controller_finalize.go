@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -14,17 +14,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // DataPlaneCleanupFinalizer is the finalizer that is used to clean up dataplane resources.
-const DataPlaneCleanupFinalizer = "openchoreo.dev/dataplane-cleanup"
+const DataPlaneCleanupFinalizer = "openriti.dev/dataplane-cleanup"
 
 // ensureFinalizer ensures that the finalizer is added to the dataplane.
 // The first return value indicates whether the finalizer was added to the dataplane.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, dataPlane *openchoreov1alpha1.DataPlane) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, dataPlane *openritiv1alpha1.DataPlane) (bool, error) {
 	// If the dataplane is being deleted, no need to add the finalizer
 	if !dataPlane.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -41,7 +41,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, dataPlane *openchoreov
 // and finalizing it. It gives the cache time to see the condition.
 const finalizingRequeueDelay = time.Second
 
-func (r *Reconciler) finalize(ctx context.Context, old, dataPlane *openchoreov1alpha1.DataPlane) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, dataPlane *openritiv1alpha1.DataPlane) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("dataplane", dataPlane.Name)
 
 	if !controllerutil.ContainsFinalizer(dataPlane, DataPlaneCleanupFinalizer) {
@@ -67,7 +67,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, dataPlane *openchoreov1a
 	// Runs before the gateway notification, which disconnects the plane's agents.
 	if r.PlaneClientProvider != nil && r.APIReader != nil {
 		msg, err := controller.FinalizeNamespacedPlane(ctx, r.Client, r.APIReader, dataPlane,
-			string(openchoreov1alpha1.DataPlaneRefKindDataPlane),
+			string(openritiv1alpha1.DataPlaneRefKindDataPlane),
 			func() (client.Client, error) { return r.PlaneClientProvider.DataPlaneClient(dataPlane) })
 		if err != nil {
 			return ctrl.Result{}, err
@@ -121,8 +121,8 @@ func (r *Reconciler) finalize(ctx context.Context, old, dataPlane *openchoreov1a
 }
 
 // countReferencingEnvironments returns the number of environments in the same namespace that reference this dataplane.
-func (r *Reconciler) countReferencingEnvironments(ctx context.Context, dataPlane *openchoreov1alpha1.DataPlane) (int, error) {
-	environmentsList := &openchoreov1alpha1.EnvironmentList{}
+func (r *Reconciler) countReferencingEnvironments(ctx context.Context, dataPlane *openritiv1alpha1.DataPlane) (int, error) {
+	environmentsList := &openritiv1alpha1.EnvironmentList{}
 	if err := r.List(ctx, environmentsList,
 		client.InNamespace(dataPlane.Namespace),
 		client.MatchingFields{

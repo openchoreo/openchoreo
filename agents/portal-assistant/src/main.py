@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -109,8 +109,8 @@ async def lifespan(_app: FastAPI):
     # MCP availability check uses an empty bearer — we only verify the endpoint
     # responds. Actual tool listing always uses the user's bearer at request time.
     logger.info(
-        "Probing MCP servers (openchoreo=%s, observability=%s)...",
-        settings.openchoreo_mcp_url,
+        "Probing MCP servers (openriti=%s, observability=%s)...",
+        settings.openriti_mcp_url,
         settings.observer_mcp_url,
     )
     try:

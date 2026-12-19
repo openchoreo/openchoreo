@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auth
@@ -12,7 +12,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
 )
 
 // IsTokenExpired checks if the JWT token is expired or will expire soon (within 1 minute)
@@ -146,6 +146,7 @@ func RefreshCredential(credentialName, controlPlaneURL string) (string, error) {
 			oidcConfig.TokenEndpoint,
 			credential.ClientID,
 			credential.RefreshToken,
+			oidcConfig.Scopes,
 		)
 		if err != nil {
 			return "", fmt.Errorf("failed to refresh token, please run 'occ login' to re-authenticate: %w", err)

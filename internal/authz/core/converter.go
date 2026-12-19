@@ -1,10 +1,10 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package core
 
 import (
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // GetAuthzSubjectContext converts auth.SubjectContext to authz SubjectContext

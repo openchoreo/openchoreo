@@ -1,0 +1,115 @@
+// Copyright 2026 The OpenRiti Authors
+// SPDX-License-Identifier: Apache-2.0
+
+package workflow
+
+import (
+	"context"
+	"log/slog"
+
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authz "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services"
+)
+
+const (
+	resourceTypeWorkflow = "workflow"
+)
+
+// workflowServiceWithAuthz wraps a Service and adds authorization checks.
+// Handlers should use this. Other services should use the unwrapped Service directly.
+type workflowServiceWithAuthz struct {
+	internal Service
+	authz    *services.AuthzChecker
+}
+
+var _ Service = (*workflowServiceWithAuthz)(nil)
+
+// NewServiceWithAuthz creates a workflow service with authorization checks.
+func NewServiceWithAuthz(k8sClient client.Client, authzPDP authz.PDP, logger *slog.Logger) Service {
+	return &workflowServiceWithAuthz{
+		internal: NewService(k8sClient, logger),
+		authz:    services.NewAuthzChecker(authzPDP, logger),
+	}
+}
+
+func (s *workflowServiceWithAuthz) ListWorkflows(ctx context.Context, namespaceName string, opts services.ListOptions) (*services.ListResult[openritiv1alpha1.Workflow], error) {
+	return services.FilteredList(ctx, opts, s.authz,
+		func(ctx context.Context, pageOpts services.ListOptions) (*services.ListResult[openritiv1alpha1.Workflow], error) {
+			return s.internal.ListWorkflows(ctx, namespaceName, pageOpts)
+		},
+		func(wf openritiv1alpha1.Workflow) services.CheckRequest {
+			return services.CheckRequest{
+				Action:       authz.ActionViewWorkflow,
+				ResourceType: resourceTypeWorkflow,
+				ResourceID:   wf.Name,
+				Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+			}
+		},
+	)
+}
+
+func (s *workflowServiceWithAuthz) GetWorkflow(ctx context.Context, namespaceName, workflowName string) (*openritiv1alpha1.Workflow, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewWorkflow,
+		ResourceType: resourceTypeWorkflow,
+		ResourceID:   workflowName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.GetWorkflow(ctx, namespaceName, workflowName)
+}
+
+func (s *workflowServiceWithAuthz) GetWorkflowSchema(ctx context.Context, namespaceName, workflowName string) (map[string]any, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewWorkflow,
+		ResourceType: resourceTypeWorkflow,
+		ResourceID:   workflowName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.GetWorkflowSchema(ctx, namespaceName, workflowName)
+}
+
+func (s *workflowServiceWithAuthz) CreateWorkflow(ctx context.Context, namespaceName string, wf *openritiv1alpha1.Workflow) (*openritiv1alpha1.Workflow, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionCreateWorkflow,
+		ResourceType: resourceTypeWorkflow,
+		ResourceID:   wf.Name,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.CreateWorkflow(ctx, namespaceName, wf)
+}
+
+func (s *workflowServiceWithAuthz) UpdateWorkflow(ctx context.Context, namespaceName string, wf *openritiv1alpha1.Workflow) (*openritiv1alpha1.Workflow, error) {
+	if wf == nil {
+		return nil, ErrWorkflowNil
+	}
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionUpdateWorkflow,
+		ResourceType: resourceTypeWorkflow,
+		ResourceID:   wf.Name,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.UpdateWorkflow(ctx, namespaceName, wf)
+}
+
+func (s *workflowServiceWithAuthz) DeleteWorkflow(ctx context.Context, namespaceName, workflowName string) error {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionDeleteWorkflow,
+		ResourceType: resourceTypeWorkflow,
+		ResourceID:   workflowName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return err
+	}
+	return s.internal.DeleteWorkflow(ctx, namespaceName, workflowName)
+}

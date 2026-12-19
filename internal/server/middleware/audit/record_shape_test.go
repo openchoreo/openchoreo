@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -62,7 +62,7 @@ func recordCases() []recordCase {
 				Result:       ResultSuccess,
 				RequestID:    "88888888-8888-4888-8888-888888888888",
 				SourceIP:     "10.0.0.8",
-				Producer:     "openchoreo-api",
+				Producer:     "openriti-api",
 				Returned: &Returned{
 					Count: 2,
 					Items: []ReturnedItem{
@@ -78,7 +78,7 @@ func recordCases() []recordCase {
 				`"action":"list_secrets","category":"access","result":"success",` +
 				`"request_id":"88888888-8888-4888-8888-888888888888","source_ip":"10.0.0.8",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api","surface":"rest","operation_id":"ListSecrets",` +
+				`"producer":"openriti-api","surface":"rest","operation_id":"ListSecrets",` +
 				`"http":{"method":"GET","path":"/api/v1/namespaces/acme/secrets"},` +
 				`"resource":{"type":"secret","namespace":"acme"},` +
 				`"returned":{"count":2,"items":[` +
@@ -99,7 +99,7 @@ func recordCases() []recordCase {
 				Result:       ResultSuccess,
 				RequestID:    "99999999-9999-4999-8999-999999999999",
 				SourceIP:     "10.0.0.9",
-				Producer:     "openchoreo-api",
+				Producer:     "openriti-api",
 				RequestParameters: map[string]any{
 					"podName":      "checkout-7f9c",
 					"sinceSeconds": 3600,
@@ -114,7 +114,7 @@ func recordCases() []recordCase {
 				`"action":"read_resource_logs","category":"access","result":"success",` +
 				`"request_id":"99999999-9999-4999-8999-999999999999","source_ip":"10.0.0.9",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api","operation_id":"GetReleaseBindingK8sResourceLogs",` +
+				`"producer":"openriti-api","operation_id":"GetReleaseBindingK8sResourceLogs",` +
 				`"resource":{"type":"releasebinding","namespace":"acme","name":"checkout-dev"},` +
 				`"request":{"parameters":{"container":"api","podName":"checkout-7f9c","sinceSeconds":3600}},` +
 				`"returned":{"count":0}}` + "\n",
@@ -142,7 +142,7 @@ func recordCases() []recordCase {
 				Result:       ResultSuccess,
 				RequestID:    "11111111-1111-4111-8111-111111111111",
 				SourceIP:     "10.0.0.1",
-				Producer:     "openchoreo-api",
+				Producer:     "openriti-api",
 				Metadata:     map[string]any{"note": "n1"},
 			},
 			want: logLinePrefix + `"schema_version":"1.1",` +
@@ -154,7 +154,7 @@ func recordCases() []recordCase {
 				`"action":"update_release_binding","category":"management","result":"success",` +
 				`"request_id":"11111111-1111-4111-8111-111111111111","source_ip":"10.0.0.1",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api","surface":"rest","operation_id":"UpdateReleaseBinding",` +
+				`"producer":"openriti-api","surface":"rest","operation_id":"UpdateReleaseBinding",` +
 				`"http":{"method":"PUT","path":"/api/v1/namespaces/ns-1/release-bindings/rb-1"},` +
 				`"resource":{"type":"releasebindings","namespace":"ns-1","environment":"ns-1/production",` +
 				`"project":"p1","component":"c1","uid":"uid-1","name":"rb-1"},` +
@@ -177,7 +177,7 @@ func recordCases() []recordCase {
 				Result:       ResultDenied,
 				RequestID:    "22222222-2222-4222-8222-222222222222",
 				SourceIP:     "10.0.0.2",
-				Producer:     "openchoreo-api",
+				Producer:     "openriti-api",
 			},
 			want: logLinePrefix + `"schema_version":"1.1",` +
 				`"event_id":"01920000-0000-7000-8000-000000000002",` +
@@ -186,7 +186,7 @@ func recordCases() []recordCase {
 				`"action":"update_project","category":"management","result":"denied",` +
 				`"request_id":"22222222-2222-4222-8222-222222222222","source_ip":"10.0.0.2",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api","surface":"mcp","operation_id":"UpdateProject",` +
+				`"producer":"openriti-api","surface":"mcp","operation_id":"UpdateProject",` +
 				`"resource":{"type":"projects","namespace":"ns-1","project":"p1"}}` + "\n",
 		},
 		{
@@ -200,7 +200,7 @@ func recordCases() []recordCase {
 				Result:    ResultSuccess,
 				RequestID: "55555555-5555-4555-8555-555555555555",
 				SourceIP:  "10.0.0.5",
-				Producer:  "openchoreo-api",
+				Producer:  "openriti-api",
 			},
 			want: logLinePrefix + `"schema_version":"1.1",` +
 				`"event_id":"01920000-0000-7000-8000-000000000005",` +
@@ -209,7 +209,7 @@ func recordCases() []recordCase {
 				`"action":"delete_project","category":"management","result":"success",` +
 				`"request_id":"55555555-5555-4555-8555-555555555555","source_ip":"10.0.0.5",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api"}` + "\n",
+				`"producer":"openriti-api"}` + "\n",
 		},
 		{
 			name: "resource metadata group",
@@ -254,7 +254,7 @@ func recordCases() []recordCase {
 				Result:    ResultSuccess,
 				RequestID: "77777777-7777-4777-8777-777777777777",
 				SourceIP:  "10.0.0.7",
-				Producer:  "openchoreo-api",
+				Producer:  "openriti-api",
 				// slog.JSONHandler omits an empty group, so a nested {} has to
 				// be rendered as a value to stay in the record.
 				Metadata: map[string]any{"empty": map[string]any{}, "keep": "v"},
@@ -266,7 +266,7 @@ func recordCases() []recordCase {
 				`"action":"create_project","category":"management","result":"success",` +
 				`"request_id":"77777777-7777-4777-8777-777777777777","source_ip":"10.0.0.7",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api","metadata":{"empty":{},"keep":"v"}}` + "\n",
+				`"producer":"openriti-api","metadata":{"empty":{},"keep":"v"}}` + "\n",
 		},
 		{
 			name: "multi-key maps are ordered",
@@ -285,7 +285,7 @@ func recordCases() []recordCase {
 				Result:    ResultSuccess,
 				RequestID: "66666666-6666-4666-8666-666666666666",
 				SourceIP:  "10.0.0.6",
-				Producer:  "openchoreo-api",
+				Producer:  "openriti-api",
 				Metadata:  map[string]any{"z": 1, "a": 2},
 			},
 			want: logLinePrefix + `"schema_version":"1.1",` +
@@ -295,7 +295,7 @@ func recordCases() []recordCase {
 				`"action":"create_project","category":"management","result":"success",` +
 				`"request_id":"66666666-6666-4666-8666-666666666666","source_ip":"10.0.0.6",` +
 				`"user_agent":"",` +
-				`"producer":"openchoreo-api","metadata":{"a":2,"z":1}}` + "\n",
+				`"producer":"openriti-api","metadata":{"a":2,"z":1}}` + "\n",
 		},
 	}
 }

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Last-resort fallback path for the chat loop.
@@ -49,7 +49,7 @@ class RecoveryResult:
 _RECOVERY_TAIL = 12
 
 _FALLBACK_SYSTEM_PROMPT = (
-    "You are Perch, a read-only OpenChoreo assistant. The previous turn "
+    "You are Perch, a read-only OpenRiti assistant. The previous turn "
     "ran out of tool-call budget before reaching a final answer — most "
     "likely the investigation looped on observability queries that kept "
     "returning empty results, or kept fanning out lookups without "

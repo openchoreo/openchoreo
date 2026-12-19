@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   annotations:
-    openchoreo.dev/description: QA environment for testing and validation.
-    openchoreo.dev/display-name: QA Environment
+    openriti.dev/description: QA environment for testing and validation.
+    openriti.dev/display-name: QA Environment
   labels:
-    openchoreo.dev/name: qa
+    openriti.dev/name: qa
   name: qa
   namespace: default
 spec:

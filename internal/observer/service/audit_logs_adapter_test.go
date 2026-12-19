@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 func auditWindow() (time.Time, time.Time) {
@@ -48,7 +48,7 @@ func fullAuditLogsParams() observability.AuditLogsParams {
 		Actions:           []string{"create_project"},
 		Categories:        []string{"authorization"},
 		Results:           []string{"denied"},
-		Producers:         []string{"openchoreo-api"},
+		Producers:         []string{"openriti-api"},
 		Surfaces:          []string{"rest"},
 		OperationIDs:      []string{"CreateProject"},
 		RequestIDs:        []string{"req-1"},
@@ -115,7 +115,7 @@ func TestLogsAdapter_GetAuditLogs_RequestContract(t *testing.T) {
 	assert.Equal(t, []any{"create_project"}, gotBody["action"])
 	assert.Equal(t, []any{"authorization"}, gotBody["category"])
 	assert.Equal(t, []any{"denied"}, gotBody["result"])
-	assert.Equal(t, []any{"openchoreo-api"}, gotBody["producer"])
+	assert.Equal(t, []any{"openriti-api"}, gotBody["producer"])
 	assert.Equal(t, []any{"rest"}, gotBody["surface"])
 	assert.Equal(t, []any{"CreateProject"}, gotBody["operation_id"])
 	assert.Equal(t, []any{"req-1"}, gotBody["request_id"])
@@ -167,11 +167,11 @@ func TestLogsAdapter_GetAuditLogs_MapsResponse(t *testing.T) {
 			},
 			"action": "create_project", "category": "management", "result": "success",
 			"request_id": "req-1", "source_ip": "10.42.0.7", "user_agent": "occ/1.2.0",
-			"producer": "openchoreo-api", "surface": "rest", "operation_id": "CreateProject",
+			"producer": "openriti-api", "surface": "rest", "operation_id": "CreateProject",
 			"http":     map[string]any{"method": "POST", "path": "/api/v1/namespaces/default/projects"},
 			"resource": map[string]any{"type": "project", "namespace": "default", "release_line": "next", "name": "payments"},
 			"collector": map[string]any{
-				"namespaceName": "openchoreo-control-plane", "podName": "api-0", "containerName": "api-server",
+				"namespaceName": "openriti-control-plane", "podName": "api-0", "containerName": "api-server",
 			},
 		}},
 		"total": 1, "tookMs": 7,

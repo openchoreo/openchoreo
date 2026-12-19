@@ -1,10 +1,10 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
 // Time-range preset keys the page reads from `?timeRange=` (TIME_RANGE_OPTIONS
-// in the openchoreo-react TimeRangeFilter). An unknown key is dropped silently
+// in the openriti-react TimeRangeFilter). An unknown key is dropped silently
 // and the page falls back to the 7-day default.
 export type AuditTimeRange = '10m' | '30m' | '1h' | '24h' | '7d' | '14d' | '30d';
 
@@ -16,7 +16,7 @@ export interface AuditQuery {
   sort?: 'asc' | 'desc';
 }
 
-// Top-level /audit-logs page (openchoreo-observability plugin). The page
+// Top-level /audit-logs page (openriti-observability plugin). The page
 // queries the observer straight from the browser, so observer.e2e-op.local
 // must resolve through the Chromium host-resolver rules (fixtures/hosts.ts).
 //

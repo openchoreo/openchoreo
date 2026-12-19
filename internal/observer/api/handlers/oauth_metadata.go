@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -7,7 +7,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
 )
 
 // OAuthMetadataConfig carries what the protected-resource metadata advertises.
@@ -33,7 +33,7 @@ type OAuthMetadataConfig struct {
 // `security: []`, which is required rather than incidental: a client has to read
 // this to discover where to authenticate, so it cannot itself need a token.
 //
-// This mirrors openchoreo-api's handler of the same name.
+// This mirrors openriti-api's handler of the same name.
 func (h *Handler) GetOAuthProtectedResourceMetadata(
 	_ context.Context,
 	_ gen.GetOAuthProtectedResourceMetadataRequestObject,
@@ -48,11 +48,11 @@ func (h *Handler) GetOAuthProtectedResourceMetadata(
 	securityEnabled := h.oauthMetadata.SecurityEnabled
 
 	return jsonResponse(http.StatusOK, gen.OAuthProtectedResourceMetadata{
-		ResourceName:              h.oauthMetadata.ResourceName,
-		Resource:                  h.oauthMetadata.ResourceURL,
-		AuthorizationServers:      h.oauthMetadata.AuthorizationServers,
-		BearerMethodsSupported:    []string{"header"},
-		ScopesSupported:           scopes,
-		OpenchoreoSecurityEnabled: &securityEnabled,
+		ResourceName:            h.oauthMetadata.ResourceName,
+		Resource:                h.oauthMetadata.ResourceURL,
+		AuthorizationServers:    h.oauthMetadata.AuthorizationServers,
+		BearerMethodsSupported:  []string{"header"},
+		ScopesSupported:         scopes,
+		OpenritiSecurityEnabled: &securityEnabled,
 	}), nil
 }

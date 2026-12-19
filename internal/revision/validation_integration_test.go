@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -16,7 +16,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -32,44 +32,44 @@ const (
 	otherComponent = "other"
 )
 
-func newReleaseBindingRevision() *openchoreov1alpha1.ReleaseBindingRevision {
-	return &openchoreov1alpha1.ReleaseBindingRevision{
+func newReleaseBindingRevision() *openritiv1alpha1.ReleaseBindingRevision {
+	return &openritiv1alpha1.ReleaseBindingRevision{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "rb-", Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ReleaseBindingRevisionSpec{
+		Spec: openritiv1alpha1.ReleaseBindingRevisionSpec{
 			Revision:     1,
-			Cause:        openchoreov1alpha1.RevisionCauseDeploy,
+			Cause:        openritiv1alpha1.RevisionCauseDeploy,
 			SnapshotHash: "hash-1",
-			BindingSpec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner:                           openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
+			BindingSpec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner:                           openritiv1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
 				Environment:                     "dev",
 				ReleaseName:                     currentRelease,
 				ComponentTypeEnvironmentConfigs: &runtime.RawExtension{Raw: []byte(`{"replicas":2}`)},
 				TraitEnvironmentConfigs: map[string]runtime.RawExtension{
 					"ingress": {Raw: []byte(`{"host":"a.example.com"}`)},
 				},
-				WorkloadOverrides: &openchoreov1alpha1.WorkloadOverrideTemplateSpec{
-					Container: &openchoreov1alpha1.ContainerOverride{
-						Env: []openchoreov1alpha1.EnvVar{{Key: "LOG_LEVEL", Value: "info"}},
+				WorkloadOverrides: &openritiv1alpha1.WorkloadOverrideTemplateSpec{
+					Container: &openritiv1alpha1.ContainerOverride{
+						Env: []openritiv1alpha1.EnvVar{{Key: "LOG_LEVEL", Value: "info"}},
 					},
 				},
-				State: openchoreov1alpha1.ReleaseStateActive,
+				State: openritiv1alpha1.ReleaseStateActive,
 			},
 		},
 	}
 }
 
-func newResourceReleaseBindingRevision() *openchoreov1alpha1.ResourceReleaseBindingRevision {
-	return &openchoreov1alpha1.ResourceReleaseBindingRevision{
+func newResourceReleaseBindingRevision() *openritiv1alpha1.ResourceReleaseBindingRevision {
+	return &openritiv1alpha1.ResourceReleaseBindingRevision{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "rrb-", Namespace: testNamespace},
-		Spec: openchoreov1alpha1.ResourceReleaseBindingRevisionSpec{
+		Spec: openritiv1alpha1.ResourceReleaseBindingRevisionSpec{
 			Revision:     1,
-			Cause:        openchoreov1alpha1.RevisionCausePromote,
+			Cause:        openritiv1alpha1.RevisionCausePromote,
 			SnapshotHash: "hash-1",
-			BindingSpec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:                          openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "proj", ResourceName: "db"},
+			BindingSpec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:                          openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "proj", ResourceName: "db"},
 				Environment:                    "dev",
 				ResourceRelease:                "db-abc123",
-				RetainPolicy:                   openchoreov1alpha1.ResourceRetainPolicyDelete,
+				RetainPolicy:                   openritiv1alpha1.ResourceRetainPolicyDelete,
 				ResourceTypeEnvironmentConfigs: &runtime.RawExtension{Raw: []byte(`{"size":"small"}`)},
 			},
 		},
@@ -101,7 +101,7 @@ var removeSpec = client.RawPatch(types.JSONPatchType, []byte(`[{"op":"remove","p
 // which a typed object cannot express.
 func withoutSpec(kind string) *unstructured.Unstructured {
 	u := &unstructured.Unstructured{}
-	u.SetAPIVersion(openchoreov1alpha1.GroupVersion.String())
+	u.SetAPIVersion(openritiv1alpha1.GroupVersion.String())
 	u.SetKind(kind)
 	u.SetGenerateName("nospec-")
 	u.SetNamespace(testNamespace)
@@ -110,7 +110,7 @@ func withoutSpec(kind string) *unstructured.Unstructured {
 
 var _ = Describe("ReleaseBindingRevision mutability", func() {
 	var (
-		rev *openchoreov1alpha1.ReleaseBindingRevision
+		rev *openritiv1alpha1.ReleaseBindingRevision
 		nn  types.NamespacedName
 	)
 
@@ -125,25 +125,25 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 	})
 
 	It("should create successfully", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 		Expect(fetched.Spec.Revision).To(Equal(int64(1)))
 		Expect(fetched.Spec.BindingSpec.ReleaseName).To(Equal(currentRelease))
 	})
 
 	It("should accept an update that leaves the spec unchanged", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 		Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
 	})
 
 	It("should accept metadata changes a controller makes (labels, annotations, ownerReferences)", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
-		fetched.Labels = map[string]string{"openchoreo.dev/release-binding": "comp-dev"}
-		fetched.Annotations = map[string]string{"openchoreo.dev/note": "x"}
+		fetched.Labels = map[string]string{"openriti.dev/release-binding": "comp-dev"}
+		fetched.Annotations = map[string]string{"openriti.dev/note": "x"}
 		fetched.OwnerReferences = []metav1.OwnerReference{{
-			APIVersion: openchoreov1alpha1.GroupVersion.String(),
+			APIVersion: openritiv1alpha1.GroupVersion.String(),
 			Kind:       "ReleaseBinding",
 			Name:       "comp-dev",
 			UID:        types.UID("00000000-0000-0000-0000-000000000001"),
@@ -153,8 +153,8 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 	})
 
 	DescribeTable("should reject spec changes with the immutability message",
-		func(mutate func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec)) {
-			fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		func(mutate func(s *openritiv1alpha1.ReleaseBindingRevisionSpec)) {
+			fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			original := fetched.Spec.DeepCopy()
 
@@ -162,41 +162,41 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 			expectImmutable(k8sClient.Update(ctx, fetched))
 
 			By("leaving the stored spec unchanged")
-			after := &openchoreov1alpha1.ReleaseBindingRevision{}
+			after := &openritiv1alpha1.ReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
 			Expect(after.Spec).To(Equal(*original))
 		},
-		Entry("spec.revision", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) { s.Revision = 2 }),
-		Entry("spec.cause", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
-			s.Cause = openchoreov1alpha1.RevisionCauseRedeploy
+		Entry("spec.revision", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) { s.Revision = 2 }),
+		Entry("spec.cause", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
+			s.Cause = openritiv1alpha1.RevisionCauseRedeploy
 		}),
-		Entry("spec.snapshotHash", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) { s.SnapshotHash = "hash-2" }),
-		Entry("spec.bindingSpec.releaseName", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.snapshotHash", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) { s.SnapshotHash = "hash-2" }),
+		Entry("spec.bindingSpec.releaseName", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.ReleaseName = otherRelease
 		}),
-		Entry("spec.bindingSpec.environment", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.environment", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.Environment = "staging"
 		}),
-		Entry("spec.bindingSpec.owner.componentName", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.owner.componentName", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.Owner.ComponentName = otherComponent
 		}),
-		Entry("spec.bindingSpec.state", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
-			s.BindingSpec.State = openchoreov1alpha1.ReleaseStateUndeploy
+		Entry("spec.bindingSpec.state", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
+			s.BindingSpec.State = openritiv1alpha1.ReleaseStateUndeploy
 		}),
-		Entry("spec.bindingSpec.componentTypeEnvironmentConfigs value", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.componentTypeEnvironmentConfigs value", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.ComponentTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"replicas":3}`)}
 		}),
-		Entry("spec.bindingSpec.componentTypeEnvironmentConfigs removed", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.componentTypeEnvironmentConfigs removed", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.ComponentTypeEnvironmentConfigs = nil
 		}),
-		Entry("spec.bindingSpec.traitEnvironmentConfigs", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.traitEnvironmentConfigs", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.TraitEnvironmentConfigs["ingress"] = runtime.RawExtension{Raw: []byte(`{"host":"b.example.com"}`)}
 		}),
-		Entry("spec.bindingSpec.workloadOverrides env value", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.workloadOverrides env value", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 			s.BindingSpec.WorkloadOverrides.Container.Env[0].Value = "debug"
 		}),
-		Entry("spec.bindingSpec.workloadOverrides files added", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
-			s.BindingSpec.WorkloadOverrides.Container.Files = []openchoreov1alpha1.FileVar{
+		Entry("spec.bindingSpec.workloadOverrides files added", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
+			s.BindingSpec.WorkloadOverrides.Container.Files = []openritiv1alpha1.FileVar{
 				{Key: "app.conf", MountPath: "/etc/app", Value: "x=1"},
 			}
 		}),
@@ -205,7 +205,7 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 	It("should reject removing the spec, which would skip the immutability rule", func() {
 		expectSpecRequired(k8sClient.Patch(ctx, rev, removeSpec))
 
-		after := &openchoreov1alpha1.ReleaseBindingRevision{}
+		after := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
 		Expect(after.Spec.BindingSpec.ReleaseName).To(Equal(currentRelease))
 	})
@@ -228,12 +228,12 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 	})
 
 	It("should persist status.health, status.active and status.knownGood through the status subresource", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 
 		now := metav1.Now()
-		fetched.Status = openchoreov1alpha1.BindingRevisionStatus{
-			Health:       openchoreov1alpha1.RevisionHealthHealthy,
+		fetched.Status = openritiv1alpha1.BindingRevisionStatus{
+			Health:       openritiv1alpha1.RevisionHealthHealthy,
 			Active:       true,
 			KnownGood:    true,
 			ObservedAt:   &now,
@@ -244,37 +244,37 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 		}
 		Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
 
-		after := &openchoreov1alpha1.ReleaseBindingRevision{}
+		after := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
-		Expect(after.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(after.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		Expect(after.Status.Active).To(BeTrue())
 		Expect(after.Status.KnownGood).To(BeTrue())
 		Expect(after.Status.Conditions).To(HaveLen(1))
 
 		By("changing status again, as the controller will over the revision's life")
-		after.Status.Health = openchoreov1alpha1.RevisionHealthDegraded
+		after.Status.Health = openritiv1alpha1.RevisionHealthDegraded
 		after.Status.Active = false
 		Expect(k8sClient.Status().Update(ctx, after)).To(Succeed())
 
-		final := &openchoreov1alpha1.ReleaseBindingRevision{}
+		final := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, final)).To(Succeed())
-		Expect(final.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthDegraded))
+		Expect(final.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthDegraded))
 		Expect(final.Status.Active).To(BeFalse())
 		Expect(final.Status.KnownGood).To(BeTrue())
 	})
 
 	It("should persist status.activations, newest first, through the status subresource", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 
 		at := metav1.NewTime(time.Now().Truncate(time.Second))
-		fetched.Status.Activations = []openchoreov1alpha1.RevisionActivation{
+		fetched.Status.Activations = []openritiv1alpha1.RevisionActivation{
 			{ActivatedAt: at, BindingGeneration: 7, ReplacedRevision: 4, Message: "payments failing since r4"},
 			{ActivatedAt: at, BindingGeneration: 2},
 		}
 		Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
 
-		after := &openchoreov1alpha1.ReleaseBindingRevision{}
+		after := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
 		Expect(after.Status.Activations).To(HaveLen(2))
 		Expect(after.Status.Activations[0].ReplacedRevision).To(Equal(int64(4)))
@@ -283,52 +283,52 @@ var _ = Describe("ReleaseBindingRevision mutability", func() {
 	})
 
 	It("should reject more than MaxRevisionActivations activations", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 
 		at := metav1.NewTime(time.Now().Truncate(time.Second))
-		for i := range openchoreov1alpha1.MaxRevisionActivations + 1 {
+		for i := range openritiv1alpha1.MaxRevisionActivations + 1 {
 			fetched.Status.Activations = append(fetched.Status.Activations,
-				openchoreov1alpha1.RevisionActivation{ActivatedAt: at, BindingGeneration: int64(i + 1)})
+				openritiv1alpha1.RevisionActivation{ActivatedAt: at, BindingGeneration: int64(i + 1)})
 		}
 		err := k8sClient.Status().Update(ctx, fetched)
 		Expect(apierrors.IsInvalid(err)).To(BeTrue(), "got %v", err)
 	})
 
 	It("should ignore spec changes sent through the status subresource", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 
 		fetched.Spec.BindingSpec.ReleaseName = otherRelease
-		fetched.Status.Health = openchoreov1alpha1.RevisionHealthProgressing
+		fetched.Status.Health = openritiv1alpha1.RevisionHealthProgressing
 		Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
 
-		after := &openchoreov1alpha1.ReleaseBindingRevision{}
+		after := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
 		Expect(after.Spec.BindingSpec.ReleaseName).To(Equal(currentRelease))
-		Expect(after.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(after.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 	})
 
 	It("should not persist status from an update to the main resource", func() {
-		fetched := &openchoreov1alpha1.ReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 		generation := fetched.Generation
 
-		fetched.Status.Health = openchoreov1alpha1.RevisionHealthHealthy
+		fetched.Status.Health = openritiv1alpha1.RevisionHealthHealthy
 		fetched.Status.Active = true
 		fetched.Status.KnownGood = true
 		Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
 
-		after := &openchoreov1alpha1.ReleaseBindingRevision{}
+		after := &openritiv1alpha1.ReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
-		Expect(after.Status).To(Equal(openchoreov1alpha1.BindingRevisionStatus{}))
+		Expect(after.Status).To(Equal(openritiv1alpha1.BindingRevisionStatus{}))
 		Expect(after.Generation).To(Equal(generation))
 	})
 })
 
 var _ = Describe("ResourceReleaseBindingRevision mutability", func() {
 	var (
-		rev *openchoreov1alpha1.ResourceReleaseBindingRevision
+		rev *openritiv1alpha1.ResourceReleaseBindingRevision
 		nn  types.NamespacedName
 	)
 
@@ -343,7 +343,7 @@ var _ = Describe("ResourceReleaseBindingRevision mutability", func() {
 	})
 
 	It("should create successfully", func() {
-		fetched := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 		Expect(fetched.Spec.BindingSpec.ResourceRelease).To(Equal("db-abc123"))
 	})
@@ -351,7 +351,7 @@ var _ = Describe("ResourceReleaseBindingRevision mutability", func() {
 	It("should reject removing the spec, which would skip the immutability rule", func() {
 		expectSpecRequired(k8sClient.Patch(ctx, rev, removeSpec))
 
-		after := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		after := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
 		Expect(after.Spec.BindingSpec.ResourceRelease).To(Equal("db-abc123"))
 	})
@@ -369,8 +369,8 @@ var _ = Describe("ResourceReleaseBindingRevision mutability", func() {
 	})
 
 	DescribeTable("should reject spec changes with the immutability message",
-		func(mutate func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec)) {
-			fetched := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		func(mutate func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec)) {
+			fetched := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			original := fetched.Spec.DeepCopy()
 
@@ -378,53 +378,53 @@ var _ = Describe("ResourceReleaseBindingRevision mutability", func() {
 			expectImmutable(k8sClient.Update(ctx, fetched))
 
 			By("leaving the stored spec unchanged")
-			after := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+			after := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
 			Expect(after.Spec).To(Equal(*original))
 		},
-		Entry("spec.revision", func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec) { s.Revision = 2 }),
-		Entry("spec.cause", func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec) {
-			s.Cause = openchoreov1alpha1.RevisionCauseOverride
+		Entry("spec.revision", func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec) { s.Revision = 2 }),
+		Entry("spec.cause", func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec) {
+			s.Cause = openritiv1alpha1.RevisionCauseOverride
 		}),
-		Entry("spec.snapshotHash", func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec) { s.SnapshotHash = "hash-2" }),
-		Entry("spec.bindingSpec.resourceRelease", func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec) {
+		Entry("spec.snapshotHash", func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec) { s.SnapshotHash = "hash-2" }),
+		Entry("spec.bindingSpec.resourceRelease", func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec) {
 			s.BindingSpec.ResourceRelease = "db-def456"
 		}),
-		Entry("spec.bindingSpec.retainPolicy", func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec) {
-			s.BindingSpec.RetainPolicy = openchoreov1alpha1.ResourceRetainPolicyRetain
+		Entry("spec.bindingSpec.retainPolicy", func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec) {
+			s.BindingSpec.RetainPolicy = openritiv1alpha1.ResourceRetainPolicyRetain
 		}),
-		Entry("spec.bindingSpec.resourceTypeEnvironmentConfigs", func(s *openchoreov1alpha1.ResourceReleaseBindingRevisionSpec) {
+		Entry("spec.bindingSpec.resourceTypeEnvironmentConfigs", func(s *openritiv1alpha1.ResourceReleaseBindingRevisionSpec) {
 			s.BindingSpec.ResourceTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"size":"large"}`)}
 		}),
 	)
 
 	It("should persist status.health, status.active and status.knownGood through the status subresource", func() {
-		fetched := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 
-		fetched.Status.Health = openchoreov1alpha1.RevisionHealthHealthy
+		fetched.Status.Health = openritiv1alpha1.RevisionHealthHealthy
 		fetched.Status.Active = true
 		fetched.Status.KnownGood = true
 		Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
 
-		after := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		after := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
-		Expect(after.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(after.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		Expect(after.Status.Active).To(BeTrue())
 		Expect(after.Status.KnownGood).To(BeTrue())
 	})
 
 	It("should not persist status from an update to the main resource", func() {
-		fetched := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		fetched := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 
-		fetched.Status.Health = openchoreov1alpha1.RevisionHealthFailed
+		fetched.Status.Health = openritiv1alpha1.RevisionHealthFailed
 		fetched.Status.Active = true
 		fetched.Status.KnownGood = true
 		Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
 
-		after := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		after := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 		Expect(k8sClient.Get(ctx, nn, after)).To(Succeed())
-		Expect(after.Status).To(Equal(openchoreov1alpha1.BindingRevisionStatus{}))
+		Expect(after.Status).To(Equal(openritiv1alpha1.BindingRevisionStatus{}))
 	})
 })

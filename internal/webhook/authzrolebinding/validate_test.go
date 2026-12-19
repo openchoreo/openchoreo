@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authzrolebinding
@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // testCELEnv builds a CEL environment with both "resource" and "principal" map variables
@@ -98,47 +98,47 @@ func TestExtractDottedAccesses(t *testing.T) {
 func TestValidateCondition(t *testing.T) {
 	tests := []struct {
 		name    string
-		cond    openchoreodevv1alpha1.AuthzCondition
+		cond    openritidevv1alpha1.AuthzCondition
 		wantErr string
 	}{
 		{
 			name: "valid condition",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateReleaseBinding},
 				Expression: `resource.environment == "prod"`,
 			},
 		},
 		{
 			name: "valid condition for resourcereleasebinding",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateResourceReleaseBinding},
 				Expression: `resource.environment == "prod"`,
 			},
 		},
 		{
 			name: "valid resource.componentType condition on component:create",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateComponent},
 				Expression: `resource.componentType in ["deployment/service", "deployment/web-app"]`,
 			},
 		},
 		{
 			name: "valid resource.resourceType condition on resource:create",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateResource},
 				Expression: `resource.resourceType in ["postgres", "mysql"]`,
 			},
 		},
 		{
 			name: "valid resource.workflow condition on workflowrun:create",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateWorkflowRun},
 				Expression: `resource.workflow in ["acme/build-go", "deploy"]`,
 			},
 		},
 		{
 			name: "empty actions",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{},
 				Expression: `resource.environment == "prod"`,
 			},
@@ -146,7 +146,7 @@ func TestValidateCondition(t *testing.T) {
 		},
 		{
 			name: "nil actions",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    nil,
 				Expression: `resource.environment == "prod"`,
 			},
@@ -154,7 +154,7 @@ func TestValidateCondition(t *testing.T) {
 		},
 		{
 			name: "empty expression",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateReleaseBinding},
 				Expression: "",
 			},
@@ -162,7 +162,7 @@ func TestValidateCondition(t *testing.T) {
 		},
 		{
 			name: "expression with no attribute access",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateReleaseBinding},
 				Expression: `true`,
 			},
@@ -170,7 +170,7 @@ func TestValidateCondition(t *testing.T) {
 		},
 		{
 			name: "invalid CEL syntax",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateReleaseBinding},
 				Expression: `resource.environment ==`,
 			},
@@ -178,7 +178,7 @@ func TestValidateCondition(t *testing.T) {
 		},
 		{
 			name: "expression returns non-bool",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				Actions:    []string{authzcore.ActionCreateReleaseBinding},
 				Expression: `resource.environment`,
 			},
@@ -186,7 +186,7 @@ func TestValidateCondition(t *testing.T) {
 		},
 		{
 			name: "action set with empty attribute intersection",
-			cond: openchoreodevv1alpha1.AuthzCondition{
+			cond: openritidevv1alpha1.AuthzCondition{
 				// ActionViewLogs has resource.environment; ActionViewProject does not — intersection is empty.
 				Actions:    []string{authzcore.ActionViewLogs, authzcore.ActionViewProject},
 				Expression: `resource.environment == "prod"`,
@@ -209,22 +209,22 @@ func TestValidateCondition(t *testing.T) {
 }
 
 func TestValidateRoleMappings(t *testing.T) {
-	validCond := openchoreodevv1alpha1.AuthzCondition{
+	validCond := openritidevv1alpha1.AuthzCondition{
 		Actions:    []string{authzcore.ActionCreateReleaseBinding},
 		Expression: `resource.environment == "prod"`,
 	}
-	emptyActionsCond := openchoreodevv1alpha1.AuthzCondition{
+	emptyActionsCond := openritidevv1alpha1.AuthzCondition{
 		Actions:    []string{},
 		Expression: `resource.environment == "prod"`,
 	}
-	emptyExprCond := openchoreodevv1alpha1.AuthzCondition{
+	emptyExprCond := openritidevv1alpha1.AuthzCondition{
 		Actions:    []string{authzcore.ActionCreateReleaseBinding},
 		Expression: "",
 	}
 
 	tests := []struct {
 		name     string
-		mappings []openchoreodevv1alpha1.RoleMapping
+		mappings []openritidevv1alpha1.RoleMapping
 		wantErrs []string
 	}{
 		{
@@ -233,27 +233,27 @@ func TestValidateRoleMappings(t *testing.T) {
 		},
 		{
 			name:     "mapping with no conditions",
-			mappings: []openchoreodevv1alpha1.RoleMapping{{Conditions: nil}},
+			mappings: []openritidevv1alpha1.RoleMapping{{Conditions: nil}},
 		},
 		{
 			name: "mapping with valid condition",
-			mappings: []openchoreodevv1alpha1.RoleMapping{
-				{Conditions: []openchoreodevv1alpha1.AuthzCondition{validCond}},
+			mappings: []openritidevv1alpha1.RoleMapping{
+				{Conditions: []openritidevv1alpha1.AuthzCondition{validCond}},
 			},
 		},
 		{
 			name: "error path includes correct indices",
-			mappings: []openchoreodevv1alpha1.RoleMapping{
-				{Conditions: []openchoreodevv1alpha1.AuthzCondition{validCond}},
-				{Conditions: []openchoreodevv1alpha1.AuthzCondition{validCond, emptyActionsCond}},
+			mappings: []openritidevv1alpha1.RoleMapping{
+				{Conditions: []openritidevv1alpha1.AuthzCondition{validCond}},
+				{Conditions: []openritidevv1alpha1.AuthzCondition{validCond, emptyActionsCond}},
 			},
 			wantErrs: []string{"spec.roleMappings[1].conditions[1]"},
 		},
 		{
 			name: "multiple invalid conditions across mappings are all reported",
-			mappings: []openchoreodevv1alpha1.RoleMapping{
-				{Conditions: []openchoreodevv1alpha1.AuthzCondition{emptyActionsCond}},
-				{Conditions: []openchoreodevv1alpha1.AuthzCondition{validCond, emptyExprCond}},
+			mappings: []openritidevv1alpha1.RoleMapping{
+				{Conditions: []openritidevv1alpha1.AuthzCondition{emptyActionsCond}},
+				{Conditions: []openritidevv1alpha1.AuthzCondition{validCond, emptyExprCond}},
 			},
 			wantErrs: []string{
 				"spec.roleMappings[0].conditions[0]",
@@ -262,8 +262,8 @@ func TestValidateRoleMappings(t *testing.T) {
 		},
 		{
 			name: "multiple invalid conditions within same mapping are all reported",
-			mappings: []openchoreodevv1alpha1.RoleMapping{
-				{Conditions: []openchoreodevv1alpha1.AuthzCondition{emptyActionsCond, emptyExprCond}},
+			mappings: []openritidevv1alpha1.RoleMapping{
+				{Conditions: []openritidevv1alpha1.AuthzCondition{emptyActionsCond, emptyExprCond}},
 			},
 			wantErrs: []string{
 				"spec.roleMappings[0].conditions[0]",

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -64,15 +64,15 @@ func ignoreStatusOnlyUpdates() predicate.Predicate {
 // release. Progressing resources, and applied ones still Unknown (just applied),
 // settle on their own and keep priority 0. Degraded ones, and observed ones that
 // are Unknown (missing or unreadable), may last, so they poll at low priority.
-func transitioningRequeuePriority(applied, observed []openchoreov1alpha1.RenderedManifestStatus) int {
+func transitioningRequeuePriority(applied, observed []openritiv1alpha1.RenderedManifestStatus) int {
 	for _, res := range applied {
-		if res.HealthStatus == openchoreov1alpha1.HealthStatusProgressing ||
-			res.HealthStatus == openchoreov1alpha1.HealthStatusUnknown {
+		if res.HealthStatus == openritiv1alpha1.HealthStatusProgressing ||
+			res.HealthStatus == openritiv1alpha1.HealthStatusUnknown {
 			return requeuePriorityActive
 		}
 	}
 	for _, res := range observed {
-		if res.HealthStatus == openchoreov1alpha1.HealthStatusProgressing {
+		if res.HealthStatus == openritiv1alpha1.HealthStatusProgressing {
 			return requeuePriorityActive
 		}
 	}

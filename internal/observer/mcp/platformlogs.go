@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/handlers"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/api/handlers"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // defaultMaxSources caps the breakdown returned per coordinate. Lower than the
