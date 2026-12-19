@@ -4,6 +4,7 @@
 package releasebinding
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
@@ -180,4 +181,17 @@ func TestRevisionCheckRequest_CarriesTheReleaseLine(t *testing.T) {
 	rev.Spec.BindingSpec.Owner.ReleaseLine = "next"
 	req := revisionCheckRequest("releasebinding:rollback", "ns-1", rev)
 	require.Equal(t, "next", req.Context.Resource.ReleaseLine, "audited and authorized with the binding's release line")
+}
+
+// A malformed cursor is the caller's error (400), not a server failure, and
+// lists nothing.
+func TestListReleaseBindingRevisions_MalformedCursorIsAValidationError(t *testing.T) {
+	mockSvc := mocks.NewMockService(t)
+	svc := &releaseBindingServiceWithAuthz{internal: mockSvc, authz: testutil.NewTestAuthzChecker(testutil.AllowPDP())}
+
+	_, err := svc.ListReleaseBindingRevisions(testutil.AuthzContext(), "ns-1", "my-comp", "", "",
+		services.ListOptions{Limit: 2, Cursor: "invalid!"})
+
+	_, ok := errors.AsType[*services.ValidationError](err)
+	require.True(t, ok, "want a validation error, got %v", err)
 }

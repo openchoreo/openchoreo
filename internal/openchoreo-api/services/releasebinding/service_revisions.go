@@ -119,6 +119,12 @@ func (s *releaseBindingService) RollbackReleaseBinding(ctx context.Context, name
 	if err := bindingrevision.CheckBindingUID(binding, req.BindingUID, ErrReleaseBindingNotFound); err != nil {
 		return nil, err
 	}
+	// A revision restores the whole spec, mode included, so rolling back an
+	// observing binding would switch it to Manage and deploy the old release.
+	if binding.Spec.IsObserve() {
+		return nil, &services.ValidationError{Msg: fmt.Sprintf("release binding %q is in Observe mode: it applies "+
+			"nothing and records no revisions to roll back to", releaseBindingName)}
+	}
 
 	if err := s.refuseUnrollable(ctx, namespaceName, releaseBindingName, binding); err != nil {
 		return nil, err
@@ -254,19 +260,20 @@ func (s *releaseBindingService) RollbackReleaseBinding(ctx context.Context, name
 // own, and the refusal says so.
 func (s *releaseBindingService) refuseUnrollable(ctx context.Context, namespaceName, releaseBindingName string,
 	binding *openchoreov1alpha1.ReleaseBinding) error {
+	// The GitOps refusal does not depend on the Component, so a failure to
+	// read it only drops the auto-deploy advice from that refusal.
 	deployer, err := bindingrevision.AutoDeployBlocksRollback(ctx, s.k8sClient, namespaceName,
 		binding.Spec.Owner.ComponentName, binding.Spec.Owner.ReleaseLine, binding.Spec.Environment)
-	if err != nil {
-		return err
-	}
-
-	if err := bindingrevision.RejectGitOpsManaged(binding, "release binding"); err != nil {
-		if deployer != "" {
+	if gitErr := bindingrevision.RejectGitOpsManaged(binding, "release binding"); gitErr != nil {
+		if err == nil && deployer != "" {
 			return fmt.Errorf("%w. Auto-deploy is also enabled for %s and %q is the first environment of its "+
 				"deployment pipeline, so it would move the binding back to the latest release after the revert: "+
-				"turn off auto-deploy for the %s too", err, deployer, binding.Spec.Environment,
+				"turn off auto-deploy for the %s too", gitErr, deployer, binding.Spec.Environment,
 				autoDeployScope(binding.Spec.Owner.ReleaseLine))
 		}
+		return gitErr
+	}
+	if err != nil {
 		return err
 	}
 	if deployer != "" {
@@ -344,7 +351,7 @@ func (s *releaseBindingService) DeleteReleaseBindingRevision(ctx context.Context
 		CurrentRevision: binding.Status.CurrentRevision,
 		HighestRevision: binding.Status.HighestRevision,
 		SpecHash:        specHash,
-	}, req.DryRun); err != nil {
+	}, req); err != nil {
 		return nil, err
 	}
 
