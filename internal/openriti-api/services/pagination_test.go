@@ -496,3 +496,19 @@ func TestFilteredList_EmptyCursor(t *testing.T) {
 	assert.Equal(t, "", gotCursor)
 	assert.Equal(t, []int{42}, result.Items)
 }
+
+func TestValidateCursor(t *testing.T) {
+	valid := encodeCursor(paginationCursor{})
+	for _, c := range []string{"", valid} {
+		if err := ValidateCursor(c); err != nil {
+			t.Errorf("ValidateCursor(%q) = %v, want nil", c, err)
+		}
+	}
+	for _, c := range []string{"invalid!", "bm90LWpzb24"} {
+		err := ValidateCursor(c)
+		var ve *ValidationError
+		if !errors.As(err, &ve) {
+			t.Errorf("ValidateCursor(%q) = %v, want a *ValidationError", c, err)
+		}
+	}
+}

@@ -43,10 +43,12 @@ import (
 	"github.com/openriti-platform/openriti/internal/occ/cmd/projectreleasebinding"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/projecttype"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/releasebinding"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/releasebindingrevision"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/remote"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/resource"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/resourcerelease"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/resourcereleasebinding"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/resourcereleasebindingrevision"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/resourcetype"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/secret"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/secretreference"
@@ -83,9 +85,11 @@ func BuildRootCmd() *cobra.Command {
 		endpointrelease.NewEndpointReleaseCmd(f),
 		projectrelease.NewProjectReleaseCmd(f),
 		resourcereleasebinding.NewResourceReleaseBindingCmd(f),
+		resourcereleasebindingrevision.NewResourceReleaseBindingRevisionCmd(f),
 		endpointreleasebinding.NewEndpointReleaseBindingCmd(f),
 		projectreleasebinding.NewProjectReleaseBindingCmd(f),
 		releasebinding.NewReleaseBindingCmd(f),
+		releasebindingrevision.NewReleaseBindingRevisionCmd(f),
 		namespace.NewNamespaceCmd(f),
 		project.NewProjectCmd(f),
 		component.NewComponentCmd(f),
