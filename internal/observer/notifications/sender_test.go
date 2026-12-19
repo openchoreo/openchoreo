@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package notifications
@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 func newTestAlertDetails() *types.AlertDetails {
@@ -242,7 +242,7 @@ func TestPrepareEmailContent(t *testing.T) {
 			name:        "default subject when no subject template",
 			emailConfig: EmailConfig{},
 			check: func(t *testing.T, subject, body string) {
-				assert.Equal(t, "OpenChoreo alert triggered: HighCPU", subject)
+				assert.Equal(t, "OpenRiti alert triggered: HighCPU", subject)
 			},
 		},
 		{
@@ -461,7 +461,7 @@ func TestSendAlertNotification_EmailRoute(t *testing.T) {
 		alert := newTestAlertDetails()
 		err := SendAlertNotification(context.Background(), config, alert, discardLogger())
 		require.NoError(t, err)
-		assert.Equal(t, "OpenChoreo alert triggered: HighCPU", capturedSubject)
+		assert.Equal(t, "OpenRiti alert triggered: HighCPU", capturedSubject)
 		assert.Contains(t, capturedBody, "An alert was triggered at")
 	})
 

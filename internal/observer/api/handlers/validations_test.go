@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // nonZeroUUID returns a UUID with all bytes set to 1 — used to satisfy required UUID fields.
@@ -192,7 +192,7 @@ func TestValidateLogsQueryRequest(t *testing.T) {
 				StartTime: validStart, EndTime: validEnd,
 			},
 			wantErr:     true,
-			errContains: "cannot be both",
+			errContains: "only one of",
 		},
 		{
 			name: "neither component nor workflow scope",
@@ -201,7 +201,7 @@ func TestValidateLogsQueryRequest(t *testing.T) {
 				StartTime:   validStart, EndTime: validEnd,
 			},
 			wantErr:     true,
-			errContains: "must be either",
+			errContains: "searchScope must be a ComponentSearchScope",
 		},
 		{
 			name: "component scope missing namespace",
@@ -1112,7 +1112,7 @@ func TestValidateEventsQueryRequest(t *testing.T) {
 				EndTime:   end,
 			},
 			wantErr:     true,
-			errContains: "cannot be both",
+			errContains: "only one of",
 		},
 		{
 			name: "component without project but with component",

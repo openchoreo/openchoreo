@@ -6,7 +6,7 @@
 # - Environment-specific resource overrides via ReleaseBinding
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-web-service
@@ -21,7 +21,7 @@ spec:
     name: deployment/web-application
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-web-service-workload
@@ -46,7 +46,7 @@ spec:
         value: "8080"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-web-service-development

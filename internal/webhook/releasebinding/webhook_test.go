@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,7 +13,7 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ReleaseBinding Webhook", func() {
@@ -23,13 +23,13 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 	)
 
 	BeforeEach(func() {
-		err := openchoreodevv1alpha1.AddToScheme(scheme.Scheme)
+		err := openritidevv1alpha1.AddToScheme(scheme.Scheme)
 		Expect(err).NotTo(HaveOccurred())
 		validator = Validator{}
 		defaulter = Defaulter{decoder: admission.NewDecoder(scheme.Scheme)}
 	})
 
-	buildRequest := func(op admissionv1.Operation, obj *openchoreodevv1alpha1.ReleaseBinding, oldObj *openchoreodevv1alpha1.ReleaseBinding) admission.Request {
+	buildRequest := func(op admissionv1.Operation, obj *openritidevv1alpha1.ReleaseBinding, oldObj *openritidevv1alpha1.ReleaseBinding) admission.Request {
 		raw, err := json.Marshal(obj)
 		Expect(err).NotTo(HaveOccurred())
 		req := admission.Request{
@@ -48,7 +48,7 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 
 	Context("Defaulter webhook (Handle)", func() {
 		It("should pass through a CREATE request unchanged when releaseName is already set", func() {
-			obj := &openchoreodevv1alpha1.ReleaseBinding{}
+			obj := &openritidevv1alpha1.ReleaseBinding{}
 			obj.Spec.ReleaseName = "v1"
 			req := buildRequest(admissionv1.Create, obj, nil)
 			resp := defaulter.Handle(ctx, req)
@@ -56,16 +56,16 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 		})
 
 		It("should pass through a CREATE request with empty releaseName", func() {
-			obj := &openchoreodevv1alpha1.ReleaseBinding{}
+			obj := &openritidevv1alpha1.ReleaseBinding{}
 			req := buildRequest(admissionv1.Create, obj, nil)
 			resp := defaulter.Handle(ctx, req)
 			Expect(resp.Allowed).To(BeTrue())
 		})
 
 		It("should preserve releaseName from old object on UPDATE when new object has empty releaseName", func() {
-			oldObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			oldObj := &openritidevv1alpha1.ReleaseBinding{}
 			oldObj.Spec.ReleaseName = "auto-release-abc"
-			newObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			newObj := &openritidevv1alpha1.ReleaseBinding{}
 			newObj.Spec.ReleaseName = ""
 			req := buildRequest(admissionv1.Update, newObj, oldObj)
 			resp := defaulter.Handle(ctx, req)
@@ -74,9 +74,9 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 		})
 
 		It("should not override releaseName on UPDATE when new object already has one", func() {
-			oldObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			oldObj := &openritidevv1alpha1.ReleaseBinding{}
 			oldObj.Spec.ReleaseName = "old-release"
-			newObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			newObj := &openritidevv1alpha1.ReleaseBinding{}
 			newObj.Spec.ReleaseName = "new-release"
 			req := buildRequest(admissionv1.Update, newObj, oldObj)
 			resp := defaulter.Handle(ctx, req)
@@ -96,7 +96,7 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 		})
 
 		It("should return an error response when the old object cannot be decoded on UPDATE", func() {
-			newObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			newObj := &openritidevv1alpha1.ReleaseBinding{}
 			newObj.Spec.ReleaseName = ""
 			raw, err := json.Marshal(newObj)
 			Expect(err).NotTo(HaveOccurred())
@@ -112,7 +112,7 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 		})
 
 		It("should handle UPDATE with empty OldObject without error", func() {
-			newObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			newObj := &openritidevv1alpha1.ReleaseBinding{}
 			newObj.Spec.ReleaseName = "v2"
 			raw, err := json.Marshal(newObj)
 			Expect(err).NotTo(HaveOccurred())
@@ -130,20 +130,20 @@ var _ = Describe("ReleaseBinding Webhook", func() {
 
 	Context("Validator webhook", func() {
 		It("should admit ReleaseBinding creation (no-op validator)", func() {
-			obj := &openchoreodevv1alpha1.ReleaseBinding{}
+			obj := &openritidevv1alpha1.ReleaseBinding{}
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("should admit ReleaseBinding update (no-op validator)", func() {
-			oldObj := &openchoreodevv1alpha1.ReleaseBinding{}
-			newObj := &openchoreodevv1alpha1.ReleaseBinding{}
+			oldObj := &openritidevv1alpha1.ReleaseBinding{}
+			newObj := &openritidevv1alpha1.ReleaseBinding{}
 			_, err := validator.ValidateUpdate(ctx, oldObj, newObj)
 			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("should admit ReleaseBinding deletion (no-op validator)", func() {
-			obj := &openchoreodevv1alpha1.ReleaseBinding{}
+			obj := &openritidevv1alpha1.ReleaseBinding{}
 			_, err := validator.ValidateDelete(ctx, obj)
 			Expect(err).NotTo(HaveOccurred())
 		})

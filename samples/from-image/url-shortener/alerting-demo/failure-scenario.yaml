@@ -2,7 +2,7 @@
 # Starve the Postgres StatefulSet of memory so it OOM-kills and crash-loops.
 # api-service stays up but every DB query fails while Postgres is down,
 # returning 500s that trigger the frontend log alert.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ResourceReleaseBinding
 metadata:
   name: snip-postgres-development

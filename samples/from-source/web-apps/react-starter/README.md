@@ -2,17 +2,17 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a React web application in OpenChoreo from source code. The application is built using Node.js 20 and served using nginx.
+This sample demonstrates how to deploy a React web application in OpenRiti from source code. The application is built using Node.js 20 and served using nginx.
 
 The source code is available at:
-https://github.com/openchoreo/sample-workloads/tree/main/webapp-react-nginx
+https://github.com/openriti-platform/sample-workloads/tree/main/webapp-react-nginx
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo:
+The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/web-apps/react-starter/react-web-app.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/web-apps/react-starter/react-web-app.yaml
 ```
 
 > [!NOTE]
@@ -47,7 +47,7 @@ After the workflow completes, verify the deployment is ready:
 kubectl get releasebinding react-starter-from-source-development -n default -o jsonpath='{.status.conditions}' | jq .
 
 # Verify deployment is ready
-kubectl get deployment -A -l openchoreo.dev/component=react-starter-from-source
+kubectl get deployment -A -l openriti.dev/component=react-starter-from-source
 ```
 
 ## Step 4: Access the Application
@@ -55,13 +55,13 @@ kubectl get deployment -A -l openchoreo.dev/component=react-starter-from-source
 Once the application is deployed, you can access the React application at:
 
 
-http://http-react-starter-development-default-61697d54.openchoreoapis.localhost:19080
+http://http-react-starter-development-default-61697d54.openritiapis.localhost:19080
 
 
 You can also dynamically get the URL using:
 
 ```bash
-HOSTNAME=$(kubectl get httproute -A -l openchoreo.dev/component=react-starter-from-source -o jsonpath='{.items[0].spec.hostnames[0]}')
+HOSTNAME=$(kubectl get httproute -A -l openriti.dev/component=react-starter-from-source -o jsonpath='{.items[0].spec.hostnames[0]}')
 echo "Access the application at: http://${HOSTNAME}:19080"
 ```
 
@@ -111,22 +111,22 @@ If the application is not accessible:
 
 3. **Verify HTTPRoute is configured:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=react-starter-from-source -o yaml
+   kubectl get httproute -A -l openriti.dev/component=react-starter-from-source -o yaml
    ```
 
 4. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=react-starter-from-source
+   kubectl get deployment -A -l openriti.dev/component=react-starter-from-source
    ```
 
 5. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=react-starter-from-source -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=react-starter-from-source --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=react-starter-from-source -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=react-starter-from-source --tail=50
    ```
 
 6. **Verify the web application URL:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=react-starter-from-source -o jsonpath='{.items[0].spec.hostnames[0]}'
+   kubectl get httproute -A -l openriti.dev/component=react-starter-from-source -o jsonpath='{.items[0].spec.hostnames[0]}'
    ```
 
 ## Clean Up
@@ -134,5 +134,5 @@ If the application is not accessible:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/web-apps/react-starter/react-web-app.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/web-apps/react-starter/react-web-app.yaml
 ```

@@ -71,7 +71,7 @@ Defines a component that:
 
 Represents the build output with:
 
-- Container image: `cr.openchoreo.dev/openchoreo/samples/greeter-service:latest`
+- Container image: `cr.openriti.dev/openriti-platform/samples/greeter-service:latest`
 - Configured to run on port 9090
 
 ### ReleaseBinding
@@ -98,7 +98,7 @@ Defines deployment settings for the `development` environment:
 Apply the sample:
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-with-embedded-traits/component-with-embedded-traits.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-with-embedded-traits/component-with-embedded-traits.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -112,7 +112,7 @@ kubectl get releasebinding demo-app-with-embedded-traits-development -o yaml | g
 Once deployed, test the greeter service. The service is exposed at the path `/{component-name}-{endpoint-name}`. For this sample, the component name is `demo-app-with-embedded-traits` and the endpoint name is `http`.
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/demo-app-with-embedded-traits-http/greeter/greet
+curl http://development-default.openritiapis.localhost:19080/demo-app-with-embedded-traits-http/greeter/greet
 ```
 
 Output:
@@ -122,7 +122,7 @@ Hello, Stranger!
 
 With a name parameter:
 ```bash
-curl "http://development-default.openchoreoapis.localhost:19080/demo-app-with-embedded-traits-http/greeter/greet?name=Alice"
+curl "http://development-default.openritiapis.localhost:19080/demo-app-with-embedded-traits-http/greeter/greet?name=Alice"
 ```
 
 Output:
@@ -166,7 +166,7 @@ Hello, Alice!
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-with-embedded-traits/component-with-embedded-traits.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-with-embedded-traits/component-with-embedded-traits.yaml
 ```
 
 ## Troubleshooting
@@ -185,30 +185,30 @@ If the application is not accessible or resources are not created:
 
 3. **Verify HTTPRoute is configured:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=demo-app-with-embedded-traits -o yaml
+   kubectl get httproute -A -l openriti.dev/component=demo-app-with-embedded-traits -o yaml
    ```
 
 4. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=demo-app-with-embedded-traits
+   kubectl get deployment -A -l openriti.dev/component=demo-app-with-embedded-traits
    ```
 
 5. **Check HorizontalPodAutoscaler status (embedded trait):**
    ```bash
-   kubectl get hpa -A -l openchoreo.dev/component=demo-app-with-embedded-traits
+   kubectl get hpa -A -l openriti.dev/component=demo-app-with-embedded-traits
    ```
 
 6. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=demo-app-with-embedded-traits -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=demo-app-with-embedded-traits --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=demo-app-with-embedded-traits -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=demo-app-with-embedded-traits --tail=50
    ```
 
 7. **Verify service endpoints:**
    ```bash
-   kubectl get service -A -l openchoreo.dev/component=demo-app-with-embedded-traits
+   kubectl get service -A -l openriti.dev/component=demo-app-with-embedded-traits
    ```
 
 8. **Verify PersistentVolumeClaim (developer-added trait):**
    ```bash
-   kubectl get pvc -A -l openchoreo.dev/component=demo-app-with-embedded-traits
+   kubectl get pvc -A -l openriti.dev/component=demo-app-with-embedded-traits
    ```

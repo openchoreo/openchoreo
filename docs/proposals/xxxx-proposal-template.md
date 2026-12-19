@@ -25,7 +25,7 @@ _A high-level overview of the proposal. Focus on the what and why._
 
 ## Motivation
 
-_Explain the problem this proposal is solving. Why is this feature necessary? What value does it add to OpenChoreo or its users?_
+_Explain the problem this proposal is solving. Why is this feature necessary? What value does it add to OpenRiti or its users?_
 
 ---
 
@@ -43,7 +43,7 @@ _What this proposal does **not** aim to solve (to set scope clearly)._
 
 ## Impact
 
-_Describe which areas of the OpenChoreo system will be affected (e.g., API Server, Controllers, CLI, SDKs). Include any considerations around backward compatibility, migration, or operational changes._
+_Describe which areas of the OpenRiti system will be affected (e.g., API Server, Controllers, CLI, SDKs). Include any considerations around backward compatibility, migration, or operational changes._
 
 ---
 

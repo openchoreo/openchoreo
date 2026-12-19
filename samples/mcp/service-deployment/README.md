@@ -1,6 +1,6 @@
-# Service Deployment with OpenChoreo MCP Server
+# Service Deployment with OpenRiti MCP Server
 
-This guide demonstrates how to deploy a REST API service from source code to production on OpenChoreo using the MCP server and AI assistants.
+This guide demonstrates how to deploy a REST API service from source code to production on OpenRiti using the MCP server and AI assistants.
 
 ## Prerequisites
 
@@ -8,10 +8,10 @@ Before starting this guide, ensure you have completed all [prerequisites](../REA
 
 Additionally, for service deployment you need:
 
-1. **OpenChoreo instance** with at least two environments configured (development and production)
+1. **OpenRiti instance** with at least two environments configured (development and production)
    - If you need to create environments, see the [platform configuration samples](../../platform-config/new-environments/)
 2. **Component workflows** configured (Docker or Buildpacks)
-   - Make sure you've installed the workflow plane. See [Setup Workflow Plane](https://openchoreo.dev/docs/getting-started/try-it-out/on-k3d-locally/#step-6-setup-workflow-plane-optional) guide.
+   - Make sure you've installed the workflow plane. See [Setup Workflow Plane](https://openriti.dev/docs/getting-started/try-it-out/on-k3d-locally/#step-6-setup-workflow-plane-optional) guide.
 
 ## Deployment Guides
 

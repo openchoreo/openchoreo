@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -24,7 +24,7 @@ var _ = Describe("License Header Checker", func() {
 	var header string
 	var currentYear string
 
-	const holder = "The OpenChoreo Authors"
+	const holder = "The OpenRiti Authors"
 
 	BeforeEach(func() {
 		var err error
@@ -86,8 +86,8 @@ var _ = Describe("License Header Checker", func() {
 
 	Describe("shortHeader", func() {
 		It("generates correct two-line format", func() {
-			h := shortHeader("2025", "The OpenChoreo Authors")
-			expected := "// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: Apache-2.0"
+			h := shortHeader("2025", "The OpenRiti Authors")
+			expected := "// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: Apache-2.0"
 			Expect(h).To(Equal(expected))
 		})
 
@@ -152,7 +152,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects file with wrong license identifier", func() {
-			bad := "// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: MIT\n\npackage main\n"
+			bad := "// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: MIT\n\npackage main\n"
 			path := writeFile("wronglicense.go", bad)
 
 			ok, err := hasValidHeader(path, holder)
@@ -161,7 +161,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects file with only copyright line and no SPDX", func() {
-			content := "// Copyright 2025 The OpenChoreo Authors\npackage main\n"
+			content := "// Copyright 2025 The OpenRiti Authors\npackage main\n"
 			path := writeFile("nospdx.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -170,7 +170,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects file with copyright and SPDX but no blank line after", func() {
-			content := "// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: Apache-2.0\npackage main\n"
+			content := "// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: Apache-2.0\npackage main\n"
 			path := writeFile("noblankafter.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -195,7 +195,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects lowercase copyright keyword", func() {
-			content := "// copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: Apache-2.0\n\npackage main\n"
+			content := "// copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: Apache-2.0\n\npackage main\n"
 			path := writeFile("lowercase.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -204,7 +204,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects copyright line without year", func() {
-			content := "// Copyright The OpenChoreo Authors\n// SPDX-License-Identifier: Apache-2.0\n\npackage main\n"
+			content := "// Copyright The OpenRiti Authors\n// SPDX-License-Identifier: Apache-2.0\n\npackage main\n"
 			path := writeFile("noyear.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -213,7 +213,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects header with hash-style comments", func() {
-			content := "# Copyright 2025 The OpenChoreo Authors\n# SPDX-License-Identifier: Apache-2.0\n\npackage main\n"
+			content := "# Copyright 2025 The OpenRiti Authors\n# SPDX-License-Identifier: Apache-2.0\n\npackage main\n"
 			path := writeFile("hashcomment.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -222,7 +222,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects SPDX line with wrong format", func() {
-			content := "// Copyright 2025 The OpenChoreo Authors\n// SPDX License Identifier: Apache-2.0\n\npackage main\n"
+			content := "// Copyright 2025 The OpenRiti Authors\n// SPDX License Identifier: Apache-2.0\n\npackage main\n"
 			path := writeFile("badspdx.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -236,7 +236,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("rejects file that starts with code before copyright", func() {
-			content := "package main\n// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: Apache-2.0\n"
+			content := "package main\n// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: Apache-2.0\n"
 			path := writeFile("codebeforecopyright.go", content)
 
 			ok, err := hasValidHeader(path, holder)
@@ -249,7 +249,7 @@ var _ = Describe("License Header Checker", func() {
 
 	Describe("stripExistingHeader", func() {
 		It("strips a valid header", func() {
-			src := []byte("// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: Apache-2.0\n\npackage main\n")
+			src := []byte("// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: Apache-2.0\n\npackage main\n")
 			result := stripExistingHeader(src)
 			Expect(string(result)).To(Equal("package main\n"))
 		})
@@ -261,7 +261,7 @@ var _ = Describe("License Header Checker", func() {
 		})
 
 		It("strips a header with a different license identifier", func() {
-			src := []byte("// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: MIT\n\npackage main\n")
+			src := []byte("// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: MIT\n\npackage main\n")
 			result := stripExistingHeader(src)
 			Expect(string(result)).To(Equal("package main\n"))
 		})
@@ -373,7 +373,7 @@ var _ = Describe("License Header Checker", func() {
 			})
 
 			It("replaces header with wrong license identifier", func() {
-				bad := "// Copyright 2025 The OpenChoreo Authors\n// SPDX-License-Identifier: MIT\n\npackage main\n"
+				bad := "// Copyright 2025 The OpenRiti Authors\n// SPDX-License-Identifier: MIT\n\npackage main\n"
 				path := writeFile("wronglicense.go", bad)
 
 				updated, err := process(path, header, holder, true)
@@ -391,7 +391,7 @@ var _ = Describe("License Header Checker", func() {
 			})
 
 			It("replaces copyright-only header (missing SPDX) without duplicating", func() {
-				bad := "// Copyright 2026 The OpenChoreo Authors\n\npackage main\n\nfunc main() {}\n"
+				bad := "// Copyright 2026 The OpenRiti Authors\n\npackage main\n\nfunc main() {}\n"
 				path := writeFile("copyrightonly.go", bad)
 
 				updated, err := process(path, header, holder, true)

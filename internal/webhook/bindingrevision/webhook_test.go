@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package bindingrevision
@@ -18,18 +18,18 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-func releaseBindingRevision() *openchoreov1alpha1.ReleaseBindingRevision {
-	return &openchoreov1alpha1.ReleaseBindingRevision{
+func releaseBindingRevision() *openritiv1alpha1.ReleaseBindingRevision {
+	return &openritiv1alpha1.ReleaseBindingRevision{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "rbr-", Namespace: "default"},
-		Spec: openchoreov1alpha1.ReleaseBindingRevisionSpec{
+		Spec: openritiv1alpha1.ReleaseBindingRevisionSpec{
 			Revision:     1,
-			Cause:        openchoreov1alpha1.RevisionCauseDeploy,
+			Cause:        openritiv1alpha1.RevisionCauseDeploy,
 			SnapshotHash: "hash-1",
-			BindingSpec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner:                           openchoreov1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
+			BindingSpec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner:                           openritiv1alpha1.ReleaseBindingOwner{ProjectName: "proj", ComponentName: "comp"},
 				Environment:                     "dev",
 				ReleaseName:                     "comp-abc123",
 				ComponentTypeEnvironmentConfigs: &runtime.RawExtension{Raw: []byte(`{"replicas":2,"cpu":"100m"}`)},
@@ -41,15 +41,15 @@ func releaseBindingRevision() *openchoreov1alpha1.ReleaseBindingRevision {
 	}
 }
 
-func resourceReleaseBindingRevision() *openchoreov1alpha1.ResourceReleaseBindingRevision {
-	return &openchoreov1alpha1.ResourceReleaseBindingRevision{
+func resourceReleaseBindingRevision() *openritiv1alpha1.ResourceReleaseBindingRevision {
+	return &openritiv1alpha1.ResourceReleaseBindingRevision{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "rrbr-", Namespace: "default"},
-		Spec: openchoreov1alpha1.ResourceReleaseBindingRevisionSpec{
+		Spec: openritiv1alpha1.ResourceReleaseBindingRevisionSpec{
 			Revision:     1,
-			Cause:        openchoreov1alpha1.RevisionCauseDeploy,
+			Cause:        openritiv1alpha1.RevisionCauseDeploy,
 			SnapshotHash: "hash-1",
-			BindingSpec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner:                          openchoreov1alpha1.ResourceReleaseBindingOwner{ProjectName: "proj", ResourceName: "db"},
+			BindingSpec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner:                          openritiv1alpha1.ResourceReleaseBindingOwner{ProjectName: "proj", ResourceName: "db"},
 				Environment:                    "dev",
 				ResourceRelease:                "db-abc123",
 				ResourceTypeEnvironmentConfigs: &runtime.RawExtension{Raw: []byte(`{"size":"small"}`)},
@@ -58,15 +58,15 @@ func resourceReleaseBindingRevision() *openchoreov1alpha1.ResourceReleaseBinding
 	}
 }
 
-func projectReleaseBindingRevision() *openchoreov1alpha1.ProjectReleaseBindingRevision {
-	return &openchoreov1alpha1.ProjectReleaseBindingRevision{
+func projectReleaseBindingRevision() *openritiv1alpha1.ProjectReleaseBindingRevision {
+	return &openritiv1alpha1.ProjectReleaseBindingRevision{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "prbr-", Namespace: "default"},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingRevisionSpec{
+		Spec: openritiv1alpha1.ProjectReleaseBindingRevisionSpec{
 			Revision:     1,
-			Cause:        openchoreov1alpha1.RevisionCauseDeploy,
+			Cause:        openritiv1alpha1.RevisionCauseDeploy,
 			SnapshotHash: "hash-1",
-			BindingSpec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:              openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "proj"},
+			BindingSpec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:              openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: "proj"},
 				Environment:        "dev",
 				ProjectRelease:     "proj-abc123",
 				EnvironmentConfigs: &runtime.RawExtension{Raw: []byte(`{"quota":{"cpu":"2"}}`)},
@@ -137,34 +137,34 @@ func expectDenied(resp admission.Response) {
 
 var _ = Describe("binding revision webhook", func() {
 	Context("ReleaseBindingRevision updates", func() {
-		g := NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ReleaseBindingRevision").GroupKind())
+		g := NewSpecGuard(openritiv1alpha1.GroupVersion.WithKind("ReleaseBindingRevision").GroupKind())
 
 		DescribeTable("rejects any change to the spec",
-			func(mutate func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec)) {
+			func(mutate func(s *openritiv1alpha1.ReleaseBindingRevisionSpec)) {
 				oldRev := releaseBindingRevision()
 				newRev := oldRev.DeepCopy()
 				mutate(&newRev.Spec)
 				expectDenied(g.Handle(ctx, update(oldRev, newRev)))
 			},
 			// The case CEL misses: same number of keys, one key replaced.
-			Entry("a config key replaced by another", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+			Entry("a config key replaced by another", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 				s.BindingSpec.ComponentTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"count":2,"cpu":"100m"}`)}
 			}),
-			Entry("a trait config key replaced by another", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+			Entry("a trait config key replaced by another", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 				s.BindingSpec.TraitEnvironmentConfigs["ingress"] = runtime.RawExtension{Raw: []byte(`{"path":"a.example.com"}`)}
 			}),
-			Entry("a config value changed", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+			Entry("a config value changed", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 				s.BindingSpec.ComponentTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"replicas":3,"cpu":"100m"}`)}
 			}),
-			Entry("a config key added", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+			Entry("a config key added", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 				s.BindingSpec.ComponentTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"replicas":2,"cpu":"100m","memory":"1Gi"}`)}
 			}),
-			Entry("the configs removed", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) {
+			Entry("the configs removed", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) {
 				s.BindingSpec.ComponentTypeEnvironmentConfigs = nil
 			}),
-			Entry("the release", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) { s.BindingSpec.ReleaseName = "comp-def456" }),
-			Entry("the revision number", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) { s.Revision = 2 }),
-			Entry("the change message", func(s *openchoreov1alpha1.ReleaseBindingRevisionSpec) { s.Message = "edited" }),
+			Entry("the release", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) { s.BindingSpec.ReleaseName = "comp-def456" }),
+			Entry("the revision number", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) { s.Revision = 2 }),
+			Entry("the change message", func(s *openritiv1alpha1.ReleaseBindingRevisionSpec) { s.Message = "edited" }),
 		)
 
 		// Fields the CRD preserves but the Go type does not declare: a typed
@@ -191,8 +191,8 @@ var _ = Describe("binding revision webhook", func() {
 		It("accepts metadata and status changes, keeping unknown fields", func() {
 			oldObj := withWorkloadOverrides(asMap(releaseBindingRevision()), map[string]any{"x": 1})
 			newObj := withWorkloadOverrides(asMap(releaseBindingRevision()), map[string]any{"x": 1})
-			newObj["metadata"].(map[string]any)["labels"] = map[string]any{"openchoreo.dev/release-binding": "comp-dev"}
-			newObj["metadata"].(map[string]any)["annotations"] = map[string]any{"openchoreo.dev/binding-generation": "3"}
+			newObj["metadata"].(map[string]any)["labels"] = map[string]any{"openriti.dev/release-binding": "comp-dev"}
+			newObj["metadata"].(map[string]any)["annotations"] = map[string]any{"openriti.dev/binding-generation": "3"}
 			newObj["status"] = map[string]any{"active": true}
 			Expect(g.Handle(ctx, update(oldObj, newObj)).Allowed).To(BeTrue())
 		})
@@ -214,7 +214,7 @@ var _ = Describe("binding revision webhook", func() {
 	})
 
 	Context("ResourceReleaseBindingRevision updates", func() {
-		g := NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ResourceReleaseBindingRevision").GroupKind())
+		g := NewSpecGuard(openritiv1alpha1.GroupVersion.WithKind("ResourceReleaseBindingRevision").GroupKind())
 
 		It("rejects a config key replaced by another", func() {
 			oldRev := resourceReleaseBindingRevision()
@@ -226,13 +226,13 @@ var _ = Describe("binding revision webhook", func() {
 		It("accepts metadata changes", func() {
 			oldRev := resourceReleaseBindingRevision()
 			newRev := oldRev.DeepCopy()
-			newRev.Labels = map[string]string{"openchoreo.dev/resource-release-binding": "db-dev"}
+			newRev.Labels = map[string]string{"openriti.dev/resource-release-binding": "db-dev"}
 			Expect(g.Handle(ctx, update(oldRev, newRev)).Allowed).To(BeTrue())
 		})
 	})
 
 	Context("ProjectReleaseBindingRevision updates", func() {
-		g := NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ProjectReleaseBindingRevision").GroupKind())
+		g := NewSpecGuard(openritiv1alpha1.GroupVersion.WithKind("ProjectReleaseBindingRevision").GroupKind())
 
 		It("rejects an environmentConfigs key replaced by another", func() {
 			oldRev := projectReleaseBindingRevision()
@@ -251,7 +251,7 @@ var _ = Describe("binding revision webhook", func() {
 		It("accepts metadata and status changes", func() {
 			oldRev := projectReleaseBindingRevision()
 			newRev := oldRev.DeepCopy()
-			newRev.Labels = map[string]string{"openchoreo.dev/project-release-binding": "proj-dev"}
+			newRev.Labels = map[string]string{"openriti.dev/project-release-binding": "proj-dev"}
 			newRev.Status.Active = true
 			Expect(g.Handle(ctx, update(oldRev, newRev)).Allowed).To(BeTrue())
 		})
@@ -275,7 +275,7 @@ var _ = Describe("binding revision webhook", func() {
 			updated.Spec.BindingSpec.ComponentTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"count":2,"cpu":"100m"}`)}
 			expectRejected(k8sClient.Update(ctx, updated), releaseBindingRevisionWebhook)
 
-			stored := &openchoreov1alpha1.ReleaseBindingRevision{}
+			stored := &openritiv1alpha1.ReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rev), stored)).To(Succeed())
 			Expect(string(stored.Spec.BindingSpec.ComponentTypeEnvironmentConfigs.Raw)).To(MatchJSON(`{"replicas":2,"cpu":"100m"}`))
 		})
@@ -285,16 +285,16 @@ var _ = Describe("binding revision webhook", func() {
 			Expect(k8sClient.Create(ctx, rev)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, rev) })
 
-			rev.Labels = map[string]string{"openchoreo.dev/release-binding": "comp-dev"}
+			rev.Labels = map[string]string{"openriti.dev/release-binding": "comp-dev"}
 			Expect(k8sClient.Update(ctx, rev)).To(Succeed())
 			rev.Status.Active = true
-			rev.Status.Health = openchoreov1alpha1.RevisionHealthHealthy
+			rev.Status.Health = openritiv1alpha1.RevisionHealthHealthy
 			Expect(k8sClient.Status().Update(ctx, rev)).To(Succeed())
 		})
 
 		It("rejects an unknown workloadOverrides key replacement written through the apiserver", func() {
 			obj := &unstructured.Unstructured{Object: withWorkloadOverrides(asMap(releaseBindingRevision()), map[string]any{"x": int64(1)})}
-			obj.SetAPIVersion(openchoreov1alpha1.GroupVersion.String())
+			obj.SetAPIVersion(openritiv1alpha1.GroupVersion.String())
 			obj.SetKind("ReleaseBindingRevision")
 			Expect(k8sClient.Create(ctx, obj)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
@@ -327,7 +327,7 @@ var _ = Describe("binding revision webhook", func() {
 			Expect(err.Error()).To(ContainSubstring("spec: Invalid value: " + ImmutableSpecMessage))
 			Expect(err.Error()).NotTo(ContainSubstring("admission webhook"))
 
-			stored := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+			stored := &openritiv1alpha1.ResourceReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rev), stored)).To(Succeed())
 			Expect(string(stored.Spec.BindingSpec.ResourceTypeEnvironmentConfigs.Raw)).To(MatchJSON(`{"size":"small"}`))
 		})
@@ -345,7 +345,7 @@ var _ = Describe("binding revision webhook", func() {
 			Expect(apierrors.IsInvalid(err)).To(BeTrue(), "expected an Invalid error, got %v", err)
 			Expect(err.Error()).To(ContainSubstring(ImmutableSpecMessage))
 
-			stored := &openchoreov1alpha1.ProjectReleaseBindingRevision{}
+			stored := &openritiv1alpha1.ProjectReleaseBindingRevision{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rev), stored)).To(Succeed())
 			Expect(string(stored.Spec.BindingSpec.EnvironmentConfigs.Raw)).To(MatchJSON(`{"quota":{"cpu":"2"}}`))
 		})

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auth
@@ -11,7 +11,7 @@ import (
 
 const successHTML = `<!doctype html>
 <meta charset="utf-8">
-<title>Success: OpenChoreo CLI</title>
+<title>Success: OpenRiti CLI</title>
 <style type="text/css">
 body {
   color: #1B1F23;
@@ -36,14 +36,14 @@ p { margin-top: 0; }
 </style>
 <body>
   <div class="box">
-    <h1 class="success">Successfully authenticated OpenChoreo CLI</h1>
+    <h1 class="success">Successfully authenticated OpenRiti CLI</h1>
     <p>You may now close this tab and return to the terminal.</p>
   </div>
 </body>`
 
 const errorHTML = `<!doctype html>
 <meta charset="utf-8">
-<title>Error: OpenChoreo CLI</title>
+<title>Error: OpenRiti CLI</title>
 <style type="text/css">
 body {
   color: #1B1F23;

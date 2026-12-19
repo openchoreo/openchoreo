@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ComponentRelease Controller", func() {
@@ -27,28 +27,28 @@ var _ = Describe("ComponentRelease Controller", func() {
 			Name:      resourceName,
 			Namespace: "default",
 		}
-		componentrelease := &openchoreov1alpha1.ComponentRelease{}
+		componentrelease := &openritiv1alpha1.ComponentRelease{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind ComponentRelease")
 			err := k8sClient.Get(ctx, typeNamespacedName, componentrelease)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreov1alpha1.ComponentRelease{
+				resource := &openritiv1alpha1.ComponentRelease{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreov1alpha1.ComponentReleaseSpec{
-						Owner: openchoreov1alpha1.ComponentReleaseOwner{
+					Spec: openritiv1alpha1.ComponentReleaseSpec{
+						Owner: openritiv1alpha1.ComponentReleaseOwner{
 							ProjectName:   "test-project",
 							ComponentName: "test-component",
 						},
-						ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-							Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+						ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+							Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 							Name: "deployment/test-type",
-							Spec: openchoreov1alpha1.ComponentTypeSpec{
+							Spec: openritiv1alpha1.ComponentTypeSpec{
 								WorkloadType: "deployment",
-								Resources: []openchoreov1alpha1.ResourceTemplate{
+								Resources: []openritiv1alpha1.ResourceTemplate{
 									{
 										ID: "deployment",
 										Template: &runtime.RawExtension{
@@ -58,13 +58,13 @@ var _ = Describe("ComponentRelease Controller", func() {
 								},
 							},
 						},
-						ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+						ComponentProfile: &openritiv1alpha1.ComponentProfile{
 							Parameters: &runtime.RawExtension{
 								Raw: []byte(`{"replicas":1,"image":"nginx:latest"}`),
 							},
-							Traits: []openchoreov1alpha1.ComponentProfileTrait{
+							Traits: []openritiv1alpha1.ComponentProfileTrait{
 								{
-									Kind:         openchoreov1alpha1.TraitRefKindTrait,
+									Kind:         openritiv1alpha1.TraitRefKindTrait,
 									Name:         "test-trait",
 									InstanceName: "test-instance",
 									Parameters: &runtime.RawExtension{
@@ -73,17 +73,17 @@ var _ = Describe("ComponentRelease Controller", func() {
 								},
 							},
 						},
-						Traits: []openchoreov1alpha1.ComponentReleaseTrait{
+						Traits: []openritiv1alpha1.ComponentReleaseTrait{
 							{
-								Kind: openchoreov1alpha1.TraitRefKindTrait,
+								Kind: openritiv1alpha1.TraitRefKindTrait,
 								Name: "test-trait",
-								Spec: openchoreov1alpha1.TraitSpec{
-									Parameters: &openchoreov1alpha1.SchemaSection{
+								Spec: openritiv1alpha1.TraitSpec{
+									Parameters: &openritiv1alpha1.SchemaSection{
 										OpenAPIV3Schema: &runtime.RawExtension{
 											Raw: []byte(`{"minReplicas":{"type":"integer"},"maxReplicas":{"type":"integer"}}`),
 										},
 									},
-									Creates: []openchoreov1alpha1.TraitCreate{
+									Creates: []openritiv1alpha1.TraitCreate{
 										{
 											Template: &runtime.RawExtension{
 												Raw: []byte(`{"apiVersion":"autoscaling/v2","kind":"HorizontalPodAutoscaler","metadata":{"name":"test-hpa"},"spec":{"minReplicas":2,"maxReplicas":10}}`),
@@ -93,15 +93,15 @@ var _ = Describe("ComponentRelease Controller", func() {
 								},
 							},
 						},
-						Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-							Container: openchoreov1alpha1.Container{
+						Workload: openritiv1alpha1.WorkloadTemplateSpec{
+							Container: openritiv1alpha1.Container{
 								Image:   "nginx:latest",
 								Command: []string{"/bin/sh"},
 								Args:    []string{"-c", "nginx -g 'daemon off;'"},
 							},
-							Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+							Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 								"http": {
-									Protocol: openchoreov1alpha1.EndpointProtocolHTTP,
+									Protocol: openritiv1alpha1.EndpointProtocolHTTP,
 									Port:     8080,
 								},
 							},
@@ -114,7 +114,7 @@ var _ = Describe("ComponentRelease Controller", func() {
 
 		AfterEach(func() {
 			// Cleanup logic after each test, like removing the resource instance.
-			resource := &openchoreov1alpha1.ComponentRelease{}
+			resource := &openritiv1alpha1.ComponentRelease{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

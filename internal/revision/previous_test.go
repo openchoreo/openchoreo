@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // act builds revision n, last activated at binding generation gen. previous
@@ -23,7 +23,7 @@ func act(n, gen, previous int64) Activation {
 		annotations[AnnotationKeyPreviousRevision] = strconv.FormatInt(previous, 10)
 	}
 	return Activation{
-		Object: &openchoreov1alpha1.ReleaseBindingRevision{ObjectMeta: metav1.ObjectMeta{
+		Object: &openritiv1alpha1.ReleaseBindingRevision{ObjectMeta: metav1.ObjectMeta{
 			Name: "b-r" + strconv.FormatInt(n, 10), Annotations: annotations}},
 		Number: n,
 	}

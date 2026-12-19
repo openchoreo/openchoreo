@@ -1,21 +1,21 @@
 # Templating
 
-This guide covers the OpenChoreo templating system for dynamic resource generation.
+This guide covers the OpenRiti templating system for dynamic resource generation.
 
 ## Overview
 
-OpenChoreo's templating system enables dynamic configuration through expressions embedded in YAML/JSON structures. Expressions are enclosed in `${}` and evaluated using CEL (Common Expression Language). The templating format, helper functions, and YAML integration are OpenChoreo-specific, while CEL is used only for expression evaluation within `${}`.
+OpenRiti's templating system enables dynamic configuration through expressions embedded in YAML/JSON structures. Expressions are enclosed in `${}` and evaluated using CEL (Common Expression Language). The templating format, helper functions, and YAML integration are OpenRiti-specific, while CEL is used only for expression evaluation within `${}`.
 
 Key components:
-- **Templating Format**: OpenChoreo-specific YAML/JSON structure with embedded expressions
+- **Templating Format**: OpenRiti-specific YAML/JSON structure with embedded expressions
 - **Expression Language**: CEL (Common Expression Language) for evaluating expressions inside `${}`
-- **Helper Functions**: OpenChoreo-provided functions like `oc_omit()`, `oc_merge()`, and `oc_generate_name()`
+- **Helper Functions**: OpenRiti-provided functions like `riti_omit()`, `riti_merge()`, and `riti_generate_name()`
 
 The templating engine is generic and can be used with any context variables. This guide demonstrates the engine capabilities using examples from ComponentTypes and Traits.
 
 ## Where Expressions Can Be Used
 
-OpenChoreo templates support expressions in three locations:
+OpenRiti templates support expressions in three locations:
 
 ### 1. Expression as Entire Value (Standalone)
 
@@ -280,7 +280,7 @@ decoded: ${string(base64.decode(parameters.encodedValue))}
 
 ## Built-in Functions
 
-### oc_omit()
+### riti_omit()
 
 Removes fields from output. Has two distinct behaviors depending on usage:
 
@@ -291,13 +291,13 @@ Removes fields from output. Has two distinct behaviors depending on usage:
 resources:
   limits:
     memory: ${parameters.memoryLimit}
-    cpu: ${has(parameters.cpuLimit) ? parameters.cpuLimit : oc_omit()}
+    cpu: ${has(parameters.cpuLimit) ? parameters.cpuLimit : riti_omit()}
     # When cpuLimit is missing, the entire 'cpu:' line is removed
 
 # Omit entire nested maps
 metadata:
   name: ${metadata.name}
-  annotations: ${has(parameters.annotations) ? parameters.annotations : oc_omit()}
+  annotations: ${has(parameters.annotations) ? parameters.annotations : riti_omit()}
   # When annotations is missing, the entire 'annotations:' key is removed
 ```
 
@@ -313,75 +313,75 @@ container: |
   }}
   # Keys are only included if the value exists
 
-# Use oc_omit() when conditional logic is involved
+# Use riti_omit() when conditional logic is involved
 container: |
   ${{
     "image": parameters.image,
-    "cpu": parameters.cpuLimit > 0 ? parameters.cpuLimit : oc_omit(),
-    "debug": parameters.environment == "dev" ? true : oc_omit()
+    "cpu": parameters.cpuLimit > 0 ? parameters.cpuLimit : riti_omit(),
+    "debug": parameters.environment == "dev" ? true : riti_omit()
   }}
   # Keys are conditionally included based on logic, not just existence
 ```
 
-### oc_merge(base, override, ...)
+### riti_merge(base, override, ...)
 Shallow merge two or more maps (later maps override earlier ones):
 
 ```yaml
 # Merge default and custom labels
 labels: |
-  ${oc_merge({"app": metadata.name, "version": "v1"}, parameters.customLabels)}
+  ${riti_merge({"app": metadata.name, "version": "v1"}, parameters.customLabels)}
 
 # Merge multiple maps
-config: ${oc_merge(defaults, layer1, layer2, layer3)}
+config: ${riti_merge(defaults, layer1, layer2, layer3)}
 ```
 
-### oc_generate_name(...args)
+### riti_generate_name(...args)
 Convert arguments to valid Kubernetes resource names (max 253 chars) with a hash suffix for uniqueness:
 
 ```yaml
 # Create valid ConfigMap name with hash
-name: ${oc_generate_name(metadata.name, "config", parameters.environment)}
+name: ${riti_generate_name(metadata.name, "config", parameters.environment)}
 # Result: "myapp-config-prod-a1b2c3d4" (lowercase, alphanumeric, hyphens + 8-char hash)
 
 # Handle special characters and add hash
-name: ${oc_generate_name("My_App", "Service!")}
+name: ${riti_generate_name("My_App", "Service!")}
 # Result: "my-app-service-e5f6g7h8"
 
 # Single argument also gets hash
-name: ${oc_generate_name("Hello World!")}
+name: ${riti_generate_name("Hello World!")}
 # Result: "hello-world-7f83b165"
 ```
 
 **Note:** The function always appends an 8-character hash suffix to ensure uniqueness. The hash is generated from the original input values, so the same inputs will always produce the same output.
 
-### oc_dns_label(...args)
-Same as `oc_generate_name` but enforces a 63-character limit, suitable for DNS label names (e.g., hostname subdomains in HTTPRoute). The hash suffix still guarantees uniqueness even after truncation:
+### riti_dns_label(...args)
+Same as `riti_generate_name` but enforces a 63-character limit, suitable for DNS label names (e.g., hostname subdomains in HTTPRoute). The hash suffix still guarantees uniqueness even after truncation:
 
 ```yaml
 # Generate a hostname subdomain label (≤63 chars) for webapp HTTPRoutes
 hostnames:
-  - ${oc_dns_label(endpointName, metadata.componentName, metadata.environmentName, metadata.componentNamespace)}.${gateway.ingress.external.https.host}
+  - ${riti_dns_label(endpointName, metadata.componentName, metadata.environmentName, metadata.componentNamespace)}.${gateway.ingress.external.https.host}
 # Result subdomain: "my-endpoint-my-service-dev-a1b2c3d4" (truncated to ≤63 chars if needed)
 ```
 
-Use `oc_dns_label` when the name appears as a hostname subdomain (RFC 1123 label, max 63 chars). Use `oc_generate_name` for all other Kubernetes resource names.
+Use `riti_dns_label` when the name appears as a hostname subdomain (RFC 1123 label, max 63 chars). Use `riti_generate_name` for all other Kubernetes resource names.
 
-### oc_generate_name_limit(maxLength, ...args)
-Same as `oc_generate_name` but truncates to the length given as the first argument. Use it when a resource kind has its own name limit, such as a CronJob (52 chars):
+### riti_generate_name_limit(maxLength, ...args)
+Same as `riti_generate_name` but truncates to the length given as the first argument. Use it when a resource kind has its own name limit, such as a CronJob (52 chars):
 
 ```yaml
 # CronJob name (≤52 chars)
-name: ${oc_generate_name_limit(52, metadata.componentName, metadata.environmentName)}
+name: ${riti_generate_name_limit(52, metadata.componentName, metadata.environmentName)}
 
 # Array input also works
-name: ${oc_generate_name_limit(52, [metadata.componentName, "backup"])}
+name: ${riti_generate_name_limit(52, [metadata.componentName, "backup"])}
 ```
 
-`maxLength` must be at most 253 and leave room for one character and one hyphen per name part plus the 8-character hash (for example, at least 10 for one part and 14 for three). A value outside that range fails the render. Numbers set in a Component's `parameters` reach CEL as floating-point values, so wrap a parameter-driven limit in `int()`, as in `oc_generate_name_limit(int(parameters.nameLimit), ...)`. For the same inputs, `oc_generate_name_limit(253, ...)` returns the same name as `oc_generate_name(...)`, and `oc_generate_name_limit(63, ...)` the same as `oc_dns_label(...)`.
+`maxLength` must be at most 253 and leave room for one character and one hyphen per name part plus the 8-character hash (for example, at least 10 for one part and 14 for three). A value outside that range fails the render. Numbers set in a Component's `parameters` reach CEL as floating-point values, so wrap a parameter-driven limit in `int()`, as in `riti_generate_name_limit(int(parameters.nameLimit), ...)`. For the same inputs, `riti_generate_name_limit(253, ...)` returns the same name as `riti_generate_name(...)`, and `riti_generate_name_limit(63, ...)` the same as `riti_dns_label(...)`.
 
-## OpenChoreo Resource Control Fields
+## OpenRiti Resource Control Fields
 
-OpenChoreo extends the templating system with special fields for dynamic resource generation:
+OpenRiti extends the templating system with special fields for dynamic resource generation:
 
 ### includeWhen - Conditional Resource Inclusion (ComponentType and Trait creates)
 
@@ -434,7 +434,7 @@ resources:
       apiVersion: v1
       kind: ConfigMap
       metadata:
-        name: ${oc_generate_name(metadata.name, db.name, "config")}
+        name: ${riti_generate_name(metadata.name, db.name, "config")}
       data:
         host: ${db.host}
         port: ${string(db.port)}
@@ -447,7 +447,7 @@ resources:
       apiVersion: v1
       kind: Service
       metadata:
-        name: ${oc_generate_name(metadata.name, portConfig.name)}
+        name: ${riti_generate_name(metadata.name, portConfig.name)}
       spec:
         selector: ${metadata.podSelectors}
         ports:
@@ -469,7 +469,7 @@ resources:
       apiVersion: v1
       kind: Secret
       metadata:
-        name: ${oc_generate_name(metadata.name, integration.name, "secret")}
+        name: ${riti_generate_name(metadata.name, integration.name, "secret")}
       type: Opaque
       stringData:
         api_key: ${integration.credentials.apiKey}
@@ -482,7 +482,7 @@ resources:
       apiVersion: v1
       kind: Service
       metadata:
-        name: ${oc_generate_name(metadata.name, port.name)}
+        name: ${riti_generate_name(metadata.name, port.name)}
       spec:
         ports:
           - port: ${port.port}
@@ -559,7 +559,7 @@ resources:
       apiVersion: v1
       kind: ConfigMap
       metadata:
-        name: ${oc_generate_name(metadata.name, config.key)}
+        name: ${riti_generate_name(metadata.name, config.key)}
       data:
         "${config.key}": ${config.value}
 ```
@@ -626,7 +626,7 @@ spec:
         apiVersion: v1
         kind: PersistentVolumeClaim
         metadata:
-          name: ${oc_generate_name(metadata.name, vol.name)}
+          name: ${riti_generate_name(metadata.name, vol.name)}
         spec:
           accessModes: ["ReadWriteOnce"]
           resources:
@@ -641,7 +641,7 @@ spec:
         apiVersion: v1
         kind: Secret
         metadata:
-          name: ${oc_generate_name(metadata.name, secret.name)}
+          name: ${riti_generate_name(metadata.name, secret.name)}
         type: Opaque
         stringData: ${secret.data}
 

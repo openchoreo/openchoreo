@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -11,8 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // decodeSpecStrict marshals an untyped MCP arg map and decodes it into a typed gen spec
@@ -67,10 +67,10 @@ func (t *Toolsets) RegisterCreateNamespace(s *mcp.Server, perms map[string]ToolP
 	}) (*mcp.CallToolResult, any, error) {
 		annotations := map[string]string{}
 		if args.DisplayName != "" {
-			annotations["openchoreo.dev/display-name"] = args.DisplayName
+			annotations["openriti.dev/display-name"] = args.DisplayName
 		}
 		if args.Description != "" {
-			annotations["openchoreo.dev/description"] = args.Description
+			annotations["openriti.dev/description"] = args.Description
 		}
 
 		createReq := &gen.CreateNamespaceJSONRequestBody{

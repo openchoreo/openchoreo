@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var (
@@ -55,8 +55,8 @@ func opCtx() string {
 
 func TestE2EBuild(t *testing.T) {
 	RegisterFailHandler(Fail)
-	fmt.Fprintf(GinkgoWriter, "Starting OpenChoreo build e2e suite\n")
-	RunSpecs(t, "OpenChoreo E2E Build Suite")
+	fmt.Fprintf(GinkgoWriter, "Starting OpenRiti build e2e suite\n")
+	RunSpecs(t, "OpenRiti E2E Build Suite")
 }
 
 var _ = BeforeSuite(func() {
@@ -69,7 +69,7 @@ var _ = BeforeSuite(func() {
 		"cluster not accessible with context %s:\n%s", kubeContext, output)
 
 	By("verifying workflow plane is present")
-	_, err = framework.Kubectl(wpCtx(), "get", "namespace", "openchoreo-workflow-plane")
+	_, err = framework.Kubectl(wpCtx(), "get", "namespace", "openriti-workflow-plane")
 	Expect(err).NotTo(HaveOccurred(),
 		"workflow plane not installed; run make e2e.setup with E2E_WITH_BUILD=true or make e2e.multi")
 

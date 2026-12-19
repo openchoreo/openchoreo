@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -18,14 +18,14 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	observermcp "github.com/openchoreo/openchoreo/internal/observer/mcp"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	mcpmiddleware "github.com/openchoreo/openchoreo/internal/server/middleware/mcp"
-	"github.com/openchoreo/openchoreo/internal/version"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpserver"
-	"github.com/openchoreo/openchoreo/pkg/mcp/tools"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	observermcp "github.com/openriti-platform/openriti/internal/observer/mcp"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	mcpmiddleware "github.com/openriti-platform/openriti/internal/server/middleware/mcp"
+	"github.com/openriti-platform/openriti/internal/version"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpaudit"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpserver"
+	"github.com/openriti-platform/openriti/pkg/mcp/tools"
 )
 
 // Exercise the production HTTP handlers and SDK, including context propagation.

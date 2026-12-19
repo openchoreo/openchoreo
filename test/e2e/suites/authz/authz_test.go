@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -13,8 +13,8 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 // deleteBindingAndWaitForRevocation deletes a ClusterAuthzRoleBinding and waits
@@ -120,7 +120,7 @@ var _ = Describe("Authorization", Ordered, Label("tier2"), func() {
 		})
 
 		It("should allow creating a component type in the test namespace", func() {
-			ctYAML := fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+			ctYAML := fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: e2e-authz-ct
@@ -589,13 +589,13 @@ spec:
 			}
 
 			By("creating additional project in ns-A via admin")
-			projAYAML := fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+			projAYAML := fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: %s
   namespace: %s
   labels:
-    openchoreo.dev/name: %s
+    openriti.dev/name: %s
 spec:
   deploymentPipelineRef:
     name: default
@@ -606,13 +606,13 @@ spec:
 			output, err := framework.KubectlApplyLiteral(kubeContext, projAYAML)
 			Expect(err).NotTo(HaveOccurred(), "create project A: %s", output)
 
-			projBYAML := fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+			projBYAML := fmt.Sprintf(`apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: %s
   namespace: %s
   labels:
-    openchoreo.dev/name: %s
+    openriti.dev/name: %s
 spec:
   deploymentPipelineRef:
     name: default

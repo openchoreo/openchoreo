@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -6,8 +6,8 @@ package controller
 import (
 	"strings"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 // ObservedResourceID returns the RenderedRelease id of an observed object:
@@ -25,11 +25,11 @@ func ObservedResourceID(apiVersion, kind, namespace, name string) string {
 // namespace.
 func ObservedResources(
 	namespace string,
-	claims []openchoreov1alpha1.ObservedResourceClaim,
-) []openchoreov1alpha1.ObservedResource {
-	resources := make([]openchoreov1alpha1.ObservedResource, 0, len(claims))
+	claims []openritiv1alpha1.ObservedResourceClaim,
+) []openritiv1alpha1.ObservedResource {
+	resources := make([]openritiv1alpha1.ObservedResource, 0, len(claims))
 	for _, c := range claims {
-		resources = append(resources, openchoreov1alpha1.ObservedResource{
+		resources = append(resources, openritiv1alpha1.ObservedResource{
 			ID:         ObservedResourceID(c.APIVersion, c.Kind, namespace, c.Name),
 			APIVersion: c.APIVersion,
 			Kind:       c.Kind,

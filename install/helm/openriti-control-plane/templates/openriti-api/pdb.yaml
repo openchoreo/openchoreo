@@ -1,0 +1,21 @@
+{{- if and .Values.openritiApi.enabled .Values.openritiApi.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+spec:
+  {{- if .Values.openritiApi.podDisruptionBudget.minAvailable }}
+  minAvailable: {{ .Values.openritiApi.podDisruptionBudget.minAvailable }}
+  {{- end }}
+  {{- if .Values.openritiApi.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ .Values.openritiApi.podDisruptionBudget.maxUnavailable }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: api-server
+      {{- include "openriti-control-plane.selectorLabels" . | nindent 6 }}
+{{- end }}

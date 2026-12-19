@@ -1,17 +1,17 @@
-This document describes the development process used by the OpenChoreo project.
+This document describes the development process used by the OpenRiti project.
 
 # Overview
 
-The OpenChoreo project uses an agile development process. We go through one week long development 
+The OpenRiti project uses an agile development process. We go through one week long development 
 sprints to design and implement the roadmap items. 
 
 Each Monday maintainers and contributors are expected to do the retrospective and planning and then continue with the week's assigned tasks.
 
 # Issue Tracking
 We use two GitHub boards to track issues.
-- [OpenChoreo Release Management](https://github.com/orgs/openchoreo/projects/5) - Tracks higher level 
+- [OpenRiti Release Management](https://github.com/orgs/openriti-platform/projects/5) - Tracks higher level 
 feature requirements, improvements and bugs. Features will be represented with type/epic issues. 
-- [OpenChoreo Development](https://github.com/orgs/openchoreo/projects/7) - Development teams track 
+- [OpenRiti Development](https://github.com/orgs/openriti-platform/projects/7) - Development teams track 
 tasks that will deliver new product features, bug fixes, improvements to the product. Only type/task issues will be added to this board.
 
 # Issue Triaging
@@ -53,7 +53,7 @@ Issue triaging should be done using Github issues. Maintainers and contributors 
 
 * Belongs to your Area label  
 * Belongs to New Feature, Improvement, Bug issue types
-* Not in 'OpenChoreo Release Management' project board
+* Not in 'OpenRiti Release Management' project board
 
 Then for each issue type follow the below sections
 
@@ -62,20 +62,20 @@ Then for each issue type follow the below sections
 Type/Feature represents feature requests opened by the community. These requests should be first taken through the approval process according to this (./../proposals/README.md) document. If approval is not granted then the issue should be closed off with the reason. If approval is granted:
 * Open a Type/Epic issue representing the new feature
 * Add relevant details to the epic
-* Add the epic to the [OpenChoreo Release Management](https://github.com/orgs/openchoreo/projects/5) project board and assign the milestone(v1.0.0, v1.1.0), area and priority
+* Add the epic to the [OpenRiti Release Management](https://github.com/orgs/openriti-platform/projects/5) project board and assign the milestone(v1.0.0, v1.1.0), area and priority
 * Close off the New Feature issue pointing to the epic
 
 ### Improvement triage process
 * Initiate a discussion within the issue to decide the validity of the requirement
 * If the improvement request is valid then assign the relevant milestone, area and priority
-* Add the improvement to the [OpenChoreo Release Management](https://github.com/orgs/openchoreo/projects/5) project board
+* Add the improvement to the [OpenRiti Release Management](https://github.com/orgs/openriti-platform/projects/5) project board
 
 ### Bug Triage Process
 * Initiate a discussion within the issue to decide the validity of the bug
 * If the bug is valid then assign the relevant milestone, area and priority
 * If backporting is needed, add a label in the format `backport/release-vX.Y` where release-vX.Y is the release branch which fix needs to be backported and X,Y represent the major and minor versions. In the case of multiple backports please add multiple labels representing each branch
   * This triggers the backport process, which is explained in [GitHub Workflow](github_workflow.md#backporting)
-* Add the bug to the [OpenChoreo Release Management](https://github.com/orgs/openchoreo/projects/5) project board
+* Add the bug to the [OpenRiti Release Management](https://github.com/orgs/openriti-platform/projects/5) project board
 
 
 
@@ -100,12 +100,12 @@ Each team gets together and retrospects the last sprint
 >
 > *Time and Date*: First Monday of the sprint
 
-Each team/contributor gets together and plans for the current sprint by picking tasks from the [OpenChoreo Development](https://github.com/orgs/openchoreo/projects/7) board backlog and moving them to the current iteration.
+Each team/contributor gets together and plans for the current sprint by picking tasks from the [OpenRiti Development](https://github.com/orgs/openriti-platform/projects/7) board backlog and moving them to the current iteration.
 
 #### Key Tasks
 - Pick tasks from backlog for the current sprint
 - If there aren't enough tasks in the backlog go through the Release Management Board and pick epics/improvements/bugs based on priority
-- For Epic and Improvement issues separately groom the issue and create subtasks accordingly and add subtasks to the OpenChoreo Development board backlog
+- For Epic and Improvement issues separately groom the issue and create subtasks accordingly and add subtasks to the OpenRiti Development board backlog
 - Add issues to the current iteration
 - Add Area labels if not present
 - Assign issues to contributors accordingly

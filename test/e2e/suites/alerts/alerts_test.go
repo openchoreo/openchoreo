@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -13,7 +13,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var (
@@ -113,7 +113,7 @@ var _ = Describe("Observability Alerts", Ordered, Label("tier3"), func() {
 		By("waiting for shared alert component pod to be Running")
 		Eventually(func(g Gomega) {
 			framework.AssertPodsRunning(g, dpCtx(), dpNs,
-				"openchoreo.dev/component="+componentAlerts)
+				"openriti.dev/component="+componentAlerts)
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 	})
 
@@ -138,7 +138,7 @@ var _ = Describe("Observability Alerts", Ordered, Label("tier3"), func() {
 		Eventually(func(g Gomega) {
 			out, err := framework.Kubectl(opCtx(),
 				"get", "observabilityalertrule", "-A",
-				"-l", "openchoreo.dev/component-uid",
+				"-l", "openriti.dev/component-uid",
 				"-o", `jsonpath={.items[*].spec.name}`,
 			)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -183,7 +183,7 @@ var _ = Describe("Observability Alerts", Ordered, Label("tier3"), func() {
 		for i := 0; i < 5; i++ {
 			out, err := framework.KubectlExecByLabel(
 				dpCtx(), dpNs,
-				"openchoreo.dev/component="+componentAlerts, "",
+				"openriti.dev/component="+componentAlerts, "",
 				"sh", "-c", fmt.Sprintf("echo %s; echo %s 1>&2", logSearchPhrase, logSearchPhrase),
 			)
 			lastExecOut = out
@@ -209,7 +209,7 @@ var _ = Describe("Observability Alerts", Ordered, Label("tier3"), func() {
 		Eventually(func(g Gomega) {
 			out, err := framework.Kubectl(opCtx(),
 				"get", "observabilityalertrule", "-A",
-				"-l", "openchoreo.dev/component-uid",
+				"-l", "openriti.dev/component-uid",
 				"-o", `jsonpath={.items[*].spec.name}`,
 			)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -350,7 +350,7 @@ func containsAlert(bodies []string, ruleName string) bool {
 // we keep an inline copy here.
 const alertRuleTraitManifest = `---
 # Trait for Alert Rules
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: observability-alert-rule
@@ -470,16 +470,16 @@ spec:
     - targetPlane: observabilityplane
       includeWhen: ${has(dataplane.observabilityPlaneRef)}
       template:
-        apiVersion: openchoreo.dev/v1alpha1
+        apiVersion: openriti.dev/v1alpha1
         kind: ObservabilityAlertRule
         metadata:
           name: ${metadata.name}-${trait.instanceName}
           namespace: ${metadata.namespace}
           labels:
             # Required for observability backends. Automatically populated by the controller.
-            openchoreo.dev/component-uid: ${metadata.componentUID}
-            openchoreo.dev/project-uid: ${metadata.projectUID}
-            openchoreo.dev/environment-uid: ${metadata.environmentUID}
+            openriti.dev/component-uid: ${metadata.componentUID}
+            openriti.dev/project-uid: ${metadata.projectUID}
+            openriti.dev/environment-uid: ${metadata.environmentUID}
         spec:
           name: ${trait.instanceName}
           description: ${parameters.description}
@@ -534,15 +534,15 @@ func buildComponentForLogsYAML(componentName, gitURL string) string {
 		panic(err)
 	}
 	comp := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "Component",
 		"metadata": map[string]any{
 			"name":      componentName,
 			"namespace": cpNs,
 			"labels": map[string]string{
-				"openchoreo.dev/name":      componentName,
-				"openchoreo.dev/project":   projectName,
-				"openchoreo.dev/component": componentName,
+				"openriti.dev/name":      componentName,
+				"openriti.dev/project":   projectName,
+				"openriti.dev/component": componentName,
 			},
 		},
 		"spec": map[string]any{
@@ -578,14 +578,14 @@ func workflowRunForLogsYAML(componentName, runName, gitURL string) string {
 		panic(err)
 	}
 	wfr := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "WorkflowRun",
 		"metadata": map[string]any{
 			"name":      runName,
 			"namespace": cpNs,
 			"labels": map[string]string{
-				"openchoreo.dev/project":   projectName,
-				"openchoreo.dev/component": componentName,
+				"openriti.dev/project":   projectName,
+				"openriti.dev/component": componentName,
 			},
 		},
 		"spec": map[string]any{

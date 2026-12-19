@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -6,9 +6,9 @@ package projectreleasebinding
 import (
 	"fmt"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 // evaluateReadiness derives NamespaceReady and ResourcesReady from the owned
@@ -19,8 +19,8 @@ import (
 // = False for the current generation) wins over per-entry health and surfaces
 // on both sub-conditions with Reason=ResourceApplyFailed.
 func (r *Reconciler) evaluateReadiness(
-	binding *openchoreov1alpha1.ProjectReleaseBinding,
-	rr *openchoreov1alpha1.RenderedRelease,
+	binding *openritiv1alpha1.ProjectReleaseBinding,
+	rr *openritiv1alpha1.RenderedRelease,
 ) {
 	if cond := renderedrelease.ApplyFailedCondition(rr); cond != nil {
 		controller.MarkFalseCondition(binding, ConditionNamespaceReady, ReasonResourceApplyFailed, cond.Message)
@@ -38,8 +38,8 @@ func (r *Reconciler) evaluateReadiness(
 // condition. Other Namespace objects the PE chose to render are not
 // considered here — those flow through ResourcesReady.
 func evaluateNamespaceReady(
-	binding *openchoreov1alpha1.ProjectReleaseBinding,
-	statuses []openchoreov1alpha1.RenderedManifestStatus,
+	binding *openritiv1alpha1.ProjectReleaseBinding,
+	statuses []openritiv1alpha1.RenderedManifestStatus,
 ) {
 	entry := findNamespaceEntry(statuses, binding.Status.Namespace)
 	if entry == nil {
@@ -48,10 +48,10 @@ func evaluateNamespaceReady(
 		return
 	}
 	switch entry.HealthStatus {
-	case openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusSuspended:
+	case openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusSuspended:
 		controller.MarkTrueCondition(binding, ConditionNamespaceReady, ReasonNamespaceReady,
 			fmt.Sprintf("Namespace %q is ready", binding.Status.Namespace))
-	case openchoreov1alpha1.HealthStatusDegraded:
+	case openritiv1alpha1.HealthStatusDegraded:
 		controller.MarkFalseCondition(binding, ConditionNamespaceReady, ReasonNamespaceDegraded,
 			fmt.Sprintf("Namespace %q is degraded", binding.Status.Namespace))
 	default:
@@ -65,8 +65,8 @@ func evaluateNamespaceReady(
 // flips the condition to False with Reason=ResourcesDegraded; any non-Healthy
 // non-Degraded entry flips it to Progressing.
 func evaluateResourcesReady(
-	binding *openchoreov1alpha1.ProjectReleaseBinding,
-	statuses []openchoreov1alpha1.RenderedManifestStatus,
+	binding *openritiv1alpha1.ProjectReleaseBinding,
+	statuses []openritiv1alpha1.RenderedManifestStatus,
 ) {
 	ns := binding.Status.Namespace
 	considered := 0
@@ -77,9 +77,9 @@ func evaluateResourcesReady(
 		}
 		considered++
 		switch st.HealthStatus {
-		case openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusSuspended:
+		case openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusSuspended:
 			// passes
-		case openchoreov1alpha1.HealthStatusDegraded:
+		case openritiv1alpha1.HealthStatusDegraded:
 			controller.MarkFalseCondition(binding, ConditionResourcesReady, ReasonResourcesDegraded,
 				fmt.Sprintf("Resource %q (%s) is degraded", st.ID, st.Kind))
 			return
@@ -97,9 +97,9 @@ func evaluateResourcesReady(
 // the project's data-plane namespace, or nil if not yet observed. Matched by
 // Group="" + Kind="Namespace" + Name == ns.
 func findNamespaceEntry(
-	statuses []openchoreov1alpha1.RenderedManifestStatus,
+	statuses []openritiv1alpha1.RenderedManifestStatus,
 	ns string,
-) *openchoreov1alpha1.RenderedManifestStatus {
+) *openritiv1alpha1.RenderedManifestStatus {
 	for i := range statuses {
 		if isNamespaceEntry(&statuses[i], ns) {
 			return &statuses[i]
@@ -110,6 +110,6 @@ func findNamespaceEntry(
 
 // isNamespaceEntry reports whether the given status entry is the project's
 // namespace, ns being binding.Status.Namespace.
-func isNamespaceEntry(st *openchoreov1alpha1.RenderedManifestStatus, ns string) bool {
+func isNamespaceEntry(st *openritiv1alpha1.RenderedManifestStatus, ns string) bool {
 	return st.Group == "" && st.Kind == "Namespace" && st.Name == ns
 }

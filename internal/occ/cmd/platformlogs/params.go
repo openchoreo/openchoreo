@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package platformlogs queries the platform logs held by one observability plane.
@@ -24,7 +24,7 @@ const (
 type LogsParams struct {
 	PlaneKind PlaneKind
 	PlaneName string
-	// Namespace is the OpenChoreo namespace holding the plane resource, for
+	// Namespace is the OpenRiti namespace holding the plane resource, for
 	// NamespacedPlane only. It does not filter the logs - PodNamespaces does.
 	Namespace string
 

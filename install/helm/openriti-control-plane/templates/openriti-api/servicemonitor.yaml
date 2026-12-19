@@ -1,0 +1,32 @@
+{{- if and .Values.openritiApi.enabled .Values.openritiApi.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  namespace: {{ .Values.openritiApi.metrics.serviceMonitor.namespace | default .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+    {{- with .Values.openritiApi.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  endpoints:
+    - interval: {{ .Values.openritiApi.metrics.serviceMonitor.interval | default "30s" }}
+      path: /metrics
+      port: http
+      scheme: http
+      {{- with .Values.openritiApi.metrics.serviceMonitor.scrapeTimeout }}
+      scrapeTimeout: {{ . }}
+      {{- end }}
+      {{- with .Values.openritiApi.metrics.serviceMonitor.relabelings }}
+      relabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      {{- include "openriti-control-plane.componentSelectorLabels" (dict "context" . "component" "api-server") | nindent 6 }}
+{{- end }}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterobservabilityplane_test
@@ -8,8 +8,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterobservabilityplane"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/clusterobservabilityplane"
 )
 
 func TestNewClusterObservabilityPlaneCreatedCondition(t *testing.T) {
@@ -78,7 +78,7 @@ func TestNewClusterObservabilityPlaneCreatedCondition_LastTransitionTimeSet(t *t
 }
 
 func TestClusterObservabilityPlaneCleanupFinalizerValue(t *testing.T) {
-	const want = "openchoreo.dev/clusterobservabilityplane-cleanup"
+	const want = "openriti.dev/clusterobservabilityplane-cleanup"
 	if clusterobservabilityplane.ClusterObservabilityPlaneCleanupFinalizer != want {
 		t.Errorf("ClusterObservabilityPlaneCleanupFinalizer: got %q, want %q",
 			clusterobservabilityplane.ClusterObservabilityPlaneCleanupFinalizer, want)

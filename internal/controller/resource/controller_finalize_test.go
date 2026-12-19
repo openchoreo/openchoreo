@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -17,43 +17,43 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 var _ = Describe("Finalizer", func() {
 	finCtx := context.Background()
 
-	newRes := func(name string, withFinalizer bool) *openchoreov1alpha1.Resource {
+	newRes := func(name string, withFinalizer bool) *openritiv1alpha1.Resource {
 		om := metav1.ObjectMeta{Name: name, Namespace: "default"}
 		if withFinalizer {
 			om.Finalizers = []string{ResourceFinalizer}
 		}
-		return &openchoreov1alpha1.Resource{
+		return &openritiv1alpha1.Resource{
 			ObjectMeta: om,
-			Spec: openchoreov1alpha1.ResourceSpec{
-				Owner: openchoreov1alpha1.ResourceOwner{ProjectName: "p"},
-				Type: openchoreov1alpha1.ResourceTypeRef{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+			Spec: openritiv1alpha1.ResourceSpec{
+				Owner: openritiv1alpha1.ResourceOwner{ProjectName: "p"},
+				Type: openritiv1alpha1.ResourceTypeRef{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "rt",
 				},
 			},
 		}
 	}
 
-	newRelease := func(name, ownerResource string) *openchoreov1alpha1.ResourceRelease {
-		return &openchoreov1alpha1.ResourceRelease{
+	newRelease := func(name, ownerResource string) *openritiv1alpha1.ResourceRelease {
+		return &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{
 					ProjectName:  "p",
 					ResourceName: ownerResource,
 				},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "rt",
-					Spec: openchoreov1alpha1.ResourceTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTypeManifest{
+					Spec: openritiv1alpha1.ResourceTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTypeManifest{
 							{
 								ID: "claim",
 								Template: &runtime.RawExtension{
@@ -67,15 +67,15 @@ var _ = Describe("Finalizer", func() {
 		}
 	}
 
-	newBinding := func(name, ownerResource string, withFinalizer bool) *openchoreov1alpha1.ResourceReleaseBinding {
+	newBinding := func(name, ownerResource string, withFinalizer bool) *openritiv1alpha1.ResourceReleaseBinding {
 		om := metav1.ObjectMeta{Name: name, Namespace: "default"}
 		if withFinalizer {
 			om.Finalizers = []string{"test-keep"}
 		}
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: om,
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "p",
 					ResourceName: ownerResource,
 				},
@@ -88,11 +88,11 @@ var _ = Describe("Finalizer", func() {
 		return fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(objs...).
-			WithStatusSubresource(&openchoreov1alpha1.Resource{}).
-			WithIndex(&openchoreov1alpha1.ResourceRelease{},
+			WithStatusSubresource(&openritiv1alpha1.Resource{}).
+			WithIndex(&openritiv1alpha1.ResourceRelease{},
 				controller.IndexKeyResourceReleaseOwnerResourceName,
 				controller.IndexResourceReleaseOwner).
-			WithIndex(&openchoreov1alpha1.ResourceReleaseBinding{},
+			WithIndex(&openritiv1alpha1.ResourceReleaseBinding{},
 				controller.IndexKeyResourceReleaseBindingOwnerResourceName,
 				controller.IndexResourceReleaseBindingOwner).
 			Build()
@@ -106,7 +106,7 @@ var _ = Describe("Finalizer", func() {
 		_, err := r.Reconcile(finCtx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(res)})
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.Resource{}
+		updated := &openritiv1alpha1.Resource{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(res), updated)).To(Succeed())
 		Expect(updated.Finalizers).To(ContainElement(ResourceFinalizer))
 	})
@@ -129,7 +129,7 @@ var _ = Describe("Finalizer", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(BeNumerically(">", 0))
 
-		updated := &openchoreov1alpha1.Resource{}
+		updated := &openritiv1alpha1.Resource{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(res), updated)).To(Succeed())
 		Expect(updated.DeletionTimestamp).NotTo(BeNil())
 		Expect(updated.Finalizers).To(ContainElement(ResourceFinalizer))
@@ -138,7 +138,7 @@ var _ = Describe("Finalizer", func() {
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 
-		updatedBinding := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updatedBinding := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(binding), updatedBinding)).To(Succeed())
 		Expect(updatedBinding.DeletionTimestamp).NotTo(BeNil())
 	})
@@ -181,17 +181,17 @@ var _ = Describe("Finalizer", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		// Resource is gone (fake client GCs once last finalizer is removed and DeletionTimestamp is set).
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(res), &openchoreov1alpha1.Resource{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(res), &openritiv1alpha1.Resource{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "Resource should have been GC'd after finalizer cleared")
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(release), &openchoreov1alpha1.ResourceRelease{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(release), &openritiv1alpha1.ResourceRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "owned ResourceRelease should be deleted")
 	})
 
 	It("does not delete bindings and blocks when retainPolicy is Retain", func() {
 		res := newRes("fin-retain", true)
 		binding := newBinding("fin-retain-binding", res.Name, true)
-		binding.Spec.RetainPolicy = openchoreov1alpha1.ResourceRetainPolicyRetain
+		binding.Spec.RetainPolicy = openritiv1alpha1.ResourceRetainPolicyRetain
 		cli := buildClient(res, binding)
 		r := &Reconciler{Client: cli, Scheme: scheme.Scheme}
 
@@ -207,11 +207,11 @@ var _ = Describe("Finalizer", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(BeNumerically(">", 0))
 
-		updatedBinding := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updatedBinding := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(binding), updatedBinding)).To(Succeed())
 		Expect(updatedBinding.DeletionTimestamp).To(BeNil(), "binding should NOT have been deleted automatically under Retain policy")
 
-		updated := &openchoreov1alpha1.Resource{}
+		updated := &openritiv1alpha1.Resource{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(res), updated)).To(Succeed())
 		Expect(updated.Finalizers).To(ContainElement(ResourceFinalizer), "resource finalizer should still be blocked")
 	})

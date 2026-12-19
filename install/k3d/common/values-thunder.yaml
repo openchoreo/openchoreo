@@ -7,11 +7,11 @@ httproute:
   enabled: true
   parentRefs:
     - name: gateway-default
-      namespace: openchoreo-control-plane
+      namespace: openriti-control-plane
   hostnames:
-    - thunder.openchoreo.localhost
+    - thunder.openriti.localhost
 
-# Not using nginx ingress in openchoreo
+# Not using nginx ingress in openriti
 ingress:
   enabled: false
 
@@ -25,10 +25,10 @@ hpa:
 configuration:
   server:
     httpOnly: true
-    publicUrl: "http://thunder.openchoreo.localhost:8080"
+    publicUrl: "http://thunder.openriti.localhost:8080"
 
   gateClient:
-    hostname: "thunder.openchoreo.localhost"
+    hostname: "thunder.openriti.localhost"
     port: 8080
     scheme: "http"
 
@@ -109,13 +109,13 @@ bootstrap:
       name: cors
       value:
         allowedOrigins:
-          - "http://openchoreo.localhost:8080"
+          - "http://openriti.localhost:8080"
 
     50-user-schema-and-users.yaml: |
       resource_type: user_type
       id: 01900000-0000-7000-8001-000000000010
       category: user
-      name: openchoreo-user
+      name: openriti-user
       ouHandle: default
       allowSelfRegistration: true
       systemAttributes:
@@ -147,11 +147,11 @@ bootstrap:
       ---
       resource_type: user
       id: 01900000-0000-7000-8001-000000000030
-      type: openchoreo-user
+      type: openriti-user
       ouHandle: default
       attributes:
-        username: admin@openchoreo.dev
-        email: admin@openchoreo.dev
+        username: admin@openriti.dev
+        email: admin@openriti.dev
         given_name: Admin
         family_name: User
       credentials:
@@ -159,11 +159,11 @@ bootstrap:
       ---
       resource_type: user
       id: 01900000-0000-7000-8001-000000000031
-      type: openchoreo-user
+      type: openriti-user
       ouHandle: default
       attributes:
-        username: developer@openchoreo.dev
-        email: developer@openchoreo.dev
+        username: developer@openriti.dev
+        email: developer@openriti.dev
         given_name: Developer
         family_name: User
       credentials:
@@ -171,11 +171,11 @@ bootstrap:
       ---
       resource_type: user
       id: 01900000-0000-7000-8001-000000000032
-      type: openchoreo-user
+      type: openriti-user
       ouHandle: default
       attributes:
-        username: platform-engineer@openchoreo.dev
-        email: platform-engineer@openchoreo.dev
+        username: platform-engineer@openriti.dev
+        email: platform-engineer@openriti.dev
         given_name: Platform
         family_name: Engineer
       credentials:
@@ -183,11 +183,11 @@ bootstrap:
       ---
       resource_type: user
       id: 01900000-0000-7000-8001-000000000033
-      type: openchoreo-user
+      type: openriti-user
       ouHandle: default
       attributes:
-        username: sre@openchoreo.dev
-        email: sre@openchoreo.dev
+        username: sre@openriti.dev
+        email: sre@openriti.dev
         given_name: SRE
         family_name: User
       credentials:
@@ -196,7 +196,7 @@ bootstrap:
       resource_type: group
       id: 01900000-0000-7000-8001-000000000040
       name: admins
-      description: Openchoreo Admins group
+      description: Openriti Admins group
       ouHandle: default
       members:
         - id: 01900000-0000-7000-8001-000000000030
@@ -205,7 +205,7 @@ bootstrap:
       resource_type: group
       id: 01900000-0000-7000-8001-000000000041
       name: developers
-      description: Openchoreo Developers group
+      description: Openriti Developers group
       ouHandle: default
       members:
         - id: 01900000-0000-7000-8001-000000000031
@@ -214,7 +214,7 @@ bootstrap:
       resource_type: group
       id: 01900000-0000-7000-8001-000000000042
       name: platform-engineers
-      description: Openchoreo Platform Engineers group
+      description: Openriti Platform Engineers group
       ouHandle: default
       members:
         - id: 01900000-0000-7000-8001-000000000032
@@ -223,7 +223,7 @@ bootstrap:
       resource_type: group
       id: 01900000-0000-7000-8001-000000000043
       name: sres
-      description: Openchoreo SREs group
+      description: Openriti SREs group
       ouHandle: default
       members:
         - id: 01900000-0000-7000-8001-000000000033
@@ -257,12 +257,12 @@ bootstrap:
       ouId: 01900000-0000-7000-8000-000000000001
       name: RCA Agent
       type: m2m
-      description: OpenChoreo RCA Agent Client
+      description: OpenRiti RCA Agent Client
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-rca-agent
-            clientSecret: openchoreo-rca-agent-secret
+            clientId: openriti-rca-agent
+            clientSecret: openriti-rca-agent-secret
             grantTypes:
               - client_credentials
             tokenEndpointAuthMethod: client_secret_post
@@ -277,19 +277,19 @@ bootstrap:
       resource_type: application
       id: 01900000-0000-7000-8001-000000000063
       ouId: 01900000-0000-7000-8000-000000000001
-      name: OpenChoreo CLI
+      name: OpenRiti CLI
       type: custom
       authFlowId: 01900000-0000-7000-8000-000000000061
-      description: OpenChoreo CLI Default Application
-      logoUrl: "https://cdn.statically.io/gh/openchoreo/openchoreo.github.io@main/static/img/openchoreo-logo.png"
+      description: OpenRiti CLI Default Application
+      logoUrl: "https://cdn.statically.io/gh/openriti-platform/website@main/static/img/openriti-logo.png"
       allowedUserTypes:
-        - openchoreo-user
+        - openriti-user
       assertion:
         validityPeriod: 3600
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-cli
+            clientId: openriti-cli
             redirectUris:
               - "http://127.0.0.1:55152/auth-callback"
             grantTypes:
@@ -344,8 +344,8 @@ bootstrap:
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-system-app
-            clientSecret: openchoreo-system-app-secret
+            clientId: openriti-system-app
+            clientSecret: openriti-system-app-secret
             grantTypes:
               - client_credentials
             tokenEndpointAuthMethod: client_secret_post
@@ -369,8 +369,8 @@ bootstrap:
       ---
       resource_type: role
       id: 01900000-0000-7000-8001-000000000050
-      name: OpenChoreo System Automation
-      description: Grants the OpenChoreo system application access to the ThunderID management API
+      name: OpenRiti System Automation
+      description: Grants the OpenRiti system application access to the ThunderID management API
       ouHandle: default
       permissions:
         - resourceServerId: 01900000-0000-7000-8000-000000000020
@@ -389,7 +389,7 @@ bootstrap:
       authFlowId: 01900000-0000-7000-8000-000000000061
       description: User MCP app to be used by terminals and user facing AI agents
       allowedUserTypes:
-        - openchoreo-user
+        - openriti-user
       assertion:
         validityPeriod: 3600
       inboundAuthConfig:
@@ -459,12 +459,12 @@ bootstrap:
       ouId: 01900000-0000-7000-8000-000000000001
       name: Workload Publisher
       type: m2m
-      description: OpenChoreo Workload Publisher Client for creating workloads from CI workflows
+      description: OpenRiti Workload Publisher Client for creating workloads from CI workflows
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-workload-publisher-client
-            clientSecret: openchoreo-workload-publisher-secret
+            clientId: openriti-workload-publisher-client
+            clientSecret: openriti-workload-publisher-secret
             grantTypes:
               - client_credentials
             tokenEndpointAuthMethod: client_secret_post
@@ -475,18 +475,18 @@ bootstrap:
                 clientConfig:
                   validityPeriod: 3600
 
-    59-openchoreo-observer-app.yaml: |
+    59-openriti-observer-app.yaml: |
       resource_type: application
       id: 01900000-0000-7000-8001-000000000068
       ouId: 01900000-0000-7000-8000-000000000001
-      name: OpenChoreo Observer Resource Reader
+      name: OpenRiti Observer Resource Reader
       type: m2m
-      description: OpenChoreo Observer Resource Reader Client
+      description: OpenRiti Observer Resource Reader Client
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-observer-resource-reader-client
-            clientSecret: openchoreo-observer-resource-reader-client-secret
+            clientId: openriti-observer-resource-reader-client
+            clientSecret: openriti-observer-resource-reader-client-secret
             grantTypes:
               - client_credentials
             tokenEndpointAuthMethod: client_secret_post
@@ -503,12 +503,12 @@ bootstrap:
       ouId: 01900000-0000-7000-8000-000000000001
       name: FinOps Agent
       type: m2m
-      description: OpenChoreo FinOps Agent Client
+      description: OpenRiti FinOps Agent Client
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-finops-agent
-            clientSecret: openchoreo-finops-agent-secret
+            clientId: openriti-finops-agent
+            clientSecret: openriti-finops-agent-secret
             grantTypes:
               - client_credentials
             tokenEndpointAuthMethod: client_secret_post
@@ -544,19 +544,19 @@ bootstrap:
     # ThunderID answers invalid_target unless a resource server carries the
     # `resource` an MCP client sends, so each identifier must stay identical to
     # the plane's advertised `.well-known/oauth-protected-resource` value.
-    62-openchoreo-resource-servers.yaml: |
+    62-openriti-resource-servers.yaml: |
       resource_type: resource_server
       id: 01900000-0000-7000-8001-000000000070
-      name: OpenChoreo Control Plane
-      description: OpenChoreo control plane MCP server
-      identifier: "http://api.openchoreo.localhost:8080/mcp"
+      name: OpenRiti Control Plane
+      description: OpenRiti control plane MCP server
+      identifier: "http://api.openriti.localhost:8080/mcp"
       type: MCP
       ouHandle: default
       ---
       resource_type: resource_server
       id: 01900000-0000-7000-8001-000000000071
-      name: OpenChoreo Observability Plane
-      description: OpenChoreo observability plane MCP server
-      identifier: "http://observer.openchoreo.localhost:11080/mcp"
+      name: OpenRiti Observability Plane
+      description: OpenRiti observability plane MCP server
+      identifier: "http://observer.openriti.localhost:11080/mcp"
       type: MCP
       ouHandle: default

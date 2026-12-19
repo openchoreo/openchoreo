@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 // stubPlatformLogsAdapter records the params it was called with and returns a
@@ -51,7 +51,7 @@ func TestPlatformLogsService_QueryPlatformLogs(t *testing.T) {
 			Log:             "reconcile failed",
 			LogLevel:        "ERROR",
 			ClusterInstance: "cluster1",
-			NamespaceName:   "openchoreo-control-plane",
+			NamespaceName:   "openriti-control-plane",
 			PodName:         "controller-manager-7f58b689b5-pwsb5",
 			ContainerName:   "manager",
 		}},
@@ -61,8 +61,8 @@ func TestPlatformLogsService_QueryPlatformLogs(t *testing.T) {
 
 	svc := NewPlatformLogsService(adapter, testLogger())
 	resp, err := svc.QueryPlatformLogs(context.Background(), &types.PlatformLogsQueryRequest{
-		Namespaces: []string{"openchoreo-control-plane"},
-		Labels:     map[string]string{"openchoreo.dev/plane": "controlplane"},
+		Namespaces: []string{"openriti-control-plane"},
+		Labels:     map[string]string{"openriti.dev/plane": "controlplane"},
 		StartTime:  "2026-08-14T16:30:00Z",
 		EndTime:    "2026-08-14T17:30:00Z",
 		Limit:      100,
@@ -70,8 +70,8 @@ func TestPlatformLogsService_QueryPlatformLogs(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{"openchoreo-control-plane"}, adapter.got.Namespaces)
-	assert.Equal(t, map[string]string{"openchoreo.dev/plane": "controlplane"}, adapter.got.Labels)
+	assert.Equal(t, []string{"openriti-control-plane"}, adapter.got.Namespaces)
+	assert.Equal(t, map[string]string{"openriti.dev/plane": "controlplane"}, adapter.got.Labels)
 	assert.Equal(t, time.Date(2026, 8, 14, 16, 30, 0, 0, time.UTC), adapter.got.StartTime)
 
 	require.Len(t, resp.Logs, 1)
@@ -134,9 +134,9 @@ func filterValuesRequest() *types.PlatformLogFilterValuesRequest {
 		ValueSearch: "controller",
 		MaxValues:   100,
 		Query: types.PlatformLogsQueryRequest{
-			Namespaces: []string{"openchoreo-control-plane"},
+			Namespaces: []string{"openriti-control-plane"},
 			PodNames:   []string{"already-selected"},
-			Labels:     map[string]string{"openchoreo.dev/plane": "controlplane"},
+			Labels:     map[string]string{"openriti.dev/plane": "controlplane"},
 			StartTime:  "2026-08-14T16:30:00Z",
 			EndTime:    "2026-08-14T17:30:00Z",
 		},
@@ -166,8 +166,8 @@ func TestPlatformLogsService_FilterValues_Query(t *testing.T) {
 	assert.Equal(t, "controller", adapter.gotFilterValues.ValueSearch)
 	assert.Equal(t, 100, adapter.gotFilterValues.MaxValues)
 	assert.Equal(t, time.Date(2026, 8, 14, 16, 30, 0, 0, time.UTC), adapter.gotFilterValues.Query.StartTime)
-	assert.Equal(t, []string{"openchoreo-control-plane"}, adapter.gotFilterValues.Query.Namespaces)
-	assert.Equal(t, map[string]string{"openchoreo.dev/plane": "controlplane"}, adapter.gotFilterValues.Query.Labels)
+	assert.Equal(t, []string{"openriti-control-plane"}, adapter.gotFilterValues.Query.Namespaces)
+	assert.Equal(t, map[string]string{"openriti.dev/plane": "controlplane"}, adapter.gotFilterValues.Query.Labels)
 
 	assert.Equal(t, "podName", resp.Filter)
 	require.Len(t, resp.Values, 2)

@@ -1,8 +1,8 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package mcpserver holds the go-sdk settings shared by every OpenChoreo MCP
-// server: openchoreo-api, the observer and the STDIO server.
+// Package mcpserver holds the go-sdk settings shared by every OpenRiti MCP
+// server: openriti-api, the observer and the STDIO server.
 package mcpserver
 
 import (
@@ -12,7 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/openchoreo/openchoreo/internal/version"
+	"github.com/openriti-platform/openriti/internal/version"
 )
 
 // CacheScopePrivate marks a result as reusable only by the requesting user's

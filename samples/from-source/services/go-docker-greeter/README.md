@@ -2,7 +2,7 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a simple Go REST service in Choreo from the source code.
+This sample demonstrates how to deploy a simple Go REST service in OpenRiti from the source code.
 The service exposes one REST endpoint.
 
 Exposed REST endpoints:
@@ -14,14 +14,14 @@ Exposed REST endpoints:
 **Functionality:** Sends a greeting to the user.
 
 The source code is available at:
-https://github.com/openchoreo/sample-workloads/tree/main/service-go-greeter
+https://github.com/openriti-platform/sample-workloads/tree/main/service-go-greeter
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo. It will also trigger a workflow by creating a workflow resource.
+The following command will create the relevant resources in OpenRiti. It will also trigger a workflow by creating a workflow resource.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/services/go-docker-greeter/greeting-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/go-docker-greeter/greeting-service.yaml
 ```
 
 > [!NOTE]
@@ -56,7 +56,7 @@ After the workflow completes, verify the deployment is ready:
 kubectl get releasebinding greeting-service-development -n default -o jsonpath='{.status.conditions}' | jq .
 
 # Verify deployment is ready
-kubectl get deployment -A -l openchoreo.dev/component=greeting-service
+kubectl get deployment -A -l openriti.dev/component=greeting-service
 ```
 
 ## Step 4: Test the Application
@@ -65,8 +65,8 @@ First, get the service URL from the HTTPRoute:
 
 ```bash
 # Get the hostname and path prefix from the HTTPRoute
-HOSTNAME=$(kubectl get httproute -A -l openchoreo.dev/component=greeting-service -o jsonpath='{.items[0].spec.hostnames[0]}')
-PATH_PREFIX=$(kubectl get httproute -A -l openchoreo.dev/component=greeting-service -o jsonpath='{.items[0].spec.rules[0].matches[0].path.value}')
+HOSTNAME=$(kubectl get httproute -A -l openriti.dev/component=greeting-service -o jsonpath='{.items[0].spec.hostnames[0]}')
+PATH_PREFIX=$(kubectl get httproute -A -l openriti.dev/component=greeting-service -o jsonpath='{.items[0].spec.rules[0].matches[0].path.value}')
 ```
 
 ### Basic Greet
@@ -83,7 +83,7 @@ curl "http://${HOSTNAME}:19080${PATH_PREFIX}/greeter/greet?name=Alice"
 The service is exposed at the base path `/{component-name}-{endpoint-name}`. For this sample, the component name is `greeting-service`.
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080//greeting-service-greeter-api/greeter/greet
+curl http://development-default.openritiapis.localhost:19080//greeting-service-greeter-api/greeter/greet
 ```
 
 ## Troubleshooting
@@ -132,17 +132,17 @@ If the application is not accessible:
 
 3. **Verify HTTPRoute is configured:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=greeting-service -o yaml
+   kubectl get httproute -A -l openriti.dev/component=greeting-service -o yaml
    ```
 
 4. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=greeting-service
+   kubectl get deployment -A -l openriti.dev/component=greeting-service
    ```
 
 5. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=greeting-service -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=greeting-service --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=greeting-service -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=greeting-service --tail=50
    ```
 
 ## Clean Up
@@ -150,5 +150,5 @@ If the application is not accessible:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/services/go-docker-greeter/greeting-service.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/services/go-docker-greeter/greeting-service.yaml
 ```

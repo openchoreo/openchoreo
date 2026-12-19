@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package endpointpipeline renders the inlined (Cluster)EndpointType.spec.resources
@@ -12,7 +12,7 @@
 // internal/pipeline/component/renderer; it does not import controller-runtime.
 //
 // The CEL context exposes ${metadata.*}, ${parameters.*},
-// ${environmentConfigs.*}, ${visibility}, ${backends}, ${dataplane.*},
+// ${environmentConfigs.*}, ${visibility}, ${backends}, ${rules}, ${dataplane.*},
 // ${environment.*}, and the effective ${gateway.*}.
 package endpointpipeline
 
@@ -24,10 +24,10 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/renderer"
-	"github.com/openchoreo/openchoreo/internal/schema"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/renderer"
+	"github.com/openriti-platform/openriti/internal/schema"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // Option is a function that configures a Pipeline.
@@ -257,12 +257,18 @@ func buildBaseContext(input *RenderInput) (map[string]any, error) {
 		visibility = append(visibility, string(v))
 	}
 
+	rules := input.Rules
+	if rules == nil {
+		rules = []Rule{}
+	}
+
 	return structToMap(BaseContext{
 		Metadata:           md,
 		Parameters:         parameters,
 		EnvironmentConfigs: envConfigs,
 		Visibility:         visibility,
 		Backends:           input.Backends,
+		Rules:              rules,
 		DataPlane:          input.DataPlane,
 		Environment:        input.Environment,
 		Gateway:            input.Environment.Gateway,

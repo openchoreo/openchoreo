@@ -1,4 +1,4 @@
-# Copyright 2025 The OpenChoreo Authors
+# Copyright 2025 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
@@ -26,7 +26,7 @@ from src.agent.middleware import (
 from src.agent.stream_parser import ChatResponseParser
 from src.agent.tool_registry import (
     OBSERVABILITY_TOOLS,
-    OPENCHOREO_TOOLS,
+    OPENRITI_TOOLS,
     TOOL_ACTIVE_FORMS,
     TOOLS,
 )
@@ -94,7 +94,7 @@ class Agent:
         template_context = {
             "tools": tools,
             "observability_tools": [t for t in tools if t.name in OBSERVABILITY_TOOLS],
-            "openchoreo_tools": [t for t in tools if t.name in OPENCHOREO_TOOLS],
+            "openriti_tools": [t for t in tools if t.name in OPENRITI_TOOLS],
             **extensions.prompt_context(),
         }
         if context:

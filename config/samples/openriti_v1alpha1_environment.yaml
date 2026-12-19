@@ -1,0 +1,12 @@
+apiVersion: openriti.dev/v1alpha1
+kind: Environment
+metadata:
+  labels:
+    app.kubernetes.io/name: openriti
+    app.kubernetes.io/managed-by: kustomize
+  name: environment-sample
+spec:
+  dataPlaneRef:
+    kind: DataPlane
+    name: default
+  isProduction: false

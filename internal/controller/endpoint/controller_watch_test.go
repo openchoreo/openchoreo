@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -16,13 +16,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("Watch mappers", func() {
 	watchCtx := context.Background()
 
-	inNamespace := func(ep *openchoreov1alpha1.Endpoint, ns string) *openchoreov1alpha1.Endpoint {
+	inNamespace := func(ep *openritiv1alpha1.Endpoint, ns string) *openritiv1alpha1.Endpoint {
 		ep.Namespace = ns
 		return ep
 	}
@@ -31,8 +31,8 @@ var _ = Describe("Watch mappers", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(objs...).
-			WithIndex(&openchoreov1alpha1.Endpoint{}, endpointTypeRefIndex, indexEndpointTypeRef).
-			WithIndex(&openchoreov1alpha1.Endpoint{}, backendComponentIndex, indexBackendComponents).
+			WithIndex(&openritiv1alpha1.Endpoint{}, endpointTypeRefIndex, indexEndpointTypeRef).
+			WithIndex(&openritiv1alpha1.Endpoint{}, backendComponentIndex, indexBackendComponents).
 			Build()
 		return &Reconciler{Client: cli, Scheme: scheme.Scheme}
 	}
@@ -50,17 +50,17 @@ var _ = Describe("Watch mappers", func() {
 	})
 
 	It("indexes an omitted type kind as a namespaced EndpointType", func() {
-		ep := newEndpoint("ep", "p", openchoreov1alpha1.EndpointTypeRef{Name: "http"})
+		ep := newEndpoint("ep", "p", openritiv1alpha1.EndpointTypeRef{Name: "http"})
 		Expect(indexEndpointTypeRef(ep)).To(Equal([]string{"EndpointType:http"}))
 	})
 
 	It("maps a namespaced EndpointType to referencing Endpoints in its namespace only", func() {
 		r := buildReconciler(
-			inNamespace(newEndpoint("a", "p", openchoreov1alpha1.EndpointTypeRef{Name: "http"}), "ns1"),
-			inNamespace(newEndpoint("b", "p", openchoreov1alpha1.EndpointTypeRef{Name: "http"}), "ns2"),
+			inNamespace(newEndpoint("a", "p", openritiv1alpha1.EndpointTypeRef{Name: "http"}), "ns1"),
+			inNamespace(newEndpoint("b", "p", openritiv1alpha1.EndpointTypeRef{Name: "http"}), "ns2"),
 			inNamespace(newEndpoint("c", "p", clusterTypeRef("http")), "ns1"),
 		)
-		et := &openchoreov1alpha1.EndpointType{ObjectMeta: metav1.ObjectMeta{Name: "http", Namespace: "ns1"}}
+		et := &openritiv1alpha1.EndpointType{ObjectMeta: metav1.ObjectMeta{Name: "http", Namespace: "ns1"}}
 		Expect(r.listEndpointsForEndpointType(watchCtx, et)).To(ConsistOf(request("ns1", "a")))
 	})
 
@@ -68,9 +68,9 @@ var _ = Describe("Watch mappers", func() {
 		r := buildReconciler(
 			inNamespace(newEndpoint("a", "p", clusterTypeRef("http")), "ns1"),
 			inNamespace(newEndpoint("b", "p", clusterTypeRef("http")), "ns2"),
-			inNamespace(newEndpoint("c", "p", openchoreov1alpha1.EndpointTypeRef{Name: "http"}), "ns1"),
+			inNamespace(newEndpoint("c", "p", openritiv1alpha1.EndpointTypeRef{Name: "http"}), "ns1"),
 		)
-		cet := &openchoreov1alpha1.ClusterEndpointType{ObjectMeta: metav1.ObjectMeta{Name: "http"}}
+		cet := &openritiv1alpha1.ClusterEndpointType{ObjectMeta: metav1.ObjectMeta{Name: "http"}}
 		Expect(r.listEndpointsForClusterEndpointType(watchCtx, cet)).
 			To(ConsistOf(request("ns1", "a"), request("ns2", "b")))
 	})

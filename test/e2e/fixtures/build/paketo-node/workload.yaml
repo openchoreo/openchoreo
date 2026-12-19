@@ -1,7 +1,7 @@
 # Workload descriptor (parsed by `occ workload create --descriptor`).
 # This is NOT a Workload CR — fields live at the top level, not under `spec:`.
-# Match the openchoreo/sample-workloads convention.
-apiVersion: openchoreo.dev/v1alpha1
+# Match the openriti/sample-workloads convention.
+apiVersion: openriti.dev/v1alpha1
 metadata:
   name: pkt-svc
 endpoints:

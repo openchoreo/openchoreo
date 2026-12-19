@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -14,19 +14,19 @@ import (
 // Observer gateway coordinates inside the e2e cluster. Set by `_e2e.install-op`
 // in make/e2e.mk — keep these values in sync.
 const (
-	ObserverNamespace = "openchoreo-observability-plane"
+	ObserverNamespace = "openriti-observability-plane"
 	ObserverService   = "gateway-default"
 	observerURL       = "http://observer.e2e-op.local:21080"
 
 	// Thunder OAuth2 client_credentials path used to mint a bearer token for
 	// the observer's JWT-protected query routes. service_mcp_client carries
-	// the `admin` ClusterAuthzRoleBinding (install/helm/openchoreo-control-plane/
+	// the `admin` ClusterAuthzRoleBinding (install/helm/openriti-control-plane/
 	// values.yaml `mcp-tryout-client-binding`) so it can call logs:view /
 	// metrics:view / traces:view — the canonical "view everything" service
 	// account in the in-cluster IdP, and the right shape for an e2e test
 	// that needs broad observability access.
 	//
-	// The `openchoreo-observer-resource-reader-client` looks like the obvious
+	// The `openriti-observer-resource-reader-client` looks like the obvious
 	// choice from its name but only grants UID resolution permissions
 	// (component:view / project:view / namespace:view / environment:view),
 	// not log/metric query permissions — so the observer denies its own
@@ -84,7 +84,7 @@ type LogsQueryRequest struct {
 }
 
 // ComponentSearchScope scopes a logs/metrics/traces query to a component.
-// Namespace is the openchoreo control-plane namespace the Component lives in
+// Namespace is the openriti control-plane namespace the Component lives in
 // (not the data-plane namespace).
 type ComponentSearchScope struct {
 	Namespace   string  `json:"namespace"`

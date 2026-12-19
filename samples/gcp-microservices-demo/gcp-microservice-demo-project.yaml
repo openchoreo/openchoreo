@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   annotations:
-    openchoreo.dev/description: GCP Microservice Demo Project
-    openchoreo.dev/display-name: GCP Microservice Demo
+    openriti.dev/description: GCP Microservice Demo Project
+    openriti.dev/display-name: GCP Microservice Demo
   labels:
-    openchoreo.dev/name: gcp-microservice-demo
+    openriti.dev/name: gcp-microservice-demo
   name: gcp-microservice-demo
   namespace: default
 spec:
@@ -19,40 +19,40 @@ spec:
 # own its cell namespaces. spec.projectRelease is left unset; the Project
 # controller seeds it once with the latest ProjectRelease.
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: gcp-microservice-demo-development
   namespace: default
   labels:
-    openchoreo.dev/project: gcp-microservice-demo
-    openchoreo.dev/environment: development
+    openriti.dev/project: gcp-microservice-demo
+    openriti.dev/environment: development
 spec:
   owner:
     projectName: gcp-microservice-demo
   environment: development
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: gcp-microservice-demo-staging
   namespace: default
   labels:
-    openchoreo.dev/project: gcp-microservice-demo
-    openchoreo.dev/environment: staging
+    openriti.dev/project: gcp-microservice-demo
+    openriti.dev/environment: staging
 spec:
   owner:
     projectName: gcp-microservice-demo
   environment: staging
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ProjectReleaseBinding
 metadata:
   name: gcp-microservice-demo-production
   namespace: default
   labels:
-    openchoreo.dev/project: gcp-microservice-demo
-    openchoreo.dev/environment: production
+    openriti.dev/project: gcp-microservice-demo
+    openriti.dev/environment: production
 spec:
   owner:
     projectName: gcp-microservice-demo

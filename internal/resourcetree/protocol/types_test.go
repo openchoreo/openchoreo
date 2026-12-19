@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package protocol
@@ -15,7 +15,7 @@ func TestMatchRequestJSONRoundTrip(t *testing.T) {
 	criteria, err := json.Marshal(LabelSelectorCriteria{
 		MatchLabels: map[string]string{
 			"app.kubernetes.io/instance": TokenParentName,
-			"openchoreo.dev/namespace":   TokenParentNamespace,
+			"openriti.dev/namespace":     TokenParentNamespace,
 		},
 		Namespaces: []string{"default", "observability"},
 	})
@@ -140,7 +140,7 @@ func assertMatchRequestDecoding(t *testing.T, data []byte) {
 	if got := gotCriteria.MatchLabels["app.kubernetes.io/instance"]; got != TokenParentName {
 		t.Errorf("instance label = %q, want the unsubstituted token %q", got, TokenParentName)
 	}
-	if got := gotCriteria.MatchLabels["openchoreo.dev/namespace"]; got != TokenParentNamespace {
+	if got := gotCriteria.MatchLabels["openriti.dev/namespace"]; got != TokenParentNamespace {
 		t.Errorf("namespace label = %q, want the unsubstituted token %q", got, TokenParentNamespace)
 	}
 	if len(gotCriteria.Namespaces) != 2 || gotCriteria.Namespaces[0] != "default" ||

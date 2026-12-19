@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { defineConfig, devices } from '@playwright/test';
@@ -34,7 +34,7 @@ export default defineConfig({
   ],
 
   use: {
-    baseURL: process.env.UI_BASE_URL ?? 'http://openchoreo.e2e-cp.local:28080',
+    baseURL: process.env.UI_BASE_URL ?? 'http://openriti.e2e-cp.local:28080',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     // Playwright downscales videos to fit 800x800 unless a size is given —

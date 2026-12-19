@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componenttype
@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -24,15 +24,15 @@ const (
 var _ = Describe("ComponentType Webhook", func() {
 	var (
 		ctx       context.Context
-		obj       *openchoreodevv1alpha1.ComponentType
-		oldObj    *openchoreodevv1alpha1.ComponentType
+		obj       *openritidevv1alpha1.ComponentType
+		oldObj    *openritidevv1alpha1.ComponentType
 		validator Validator
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		obj = &openchoreodevv1alpha1.ComponentType{}
-		oldObj = &openchoreodevv1alpha1.ComponentType{}
+		obj = &openritidevv1alpha1.ComponentType{}
+		oldObj = &openritidevv1alpha1.ComponentType{}
 		validator = Validator{}
 	})
 
@@ -53,12 +53,12 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("Happy Path Tests", func() {
 		It("should admit valid ComponentType with parameters and matching workload resource", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
@@ -71,17 +71,17 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit valid ComponentType with parameters and environmentConfigs", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.EnvironmentConfigs = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.EnvironmentConfigs = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"image":{"type":"string"}},"required":["image"]}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -95,7 +95,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		It("should admit valid update with same validation as create", func() {
 			// Set up valid oldObj
 			oldObj.Spec.WorkloadType = workloadTypeDeployment
-			oldObj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			oldObj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -104,12 +104,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 			// Set up valid newObj
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":2}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -125,7 +125,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		BeforeEach(func() {
 			// Set up valid base ComponentType
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -134,7 +134,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject invalid JSON in spec.parameters.openAPIV3Schema $types", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 
 				OpenAPIV3Schema: &runtime.RawExtension{
 
@@ -149,7 +149,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject invalid JSON in spec.parameters.openAPIV3Schema", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 
 				OpenAPIV3Schema: &runtime.RawExtension{
 
@@ -163,7 +163,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject invalid JSON in spec.environmentConfigs.openAPIV3Schema", func() {
-			obj.Spec.EnvironmentConfigs = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.EnvironmentConfigs = &openritidevv1alpha1.SchemaSection{
 
 				OpenAPIV3Schema: &runtime.RawExtension{
 
@@ -180,7 +180,7 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("Structural Schema Build Failures", func() {
 		BeforeEach(func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -189,7 +189,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject invalid OpenAPI v3 schema in parameters", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":"not-an-object"}`),
 				},
@@ -201,7 +201,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject circular $ref in parameters", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","$defs":{"A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/A"}},"properties":{"val":{"$ref":"#/$defs/A"}}}`),
 				},
@@ -219,7 +219,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject malformed CEL expression in template", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -234,7 +234,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject invalid JSON in resource template", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -249,7 +249,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject forEach not wrapped in ${...}", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:      "deployment",
 					ForEach: "parameters.items",
@@ -266,7 +266,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject includeWhen not wrapped in ${...}", func() {
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:          "deployment",
 					IncludeWhen: "parameters.enabled",
@@ -283,12 +283,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		// Schema-aware validation catches forEach with non-iterable types at validation time
 		It("should reject forEach with non-iterable expression", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer"}},"required":["replicas"]}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:      "deployment",
 					ForEach: "${parameters.replicas}",
@@ -309,7 +309,7 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("Workload Resource Shape Validation", func() {
 		It("should reject when no resource matches workloadType", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "service",
 					Template: &runtime.RawExtension{
@@ -326,7 +326,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject when multiple resources match workloadType", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment1",
 					Template: &runtime.RawExtension{
@@ -349,7 +349,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject nil template in resource", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: nil,
@@ -363,7 +363,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject empty template in resource", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -379,7 +379,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject nil template in proxy workloadType", func() {
 			obj.Spec.WorkloadType = workloadTypeProxy
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "gateway",
 					Template: nil,
@@ -393,7 +393,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject missing apiVersion in template", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -409,7 +409,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject missing kind in template", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -425,7 +425,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject missing metadata.name in template", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -441,7 +441,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject additional workload resource kind that does not match workloadType", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -462,7 +462,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject multiple non-matching workload resource kinds", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -489,7 +489,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit Deployment with non-workload resources like Service", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -508,7 +508,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject workload resource in proxy ComponentType", func() {
 			obj.Spec.WorkloadType = workloadTypeProxy
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "gateway",
 					Template: &runtime.RawExtension{
@@ -531,7 +531,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should allow workloadType=proxy without matching resource kind", func() {
 			obj.Spec.WorkloadType = workloadTypeProxy
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "gateway",
 					Template: &runtime.RawExtension{
@@ -546,7 +546,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject template expression in kind field", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -562,7 +562,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should match workloadType case-insensitively", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -577,7 +577,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should allow template with metadata.namespace set to ${metadata.namespace}", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -592,7 +592,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject template with hardcoded metadata.namespace", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -608,7 +608,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should allow template with whitespace inside ${metadata.namespace}", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -623,7 +623,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject template with different CEL expression in metadata.namespace", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -639,7 +639,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should allow template without metadata.namespace", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: "deployment",
 					Template: &runtime.RawExtension{
@@ -656,7 +656,7 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("Embedded Traits Validation", func() {
 		BeforeEach(func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -665,7 +665,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit valid embedded traits", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
 					Name:         "persistent-volume",
 					InstanceName: "app-data",
@@ -680,7 +680,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit embedded traits with environmentConfigs", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
 					Name:         "persistent-volume",
 					InstanceName: "app-data",
@@ -698,7 +698,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject embedded trait with empty name", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
 					Name:         "",
 					InstanceName: "app-data",
@@ -712,7 +712,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject embedded trait with empty instanceName", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
 					Name:         "persistent-volume",
 					InstanceName: "",
@@ -726,7 +726,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject duplicate instanceNames among embedded traits", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
 					Name:         "persistent-volume",
 					InstanceName: "storage",
@@ -744,7 +744,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should allow multiple embedded traits with unique instanceNames", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
 					Name:         "persistent-volume",
 					InstanceName: "data-storage",
@@ -763,7 +763,7 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("Validation Rules CEL Validation", func() {
 		BeforeEach(func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -772,7 +772,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject malformed CEL expression in validation rule", func() {
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.x +}", Message: "bad rule"},
 			}
 
@@ -782,12 +782,12 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject non-boolean CEL expression in validation rule", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"name":{"type":"string","default":"app"}}}`),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.name}", Message: "returns string not bool"},
 			}
 
@@ -797,18 +797,18 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit valid boolean validation rules", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.replicas > 0}", Message: "replicas must be positive"},
 			}
 
@@ -817,12 +817,12 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject a validation rule referencing a parameters field absent from the schema", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.unknownField > 0}", Message: "uses an undeclared field"},
 			}
 
@@ -832,12 +832,12 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject a validation rule referencing environmentConfigs when no environmentConfigs schema is declared", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${environmentConfigs.maxReplicas >= parameters.replicas}", Message: "envConfigs ref without a schema"},
 			}
 
@@ -847,12 +847,12 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject the entire validation slice when any single rule is malformed", func() {
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.replicas > 0}", Message: "valid rule"},
 				{Rule: "${parameters.replicas +}", Message: "malformed second rule"},
 			}
@@ -866,12 +866,12 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("OpenAPIV3Schema Support", func() {
 		It("should admit valid ComponentType with openAPIV3Schema parameters", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"image":{"type":"string"}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
@@ -884,17 +884,17 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit valid ComponentType with openAPIV3Schema parameters and environmentConfigs", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"name":{"type":"string","default":"app"}}}`),
 				},
 			}
-			obj.Spec.EnvironmentConfigs = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.EnvironmentConfigs = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -907,12 +907,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit openAPIV3Schema with $defs and $ref", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","$defs":{"Port":{"type":"integer","minimum":1,"maximum":65535,"default":8080}},"properties":{"port":{"$ref":"#/$defs/Port"}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -925,12 +925,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit openAPIV3Schema with vendor extensions (x-*)", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
-					Raw: []byte(`{"type":"object","properties":{"url":{"type":"string","x-openchoreo-backstage-portal":{"ui:field":"RepoUrlPicker"}}}}`),
+					Raw: []byte(`{"type":"object","properties":{"url":{"type":"string","x-openriti-backstage-portal":{"ui:field":"RepoUrlPicker"}}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -943,12 +943,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject openAPIV3Schema with circular $ref", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","$defs":{"A":{"$ref":"#/$defs/B"},"B":{"$ref":"#/$defs/A"}},"properties":{"val":{"$ref":"#/$defs/A"}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -962,12 +962,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject malformed openAPIV3Schema JSON", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{not valid json`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -981,12 +981,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should validate CEL expressions against openAPIV3Schema types", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1},"enabled":{"type":"boolean","default":true}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:          "deployment",
 					IncludeWhen: "${parameters.enabled}",
@@ -1000,12 +1000,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject forEach with non-iterable openAPIV3Schema type", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer"}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:      "deployment",
 					ForEach: "${parameters.replicas}",
@@ -1023,18 +1023,18 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should validate boolean validation rules with openAPIV3Schema", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":1}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: deploymentTemplateWithCEL("${parameters.replicas}"),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.replicas > 0}", Message: "replicas must be positive"},
 			}
 
@@ -1044,18 +1044,18 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject non-boolean validation rule with openAPIV3Schema", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"name":{"type":"string","default":"app"}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
 				},
 			}
-			obj.Spec.Validations = []openchoreodevv1alpha1.ValidationRule{
+			obj.Spec.Validations = []openritidevv1alpha1.ValidationRule{
 				{Rule: "${parameters.name}", Message: "returns string not bool"},
 			}
 
@@ -1066,7 +1066,7 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit valid update with openAPIV3Schema", func() {
 			oldObj.Spec.WorkloadType = workloadTypeDeployment
-			oldObj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			oldObj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -1074,12 +1074,12 @@ var _ = Describe("ComponentType Webhook", func() {
 			}
 
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"replicas":{"type":"integer","default":2}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -1092,12 +1092,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should admit openAPIV3Schema with nested objects and required fields", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","properties":{"database":{"type":"object","properties":{"host":{"type":"string"},"port":{"type":"integer","default":5432}},"required":["host"]}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -1110,12 +1110,12 @@ var _ = Describe("ComponentType Webhook", func() {
 
 		It("should reject openAPIV3Schema in environmentConfigs with circular ref", func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.EnvironmentConfigs = &openchoreodevv1alpha1.SchemaSection{
+			obj.Spec.EnvironmentConfigs = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{
 					Raw: []byte(`{"type":"object","$defs":{"X":{"$ref":"#/$defs/Y"},"Y":{"$ref":"#/$defs/X"}},"properties":{"val":{"$ref":"#/$defs/X"}}}`),
 				},
 			}
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -1131,7 +1131,7 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("AllowedTraits Validation", func() {
 		BeforeEach(func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID:       "deployment",
 					Template: validDeploymentTemplate(),
@@ -1140,9 +1140,9 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit valid allowedTraits list", func() {
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "rate-limiter"},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "rate-limiter"},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1150,9 +1150,9 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit allowedTraits with ClusterTrait kind", func() {
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindClusterTrait, Name: "rate-limiter"},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritidevv1alpha1.TraitRefKindClusterTrait, Name: "rate-limiter"},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1167,9 +1167,9 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject empty string in allowedTraits", func() {
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: ""},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: ""},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1178,10 +1178,10 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject duplicate entries in allowedTraits", func() {
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "rate-limiter"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "rate-limiter"},
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1190,9 +1190,9 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should allow same name with different kinds in allowedTraits", func() {
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindClusterTrait, Name: "autoscaler"},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritidevv1alpha1.TraitRefKindClusterTrait, Name: "autoscaler"},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1200,16 +1200,16 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject allowedTraits that overlap with embedded traits", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "persistent-volume",
 					InstanceName: "app-data",
 				},
 			}
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "persistent-volume"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "persistent-volume"},
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1218,16 +1218,16 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit allowedTraits with no overlap with embedded traits", func() {
-			obj.Spec.Traits = []openchoreodevv1alpha1.ComponentTypeTrait{
+			obj.Spec.Traits = []openritidevv1alpha1.ComponentTypeTrait{
 				{
-					Kind:         openchoreodevv1alpha1.TraitRefKindTrait,
+					Kind:         openritidevv1alpha1.TraitRefKindTrait,
 					Name:         "persistent-volume",
 					InstanceName: "app-data",
 				},
 			}
-			obj.Spec.AllowedTraits = []openchoreodevv1alpha1.TraitRef{
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
-				{Kind: openchoreodevv1alpha1.TraitRefKindTrait, Name: "rate-limiter"},
+			obj.Spec.AllowedTraits = []openritidevv1alpha1.TraitRef{
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "autoscaler"},
+				{Kind: openritidevv1alpha1.TraitRefKindTrait, Name: "rate-limiter"},
 			}
 
 			_, err := validator.ValidateCreate(ctx, obj)
@@ -1238,7 +1238,7 @@ var _ = Describe("ComponentType Webhook", func() {
 	Context("allowedWorkflows validation", func() {
 		BeforeEach(func() {
 			obj.Spec.WorkloadType = workloadTypeDeployment
-			obj.Spec.Resources = []openchoreodevv1alpha1.ResourceTemplate{
+			obj.Spec.Resources = []openritidevv1alpha1.ResourceTemplate{
 				{
 					ID: workloadTypeDeployment,
 					Template: &runtime.RawExtension{
@@ -1249,17 +1249,17 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should admit valid allowedWorkflows", func() {
-			obj.Spec.AllowedWorkflows = []openchoreodevv1alpha1.WorkflowRef{
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "deploy"},
+			obj.Spec.AllowedWorkflows = []openritidevv1alpha1.WorkflowRef{
+				{Kind: openritidevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
+				{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "deploy"},
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should reject empty workflow name in allowedWorkflows", func() {
-			obj.Spec.AllowedWorkflows = []openchoreodevv1alpha1.WorkflowRef{
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow, Name: ""},
+			obj.Spec.AllowedWorkflows = []openritidevv1alpha1.WorkflowRef{
+				{Kind: openritidevv1alpha1.WorkflowRefKindWorkflow, Name: ""},
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).To(HaveOccurred())
@@ -1267,9 +1267,9 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should reject duplicate workflow by kind:name", func() {
-			obj.Spec.AllowedWorkflows = []openchoreodevv1alpha1.WorkflowRef{
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
+			obj.Spec.AllowedWorkflows = []openritidevv1alpha1.WorkflowRef{
+				{Kind: openritidevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
+				{Kind: openritidevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).To(HaveOccurred())
@@ -1277,18 +1277,18 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should allow same name with different kinds in allowedWorkflows", func() {
-			obj.Spec.AllowedWorkflows = []openchoreodevv1alpha1.WorkflowRef{
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "build"},
+			obj.Spec.AllowedWorkflows = []openritidevv1alpha1.WorkflowRef{
+				{Kind: openritidevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
+				{Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow, Name: "build"},
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should default empty Kind to Workflow when checking duplicates", func() {
-			obj.Spec.AllowedWorkflows = []openchoreodevv1alpha1.WorkflowRef{
+			obj.Spec.AllowedWorkflows = []openritidevv1alpha1.WorkflowRef{
 				{Name: "build"},
-				{Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
+				{Kind: openritidevv1alpha1.WorkflowRefKindWorkflow, Name: "build"},
 			}
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).To(HaveOccurred())
@@ -1303,7 +1303,7 @@ var _ = Describe("ComponentType Webhook", func() {
 		})
 
 		It("should return an error when given a non-ComponentType object", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterComponentType{}
+			wrongObj := &openritidevv1alpha1.ClusterComponentType{}
 			_, err := validator.ValidateDelete(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentType object"))
@@ -1312,21 +1312,21 @@ var _ = Describe("ComponentType Webhook", func() {
 
 	Context("ValidateCreate and ValidateUpdate wrong type errors", func() {
 		It("should return an error when ValidateCreate receives a non-ComponentType object", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterComponentType{}
+			wrongObj := &openritidevv1alpha1.ClusterComponentType{}
 			_, err := validator.ValidateCreate(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentType object"))
 		})
 
 		It("should return an error when ValidateUpdate oldObj is not a ComponentType", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterComponentType{}
+			wrongObj := &openritidevv1alpha1.ClusterComponentType{}
 			_, err := validator.ValidateUpdate(ctx, wrongObj, obj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentType object for the oldObj"))
 		})
 
 		It("should return an error when ValidateUpdate newObj is not a ComponentType", func() {
-			wrongObj := &openchoreodevv1alpha1.ClusterComponentType{}
+			wrongObj := &openritidevv1alpha1.ClusterComponentType{}
 			_, err := validator.ValidateUpdate(ctx, oldObj, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ComponentType object for the newObj"))
@@ -1335,10 +1335,10 @@ var _ = Describe("ComponentType Webhook", func() {
 
 	Context("CRD-level validation via apiserver (XOR guard + defaults)", func() {
 		// A minimal valid ComponentType spec: deployment workloadType with a matching resource.
-		validSpec := func() openchoreodevv1alpha1.ComponentTypeSpec {
-			return openchoreodevv1alpha1.ComponentTypeSpec{
+		validSpec := func() openritidevv1alpha1.ComponentTypeSpec {
+			return openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType: workloadTypeDeployment,
-				Resources: []openchoreodevv1alpha1.ResourceTemplate{
+				Resources: []openritidevv1alpha1.ResourceTemplate{
 					{ID: workloadTypeDeployment, Template: validDeploymentTemplate()},
 				},
 			}
@@ -1349,9 +1349,9 @@ var _ = Describe("ComponentType Webhook", func() {
 				Skip("envtest apiserver not available")
 			}
 			spec := validSpec()
-			spec.Validations = []openchoreodevv1alpha1.ValidationRule{{Rule: "${1 == 1}", Message: "legacy"}}
-			spec.PreRenderValidations = []openchoreodevv1alpha1.ValidationRule{{Rule: "${2 == 2}", Message: "fresh"}}
-			ct := &openchoreodevv1alpha1.ComponentType{
+			spec.Validations = []openritidevv1alpha1.ValidationRule{{Rule: "${1 == 1}", Message: "legacy"}}
+			spec.PreRenderValidations = []openritidevv1alpha1.ValidationRule{{Rule: "${2 == 2}", Message: "fresh"}}
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{GenerateName: "xor-", Namespace: "default"},
 				Spec:       spec,
 			}
@@ -1365,8 +1365,8 @@ var _ = Describe("ComponentType Webhook", func() {
 				Skip("envtest apiserver not available")
 			}
 			spec := validSpec()
-			spec.PreRenderValidations = []openchoreodevv1alpha1.ValidationRule{{Rule: "${2 == 2}", Message: "fresh"}}
-			ct := &openchoreodevv1alpha1.ComponentType{
+			spec.PreRenderValidations = []openritidevv1alpha1.ValidationRule{{Rule: "${2 == 2}", Message: "fresh"}}
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{GenerateName: "alias-", Namespace: "default"},
 				Spec:       spec,
 			}
@@ -1377,21 +1377,21 @@ var _ = Describe("ComponentType Webhook", func() {
 			if k8sClient == nil {
 				Skip("envtest apiserver not available")
 			}
-			withProtocol := func(protocol openchoreodevv1alpha1.EndpointProtocol) *openchoreodevv1alpha1.ComponentType {
+			withProtocol := func(protocol openritidevv1alpha1.EndpointProtocol) *openritidevv1alpha1.ComponentType {
 				spec := validSpec()
-				spec.AllowedEndpoints = []openchoreodevv1alpha1.AllowedEndpointType{{
-					Protocols: []openchoreodevv1alpha1.EndpointProtocol{protocol},
-					Ref: openchoreodevv1alpha1.EndpointTypeRef{
-						Kind: openchoreodevv1alpha1.EndpointTypeRefKindClusterEndpointType, Name: "http-route",
+				spec.AllowedEndpoints = []openritidevv1alpha1.AllowedEndpointType{{
+					Protocols: []openritidevv1alpha1.EndpointProtocol{protocol},
+					Ref: openritidevv1alpha1.EndpointTypeRef{
+						Kind: openritidevv1alpha1.EndpointTypeRefKindClusterEndpointType, Name: "http-route",
 					},
 				}}
-				return &openchoreodevv1alpha1.ComponentType{
+				return &openritidevv1alpha1.ComponentType{
 					ObjectMeta: metav1.ObjectMeta{GenerateName: "protocols-", Namespace: "default"},
 					Spec:       spec,
 				}
 			}
 
-			Expect(k8sClient.Create(ctx, withProtocol(openchoreodevv1alpha1.EndpointProtocolGRPC))).To(Succeed())
+			Expect(k8sClient.Create(ctx, withProtocol(openritidevv1alpha1.EndpointProtocolGRPC))).To(Succeed())
 
 			err := k8sClient.Create(ctx, withProtocol("http"))
 			Expect(err).To(HaveOccurred())
@@ -1403,19 +1403,19 @@ var _ = Describe("ComponentType Webhook", func() {
 				Skip("envtest apiserver not available")
 			}
 			spec := validSpec()
-			spec.PostRenderValidations = []openchoreodevv1alpha1.PostRenderValidation{{
-				Target: openchoreodevv1alpha1.PostRenderTarget{
-					PatchTarget: openchoreodevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
+			spec.PostRenderValidations = []openritidevv1alpha1.PostRenderValidation{{
+				Target: openritidevv1alpha1.PostRenderTarget{
+					PatchTarget: openritidevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
 				},
 				Rule:    "${resource.spec.replicas == 1}",
 				Message: "single replica",
 			}}
-			ct := &openchoreodevv1alpha1.ComponentType{
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{GenerateName: "postr-", Namespace: "default"},
 				Spec:       spec,
 			}
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
-			created := &openchoreodevv1alpha1.ComponentType{}
+			created := &openritidevv1alpha1.ComponentType{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ct), created)).To(Succeed())
 			Expect(created.Spec.PostRenderValidations[0].Target.MustMatch).ToNot(BeNil())
 			Expect(*created.Spec.PostRenderValidations[0].Target.MustMatch).To(BeTrue())
@@ -1426,14 +1426,14 @@ var _ = Describe("ComponentType Webhook", func() {
 				Skip("envtest apiserver not available")
 			}
 			spec := validSpec()
-			spec.PostRenderValidations = []openchoreodevv1alpha1.PostRenderValidation{{
-				Target: openchoreodevv1alpha1.PostRenderTarget{
-					PatchTarget: openchoreodevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
+			spec.PostRenderValidations = []openritidevv1alpha1.PostRenderValidation{{
+				Target: openritidevv1alpha1.PostRenderTarget{
+					PatchTarget: openritidevv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"},
 				},
 				Rule:    "${resource.spec.replicas +}",
 				Message: "malformed rule",
 			}}
-			ct := &openchoreodevv1alpha1.ComponentType{
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{GenerateName: "postr-bad-", Namespace: "default"},
 				Spec:       spec,
 			}
@@ -1448,15 +1448,15 @@ var _ = Describe("ComponentType Webhook", func() {
 				Skip("envtest apiserver not available")
 			}
 			spec := validSpec()
-			spec.PostRenderValidations = []openchoreodevv1alpha1.PostRenderValidation{{
+			spec.PostRenderValidations = []openritidevv1alpha1.PostRenderValidation{{
 				ForEach: "${parameters.routes}",
-				Target: openchoreodevv1alpha1.PostRenderTarget{
-					PatchTarget: openchoreodevv1alpha1.PatchTarget{Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"},
+				Target: openritidevv1alpha1.PostRenderTarget{
+					PatchTarget: openritidevv1alpha1.PatchTarget{Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"},
 				},
 				Rule:    "${resource.spec.rules.size() > 0}",
 				Message: "route lost its rules",
 			}}
-			ct := &openchoreodevv1alpha1.ComponentType{
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{GenerateName: "postr-foreach-", Namespace: "default"},
 				Spec:       spec,
 			}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 func raw(t *testing.T, v any) *runtime.RawExtension {
@@ -32,30 +32,30 @@ func decode(t *testing.T, ext *runtime.RawExtension) map[string]any {
 }
 
 func TestEffectiveComponent(t *testing.T) {
-	comp := &openchoreov1alpha1.Component{
-		Spec: openchoreov1alpha1.ComponentSpec{
+	comp := &openritiv1alpha1.Component{
+		Spec: openritiv1alpha1.ComponentSpec{
 			Parameters: raw(t, map[string]any{
 				"replicas": 2,
 				"ports":    []any{80, 443},
 				"limits":   map[string]any{"cpu": "1", "memory": "1Gi"},
 			}),
-			Traits: []openchoreov1alpha1.ComponentTrait{{
+			Traits: []openritiv1alpha1.ComponentTrait{{
 				Name:         "alert",
 				InstanceName: "errors",
 				Parameters:   raw(t, map[string]any{"enabled": true, "threshold": 100}),
 			}},
 		},
 	}
-	line := &openchoreov1alpha1.ReleaseLine{
-		Spec: openchoreov1alpha1.ReleaseLineSpec{
+	line := &openritiv1alpha1.ReleaseLine{
+		Spec: openritiv1alpha1.ReleaseLineSpec{
 			Parameters: raw(t, map[string]any{
 				"ports":  []any{8080},
 				"limits": map[string]any{"memory": "2Gi"},
 			}),
-			Traits: []openchoreov1alpha1.ComponentTrait{
+			Traits: []openritiv1alpha1.ComponentTrait{
 				// Same identity as the inherited trait: empty kind defaults to Trait.
-				{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "alert", InstanceName: "errors", Parameters: raw(t, map[string]any{"threshold": 20})},
-				{Kind: openchoreov1alpha1.TraitRefKindClusterTrait, Name: "hpa", InstanceName: "scale"},
+				{Kind: openritiv1alpha1.TraitRefKindTrait, Name: "alert", InstanceName: "errors", Parameters: raw(t, map[string]any{"threshold": 20})},
+				{Kind: openritiv1alpha1.TraitRefKindClusterTrait, Name: "hpa", InstanceName: "scale"},
 			},
 		},
 	}
@@ -78,8 +78,8 @@ func TestEffectiveComponent(t *testing.T) {
 }
 
 func TestEffectiveComponent_NoOverrides(t *testing.T) {
-	comp := &openchoreov1alpha1.Component{Spec: openchoreov1alpha1.ComponentSpec{Parameters: raw(t, map[string]any{"replicas": 1})}}
-	got, err := EffectiveComponent(comp, &openchoreov1alpha1.ReleaseLine{})
+	comp := &openritiv1alpha1.Component{Spec: openritiv1alpha1.ComponentSpec{Parameters: raw(t, map[string]any{"replicas": 1})}}
+	got, err := EffectiveComponent(comp, &openritiv1alpha1.ReleaseLine{})
 	require.NoError(t, err)
 	assert.Equal(t, comp.Spec, got.Spec)
 }

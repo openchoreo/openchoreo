@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -6,7 +6,7 @@ package dataplane
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (

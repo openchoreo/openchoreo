@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package client
@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // apiError extracts a human-readable error message from a raw API response body.
-// The OpenChoreo API returns structured ErrorResponse JSON on failures; this
+// The OpenRiti API returns structured ErrorResponse JSON on failures; this
 // function parses it and falls back to the raw body when parsing fails.
 func apiError(statusCode int, body []byte) error {
 	var errResp gen.ErrorResponse

@@ -50,8 +50,8 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --version)
-            OPENCHOREO_VERSION="$2"
-            export OPENCHOREO_VERSION
+            OPENRITI_VERSION="$2"
+            export OPENRITI_VERSION
             shift 2
             ;;
         --help|-h)
@@ -92,10 +92,10 @@ export SKIP_RESOURCE_CHECK
 export ENABLE_WORKFLOW_PLANE
 export ENABLE_OBSERVABILITY
 
-# Derive chart version from the (possibly user-provided) OPENCHOREO_VERSION
+# Derive chart version from the (possibly user-provided) OPENRITI_VERSION
 derive_chart_version
 
-log_info "Starting OpenChoreo installation..."
+log_info "Starting OpenRiti installation..."
 print_installation_config
 
 # Step 1: Verify prerequisites and create cluster
@@ -178,16 +178,16 @@ fi
 THUNDER_ADMIN_PASSWORD=$(kubectl get secret -n "$THUNDER_NS" thunder-admin-credentials \
     -o jsonpath='{.data.admin-password}' 2>/dev/null | base64 -d 2>/dev/null || true)
 
-log_success "OpenChoreo installation completed successfully!"
+log_success "OpenRiti installation completed successfully!"
 log_info "Access URLs:"
 if [[ "$ENABLE_PORTAL" == "true" ]]; then
-    log_info "  Backstage UI: http://openchoreo.localhost:8080/"
+    log_info "  Backstage UI: http://openriti.localhost:8080/"
 else
-    log_info "  Backstage UI: not installed (to add it later: https://openchoreo.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later)"
+    log_info "  Backstage UI: not installed (to add it later: https://openriti.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later)"
 fi
-log_info "  OpenChoreo API: http://api.openchoreo.localhost:8080/"
-log_info "  ThunderID Identity Provider: http://thunder.openchoreo.localhost:8080/"
-log_info "  ThunderID Identity Provider UI: http://thunder.openchoreo.localhost:8080/console"
+log_info "  OpenRiti API: http://api.openriti.localhost:8080/"
+log_info "  ThunderID Identity Provider: http://thunder.openriti.localhost:8080/"
+log_info "  ThunderID Identity Provider UI: http://thunder.openriti.localhost:8080/console"
 log_info "    Logins:"
 log_info "      Username: admin"
 log_info "      Password: ${THUNDER_ADMIN_PASSWORD:-<not found; check the thunder-admin-credentials Secret in the $THUNDER_NS namespace>}"
@@ -195,22 +195,22 @@ echo ""
 log_info "Platform users (ThunderID):"
 log_info "  These back the portal, the occ CLI and the MCP clients alike."
 log_info "      Admin:"
-log_info "        Username: admin@openchoreo.dev"
+log_info "        Username: admin@openriti.dev"
 log_info "        Password: Admin@123"
 log_info "      Developer:"
-log_info "        Username: developer@openchoreo.dev"
+log_info "        Username: developer@openriti.dev"
 log_info "        Password: Dev@123"
 log_info "      Platform Engineer:"
-log_info "        Username: platform-engineer@openchoreo.dev"
+log_info "        Username: platform-engineer@openriti.dev"
 log_info "        Password: PE@123"
 log_info "      SRE:"
-log_info "        Username: sre@openchoreo.dev"
+log_info "        Username: sre@openriti.dev"
 log_info "        Password: SRE@123"
 echo ""
 log_info "OCC CLI Login:"
 log_info "  Run the following commands to login:"
 log_info "    source .occ-credentials"
-log_info "    occ config controlplane update default --url http://api.openchoreo.localhost:8080"
+log_info "    occ config controlplane update default --url http://api.openriti.localhost:8080"
 log_info "    occ login --client-credentials"
 echo ""
 log_info "Next Steps:"

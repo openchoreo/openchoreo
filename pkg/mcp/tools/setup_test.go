@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -46,7 +46,7 @@ func setupTestServerWithToolset(t *testing.T, toolsets *Toolsets) *mcp.ClientSes
 	t.Helper()
 
 	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "test-openchoreo-api",
+		Name:    "test-openriti-api",
 		Version: "1.0.0",
 	}, nil)
 

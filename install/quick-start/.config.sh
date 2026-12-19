@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Shared configuration for OpenChoreo quick-start
+# Shared configuration for OpenRiti quick-start
 # This file is sourced by both interactive shells (.bashrc) and installation scripts
 # to maintain a single source of truth for configuration values
 
 # Cluster configuration
-CLUSTER_NAME="openchoreo-quick-start"
+CLUSTER_NAME="openriti-quick-start"
 KUBECONFIG_PATH="$HOME/.kube/config"
 
 # Namespace definitions
-CONTROL_PLANE_NS="openchoreo-control-plane"
-DATA_PLANE_NS="openchoreo-data-plane"
-WORKFLOW_PLANE_NS="openchoreo-workflow-plane"
-OBSERVABILITY_NS="openchoreo-observability-plane"
+CONTROL_PLANE_NS="openriti-control-plane"
+DATA_PLANE_NS="openriti-data-plane"
+WORKFLOW_PLANE_NS="openriti-workflow-plane"
+OBSERVABILITY_NS="openriti-observability-plane"
 THUNDER_NS="thunder"
 
 # Helm repository
-HELM_REPO="${OPENCHOREO_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
-MODULES_HELM_REPO="${OPENCHOREO_MODULES_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 
 # Cert-manager configuration
 CERT_MANAGER_VERSION="v1.19.4"

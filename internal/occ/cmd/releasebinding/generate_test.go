@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 	sigsyaml "sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/generator"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/cache"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/generator"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/pkg/fsindex/cache"
 )
 
 // --- Generate: mode validation (no filesystem needed) ---
@@ -133,7 +133,7 @@ func TestGenerate_PipelineNotFound(t *testing.T) {
 
 	// Set up a minimal repo with a Project resource
 	repoDir := t.TempDir()
-	projectYAML := `apiVersion: openchoreo.dev/v1alpha1
+	projectYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: my-proj
@@ -193,7 +193,7 @@ func TestGenerate_TargetEnvRequiredForAll(t *testing.T) {
 
 	// Set up repo with a DeploymentPipeline
 	repoDir := t.TempDir()
-	pipelineYAML := `apiVersion: openchoreo.dev/v1alpha1
+	pipelineYAML := `apiVersion: openriti.dev/v1alpha1
 kind: DeploymentPipeline
 metadata:
   name: my-pipeline
@@ -232,7 +232,7 @@ func TestGenerate_InvalidTargetEnv(t *testing.T) {
 
 	// Set up repo with a DeploymentPipeline
 	repoDir := t.TempDir()
-	pipelineYAML := `apiVersion: openchoreo.dev/v1alpha1
+	pipelineYAML := `apiVersion: openriti.dev/v1alpha1
 kind: DeploymentPipeline
 metadata:
   name: my-pipeline
@@ -284,7 +284,7 @@ func TestLoadReleaseConfig_ValidFile(t *testing.T) {
 	mc := mocks.NewMockInterface(t)
 	rb := New(mc)
 	dir := t.TempDir()
-	content := `apiVersion: openchoreo.dev/v1alpha1
+	content := `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseConfig
 `
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "release-config.yaml"), []byte(content), 0600))
@@ -328,7 +328,7 @@ func setupRepoForBinding(t *testing.T) string {
 	repoDir := t.TempDir()
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-svc/component.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-svc
@@ -342,7 +342,7 @@ spec:
 `)
 
 	testutil.WriteYAML(t, repoDir, "platform/component-types/service.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -354,7 +354,7 @@ spec:
 `)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-svc/workload.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-svc-workload
@@ -369,7 +369,7 @@ spec:
 
 	// DeploymentPipeline: dev → staging
 	testutil.WriteYAML(t, repoDir, "platform/pipelines/my-pipeline.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: DeploymentPipeline
 metadata:
   name: my-pipeline
@@ -384,7 +384,7 @@ spec:
 
 	// Project references the pipeline
 	testutil.WriteYAML(t, repoDir, "projects/myproj/project.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: myproj
@@ -409,8 +409,8 @@ func generateMatchingRelease(t *testing.T, repoDir, namespace, project, componen
 	pi, err := cache.LoadOrBuild(repoDir)
 	require.NoError(t, err)
 
-	ocIndex := fsmode.WrapIndex(pi.Index)
-	gen := generator.NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(pi.Index)
+	gen := generator.NewReleaseGenerator(fsIndex)
 	release, err := gen.GenerateRelease(generator.ReleaseOptions{
 		ComponentName: component,
 		ProjectName:   project,
@@ -430,7 +430,7 @@ func setupRepoForBindingTwoComponents(t *testing.T) string {
 	repoDir := setupRepoForBinding(t)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-worker/component.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-worker
@@ -444,7 +444,7 @@ spec:
 `)
 
 	testutil.WriteYAML(t, repoDir, "projects/myproj/components/my-worker/workload.yaml", `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: my-worker-workload
@@ -490,7 +490,7 @@ func TestGenerate_SingleComponent_DryRun(t *testing.T) {
 	})
 
 	expectedYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: my-svc-dev

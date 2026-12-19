@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -14,8 +14,8 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var kubeContext string
@@ -27,8 +27,8 @@ func init() {
 
 func TestE2EAuthz(t *testing.T) {
 	RegisterFailHandler(Fail)
-	fmt.Fprintf(GinkgoWriter, "Starting OpenChoreo Authorization e2e suite\n")
-	RunSpecs(t, "OpenChoreo E2E Authorization Suite")
+	fmt.Fprintf(GinkgoWriter, "Starting OpenRiti Authorization e2e suite\n")
+	RunSpecs(t, "OpenRiti E2E Authorization Suite")
 }
 
 // subjectClient talks to the API as customer-portal-client (no bootstrap binding).

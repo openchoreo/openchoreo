@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun_test
@@ -14,17 +14,17 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/auditlogs"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/clusterobservabilityplane"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/clusterworkflow"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/component"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/observabilityplane"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/workflow"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/workflowrun"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/auditlogs"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/clusterobservabilityplane"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/clusterworkflow"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/component"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/observabilityplane"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/workflow"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/workflowrun"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // Exercise flag registration and forwarding through each command to the shared log reader.

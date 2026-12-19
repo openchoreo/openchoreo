@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 func TestFindLowestEnvironment(t *testing.T) {
@@ -643,7 +643,7 @@ func TestStartWorkflow_ProjectDerivedFromComponent(t *testing.T) {
 	mc := mocks.NewMockInterface(t)
 	mc.EXPECT().GetComponent(mock.Anything, "ns", "my-comp").Return(newComponentWithProject("my-comp", "real-project", wfName), nil)
 	mc.EXPECT().CreateWorkflowRun(mock.Anything, "ns", mock.MatchedBy(func(req gen.WorkflowRun) bool {
-		return req.Metadata.Labels != nil && (*req.Metadata.Labels)["openchoreo.dev/project"] == "real-project"
+		return req.Metadata.Labels != nil && (*req.Metadata.Labels)["openriti.dev/project"] == "real-project"
 	})).Return(&gen.WorkflowRun{Metadata: gen.ObjectMeta{Name: "run-2"}}, nil)
 
 	cp := New(mc)
@@ -760,13 +760,13 @@ func TestListWorkflowRuns_FiltersByComponent(t *testing.T) {
 			{
 				Metadata: gen.ObjectMeta{
 					Name:   "run-match",
-					Labels: &map[string]string{"openchoreo.dev/component": "my-comp"},
+					Labels: &map[string]string{"openriti.dev/component": "my-comp"},
 				},
 			},
 			{
 				Metadata: gen.ObjectMeta{
 					Name:   "run-other",
-					Labels: &map[string]string{"openchoreo.dev/component": "other-comp"},
+					Labels: &map[string]string{"openriti.dev/component": "other-comp"},
 				},
 			},
 		},
@@ -1106,7 +1106,7 @@ func TestWorkflowRunLogs_ResolvedFromComponent(t *testing.T) {
 	mc.EXPECT().ListWorkflowRuns(mock.Anything, "ns", mock.Anything).Return(&gen.WorkflowRunList{
 		Items: []gen.WorkflowRun{
 			{Metadata: gen.ObjectMeta{Name: "run-1", CreationTimestamp: &now,
-				Labels: &map[string]string{"openchoreo.dev/component": "my-comp"}}},
+				Labels: &map[string]string{"openriti.dev/component": "my-comp"}}},
 		},
 		Pagination: gen.Pagination{},
 	}, nil)

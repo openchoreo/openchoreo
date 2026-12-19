@@ -1,0 +1,1 @@
+{{- include "openriti-workflow-plane.validatePlatformIdentity" . -}}

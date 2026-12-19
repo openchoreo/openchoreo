@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflowplane_test
@@ -13,8 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterworkflowplane"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/clusterworkflowplane"
 )
 
 var _ = Describe("ClusterWorkflowPlane Controller", func() {
@@ -26,17 +26,17 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 		typeNamespacedName := types.NamespacedName{
 			Name: resourceName,
 		}
-		cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+		cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind ClusterWorkflowPlane")
 			err := k8sClient.Get(ctx, typeNamespacedName, cwp)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreov1alpha1.ClusterWorkflowPlane{
+				resource := &openritiv1alpha1.ClusterWorkflowPlane{
 					ObjectMeta: metav1.ObjectMeta{
 						Name: resourceName,
 					},
-					Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{
+					Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{
 						PlaneID: "test-plane",
 					},
 				}
@@ -45,7 +45,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 		})
 
 		AfterEach(func() {
-			resource := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			resource := &openritiv1alpha1.ClusterWorkflowPlane{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

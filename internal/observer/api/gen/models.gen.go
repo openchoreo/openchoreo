@@ -630,7 +630,7 @@ type AuditLogRecord struct {
 	// RequestId Correlates this record with the access log line for the same request.
 	RequestId *string `json:"request_id,omitempty"`
 
-	// Resource The target resource, and the point in OpenChoreo's tree the decision was
+	// Resource The target resource, and the point in OpenRiti's tree the decision was
 	// authorized at. Absent on a rejection that resolved no operation.
 	Resource *AuditLogResource `json:"resource,omitempty"`
 
@@ -680,7 +680,7 @@ type AuditLogRequest struct {
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
 }
 
-// AuditLogResource The target resource, and the point in OpenChoreo's tree the decision was
+// AuditLogResource The target resource, and the point in OpenRiti's tree the decision was
 // authorized at. Absent on a rejection that resolved no operation.
 type AuditLogResource struct {
 	Component *string `json:"component,omitempty"`
@@ -889,7 +889,7 @@ type AuditLogsQueryRequest struct {
 	RequestId *[]string `json:"request_id,omitempty"`
 
 	// Resource Filters on the record's `resource` group — the target of the action and the
-	// point in OpenChoreo's tree the decision was authorized at. Named and nested as
+	// point in OpenRiti's tree the decision was authorized at. Named and nested as
 	// the record is.
 	//
 	// These are filters, not scopes: see `AuditLogsQueryRequest`.
@@ -957,7 +957,7 @@ type AuditLogsQueryRequestSortOrder string
 type AuditLogsQueryRequestSurface string
 
 // AuditLogsResourceFilter Filters on the record's `resource` group — the target of the action and the
-// point in OpenChoreo's tree the decision was authorized at. Named and nested as
+// point in OpenRiti's tree the decision was authorized at. Named and nested as
 // the record is.
 //
 // These are filters, not scopes: see `AuditLogsQueryRequest`.
@@ -973,7 +973,7 @@ type AuditLogsResourceFilter struct {
 	// Name Resource names, as the handler recorded them.
 	Name *[]string `json:"name,omitempty"`
 
-	// Namespace OpenChoreo namespaces.
+	// Namespace OpenRiti namespaces.
 	Namespace *[]string `json:"namespace,omitempty"`
 
 	// Project Projects.
@@ -1319,19 +1319,19 @@ type EventEntry struct {
 
 	// Metadata The metadata of the event
 	Metadata *struct {
-		// ComponentName The OpenChoreo component name the event is associated with
+		// ComponentName The OpenRiti component name the event is associated with
 		ComponentName *string `json:"componentName,omitempty"`
 
-		// ComponentUid The OpenChoreo component UID the event is associated with
+		// ComponentUid The OpenRiti component UID the event is associated with
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
-		// EnvironmentName The OpenChoreo environment name the event is associated with
+		// EnvironmentName The OpenRiti environment name the event is associated with
 		EnvironmentName *string `json:"environmentName,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID the event is associated with
+		// EnvironmentUid The OpenRiti environment UID the event is associated with
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-		// NamespaceName The OpenChoreo namespace name the event is associated with
+		// NamespaceName The OpenRiti namespace name the event is associated with
 		NamespaceName *string `json:"namespaceName,omitempty"`
 
 		// ObjectKind The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -1343,11 +1343,17 @@ type EventEntry struct {
 		// ObjectNamespace The namespace of the Kubernetes object the event involves
 		ObjectNamespace *string `json:"objectNamespace,omitempty"`
 
-		// ProjectName The OpenChoreo project name the event is associated with
+		// ProjectName The OpenRiti project name the event is associated with
 		ProjectName *string `json:"projectName,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID the event is associated with
+		// ProjectUid The OpenRiti project UID the event is associated with
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenRiti Resource name the event is associated with. Present for resource-scoped queries.
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenRiti Resource UID the event is associated with. Present for resource-scoped queries.
+		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
 	// Reason The short, machine-readable reason for the event (e.g. SawCompletedJob)
@@ -1366,7 +1372,9 @@ type EventsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Limit The maximum number of items to return
-	Limit       *int                           `json:"limit,omitempty"`
+	Limit *int `json:"limit,omitempty"`
+
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 	SearchScope EventsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
@@ -1376,7 +1384,7 @@ type EventsQueryRequest struct {
 	StartTime time.Time `json:"startTime"`
 }
 
-// EventsQueryRequest_SearchScope defines model for EventsQueryRequest.SearchScope.
+// EventsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type EventsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -1524,7 +1532,7 @@ type IncidentsQueryResponse struct {
 	Total *int `json:"total,omitempty"`
 }
 
-// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component queries populate both; workflow queries currently populate neither.
+// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component and resource queries populate both; workflow queries currently populate neither.
 type LogEntry struct {
 	// Level The log level
 	Level *string `json:"level,omitempty"`
@@ -1541,22 +1549,22 @@ type LogEntry struct {
 
 // LogEntryMetadata The metadata of the log entry
 type LogEntryMetadata struct {
-	// ComponentName The OpenChoreo component name that generated the log
+	// ComponentName The OpenRiti component name that generated the log
 	ComponentName *string `json:"componentName,omitempty"`
 
-	// ComponentUid The OpenChoreo component UID that generated the log
+	// ComponentUid The OpenRiti component UID that generated the log
 	ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
 	// ContainerName The container name that generated the log
 	ContainerName *string `json:"containerName,omitempty"`
 
-	// EnvironmentName The OpenChoreo environment name that generated the log
+	// EnvironmentName The OpenRiti environment name that generated the log
 	EnvironmentName *string `json:"environmentName,omitempty"`
 
-	// EnvironmentUid The OpenChoreo environment UID that generated the log
+	// EnvironmentUid The OpenRiti environment UID that generated the log
 	EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-	// NamespaceName The OpenChoreo namespace name that generated the log
+	// NamespaceName The OpenRiti namespace name that generated the log
 	NamespaceName *string `json:"namespaceName,omitempty"`
 
 	// PodName The Kubernetes pod name that generated the log
@@ -1565,10 +1573,10 @@ type LogEntryMetadata struct {
 	// PodNamespace The namespace of the Kubernetes pod that generated the log
 	PodNamespace *string `json:"podNamespace,omitempty"`
 
-	// ProjectName The OpenChoreo project name that generated the log
+	// ProjectName The OpenRiti project name that generated the log
 	ProjectName *string `json:"projectName,omitempty"`
 
-	// ProjectUid The OpenChoreo project UID that generated the log
+	// ProjectUid The OpenRiti project UID that generated the log
 	ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 
 	// ReleaseLineName The component's release line that generated the log. Absent for its main line.
@@ -1576,6 +1584,12 @@ type LogEntryMetadata struct {
 
 	// ReleaseLineUid The UID of the component's release line that generated the log. Absent for its main line.
 	ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
+
+	// ResourceName The OpenRiti Resource name that generated the log. Present for resource-scoped queries.
+	ResourceName *string `json:"resourceName,omitempty"`
+
+	// ResourceUid The OpenRiti Resource UID that generated the log. Present for resource-scoped queries.
+	ResourceUid *string `json:"resourceUid,omitempty"`
 }
 
 // LogsQueryRequest defines model for LogsQueryRequest.
@@ -1587,7 +1601,9 @@ type LogsQueryRequest struct {
 	Limit        *int                         `json:"limit,omitempty"`
 	LogLevels    *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
 	SearchPhrase *string                      `json:"searchPhrase,omitempty"`
-	SearchScope  LogsQueryRequest_SearchScope `json:"searchScope"`
+
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+	SearchScope LogsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
 	SortOrder *LogsQueryRequestSortOrder `json:"sortOrder,omitempty"`
@@ -1599,7 +1615,7 @@ type LogsQueryRequest struct {
 // LogsQueryRequestLogLevels defines model for LogsQueryRequest.LogLevels.
 type LogsQueryRequestLogLevels string
 
-// LogsQueryRequest_SearchScope defines model for LogsQueryRequest.SearchScope.
+// LogsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type LogsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -1625,8 +1641,10 @@ type MetricsQueryRequest struct {
 	EndTime time.Time `json:"endTime"`
 
 	// Metric The type of query to execute
-	Metric      MetricsQueryRequestMetric `json:"metric"`
-	SearchScope ComponentSearchScope      `json:"searchScope"`
+	Metric MetricsQueryRequestMetric `json:"metric"`
+
+	// SearchScope A resource scope accepts only metric resource.
+	SearchScope MetricsQueryRequest_SearchScope `json:"searchScope"`
 
 	// StartTime The start time of the query
 	StartTime time.Time `json:"startTime"`
@@ -1637,6 +1655,11 @@ type MetricsQueryRequest struct {
 
 // MetricsQueryRequestMetric The type of query to execute
 type MetricsQueryRequestMetric string
+
+// MetricsQueryRequest_SearchScope A resource scope accepts only metric resource.
+type MetricsQueryRequest_SearchScope struct {
+	union json.RawMessage
+}
 
 // MetricsQueryResponse defines model for MetricsQueryResponse.
 type MetricsQueryResponse struct {
@@ -1674,7 +1697,7 @@ type NotificationDelivery struct {
 type NotificationDeliveryStatus string
 
 // OAuthProtectedResourceMetadata OAuth 2.0 protected resource metadata as defined in RFC 9728.
-// `openchoreo_security_enabled` is an OpenChoreo extension, permitted by
+// `openriti_security_enabled` is an OpenRiti extension, permitted by
 // RFC 9728 §2.
 type OAuthProtectedResourceMetadata struct {
 	// AuthorizationServers List of authorization server URLs
@@ -1683,8 +1706,8 @@ type OAuthProtectedResourceMetadata struct {
 	// BearerMethodsSupported Supported bearer token methods
 	BearerMethodsSupported []string `json:"bearer_methods_supported"`
 
-	// OpenchoreoSecurityEnabled Whether authentication is enforced on this server
-	OpenchoreoSecurityEnabled *bool `json:"openchoreo_security_enabled,omitempty"`
+	// OpenritiSecurityEnabled Whether authentication is enforced on this server
+	OpenritiSecurityEnabled *bool `json:"openriti_security_enabled,omitempty"`
 
 	// Resource URL of the protected resource
 	Resource string `json:"resource"`
@@ -1856,6 +1879,14 @@ type ResourceProfile struct {
 	MemoryRequest string  `json:"memoryRequest"`
 }
 
+// ResourceSearchScope defines model for ResourceSearchScope.
+type ResourceSearchScope struct {
+	Environment string `json:"environment"`
+	Namespace   string `json:"namespace"`
+	Project     string `json:"project"`
+	Resource    string `json:"resource"`
+}
+
 // RuntimeTopologyEdge An observed traffic flow from a source node to a target node.
 type RuntimeTopologyEdge struct {
 	// Id Stable identifier for the edge. Convention:
@@ -1949,7 +1980,7 @@ type RuntimeTopologyNodeRef struct {
 	// Component Component name (when kind=component, or for external cross-project sources).
 	Component *string `json:"component,omitempty"`
 
-	// ComponentUid OpenChoreo component UID. Populated from the metrics backend; useful
+	// ComponentUid OpenRiti component UID. Populated from the metrics backend; useful
 	// for stable matching when the human-readable name is unavailable.
 	ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
@@ -1966,7 +1997,7 @@ type RuntimeTopologyNodeRef struct {
 	// Project Project name (when kind=external and the source is in a different project).
 	Project *string `json:"project,omitempty"`
 
-	// ProjectUid OpenChoreo project UID.
+	// ProjectUid OpenRiti project UID.
 	ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 
 	// Service Workload endpoint name (when kind=component).
@@ -1999,7 +2030,7 @@ type RuntimeTopologyRequest struct {
 // RuntimeTopologyResponse The runtime topology response. Nodes and edges contain only entities for
 // which traffic was observed during the requested time window. Static topology
 // (workload dependency graph) is NOT included in this response; it must be
-// fetched separately from the OpenChoreo API.
+// fetched separately from the OpenRiti API.
 type RuntimeTopologyResponse struct {
 	Edges *[]RuntimeTopologyEdge `json:"edges,omitempty"`
 	Nodes *[]RuntimeTopologyNode `json:"nodes,omitempty"`
@@ -2280,7 +2311,7 @@ type GetPlatformLogsParams struct {
 	// Labels Kubernetes label selector over the pod labels on each record. Comma means AND
 	// here, matching `kubectl -l`. Equality-based selectors only (`key=value`); set-based
 	// operators are not supported. This is how plane attribution is expressed, for
-	// example `openchoreo.dev/plane=controlplane,app.kubernetes.io/name=openbao`.
+	// example `openriti.dev/plane=controlplane,app.kubernetes.io/name=openbao`.
 	Labels *PlatformLogsLabels `form:"labels,omitempty" json:"labels,omitempty"`
 
 	// LogLevels Log severities to include. Comma-separated; OR within. Named to match
@@ -2343,7 +2374,7 @@ type GetPlatformLogFilterValuesParams struct {
 	// Labels Kubernetes label selector over the pod labels on each record. Comma means AND
 	// here, matching `kubectl -l`. Equality-based selectors only (`key=value`); set-based
 	// operators are not supported. This is how plane attribution is expressed, for
-	// example `openchoreo.dev/plane=controlplane,app.kubernetes.io/name=openbao`.
+	// example `openriti.dev/plane=controlplane,app.kubernetes.io/name=openbao`.
 	Labels *PlatformLogsLabels `form:"labels,omitempty" json:"labels,omitempty"`
 
 	// LogLevels Log severities to include. Comma-separated; OR within. Named to match
@@ -2473,6 +2504,32 @@ func (t *EventsQueryRequest_SearchScope) MergeWorkflowSearchScope(v WorkflowSear
 	return err
 }
 
+// AsResourceSearchScope returns the union data inside the EventsQueryRequest_SearchScope as a ResourceSearchScope
+func (t EventsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the EventsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *EventsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the EventsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *EventsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t EventsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -2535,12 +2592,100 @@ func (t *LogsQueryRequest_SearchScope) MergeWorkflowSearchScope(v WorkflowSearch
 	return err
 }
 
+// AsResourceSearchScope returns the union data inside the LogsQueryRequest_SearchScope as a ResourceSearchScope
+func (t LogsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the LogsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *LogsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the LogsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *LogsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t LogsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
 func (t *LogsQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsComponentSearchScope returns the union data inside the MetricsQueryRequest_SearchScope as a ComponentSearchScope
+func (t MetricsQueryRequest_SearchScope) AsComponentSearchScope() (ComponentSearchScope, error) {
+	var body ComponentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComponentSearchScope overwrites any union data inside the MetricsQueryRequest_SearchScope as the provided ComponentSearchScope
+func (t *MetricsQueryRequest_SearchScope) FromComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComponentSearchScope performs a merge with any union data inside the MetricsQueryRequest_SearchScope, using the provided ComponentSearchScope
+func (t *MetricsQueryRequest_SearchScope) MergeComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsResourceSearchScope returns the union data inside the MetricsQueryRequest_SearchScope as a ResourceSearchScope
+func (t MetricsQueryRequest_SearchScope) AsResourceSearchScope() (ResourceSearchScope, error) {
+	var body ResourceSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResourceSearchScope overwrites any union data inside the MetricsQueryRequest_SearchScope as the provided ResourceSearchScope
+func (t *MetricsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeResourceSearchScope performs a merge with any union data inside the MetricsQueryRequest_SearchScope, using the provided ResourceSearchScope
+func (t *MetricsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t MetricsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *MetricsQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

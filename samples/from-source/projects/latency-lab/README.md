@@ -1,7 +1,7 @@
-# Latency Lab on OpenChoreo
+# Latency Lab on OpenRiti
 
-OpenChoreo manifests for the [latency-lab](https://github.com/openchoreo/sample-workloads/tree/main/project-latency-lab) sample — a notes microservice with conditional latency / fault injection via query params. The shape mirrors
-[`samples/from-source/projects/url-shortener`](https://github.com/openchoreo/openchoreo/tree/main/samples/from-source/projects/url-shortener).
+OpenRiti manifests for the [latency-lab](https://github.com/openriti-platform/sample-workloads/tree/main/project-latency-lab) sample — a notes microservice with conditional latency / fault injection via query params. The shape mirrors
+[`samples/from-source/projects/url-shortener`](https://github.com/openriti-platform/openriti/tree/main/samples/from-source/projects/url-shortener).
 
 ## Layout
 
@@ -22,38 +22,38 @@ Each component pairs a `Component` resource with a one-shot `WorkflowRun` that b
 
 ## Prerequisites
 
-- An OpenChoreo cluster (control plane + observability plane).
+- An OpenRiti cluster (control plane + observability plane).
 - `kubectl` access.
-- Source is pulled from [`github.com/openchoreo/sample-workloads`](https://github.com/openchoreo/sample-workloads/tree/main/project-latency-lab) on `main`. If you're working off a fork, swap the URL in `project-latency-lab/components/*.yaml` first.
+- Source is pulled from [`github.com/openriti-platform/sample-workloads`](https://github.com/openriti-platform/sample-workloads/tree/main/project-latency-lab) on `main`. If you're working off a fork, swap the URL in `project-latency-lab/components/*.yaml` first.
 
 ## Deploy
 
 The frontend component declares an `observability-alert-rule` trait that is
-not part of the default OpenChoreo install, and the trait requires a
+not part of the default OpenRiti install, and the trait requires a
 notification channel to satisfy its CEL validation. Apply both before the
 components:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/component-alerts/alert-rule-trait.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/component-alerts/alert-notification-channels.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/component-alerts/alert-rule-trait.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/component-alerts/alert-notification-channels.yaml
 ```
 
 Then apply the project and components directly from GitHub (no checkout
 required):
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/project.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/project.yaml
 kubectl apply \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/postgres.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/redis.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/auth-service.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/api-service.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/analytics-service.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/frontend.yaml
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/postgres.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/redis.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/auth-service.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/api-service.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/analytics-service.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/frontend.yaml
 ```
 
 > `api-service-broken.yaml` is intentionally left out of the initial apply — it
-> is an optional demo-only manifest used to show how OpenChoreo surfaces build
+> is an optional demo-only manifest used to show how OpenRiti surfaces build
 > failures. See the **Build-failure demo** section below for how to apply it
 > separately.
 
@@ -65,16 +65,16 @@ on demand by hitting any endpoint with `?fail_rate=1`.
 
 `api-service-broken.yaml` deploys a sibling component whose `main.go`
 references an undefined symbol, so the `dockerfile-builder` `WorkflowRun`
-fails at `go build`. Apply it on its own to demo how OpenChoreo surfaces
+fails at `go build`. Apply it on its own to demo how OpenRiti surfaces
 build failures:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/components/api-service-broken.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/components/api-service-broken.yaml
 kubectl get workflowrun lab-api-service-broken-build-01 -o yaml
 ```
 
 ## Cleanup
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-source/projects/latency-lab/project.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-source/projects/latency-lab/project.yaml
 ```

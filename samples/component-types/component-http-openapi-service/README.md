@@ -2,8 +2,8 @@
 
 This sample shows how to render a Gateway API `HTTPRoute` whose matches come from an
 endpoint's **OpenAPI schema** — one match per `(path, method)` — instead of a single
-catch-all rule. It deploys the public [`reading-list`](https://github.com/openchoreo/sample-workloads)
-service (`cr.openchoreo.dev/openchoreo/samples/reading-list:latest`), which serves a small Books
+catch-all rule. It deploys the public [`reading-list`](https://github.com/openriti-platform/sample-workloads)
+service (`cr.openriti.dev/openriti-platform/samples/reading-list:latest`), which serves a small Books
 API under `/api/v1/reading-list`.
 
 The sample's YAML is self-contained: it defines a custom `ClusterComponentType`
@@ -34,7 +34,7 @@ build one rule per `(path, method)`:
 - Static paths (`/books`) use an `Exact` match; parameterized paths (`/books/{id}`) use a
   `RegularExpression` match with `{param}` → `[^/]+` (Gateway API forbids `{` `}` in
   `Exact`/`PathPrefix` values, so templated paths must be regex).
-- The route carries `annotations: openchoreo.dev/endpoint-base-path: /<component>-<endpoint>`
+- The route carries `annotations: openriti.dev/endpoint-base-path: /<component>-<endpoint>`
   so the ReleaseBinding controller can build the invoke URL.
 
 A single **`TrafficPolicy`** per endpoint rewrites the gateway prefix back to the real
@@ -66,7 +66,7 @@ data-plane cluster-agent must be allowed to manage it; the data-plane Helm chart
 the TrafficPolicy, add `trafficpolicies` to that role:
 
 ```bash
-kubectl get clusterrole cluster-agent-dataplane-openchoreo-data-plane \
+kubectl get clusterrole cluster-agent-dataplane-openriti-data-plane \
   -o jsonpath='{range .rules[?(@.apiGroups[0]=="gateway.kgateway.dev")]}{.resources}{"\n"}{end}'
 ```
 
@@ -80,11 +80,11 @@ kubectl apply --server-side -f samples/component-types/component-http-openapi-se
 
 ```bash
 # One HTTPRoute rule per (path, method) from the OpenAPI schema
-kubectl get httproute -A -l openchoreo.dev/component=demo-app-reading-list \
+kubectl get httproute -A -l openriti.dev/component=demo-app-reading-list \
   -o jsonpath='{.items[0].spec.rules}' | jq '.[] | {path: .matches[0].path, method: .matches[0].method}'
 
 # The single prefix-stripping rewrite
-kubectl get trafficpolicy -A -l openchoreo.dev/component=demo-app-reading-list \
+kubectl get trafficpolicy -A -l openriti.dev/component=demo-app-reading-list \
   -o jsonpath='{.items[0].spec.urlRewrite.pathRegex}' | jq .
 ```
 
@@ -109,7 +109,7 @@ The path is the gateway base path from the annotation (not a specific operation)
 
 ```json
 {
-  "host": "development-default.openchoreoapis.localhost",
+  "host": "development-default.openritiapis.localhost",
   "port": 19080,
   "path": "/demo-app-reading-list-reading-list-api",
   "scheme": "http"
@@ -122,7 +122,7 @@ Requests go to the unique gateway prefix; the TrafficPolicy rewrites it to the b
 `/api/v1/reading-list` base path.
 
 ```bash
-HOST=development-default.openchoreoapis.localhost
+HOST=development-default.openritiapis.localhost
 BASE=http://127.0.0.1:19080/demo-app-reading-list-reading-list-api
 
 # POST /books  (Exact match)
@@ -140,7 +140,7 @@ curl -s -H "Host: $HOST" "$BASE/books/$ID"
 Only declared `(path, method)` pairs route; undeclared paths/methods and deeper path
 segments return `404` (e.g. `GET /books/$ID/extra`, `GET /authors`, `PATCH /books`).
 
-> If `development-default.openchoreoapis.localhost` resolves to `127.0.0.1` on your machine,
+> If `development-default.openritiapis.localhost` resolves to `127.0.0.1` on your machine,
 > drop the `-H "Host: …"` and dial the hostname directly.
 
 ## Cleanup
@@ -156,13 +156,13 @@ kubectl delete -f samples/component-types/component-http-openapi-service/http-op
 kubectl get releasebinding demo-app-reading-list-development -o jsonpath='{.status.conditions}' | jq .
 
 # Route accepted by the gateway
-kubectl get httproute -A -l openchoreo.dev/component=demo-app-reading-list -o yaml
+kubectl get httproute -A -l openriti.dev/component=demo-app-reading-list -o yaml
 
 # TrafficPolicy accepted + attached
-kubectl get trafficpolicy -A -l openchoreo.dev/component=demo-app-reading-list
+kubectl get trafficpolicy -A -l openriti.dev/component=demo-app-reading-list
 
 # Deployment / pods
-kubectl get deployment,pods -A -l openchoreo.dev/component=demo-app-reading-list
+kubectl get deployment,pods -A -l openriti.dev/component=demo-app-reading-list
 ```
 
 - **HTTPRoute has no rules** — the endpoint has no parseable schema (this ComponentType

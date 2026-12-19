@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
@@ -9,7 +9,7 @@ from sqlalchemy import Table, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from src.auth import get_oauth2_auth
-from src.clients.openchoreo_api import get
+from src.clients.openriti_api import get
 
 logger = logging.getLogger(__name__)
 

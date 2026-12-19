@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -11,10 +11,10 @@ import (
 	"k8s.io/apiextensions-apiserver/pkg/apiserver/schema/cel/model"
 	apiservercel "k8s.io/apiserver/pkg/cel"
 
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/context"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
-	"github.com/openchoreo/openchoreo/internal/template"
-	"github.com/openchoreo/openchoreo/internal/validation/component/decltype"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/context"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
+	"github.com/openriti-platform/openriti/internal/template"
+	"github.com/openriti-platform/openriti/internal/validation/component/decltype"
 )
 
 // schemaBasedFields are populated from user-provided schemas, not reflection.

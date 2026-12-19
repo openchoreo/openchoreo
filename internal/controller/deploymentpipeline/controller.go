@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package deploymentpipeline
@@ -19,8 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Reconciler reconciles a DeploymentPipeline object
@@ -30,16 +30,16 @@ type Reconciler struct {
 	Recorder record.EventRecorder
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=deploymentpipelines,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=deploymentpipelines/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=deploymentpipelines/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	deploymentPipeline := &openchoreov1alpha1.DeploymentPipeline{}
+	deploymentPipeline := &openritiv1alpha1.DeploymentPipeline{}
 	if err := r.Get(ctx, req.NamespacedName, deploymentPipeline); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("DeploymentPipeline resource not found. Ignoring since it must be deleted.")
@@ -94,9 +94,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.DeploymentPipeline{}).
+		For(&openritiv1alpha1.DeploymentPipeline{}).
 		Watches(
-			&openchoreov1alpha1.Project{},
+			&openritiv1alpha1.Project{},
 			handler.EnqueueRequestsFromMapFunc(r.findDeploymentPipelineForProject),
 		).
 		Named("deploymentpipeline").

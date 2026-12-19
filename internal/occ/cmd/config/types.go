@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -11,7 +11,7 @@ type StoredConfig struct {
 	Contexts       []Context      `yaml:"contexts"`
 }
 
-// ControlPlane defines OpenChoreo API server configuration
+// ControlPlane defines OpenRiti API server configuration
 type ControlPlane struct {
 	Name string `yaml:"name"`
 	URL  string `yaml:"url"`

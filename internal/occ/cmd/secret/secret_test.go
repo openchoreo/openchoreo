@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package secret
@@ -17,9 +17,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 func dataPlane(name string) *gen.TargetPlaneRef {
@@ -179,7 +179,7 @@ func TestUpdate_Merge_KeepsUnmentionedKeys(t *testing.T) {
 	mc.EXPECT().GetSecret(mock.Anything, "ns", "db-creds").Return(&gen.Secret{
 		Metadata: gen.ObjectMeta{
 			Name:   "db-creds",
-			Labels: labelsPtr(map[string]string{"openchoreo.dev/secret-type": categoryGeneric}),
+			Labels: labelsPtr(map[string]string{"openriti.dev/secret-type": categoryGeneric}),
 		},
 		Type: "Opaque",
 		Data: bytesData(map[string]string{"username": testUsername, "password": "old"}),
@@ -193,7 +193,7 @@ func TestUpdate_Merge_KeepsUnmentionedKeys(t *testing.T) {
 		if req.Labels == nil {
 			return false
 		}
-		return (*req.Labels)["openchoreo.dev/secret-type"] == categoryGeneric
+		return (*req.Labels)["openriti.dev/secret-type"] == categoryGeneric
 	})).Return(&gen.Secret{Metadata: gen.ObjectMeta{Name: "db-creds"}}, nil)
 
 	out := testutil.CaptureStdout(t, func() {
@@ -248,7 +248,7 @@ func TestUpdate_Replace_PrunesAndPreservesCategory(t *testing.T) {
 	mc.EXPECT().GetSecret(mock.Anything, "ns", "db-creds").Return(&gen.Secret{
 		Metadata: gen.ObjectMeta{
 			Name:   "db-creds",
-			Labels: labelsPtr(map[string]string{"openchoreo.dev/secret-type": "git-credentials"}),
+			Labels: labelsPtr(map[string]string{"openriti.dev/secret-type": "git-credentials"}),
 		},
 		Type: "Opaque",
 		Data: bytesData(map[string]string{"old-key": "should-be-pruned"}),
@@ -260,7 +260,7 @@ func TestUpdate_Replace_PrunesAndPreservesCategory(t *testing.T) {
 		if req.Labels == nil {
 			return false
 		}
-		return (*req.Labels)["openchoreo.dev/secret-type"] == "git-credentials"
+		return (*req.Labels)["openriti.dev/secret-type"] == "git-credentials"
 	})).Return(&gen.Secret{Metadata: gen.ObjectMeta{Name: "db-creds"}}, nil)
 
 	out := testutil.CaptureStdout(t, func() {
@@ -324,7 +324,7 @@ func TestCreateGeneric_OpaqueByDefault(t *testing.T) {
 		if req.Labels == nil {
 			return false
 		}
-		return (*req.Labels)["openchoreo.dev/secret-type"] == categoryGeneric && len(*req.Labels) == 1
+		return (*req.Labels)["openriti.dev/secret-type"] == categoryGeneric && len(*req.Labels) == 1
 	})).Return(&gen.Secret{}, nil)
 
 	require.NoError(t, New(mc).CreateGeneric(CreateInput{
@@ -341,7 +341,7 @@ func TestCreateGeneric_CategoryGitCredentials(t *testing.T) {
 		if req.Labels == nil {
 			return false
 		}
-		return (*req.Labels)["openchoreo.dev/secret-type"] == "git-credentials"
+		return (*req.Labels)["openriti.dev/secret-type"] == "git-credentials"
 	})).Return(&gen.Secret{}, nil)
 
 	require.NoError(t, New(mc).CreateGeneric(CreateInput{
@@ -372,7 +372,7 @@ func TestCreateDockerRegistry_CategoryDefault(t *testing.T) {
 		if req.Labels == nil {
 			return false
 		}
-		return (*req.Labels)["openchoreo.dev/secret-type"] == categoryGeneric
+		return (*req.Labels)["openriti.dev/secret-type"] == categoryGeneric
 	})).Return(&gen.Secret{}, nil)
 
 	require.NoError(t, New(mc).CreateDockerRegistry(CreateInput{
@@ -394,7 +394,7 @@ func TestCreateTLS_CategoryDefault(t *testing.T) {
 		if req.Labels == nil {
 			return false
 		}
-		return (*req.Labels)["openchoreo.dev/secret-type"] == categoryGeneric
+		return (*req.Labels)["openriti.dev/secret-type"] == categoryGeneric
 	})).Return(&gen.Secret{}, nil)
 
 	require.NoError(t, New(mc).CreateTLS(CreateInput{

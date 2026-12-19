@@ -1,4 +1,4 @@
-# Helm values for OpenChoreo Observability Plane in the multi-cluster e2e setup.
+# Helm values for OpenRiti Observability Plane in the multi-cluster e2e setup.
 # Agent connects to the CP cluster-gateway via host.k3d.internal:38443.
 # Thunder and CP API are reached via *.e2e-mc-cp.local (resolved by the OP
 # cluster's CoreDNS rewrite → host.k3d.internal:38080).
@@ -24,7 +24,7 @@ observer:
     - name: OBSERVER_BASE_URL
       value: "http://observer.e2e-mc-op.local:31080"
     - name: PROMETHEUS_ADDRESS
-      value: "http://openchoreo-observability-prometheus:9091"
+      value: "http://openriti-observability-prometheus:9091"
     - name: PROMETHEUS_TIMEOUT
       value: "30s"
     - name: AUTHZ_TIMEOUT

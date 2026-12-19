@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustertrait
@@ -17,7 +17,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterTrait Controller", func() {
@@ -25,8 +25,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 	const interval = time.Millisecond * 500
 
 	// Helper to create a valid ClusterTrait with a unique name
-	createClusterTrait := func(name string, spec openchoreov1alpha1.ClusterTraitSpec) *openchoreov1alpha1.ClusterTrait {
-		return &openchoreov1alpha1.ClusterTrait{
+	createClusterTrait := func(name string, spec openritiv1alpha1.ClusterTraitSpec) *openritiv1alpha1.ClusterTrait {
+		return &openritiv1alpha1.ClusterTrait{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name,
 			},
@@ -36,7 +36,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 
 	// Helper to clean up a ClusterTrait resource if it exists
 	cleanupClusterTrait := func(name string) {
-		ct := &openchoreov1alpha1.ClusterTrait{}
+		ct := &openritiv1alpha1.ClusterTrait{}
 		err := k8sClient.Get(ctx, types.NamespacedName{Name: name}, ct)
 		if err == nil {
 			Expect(k8sClient.Delete(ctx, ct)).To(Succeed())
@@ -55,8 +55,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 		})
 
 		It("should successfully reconcile a ClusterTrait with creates", func() {
-			ct := createClusterTrait(ctName, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(ctName, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						TargetPlane: "dataplane",
 						Template: &runtime.RawExtension{
@@ -120,8 +120,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 
 		It("should create, read, update, and delete a ClusterTrait", func() {
 			By("Creating a ClusterTrait")
-			ct := createClusterTrait(ctName, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(ctName, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						TargetPlane: "dataplane",
 						Template: &runtime.RawExtension{
@@ -133,20 +133,20 @@ var _ = Describe("ClusterTrait Controller", func() {
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
 			By("Reading the ClusterTrait")
-			fetched := &openchoreov1alpha1.ClusterTrait{}
+			fetched := &openritiv1alpha1.ClusterTrait{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: ctName}, fetched)).To(Succeed())
 			Expect(fetched.Spec.Creates).To(HaveLen(1))
 			Expect(fetched.Spec.Creates[0].TargetPlane).To(Equal("dataplane"))
 
 			By("Updating the ClusterTrait")
-			fetched.Spec.Patches = []openchoreov1alpha1.TraitPatch{
+			fetched.Spec.Patches = []openritiv1alpha1.TraitPatch{
 				{
-					Target: openchoreov1alpha1.PatchTarget{
+					Target: openritiv1alpha1.PatchTarget{
 						Group:   "apps",
 						Version: "v1",
 						Kind:    "Deployment",
 					},
-					Operations: []openchoreov1alpha1.JSONPatchOperation{
+					Operations: []openritiv1alpha1.JSONPatchOperation{
 						{
 							Op:   "add",
 							Path: "/spec/template/spec/volumes/-",
@@ -160,7 +160,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 			Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
 
 			By("Verifying the update")
-			updated := &openchoreov1alpha1.ClusterTrait{}
+			updated := &openritiv1alpha1.ClusterTrait{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: ctName}, updated)).To(Succeed())
 			Expect(updated.Spec.Patches).To(HaveLen(1))
 			Expect(updated.Spec.Patches[0].Target.Kind).To(Equal("Deployment"))
@@ -168,7 +168,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 			By("Deleting the ClusterTrait")
 			Expect(k8sClient.Delete(ctx, updated)).To(Succeed())
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, types.NamespacedName{Name: ctName}, &openchoreov1alpha1.ClusterTrait{})
+				err := k8sClient.Get(ctx, types.NamespacedName{Name: ctName}, &openritiv1alpha1.ClusterTrait{})
 				return errors.IsNotFound(err)
 			}, timeout, interval).Should(BeTrue())
 		})
@@ -179,7 +179,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-empty-spec"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{})
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{})
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 		})
 
@@ -187,13 +187,13 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-schema-only"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Parameters: &openchoreov1alpha1.SchemaSection{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Parameters: &openritiv1alpha1.SchemaSection{
 					OpenAPIV3Schema: &runtime.RawExtension{
 						Raw: []byte(`{"mountPath": "string"}`),
 					},
 				},
-				EnvironmentConfigs: &openchoreov1alpha1.SchemaSection{
+				EnvironmentConfigs: &openritiv1alpha1.SchemaSection{
 					OpenAPIV3Schema: &runtime.RawExtension{
 						Raw: []byte(`{"size": "string"}`),
 					},
@@ -206,8 +206,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-creates-only"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						TargetPlane: "dataplane",
 						Template: &runtime.RawExtension{
@@ -223,15 +223,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patches-only"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/trait",
@@ -250,13 +250,13 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-combined"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Parameters: &openchoreov1alpha1.SchemaSection{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Parameters: &openritiv1alpha1.SchemaSection{
 					OpenAPIV3Schema: &runtime.RawExtension{
 						Raw: []byte(`{"volumeName": "string", "mountPath": "string"}`),
 					},
 				},
-				Creates: []openchoreov1alpha1.TraitCreate{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						TargetPlane: "dataplane",
 						Template: &runtime.RawExtension{
@@ -264,14 +264,14 @@ var _ = Describe("ClusterTrait Controller", func() {
 						},
 					},
 				},
-				Patches: []openchoreov1alpha1.TraitPatch{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/spec/template/spec/volumes/-",
@@ -290,8 +290,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-obs-plane-creates"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						TargetPlane: "observabilityplane",
 						Template: &runtime.RawExtension{
@@ -307,16 +307,16 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-obs-plane-patches"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "",
 							Version: "v1",
 							Kind:    "Service",
 						},
 						TargetPlane: "observabilityplane",
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/monitored",
@@ -335,8 +335,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-foreach-valid"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						ForEach: "${parameters.volumes}",
 						Var:     "volume",
@@ -353,17 +353,17 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-foreach-valid"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
 						ForEach: "${parameters.ports}",
 						Var:     "port",
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "",
 							Version: "v1",
 							Kind:    "Service",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/spec/ports/-",
@@ -382,8 +382,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-includewhen"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						IncludeWhen: "${parameters.enableMetrics}",
 						Template: &runtime.RawExtension{
@@ -399,15 +399,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-all-ops"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/new-label",
@@ -437,8 +437,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-schema-types"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Parameters: &openchoreov1alpha1.SchemaSection{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Parameters: &openritiv1alpha1.SchemaSection{
 					OpenAPIV3Schema: &runtime.RawExtension{
 						Raw: []byte(`{"$types": {"VolumeConfig": {"name": "string", "size": "string"}}, "volume": "VolumeConfig"}`),
 					},
@@ -451,8 +451,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-default-targetplane"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						Template: &runtime.RawExtension{
 							Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"test"}}`),
@@ -462,7 +462,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 			})
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
-			fetched := &openchoreov1alpha1.ClusterTrait{}
+			fetched := &openritiv1alpha1.ClusterTrait{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name}, fetched)).To(Succeed())
 			Expect(fetched.Spec.Creates[0].TargetPlane).To(Equal("dataplane"))
 		})
@@ -471,15 +471,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-default-targetplane-patch"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/x",
@@ -493,7 +493,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 			})
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
-			fetched := &openchoreov1alpha1.ClusterTrait{}
+			fetched := &openritiv1alpha1.ClusterTrait{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name}, fetched)).To(Succeed())
 			Expect(fetched.Spec.Patches[0].TargetPlane).To(Equal("dataplane"))
 		})
@@ -504,8 +504,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-foreach-no-var"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						ForEach: "${parameters.volumes}",
 						// Var is intentionally missing
@@ -524,8 +524,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-invalid-targetplane"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						TargetPlane: "invalidplane",
 						Template: &runtime.RawExtension{
@@ -543,8 +543,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-foreach-bad-pattern"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						ForEach: "not-a-cel-expression",
 						Var:     "item",
@@ -562,8 +562,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-includewhen-bad-pattern"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						IncludeWhen: "not-a-cel-expression",
 						Template: &runtime.RawExtension{
@@ -580,8 +580,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-var-bad-pattern"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Creates: []openchoreov1alpha1.TraitCreate{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						ForEach: "${parameters.items}",
 						Var:     "123invalid",
@@ -601,17 +601,17 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-foreach-no-var"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
 						ForEach: "${parameters.ports}",
 						// Var is intentionally missing
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/spec/ports/-",
@@ -632,16 +632,16 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-invalid-targetplane"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
 						TargetPlane: "workflowplane",
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/x",
@@ -662,15 +662,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-invalid-op"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "move",
 								Path: "/spec/replicas",
@@ -688,15 +688,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-empty-ops"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{},
+						Operations: []openritiv1alpha1.JSONPatchOperation{},
 					},
 				},
 			})
@@ -709,15 +709,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-empty-version"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/x",
@@ -737,15 +737,15 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-empty-kind"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/x",
@@ -765,17 +765,17 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-foreach-bad-pattern"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
 						ForEach: "invalid-expression",
 						Var:     "item",
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/x",
@@ -795,16 +795,16 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-where"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 							Where:   "${resource.metadata.name.endsWith('-app')}",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/filtered",
@@ -823,16 +823,16 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-patch-where-bad"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Patches: []openchoreov1alpha1.TraitPatch{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 							Where:   "not-a-cel-expression",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/filtered",
@@ -854,10 +854,10 @@ var _ = Describe("ClusterTrait Controller", func() {
 			const name = "test-cluster-scoped"
 			defer cleanupClusterTrait(name)
 
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{})
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{})
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
-			fetched := &openchoreov1alpha1.ClusterTrait{}
+			fetched := &openritiv1alpha1.ClusterTrait{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name}, fetched)).To(Succeed())
 			Expect(fetched.Namespace).To(BeEmpty())
 		})
@@ -869,8 +869,8 @@ var _ = Describe("ClusterTrait Controller", func() {
 			}
 
 			for i, name := range names {
-				ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-					Creates: []openchoreov1alpha1.TraitCreate{
+				ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+					Creates: []openritiv1alpha1.TraitCreate{
 						{
 							Template: &runtime.RawExtension{
 								Raw: []byte(fmt.Sprintf(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"config-%d"}}`, i)),
@@ -881,7 +881,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 				Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 			}
 
-			ctList := &openchoreov1alpha1.ClusterTraitList{}
+			ctList := &openritiv1alpha1.ClusterTraitList{}
 			Expect(k8sClient.List(ctx, ctList)).To(Succeed())
 			// At least our 3 resources should exist
 			Expect(len(ctList.Items)).To(BeNumerically(">=", 3))
@@ -894,27 +894,27 @@ var _ = Describe("ClusterTrait Controller", func() {
 			defer cleanupClusterTrait(name)
 
 			// Create a ClusterTrait with all three available fields
-			ct := createClusterTrait(name, openchoreov1alpha1.ClusterTraitSpec{
-				Parameters: &openchoreov1alpha1.SchemaSection{
+			ct := createClusterTrait(name, openritiv1alpha1.ClusterTraitSpec{
+				Parameters: &openritiv1alpha1.SchemaSection{
 					OpenAPIV3Schema: &runtime.RawExtension{
 						Raw: []byte(`{"key": "string"}`),
 					},
 				},
-				Creates: []openchoreov1alpha1.TraitCreate{
+				Creates: []openritiv1alpha1.TraitCreate{
 					{
 						Template: &runtime.RawExtension{
 							Raw: []byte(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"test"}}`),
 						},
 					},
 				},
-				Patches: []openchoreov1alpha1.TraitPatch{
+				Patches: []openritiv1alpha1.TraitPatch{
 					{
-						Target: openchoreov1alpha1.PatchTarget{
+						Target: openritiv1alpha1.PatchTarget{
 							Group:   "apps",
 							Version: "v1",
 							Kind:    "Deployment",
 						},
-						Operations: []openchoreov1alpha1.JSONPatchOperation{
+						Operations: []openritiv1alpha1.JSONPatchOperation{
 							{
 								Op:   "add",
 								Path: "/metadata/labels/x",
@@ -928,7 +928,7 @@ var _ = Describe("ClusterTrait Controller", func() {
 			})
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
-			fetched := &openchoreov1alpha1.ClusterTrait{}
+			fetched := &openritiv1alpha1.ClusterTrait{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name}, fetched)).To(Succeed())
 			Expect(fetched.Spec.Parameters.GetRaw()).NotTo(BeNil())
 			Expect(fetched.Spec.Creates).To(HaveLen(1))

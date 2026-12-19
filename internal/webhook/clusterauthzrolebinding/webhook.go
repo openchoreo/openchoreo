@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterauthzrolebinding
@@ -16,20 +16,20 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzrolebindingwebhook "github.com/openchoreo/openchoreo/internal/webhook/authzrolebinding"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzrolebindingwebhook "github.com/openriti-platform/openriti/internal/webhook/authzrolebinding"
 )
 
 var log = logf.Log.WithName("clusterauthzrolebinding-webhook")
 
 // SetupClusterAuthzRoleBindingWebhookWithManager registers the validating webhook for ClusterAuthzRoleBinding.
 func SetupClusterAuthzRoleBindingWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ClusterAuthzRoleBinding{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ClusterAuthzRoleBinding{}).
 		WithCustomValidator(&ClusterAuthzRoleBindingValidator{Client: mgr.GetClient()}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-clusterauthzrolebinding,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=clusterauthzrolebindings,verbs=create;update,versions=v1alpha1,name=vclusterauthzrolebinding-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-clusterauthzrolebinding,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=clusterauthzrolebindings,verbs=create;update,versions=v1alpha1,name=vclusterauthzrolebinding-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // ClusterAuthzRoleBindingValidator validates ClusterAuthzRoleBinding resources.
 //
@@ -42,7 +42,7 @@ type ClusterAuthzRoleBindingValidator struct {
 var _ webhook.CustomValidator = &ClusterAuthzRoleBindingValidator{}
 
 func (v *ClusterAuthzRoleBindingValidator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	rb, ok := obj.(*openchoreodevv1alpha1.ClusterAuthzRoleBinding)
+	rb, ok := obj.(*openritidevv1alpha1.ClusterAuthzRoleBinding)
 	if !ok {
 		return nil, fmt.Errorf("expected ClusterAuthzRoleBinding, got %T", obj)
 	}
@@ -54,7 +54,7 @@ func (v *ClusterAuthzRoleBindingValidator) ValidateCreate(_ context.Context, obj
 }
 
 func (v *ClusterAuthzRoleBindingValidator) ValidateUpdate(_ context.Context, _, newObj runtime.Object) (admission.Warnings, error) {
-	rb, ok := newObj.(*openchoreodevv1alpha1.ClusterAuthzRoleBinding)
+	rb, ok := newObj.(*openritidevv1alpha1.ClusterAuthzRoleBinding)
 	if !ok {
 		return nil, fmt.Errorf("expected ClusterAuthzRoleBinding, got %T", newObj)
 	}
@@ -66,7 +66,7 @@ func (v *ClusterAuthzRoleBindingValidator) ValidateUpdate(_ context.Context, _, 
 }
 
 func (v *ClusterAuthzRoleBindingValidator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	rb, ok := obj.(*openchoreodevv1alpha1.ClusterAuthzRoleBinding)
+	rb, ok := obj.(*openritidevv1alpha1.ClusterAuthzRoleBinding)
 	if !ok {
 		return nil, fmt.Errorf("expected ClusterAuthzRoleBinding, got %T", obj)
 	}
@@ -74,7 +74,7 @@ func (v *ClusterAuthzRoleBindingValidator) ValidateDelete(_ context.Context, obj
 	return nil, nil
 }
 
-func validateClusterRoleMappings(mappings []openchoreodevv1alpha1.ClusterRoleMapping) field.ErrorList {
+func validateClusterRoleMappings(mappings []openritidevv1alpha1.ClusterRoleMapping) field.ErrorList {
 	var allErrs field.ErrorList
 	basePath := field.NewPath("spec").Child("roleMappings")
 	for i, m := range mappings {

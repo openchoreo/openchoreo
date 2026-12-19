@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -11,8 +11,8 @@ import (
 	k8sapierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/dataplane"
-	k8s "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/dataplane"
+	k8s "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 type namespacesHandler struct {

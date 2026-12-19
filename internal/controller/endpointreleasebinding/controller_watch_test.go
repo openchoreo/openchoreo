@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // These check which EndpointReleaseBindings each watch mapper wakes, through a
@@ -27,7 +27,7 @@ var _ = Describe("Watch mappers", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(objs...).
-			WithIndex(&openchoreov1alpha1.EndpointReleaseBinding{},
+			WithIndex(&openritiv1alpha1.EndpointReleaseBinding{},
 				controller.IndexKeyEndpointReleaseBindingOwnerEndpointName, controller.IndexEndpointReleaseBindingOwner).
 			Build()
 		return &Reconciler{Client: cli, Scheme: scheme.Scheme}
@@ -35,19 +35,19 @@ var _ = Describe("Watch mappers", func() {
 
 	// binding returns a binding of endpoint in namespace, targeting env and
 	// pinned to release.
-	binding := func(name, namespace, project, endpoint, env, release string) *openchoreov1alpha1.EndpointReleaseBinding {
+	binding := func(name, namespace, project, endpoint, env, release string) *openritiv1alpha1.EndpointReleaseBinding {
 		b := newBinding(name, release)
 		b.Namespace = namespace
-		b.Spec.Owner = openchoreov1alpha1.EndpointReleaseBindingOwner{ProjectName: project, EndpointName: endpoint}
+		b.Spec.Owner = openritiv1alpha1.EndpointReleaseBindingOwner{ProjectName: project, EndpointName: endpoint}
 		b.Spec.Environment = env
 		return b
 	}
 
-	environment := func(name, namespace string, kind openchoreov1alpha1.DataPlaneRefKind, dataPlane string) *openchoreov1alpha1.Environment {
-		return &openchoreov1alpha1.Environment{
+	environment := func(name, namespace string, kind openritiv1alpha1.DataPlaneRefKind, dataPlane string) *openritiv1alpha1.Environment {
+		return &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{Kind: kind, Name: dataPlane},
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{Kind: kind, Name: dataPlane},
 			},
 		}
 	}
@@ -96,7 +96,7 @@ var _ = Describe("Watch mappers", func() {
 		})
 
 		It("ignores backends without a component", func() {
-			release := newRelease("r", openchoreov1alpha1.EndpointBackendRef{Name: "bare"})
+			release := newRelease("r", openritiv1alpha1.EndpointBackendRef{Name: "bare"})
 			Expect(routesToComponent(release, "greeter")).To(BeFalse())
 		})
 	})
@@ -156,8 +156,8 @@ var _ = Describe("Watch mappers", func() {
 		It("wakes the bindings whose environment uses the DataPlane", func() {
 			r := reconcilerWith(
 				newEnvironment(), // dev -> DataPlane "primary"
-				environment("staging", testNamespace, openchoreov1alpha1.DataPlaneRefKindDataPlane, "secondary"),
-				environment("prod", testNamespace, openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, "primary"),
+				environment("staging", testNamespace, openritiv1alpha1.DataPlaneRefKindDataPlane, "secondary"),
+				environment("prod", testNamespace, openritiv1alpha1.DataPlaneRefKindClusterDataPlane, "primary"),
 				binding("dev", testNamespace, testProject, testEndpoint, testEnvName, ""),
 				binding("staging", testNamespace, testProject, testEndpoint, "staging", ""),
 				binding("prod", testNamespace, testProject, testEndpoint, "prod", ""),
@@ -170,7 +170,7 @@ var _ = Describe("Watch mappers", func() {
 
 		It("wakes nothing when no environment uses the DataPlane", func() {
 			r := reconcilerWith(
-				environment("staging", testNamespace, openchoreov1alpha1.DataPlaneRefKindDataPlane, "secondary"),
+				environment("staging", testNamespace, openritiv1alpha1.DataPlaneRefKindDataPlane, "secondary"),
 				binding("staging", testNamespace, testProject, testEndpoint, "staging", ""),
 			)
 
@@ -179,12 +179,12 @@ var _ = Describe("Watch mappers", func() {
 	})
 
 	It("listBindingsForClusterDataPlane wakes bindings in any namespace whose environment uses it", func() {
-		shared := &openchoreov1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "shared"}}
+		shared := &openritiv1alpha1.ClusterDataPlane{ObjectMeta: metav1.ObjectMeta{Name: "shared"}}
 		r := reconcilerWith(
-			environment("dev", "acme", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, "shared"),
-			environment("prod", "globex", openchoreov1alpha1.DataPlaneRefKindClusterDataPlane, "shared"),
+			environment("dev", "acme", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, "shared"),
+			environment("prod", "globex", openritiv1alpha1.DataPlaneRefKindClusterDataPlane, "shared"),
 			// Same name as the ClusterDataPlane, but a namespaced DataPlane.
-			environment("dev", testNamespace, openchoreov1alpha1.DataPlaneRefKindDataPlane, "shared"),
+			environment("dev", testNamespace, openritiv1alpha1.DataPlaneRefKindDataPlane, "shared"),
 			binding("acme-dev", "acme", testProject, testEndpoint, "dev", ""),
 			binding("globex-prod", "globex", testProject, testEndpoint, "prod", ""),
 			binding("default-dev", testNamespace, testProject, testEndpoint, "dev", ""),

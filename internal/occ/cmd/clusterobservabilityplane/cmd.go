@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterobservabilityplane
@@ -6,10 +6,10 @@ package clusterobservabilityplane
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/platformlogs"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/platformlogs"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func NewClusterObservabilityPlaneCmd(f client.NewClientFunc) *cobra.Command {
@@ -17,7 +17,7 @@ func NewClusterObservabilityPlaneCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "clusterobservabilityplane",
 		Aliases: []string{"clusterobservabilityplanes", "cop"},
 		Short:   "Manage cluster observability planes",
-		Long:    `Manage cluster-scoped observability planes for OpenChoreo.`,
+		Long:    `Manage cluster-scoped observability planes for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),

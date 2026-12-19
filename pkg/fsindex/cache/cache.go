@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package cache
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/scanner"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/scanner"
 )
 
 const (

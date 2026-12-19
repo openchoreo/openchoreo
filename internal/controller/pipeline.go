@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -6,14 +6,14 @@ package controller
 import (
 	"fmt"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // FindRootEnvironment finds the root environment in a deployment pipeline.
 // The root environment is the source environment that never appears as a target,
 // representing the initial environment where components and endpoints are first deployed.
 // This is a pure function for easier testing.
-func FindRootEnvironment(pipeline *openchoreov1alpha1.DeploymentPipeline) (string, error) {
+func FindRootEnvironment(pipeline *openritiv1alpha1.DeploymentPipeline) (string, error) {
 	if len(pipeline.Spec.PromotionPaths) == 0 {
 		return "", fmt.Errorf("deployment pipeline %s has no promotion paths defined", pipeline.Name)
 	}

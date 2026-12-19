@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,12 +13,12 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // urlToString converts an EndpointURL to a string representation.
-func urlToString(u *openchoreov1alpha1.EndpointURL) string {
+func urlToString(u *openritiv1alpha1.EndpointURL) string {
 	if u == nil {
 		return ""
 	}
@@ -92,8 +92,8 @@ func makeHTTPRouteJSON(opts httpRouteOpts) []byte {
 	return b
 }
 
-func makeResource(raw []byte) openchoreov1alpha1.RenderedManifest {
-	return openchoreov1alpha1.RenderedManifest{
+func makeResource(raw []byte) openritiv1alpha1.RenderedManifest {
+	return openritiv1alpha1.RenderedManifest{
 		ID:     "test-resource",
 		Object: &runtime.RawExtension{Raw: raw},
 	}
@@ -172,17 +172,17 @@ func makeTLSRouteJSON(opts tlsRouteOpts) []byte {
 type endpointEntry struct {
 	name   string
 	port   int32
-	epType openchoreov1alpha1.EndpointProtocol
+	epType openritiv1alpha1.EndpointProtocol
 }
 
-func makeEndpoints(entries ...endpointEntry) map[string]openchoreov1alpha1.WorkloadEndpoint {
-	m := make(map[string]openchoreov1alpha1.WorkloadEndpoint, len(entries))
+func makeEndpoints(entries ...endpointEntry) map[string]openritiv1alpha1.WorkloadEndpoint {
+	m := make(map[string]openritiv1alpha1.WorkloadEndpoint, len(entries))
 	for _, e := range entries {
 		epType := e.epType
 		if epType == "" {
-			epType = openchoreov1alpha1.EndpointProtocolHTTP
+			epType = openritiv1alpha1.EndpointProtocolHTTP
 		}
-		m[e.name] = openchoreov1alpha1.WorkloadEndpoint{
+		m[e.name] = openritiv1alpha1.WorkloadEndpoint{
 			Port: e.port,
 			Type: epType,
 		}
@@ -190,17 +190,17 @@ func makeEndpoints(entries ...endpointEntry) map[string]openchoreov1alpha1.Workl
 	return m
 }
 
-func makeDataPlane(gw openchoreov1alpha1.GatewaySpec) *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{
-		Spec: openchoreov1alpha1.DataPlaneSpec{
+func makeDataPlane(gw openritiv1alpha1.GatewaySpec) *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{
+		Spec: openritiv1alpha1.DataPlaneSpec{
 			Gateway: gw,
 		},
 	}
 }
 
-func makeEnvironment(gw openchoreov1alpha1.GatewaySpec) *openchoreov1alpha1.Environment {
-	return &openchoreov1alpha1.Environment{
-		Spec: openchoreov1alpha1.EnvironmentSpec{
+func makeEnvironment(gw openritiv1alpha1.GatewaySpec) *openritiv1alpha1.Environment {
+	return &openritiv1alpha1.Environment{
+		Spec: openritiv1alpha1.EnvironmentSpec{
 			Gateway: gw,
 		},
 	}
@@ -210,7 +210,7 @@ func makeEnvironment(gw openchoreov1alpha1.GatewaySpec) *openchoreov1alpha1.Envi
 func extLabels(name string) map[string]interface{} {
 	return map[string]interface{}{
 		labels.LabelKeyEndpointName:       name,
-		labels.LabelKeyEndpointVisibility: string(openchoreov1alpha1.EndpointVisibilityExternal),
+		labels.LabelKeyEndpointVisibility: string(openritiv1alpha1.EndpointVisibilityExternal),
 	}
 }
 
@@ -218,7 +218,7 @@ func extLabels(name string) map[string]interface{} {
 func intLabels(name string) map[string]interface{} {
 	return map[string]interface{}{
 		labels.LabelKeyEndpointName:       name,
-		labels.LabelKeyEndpointVisibility: string(openchoreov1alpha1.EndpointVisibilityInternal),
+		labels.LabelKeyEndpointVisibility: string(openritiv1alpha1.EndpointVisibilityInternal),
 	}
 }
 
@@ -227,10 +227,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 		It("should return nil", func() {
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{},
+				[]openritiv1alpha1.RenderedManifest{},
 				nil,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeNil())
 		})
@@ -244,7 +244,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				nil,
 				endpoints,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeEmpty())
 		})
@@ -260,10 +260,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeEmpty())
 		})
@@ -279,10 +279,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeEmpty())
 		})
@@ -301,10 +301,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeEmpty())
 		})
@@ -320,14 +320,14 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "tcp-endpoint",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolTCP,
+				epType: openritiv1alpha1.EndpointProtocolTCP,
 			})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeEmpty())
 		})
@@ -340,17 +340,17 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels: extLabels("greeter"),
 				// no hostnames
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -370,17 +370,17 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				hostnames: []interface{}{"app.example.com"},
 			})
 			// External visibility but no external gateway configured
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					Internal: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					Internal: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -399,10 +399,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("greeter"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
@@ -410,7 +410,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -428,10 +428,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("greeter"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP: &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP: &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
 					},
 				},
 			})
@@ -439,7 +439,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -457,11 +457,11 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("greeter"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
@@ -469,7 +469,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -490,12 +490,12 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("greeter"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
-						TLS:   &openchoreov1alpha1.GatewayListenerSpec{Port: 30444},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
+						TLS:   &openritiv1alpha1.GatewayListenerSpec{Port: 30444},
 					},
 				},
 			})
@@ -503,7 +503,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -523,11 +523,11 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				hostnames: []interface{}{"app.example.com"},
 				pathValue: "/api/v1",
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
@@ -535,7 +535,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -553,10 +553,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("greeter"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 0},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 0},
 					},
 				},
 			})
@@ -564,7 +564,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -581,13 +581,13 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    intLabels("greeter"),
 				hostnames: []interface{}{"app.internal.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
-					Internal: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+					Internal: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 					},
 				},
 			})
@@ -595,7 +595,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -613,18 +613,18 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("greeter"),
 				hostnames: []interface{}{"app.env.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
-			env := makeEnvironment(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 80},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 443},
+			env := makeEnvironment(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 80},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 443},
 					},
 				},
 			})
@@ -632,7 +632,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				env,
 				dp,
@@ -656,13 +656,13 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    intLabels("health"),
 				hostnames: []interface{}{"health.internal.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 19443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 19443},
 					},
-					Internal: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+					Internal: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 					},
 				},
 			})
@@ -673,7 +673,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{
+				[]openritiv1alpha1.RenderedManifest{
 					makeResource(route1),
 					makeResource(route2),
 				},
@@ -694,10 +694,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{{ID: "empty", Object: nil}},
+				[]openritiv1alpha1.RenderedManifest{{ID: "empty", Object: nil}},
 				endpoints,
 				nil,
-				makeDataPlane(openchoreov1alpha1.GatewaySpec{}),
+				makeDataPlane(openritiv1alpha1.GatewaySpec{}),
 			)
 			Expect(result).To(BeEmpty())
 		})
@@ -714,23 +714,23 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				hostnames: []interface{}{"grpc.example.com"},
 				pathValue: "/foo",
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "grpc-svc",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolGRPC,
+				epType: openritiv1alpha1.EndpointProtocolGRPC,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -749,23 +749,23 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("ws-svc"),
 				hostnames: []interface{}{"ws.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "ws-svc",
 				port:   8080,
-				epType: openchoreov1alpha1.EndpointProtocolWebsocket,
+				epType: openritiv1alpha1.EndpointProtocolWebsocket,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -783,22 +783,22 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("grpc-svc"),
 				hostnames: []interface{}{"grpc.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP: &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP: &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "grpc-svc",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolGRPC,
+				epType: openritiv1alpha1.EndpointProtocolGRPC,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -815,23 +815,23 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("grpc-svc"),
 				hostnames: []interface{}{"grpc.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "grpc-svc",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolGRPC,
+				epType: openritiv1alpha1.EndpointProtocolGRPC,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -849,17 +849,17 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("http-svc"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP: &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP: &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{name: "http-svc", port: 8080})
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -875,22 +875,22 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("grpc-svc"),
 				hostnames: []interface{}{"grpc.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						TLS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30444},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						TLS: &openritiv1alpha1.GatewayListenerSpec{Port: 30444},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "grpc-svc",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolGRPC,
+				epType: openritiv1alpha1.EndpointProtocolGRPC,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -909,22 +909,22 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("tcp-svc"),
 				hostnames: []interface{}{"tcp.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						TLS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30444},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						TLS: &openritiv1alpha1.GatewayListenerSpec{Port: 30444},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "tcp-svc",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolTCP,
+				epType: openritiv1alpha1.EndpointProtocolTCP,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -941,10 +941,10 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("http-svc"),
 				hostnames: []interface{}{"app.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						TLS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30444},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						TLS: &openritiv1alpha1.GatewayListenerSpec{Port: 30444},
 					},
 				},
 			})
@@ -952,7 +952,7 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -969,23 +969,23 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 				labels:    extLabels("grpc-svc"),
 				hostnames: []interface{}{"grpc.example.com"},
 			})
-			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-					External: &openchoreov1alpha1.GatewayEndpointSpec{
-						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
-						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+			dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+				Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+					External: &openritiv1alpha1.GatewayEndpointSpec{
+						HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 					},
 				},
 			})
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "grpc-svc",
 				port:   9000,
-				epType: openchoreov1alpha1.EndpointProtocolGRPC,
+				epType: openritiv1alpha1.EndpointProtocolGRPC,
 			})
 
 			result := resolveEndpointURLStatuses(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(raw)},
 				endpoints,
 				nil,
 				dp,
@@ -1066,82 +1066,82 @@ var _ = Describe("routePath", func() {
 
 var _ = Describe("resolveGatewayEndpointByVisibility", func() {
 	It("should return nil when dataplane is nil", func() {
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, nil, nil)).To(BeNil())
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, nil, nil)).To(BeNil())
 	})
 
 	It("should return nil when no ingress is configured", func() {
-		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, nil, dp)).To(BeNil())
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{})
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, nil, dp)).To(BeNil())
 	})
 
 	It("should return external endpoint for external visibility", func() {
-		extEP := &openchoreov1alpha1.GatewayEndpointSpec{
-			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+		extEP := &openritiv1alpha1.GatewayEndpointSpec{
+			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 		}
-		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{
 				External: extEP,
-				Internal: &openchoreov1alpha1.GatewayEndpointSpec{
-					HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+				Internal: &openritiv1alpha1.GatewayEndpointSpec{
+					HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 				},
 			},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, nil, dp)).To(Equal(extEP))
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, nil, dp)).To(Equal(extEP))
 	})
 
 	It("should return internal endpoint for internal visibility", func() {
-		intEP := &openchoreov1alpha1.GatewayEndpointSpec{
-			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+		intEP := &openritiv1alpha1.GatewayEndpointSpec{
+			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 		}
-		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-				External: &openchoreov1alpha1.GatewayEndpointSpec{
-					HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+				External: &openritiv1alpha1.GatewayEndpointSpec{
+					HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 				},
 				Internal: intEP,
 			},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityInternal, nil, dp)).To(Equal(intEP))
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityInternal, nil, dp)).To(Equal(intEP))
 	})
 
 	It("should return nil when external endpoint is absent for external visibility", func() {
-		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
-				Internal: &openchoreov1alpha1.GatewayEndpointSpec{
-					HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{
+				Internal: &openritiv1alpha1.GatewayEndpointSpec{
+					HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 				},
 			},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, nil, dp)).To(BeNil())
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, nil, dp)).To(BeNil())
 	})
 
 	It("should use internal endpoint for project visibility (non-external)", func() {
-		intEP := &openchoreov1alpha1.GatewayEndpointSpec{
-			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 31443},
+		intEP := &openritiv1alpha1.GatewayEndpointSpec{
+			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 31443},
 		}
-		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{
 				Internal: intEP,
 			},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityProject, nil, dp)).To(Equal(intEP))
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityProject, nil, dp)).To(Equal(intEP))
 	})
 
 	It("should use environment config when environment ingress is configured", func() {
-		dpEP := &openchoreov1alpha1.GatewayEndpointSpec{
-			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+		dpEP := &openritiv1alpha1.GatewayEndpointSpec{
+			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 30443},
 		}
-		envEP := &openchoreov1alpha1.GatewayEndpointSpec{
-			HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 80},
-			HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 443},
+		envEP := &openritiv1alpha1.GatewayEndpointSpec{
+			HTTP:  &openritiv1alpha1.GatewayListenerSpec{Port: 80},
+			HTTPS: &openritiv1alpha1.GatewayListenerSpec{Port: 443},
 		}
-		dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
-			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{External: dpEP},
+		dp := makeDataPlane(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{External: dpEP},
 		})
-		env := makeEnvironment(openchoreov1alpha1.GatewaySpec{
-			Ingress: &openchoreov1alpha1.GatewayNetworkSpec{External: envEP},
+		env := makeEnvironment(openritiv1alpha1.GatewaySpec{
+			Ingress: &openritiv1alpha1.GatewayNetworkSpec{External: envEP},
 		})
-		Expect(resolveGatewayEndpointByVisibility(openchoreov1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(envEP))
+		Expect(resolveGatewayEndpointByVisibility(openritiv1alpha1.EndpointVisibilityExternal, env, dp)).To(Equal(envEP))
 	})
 })
 
@@ -1179,13 +1179,13 @@ func makeServiceJSON(name, namespace string, ports []int32) []byte {
 var _ = Describe("extractAllServiceInfos", func() {
 	It("should return empty when no Service is present", func() {
 		raw := makeHTTPRouteJSON(httpRouteOpts{name: "route"})
-		result := extractAllServiceInfos([]openchoreov1alpha1.RenderedManifest{makeResource(raw)})
+		result := extractAllServiceInfos([]openritiv1alpha1.RenderedManifest{makeResource(raw)})
 		Expect(result).To(BeEmpty())
 	})
 
 	It("should extract name, namespace, and ports from a Service", func() {
 		raw := makeServiceJSON("my-component", "dp-ns-proj-dev-abc123", []int32{8080, 9090})
-		result := extractAllServiceInfos([]openchoreov1alpha1.RenderedManifest{makeResource(raw)})
+		result := extractAllServiceInfos([]openritiv1alpha1.RenderedManifest{makeResource(raw)})
 		Expect(result).To(HaveLen(1))
 		Expect(result[0].name).To(Equal("my-component"))
 		Expect(result[0].namespace).To(Equal("dp-ns-proj-dev-abc123"))
@@ -1195,7 +1195,7 @@ var _ = Describe("extractAllServiceInfos", func() {
 	It("should return all Services when multiple are present", func() {
 		svc1 := makeServiceJSON("first-svc", "ns1", []int32{8080})
 		svc2 := makeServiceJSON("second-svc", "ns2", []int32{9090})
-		result := extractAllServiceInfos([]openchoreov1alpha1.RenderedManifest{
+		result := extractAllServiceInfos([]openritiv1alpha1.RenderedManifest{
 			makeResource(svc1),
 			makeResource(svc2),
 		})
@@ -1206,14 +1206,14 @@ var _ = Describe("extractAllServiceInfos", func() {
 
 	It("should handle Service with no ports", func() {
 		raw := makeServiceJSON("my-component", "dp-ns", nil)
-		result := extractAllServiceInfos([]openchoreov1alpha1.RenderedManifest{makeResource(raw)})
+		result := extractAllServiceInfos([]openritiv1alpha1.RenderedManifest{makeResource(raw)})
 		Expect(result).To(HaveLen(1))
 		Expect(result[0].name).To(Equal("my-component"))
 		Expect(result[0].ports).To(BeEmpty())
 	})
 
 	It("should skip resources with nil Object", func() {
-		result := extractAllServiceInfos([]openchoreov1alpha1.RenderedManifest{
+		result := extractAllServiceInfos([]openritiv1alpha1.RenderedManifest{
 			{ID: "empty", Object: nil},
 		})
 		Expect(result).To(BeEmpty())
@@ -1278,7 +1278,7 @@ var _ = Describe("resolveServiceURLs", func() {
 
 	Context("when there are no endpoints", func() {
 		It("should return existing statuses unchanged", func() {
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "foo"},
 			}
 			result := resolveServiceURLs(ctx, nil, nil, existing)
@@ -1290,12 +1290,12 @@ var _ = Describe("resolveServiceURLs", func() {
 		It("should return existing statuses unchanged", func() {
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
 			routeJSON := makeHTTPRouteJSON(httpRouteOpts{name: "route"})
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(routeJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(routeJSON)},
 				endpoints,
 				existing,
 			)
@@ -1308,12 +1308,12 @@ var _ = Describe("resolveServiceURLs", func() {
 		It("should set ServiceURL on existing endpoint status", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080})
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1329,19 +1329,19 @@ var _ = Describe("resolveServiceURLs", func() {
 	Context("when endpoint has a basePath", func() {
 		It("should include basePath in ServiceURL", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080})
-			endpoints := map[string]openchoreov1alpha1.WorkloadEndpoint{
+			endpoints := map[string]openritiv1alpha1.WorkloadEndpoint{
 				"greeter": {
 					Port:     8080,
-					Type:     openchoreov1alpha1.EndpointProtocolHTTP,
+					Type:     openritiv1alpha1.EndpointProtocolHTTP,
 					BasePath: "/api/v1",
 				},
 			}
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1355,12 +1355,12 @@ var _ = Describe("resolveServiceURLs", func() {
 		It("should leave Path empty in ServiceURL", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080})
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1374,12 +1374,12 @@ var _ = Describe("resolveServiceURLs", func() {
 		It("should not set ServiceURL", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{9999})
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1394,11 +1394,11 @@ var _ = Describe("resolveServiceURLs", func() {
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "grpc-ep",
 				port:   9090,
-				epType: openchoreov1alpha1.EndpointProtocolGRPC,
+				epType: openritiv1alpha1.EndpointProtocolGRPC,
 			})
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				nil,
 			)
@@ -1414,18 +1414,18 @@ var _ = Describe("resolveServiceURLs", func() {
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "db",
 				port:   5432,
-				epType: openchoreov1alpha1.EndpointProtocolTCP,
+				epType: openritiv1alpha1.EndpointProtocolTCP,
 			})
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				nil,
 			)
 			Expect(result).To(HaveLen(1))
 			Expect(result[0].Name).To(Equal("db"))
 			Expect(result[0].ServiceURL.Scheme).To(Equal("tcp"))
-			Expect(result[0].Type).To(Equal(openchoreov1alpha1.EndpointProtocolTCP))
+			Expect(result[0].Type).To(Equal(openritiv1alpha1.EndpointProtocolTCP))
 		})
 	})
 
@@ -1435,11 +1435,11 @@ var _ = Describe("resolveServiceURLs", func() {
 			endpoints := makeEndpoints(endpointEntry{
 				name:   "dns",
 				port:   5353,
-				epType: openchoreov1alpha1.EndpointProtocolUDP,
+				epType: openritiv1alpha1.EndpointProtocolUDP,
 			})
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				nil,
 			)
@@ -1455,13 +1455,13 @@ var _ = Describe("resolveServiceURLs", func() {
 				endpointEntry{name: "greeter", port: 8080},
 				endpointEntry{name: "health", port: 9090},
 			)
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 				{Name: "health"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1477,11 +1477,11 @@ var _ = Describe("resolveServiceURLs", func() {
 		It("should preserve existing ExternalURLs while adding ServiceURL", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080})
 			endpoints := makeEndpoints(endpointEntry{name: "greeter", port: 8080})
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{
 					Name: "greeter",
-					ExternalURLs: &openchoreov1alpha1.EndpointGatewayURLs{
-						HTTPS: &openchoreov1alpha1.EndpointURL{
+					ExternalURLs: &openritiv1alpha1.EndpointGatewayURLs{
+						HTTPS: &openritiv1alpha1.EndpointURL{
 							Scheme: schemeHTTPS,
 							Host:   "app.example.com",
 							Port:   443,
@@ -1491,7 +1491,7 @@ var _ = Describe("resolveServiceURLs", func() {
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1507,16 +1507,16 @@ var _ = Describe("resolveServiceURLs", func() {
 	Context("with mixed existing and new endpoints", func() {
 		It("should update existing and append new entries in sorted order", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080, 5432})
-			endpoints := map[string]openchoreov1alpha1.WorkloadEndpoint{
-				"greeter": {Port: 8080, Type: openchoreov1alpha1.EndpointProtocolHTTP},
-				"db":      {Port: 5432, Type: openchoreov1alpha1.EndpointProtocolTCP},
+			endpoints := map[string]openritiv1alpha1.WorkloadEndpoint{
+				"greeter": {Port: 8080, Type: openritiv1alpha1.EndpointProtocolHTTP},
+				"db":      {Port: 5432, Type: openritiv1alpha1.EndpointProtocolTCP},
 			}
-			existing := []openchoreov1alpha1.EndpointURLStatus{
+			existing := []openritiv1alpha1.EndpointURLStatus{
 				{Name: "greeter"},
 			}
 			result := resolveServiceURLs(
 				ctx,
-				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				[]openritiv1alpha1.RenderedManifest{makeResource(svcJSON)},
 				endpoints,
 				existing,
 			)
@@ -1532,14 +1532,14 @@ var _ = Describe("resolveServiceURLs", func() {
 
 var _ = Describe("schemeForEndpointType", func() {
 	DescribeTable("should return correct scheme",
-		func(epType openchoreov1alpha1.EndpointProtocol, expected string) {
+		func(epType openritiv1alpha1.EndpointProtocol, expected string) {
 			Expect(schemeForEndpointType(epType)).To(Equal(expected))
 		},
-		Entry("HTTP", openchoreov1alpha1.EndpointProtocolHTTP, schemeHTTP),
-		Entry("GraphQL", openchoreov1alpha1.EndpointProtocolGraphQL, schemeHTTP),
-		Entry("Websocket", openchoreov1alpha1.EndpointProtocolWebsocket, schemeWS),
-		Entry("gRPC", openchoreov1alpha1.EndpointProtocolGRPC, schemeGRPC),
-		Entry("TCP", openchoreov1alpha1.EndpointProtocolTCP, schemeTCP),
-		Entry("UDP", openchoreov1alpha1.EndpointProtocolUDP, schemeUDP),
+		Entry("HTTP", openritiv1alpha1.EndpointProtocolHTTP, schemeHTTP),
+		Entry("GraphQL", openritiv1alpha1.EndpointProtocolGraphQL, schemeHTTP),
+		Entry("Websocket", openritiv1alpha1.EndpointProtocolWebsocket, schemeWS),
+		Entry("gRPC", openritiv1alpha1.EndpointProtocolGRPC, schemeGRPC),
+		Entry("TCP", openritiv1alpha1.EndpointProtocolTCP, schemeTCP),
+		Entry("UDP", openritiv1alpha1.EndpointProtocolUDP, schemeUDP),
 	)
 })

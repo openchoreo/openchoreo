@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -6,8 +6,8 @@ package projectreleasebinding
 import (
 	"fmt"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
-	projectpipeline "github.com/openchoreo/openchoreo/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/internal/controller"
+	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
 )
 
 // validateRenderedResources checks that the rendered (Cluster)ProjectType

@@ -14,7 +14,7 @@
 Approved
 
 **Related Issues/PRs**:  
-[Issue #245 – openchoreo/openchoreo](https://github.com/openchoreo/openchoreo/issues/245)
+[Issue #245 – openriti-platform/openriti](https://github.com/openriti-platform/openriti/issues/245)
 
 ---
 
@@ -89,7 +89,7 @@ Resource isolation: build workloads do not compete with runtime workloads for cl
 #### BuildPlane
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: BuildPlane
 metadata:
    name: example-buildplane
@@ -112,7 +112,7 @@ spec:
 #### DataPlane
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: DataPlane
 metadata:
    name: example-dataplane
