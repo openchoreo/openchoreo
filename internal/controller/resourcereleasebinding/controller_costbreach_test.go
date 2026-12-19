@@ -18,6 +18,7 @@ import (
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	resourcepipeline "github.com/openriti-platform/openriti/internal/pipeline/resource"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -214,6 +215,15 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
+
+		// A deadline is load-dependent: it does not fail the revision.
+		revs := &openritiv1alpha1.ResourceReleaseBindingRevisionList{}
+		Expect(k8sClient.List(ctx, revs, client.InNamespace("default"),
+			client.MatchingLabels{revision.LabelKeyResourceReleaseBinding: binding.Name})).To(Succeed())
+		Expect(revs.Items).NotTo(BeEmpty())
+		for _, rev := range revs.Items {
+			Expect(rev.Status.Health).NotTo(Equal(openritiv1alpha1.RevisionHealthFailed))
+		}
 	})
 
 	It("reports a breach in output resolution on the OutputsResolved condition", func() {
