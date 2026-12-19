@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -16,8 +16,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"gopkg.in/yaml.v3"
 
-	corev1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/schema"
+	corev1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/schema"
 )
 
 // remarshal converts src to dst via JSON marshaling/unmarshaling.

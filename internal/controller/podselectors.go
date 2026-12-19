@@ -1,10 +1,10 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
 
 import (
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // PodSelectorInput identifies one line of a component in one environment.

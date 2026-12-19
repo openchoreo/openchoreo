@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # This spec owns its own domain schemas, with one exception: `ErrorResponse` is
@@ -6,9 +6,9 @@
 
 openapi: 3.0.3
 info:
-  title: OpenChoreo Observer Internal API
+  title: OpenRiti Observer Internal API
   description: |
-    The OpenChoreo Observer Internal API is served on the observer's internal
+    The OpenRiti Observer Internal API is served on the observer's internal
     port (INTERNAL_PORT, default 8081) and exposed only as a cluster-local
     ClusterIP Service (observer-internal). It is NOT routed through the
     gateway and is NOT reachable from outside the cluster.
@@ -21,7 +21,7 @@ info:
     enforced. Network reachability is the control.
   version: 1.0.0
   contact:
-    name: OpenChoreo Team
+    name: OpenRiti Team
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -277,15 +277,15 @@ components:
               description: The namespace of the alert rule CR
             projectUid:
               type: string
-              description: The OpenChoreo project UID to query
+              description: The OpenRiti project UID to query
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID to query
+              description: The OpenRiti environment UID to query
               format: uuid
             componentUid:
               type: string
-              description: The OpenChoreo component UID to query
+              description: The OpenRiti component UID to query
               format: uuid
             releaseLineUid:
               type: string
@@ -356,15 +356,15 @@ components:
               description: The namespace of the alert rule CR
             projectUid:
               type: string
-              description: The OpenChoreo project UID to query
+              description: The OpenRiti project UID to query
               format: uuid
             environmentUid:
               type: string
-              description: The OpenChoreo environment UID to query
+              description: The OpenRiti environment UID to query
               format: uuid
             componentUid:
               type: string
-              description: The OpenChoreo component UID to query
+              description: The OpenRiti component UID to query
               format: uuid
         source:
           type: object

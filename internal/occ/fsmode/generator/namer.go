@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
 )
 
 // GenerateReleaseName generates a release name following the naming convention

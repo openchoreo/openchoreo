@@ -4,7 +4,7 @@ projectName: online-store
 includeFieldDescriptions: false
 includeStructuralComments: false
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: web-app

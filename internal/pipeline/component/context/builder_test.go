@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package context
@@ -9,7 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestBuildComponentContext(t *testing.T) {
@@ -27,7 +27,7 @@ func TestBuildComponentContext(t *testing.T) {
 		{
 			name: "basic component with parameters",
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -39,7 +39,7 @@ spec:
     image: myapp:v1
 `,
 			componentTypeYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -55,7 +55,7 @@ spec:
           type: string
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-binding
@@ -86,7 +86,7 @@ metadata:
 					"labels":             map[string]any{},
 					"annotations":        map[string]any{},
 					"podSelectors": map[string]any{
-						"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 					},
 				},
 				"workload": map[string]any{
@@ -116,7 +116,7 @@ metadata:
 		{
 			name: "component with environment overrides",
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -127,7 +127,7 @@ spec:
     cpu: "100m"
 `,
 			componentTypeYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -148,7 +148,7 @@ spec:
           default: 1
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-component-prod
@@ -187,7 +187,7 @@ spec:
 					"labels":             map[string]any{},
 					"annotations":        map[string]any{},
 					"podSelectors": map[string]any{
-						"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 					},
 				},
 				"workload": map[string]any{
@@ -217,7 +217,7 @@ spec:
 		{
 			name: "component with workload",
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -226,7 +226,7 @@ spec:
   parameters: {}
 `,
 			componentTypeYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: service
@@ -235,7 +235,7 @@ spec:
     openAPIV3Schema: {}
 `,
 			workloadYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: test-workload
@@ -244,7 +244,7 @@ spec:
     image: myapp:latest
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-binding
@@ -288,7 +288,7 @@ metadata:
 					"labels":             map[string]any{},
 					"annotations":        map[string]any{},
 					"podSelectors": map[string]any{
-						"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 					},
 				},
 				"dependencies": map[string]any{
@@ -338,7 +338,7 @@ metadata:
 					}(),
 					Annotations: map[string]string{},
 					PodSelectors: map[string]string{
-						"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 					},
 				},
 			}
@@ -417,7 +417,7 @@ func TestBuildTraitContext(t *testing.T) {
 		{
 			name: "basic trait with parameters",
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: mysql-trait
@@ -430,7 +430,7 @@ spec:
           type: string
 `,
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -449,7 +449,7 @@ parameters:
   database: mydb
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-binding
@@ -485,7 +485,7 @@ metadata:
 					"labels":             map[string]any{},
 					"annotations":        map[string]any{},
 					"podSelectors": map[string]any{
-						"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 					},
 				},
 				"workload": map[string]any{
@@ -515,7 +515,7 @@ metadata:
 		{
 			name: "trait with environment overrides",
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: mysql-trait
@@ -535,7 +535,7 @@ spec:
           default: small
 `,
 			componentYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -550,7 +550,7 @@ parameters:
   size: small
 `,
 			envSettingsYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: test-component-prod
@@ -596,7 +596,7 @@ spec:
 					"labels":             map[string]any{},
 					"annotations":        map[string]any{},
 					"podSelectors": map[string]any{
-						"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+						"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 					},
 				},
 				"workload": map[string]any{
@@ -650,7 +650,7 @@ spec:
 						}(),
 						Annotations: map[string]string{},
 						PodSelectors: map[string]string{
-							"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+							"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 						},
 					},
 					DataPlane: &v1alpha1.DataPlane{

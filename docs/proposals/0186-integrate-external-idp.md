@@ -1,4 +1,4 @@
-# Using an External Identity Provider to Secure APIs in OpenChoreo
+# Using an External Identity Provider to Secure APIs in OpenRiti
 
 **Authors**:  
 _@vajiraprabuddhaka_
@@ -13,25 +13,25 @@ _2025-04-16_
 _Submitted_
 
 **Related Issues/PRs**:  
-_https://github.com/openchoreo/openchoreo/issues/186_
+_https://github.com/openriti-platform/openriti/issues/186_
 
 ---
 
 ## Summary
 
-This proposal introduces the capability for OpenChoreo to integrate with external Identity Providers (IdPs) such as Asgardeo, Auth0, Okta, Azure AD, or AWS Cognito to secure APIs exposed through the platform. Currently, OpenChoreo's API security model relies on built-in authentication mechanisms, which limits enterprise adoption where organizations have standardized on external identity management systems.
+This proposal introduces the capability for OpenRiti to integrate with external Identity Providers (IdPs) such as Asgardeo, Auth0, Okta, Azure AD, or AWS Cognito to secure APIs exposed through the platform. Currently, OpenRiti's API security model relies on built-in authentication mechanisms, which limits enterprise adoption where organizations have standardized on external identity management systems.
 
-This enhancement enables platform engineers to define external identity providers in OpenChoreo and allows application developers to utilize those providers for securing their APIs. The integration will work seamlessly with OpenChoreo's multi-plane architecture, where identity provider configurations are managed in the control plane and enforced in data plane clusters through the API gateway infrastructure.
+This enhancement enables platform engineers to define external identity providers in OpenRiti and allows application developers to utilize those providers for securing their APIs. The integration will work seamlessly with OpenRiti's multi-plane architecture, where identity provider configurations are managed in the control plane and enforced in data plane clusters through the API gateway infrastructure.
 
-The proposal enables organizations to leverage their existing identity infrastructure investments while maintaining OpenChoreo's declarative, GitOps-compatible approach to API management.
+The proposal enables organizations to leverage their existing identity infrastructure investments while maintaining OpenRiti's declarative, GitOps-compatible approach to API management.
 
 ---
 
 ## Motivation
 
-Enterprise organizations have standardized on external identity providers (Asgardeo, Auth0, Okta, Azure AD, AWS Cognito) for user authentication and authorization across their applications. To enable OpenChoreo adoption in enterprise environments, APIs exposed through the platform must integrate seamlessly with these existing identity management systems.
+Enterprise organizations have standardized on external identity providers (Asgardeo, Auth0, Okta, Azure AD, AWS Cognito) for user authentication and authorization across their applications. To enable OpenRiti adoption in enterprise environments, APIs exposed through the platform must integrate seamlessly with these existing identity management systems.
 
-This integration is essential for organizations to maintain centralized user management, enforce consistent security policies, ensure compliance requirements, and leverage their existing identity infrastructure investments. Without external IdP support, organizations cannot fully adopt OpenChoreo as their internal developer platform.
+This integration is essential for organizations to maintain centralized user management, enforce consistent security policies, ensure compliance requirements, and leverage their existing identity infrastructure investments. Without external IdP support, organizations cannot fully adopt OpenRiti as their internal developer platform.
 
 ---
 
@@ -42,7 +42,7 @@ This integration is essential for organizations to maintain centralized user man
 - **Environment level isolation**.
   - The primary way we should support environment-level isolation is by having two different identity tenants (or maybe two different IDPs)
   - Shouldn’t be very opinionated; users should have the capability to do whatever they want by dealing with claim validations.
-    - Can use single IDP across multiple environments by bringing up client details (client_id) into the OpenChoreo Endpoint level.
+    - Can use single IDP across multiple environments by bringing up client details (client_id) into the OpenRiti Endpoint level.
 - **Across component isolation**.
   - If the same Identity Provider is shared across multiple components, the same token should not be used to access multiple components.
 - **Operation-level access control**.
@@ -52,7 +52,7 @@ This integration is essential for organizations to maintain centralized user man
 
 ## Non-Goals
 
-- Securing the OpenChoreo system APIs using an external Identity provider.
+- Securing the OpenRiti system APIs using an external Identity provider.
 
 ---
 
@@ -67,14 +67,14 @@ This integration is essential for organizations to maintain centralized user man
 
 ### Overview
 
-External identity provider integration leverages OpenChoreo's existing APIClass CRD. Platform engineers define external IdP configurations in APIClass resources, while application developers reference the APIClass when they are creating their services.
+External identity provider integration leverages OpenRiti's existing APIClass CRD. Platform engineers define external IdP configurations in APIClass resources, while application developers reference the APIClass when they are creating their services.
 
 ### APIClass Configuration
 
 The existing `AuthenticationPolicy` structure in APIClass will be extended to support external identity providers:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: APIClass
 metadata:
   name: enterprise-api-class
@@ -95,7 +95,7 @@ spec:
 Application developers reference the APIClass when exposing their APIs:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Service
 metadata:
   name: user-service

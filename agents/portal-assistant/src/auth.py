@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from common.auth.runtime import AuthRuntime
@@ -11,5 +11,5 @@ get_authz_client = auth.get_authz_client
 require_authn = auth.require_authn
 
 # Coarse gate used by /chat and /warmup; fine-grained checks happen per-tool
-# in the openchoreo MCP layer.
+# in the openriti MCP layer.
 require_invoke_authz = auth.require_authz("portal-assistant:invoke", "portal-assistant")

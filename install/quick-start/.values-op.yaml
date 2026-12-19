@@ -1,23 +1,23 @@
-# Helm values for OpenChoreo Observability Plane in quick-start container. This file overrides the default
-# values of the openchoreo-observability-plane Helm chart to suit the quick-start k3d environment.
+# Helm values for OpenRiti Observability Plane in quick-start container. This file overrides the default
+# values of the openriti-observability-plane Helm chart to suit the quick-start k3d environment.
 
 global:
   installationMode: quickStart
 
-# OpenChoreo Observer Service Configuration
+# OpenRiti Observer Service Configuration
 observer:
   secretName: observer-secret
-  controlPlaneApiUrl: "http://api.openchoreo.localhost:8080"
+  controlPlaneApiUrl: "http://api.openriti.localhost:8080"
   cors:
     allowedOrigins:
-    - "http://openchoreo.localhost:8080"
+    - "http://openriti.localhost:8080"
   http:
     hostnames:
     - host.k3d.internal
-    - observer.openchoreo.localhost
+    - observer.openriti.localhost
   extraEnvs:
     - name: OBSERVER_BASE_URL
-      value: "http://observer.openchoreo.localhost:11080"
+      value: "http://observer.openriti.localhost:11080"
   resources:
     limits:
       cpu: 50m
@@ -36,4 +36,4 @@ gateway:
 security:
   oidc:
     jwksUrl: "http://thunder-service.thunder.svc.cluster.local:8090/oauth2/jwks"
-    authServerBaseUrl: "http://thunder.openchoreo.localhost:8080"
+    authServerBaseUrl: "http://thunder.openriti.localhost:8080"

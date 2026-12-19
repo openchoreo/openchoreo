@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 	// of its owned RenderedRelease. The binding must outlive its RenderedRelease
 	// so the RenderedRelease finalizer can resolve the data-plane client through
 	// the still-present Environment during its own teardown.
-	EndpointReleaseBindingFinalizer = "openchoreo.dev/endpointreleasebinding-cleanup"
+	EndpointReleaseBindingFinalizer = "openriti.dev/endpointreleasebinding-cleanup"
 
 	// requeueWaitForChild is how long we wait between reconciles while the
 	// owned RenderedRelease is being torn down.
@@ -34,7 +34,7 @@ const (
 // ensureFinalizer adds the cleanup finalizer when missing. The first return
 // value indicates whether the finalizer was just added (caller should requeue
 // to pick up the change).
-func (r *Reconciler) ensureFinalizer(ctx context.Context, binding *openchoreov1alpha1.EndpointReleaseBinding) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, binding *openritiv1alpha1.EndpointReleaseBinding) (bool, error) {
 	if !binding.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -49,7 +49,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, binding *openchoreov1a
 //  1. Set the Finalizing condition the first time deletion is observed.
 //  2. Delete the owned RenderedRelease and requeue while it still exists.
 //  3. Once it is gone, remove the finalizer; K8s GCs the binding.
-func (r *Reconciler) finalize(ctx context.Context, old, binding *openchoreov1alpha1.EndpointReleaseBinding) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, binding *openritiv1alpha1.EndpointReleaseBinding) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("binding", binding.Name)
 
 	if !controllerutil.ContainsFinalizer(binding, EndpointReleaseBindingFinalizer) {
@@ -61,7 +61,7 @@ func (r *Reconciler) finalize(ctx context.Context, old, binding *openchoreov1alp
 	}
 
 	rrName := makeRenderedReleaseName(binding)
-	rr := &openchoreov1alpha1.RenderedRelease{}
+	rr := &openritiv1alpha1.RenderedRelease{}
 	err := r.Get(ctx, types.NamespacedName{Name: rrName, Namespace: binding.Namespace}, rr)
 	switch {
 	case err == nil:

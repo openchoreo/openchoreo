@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for the error-string scrubber in ToolErrorHandlerMiddleware.
@@ -84,15 +84,15 @@ def test_redacts_localhost_and_loopback():
 
 
 def test_redacts_k8s_service_hostnames():
-    out = _scrub("backend openchoreo-api.openchoreo-control-plane.svc.cluster.local:8080 timed out")
+    out = _scrub("backend openriti-api.openriti-control-plane.svc.cluster.local:8080 timed out")
     assert "[REDACTED]" in out
-    assert "openchoreo-api" not in out
+    assert "openriti-api" not in out
     assert ".svc" not in out
 
 
 def test_redacts_internal_url_with_svc():
     out = _scrub(
-        "GET http://observer.openchoreo-observability-plane.svc.cluster.local:8080/api returned 500"
+        "GET http://observer.openriti-observability-plane.svc.cluster.local:8080/api returned 500"
     )
     assert "[REDACTED]" in out
     assert "observer" not in out
@@ -113,13 +113,13 @@ def test_does_not_redact_benign_colon_number_text():
 
 def test_redacts_multiple_endpoints_in_one_message():
     msg = (
-        "stack: at 10.0.0.5:8080 -> api.openchoreo-control-plane.svc.cluster.local:8080 "
+        "stack: at 10.0.0.5:8080 -> api.openriti-control-plane.svc.cluster.local:8080 "
         "-> localhost:9090 -> 192.168.1.10"
     )
     out = _scrub(msg)
     for needle in (
         "10.0.0.5",
-        "openchoreo-control-plane.svc",
+        "openriti-control-plane.svc",
         "localhost",
         "192.168.1.10",
     ):

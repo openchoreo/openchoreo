@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package scanner
@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestParseYAML(t *testing.T) {
@@ -23,7 +23,7 @@ func TestParseYAML(t *testing.T) {
 		{
 			name: "single document",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -36,17 +36,17 @@ metadata:
 		{
 			name: "multi-document YAML",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: component-1
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: workload-1
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: trait-1
@@ -72,7 +72,7 @@ metadata:
 		{
 			name: "document without kind",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 metadata:
   name: invalid
 `,
@@ -81,7 +81,7 @@ metadata:
 		{
 			name: "mixed valid and invalid documents",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: valid-component
@@ -90,7 +90,7 @@ kind: Invalid
 metadata:
   name: no-api-version
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: valid-trait
@@ -104,7 +104,7 @@ metadata:
 			yaml: `
 ---
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: after-empty
@@ -115,7 +115,7 @@ metadata:
 		},
 		{
 			name:      "JSON format",
-			yaml:      `{"apiVersion":"openchoreo.dev/v1alpha1","kind":"Component","metadata":{"name":"json-component"}}`,
+			yaml:      `{"apiVersion":"openriti.dev/v1alpha1","kind":"Component","metadata":{"name":"json-component"}}`,
 			wantCount: 1,
 			wantKinds: []string{"Component"},
 			wantNames: []string{"json-component"},
@@ -123,7 +123,7 @@ metadata:
 		{
 			name: "cluster-scoped resource (no namespace)",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: http-service
@@ -183,7 +183,7 @@ func TestParseYAMLFile(t *testing.T) {
 	testFile := filepath.Join(tmpDir, "test.yaml")
 
 	content := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: file-test-component
@@ -230,17 +230,17 @@ func TestParseYAMLMultiDocumentFile(t *testing.T) {
 	testFile := filepath.Join(tmpDir, "multi.yaml")
 
 	content := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp1
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp2
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: workload1
@@ -269,7 +269,7 @@ func TestValidateResource(t *testing.T) {
 		{
 			name: "valid resource",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: valid-resource
@@ -279,7 +279,7 @@ metadata:
 		{
 			name: "missing name",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   namespace: default
@@ -299,7 +299,7 @@ metadata:
 		{
 			name: "missing kind",
 			yaml: `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 metadata:
   name: test
 `,

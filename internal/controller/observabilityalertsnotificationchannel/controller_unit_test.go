@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
@@ -16,8 +16,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // ---------------------------------------------------------------------------
@@ -27,8 +27,8 @@ import (
 func newTestScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
-	if err := openchoreov1alpha1.AddToScheme(s); err != nil {
-		t.Fatalf("AddToScheme(openchoreo): %v", err)
+	if err := openritiv1alpha1.AddToScheme(s); err != nil {
+		t.Fatalf("AddToScheme(openriti): %v", err)
 	}
 	if err := corev1.AddToScheme(s); err != nil {
 		t.Fatalf("AddToScheme(corev1): %v", err)
@@ -48,23 +48,23 @@ func newReconcilerWithObjects(t *testing.T, objs ...client.Object) *Reconciler {
 	}
 }
 
-func newEmailChannel(name, env string) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel {
-	return &openchoreov1alpha1.ObservabilityAlertsNotificationChannel{
+func newEmailChannel(name, env string) *openritiv1alpha1.ObservabilityAlertsNotificationChannel {
+	return &openritiv1alpha1.ObservabilityAlertsNotificationChannel{
 		TypeMeta: metav1.TypeMeta{
-			APIVersion: "openchoreo.dev/v1alpha1",
+			APIVersion: "openriti.dev/v1alpha1",
 			Kind:       "ObservabilityAlertsNotificationChannel",
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "default",
 		},
-		Spec: openchoreov1alpha1.ObservabilityAlertsNotificationChannelSpec{
+		Spec: openritiv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 			Environment: env,
-			Type:        openchoreov1alpha1.NotificationChannelTypeEmail,
-			EmailConfig: &openchoreov1alpha1.EmailConfig{
+			Type:        openritiv1alpha1.NotificationChannelTypeEmail,
+			EmailConfig: &openritiv1alpha1.EmailConfig{
 				From: "sender@example.com",
 				To:   []string{"a@example.com", "b@example.com"},
-				SMTP: openchoreov1alpha1.SMTPConfig{
+				SMTP: openritiv1alpha1.SMTPConfig{
 					Host: "smtp.example.com",
 					Port: 587,
 				},
@@ -73,20 +73,20 @@ func newEmailChannel(name, env string) *openchoreov1alpha1.ObservabilityAlertsNo
 	}
 }
 
-func newWebhookChannel(name, env string) *openchoreov1alpha1.ObservabilityAlertsNotificationChannel { //nolint:unparam // env is parameterized for symmetry with newEmailChannel and future tests
-	return &openchoreov1alpha1.ObservabilityAlertsNotificationChannel{
+func newWebhookChannel(name, env string) *openritiv1alpha1.ObservabilityAlertsNotificationChannel { //nolint:unparam // env is parameterized for symmetry with newEmailChannel and future tests
+	return &openritiv1alpha1.ObservabilityAlertsNotificationChannel{
 		TypeMeta: metav1.TypeMeta{
-			APIVersion: "openchoreo.dev/v1alpha1",
+			APIVersion: "openriti.dev/v1alpha1",
 			Kind:       "ObservabilityAlertsNotificationChannel",
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "default",
 		},
-		Spec: openchoreov1alpha1.ObservabilityAlertsNotificationChannelSpec{
+		Spec: openritiv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 			Environment: env,
-			Type:        openchoreov1alpha1.NotificationChannelTypeWebhook,
-			WebhookConfig: &openchoreov1alpha1.WebhookConfig{
+			Type:        openritiv1alpha1.NotificationChannelTypeWebhook,
+			WebhookConfig: &openritiv1alpha1.WebhookConfig{
 				URL: "https://hooks.example.com/services/abc",
 			},
 		},
@@ -102,11 +102,11 @@ func TestCreateConfigMap_EmailFull(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newEmailChannel(channelName, "development")
 	ch.Spec.IsEnvDefault = true
-	ch.Spec.EmailConfig.Template = &openchoreov1alpha1.EmailTemplate{
+	ch.Spec.EmailConfig.Template = &openritiv1alpha1.EmailTemplate{
 		Subject: "[${alert.severity}] - ${alert.name}",
 		Body:    "Alert ${alert.name} fired",
 	}
-	ch.Spec.EmailConfig.SMTP.TLS = &openchoreov1alpha1.SMTPTLSConfig{InsecureSkipVerify: true}
+	ch.Spec.EmailConfig.SMTP.TLS = &openritiv1alpha1.SMTPTLSConfig{InsecureSkipVerify: true}
 	ch.Spec.EmailConfig.FromName = "Example Alerts"
 
 	cm := r.createConfigMap(ch)
@@ -151,7 +151,7 @@ func TestCreateConfigMap_EmailFull(t *testing.T) {
 func TestCreateConfigMap_EmailContentType(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newEmailChannel("email-html", "development")
-	ch.Spec.EmailConfig.Template = &openchoreov1alpha1.EmailTemplate{
+	ch.Spec.EmailConfig.Template = &openritiv1alpha1.EmailTemplate{
 		Subject:     "[HTML test] ${alertName}",
 		Body:        `<html><body><h1>${alertName}</h1></body></html>`,
 		ContentType: "text/html",
@@ -197,8 +197,8 @@ func TestCreateConfigMap_WebhookInlineHeaders(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newWebhookChannel("wh-inline", "dev")
 	ch.Spec.WebhookConfig.PayloadTemplate = `{"text": "${alertName}"}`
-	ch.Spec.WebhookConfig.Headers = map[string]openchoreov1alpha1.WebhookHeaderValue{
-		"X-Source": {Value: strPtr("openchoreo")},
+	ch.Spec.WebhookConfig.Headers = map[string]openritiv1alpha1.WebhookHeaderValue{
+		"X-Source": {Value: strPtr("openriti")},
 		"X-Tenant": {Value: strPtr("acme")},
 	}
 
@@ -213,7 +213,7 @@ func TestCreateConfigMap_WebhookInlineHeaders(t *testing.T) {
 	if cm.Data["webhook.payloadTemplate"] != `{"text": "${alertName}"}` {
 		t.Errorf("webhook.payloadTemplate: got %q", cm.Data["webhook.payloadTemplate"])
 	}
-	if cm.Data["webhook.header.X-Source"] != "openchoreo" {
+	if cm.Data["webhook.header.X-Source"] != "openriti" {
 		t.Errorf("inline header X-Source: got %q", cm.Data["webhook.header.X-Source"])
 	}
 	if cm.Data["webhook.header.X-Tenant"] != "acme" {
@@ -229,10 +229,10 @@ func TestCreateConfigMap_WebhookInlineHeaders(t *testing.T) {
 func TestCreateConfigMap_WebhookSecretRefHeaders(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newWebhookChannel("wh-secret", "dev")
-	ch.Spec.WebhookConfig.Headers = map[string]openchoreov1alpha1.WebhookHeaderValue{
+	ch.Spec.WebhookConfig.Headers = map[string]openritiv1alpha1.WebhookHeaderValue{
 		"Authorization": {
-			ValueFrom: &openchoreov1alpha1.SecretValueFrom{
-				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "wh-auth", Key: "token"},
+			ValueFrom: &openritiv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "wh-auth", Key: "token"},
 			},
 		},
 	}
@@ -314,12 +314,12 @@ func TestCreateSecret_EmailAuthResolved(t *testing.T) {
 	r := newReconcilerWithObjects(t, srcSecret)
 
 	ch := newEmailChannel("with-auth", "dev")
-	ch.Spec.EmailConfig.SMTP.Auth = &openchoreov1alpha1.SMTPAuth{
-		Username: &openchoreov1alpha1.SecretValueFrom{
-			SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "smtp-creds", Key: "username"},
+	ch.Spec.EmailConfig.SMTP.Auth = &openritiv1alpha1.SMTPAuth{
+		Username: &openritiv1alpha1.SecretValueFrom{
+			SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "smtp-creds", Key: "username"},
 		},
-		Password: &openchoreov1alpha1.SecretValueFrom{
-			SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "smtp-creds", Key: "password"},
+		Password: &openritiv1alpha1.SecretValueFrom{
+			SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "smtp-creds", Key: "password"},
 		},
 	}
 
@@ -338,9 +338,9 @@ func TestCreateSecret_EmailAuthResolved(t *testing.T) {
 func TestCreateSecret_EmailAuthSecretMissing(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newEmailChannel("missing-secret", "dev")
-	ch.Spec.EmailConfig.SMTP.Auth = &openchoreov1alpha1.SMTPAuth{
-		Username: &openchoreov1alpha1.SecretValueFrom{
-			SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "nope", Key: "username"},
+	ch.Spec.EmailConfig.SMTP.Auth = &openritiv1alpha1.SMTPAuth{
+		Username: &openritiv1alpha1.SecretValueFrom{
+			SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "nope", Key: "username"},
 		},
 	}
 
@@ -361,9 +361,9 @@ func TestCreateSecret_EmailAuthKeyMissing(t *testing.T) {
 	}
 	r := newReconcilerWithObjects(t, srcSecret)
 	ch := newEmailChannel("missing-key", "dev")
-	ch.Spec.EmailConfig.SMTP.Auth = &openchoreov1alpha1.SMTPAuth{
-		Password: &openchoreov1alpha1.SecretValueFrom{
-			SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "smtp-creds", Key: "password"},
+	ch.Spec.EmailConfig.SMTP.Auth = &openritiv1alpha1.SMTPAuth{
+		Password: &openritiv1alpha1.SecretValueFrom{
+			SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "smtp-creds", Key: "password"},
 		},
 	}
 
@@ -384,10 +384,10 @@ func TestCreateSecret_WebhookHeaderResolved(t *testing.T) {
 	}
 	r := newReconcilerWithObjects(t, srcSecret)
 	ch := newWebhookChannel("wh-header-secret", "dev")
-	ch.Spec.WebhookConfig.Headers = map[string]openchoreov1alpha1.WebhookHeaderValue{
+	ch.Spec.WebhookConfig.Headers = map[string]openritiv1alpha1.WebhookHeaderValue{
 		"Authorization": {
-			ValueFrom: &openchoreov1alpha1.SecretValueFrom{
-				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "wh-auth", Key: "token"},
+			ValueFrom: &openritiv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "wh-auth", Key: "token"},
 			},
 		},
 		"X-Inline": {Value: strPtr("inline-value")},
@@ -440,10 +440,10 @@ func TestCreateSecret_WebhookURLSecretMissing(t *testing.T) {
 func TestCreateSecret_WebhookHeaderSecretMissing(t *testing.T) {
 	r := newReconcilerWithObjects(t)
 	ch := newWebhookChannel("wh-missing", "dev")
-	ch.Spec.WebhookConfig.Headers = map[string]openchoreov1alpha1.WebhookHeaderValue{
+	ch.Spec.WebhookConfig.Headers = map[string]openritiv1alpha1.WebhookHeaderValue{
 		"Authorization": {
-			ValueFrom: &openchoreov1alpha1.SecretValueFrom{
-				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "nope", Key: "token"},
+			ValueFrom: &openritiv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openritiv1alpha1.SecretKeyRef{Name: "nope", Key: "token"},
 			},
 		},
 	}
@@ -475,7 +475,7 @@ func TestResolveSecretKeyRef(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("plain value", func(t *testing.T) {
-		v, err := r.resolveSecretKeyRef(ctx, "default", &openchoreov1alpha1.SecretKeyRef{Name: "creds", Key: "plain"})
+		v, err := r.resolveSecretKeyRef(ctx, "default", &openritiv1alpha1.SecretKeyRef{Name: "creds", Key: "plain"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -485,7 +485,7 @@ func TestResolveSecretKeyRef(t *testing.T) {
 	})
 
 	t.Run("trims trailing newline", func(t *testing.T) {
-		v, err := r.resolveSecretKeyRef(ctx, "default", &openchoreov1alpha1.SecretKeyRef{Name: "creds", Key: "newline"})
+		v, err := r.resolveSecretKeyRef(ctx, "default", &openritiv1alpha1.SecretKeyRef{Name: "creds", Key: "newline"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -495,7 +495,7 @@ func TestResolveSecretKeyRef(t *testing.T) {
 	})
 
 	t.Run("trims surrounding spaces", func(t *testing.T) {
-		v, err := r.resolveSecretKeyRef(ctx, "default", &openchoreov1alpha1.SecretKeyRef{Name: "creds", Key: "padded"})
+		v, err := r.resolveSecretKeyRef(ctx, "default", &openritiv1alpha1.SecretKeyRef{Name: "creds", Key: "padded"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -505,7 +505,7 @@ func TestResolveSecretKeyRef(t *testing.T) {
 	})
 
 	t.Run("missing secret", func(t *testing.T) {
-		_, err := r.resolveSecretKeyRef(ctx, "default", &openchoreov1alpha1.SecretKeyRef{Name: "nope", Key: "plain"})
+		_, err := r.resolveSecretKeyRef(ctx, "default", &openritiv1alpha1.SecretKeyRef{Name: "nope", Key: "plain"})
 		if err == nil {
 			t.Fatal("expected error for missing secret, got nil")
 		}
@@ -515,7 +515,7 @@ func TestResolveSecretKeyRef(t *testing.T) {
 	})
 
 	t.Run("missing key", func(t *testing.T) {
-		_, err := r.resolveSecretKeyRef(ctx, "default", &openchoreov1alpha1.SecretKeyRef{Name: "creds", Key: "missing"})
+		_, err := r.resolveSecretKeyRef(ctx, "default", &openritiv1alpha1.SecretKeyRef{Name: "creds", Key: "missing"})
 		if err == nil {
 			t.Fatal("expected error for missing key, got nil")
 		}

@@ -1,6 +1,6 @@
 # Deploying Service Component from Source - Developer Chat Guide
 
-This guide demonstrates a natural conversation-based approach to deploying a service using the OpenChoreo MCP server. Instead of following explicit step-by-step instructions, you'll have a conversational interaction with your AI assistant to deploy your application.
+This guide demonstrates a natural conversation-based approach to deploying a service using the OpenRiti MCP server. Instead of following explicit step-by-step instructions, you'll have a conversational interaction with your AI assistant to deploy your application.
 
 ## Prerequisites
 
@@ -12,7 +12,7 @@ Before starting, ensure you have completed all prerequisites from the [Service D
 
 This guide uses a conversational workflow where you interact naturally with your AI assistant. The assistant will:
 - Ask clarifying questions when needed
-- Use only OpenChoreo MCP tools (no curl, kubectl, or other external commands)
+- Use only OpenRiti MCP tools (no curl, kubectl, or other external commands)
 - Execute MCP tools efficiently and avoid unnecessary calls
 - Reply concisely and keep the conversation focused
 - Guide you through the deployment process through natural dialogue
@@ -21,11 +21,11 @@ This guide uses a conversational workflow where you interact naturally with your
 ### Step 1: Enter the Agent's system prompt
 
 ```text
-You're a useful agent to help make OpenChoreo tasks easier for OpenChoreo users. You can use only the OpenChoreo MCP server. Specifically, you can't use curl and kubectl. You may refer to OpenChoreo docs: https://openchoreo.dev/docs/. You may ask back the user questions when you want further input for a task.
+You're a useful agent to help make OpenRiti tasks easier for OpenRiti users. You can use only the OpenRiti MCP server. Specifically, you can't use curl and kubectl. You may refer to OpenRiti docs: https://openriti.dev/docs/. You may ask back the user questions when you want further input for a task.
 
 You execute the MCP tools efficiently and avoid unnecessary tool calls. You reply concisely and keep the conversation clean. You don't generate .md files and other artifacts unless you're asked to.
 
-To confirm, let me know whether you have access to the OpenChoreo MCP server.
+To confirm, let me know whether you have access to the OpenRiti MCP server.
 ```
 
 The Agent will respond with the available MCP tools
@@ -33,7 +33,7 @@ The Agent will respond with the available MCP tools
 ### Step 2: Request Deployment
 
 ```text
-I want to deploy my Go REST API service on OpenChoreo. Source: https://github.com/openchoreo/sample-workloads/tree/main/service-go-greeter
+I want to deploy my Go REST API service on OpenRiti. Source: https://github.com/openriti-platform/sample-workloads/tree/main/service-go-greeter
 The source contains a Dockerfile. You can use it for the deployment.
 ```
 

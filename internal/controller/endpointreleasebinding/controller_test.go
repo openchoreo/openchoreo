@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
 )
 
 // These run against the API server. They cover the paths that settle before
@@ -37,17 +37,17 @@ var _ = Describe("EndpointReleaseBinding Controller", func() {
 
 	// reconcileTwice adds the finalizer on the first pass and reconciles on the
 	// second, then returns the persisted binding.
-	reconcileTwice := func(b *openchoreov1alpha1.EndpointReleaseBinding) *openchoreov1alpha1.EndpointReleaseBinding {
+	reconcileTwice := func(b *openritiv1alpha1.EndpointReleaseBinding) *openritiv1alpha1.EndpointReleaseBinding {
 		req := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(b)}
 		for range 2 {
 			_, err := reconciler.Reconcile(ctx, req)
 			Expect(err).NotTo(HaveOccurred())
 		}
-		updated := &openchoreov1alpha1.EndpointReleaseBinding{}
+		updated := &openritiv1alpha1.EndpointReleaseBinding{}
 		Expect(k8sClient.Get(ctx, req.NamespacedName, updated)).To(Succeed())
 		// Let the AfterEach-style cleanup through the finalizer.
 		DeferCleanup(func() {
-			latest := &openchoreov1alpha1.EndpointReleaseBinding{}
+			latest := &openritiv1alpha1.EndpointReleaseBinding{}
 			if k8sClient.Get(ctx, req.NamespacedName, latest) == nil {
 				latest.Finalizers = nil
 				_ = k8sClient.Update(ctx, latest)
@@ -56,7 +56,7 @@ var _ = Describe("EndpointReleaseBinding Controller", func() {
 		return updated
 	}
 
-	expectCondition := func(b *openchoreov1alpha1.EndpointReleaseBinding, ct string, status metav1.ConditionStatus, reason string) *metav1.Condition {
+	expectCondition := func(b *openritiv1alpha1.EndpointReleaseBinding, ct string, status metav1.ConditionStatus, reason string) *metav1.Condition {
 		cond := meta.FindStatusCondition(b.Status.Conditions, ct)
 		Expect(cond).NotTo(BeNil(), "expected %s condition", ct)
 		Expect(cond.Status).To(Equal(status))
@@ -98,7 +98,7 @@ var _ = Describe("EndpointReleaseBinding Controller", func() {
 
 	It("reports InvalidEnvironmentConfigs when overrides violate the type's schema", func() {
 		release := newRelease("erb-bad-envconfigs", componentBackend("stable", "greeter", 1))
-		release.Spec.EndpointType.Spec.EnvironmentConfigs = &openchoreov1alpha1.SchemaSection{
+		release.Spec.EndpointType.Spec.EnvironmentConfigs = &openritiv1alpha1.SchemaSection{
 			OpenAPIV3Schema: &runtime.RawExtension{Raw: []byte(
 				`{"type":"object","properties":{"timeout":{"type":"integer"}}}`)},
 		}

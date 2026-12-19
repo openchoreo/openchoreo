@@ -1,6 +1,6 @@
-# OpenChoreo CRDs Design Documentation
+# OpenRiti CRDs Design Documentation
 
-This directory contains design documentation for OpenChoreo's Custom Resource Definitions (CRDs). Each document provides detailed information about specific CRD's purpose, design patterns, API reference, and usage examples.
+This directory contains design documentation for OpenRiti's Custom Resource Definitions (CRDs). Each document provides detailed information about specific CRD's purpose, design patterns, API reference, and usage examples.
 
 ## List of CRDs
 

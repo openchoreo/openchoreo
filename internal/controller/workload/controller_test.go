@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workload
@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("Workload Controller", func() {
@@ -26,24 +26,24 @@ var _ = Describe("Workload Controller", func() {
 			Name:      resourceName,
 			Namespace: "default",
 		}
-		workload := &openchoreov1alpha1.Workload{}
+		workload := &openritiv1alpha1.Workload{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind Workload with containers map")
 			err := k8sClient.Get(ctx, typeNamespacedName, workload)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreov1alpha1.Workload{
+				resource := &openritiv1alpha1.Workload{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreov1alpha1.WorkloadSpec{
-						Owner: openchoreov1alpha1.WorkloadOwner{
+					Spec: openritiv1alpha1.WorkloadSpec{
+						Owner: openritiv1alpha1.WorkloadOwner{
 							ProjectName:   "test-project",
 							ComponentName: "test-component",
 						},
-						WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-							Container: openchoreov1alpha1.Container{
+						WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+							Container: openritiv1alpha1.Container{
 								Image: "nginx:latest",
 							},
 						},
@@ -54,7 +54,7 @@ var _ = Describe("Workload Controller", func() {
 		})
 
 		AfterEach(func() {
-			resource := &openchoreov1alpha1.Workload{}
+			resource := &openritiv1alpha1.Workload{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -84,24 +84,24 @@ var _ = Describe("Workload Controller", func() {
 			Name:      resourceName,
 			Namespace: "default",
 		}
-		workload := &openchoreov1alpha1.Workload{}
+		workload := &openritiv1alpha1.Workload{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind Workload with single container")
 			err := k8sClient.Get(ctx, typeNamespacedName, workload)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreov1alpha1.Workload{
+				resource := &openritiv1alpha1.Workload{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreov1alpha1.WorkloadSpec{
-						Owner: openchoreov1alpha1.WorkloadOwner{
+					Spec: openritiv1alpha1.WorkloadSpec{
+						Owner: openritiv1alpha1.WorkloadOwner{
 							ProjectName:   "test-project",
 							ComponentName: "test-component",
 						},
-						WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-							Container: openchoreov1alpha1.Container{
+						WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+							Container: openritiv1alpha1.Container{
 								Image: "nginx:latest",
 							},
 						},
@@ -112,7 +112,7 @@ var _ = Describe("Workload Controller", func() {
 		})
 
 		AfterEach(func() {
-			resource := &openchoreov1alpha1.Workload{}
+			resource := &openritiv1alpha1.Workload{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

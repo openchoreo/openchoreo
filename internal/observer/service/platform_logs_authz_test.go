@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -11,16 +11,16 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	coremocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	coremocks "github.com/openriti-platform/openriti/internal/authz/core/mocks"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 func platformLogsRequest() *types.PlatformLogsQueryRequest {
 	return &types.PlatformLogsQueryRequest{
-		Namespaces: []string{"openchoreo-control-plane"},
+		Namespaces: []string{"openriti-control-plane"},
 		StartTime:  "2026-08-14T16:30:00Z",
 		EndTime:    "2026-08-14T17:30:00Z",
 	}
@@ -74,7 +74,7 @@ func TestPlatformLogsAuthz_NoSubjectContext(t *testing.T) {
 // TestPlatformLogsAuthz_EvaluatesAtClusterScope pins the property the permission
 // depends on: the request must carry an empty hierarchy, which casbin maps to "*" and
 // only a cluster-scoped binding satisfies. A hierarchy derived from the query's
-// Kubernetes namespaces would hand out access on a name collision with an OpenChoreo
+// Kubernetes namespaces would hand out access on a name collision with an OpenRiti
 // namespace.
 func TestPlatformLogsAuthz_EvaluatesAtClusterScope(t *testing.T) {
 	inner := mocks.NewMockPlatformLogsQuerier(t)

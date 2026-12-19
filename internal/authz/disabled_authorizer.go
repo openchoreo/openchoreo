@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"time"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authz "github.com/openchoreo/openchoreo/internal/authz/core"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authz "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 type DisabledAuthorizer struct {
@@ -93,19 +93,19 @@ func (da *DisabledAuthorizer) ListActions(ctx context.Context) ([]authz.Action, 
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) CreateClusterRole(ctx context.Context, role *openchoreov1alpha1.ClusterAuthzRole) (*openchoreov1alpha1.ClusterAuthzRole, error) {
+func (da *DisabledAuthorizer) CreateClusterRole(ctx context.Context, role *openritiv1alpha1.ClusterAuthzRole) (*openritiv1alpha1.ClusterAuthzRole, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) GetClusterRole(ctx context.Context, name string) (*openchoreov1alpha1.ClusterAuthzRole, error) {
+func (da *DisabledAuthorizer) GetClusterRole(ctx context.Context, name string) (*openritiv1alpha1.ClusterAuthzRole, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) ListClusterRoles(ctx context.Context, limit int, cursor string) (*authz.PaginatedList[openchoreov1alpha1.ClusterAuthzRole], error) {
+func (da *DisabledAuthorizer) ListClusterRoles(ctx context.Context, limit int, cursor string) (*authz.PaginatedList[openritiv1alpha1.ClusterAuthzRole], error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) UpdateClusterRole(ctx context.Context, role *openchoreov1alpha1.ClusterAuthzRole) (*openchoreov1alpha1.ClusterAuthzRole, error) {
+func (da *DisabledAuthorizer) UpdateClusterRole(ctx context.Context, role *openritiv1alpha1.ClusterAuthzRole) (*openritiv1alpha1.ClusterAuthzRole, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
@@ -113,19 +113,19 @@ func (da *DisabledAuthorizer) DeleteClusterRole(ctx context.Context, name string
 	return authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) CreateNamespacedRole(ctx context.Context, role *openchoreov1alpha1.AuthzRole) (*openchoreov1alpha1.AuthzRole, error) {
+func (da *DisabledAuthorizer) CreateNamespacedRole(ctx context.Context, role *openritiv1alpha1.AuthzRole) (*openritiv1alpha1.AuthzRole, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) GetNamespacedRole(ctx context.Context, name string, namespace string) (*openchoreov1alpha1.AuthzRole, error) {
+func (da *DisabledAuthorizer) GetNamespacedRole(ctx context.Context, name string, namespace string) (*openritiv1alpha1.AuthzRole, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) ListNamespacedRoles(ctx context.Context, namespace string, limit int, cursor string) (*authz.PaginatedList[openchoreov1alpha1.AuthzRole], error) {
+func (da *DisabledAuthorizer) ListNamespacedRoles(ctx context.Context, namespace string, limit int, cursor string) (*authz.PaginatedList[openritiv1alpha1.AuthzRole], error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) UpdateNamespacedRole(ctx context.Context, role *openchoreov1alpha1.AuthzRole) (*openchoreov1alpha1.AuthzRole, error) {
+func (da *DisabledAuthorizer) UpdateNamespacedRole(ctx context.Context, role *openritiv1alpha1.AuthzRole) (*openritiv1alpha1.AuthzRole, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
@@ -133,19 +133,19 @@ func (da *DisabledAuthorizer) DeleteNamespacedRole(ctx context.Context, name str
 	return authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) CreateClusterRoleBinding(ctx context.Context, binding *openchoreov1alpha1.ClusterAuthzRoleBinding) (*openchoreov1alpha1.ClusterAuthzRoleBinding, error) {
+func (da *DisabledAuthorizer) CreateClusterRoleBinding(ctx context.Context, binding *openritiv1alpha1.ClusterAuthzRoleBinding) (*openritiv1alpha1.ClusterAuthzRoleBinding, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) GetClusterRoleBinding(ctx context.Context, name string) (*openchoreov1alpha1.ClusterAuthzRoleBinding, error) {
+func (da *DisabledAuthorizer) GetClusterRoleBinding(ctx context.Context, name string) (*openritiv1alpha1.ClusterAuthzRoleBinding, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) ListClusterRoleBindings(ctx context.Context, limit int, cursor string) (*authz.PaginatedList[openchoreov1alpha1.ClusterAuthzRoleBinding], error) {
+func (da *DisabledAuthorizer) ListClusterRoleBindings(ctx context.Context, limit int, cursor string) (*authz.PaginatedList[openritiv1alpha1.ClusterAuthzRoleBinding], error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) UpdateClusterRoleBinding(ctx context.Context, binding *openchoreov1alpha1.ClusterAuthzRoleBinding) (*openchoreov1alpha1.ClusterAuthzRoleBinding, error) {
+func (da *DisabledAuthorizer) UpdateClusterRoleBinding(ctx context.Context, binding *openritiv1alpha1.ClusterAuthzRoleBinding) (*openritiv1alpha1.ClusterAuthzRoleBinding, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
@@ -153,19 +153,19 @@ func (da *DisabledAuthorizer) DeleteClusterRoleBinding(ctx context.Context, name
 	return authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) CreateNamespacedRoleBinding(ctx context.Context, binding *openchoreov1alpha1.AuthzRoleBinding) (*openchoreov1alpha1.AuthzRoleBinding, error) {
+func (da *DisabledAuthorizer) CreateNamespacedRoleBinding(ctx context.Context, binding *openritiv1alpha1.AuthzRoleBinding) (*openritiv1alpha1.AuthzRoleBinding, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) GetNamespacedRoleBinding(ctx context.Context, name string, namespace string) (*openchoreov1alpha1.AuthzRoleBinding, error) {
+func (da *DisabledAuthorizer) GetNamespacedRoleBinding(ctx context.Context, name string, namespace string) (*openritiv1alpha1.AuthzRoleBinding, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) ListNamespacedRoleBindings(ctx context.Context, namespace string, limit int, cursor string) (*authz.PaginatedList[openchoreov1alpha1.AuthzRoleBinding], error) {
+func (da *DisabledAuthorizer) ListNamespacedRoleBindings(ctx context.Context, namespace string, limit int, cursor string) (*authz.PaginatedList[openritiv1alpha1.AuthzRoleBinding], error) {
 	return nil, authz.ErrAuthzDisabled
 }
 
-func (da *DisabledAuthorizer) UpdateNamespacedRoleBinding(ctx context.Context, binding *openchoreov1alpha1.AuthzRoleBinding) (*openchoreov1alpha1.AuthzRoleBinding, error) {
+func (da *DisabledAuthorizer) UpdateNamespacedRoleBinding(ctx context.Context, binding *openritiv1alpha1.AuthzRoleBinding) (*openritiv1alpha1.AuthzRoleBinding, error) {
 	return nil, authz.ErrAuthzDisabled
 }
 

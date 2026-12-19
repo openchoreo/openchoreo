@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -14,9 +14,9 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/pipeline"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/pipeline"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 const (
@@ -40,13 +40,13 @@ func newLineIndex(t *testing.T, withMain bool) *index.Index {
 	idx := index.New("/repo")
 	ctSpec := map[string]any{"workloadType": "deployment", "resources": []any{}, "schema": map[string]any{}}
 	addEntry(t, idx, map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "ComponentType",
 		"metadata":   map[string]any{"name": "service", "namespace": lineNamespace},
 		"spec":       ctSpec,
 	}, "/repo/platform/service.yaml")
 	addEntry(t, idx, map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "Component",
 		"metadata":   map[string]any{"name": lineComponent, "namespace": lineNamespace},
 		"spec": map[string]any{
@@ -56,7 +56,7 @@ func newLineIndex(t *testing.T, withMain bool) *index.Index {
 		},
 	}, "/repo/projects/my-proj/components/my-comp/component.yaml")
 	addEntry(t, idx, map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "ReleaseLine",
 		"metadata":   map[string]any{"name": lineName, "namespace": lineNamespace},
 		"spec": map[string]any{
@@ -98,7 +98,7 @@ func addLineReleaseBinding(t *testing.T, idx *index.Index, dir, name, line, env,
 		owner["releaseLine"] = line
 	}
 	obj := map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "ReleaseBinding",
 		"metadata":   map[string]any{"name": name, "namespace": lineNamespace},
 		"spec":       map[string]any{"owner": owner, "environment": env, "releaseName": releaseName},

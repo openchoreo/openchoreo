@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: snip-api-service
@@ -13,7 +13,7 @@ spec:
   autoDeploy: true
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: snip-api-service
@@ -39,11 +39,11 @@ spec:
         envBindings:
           url: POSTGRES_DSN
   container:
-    image: cr.openchoreo.dev/openchoreo/samples/snip-api-service:latest
+    image: cr.openriti.dev/openriti-platform/samples/snip-api-service:latest
     env:
       - key: PORT
         value: "8080"
       - key: OTEL_ENABLED
         value: "true"
       - key: OTEL_EXPORTER_ENDPOINT
-        value: "http://opentelemetry-collector.openchoreo-observability-plane.svc.cluster.local:4318"
+        value: "http://opentelemetry-collector.openriti-observability-plane.svc.cluster.local:4318"

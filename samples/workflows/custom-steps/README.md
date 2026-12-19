@@ -1,8 +1,8 @@
 # Custom Steps for CI Workflows
 
-This directory contains samples for extending OpenChoreo's built-in CI workflows with custom steps.
+This directory contains samples for extending OpenRiti's built-in CI workflows with custom steps.
 
-OpenChoreo CI workflows are built on [Argo Workflows](https://argoproj.github.io/workflows/) and composed from reusable `ClusterWorkflowTemplate` steps. You can insert custom steps into the pipeline by:
+OpenRiti CI workflows are built on [Argo Workflows](https://argoproj.github.io/workflows/) and composed from reusable `ClusterWorkflowTemplate` steps. You can insert custom steps into the pipeline by:
 
 1. Creating a `ClusterWorkflowTemplate` that defines your step logic
 2. Creating a `ClusterWorkflow` that references your template alongside the standard build steps
@@ -17,7 +17,7 @@ Each subdirectory covers a category of custom step with its own README and sampl
 
 ## How It Works
 
-A standard OpenChoreo build pipeline runs these steps in order:
+A standard OpenRiti build pipeline runs these steps in order:
 
 ```text
 checkout-source → build-image → publish-image → generate-workload-cr

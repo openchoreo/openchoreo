@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -11,7 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -25,14 +25,14 @@ const (
 // Resource. Exposed as a package-level value so tests can pass it to
 // fake.NewClientBuilder().WithIndex.
 func indexResourceTypeRef(obj client.Object) []string {
-	res := obj.(*openchoreov1alpha1.Resource)
+	res := obj.(*openritiv1alpha1.Resource)
 	kind := resolvedKind(res.Spec.Type.Kind)
 	return []string{string(kind) + ":" + res.Spec.Type.Name}
 }
 
 // setupResourceTypeRefIndex registers the field index used by the watch mappers.
 func (r *Reconciler) setupResourceTypeRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Resource{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Resource{},
 		resourceTypeRefIndex, indexResourceTypeRef)
 }
 
@@ -40,8 +40,8 @@ func (r *Reconciler) setupResourceTypeRefIndex(ctx context.Context, mgr ctrl.Man
 // same namespace as the given ResourceType that reference it via
 // spec.type.{Kind=ResourceType, Name=rt.Name}.
 func (r *Reconciler) listResourcesForResourceType(ctx context.Context, obj client.Object) []reconcile.Request {
-	rt := obj.(*openchoreov1alpha1.ResourceType)
-	indexKey := string(openchoreov1alpha1.ResourceTypeRefKindResourceType) + ":" + rt.Name
+	rt := obj.(*openritiv1alpha1.ResourceType)
+	indexKey := string(openritiv1alpha1.ResourceTypeRefKindResourceType) + ":" + rt.Name
 	return r.requestsForIndexKey(ctx, indexKey, client.InNamespace(rt.Namespace))
 }
 
@@ -49,8 +49,8 @@ func (r *Reconciler) listResourcesForResourceType(ctx context.Context, obj clien
 // across all namespaces that reference the given ClusterResourceType via
 // spec.type.{Kind=ClusterResourceType, Name=crt.Name}.
 func (r *Reconciler) listResourcesForClusterResourceType(ctx context.Context, obj client.Object) []reconcile.Request {
-	crt := obj.(*openchoreov1alpha1.ClusterResourceType)
-	indexKey := string(openchoreov1alpha1.ResourceTypeRefKindClusterResourceType) + ":" + crt.Name
+	crt := obj.(*openritiv1alpha1.ClusterResourceType)
+	indexKey := string(openritiv1alpha1.ResourceTypeRefKindClusterResourceType) + ":" + crt.Name
 	return r.requestsForIndexKey(ctx, indexKey)
 }
 
@@ -60,7 +60,7 @@ func (r *Reconciler) listResourcesForClusterResourceType(ctx context.Context, ob
 func (r *Reconciler) requestsForIndexKey(ctx context.Context, indexKey string, opts ...client.ListOption) []reconcile.Request {
 	listOpts := append([]client.ListOption{client.MatchingFields{resourceTypeRefIndex: indexKey}}, opts...)
 
-	var resources openchoreov1alpha1.ResourceList
+	var resources openritiv1alpha1.ResourceList
 	if err := r.List(ctx, &resources, listOpts...); err != nil {
 		ctrl.LoggerFrom(ctx).Error(err, "Failed to list Resources by type ref", "indexKey", indexKey)
 		return nil

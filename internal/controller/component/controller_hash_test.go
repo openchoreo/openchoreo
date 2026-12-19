@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -10,15 +10,15 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/componentrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/componentrelease"
 )
 
-func makeCTSnapshot() openchoreov1alpha1.ComponentReleaseComponentType {
-	return openchoreov1alpha1.ComponentReleaseComponentType{
-		Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+func makeCTSnapshot() openritiv1alpha1.ComponentReleaseComponentType {
+	return openritiv1alpha1.ComponentReleaseComponentType{
+		Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 		Name: "deployment/test-type",
-		Spec: openchoreov1alpha1.ComponentTypeSpec{WorkloadType: "deployment"},
+		Spec: openritiv1alpha1.ComponentTypeSpec{WorkloadType: "deployment"},
 	}
 }
 
@@ -34,11 +34,11 @@ func TestComputeReleaseHash(t *testing.T) {
 			name: "basic hash computation",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+				ComponentProfile: &openritiv1alpha1.ComponentProfile{
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"replicas": 3}`)},
 				},
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
@@ -48,22 +48,22 @@ func TestComputeReleaseHash(t *testing.T) {
 			name: "same template produces same hash",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+				ComponentProfile: &openritiv1alpha1.ComponentProfile{
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"replicas": 3}`)},
 				},
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
 			},
 			expectSame: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+				ComponentProfile: &openritiv1alpha1.ComponentProfile{
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"replicas": 3}`)},
 				},
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
@@ -73,22 +73,22 @@ func TestComputeReleaseHash(t *testing.T) {
 			name: "different workload image produces different hash",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+				ComponentProfile: &openritiv1alpha1.ComponentProfile{
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"replicas": 3}`)},
 				},
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
 			},
 			expectDiff: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+				ComponentProfile: &openritiv1alpha1.ComponentProfile{
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"replicas": 3}`)},
 				},
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.22", // Different image version
 					},
 				},
@@ -98,8 +98,8 @@ func TestComputeReleaseHash(t *testing.T) {
 			name: "collision count changes hash",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
@@ -145,8 +145,8 @@ func TestComputeReleaseHash(t *testing.T) {
 func TestComputeReleaseHashWithCollision(t *testing.T) {
 	template := &ReleaseSpec{
 		ComponentType: makeCTSnapshot(),
-		Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-			Container: openchoreov1alpha1.Container{
+		Workload: openritiv1alpha1.WorkloadTemplateSpec{
+			Container: openritiv1alpha1.Container{
 				Image: "nginx:1.21",
 			},
 		},
@@ -180,8 +180,8 @@ func TestComputeReleaseHashWithCollision(t *testing.T) {
 func TestEqualReleaseTemplate(t *testing.T) {
 	template1 := &ReleaseSpec{
 		ComponentType: makeCTSnapshot(),
-		Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-			Container: openchoreov1alpha1.Container{
+		Workload: openritiv1alpha1.WorkloadTemplateSpec{
+			Container: openritiv1alpha1.Container{
 				Image: "nginx:1.21",
 			},
 		},
@@ -189,8 +189,8 @@ func TestEqualReleaseTemplate(t *testing.T) {
 
 	template2 := &ReleaseSpec{
 		ComponentType: makeCTSnapshot(),
-		Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-			Container: openchoreov1alpha1.Container{
+		Workload: openritiv1alpha1.WorkloadTemplateSpec{
+			Container: openritiv1alpha1.Container{
 				Image: "nginx:1.21",
 			},
 		},
@@ -198,8 +198,8 @@ func TestEqualReleaseTemplate(t *testing.T) {
 
 	template3 := &ReleaseSpec{
 		ComponentType: makeCTSnapshot(),
-		Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-			Container: openchoreov1alpha1.Container{
+		Workload: openritiv1alpha1.WorkloadTemplateSpec{
+			Container: openritiv1alpha1.Container{
 				Image: "nginx:1.22", // Different image
 			},
 		},
@@ -264,8 +264,8 @@ func TestHashOutputExamples(t *testing.T) {
 			name: "simple deployment",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
@@ -275,11 +275,11 @@ func TestHashOutputExamples(t *testing.T) {
 			name: "deployment with parameters",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				ComponentProfile: &openchoreov1alpha1.ComponentProfile{
+				ComponentProfile: &openritiv1alpha1.ComponentProfile{
 					Parameters: &runtime.RawExtension{Raw: []byte(`{"replicas": 3, "port": 8080}`)},
 				},
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.21",
 					},
 				},
@@ -289,8 +289,8 @@ func TestHashOutputExamples(t *testing.T) {
 			name: "different image version",
 			template: &ReleaseSpec{
 				ComponentType: makeCTSnapshot(),
-				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{
+				Workload: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{
 						Image: "nginx:1.22", // Different version
 					},
 				},
@@ -314,17 +314,17 @@ func TestHashOutputExamples(t *testing.T) {
 // buildSpecForTest builds a ComponentReleaseSpec via componentrelease.BuildSpec with a
 // minimal valid input carrying the given traits map. Lives here (not the builder package)
 // because the hash helpers below are in this package and importing them there would cycle.
-func buildSpecForTest(t *testing.T, traits map[string]openchoreov1alpha1.TraitSpec) *openchoreov1alpha1.ComponentReleaseSpec {
+func buildSpecForTest(t *testing.T, traits map[string]openritiv1alpha1.TraitSpec) *openritiv1alpha1.ComponentReleaseSpec {
 	t.Helper()
 	out, err := componentrelease.BuildSpec(componentrelease.BuildInput{
-		Component: &openchoreov1alpha1.Component{
+		Component: &openritiv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "comp"},
-			Spec:       openchoreov1alpha1.ComponentSpec{Owner: openchoreov1alpha1.ComponentOwner{ProjectName: "proj"}},
+			Spec:       openritiv1alpha1.ComponentSpec{Owner: openritiv1alpha1.ComponentOwner{ProjectName: "proj"}},
 		},
 		ComponentType: makeCTSnapshot(),
 		Traits:        traits,
-		Workload: &openchoreov1alpha1.WorkloadTemplateSpec{
-			Container: openchoreov1alpha1.Container{Image: "nginx:1.21"},
+		Workload: &openritiv1alpha1.WorkloadTemplateSpec{
+			Container: openritiv1alpha1.Container{Image: "nginx:1.21"},
 		},
 	})
 	if err != nil {
@@ -334,16 +334,16 @@ func buildSpecForTest(t *testing.T, traits map[string]openchoreov1alpha1.TraitSp
 }
 
 // hashOf mirrors the component controller: derive a ReleaseSpec then compute its hash.
-func hashOf(t *testing.T, spec *openchoreov1alpha1.ComponentReleaseSpec) string {
+func hashOf(t *testing.T, spec *openritiv1alpha1.ComponentReleaseSpec) string {
 	t.Helper()
 	return ComputeReleaseHash(ReleaseSpecFromComponentReleaseSpec(spec), nil)
 }
 
 func TestReleaseHash_ChangesWithPostRenderValidations(t *testing.T) {
-	base := buildSpecForTest(t, map[string]openchoreov1alpha1.TraitSpec{"t1": {}})
-	withPRV := buildSpecForTest(t, map[string]openchoreov1alpha1.TraitSpec{
-		"t1": {PostRenderValidations: []openchoreov1alpha1.PostRenderValidation{{
-			Target:  openchoreov1alpha1.PostRenderTarget{PatchTarget: openchoreov1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"}},
+	base := buildSpecForTest(t, map[string]openritiv1alpha1.TraitSpec{"t1": {}})
+	withPRV := buildSpecForTest(t, map[string]openritiv1alpha1.TraitSpec{
+		"t1": {PostRenderValidations: []openritiv1alpha1.PostRenderValidation{{
+			Target:  openritiv1alpha1.PostRenderTarget{PatchTarget: openritiv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"}},
 			Rule:    "${resource.spec.replicas == 1}",
 			Message: "m",
 		}}},
@@ -355,16 +355,16 @@ func TestReleaseHash_ChangesWithPostRenderValidations(t *testing.T) {
 
 // buildSpecWithComponentType builds a release spec from a ComponentType snapshot, so tests can
 // vary the ComponentType's own fields (not just traits).
-func buildSpecWithComponentType(t *testing.T, ct openchoreov1alpha1.ComponentReleaseComponentType) *openchoreov1alpha1.ComponentReleaseSpec {
+func buildSpecWithComponentType(t *testing.T, ct openritiv1alpha1.ComponentReleaseComponentType) *openritiv1alpha1.ComponentReleaseSpec {
 	t.Helper()
 	out, err := componentrelease.BuildSpec(componentrelease.BuildInput{
-		Component: &openchoreov1alpha1.Component{
+		Component: &openritiv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: "comp"},
-			Spec:       openchoreov1alpha1.ComponentSpec{Owner: openchoreov1alpha1.ComponentOwner{ProjectName: "proj"}},
+			Spec:       openritiv1alpha1.ComponentSpec{Owner: openritiv1alpha1.ComponentOwner{ProjectName: "proj"}},
 		},
 		ComponentType: ct,
-		Workload: &openchoreov1alpha1.WorkloadTemplateSpec{
-			Container: openchoreov1alpha1.Container{Image: "nginx:1.21"},
+		Workload: &openritiv1alpha1.WorkloadTemplateSpec{
+			Container: openritiv1alpha1.Container{Image: "nginx:1.21"},
 		},
 	})
 	if err != nil {
@@ -376,8 +376,8 @@ func buildSpecWithComponentType(t *testing.T, ct openchoreov1alpha1.ComponentRel
 func TestReleaseHash_ChangesWithComponentTypePostRenderValidations(t *testing.T) {
 	base := buildSpecWithComponentType(t, makeCTSnapshot())
 	withPRV := makeCTSnapshot()
-	withPRV.Spec.PostRenderValidations = []openchoreov1alpha1.PostRenderValidation{{
-		Target:  openchoreov1alpha1.PostRenderTarget{PatchTarget: openchoreov1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"}},
+	withPRV.Spec.PostRenderValidations = []openritiv1alpha1.PostRenderValidation{{
+		Target:  openritiv1alpha1.PostRenderTarget{PatchTarget: openritiv1alpha1.PatchTarget{Group: "apps", Version: "v1", Kind: "Deployment"}},
 		Rule:    "${resource.spec.replicas == 1}",
 		Message: "m",
 	}}
@@ -390,12 +390,12 @@ func TestReleaseHash_DependencyWithoutReleaseLineKeepsItsHash(t *testing.T) {
 	withDependency := func(line string) *ReleaseSpec {
 		return &ReleaseSpec{
 			ComponentType: makeCTSnapshot(),
-			Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{Image: "nginx:1.21"},
-				Dependencies: &openchoreov1alpha1.WorkloadDependencies{
-					Endpoints: []openchoreov1alpha1.WorkloadConnection{{
+			Workload: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{Image: "nginx:1.21"},
+				Dependencies: &openritiv1alpha1.WorkloadDependencies{
+					Endpoints: []openritiv1alpha1.WorkloadConnection{{
 						Project: "shop", Component: "orders", ReleaseLine: line, Name: "http", Visibility: "project",
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ORDERS_URL"},
+						EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Address: "ORDERS_URL"},
 					}},
 				},
 			},
@@ -412,17 +412,17 @@ func TestReleaseHash_DependencyWithoutReleaseLineKeepsItsHash(t *testing.T) {
 }
 
 func TestReleaseHash_EndpointWithoutNewFieldsKeepsItsHash(t *testing.T) {
-	withEndpoint := func(protocol openchoreov1alpha1.EndpointProtocol) *ReleaseSpec {
+	withEndpoint := func(protocol openritiv1alpha1.EndpointProtocol) *ReleaseSpec {
 		return &ReleaseSpec{
 			ComponentType: makeCTSnapshot(),
-			Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{Image: "nginx:1.21"},
-				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+			Workload: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{Image: "nginx:1.21"},
+				Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 					"http": {
 						Protocol:   protocol,
-						Type:       openchoreov1alpha1.EndpointProtocolHTTP,
+						Type:       openritiv1alpha1.EndpointProtocolHTTP,
 						Port:       8080,
-						Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
+						Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
 					},
 				},
 			},
@@ -434,14 +434,14 @@ func TestReleaseHash_EndpointWithoutNewFieldsKeepsItsHash(t *testing.T) {
 	if got := ComputeReleaseHash(withEndpoint(""), nil); got != "6cbcd9dfb" {
 		t.Fatalf("release hash of an endpoint without the new fields = %s, want 6cbcd9dfb", got)
 	}
-	if ComputeReleaseHash(withEndpoint(openchoreov1alpha1.EndpointProtocolHTTP), nil) ==
+	if ComputeReleaseHash(withEndpoint(openritiv1alpha1.EndpointProtocolHTTP), nil) ==
 		ComputeReleaseHash(withEndpoint(""), nil) {
 		t.Fatalf("expected setting an endpoint protocol to change the release hash")
 	}
 
 	withAllowedEndpoints := withEndpoint("")
-	withAllowedEndpoints.ComponentType.Spec.AllowedEndpoints = []openchoreov1alpha1.AllowedEndpointType{{
-		Protocols: []openchoreov1alpha1.EndpointProtocol{openchoreov1alpha1.EndpointProtocolHTTP},
+	withAllowedEndpoints.ComponentType.Spec.AllowedEndpoints = []openritiv1alpha1.AllowedEndpointType{{
+		Protocols: []openritiv1alpha1.EndpointProtocol{openritiv1alpha1.EndpointProtocolHTTP},
 	}}
 	if ComputeReleaseHash(withAllowedEndpoints, nil) == ComputeReleaseHash(withEndpoint(""), nil) {
 		t.Fatalf("expected the ComponentType gaining allowedEndpoints to change the release hash")

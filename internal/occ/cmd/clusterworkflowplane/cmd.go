@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflowplane
@@ -6,9 +6,9 @@ package clusterworkflowplane
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func NewClusterWorkflowPlaneCmd(f client.NewClientFunc) *cobra.Command {
@@ -16,7 +16,7 @@ func NewClusterWorkflowPlaneCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "clusterworkflowplane",
 		Aliases: []string{"clusterworkflowplanes", "cwp"},
 		Short:   "Manage cluster workflow planes",
-		Long:    `Manage cluster-scoped workflow planes for OpenChoreo.`,
+		Long:    `Manage cluster-scoped workflow planes for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),

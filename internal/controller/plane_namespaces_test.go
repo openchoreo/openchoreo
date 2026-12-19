@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -19,8 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/planenamespace"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/planenamespace"
 )
 
 const testCPNamespace = "acme"
@@ -29,7 +29,7 @@ func planeTestScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
 	require.NoError(t, clientgoscheme.AddToScheme(s))
-	require.NoError(t, openchoreov1alpha1.AddToScheme(s))
+	require.NoError(t, openritiv1alpha1.AddToScheme(s))
 	return s
 }
 
@@ -38,24 +38,24 @@ func planeTestCPNamespace(name string, deleting bool) *corev1.Namespace {
 	if deleting {
 		now := metav1.Now()
 		ns.DeletionTimestamp = &now
-		ns.Finalizers = []string{"test.openchoreo.dev/hold"}
+		ns.Finalizers = []string{"test.openriti.dev/hold"}
 	}
 	return ns
 }
 
-func planeTestSecretRef(namespace, name, planeKind, planeName string, managed bool) *openchoreov1alpha1.SecretReference {
-	sr := &openchoreov1alpha1.SecretReference{
+func planeTestSecretRef(namespace, name, planeKind, planeName string, managed bool) *openritiv1alpha1.SecretReference {
+	sr := &openritiv1alpha1.SecretReference{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-		Spec: openchoreov1alpha1.SecretReferenceSpec{
-			TargetPlane: &openchoreov1alpha1.TargetPlaneRef{Kind: planeKind, Name: planeName},
-			Data: []openchoreov1alpha1.SecretDataSource{{
+		Spec: openritiv1alpha1.SecretReferenceSpec{
+			TargetPlane: &openritiv1alpha1.TargetPlaneRef{Kind: planeKind, Name: planeName},
+			Data: []openritiv1alpha1.SecretDataSource{{
 				SecretKey: "password",
-				RemoteRef: openchoreov1alpha1.RemoteReference{Key: "k", Property: "password"},
+				RemoteRef: openritiv1alpha1.RemoteReference{Key: "k", Property: "password"},
 			}},
 		},
 	}
 	if managed {
-		sr.Labels = map[string]string{"openchoreo.dev/managed-by": "openchoreo-api"}
+		sr.Labels = map[string]string{"openriti.dev/managed-by": "openriti-api"}
 	}
 	return sr
 }
@@ -84,8 +84,8 @@ func planeTestPlaneClient(called *bool, c client.Client, err error) PlaneClientF
 	}
 }
 
-func planeTestDataPlane() *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: testCPNamespace}}
+func planeTestDataPlane() *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "dp", Namespace: testCPNamespace}}
 }
 
 func TestFinalizeNamespacedPlane_NamespaceTerminating(t *testing.T) {
@@ -131,26 +131,26 @@ func TestFinalizeNamespacedPlane_ReadsNamespaceLive(t *testing.T) {
 
 func TestFinalizeNamespacedPlane_WaitsForGitSecrets(t *testing.T) {
 	scheme := planeTestScheme(t)
-	gitSecret := func(planeKind, planeName string) *openchoreov1alpha1.SecretReference {
+	gitSecret := func(planeKind, planeName string) *openritiv1alpha1.SecretReference {
 		sr := planeTestSecretRef(testCPNamespace, "git-"+planeKind+"-"+planeName, "", "", false)
 		sr.Spec.TargetPlane = nil
 		sr.Labels = map[string]string{
-			"openchoreo.dev/secret-type":         "git-credentials",
-			"openchoreo.dev/workflow-plane-kind": planeKind,
-			"openchoreo.dev/workflow-plane-name": planeName,
+			"openriti.dev/secret-type":         "git-credentials",
+			"openriti.dev/workflow-plane-kind": planeKind,
+			"openriti.dev/workflow-plane-name": planeName,
 		}
 		return sr
 	}
 	// The Secret API also creates git credentials, labeled with their category and targeting the plane.
 	apiGitSecret := planeTestSecretRef(testCPNamespace, "api-git", "WorkflowPlane", "wp", true)
-	apiGitSecret.Labels["openchoreo.dev/secret-type"] = "git-credentials"
+	apiGitSecret.Labels["openriti.dev/secret-type"] = "git-credentials"
 	cp := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 		planeTestCPNamespace(testCPNamespace, false),
 		gitSecret("WorkflowPlane", "wp"),
 		gitSecret("ClusterWorkflowPlane", "wp"),
 		apiGitSecret,
 	).Build()
-	wp := &openchoreov1alpha1.WorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "wp", Namespace: testCPNamespace}}
+	wp := &openritiv1alpha1.WorkflowPlane{ObjectMeta: metav1.ObjectMeta{Name: "wp", Namespace: testCPNamespace}}
 	planeCalled := false
 
 	msg, err := FinalizeNamespacedPlane(context.Background(), cp, cp, wp, "WorkflowPlane",
@@ -254,7 +254,7 @@ func TestControlPlaneNamespaceRemovedPredicate(t *testing.T) {
 	p := ControlPlaneNamespaceRemovedPredicate()
 	cpNS := func(deleting bool) *corev1.Namespace {
 		ns := planeTestCPNamespace(testCPNamespace, deleting)
-		ns.Labels = map[string]string{"openchoreo.dev/control-plane": "true"}
+		ns.Labels = map[string]string{"openriti.dev/control-plane": "true"}
 		return ns
 	}
 	plainNS := planeTestCPNamespace("kube-system", false)

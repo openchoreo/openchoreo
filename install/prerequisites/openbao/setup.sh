@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-# Standalone OpenBao setup for OpenChoreo.
+# Standalone OpenBao setup for OpenRiti.
 # Installs OpenBao into the "openbao" namespace and creates a ClusterSecretStore
 # named "default" backed by the Vault provider.
 #
@@ -85,7 +85,7 @@ kubectl ${KUBE_CONTEXT:+--context "$KUBE_CONTEXT"} exec -n "${OPENBAO_NAMESPACE}
         kubernetes_host=\"https://\${KUBERNETES_PORT_443_TCP_ADDR}:443\"
 
     # Policy used by the ClusterSecretStore (ExternalSecret reads and PushSecret writes)
-    bao policy write openchoreo-secret-writer-policy - <<'POLICY'
+    bao policy write openriti-secret-writer-policy - <<'POLICY'
 path \"secret/data/*\" {
   capabilities = [\"create\", \"read\", \"update\", \"delete\"]
 }
@@ -95,10 +95,10 @@ path \"secret/metadata/*\" {
 POLICY
 
     # Role used by the ClusterSecretStore
-    bao write auth/kubernetes/role/openchoreo-secret-writer-role \
+    bao write auth/kubernetes/role/openriti-secret-writer-role \
         bound_service_account_names='*' \
-        bound_service_account_namespaces='${OPENBAO_NAMESPACE},openchoreo-workflow-plane' \
-        policies=openchoreo-secret-writer-policy \
+        bound_service_account_namespaces='${OPENBAO_NAMESPACE},openriti-workflow-plane' \
+        policies=openriti-secret-writer-policy \
         ttl=20m
 "
 
@@ -128,7 +128,7 @@ spec:
       auth:
         kubernetes:
           mountPath: "kubernetes"
-          role: "openchoreo-secret-writer-role"
+          role: "openriti-secret-writer-role"
           serviceAccountRef:
             name: "external-secrets-openbao"
             namespace: "${OPENBAO_NAMESPACE}"
@@ -149,11 +149,11 @@ if [[ "$SEED_DEV_SECRETS" == "true" ]]; then
 
         bao kv put secret/opensearch-username value='admin'
         bao kv put secret/opensearch-password value='ThisIsTheOpenSearchPassword1'
-        bao kv put secret/opensearch-raw-query-username value='openchoreo-traces-reader'
+        bao kv put secret/opensearch-raw-query-username value='openriti-traces-reader'
         bao kv put secret/opensearch-raw-query-password value='ThisIsTheTracesReaderPassword1'
-        bao kv put secret/observer-oauth-client-secret value='openchoreo-observer-resource-reader-client-secret'
-        bao kv put secret/rca-oauth-client-secret value='openchoreo-rca-agent-secret'
-        bao kv put secret/finops-agent-oauth-client-secret value='openchoreo-finops-agent-secret'
+        bao kv put secret/observer-oauth-client-secret value='openriti-observer-resource-reader-client-secret'
+        bao kv put secret/rca-oauth-client-secret value='openriti-rca-agent-secret'
+        bao kv put secret/finops-agent-oauth-client-secret value='openriti-finops-agent-secret'
     "
     echo "Development secrets seeded."
 fi

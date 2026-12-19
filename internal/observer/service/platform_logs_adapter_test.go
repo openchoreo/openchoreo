@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 func newTestPlatformLogsAdapter(t *testing.T, baseURL string) *LogsAdapter {
@@ -68,10 +68,10 @@ func TestLogsAdapter_GetPlatformLogs_RequestContract(t *testing.T) {
 	_, err := newTestPlatformLogsAdapter(t, server.URL).GetPlatformLogs(context.Background(),
 		observability.PlatformLogsParams{
 			ClusterInstances: []string{"cluster1"},
-			Namespaces:       []string{"openchoreo-control-plane", "cert-manager"},
+			Namespaces:       []string{"openriti-control-plane", "cert-manager"},
 			PodNames:         []string{"controller-manager-7f58b689b5-pwsb5"},
 			ContainerNames:   []string{"manager"},
-			Labels:           map[string]string{"openchoreo.dev/plane": "controlplane"},
+			Labels:           map[string]string{"openriti.dev/plane": "controlplane"},
 			LogLevels:        []string{"ERROR", "WARN"},
 			SearchPhrase:     "reconcile",
 			StartTime:        start,
@@ -85,10 +85,10 @@ func TestLogsAdapter_GetPlatformLogs_RequestContract(t *testing.T) {
 	assert.Equal(t, "/api/v1alpha1/platform-logs/query", gotPath)
 
 	assert.Equal(t, []any{"cluster1"}, gotBody["clusterInstance"])
-	assert.Equal(t, []any{"openchoreo-control-plane", "cert-manager"}, gotBody["namespace"])
+	assert.Equal(t, []any{"openriti-control-plane", "cert-manager"}, gotBody["namespace"])
 	assert.Equal(t, []any{"controller-manager-7f58b689b5-pwsb5"}, gotBody["podName"])
 	assert.Equal(t, []any{"manager"}, gotBody["containerName"])
-	assert.Equal(t, map[string]any{"openchoreo.dev/plane": "controlplane"}, gotBody["labels"])
+	assert.Equal(t, map[string]any{"openriti.dev/plane": "controlplane"}, gotBody["labels"])
 	assert.Equal(t, []any{"ERROR", "WARN"}, gotBody["logLevels"])
 	assert.Equal(t, "reconcile", gotBody["searchPhrase"])
 	assert.EqualValues(t, 25, gotBody["limit"])
@@ -136,13 +136,13 @@ func TestLogsAdapter_GetPlatformLogs_MapsResponse(t *testing.T) {
 			"log":             "reconcile failed",
 			"level":           "ERROR",
 			"clusterInstance": "cluster1",
-			"namespaceName":   "openchoreo-control-plane",
+			"namespaceName":   "openriti-control-plane",
 			"podName":         "controller-manager-7f58b689b5-pwsb5",
 			"containerName":   "manager",
 			"podIp":           "10.42.0.17",
-			"nodeName":        "k3d-openchoreo-server-0",
-			"containerImage":  "ghcr.io/openchoreo/controller:latest",
-			"labels":          map[string]string{"openchoreo.dev/plane": "controlplane"},
+			"nodeName":        "k3d-openriti-server-0",
+			"containerImage":  "ghcr.io/openriti-platform/controller:latest",
+			"labels":          map[string]string{"openriti.dev/plane": "controlplane"},
 		}},
 		"total":  1,
 		"tookMs": 4,
@@ -164,13 +164,13 @@ func TestLogsAdapter_GetPlatformLogs_MapsResponse(t *testing.T) {
 		Log:             "reconcile failed",
 		LogLevel:        "ERROR",
 		ClusterInstance: "cluster1",
-		NamespaceName:   "openchoreo-control-plane",
+		NamespaceName:   "openriti-control-plane",
 		PodName:         "controller-manager-7f58b689b5-pwsb5",
 		ContainerName:   "manager",
 		PodIP:           "10.42.0.17",
-		NodeName:        "k3d-openchoreo-server-0",
-		ContainerImage:  "ghcr.io/openchoreo/controller:latest",
-		Labels:          map[string]string{"openchoreo.dev/plane": "controlplane"},
+		NodeName:        "k3d-openriti-server-0",
+		ContainerImage:  "ghcr.io/openriti-platform/controller:latest",
+		Labels:          map[string]string{"openriti.dev/plane": "controlplane"},
 	}, result.Logs[0])
 }
 
@@ -263,9 +263,9 @@ func filterValuesParams() observability.PlatformLogFilterValuesParams {
 		ValueSearch: "controller",
 		MaxValues:   50,
 		Query: observability.PlatformLogsParams{
-			Namespaces:   []string{"openchoreo-control-plane"},
+			Namespaces:   []string{"openriti-control-plane"},
 			PodNames:     []string{"already-selected"},
-			Labels:       map[string]string{"openchoreo.dev/plane": "controlplane"},
+			Labels:       map[string]string{"openriti.dev/plane": "controlplane"},
 			LogLevels:    []string{"ERROR"},
 			SearchPhrase: "reconcile",
 			StartTime:    time.Date(2026, 8, 14, 16, 30, 0, 0, time.UTC),
@@ -303,8 +303,8 @@ func TestLogsAdapter_GetPlatformLogFilterValues_RequestContract(t *testing.T) {
 
 	query, ok := gotBody["query"].(map[string]any)
 	require.True(t, ok, "the record query must be nested under query, got %v", gotBody)
-	assert.Equal(t, []any{"openchoreo-control-plane"}, query["namespace"])
-	assert.Equal(t, map[string]any{"openchoreo.dev/plane": "controlplane"}, query["labels"])
+	assert.Equal(t, []any{"openriti-control-plane"}, query["namespace"])
+	assert.Equal(t, map[string]any{"openriti.dev/plane": "controlplane"}, query["labels"])
 	assert.Equal(t, []any{"ERROR"}, query["logLevels"])
 	assert.Equal(t, "reconcile", query["searchPhrase"])
 	assert.Equal(t, "2026-08-14T16:30:00Z", query["startTime"])

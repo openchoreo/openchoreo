@@ -1,6 +1,6 @@
 # SCM Create Repository — Generic Workflow Sample
 
-This sample demonstrates Generic Workflows that create a new source code repository via a cloud SCM provider's API. Each provider has its own self-contained YAML file that includes all three required resources: the Argo `ClusterWorkflowTemplate`, the OpenChoreo `Workflow`, and a sample `WorkflowRun`.
+This sample demonstrates Generic Workflows that create a new source code repository via a cloud SCM provider's API. Each provider has its own self-contained YAML file that includes all three required resources: the Argo `ClusterWorkflowTemplate`, the OpenRiti `Workflow`, and a sample `WorkflowRun`.
 
 The workflows have no dependency on any Component and can be triggered manually.
 
@@ -68,7 +68,7 @@ kubectl apply -f github-create-repo.yaml
 To customise the run, edit the `WorkflowRun` section at the bottom of `github-create-repo.yaml` before applying, or create a separate `WorkflowRun`:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: my-github-repo-run
@@ -164,7 +164,7 @@ kubectl apply -f codecommit-create-repo.yaml
 To customise the run, edit the `WorkflowRun` section at the bottom of `codecommit-create-repo.yaml` before applying, or create a separate `WorkflowRun`:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: my-codecommit-repo-run
@@ -198,11 +198,11 @@ Account ID:    111122223333
 
 ---
 
-## Triggering a Run via the OpenChoreo Console
+## Triggering a Run via the OpenRiti Console
 
-Each YAML file in this sample includes a `WorkflowRun` that can be applied directly with `kubectl`. Alternatively, runs can be triggered from the OpenChoreo Console:
+Each YAML file in this sample includes a `WorkflowRun` that can be applied directly with `kubectl`. Alternatively, runs can be triggered from the OpenRiti Console:
 
-1. Open the **OpenChoreo Console** and navigate to the **Catalog** and filter workflows
+1. Open the **OpenRiti Console** and navigate to the **Catalog** and filter workflows
 2. Find the workflow by name (e.g. `scm-github-create-repo` or `scm-codecommit-create-repo`) — it will be listed under the **Generic** type
 3. Select the workflow and go to the **Runs** tab
 4. Click **New Run** and fill in the parameter values in the YAML editor

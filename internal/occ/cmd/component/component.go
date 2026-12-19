@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -15,16 +15,16 @@ import (
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/pagination"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/setoverride"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/workflow"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/workflowrun"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
-	scaffold "github.com/openchoreo/openchoreo/internal/scaffold/component"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/setoverride"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/workflow"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/workflowrun"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/releaseline"
+	scaffold "github.com/openriti-platform/openriti/internal/scaffold/component"
 )
 
 type Component struct {
@@ -118,8 +118,8 @@ func (cp *Component) StartWorkflow(params StartWorkflowParams) error {
 		Parameters:   baseParams,
 		Set:          params.Set,
 		Labels: map[string]string{
-			"openchoreo.dev/component": params.ComponentName,
-			"openchoreo.dev/project":   params.Project,
+			"openriti.dev/component": params.ComponentName,
+			"openriti.dev/project":   params.Project,
 		},
 	})
 }

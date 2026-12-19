@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -12,8 +12,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
@@ -30,9 +30,9 @@ const (
 // setupComponentTypeRefIndex sets up the field index for componentType references.
 // Index key format: "{kind}:{name}" (e.g., "ComponentType:deployment/web-app")
 func (r *Reconciler) setupComponentTypeRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Component{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Component{},
 		componentTypeIndex, func(obj client.Object) []string {
-			comp := obj.(*openchoreov1alpha1.Component)
+			comp := obj.(*openritiv1alpha1.Component)
 			return []string{string(comp.Spec.ComponentType.Kind) + ":" + comp.Spec.ComponentType.Name}
 		})
 }
@@ -40,14 +40,14 @@ func (r *Reconciler) setupComponentTypeRefIndex(ctx context.Context, mgr ctrl.Ma
 // setupTraitsRefIndex sets up the field index for trait references.
 // Index key format: "{kind}:{name}" (e.g., "Trait:autoscaler", "ClusterTrait:rate-limiter")
 func (r *Reconciler) setupTraitsRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Component{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Component{},
 		traitsIndex, func(obj client.Object) []string {
-			comp := obj.(*openchoreov1alpha1.Component)
+			comp := obj.(*openritiv1alpha1.Component)
 			keys := make([]string, 0, len(comp.Spec.Traits))
 			for _, trait := range comp.Spec.Traits {
 				kind := trait.Kind
 				if kind == "" {
-					kind = openchoreov1alpha1.TraitRefKindTrait
+					kind = openritiv1alpha1.TraitRefKindTrait
 				}
 				keys = append(keys, string(kind)+":"+trait.Name)
 			}
@@ -58,9 +58,9 @@ func (r *Reconciler) setupTraitsRefIndex(ctx context.Context, mgr ctrl.Manager) 
 // setupWorkflowRefIndex sets up the field index for workflow references.
 // Index key format: "{kind}:{name}" (e.g., "Workflow:docker", "ClusterWorkflow:docker")
 func (r *Reconciler) setupWorkflowRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Component{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Component{},
 		workflowIndex, func(obj client.Object) []string {
-			comp := obj.(*openchoreov1alpha1.Component)
+			comp := obj.(*openritiv1alpha1.Component)
 			if comp.Spec.Workflow == nil || comp.Spec.Workflow.Name == "" {
 				return []string{}
 			}
@@ -71,9 +71,9 @@ func (r *Reconciler) setupWorkflowRefIndex(ctx context.Context, mgr ctrl.Manager
 
 // setupWorkloadOwnerIndex sets up the field index for workload owner references
 func (r *Reconciler) setupWorkloadOwnerIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Workload{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Workload{},
 		workloadOwnerIndex, func(obj client.Object) []string {
-			workload := obj.(*openchoreov1alpha1.Workload)
+			workload := obj.(*openritiv1alpha1.Workload)
 			// Create a composite key: projectName/componentName
 			ownerKey := fmt.Sprintf("%s/%s",
 				workload.Spec.Owner.ProjectName,
@@ -85,9 +85,9 @@ func (r *Reconciler) setupWorkloadOwnerIndex(ctx context.Context, mgr ctrl.Manag
 // setupComponentReleaseOwnerIndex registers an index for ComponentRelease by owner component name.
 // This enables efficient lookup of ComponentReleases owned by a specific Component.
 func (r *Reconciler) setupComponentReleaseOwnerIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ComponentRelease{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ComponentRelease{},
 		"spec.owner.componentName", func(obj client.Object) []string {
-			release := obj.(*openchoreov1alpha1.ComponentRelease)
+			release := obj.(*openritiv1alpha1.ComponentRelease)
 			if release.Spec.Owner.ComponentName == "" {
 				return nil
 			}
@@ -97,13 +97,13 @@ func (r *Reconciler) setupComponentReleaseOwnerIndex(ctx context.Context, mgr ct
 
 // listComponentsForComponentType returns reconcile requests for all Components using this ComponentType
 func (r *Reconciler) listComponentsForComponentType(ctx context.Context, obj client.Object) []reconcile.Request {
-	ct := obj.(*openchoreov1alpha1.ComponentType)
+	ct := obj.(*openritiv1alpha1.ComponentType)
 
 	// Find all components using this ComponentType
 	// Index key format: "ComponentType:{workloadType}/{ctName}"
-	indexKey := string(openchoreov1alpha1.ComponentTypeRefKindComponentType) + ":" + fmt.Sprintf("%s/%s", ct.Spec.WorkloadType, ct.Name)
+	indexKey := string(openritiv1alpha1.ComponentTypeRefKindComponentType) + ":" + fmt.Sprintf("%s/%s", ct.Spec.WorkloadType, ct.Name)
 
-	var components openchoreov1alpha1.ComponentList
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.InNamespace(ct.Namespace),
 		client.MatchingFields{componentTypeIndex: indexKey}); err != nil {
@@ -126,13 +126,13 @@ func (r *Reconciler) listComponentsForComponentType(ctx context.Context, obj cli
 
 // listComponentsForClusterComponentType returns reconcile requests for all Components using this ClusterComponentType
 func (r *Reconciler) listComponentsForClusterComponentType(ctx context.Context, obj client.Object) []reconcile.Request {
-	cct := obj.(*openchoreov1alpha1.ClusterComponentType)
+	cct := obj.(*openritiv1alpha1.ClusterComponentType)
 
 	// Find all components using this ClusterComponentType
 	// Index key format: "ClusterComponentType:{workloadType}/{cctName}"
-	indexKey := string(openchoreov1alpha1.ComponentTypeRefKindClusterComponentType) + ":" + fmt.Sprintf("%s/%s", cct.Spec.WorkloadType, cct.Name)
+	indexKey := string(openritiv1alpha1.ComponentTypeRefKindClusterComponentType) + ":" + fmt.Sprintf("%s/%s", cct.Spec.WorkloadType, cct.Name)
 
-	var components openchoreov1alpha1.ComponentList
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.MatchingFields{componentTypeIndex: indexKey}); err != nil {
 		logger := ctrl.LoggerFrom(ctx)
@@ -154,10 +154,10 @@ func (r *Reconciler) listComponentsForClusterComponentType(ctx context.Context, 
 
 // listComponentsUsingTrait returns reconcile requests for all Components using this Trait
 func (r *Reconciler) listComponentsUsingTrait(ctx context.Context, obj client.Object) []reconcile.Request {
-	trait := obj.(*openchoreov1alpha1.Trait)
+	trait := obj.(*openritiv1alpha1.Trait)
 
-	indexKey := string(openchoreov1alpha1.TraitRefKindTrait) + ":" + trait.Name
-	var components openchoreov1alpha1.ComponentList
+	indexKey := string(openritiv1alpha1.TraitRefKindTrait) + ":" + trait.Name
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.MatchingFields{traitsIndex: indexKey}); err != nil {
 		logger := ctrl.LoggerFrom(ctx)
@@ -179,10 +179,10 @@ func (r *Reconciler) listComponentsUsingTrait(ctx context.Context, obj client.Ob
 
 // listComponentsUsingClusterTrait returns reconcile requests for all Components using this ClusterTrait
 func (r *Reconciler) listComponentsUsingClusterTrait(ctx context.Context, obj client.Object) []reconcile.Request {
-	clusterTrait := obj.(*openchoreov1alpha1.ClusterTrait)
+	clusterTrait := obj.(*openritiv1alpha1.ClusterTrait)
 
-	indexKey := string(openchoreov1alpha1.TraitRefKindClusterTrait) + ":" + clusterTrait.Name
-	var components openchoreov1alpha1.ComponentList
+	indexKey := string(openritiv1alpha1.TraitRefKindClusterTrait) + ":" + clusterTrait.Name
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.MatchingFields{traitsIndex: indexKey}); err != nil {
 		logger := ctrl.LoggerFrom(ctx)
@@ -204,10 +204,10 @@ func (r *Reconciler) listComponentsUsingClusterTrait(ctx context.Context, obj cl
 
 // listComponentsForWorkflow returns reconcile requests for all Components using this Workflow.
 func (r *Reconciler) listComponentsForWorkflow(ctx context.Context, obj client.Object) []reconcile.Request {
-	workflow := obj.(*openchoreov1alpha1.Workflow)
+	workflow := obj.(*openritiv1alpha1.Workflow)
 
-	indexKey := string(openchoreov1alpha1.WorkflowRefKindWorkflow) + ":" + workflow.Name
-	var components openchoreov1alpha1.ComponentList
+	indexKey := string(openritiv1alpha1.WorkflowRefKindWorkflow) + ":" + workflow.Name
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.InNamespace(workflow.Namespace),
 		client.MatchingFields{workflowIndex: indexKey}); err != nil {
@@ -230,10 +230,10 @@ func (r *Reconciler) listComponentsForWorkflow(ctx context.Context, obj client.O
 
 // listComponentsForClusterWorkflow returns reconcile requests for all Components using this ClusterWorkflow.
 func (r *Reconciler) listComponentsForClusterWorkflow(ctx context.Context, obj client.Object) []reconcile.Request {
-	clusterWorkflow := obj.(*openchoreov1alpha1.ClusterWorkflow)
+	clusterWorkflow := obj.(*openritiv1alpha1.ClusterWorkflow)
 
-	indexKey := string(openchoreov1alpha1.WorkflowRefKindClusterWorkflow) + ":" + clusterWorkflow.Name
-	var components openchoreov1alpha1.ComponentList
+	indexKey := string(openritiv1alpha1.WorkflowRefKindClusterWorkflow) + ":" + clusterWorkflow.Name
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.MatchingFields{workflowIndex: indexKey}); err != nil {
 		logger := ctrl.LoggerFrom(ctx)
@@ -255,7 +255,7 @@ func (r *Reconciler) listComponentsForClusterWorkflow(ctx context.Context, obj c
 
 // listComponentsForWorkload returns reconcile requests for the Component owning this Workload
 func (r *Reconciler) listComponentsForWorkload(ctx context.Context, obj client.Object) []reconcile.Request {
-	workload := obj.(*openchoreov1alpha1.Workload)
+	workload := obj.(*openritiv1alpha1.Workload)
 
 	// Use the owner reference from workload spec to find the owning component
 	return []reconcile.Request{{
@@ -268,7 +268,7 @@ func (r *Reconciler) listComponentsForWorkload(ctx context.Context, obj client.O
 
 // findComponentsForComponentRelease maps a ComponentRelease to its owner Component
 func (r *Reconciler) findComponentsForComponentRelease(ctx context.Context, obj client.Object) []ctrl.Request {
-	release := obj.(*openchoreov1alpha1.ComponentRelease)
+	release := obj.(*openritiv1alpha1.ComponentRelease)
 	if release.Spec.Owner.ComponentName == "" {
 		return nil
 	}
@@ -282,7 +282,7 @@ func (r *Reconciler) findComponentsForComponentRelease(ctx context.Context, obj 
 
 // findComponentsForReleaseBinding maps a ReleaseBinding to its owner Component
 func (r *Reconciler) findComponentsForReleaseBinding(ctx context.Context, obj client.Object) []ctrl.Request {
-	binding := obj.(*openchoreov1alpha1.ReleaseBinding)
+	binding := obj.(*openritiv1alpha1.ReleaseBinding)
 	if binding.Spec.Owner.ComponentName == "" {
 		return nil
 	}
@@ -298,10 +298,10 @@ func (r *Reconciler) findComponentsForReleaseBinding(ctx context.Context, obj cl
 // This ensures Components are re-reconciled when their owning Project changes, particularly when
 // the deploymentPipelineRef is added or modified.
 func (r *Reconciler) listComponentsForProject(ctx context.Context, obj client.Object) []reconcile.Request {
-	project := obj.(*openchoreov1alpha1.Project)
+	project := obj.(*openritiv1alpha1.Project)
 	logger := ctrl.LoggerFrom(ctx)
 
-	var components openchoreov1alpha1.ComponentList
+	var components openritiv1alpha1.ComponentList
 	if err := r.List(ctx, &components,
 		client.InNamespace(project.Namespace),
 		client.MatchingFields{controller.IndexKeyComponentOwnerProjectName: project.Name}); err != nil {
@@ -326,11 +326,11 @@ func (r *Reconciler) listComponentsForProject(ctx context.Context, obj client.Ob
 // to determine the root environment for ReleaseBindings, so they need to be re-reconciled when the
 // pipeline changes.
 func (r *Reconciler) listComponentsForDeploymentPipeline(ctx context.Context, obj client.Object) []reconcile.Request {
-	pipeline := obj.(*openchoreov1alpha1.DeploymentPipeline)
+	pipeline := obj.(*openritiv1alpha1.DeploymentPipeline)
 	logger := ctrl.LoggerFrom(ctx)
 
 	// Find Projects that reference this DeploymentPipeline
-	var projects openchoreov1alpha1.ProjectList
+	var projects openritiv1alpha1.ProjectList
 	if err := r.List(ctx, &projects,
 		client.InNamespace(pipeline.Namespace),
 		client.MatchingFields{controller.IndexKeyProjectDeploymentPipelineRef: pipeline.Name}); err != nil {
@@ -345,7 +345,7 @@ func (r *Reconciler) listComponentsForDeploymentPipeline(ctx context.Context, ob
 	// For each Project, find its Components
 	var requests []reconcile.Request
 	for _, project := range projects.Items {
-		var components openchoreov1alpha1.ComponentList
+		var components openritiv1alpha1.ComponentList
 		if err := r.List(ctx, &components,
 			client.InNamespace(pipeline.Namespace),
 			client.MatchingFields{controller.IndexKeyComponentOwnerProjectName: project.Name}); err != nil {

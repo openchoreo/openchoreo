@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package casbin
@@ -16,8 +16,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 const (
@@ -36,8 +36,8 @@ var (
 func getTestScheme() *runtime.Scheme {
 	testSchemeOnce.Do(func() {
 		testScheme = runtime.NewScheme()
-		if err := openchoreov1alpha1.AddToScheme(testScheme); err != nil {
-			panic("failed to add OpenChoreo scheme: " + err.Error())
+		if err := openritiv1alpha1.AddToScheme(testScheme); err != nil {
+			panic("failed to add OpenRiti scheme: " + err.Error())
 		}
 	})
 	return testScheme
@@ -899,7 +899,7 @@ func TestCasbinEnforcer_BatchEvaluate(t *testing.T) {
 }
 
 func TestCasbinEnforcer_filterPoliciesBySubjectAndScope(t *testing.T) {
-	condJSON := mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+	condJSON := mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 		{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 	})
 
@@ -1109,7 +1109,7 @@ func TestCasbinEnforcer_buildCapabilitiesFromPolicies(t *testing.T) {
 					roleName:      "viewer",
 					roleNamespace: "*",
 					effect:        "allow",
-					conditions: mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					conditions: mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 					}),
 				},
@@ -1139,7 +1139,7 @@ func TestCasbinEnforcer_buildCapabilitiesFromPolicies(t *testing.T) {
 					roleName:      "viewer",
 					roleNamespace: "*",
 					effect:        "allow",
-					conditions: mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					conditions: mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 					}),
 				},
@@ -1178,7 +1178,7 @@ func TestCasbinEnforcer_buildCapabilitiesFromPolicies(t *testing.T) {
 					roleName:      "viewer",
 					roleNamespace: "*",
 					effect:        "allow",
-					conditions: mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					conditions: mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 					}),
 				},
@@ -1225,7 +1225,7 @@ func TestCasbinEnforcer_buildCapabilitiesFromPolicies(t *testing.T) {
 					roleName:      "viewer",
 					roleNamespace: "*",
 					effect:        "allow",
-					conditions: mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					conditions: mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 					}),
 				},
@@ -1255,7 +1255,7 @@ func TestCasbinEnforcer_buildCapabilitiesFromPolicies(t *testing.T) {
 					roleName:      "viewer",
 					roleNamespace: "*",
 					effect:        "allow",
-					conditions: mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					conditions: mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "staging"`},
 					}),
@@ -1433,7 +1433,7 @@ func TestCasbinEnforcer_GetSubjectProfile(t *testing.T) {
 			policies: [][]string{
 				{"groups:dev-group", "ns/acme", "viewer", "*", "allow", "{}", "dev-viewer-allow"},
 				{"groups:dev-group", "ns/acme/project/p1", "viewer", "*", "allow",
-					mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "prod"`},
 					}), "dev-viewer-p1-cond"},
 			},
@@ -1479,7 +1479,7 @@ func TestCasbinEnforcer_GetSubjectProfile(t *testing.T) {
 				{"groups:dev-group", "ns/acme", "editor", "*", "allow", "{}", "dev-editor-allow"},
 				{"groups:dev-group", "ns/acme/project/secret", "editor", "*", "deny", "{}", "dev-editor-deny"},
 				{"groups:dev-group", "ns/acme/project/restricted", "editor", "*", "deny",
-					mustCondsJSON(t, []openchoreov1alpha1.AuthzCondition{
+					mustCondsJSON(t, []openritiv1alpha1.AuthzCondition{
 						{Actions: []string{"component:view"}, Expression: `resource.environment == "staging"`},
 					}), "dev-editor-cond-deny"},
 			},

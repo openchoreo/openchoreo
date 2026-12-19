@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -17,15 +17,15 @@ import (
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/jwt"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
-	"github.com/openchoreo/openchoreo/pkg/mcp/tools"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/jwt"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpaudit"
+	"github.com/openriti-platform/openriti/pkg/mcp/tools"
 )
 
 // fakeProjectToolset implements tools.ProjectToolsetHandler by embedding the
@@ -76,7 +76,7 @@ func (f *fakePEToolset) DeleteEnvironment(_ context.Context, _, envName string) 
 }
 
 // fakeCreateProjectWithUID is used by the success-path test: it calls
-// audit.SetResource with a real UID, exactly as internal/openchoreo-api/mcphandlers
+// audit.SetResource with a real UID, exactly as internal/openriti-api/mcphandlers
 // does after a successful CreateProject, so the test proves the placeholder
 // resource seeded before next() is genuinely overwritable by the handler.
 type fakeCreateProjectWithUID struct {
@@ -86,7 +86,7 @@ type fakeCreateProjectWithUID struct {
 func (f *fakeCreateProjectWithUID) CreateProject(
 	ctx context.Context, namespaceName string, req *gen.CreateProjectJSONRequestBody,
 ) (any, error) {
-	created := &openchoreov1alpha1.Project{}
+	created := &openritiv1alpha1.Project{}
 	created.Name = req.Metadata.Name
 	created.UID = "uid-from-handler"
 	audit.SetResource(ctx, &audit.Resource{Namespace: namespaceName, UID: string(created.UID), Name: created.Name})
@@ -128,7 +128,7 @@ func denyAllAuditProfile() *authzcore.UserCapabilitiesResponse {
 
 // auditBindingsForTest is a small, hermetic stand-in for
 // apiaudit.MCPBindings() — deliberately not importing
-// internal/openchoreo-api/audit here so this test's fixture doesn't depend on
+// internal/openriti-api/audit here so this test's fixture doesn't depend on
 // that package's exact contents, only on the 6 tool bindings NewHTTPServer is
 // expected to wire.
 func auditBindingsForTest() map[audit.MCPBindingKey]audit.MCPBinding {
@@ -169,7 +169,7 @@ func newAuditTestEmitter(t *testing.T, sink io.Writer) *audit.Emitter {
 	if len(errs) != 0 {
 		t.Fatalf("unexpected policy validation errors: %v", errs)
 	}
-	emitter, err := audit.NewEmitter("openchoreo-api", policies, audit.NewLogger(sink))
+	emitter, err := audit.NewEmitter("openriti-api", policies, audit.NewLogger(sink))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

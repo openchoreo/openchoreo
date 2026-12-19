@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: github-issue-reporter
@@ -30,7 +30,7 @@ spec:
 
 # Defines a workload that specifies the developer contract which describes the source code including
 # what configuration is needed to run, what endpoints are exposed, and how it connects to other components or platform resources.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: github-issue-reporter-workload
@@ -40,11 +40,11 @@ spec:
     componentName: github-issue-reporter
     projectName: default
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/github-issue-reporter:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/github-issue-reporter:latest"
     env:
       # GitHub Configuration (hardcoded values)
       - key: GITHUB_REPOSITORY
-        value: "https://github.com/openchoreo/openchoreo"
+        value: "https://github.com/openriti-platform/openriti"
       - key: GITHUB_TOKEN
         value: "your-github-token-here"
       # MySQL Configuration (hardcoded values)
@@ -72,7 +72,7 @@ spec:
 
 ---
 
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: github-issue-reporter-development

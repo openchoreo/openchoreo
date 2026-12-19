@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
@@ -24,15 +24,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
 	// NotificationChannelCleanupFinalizer is the finalizer that is used to clean up notification channel resources.
-	NotificationChannelCleanupFinalizer = "openchoreo.dev/notification-channel-cleanup"
+	NotificationChannelCleanupFinalizer = "openriti.dev/notification-channel-cleanup"
 
 	// externalSecretPendingPollInterval is how often a channel is reconciled while its ExternalSecret
 	// has not reported a sync result yet, which it usually does within seconds. The ExternalSecret
@@ -71,15 +71,15 @@ type Reconciler struct {
 	RemoteKeys RemoteKeyFormat
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertsnotificationchannels,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertsnotificationchannels/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertsnotificationchannels/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=dataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterdataplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterobservabilityplanes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=secretreferences,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertsnotificationchannels,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertsnotificationchannels/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertsnotificationchannels/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=dataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterdataplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterobservabilityplanes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=secretreferences,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
@@ -100,7 +100,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the ObservabilityAlertsNotificationChannel instance
-	channel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+	channel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 	if err := r.Get(ctx, req.NamespacedName, channel); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("ObservabilityAlertsNotificationChannel resource not found. Ignoring since it must be deleted.")
@@ -142,7 +142,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 // reconcileChannel applies the channel's ConfigMap and Secret (or the ExternalSecret that produces
 // the Secret) to the observability plane, and records the outcome in the channel's conditions.
-func (r *Reconciler) reconcileChannel(ctx context.Context, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) (ctrl.Result, error) {
+func (r *Reconciler) reconcileChannel(ctx context.Context, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	// Get ObservabilityPlane client
@@ -239,7 +239,7 @@ func (r *Reconciler) reconcileChannel(ctx context.Context, channel *openchoreode
 // (empty) Secret for the observer to read. It returns how long to wait before reconciling again, if needed.
 func (r *Reconciler) reconcileCopiedSecret(
 	ctx context.Context,
-	channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel,
+	channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel,
 	opClient client.Client,
 	resolved *resolvedSecrets,
 ) (time.Duration, error) {
@@ -286,7 +286,7 @@ func (r *Reconciler) reconcileCopiedSecret(
 }
 
 // updateStatus patches the channel's status if it changed during reconciliation.
-func (r *Reconciler) updateStatus(ctx context.Context, old, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) error {
+func (r *Reconciler) updateStatus(ctx context.Context, old, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) error {
 	if equality.Semantic.DeepEqual(old.Status, channel.Status) {
 		return nil
 	}
@@ -296,7 +296,7 @@ func (r *Reconciler) updateStatus(ctx context.Context, old, channel *openchoreod
 // getObservabilityPlaneClient gets the observability plane and a client for it by deriving it from the environment.
 func (r *Reconciler) getObservabilityPlaneClient(
 	ctx context.Context,
-	channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel,
+	channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel,
 ) (*controller.ObservabilityPlaneResult, client.Client, error) {
 	obsResult, err := r.resolveObservabilityPlane(ctx, channel)
 	if err != nil {
@@ -316,9 +316,9 @@ func (r *Reconciler) getObservabilityPlaneClient(
 // object in the chain doesn't exist.
 func (r *Reconciler) resolveObservabilityPlane(
 	ctx context.Context,
-	channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel,
+	channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel,
 ) (*controller.ObservabilityPlaneResult, error) {
-	env := &openchoreodevv1alpha1.Environment{}
+	env := &openritidevv1alpha1.Environment{}
 	if err := r.Get(ctx, client.ObjectKey{Name: channel.Spec.Environment, Namespace: channel.Namespace}, env); err != nil {
 		return nil, fmt.Errorf("failed to get environment %s: %w", channel.Spec.Environment, err)
 	}
@@ -338,7 +338,7 @@ func (r *Reconciler) resolveObservabilityPlane(
 
 // channelResourceLabels returns the labels of the resources applied to the observability plane for the channel.
 // The observer finds the channel's ConfigMap and Secret by the notification channel name label.
-func channelResourceLabels(channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) map[string]string {
+func channelResourceLabels(channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) map[string]string {
 	return map[string]string{
 		"app.kubernetes.io/managed-by":         managedByLabelValue,
 		"app.kubernetes.io/name":               channel.Name,
@@ -347,7 +347,7 @@ func channelResourceLabels(channel *openchoreodevv1alpha1.ObservabilityAlertsNot
 }
 
 // createConfigMap creates a ConfigMap with the same name as the channel
-func (r *Reconciler) createConfigMap(channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) *corev1.ConfigMap {
+func (r *Reconciler) createConfigMap(channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) *corev1.ConfigMap {
 	configMap := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      channel.Name,
@@ -361,7 +361,7 @@ func (r *Reconciler) createConfigMap(channel *openchoreodevv1alpha1.Observabilit
 	}
 
 	// Add email-specific config if type is email
-	if channel.Spec.Type == openchoreodevv1alpha1.NotificationChannelTypeEmail && channel.Spec.EmailConfig != nil {
+	if channel.Spec.Type == openritidevv1alpha1.NotificationChannelTypeEmail && channel.Spec.EmailConfig != nil {
 		configMap.Data["from"] = channel.Spec.EmailConfig.From
 		if channel.Spec.EmailConfig.FromName != "" {
 			configMap.Data["fromName"] = channel.Spec.EmailConfig.FromName
@@ -384,7 +384,7 @@ func (r *Reconciler) createConfigMap(channel *openchoreodevv1alpha1.Observabilit
 	}
 
 	// Add webhook-specific config if type is webhook
-	if channel.Spec.Type == openchoreodevv1alpha1.NotificationChannelTypeWebhook && channel.Spec.WebhookConfig != nil {
+	if channel.Spec.Type == openritidevv1alpha1.NotificationChannelTypeWebhook && channel.Spec.WebhookConfig != nil {
 		// A URL that comes from a secret reference is kept out of the ConfigMap; it goes in the Secret.
 		if channel.Spec.WebhookConfig.URL != "" {
 			configMap.Data[webhookURLKey] = channel.Spec.WebhookConfig.URL
@@ -412,7 +412,7 @@ func (r *Reconciler) createConfigMap(channel *openchoreodevv1alpha1.Observabilit
 
 // createSecret creates a Secret with the same name as the channel
 // It resolves secret references from the control plane and copies the actual values
-func (r *Reconciler) createSecret(ctx context.Context, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) (*corev1.Secret, error) {
+func (r *Reconciler) createSecret(ctx context.Context, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) (*corev1.Secret, error) {
 	logger := log.FromContext(ctx)
 
 	secret := &corev1.Secret{
@@ -426,7 +426,7 @@ func (r *Reconciler) createSecret(ctx context.Context, channel *openchoreodevv1a
 	}
 
 	// Add SMTP auth credentials if present - resolve secret references and copy actual values
-	if channel.Spec.Type == openchoreodevv1alpha1.NotificationChannelTypeEmail && channel.Spec.EmailConfig != nil && channel.Spec.EmailConfig.SMTP.Auth != nil {
+	if channel.Spec.Type == openritidevv1alpha1.NotificationChannelTypeEmail && channel.Spec.EmailConfig != nil && channel.Spec.EmailConfig.SMTP.Auth != nil {
 		logger.Info("Resolving SMTP auth credentials",
 			"hasUsernameRef", channel.Spec.EmailConfig.SMTP.Auth.Username != nil && channel.Spec.EmailConfig.SMTP.Auth.Username.SecretKeyRef != nil,
 			"hasPasswordRef", channel.Spec.EmailConfig.SMTP.Auth.Password != nil && channel.Spec.EmailConfig.SMTP.Auth.Password.SecretKeyRef != nil)
@@ -464,7 +464,7 @@ func (r *Reconciler) createSecret(ctx context.Context, channel *openchoreodevv1a
 	}
 
 	// Add the webhook URL if it comes from a secret reference
-	if channel.Spec.Type == openchoreodevv1alpha1.NotificationChannelTypeWebhook && channel.Spec.WebhookConfig != nil &&
+	if channel.Spec.Type == openritidevv1alpha1.NotificationChannelTypeWebhook && channel.Spec.WebhookConfig != nil &&
 		channel.Spec.WebhookConfig.URLFrom != nil && channel.Spec.WebhookConfig.URLFrom.SecretKeyRef != nil {
 		ref := channel.Spec.WebhookConfig.URLFrom.SecretKeyRef
 		logger.Info("Resolving webhook URL from secret",
@@ -481,7 +481,7 @@ func (r *Reconciler) createSecret(ctx context.Context, channel *openchoreodevv1a
 	}
 
 	// Add webhook header values if present - resolve secret references and copy actual values
-	if channel.Spec.Type == openchoreodevv1alpha1.NotificationChannelTypeWebhook && channel.Spec.WebhookConfig != nil && len(channel.Spec.WebhookConfig.Headers) > 0 {
+	if channel.Spec.Type == openritidevv1alpha1.NotificationChannelTypeWebhook && channel.Spec.WebhookConfig != nil && len(channel.Spec.WebhookConfig.Headers) > 0 {
 		logger.Info("Resolving webhook header values from secrets",
 			"headerCount", len(channel.Spec.WebhookConfig.Headers))
 
@@ -510,7 +510,7 @@ func (r *Reconciler) createSecret(ctx context.Context, channel *openchoreodevv1a
 }
 
 // resolveSecretKeyRef resolves a SecretKeyRef to its actual value
-func (r *Reconciler) resolveSecretKeyRef(ctx context.Context, namespace string, ref *openchoreodevv1alpha1.SecretKeyRef) (string, error) {
+func (r *Reconciler) resolveSecretKeyRef(ctx context.Context, namespace string, ref *openritidevv1alpha1.SecretKeyRef) (string, error) {
 	secret := &corev1.Secret{}
 	if err := r.Get(ctx, client.ObjectKey{Name: ref.Name, Namespace: namespace}, secret); err != nil {
 		return "", fmt.Errorf("failed to get secret %s/%s: %w", namespace, ref.Name, err)
@@ -581,7 +581,7 @@ func (r *Reconciler) applySecret(ctx context.Context, opClient client.Client, se
 
 // ensureFinalizer ensures that the finalizer is added to the notification channel.
 // The first return value indicates whether the finalizer was added to the channel.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) (bool, error) {
 	// If the channel is being deleted, no need to add the finalizer
 	if !channel.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -595,7 +595,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, channel *openchoreodev
 }
 
 // finalize cleans up the resources associated with the notification channel.
-func (r *Reconciler) finalize(ctx context.Context, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("channel", channel.Name, "namespace", channel.Namespace)
 
 	if !controllerutil.ContainsFinalizer(channel, NotificationChannelCleanupFinalizer) {
@@ -648,7 +648,7 @@ func (r *Reconciler) finalize(ctx context.Context, channel *openchoreodevv1alpha
 }
 
 // removeFinalizer removes the cleanup finalizer from the notification channel.
-func (r *Reconciler) removeFinalizer(ctx context.Context, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) (ctrl.Result, error) {
+func (r *Reconciler) removeFinalizer(ctx context.Context, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) (ctrl.Result, error) {
 	if controllerutil.RemoveFinalizer(channel, NotificationChannelCleanupFinalizer) {
 		if err := r.Update(ctx, channel); err != nil {
 			return ctrl.Result{}, fmt.Errorf("failed to remove finalizer: %w", err)
@@ -706,10 +706,10 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}).
+		For(&openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}).
 		// A change to a referenced SecretReference or Secret changes what the channel's Secret holds,
 		// and creating or deleting one can change whether a reference resolves to a SecretReference.
-		Watches(&openchoreodevv1alpha1.SecretReference{}, handler.EnqueueRequestsFromMapFunc(r.findChannelsReferencing)).
+		Watches(&openritidevv1alpha1.SecretReference{}, handler.EnqueueRequestsFromMapFunc(r.findChannelsReferencing)).
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.findChannelsReferencing)).
 		Named("observabilityalertsnotificationchannel").
 		Complete(r)
@@ -718,7 +718,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 // findChannelsReferencing returns reconcile requests for the notification channels in the object's
 // namespace whose secret references name the object.
 func (r *Reconciler) findChannelsReferencing(ctx context.Context, obj client.Object) []reconcile.Request {
-	var channels openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelList
+	var channels openritidevv1alpha1.ObservabilityAlertsNotificationChannelList
 	if err := r.List(ctx, &channels, client.InNamespace(obj.GetNamespace())); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list notification channels for secret reference change",
 			"namespace", obj.GetNamespace(), "name", obj.GetName())

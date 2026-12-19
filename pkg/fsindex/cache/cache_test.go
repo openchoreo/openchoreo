@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package cache
@@ -13,7 +13,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 // setupTestRepo creates a temporary directory with test YAML files
@@ -27,7 +27,7 @@ func setupTestRepo(t *testing.T) string {
 		t.Fatalf("failed to create components dir: %v", err)
 	}
 
-	testYAML := `apiVersion: openchoreo.dev/v1alpha1
+	testYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component
@@ -320,7 +320,7 @@ func TestIncrementalUpdateNewFile(t *testing.T) {
 
 	// Add a new file
 	newFile := filepath.Join(repoPath, "components", "new-component.yaml")
-	newYAML := `apiVersion: openchoreo.dev/v1alpha1
+	newYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: new-component
@@ -370,7 +370,7 @@ func TestIncrementalUpdateModifiedFile(t *testing.T) {
 
 	// Modify the existing file
 	componentFile := filepath.Join(repoPath, "components", "component.yaml")
-	modifiedYAML := `apiVersion: openchoreo.dev/v1alpha1
+	modifiedYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component-modified
@@ -408,7 +408,7 @@ func TestIncrementalUpdateDeletedFile(t *testing.T) {
 
 	// Add another file first
 	extraFile := filepath.Join(repoPath, "components", "extra.yaml")
-	extraYAML := `apiVersion: openchoreo.dev/v1alpha1
+	extraYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: extra-component
@@ -482,7 +482,7 @@ func TestHiddenDirectoriesSkipped(t *testing.T) {
 		t.Fatalf("failed to create hidden dir: %v", err)
 	}
 
-	hiddenYAML := `apiVersion: openchoreo.dev/v1alpha1
+	hiddenYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: hidden-component
@@ -518,7 +518,7 @@ func TestSerializableIndexRoundTrip(t *testing.T) {
 		Resource: func() *unstructured.Unstructured {
 			obj := &unstructured.Unstructured{
 				Object: map[string]interface{}{
-					"apiVersion": "openchoreo.dev/v1alpha1",
+					"apiVersion": "openriti.dev/v1alpha1",
 					"kind":       "Component",
 					"metadata": map[string]interface{}{
 						"name":      "test-comp",
@@ -592,19 +592,19 @@ func setupTestRepoMultiFile(t *testing.T) string {
 	}
 
 	files := map[string]string{
-		"components/comp1.yaml": `apiVersion: openchoreo.dev/v1alpha1
+		"components/comp1.yaml": `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp1
   namespace: default
 `,
-		"components/comp2.yaml": `apiVersion: openchoreo.dev/v1alpha1
+		"components/comp2.yaml": `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp2
   namespace: default
 `,
-		"components/comp3.yaml": `apiVersion: openchoreo.dev/v1alpha1
+		"components/comp3.yaml": `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp3
@@ -686,7 +686,7 @@ func TestGetChangedFiles_NewFile(t *testing.T) {
 	pi := buildPersistentIndex(t, repoPath)
 
 	// Add a new file after building the index
-	newYAML := `apiVersion: openchoreo.dev/v1alpha1
+	newYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: new-component
@@ -716,7 +716,7 @@ func TestGetChangedFiles_ModifiedFile(t *testing.T) {
 
 	// Modify the existing file
 	time.Sleep(10 * time.Millisecond)
-	modifiedYAML := `apiVersion: openchoreo.dev/v1alpha1
+	modifiedYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: modified-name
@@ -804,7 +804,7 @@ func TestIncrementalUpdate_ValidReparse(t *testing.T) {
 	originalHash := pi.metadata.FileStates["components/component.yaml"].Hash
 
 	// Modify the file with a new resource name
-	modifiedYAML := `apiVersion: openchoreo.dev/v1alpha1
+	modifiedYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: renamed-component
@@ -871,7 +871,7 @@ func TestIncrementalUpdate_MultipleChanges(t *testing.T) {
 	pi := buildPersistentIndex(t, repoPath)
 
 	// 1. Add a new file
-	newYAML := `apiVersion: openchoreo.dev/v1alpha1
+	newYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: new-comp
@@ -882,7 +882,7 @@ metadata:
 	}
 
 	// 2. Modify comp1
-	modifiedYAML := `apiVersion: openchoreo.dev/v1alpha1
+	modifiedYAML := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: comp1-modified
@@ -1106,7 +1106,7 @@ func TestComputeCurrentDirectoryHash_ChangedFile(t *testing.T) {
 
 	// Modify the file to change its size (triggers size mismatch branch)
 	time.Sleep(10 * time.Millisecond)
-	modifiedContent := `apiVersion: openchoreo.dev/v1alpha1
+	modifiedContent := `apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-component

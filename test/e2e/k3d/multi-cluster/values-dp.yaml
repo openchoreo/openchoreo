@@ -1,4 +1,4 @@
-# Helm values for OpenChoreo Data Plane in the multi-cluster e2e setup.
+# Helm values for OpenRiti Data Plane in the multi-cluster e2e setup.
 # Agent connects to the CP cluster-gateway via host.k3d.internal:38443.
 
 clusterAgent:

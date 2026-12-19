@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -19,13 +19,13 @@ import (
 type OCCRunner struct {
 	BinaryPath string   // Path to compiled occ binary
 	HomeDir    string   // Isolated $HOME directory for occ config files
-	APIServer  string   // Base URL of the openchoreo-api (e.g., "http://localhost:12345")
+	APIServer  string   // Base URL of the openriti-api (e.g., "http://localhost:12345")
 	Env        []string // Additional environment variables (KEY=VALUE format)
 }
 
 // NewOCCRunner creates an isolated occ runner for e2e tests.
 func NewOCCRunner(apiServer string) (*OCCRunner, error) {
-	tempDir, err := os.MkdirTemp("", "openchoreo-occ-e2e-*")
+	tempDir, err := os.MkdirTemp("", "openriti-occ-e2e-*")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create occ temp dir: %w", err)
 	}
@@ -118,7 +118,7 @@ func (r *OCCRunner) RunWithEnv(extraEnv []string, args ...string) (stdout string
 
 // SeedConfig writes an occ config file into the runner's isolated HOME.
 func (r *OCCRunner) SeedConfig(token string) error {
-	configDir := filepath.Join(r.HomeDir, ".openchoreo")
+	configDir := filepath.Join(r.HomeDir, ".openriti")
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create occ config dir: %w", err)
 	}

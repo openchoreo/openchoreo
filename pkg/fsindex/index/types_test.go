@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package index
@@ -144,7 +144,7 @@ func TestResourceEntryNamespacedName(t *testing.T) {
 func TestResourceEntryGetNestedString(t *testing.T) {
 	obj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "Component",
 			"metadata": map[string]interface{}{
 				"name": "test-component",
@@ -159,7 +159,7 @@ func TestResourceEntryGetNestedString(t *testing.T) {
 		},
 	}
 	obj.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   "openchoreo.dev",
+		Group:   "openriti.dev",
 		Version: "v1alpha1",
 		Kind:    "Component",
 	})
@@ -199,7 +199,7 @@ func TestResourceEntryGetNestedString(t *testing.T) {
 func TestResourceEntryGetNestedMap(t *testing.T) {
 	obj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "Component",
 			"spec": map[string]interface{}{
 				"owner": map[string]interface{}{
@@ -239,7 +239,7 @@ func TestResourceEntryGetNestedMap(t *testing.T) {
 func TestResourceEntryGetNestedSlice(t *testing.T) {
 	obj := &unstructured.Unstructured{
 		Object: map[string]interface{}{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "Component",
 			"spec": map[string]interface{}{
 				"traits": []interface{}{

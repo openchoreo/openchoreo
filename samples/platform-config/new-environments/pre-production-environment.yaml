@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   annotations:
-    openchoreo.dev/description: Pre-production environment for testing and validation.
-    openchoreo.dev/display-name: Pre-production Environment
+    openriti.dev/description: Pre-production environment for testing and validation.
+    openriti.dev/display-name: Pre-production Environment
   labels:
-    openchoreo.dev/name: preproduction
+    openriti.dev/name: preproduction
   name: preproduction
   namespace: default
 spec:

@@ -1,4 +1,4 @@
-apiVersion: core.choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 spec:
   componentTypeEnvironmentConfigs:

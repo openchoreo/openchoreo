@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -20,10 +20,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/component"
-	rlconfig "github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/component"
+	rlconfig "github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 // Reconciler reconciles a ReleaseLine: it applies the line's overrides to its Component, releases the
@@ -36,23 +36,23 @@ type Reconciler struct {
 	steps *component.Steps
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workloads,verbs=get;list;watch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=componentreleases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releasebindings,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workflowruns,verbs=list;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=componenttypes;clustercomponenttypes;traits;clustertraits;workflows;clusterworkflows,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects;deploymentpipelines,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=releaselines,verbs=get;list;watch;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=releaselines/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=releaselines/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=components,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=workloads,verbs=get;list;watch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=componentreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=releasebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=workflowruns,verbs=list;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=componenttypes;clustercomponenttypes;traits;clustertraits;workflows;clusterworkflows,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects;deploymentpipelines,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 // Reconcile reconciles one ReleaseLine.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
-	line := &openchoreov1alpha1.ReleaseLine{}
+	line := &openritiv1alpha1.ReleaseLine{}
 	if err := r.Get(ctx, req.NamespacedName, line); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -81,8 +81,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	return ctrl.Result{}, r.reconcileLine(ctx, line)
 }
 
-func (r *Reconciler) reconcileLine(ctx context.Context, line *openchoreov1alpha1.ReleaseLine) error {
-	comp := &openchoreov1alpha1.Component{}
+func (r *Reconciler) reconcileLine(ctx context.Context, line *openritiv1alpha1.ReleaseLine) error {
+	comp := &openritiv1alpha1.Component{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: line.Namespace, Name: line.Spec.Owner.ComponentName}, comp); err != nil {
 		if apierrors.IsNotFound(err) {
 			controller.MarkFalseCondition(line, ConditionReady, ReasonComponentNotFound,
@@ -184,14 +184,14 @@ func (r *Reconciler) reconcileLine(ctx context.Context, line *openchoreov1alpha1
 // workload returns the line's single Workload, or nil with a condition set on the line.
 func (r *Reconciler) workload(
 	ctx context.Context,
-	comp *openchoreov1alpha1.Component,
-	line *openchoreov1alpha1.ReleaseLine,
-) (*openchoreov1alpha1.Workload, error) {
+	comp *openritiv1alpha1.Component,
+	line *openritiv1alpha1.ReleaseLine,
+) (*openritiv1alpha1.Workload, error) {
 	all, err := r.steps.Workloads(ctx, comp)
 	if err != nil {
 		return nil, err
 	}
-	var items []openchoreov1alpha1.Workload
+	var items []openritiv1alpha1.Workload
 	for i := range all {
 		if all[i].Spec.Owner.ReleaseLine == line.Name {
 			items = append(items, all[i])
@@ -212,8 +212,8 @@ func (r *Reconciler) workload(
 }
 
 // environments summarizes the line's ReleaseBindings, one entry per environment.
-func (r *Reconciler) environments(ctx context.Context, comp *openchoreov1alpha1.Component, line string) ([]openchoreov1alpha1.ReleaseLineEnvironment, error) {
-	var bindings openchoreov1alpha1.ReleaseBindingList
+func (r *Reconciler) environments(ctx context.Context, comp *openritiv1alpha1.Component, line string) ([]openritiv1alpha1.ReleaseLineEnvironment, error) {
+	var bindings openritiv1alpha1.ReleaseBindingList
 	if err := r.List(ctx, &bindings, client.InNamespace(comp.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: comp.Name}); err != nil {
 		return nil, fmt.Errorf("failed to list ReleaseBindings: %w", err)

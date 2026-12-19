@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package project generates OpenChoreo Project YAML from a (Cluster)ProjectType.
+// Package project generates OpenRiti Project YAML from a (Cluster)ProjectType.
 //
 // The parameter section is rendered with the same required/optional/default
 // behavior as the component scaffolder by reusing its schema-to-YAML primitives
@@ -14,7 +14,7 @@ import (
 
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
-	render "github.com/openchoreo/openchoreo/internal/scaffold/component"
+	render "github.com/openriti-platform/openriti/internal/scaffold/component"
 )
 
 // Options configures the project scaffolding generator.
@@ -97,7 +97,7 @@ func (g *Generator) generateProject(jsonSchema *extv1.JSONSchemaProps, defaulted
 	b := render.NewYAMLBuilder()
 	g.projectHeader(b)
 
-	b.AddField("apiVersion", "openchoreo.dev/v1alpha1")
+	b.AddField("apiVersion", "openriti.dev/v1alpha1")
 	b.AddField("kind", "Project")
 	b.InMapping("metadata", func(b *render.YAMLBuilder) {
 		b.AddField("name", g.opts.ProjectName)
@@ -133,7 +133,7 @@ func (g *Generator) generateProject(jsonSchema *extv1.JSONSchemaProps, defaulted
 
 func (g *Generator) generateBinding(env string) (string, error) {
 	b := render.NewYAMLBuilder()
-	b.AddField("apiVersion", "openchoreo.dev/v1alpha1")
+	b.AddField("apiVersion", "openriti.dev/v1alpha1")
 	b.AddField("kind", "ProjectReleaseBinding")
 	b.InMapping("metadata", func(b *render.YAMLBuilder) {
 		b.AddField("name", fmt.Sprintf("%s-%s", g.opts.ProjectName, env))

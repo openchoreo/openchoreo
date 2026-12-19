@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -17,12 +17,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // forceDelete removes finalizers and deletes a WorkflowRun. Used in AfterEach cleanup.
 func forceDelete(ctx context.Context, nn types.NamespacedName) {
-	resource := &openchoreodevv1alpha1.WorkflowRun{}
+	resource := &openritidevv1alpha1.WorkflowRun{}
 	if err := k8sClient.Get(ctx, nn, resource); err != nil {
 		return // already gone
 	}
@@ -35,7 +35,7 @@ func forceDelete(ctx context.Context, nn types.NamespacedName) {
 
 // forceDeleteClusterWorkflow removes a ClusterWorkflow resource if it exists.
 func forceDeleteClusterWorkflow(ctx context.Context, name string) {
-	cwf := &openchoreodevv1alpha1.ClusterWorkflow{}
+	cwf := &openritidevv1alpha1.ClusterWorkflow{}
 	if err := k8sClient.Get(ctx, types.NamespacedName{Name: name}, cwf); err == nil {
 		_ = k8sClient.Delete(ctx, cwf)
 	}
@@ -53,10 +53,10 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -65,7 +65,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		AfterEach(func() { forceDelete(ctx, nn) })
 
 		It("should persist the resource and have empty status", func() {
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(resource.Name).To(Equal(resourceName))
 			Expect(resource.Spec.Workflow.Name).To(Equal("test-workflow"))
@@ -99,10 +99,10 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -117,7 +117,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(result).To(Equal(reconcile.Result{}))
 
 			By("Verifying the finalizer was added")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(resource, WorkflowRunCleanupFinalizer)).To(BeTrue())
 		})
@@ -132,14 +132,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -155,7 +155,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(result.Requeue).To(BeTrue())
 
 			By("Verifying the status was updated")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
@@ -176,14 +176,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "nonexistent-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "nonexistent-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -204,7 +204,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(result.RequeueAfter).To(BeZero())
 
 			// Verify the WorkflowNotFound condition is set
-			var wr openchoreodevv1alpha1.WorkflowRun
+			var wr openritidevv1alpha1.WorkflowRun
 			Expect(k8sClient.Get(ctx, nn, &wr)).To(Succeed())
 			cond := meta.FindStatusCondition(wr.Status.Conditions, string(ConditionWorkflowCompleted))
 			Expect(cond).NotTo(BeNil())
@@ -243,23 +243,23 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			runTemplateJSON, err := json.Marshal(runTemplate)
 			Expect(err).NotTo(HaveOccurred())
 
-			clusterWorkflow := &openchoreodevv1alpha1.ClusterWorkflow{
+			clusterWorkflow := &openritidevv1alpha1.ClusterWorkflow{
 				ObjectMeta: metav1.ObjectMeta{Name: workflowName},
-				Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+				Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 					RunTemplate: &runtime.RawExtension{Raw: runTemplateJSON},
 				},
 			}
 			Expect(k8sClient.Create(ctx, clusterWorkflow)).To(Succeed())
 
 			By("Creating WorkflowRun with finalizer and pending condition")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: workflowName},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: workflowName},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -281,7 +281,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(Equal(time.Minute))
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
@@ -303,16 +303,16 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		It("should add finalizer on create and remove on cleanup", func() {
 			By("Creating a WorkflowRun without finalizer")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
 
 			By("Verifying no finalizer initially")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(resource, WorkflowRunCleanupFinalizer)).To(BeFalse())
 
@@ -334,7 +334,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 			By("Verifying the resource is gone after finalization")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreodevv1alpha1.WorkflowRun{})
+				err := k8sClient.Get(ctx, nn, &openritidevv1alpha1.WorkflowRun{})
 				return err != nil
 			}, "5s", "250ms").Should(BeTrue())
 		})
@@ -349,10 +349,10 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -361,10 +361,10 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		AfterEach(func() { forceDelete(ctx, nn) })
 
 		It("should persist RunReference in status", func() {
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
-			resource.Status.RunReference = &openchoreodevv1alpha1.ResourceReference{
+			resource.Status.RunReference = &openritidevv1alpha1.ResourceReference{
 				APIVersion: "argoproj.io/v1alpha1",
 				Kind:       "Workflow",
 				Name:       "test-workflow-run",
@@ -380,10 +380,10 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		})
 
 		It("should persist Resources in status", func() {
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
-			resources := []openchoreodevv1alpha1.ResourceReference{
+			resources := []openritidevv1alpha1.ResourceReference{
 				{APIVersion: "v1", Kind: "Secret", Name: "registry-creds", Namespace: "build-ns"},
 				{APIVersion: "v1", Kind: "ConfigMap", Name: "build-config", Namespace: "build-ns"},
 			}
@@ -426,9 +426,9 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			runTemplateJSON, err := json.Marshal(runTemplate)
 			Expect(err).NotTo(HaveOccurred())
 
-			clusterWorkflow := &openchoreodevv1alpha1.ClusterWorkflow{
+			clusterWorkflow := &openritidevv1alpha1.ClusterWorkflow{
 				ObjectMeta: metav1.ObjectMeta{Name: workflowName},
-				Spec: openchoreodevv1alpha1.ClusterWorkflowSpec{
+				Spec: openritidevv1alpha1.ClusterWorkflowSpec{
 					RunTemplate:        &runtime.RawExtension{Raw: runTemplateJSON},
 					TTLAfterCompletion: "1h",
 				},
@@ -443,25 +443,25 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 			defer forceDelete(ctx, nn)
 
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: workflowName},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: workflowName},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
 
 			By("Asserting TTL is empty before any reconcile")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(resource.Spec.TTLAfterCompletion).To(Equal(""))
 
 			By("Verifying the parent ClusterWorkflow has TTLAfterCompletion set")
-			cwf := &openchoreodevv1alpha1.ClusterWorkflow{}
+			cwf := &openritidevv1alpha1.ClusterWorkflow{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: workflowName}, cwf)).To(Succeed())
 			Expect(cwf.Spec.TTLAfterCompletion).To(Equal("1h"))
 
@@ -480,7 +480,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(result.RequeueAfter).To(Equal(time.Minute))
 
 			By("Re-fetching and asserting TTL is still empty (no WorkflowPlane to trigger propagation)")
-			fetched := &openchoreodevv1alpha1.WorkflowRun{}
+			fetched := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, fetched)).To(Succeed())
 			Expect(fetched.Spec.TTLAfterCompletion).To(Equal(""))
 		})
@@ -492,14 +492,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 			// Pre-set the finalizer so the first reconcile skips ensureFinalizer and
 			// progresses further through the reconcile loop.
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow:           openchoreodevv1alpha1.WorkflowRunConfig{Name: workflowName},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow:           openritidevv1alpha1.WorkflowRunConfig{Name: workflowName},
 					TTLAfterCompletion: "30m",
 				},
 			}
@@ -516,7 +516,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			By("Verifying TTL was not overridden after multiple reconcile passes")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(resource.Spec.TTLAfterCompletion).To(Equal("30m"))
 		})
@@ -531,17 +531,17 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 					Labels: map[string]string{
-						"openchoreo.dev/project": "my-proj",
+						"openriti.dev/project": "my-proj",
 					},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -560,7 +560,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
@@ -588,17 +588,17 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 					Labels: map[string]string{
-						"openchoreo.dev/component": "my-comp",
+						"openriti.dev/component": "my-comp",
 					},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -617,7 +617,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
@@ -641,14 +641,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		BeforeEach(func() {
 			By("Creating ComponentType with allowedWorkflows=[allowed-wf]")
-			ct := &openchoreodevv1alpha1.ComponentType{
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+				Spec: openritidevv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
+					AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
 						{Name: "allowed-wf"},
 					},
-					Resources: []openchoreodevv1alpha1.ResourceTemplate{
+					Resources: []openritidevv1alpha1.ResourceTemplate{
 						{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 					},
 				},
@@ -656,29 +656,29 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
 			By("Creating Component referencing the ComponentType")
-			comp := &openchoreodevv1alpha1.Component{
+			comp := &openritidevv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.ComponentSpec{
-					Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-					ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/" + ctName},
-					Workflow:      &openchoreodevv1alpha1.ComponentWorkflowConfig{Name: "not-allowed-wf"},
+				Spec: openritidevv1alpha1.ComponentSpec{
+					Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+					ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/" + ctName},
+					Workflow:      &openritidevv1alpha1.ComponentWorkflowConfig{Name: "not-allowed-wf"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 
 			By("Creating WorkflowRun with disallowed workflow")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 					Labels: map[string]string{
-						"openchoreo.dev/project":   "my-proj",
-						"openchoreo.dev/component": compName,
+						"openriti.dev/project":   "my-proj",
+						"openriti.dev/component": compName,
 					},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "not-allowed-wf"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "not-allowed-wf"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -691,8 +691,8 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		AfterEach(func() {
 			forceDelete(ctx, nn)
-			_ = k8sClient.Delete(ctx, &openchoreodevv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"}})
-			_ = k8sClient.Delete(ctx, &openchoreodevv1alpha1.ComponentType{ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: "default"}})
+			_ = k8sClient.Delete(ctx, &openritidevv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"}})
+			_ = k8sClient.Delete(ctx, &openritidevv1alpha1.ComponentType{ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: "default"}})
 		})
 
 		It("should set WorkflowCompleted=True/ComponentValidationFailed with not allowed message", func() {
@@ -701,7 +701,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
@@ -727,14 +727,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		BeforeEach(func() {
 			By("Creating ComponentType with allowedWorkflows")
-			ct := &openchoreodevv1alpha1.ComponentType{
+			ct := &openritidevv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+				Spec: openritidevv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					AllowedWorkflows: []openchoreodevv1alpha1.WorkflowRef{
+					AllowedWorkflows: []openritidevv1alpha1.WorkflowRef{
 						{Name: workflowName},
 					},
-					Resources: []openchoreodevv1alpha1.ResourceTemplate{
+					Resources: []openritidevv1alpha1.ResourceTemplate{
 						{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 					},
 				},
@@ -742,29 +742,29 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
 			By("Creating Component with matching workflow")
-			comp := &openchoreodevv1alpha1.Component{
+			comp := &openritidevv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.ComponentSpec{
-					Owner:         openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-					ComponentType: openchoreodevv1alpha1.ComponentTypeRef{Name: "deployment/" + ctName},
-					Workflow:      &openchoreodevv1alpha1.ComponentWorkflowConfig{Name: workflowName},
+				Spec: openritidevv1alpha1.ComponentSpec{
+					Owner:         openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+					ComponentType: openritidevv1alpha1.ComponentTypeRef{Name: "deployment/" + ctName},
+					Workflow:      &openritidevv1alpha1.ComponentWorkflowConfig{Name: workflowName},
 				},
 			}
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 
 			By("Creating WorkflowRun with valid workflow")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 					Labels: map[string]string{
-						"openchoreo.dev/project":   "my-proj",
-						"openchoreo.dev/component": compName,
+						"openriti.dev/project":   "my-proj",
+						"openriti.dev/component": compName,
 					},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: workflowName},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: workflowName},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -777,8 +777,8 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		AfterEach(func() {
 			forceDelete(ctx, nn)
-			_ = k8sClient.Delete(ctx, &openchoreodevv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"}})
-			_ = k8sClient.Delete(ctx, &openchoreodevv1alpha1.ComponentType{ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: "default"}})
+			_ = k8sClient.Delete(ctx, &openritidevv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"}})
+			_ = k8sClient.Delete(ctx, &openritidevv1alpha1.ComponentType{ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: "default"}})
 		})
 
 		It("should pass validation and proceed to workflow resolution (not found since no Workflow CR exists)", func() {
@@ -789,7 +789,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			// This means the condition should NOT be ComponentValidationFailed
 			Expect(result.Requeue).To(BeFalse())
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
@@ -808,14 +808,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		nn := types.NamespacedName{Name: resourceName, Namespace: "default"}
 
 		BeforeEach(func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "nonexistent-wf"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "nonexistent-wf"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -834,7 +834,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			// Should proceed past validation to WorkflowFailed (not found), not ComponentValidationFailed
@@ -854,14 +854,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		It("should remove finalizer and allow deletion", func() {
 			By("Creating a WorkflowRun with finalizer")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "gone-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "gone-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -870,7 +870,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(k8sClient.Delete(ctx, wfr)).To(Succeed())
 
 			By("Verifying it's marked for deletion but still exists")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(resource.DeletionTimestamp.IsZero()).To(BeFalse())
 
@@ -882,7 +882,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 			By("Verifying the resource is gone")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreodevv1alpha1.WorkflowRun{})
+				err := k8sClient.Get(ctx, nn, &openritidevv1alpha1.WorkflowRun{})
 				return err != nil
 			}, "5s", "250ms").Should(BeTrue())
 		})
@@ -898,21 +898,21 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		It("should delete the WorkflowRun when TTL is expired", func() {
 			By("Creating a WorkflowRun with expired TTL")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow:           openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow:           openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 					TTLAfterCompletion: "0s",
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
 
 			By("Setting CompletedAt in the past via status update")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			now := metav1.Now()
 			resource.Status.CompletedAt = &now
@@ -925,7 +925,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 			By("Verifying the resource is marked for deletion")
 			Eventually(func() bool {
-				resource := &openchoreodevv1alpha1.WorkflowRun{}
+				resource := &openritidevv1alpha1.WorkflowRun{}
 				if err := k8sClient.Get(ctx, nn, resource); err != nil {
 					return true // already gone
 				}
@@ -938,7 +938,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 				if err != nil {
 					return false
 				}
-				resource := &openchoreodevv1alpha1.WorkflowRun{}
+				resource := &openritidevv1alpha1.WorkflowRun{}
 				return k8sClient.Get(ctx, nn, resource) != nil
 			}, "5s", "250ms").Should(BeTrue())
 		})
@@ -956,20 +956,20 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		It("should set CompletedAt and return without requeue", func() {
 			By("Creating a WorkflowRun with succeeded condition (simulating completed workflow)")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
 
 			By("Setting WorkflowCompleted=True via status update")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			meta.SetStatusCondition(&resource.Status.Conditions, metav1.Condition{
 				Type:               string(ConditionWorkflowCompleted),
@@ -1005,10 +1005,10 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		It("should progress through states across reconcile cycles", func() {
 			By("Creating a WorkflowRun without finalizer")
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "nonexistent-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "nonexistent-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -1020,7 +1020,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(Equal(reconcile.Result{}))
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			Expect(resource.Finalizers).To(ContainElement(WorkflowRunCleanupFinalizer))
 			Expect(resource.Status.Conditions).To(BeEmpty())
@@ -1080,9 +1080,9 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			runTemplateJSON, err := json.Marshal(runTemplate)
 			Expect(err).NotTo(HaveOccurred())
 
-			workflow := &openchoreodevv1alpha1.Workflow{
+			workflow := &openritidevv1alpha1.Workflow{
 				ObjectMeta: metav1.ObjectMeta{Name: workflowName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowSpec{
+				Spec: openritidevv1alpha1.WorkflowSpec{
 					RunTemplate: &runtime.RawExtension{Raw: runTemplateJSON},
 				},
 			}
@@ -1091,22 +1091,22 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		AfterEach(func() {
 			forceDelete(ctx, nn)
-			wf := &openchoreodevv1alpha1.Workflow{}
+			wf := &openritidevv1alpha1.Workflow{}
 			if err := k8sClient.Get(ctx, types.NamespacedName{Name: workflowName, Namespace: "default"}, wf); err == nil {
 				_ = k8sClient.Delete(ctx, wf)
 			}
 		})
 
 		It("should resolve namespace-scoped Workflow and proceed to workflow plane check", func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{
-						Kind: openchoreodevv1alpha1.WorkflowRefKindWorkflow,
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{
+						Kind: openritidevv1alpha1.WorkflowRefKindWorkflow,
 						Name: workflowName,
 					},
 				},
@@ -1124,7 +1124,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(Equal(time.Minute))
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
 			Expect(cond).NotTo(BeNil())
@@ -1143,14 +1143,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		AfterEach(func() { forceDelete(ctx, nn) })
 
 		It("should persist conditions set by the reconciler", func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
@@ -1162,7 +1162,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			By("Re-fetching and verifying condition survives")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
 			Expect(cond).NotTo(BeNil())
@@ -1200,14 +1200,14 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		BeforeEach(func() {
 			By("Creating a ClusterComponentType with allowedWorkflows")
-			cct := &openchoreodevv1alpha1.ClusterComponentType{
+			cct := &openritidevv1alpha1.ClusterComponentType{
 				ObjectMeta: metav1.ObjectMeta{Name: cctName},
-				Spec: openchoreodevv1alpha1.ClusterComponentTypeSpec{
+				Spec: openritidevv1alpha1.ClusterComponentTypeSpec{
 					WorkloadType: "deployment",
-					AllowedWorkflows: []openchoreodevv1alpha1.ClusterWorkflowRef{
-						{Kind: openchoreodevv1alpha1.ClusterWorkflowRefKindClusterWorkflow, Name: workflowName},
+					AllowedWorkflows: []openritidevv1alpha1.ClusterWorkflowRef{
+						{Kind: openritidevv1alpha1.ClusterWorkflowRefKindClusterWorkflow, Name: workflowName},
 					},
-					Resources: []openchoreodevv1alpha1.ResourceTemplate{
+					Resources: []openritidevv1alpha1.ResourceTemplate{
 						{ID: "deployment", Template: &runtime.RawExtension{Raw: []byte("{}")}},
 					},
 				},
@@ -1215,16 +1215,16 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(k8sClient.Create(ctx, cct)).To(Succeed())
 
 			By("Creating Component referencing ClusterComponentType")
-			comp := &openchoreodevv1alpha1.Component{
+			comp := &openritidevv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.ComponentSpec{
-					Owner: openchoreodevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
-					ComponentType: openchoreodevv1alpha1.ComponentTypeRef{
-						Kind: openchoreodevv1alpha1.ComponentTypeRefKindClusterComponentType,
+				Spec: openritidevv1alpha1.ComponentSpec{
+					Owner: openritidevv1alpha1.ComponentOwner{ProjectName: "my-proj"},
+					ComponentType: openritidevv1alpha1.ComponentTypeRef{
+						Kind: openritidevv1alpha1.ComponentTypeRefKindClusterComponentType,
 						Name: "deployment/" + cctName,
 					},
-					Workflow: &openchoreodevv1alpha1.ComponentWorkflowConfig{
-						Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+					Workflow: &openritidevv1alpha1.ComponentWorkflowConfig{
+						Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 						Name: workflowName,
 					},
 				},
@@ -1234,28 +1234,28 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 
 		AfterEach(func() {
 			forceDelete(ctx, nn)
-			_ = k8sClient.Delete(ctx, &openchoreodevv1alpha1.Component{
+			_ = k8sClient.Delete(ctx, &openritidevv1alpha1.Component{
 				ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: "default"},
 			})
-			_ = k8sClient.Delete(ctx, &openchoreodevv1alpha1.ClusterComponentType{
+			_ = k8sClient.Delete(ctx, &openritidevv1alpha1.ClusterComponentType{
 				ObjectMeta: metav1.ObjectMeta{Name: cctName},
 			})
 		})
 
 		It("should pass validation for ClusterComponentType and proceed to workflow resolution", func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       resourceName,
 					Namespace:  "default",
 					Finalizers: []string{WorkflowRunCleanupFinalizer},
 					Labels: map[string]string{
-						"openchoreo.dev/project":   "my-proj",
-						"openchoreo.dev/component": compName,
+						"openriti.dev/project":   "my-proj",
+						"openriti.dev/component": compName,
 					},
 				},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{
-						Kind: openchoreodevv1alpha1.WorkflowRefKindClusterWorkflow,
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{
+						Kind: openritidevv1alpha1.WorkflowRefKindClusterWorkflow,
 						Name: workflowName,
 					},
 				},
@@ -1273,7 +1273,7 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Requeue).To(BeFalse())
 
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 			cond := meta.FindStatusCondition(resource.Status.Conditions, string(ConditionWorkflowCompleted))
 			Expect(cond).NotTo(BeNil())
@@ -1293,20 +1293,20 @@ var _ = Describe("WorkflowRun Controller Integration", func() {
 		AfterEach(func() { forceDelete(ctx, nn) })
 
 		It("should persist Tasks in status subresource", func() {
-			wfr := &openchoreodevv1alpha1.WorkflowRun{
+			wfr := &openritidevv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: "default"},
-				Spec: openchoreodevv1alpha1.WorkflowRunSpec{
-					Workflow: openchoreodevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritidevv1alpha1.WorkflowRunSpec{
+					Workflow: openritidevv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, wfr)).To(Succeed())
 
 			By("Updating status with Tasks")
-			resource := &openchoreodevv1alpha1.WorkflowRun{}
+			resource := &openritidevv1alpha1.WorkflowRun{}
 			Expect(k8sClient.Get(ctx, nn, resource)).To(Succeed())
 
 			now := metav1.Now()
-			resource.Status.Tasks = []openchoreodevv1alpha1.WorkflowTask{
+			resource.Status.Tasks = []openritidevv1alpha1.WorkflowTask{
 				{Name: "build", Phase: "Succeeded", StartedAt: &now, CompletedAt: &now},
 				{Name: "deploy", Phase: "Running", StartedAt: &now},
 			}

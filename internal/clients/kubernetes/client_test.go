@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -13,7 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // ────────────────── KubeMultiClientManager tests ──────────────────
@@ -149,7 +149,7 @@ const testGatewayURL = "https://gateway.example.com"
 func TestGetK8sClientFromDataPlane(t *testing.T) {
 	t.Run("empty gatewayURL returns error", func(t *testing.T) {
 		mgr := NewManager()
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "default"},
 		}
 		_, err := GetK8sClientFromDataPlane(mgr, dp, "")
@@ -158,9 +158,9 @@ func TestGetK8sClientFromDataPlane(t *testing.T) {
 
 	t.Run("uses PlaneID from spec", func(t *testing.T) {
 		mgr := NewManager()
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "default"},
-			Spec:       openchoreov1alpha1.DataPlaneSpec{PlaneID: "custom-id"},
+			Spec:       openritiv1alpha1.DataPlaneSpec{PlaneID: "custom-id"},
 		}
 		cl, err := GetK8sClientFromDataPlane(mgr, dp, testGatewayURL)
 		require.NoError(t, err)
@@ -175,7 +175,7 @@ func TestGetK8sClientFromDataPlane(t *testing.T) {
 
 	t.Run("PlaneID defaults to CR name", func(t *testing.T) {
 		mgr := NewManager()
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "default"},
 		}
 		cl, err := GetK8sClientFromDataPlane(mgr, dp, testGatewayURL)
@@ -191,9 +191,9 @@ func TestGetK8sClientFromDataPlane(t *testing.T) {
 
 	t.Run("caches client on repeated calls", func(t *testing.T) {
 		mgr := NewManager()
-		dp := &openchoreov1alpha1.DataPlane{
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-dp", Namespace: "default"},
-			Spec:       openchoreov1alpha1.DataPlaneSpec{PlaneID: "prod"},
+			Spec:       openritiv1alpha1.DataPlaneSpec{PlaneID: "prod"},
 		}
 		cl1, err := GetK8sClientFromDataPlane(mgr, dp, testGatewayURL)
 		require.NoError(t, err)
@@ -208,7 +208,7 @@ func TestGetK8sClientFromDataPlane(t *testing.T) {
 func TestGetK8sClientFromWorkflowPlane(t *testing.T) {
 	t.Run("empty gatewayURL returns error", func(t *testing.T) {
 		mgr := NewManager()
-		wp := &openchoreov1alpha1.WorkflowPlane{
+		wp := &openritiv1alpha1.WorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-wp", Namespace: "default"},
 		}
 		_, err := GetK8sClientFromWorkflowPlane(mgr, wp, "")
@@ -217,7 +217,7 @@ func TestGetK8sClientFromWorkflowPlane(t *testing.T) {
 
 	t.Run("PlaneID defaults to CR name", func(t *testing.T) {
 		mgr := NewManager()
-		wp := &openchoreov1alpha1.WorkflowPlane{
+		wp := &openritiv1alpha1.WorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "ci-wp", Namespace: "default"},
 		}
 		cl, err := GetK8sClientFromWorkflowPlane(mgr, wp, testGatewayURL)
@@ -233,9 +233,9 @@ func TestGetK8sClientFromWorkflowPlane(t *testing.T) {
 
 	t.Run("caches client on repeated calls", func(t *testing.T) {
 		mgr := NewManager()
-		wp := &openchoreov1alpha1.WorkflowPlane{
+		wp := &openritiv1alpha1.WorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "ci-wp", Namespace: "default"},
-			Spec:       openchoreov1alpha1.WorkflowPlaneSpec{PlaneID: "ci"},
+			Spec:       openritiv1alpha1.WorkflowPlaneSpec{PlaneID: "ci"},
 		}
 		cl1, _ := GetK8sClientFromWorkflowPlane(mgr, wp, testGatewayURL)
 		cl2, _ := GetK8sClientFromWorkflowPlane(mgr, wp, testGatewayURL)
@@ -246,7 +246,7 @@ func TestGetK8sClientFromWorkflowPlane(t *testing.T) {
 func TestGetK8sClientFromClusterWorkflowPlane(t *testing.T) {
 	t.Run("empty gatewayURL returns error", func(t *testing.T) {
 		mgr := NewManager()
-		cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+		cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "ci-cwp"},
 		}
 		_, err := GetK8sClientFromClusterWorkflowPlane(mgr, cwp, "")
@@ -255,9 +255,9 @@ func TestGetK8sClientFromClusterWorkflowPlane(t *testing.T) {
 
 	t.Run("cluster-scoped uses _cluster namespace", func(t *testing.T) {
 		mgr := NewManager()
-		cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+		cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "global-wp"},
-			Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "global"},
+			Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "global"},
 		}
 		cl, err := GetK8sClientFromClusterWorkflowPlane(mgr, cwp, testGatewayURL)
 		require.NoError(t, err)
@@ -272,7 +272,7 @@ func TestGetK8sClientFromClusterWorkflowPlane(t *testing.T) {
 func TestGetK8sClientFromClusterDataPlane(t *testing.T) {
 	t.Run("empty gatewayURL returns error", func(t *testing.T) {
 		mgr := NewManager()
-		cdp := &openchoreov1alpha1.ClusterDataPlane{
+		cdp := &openritiv1alpha1.ClusterDataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "global-dp"},
 		}
 		_, err := GetK8sClientFromClusterDataPlane(mgr, cdp, "")
@@ -281,9 +281,9 @@ func TestGetK8sClientFromClusterDataPlane(t *testing.T) {
 
 	t.Run("cluster-scoped uses _cluster namespace", func(t *testing.T) {
 		mgr := NewManager()
-		cdp := &openchoreov1alpha1.ClusterDataPlane{
+		cdp := &openritiv1alpha1.ClusterDataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "global-dp"},
-			Spec:       openchoreov1alpha1.ClusterDataPlaneSpec{PlaneID: "global"},
+			Spec:       openritiv1alpha1.ClusterDataPlaneSpec{PlaneID: "global"},
 		}
 		cl, err := GetK8sClientFromClusterDataPlane(mgr, cdp, testGatewayURL)
 		require.NoError(t, err)
@@ -296,9 +296,9 @@ func TestGetK8sClientFromClusterDataPlane(t *testing.T) {
 
 	t.Run("caches client on repeated calls", func(t *testing.T) {
 		mgr := NewManager()
-		cdp := &openchoreov1alpha1.ClusterDataPlane{
+		cdp := &openritiv1alpha1.ClusterDataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "global-dp"},
-			Spec:       openchoreov1alpha1.ClusterDataPlaneSpec{PlaneID: "global"},
+			Spec:       openritiv1alpha1.ClusterDataPlaneSpec{PlaneID: "global"},
 		}
 		cl1, _ := GetK8sClientFromClusterDataPlane(mgr, cdp, testGatewayURL)
 		cl2, _ := GetK8sClientFromClusterDataPlane(mgr, cdp, testGatewayURL)
@@ -309,7 +309,7 @@ func TestGetK8sClientFromClusterDataPlane(t *testing.T) {
 func TestGetK8sClientFromObservabilityPlane(t *testing.T) {
 	t.Run("no ClusterAgent.ClientCA.Value returns error", func(t *testing.T) {
 		mgr := NewManager()
-		op := &openchoreov1alpha1.ObservabilityPlane{
+		op := &openritiv1alpha1.ObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "obs", Namespace: "default"},
 		}
 		_, err := GetK8sClientFromObservabilityPlane(mgr, op, testGatewayURL)
@@ -318,11 +318,11 @@ func TestGetK8sClientFromObservabilityPlane(t *testing.T) {
 
 	t.Run("with ClientCA.Value but empty gatewayURL returns error", func(t *testing.T) {
 		mgr := NewManager()
-		op := &openchoreov1alpha1.ObservabilityPlane{
+		op := &openritiv1alpha1.ObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "obs", Namespace: "default"},
-			Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: "some-ca"},
+			Spec: openritiv1alpha1.ObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: "some-ca"},
 				},
 			},
 		}
@@ -332,12 +332,12 @@ func TestGetK8sClientFromObservabilityPlane(t *testing.T) {
 
 	t.Run("with ClientCA.SecretKeyRef and valid gatewayURL returns client", func(t *testing.T) {
 		mgr := NewManager()
-		op := &openchoreov1alpha1.ObservabilityPlane{
+		op := &openritiv1alpha1.ObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "obs", Namespace: "default"},
-			Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{
-						SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			Spec: openritiv1alpha1.ObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{
+						SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 							Name: "cluster-agent-tls", Key: "ca.crt",
 						},
 					},
@@ -351,11 +351,11 @@ func TestGetK8sClientFromObservabilityPlane(t *testing.T) {
 
 	t.Run("with ClientCA.Value and valid gatewayURL returns client", func(t *testing.T) {
 		mgr := NewManager()
-		op := &openchoreov1alpha1.ObservabilityPlane{
+		op := &openritiv1alpha1.ObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "obs", Namespace: "default"},
-			Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: "some-ca"},
+			Spec: openritiv1alpha1.ObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: "some-ca"},
 				},
 			},
 		}
@@ -366,11 +366,11 @@ func TestGetK8sClientFromObservabilityPlane(t *testing.T) {
 
 	t.Run("PlaneID defaults to CR name", func(t *testing.T) {
 		mgr := NewManager()
-		op := &openchoreov1alpha1.ObservabilityPlane{
+		op := &openritiv1alpha1.ObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "my-obs", Namespace: "default"},
-			Spec: openchoreov1alpha1.ObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: "ca"},
+			Spec: openritiv1alpha1.ObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: "ca"},
 				},
 			},
 		}
@@ -389,7 +389,7 @@ func TestGetK8sClientFromObservabilityPlane(t *testing.T) {
 func TestGetK8sClientFromClusterObservabilityPlane(t *testing.T) {
 	t.Run("no ClusterAgent.ClientCA.Value returns error", func(t *testing.T) {
 		mgr := NewManager()
-		cop := &openchoreov1alpha1.ClusterObservabilityPlane{
+		cop := &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "cluster-obs"},
 		}
 		_, err := GetK8sClientFromClusterObservabilityPlane(mgr, cop, testGatewayURL)
@@ -398,11 +398,11 @@ func TestGetK8sClientFromClusterObservabilityPlane(t *testing.T) {
 
 	t.Run("with ClientCA.Value but empty gatewayURL returns error", func(t *testing.T) {
 		mgr := NewManager()
-		cop := &openchoreov1alpha1.ClusterObservabilityPlane{
+		cop := &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "cluster-obs"},
-			Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: "ca"},
+			Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: "ca"},
 				},
 			},
 		}
@@ -412,12 +412,12 @@ func TestGetK8sClientFromClusterObservabilityPlane(t *testing.T) {
 
 	t.Run("with ClientCA.SecretKeyRef and valid gatewayURL returns client", func(t *testing.T) {
 		mgr := NewManager()
-		cop := &openchoreov1alpha1.ClusterObservabilityPlane{
+		cop := &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "cluster-obs"},
-			Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{
-						SecretKeyRef: &openchoreov1alpha1.SecretKeyReference{
+			Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{
+						SecretKeyRef: &openritiv1alpha1.SecretKeyReference{
 							Name: "cluster-agent-tls", Key: "ca.crt",
 						},
 					},
@@ -431,11 +431,11 @@ func TestGetK8sClientFromClusterObservabilityPlane(t *testing.T) {
 
 	t.Run("with ClientCA.Value and valid gatewayURL returns client", func(t *testing.T) {
 		mgr := NewManager()
-		cop := &openchoreov1alpha1.ClusterObservabilityPlane{
+		cop := &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "cluster-obs"},
-			Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: "some-ca"},
+			Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: "some-ca"},
 				},
 			},
 		}
@@ -451,11 +451,11 @@ func TestGetK8sClientFromClusterObservabilityPlane(t *testing.T) {
 
 	t.Run("caches client on repeated calls", func(t *testing.T) {
 		mgr := NewManager()
-		cop := &openchoreov1alpha1.ClusterObservabilityPlane{
+		cop := &openritiv1alpha1.ClusterObservabilityPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: "cluster-obs"},
-			Spec: openchoreov1alpha1.ClusterObservabilityPlaneSpec{
-				ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-					ClientCA: openchoreov1alpha1.ValueFrom{Value: "ca"},
+			Spec: openritiv1alpha1.ClusterObservabilityPlaneSpec{
+				ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+					ClientCA: openritiv1alpha1.ValueFrom{Value: "ca"},
 				},
 			},
 		}

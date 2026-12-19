@@ -1,6 +1,6 @@
 # Workflow Samples
 
-This directory contains Workflow definitions for OpenChoreo. Each subdirectory provides a self-contained workflow example with its own README.
+This directory contains Workflow definitions for OpenRiti. Each subdirectory provides a self-contained workflow example with its own README.
 
 ---
 

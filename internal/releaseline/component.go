@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 // ScopedName names a control plane object of a component's line, such as its Workload, ComponentReleases
@@ -81,9 +81,9 @@ func RenderedReleaseName(componentName, line, environment string) string {
 
 // EffectiveComponent returns a copy of the Component with the line's overrides applied.
 // Parameters deep-merge; traits merge on (kind, name, instanceName) with parameters deep-merged.
-func EffectiveComponent(comp *openchoreov1alpha1.Component, line *openchoreov1alpha1.ReleaseLine) (*openchoreov1alpha1.Component, error) {
+func EffectiveComponent(comp *openritiv1alpha1.Component, line *openritiv1alpha1.ReleaseLine) (*openritiv1alpha1.Component, error) {
 	effective := comp.DeepCopy()
-	effective.Status = openchoreov1alpha1.ComponentStatus{}
+	effective.Status = openritiv1alpha1.ComponentStatus{}
 
 	params, err := MergeParameters(comp.Spec.Parameters, line.Spec.Parameters)
 	if err != nil {
@@ -112,9 +112,9 @@ func EffectiveComponent(comp *openchoreov1alpha1.Component, line *openchoreov1al
 	return effective, nil
 }
 
-func traitKind(k openchoreov1alpha1.TraitRefKind) openchoreov1alpha1.TraitRefKind {
+func traitKind(k openritiv1alpha1.TraitRefKind) openritiv1alpha1.TraitRefKind {
 	if k == "" {
-		return openchoreov1alpha1.TraitRefKindTrait
+		return openritiv1alpha1.TraitRefKindTrait
 	}
 	return k
 }

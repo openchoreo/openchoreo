@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package secret
@@ -11,8 +11,8 @@ import (
 const (
 	// secretTypeLabel marks a SecretReference's category (e.g. git
 	// credentials). The key matches the one used by the Backstage plugins
-	// (openchoreo.dev/secret-type) so the CLI and UI agree on categories.
-	secretTypeLabel = "openchoreo.dev/secret-type"
+	// (openriti.dev/secret-type) so the CLI and UI agree on categories.
+	secretTypeLabel = "openriti.dev/secret-type"
 
 	// categoryGeneric is the default category, emitted as the value
 	// of the secret-type label when no other category is specified.

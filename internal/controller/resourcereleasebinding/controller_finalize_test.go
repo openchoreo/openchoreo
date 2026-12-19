@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -20,23 +20,23 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	resourcepipeline "github.com/openchoreo/openchoreo/internal/pipeline/resource"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	resourcepipeline "github.com/openriti-platform/openriti/internal/pipeline/resource"
 )
 
 var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 	finCtx := context.Background()
 
-	newBinding := func(name string, withFinalizer bool, retain openchoreov1alpha1.ResourceRetainPolicy) *openchoreov1alpha1.ResourceReleaseBinding {
+	newBinding := func(name string, withFinalizer bool, retain openritiv1alpha1.ResourceRetainPolicy) *openritiv1alpha1.ResourceReleaseBinding {
 		om := metav1.ObjectMeta{Name: name, Namespace: "default"}
 		if withFinalizer {
 			om.Finalizers = []string{ResourceReleaseBindingFinalizer}
 		}
-		return &openchoreov1alpha1.ResourceReleaseBinding{
+		return &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: om,
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "p",
 					ResourceName: "r",
 				},
@@ -47,17 +47,17 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		}
 	}
 
-	newSnapshot := func(name string, retain openchoreov1alpha1.ResourceRetainPolicy) *openchoreov1alpha1.ResourceRelease {
-		return &openchoreov1alpha1.ResourceRelease{
+	newSnapshot := func(name string, retain openritiv1alpha1.ResourceRetainPolicy) *openritiv1alpha1.ResourceRelease {
+		return &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{ProjectName: "p", ResourceName: "r"},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{ProjectName: "p", ResourceName: "r"},
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "rt",
-					Spec: openchoreov1alpha1.ResourceTypeSpec{
+					Spec: openritiv1alpha1.ResourceTypeSpec{
 						RetainPolicy: retain,
-						Resources: []openchoreov1alpha1.ResourceTypeManifest{
+						Resources: []openritiv1alpha1.ResourceTypeManifest{
 							{
 								ID: "claim",
 								Template: &runtime.RawExtension{
@@ -74,19 +74,19 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 	// newRenderedRelease produces an RR with the same name the controller
 	// derives from {ResourceName=r, Environment=dev} via
 	// makeRenderedReleaseName, which is what every binding in this suite uses.
-	newRenderedRelease := func() *openchoreov1alpha1.RenderedRelease {
-		return &openchoreov1alpha1.RenderedRelease{
+	newRenderedRelease := func() *openritiv1alpha1.RenderedRelease {
+		return &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      dpkubernetes.GenerateK8sName("r_r", "dev"),
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Owner: openchoreov1alpha1.RenderedReleaseOwner{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Owner: openritiv1alpha1.RenderedReleaseOwner{
 					ProjectName:  "p",
 					ResourceName: "r",
 				},
 				EnvironmentName: "dev",
-				TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+				TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 			},
 		}
 	}
@@ -95,7 +95,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		return fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(objs...).
-			WithStatusSubresource(&openchoreov1alpha1.ResourceReleaseBinding{}).
+			WithStatusSubresource(&openritiv1alpha1.ResourceReleaseBinding{}).
 			Build()
 	}
 
@@ -108,7 +108,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 	}
 
 	It("cascades the RenderedRelease delete and clears the finalizer when retainPolicy=Delete", func() {
-		b := newBinding("delete-binding", true, openchoreov1alpha1.ResourceRetainPolicyDelete)
+		b := newBinding("delete-binding", true, openritiv1alpha1.ResourceRetainPolicyDelete)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 		cli := buildClient(b, rr)
@@ -121,7 +121,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err := r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		cond := meta.FindStatusCondition(updated.Status.Conditions, string(ConditionFinalizing))
 		Expect(cond).NotTo(BeNil())
@@ -136,10 +136,10 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ResourceReleaseBinding{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ResourceReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "binding should be GC'd after finalizer is cleared")
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "RenderedRelease should be deleted")
 
 		// snapshot is unused but we keep it referenced so the helper is exercised
@@ -154,7 +154,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		// controller must requeue rather than treat the missing answer as
 		// "Delete".
 		b := newBinding("transient-binding", true, "")
-		snap := newSnapshot(b.Spec.ResourceRelease, openchoreov1alpha1.ResourceRetainPolicyRetain)
+		snap := newSnapshot(b.Spec.ResourceRelease, openritiv1alpha1.ResourceRetainPolicyRetain)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 
@@ -162,10 +162,10 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(b, snap, rr).
-			WithStatusSubresource(&openchoreov1alpha1.ResourceReleaseBinding{}).
+			WithStatusSubresource(&openritiv1alpha1.ResourceReleaseBinding{}).
 			WithInterceptorFuncs(interceptor.Funcs{
 				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-					if _, ok := obj.(*openchoreov1alpha1.ResourceRelease); ok {
+					if _, ok := obj.(*openritiv1alpha1.ResourceRelease); ok {
 						return transientErr
 					}
 					return c.Get(ctx, key, obj, opts...)
@@ -185,12 +185,12 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).To(HaveOccurred(), "transient snapshot Get error must propagate")
 
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})).To(Succeed(),
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})).To(Succeed(),
 			"transient errors must not silently cascade the RenderedRelease delete")
 	})
 
 	It("clears the finalizer cleanly when the RenderedRelease is already absent", func() {
-		b := newBinding("no-rr-binding", true, openchoreov1alpha1.ResourceRetainPolicyDelete)
+		b := newBinding("no-rr-binding", true, openritiv1alpha1.ResourceRetainPolicyDelete)
 		// No RenderedRelease in the fake client.
 		cli := buildClient(b)
 		r := newReconciler(cli)
@@ -204,7 +204,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ResourceReleaseBinding{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ResourceReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
@@ -212,7 +212,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		// Post-cleanup state: binding has DeletionTimestamp, our finalizer
 		// is gone, but a stranger finalizer is still holding it open.
 		now := metav1.Now()
-		b := newBinding("noop-binding", false, openchoreov1alpha1.ResourceRetainPolicyDelete)
+		b := newBinding("noop-binding", false, openritiv1alpha1.ResourceRetainPolicyDelete)
 		b.DeletionTimestamp = &now
 		b.Finalizers = []string{"other.example.com/protection"}
 
@@ -227,7 +227,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 	})
 
 	It("respects a retainPolicy flip from Retain to Delete after deletion is in flight", func() {
-		b := newBinding("flip-binding", true, openchoreov1alpha1.ResourceRetainPolicyRetain)
+		b := newBinding("flip-binding", true, openritiv1alpha1.ResourceRetainPolicyRetain)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 		cli := buildClient(b, rr)
@@ -242,12 +242,12 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ResourceReleaseBinding{})).To(Succeed())
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ResourceReleaseBinding{})).To(Succeed())
 
 		By("flipping retainPolicy to Delete on the live binding")
-		current := &openchoreov1alpha1.ResourceReleaseBinding{}
+		current := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), current)).To(Succeed())
-		current.Spec.RetainPolicy = openchoreov1alpha1.ResourceRetainPolicyDelete
+		current.Spec.RetainPolicy = openritiv1alpha1.ResourceRetainPolicyDelete
 		Expect(cli.Update(finCtx, current)).To(Succeed())
 
 		// Three more reconciles: condition reset (RetainHold → Finalizing),
@@ -257,15 +257,15 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 			Expect(err).NotTo(HaveOccurred())
 		}
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ResourceReleaseBinding{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ResourceReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
 	It("falls back to the snapshot's retainPolicy when the binding does not override it (Retain)", func() {
 		b := newBinding("snapshot-retain-binding", true, "")
-		snap := newSnapshot(b.Spec.ResourceRelease, openchoreov1alpha1.ResourceRetainPolicyRetain)
+		snap := newSnapshot(b.Spec.ResourceRelease, openritiv1alpha1.ResourceRetainPolicyRetain)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 		cli := buildClient(b, snap, rr)
@@ -279,15 +279,15 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		Expect(updated.Finalizers).To(ContainElement(ResourceReleaseBindingFinalizer))
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})).To(Succeed())
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})).To(Succeed())
 	})
 
 	It("binding-level Retain overrides snapshot Delete", func() {
-		b := newBinding("override-retain-binding", true, openchoreov1alpha1.ResourceRetainPolicyRetain)
-		snap := newSnapshot(b.Spec.ResourceRelease, openchoreov1alpha1.ResourceRetainPolicyDelete)
+		b := newBinding("override-retain-binding", true, openritiv1alpha1.ResourceRetainPolicyRetain)
+		snap := newSnapshot(b.Spec.ResourceRelease, openritiv1alpha1.ResourceRetainPolicyDelete)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 		cli := buildClient(b, snap, rr)
@@ -301,15 +301,15 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), updated)).To(Succeed(),
 			"Retain on the binding wins over Delete on the snapshot")
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})).To(Succeed())
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})).To(Succeed())
 	})
 
 	It("binding-level Delete overrides snapshot Retain", func() {
-		b := newBinding("override-delete-binding", true, openchoreov1alpha1.ResourceRetainPolicyDelete)
-		snap := newSnapshot(b.Spec.ResourceRelease, openchoreov1alpha1.ResourceRetainPolicyRetain)
+		b := newBinding("override-delete-binding", true, openritiv1alpha1.ResourceRetainPolicyDelete)
+		snap := newSnapshot(b.Spec.ResourceRelease, openritiv1alpha1.ResourceRetainPolicyRetain)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 		cli := buildClient(b, snap, rr)
@@ -324,15 +324,15 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 			Expect(err).NotTo(HaveOccurred())
 		}
 
-		err := cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ResourceReleaseBinding{})
+		err := cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ResourceReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(),
 			"Delete on the binding wins over Retain on the snapshot; binding GC'd")
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
 	It("blocks finalizer clearance when retainPolicy=Retain (binding override)", func() {
-		b := newBinding("retain-binding", true, openchoreov1alpha1.ResourceRetainPolicyRetain)
+		b := newBinding("retain-binding", true, openritiv1alpha1.ResourceRetainPolicyRetain)
 		rr := newRenderedRelease()
 		Expect(controllerutil.SetControllerReference(b, rr, scheme.Scheme)).To(Succeed())
 		cli := buildClient(b, rr)
@@ -350,7 +350,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(BeZero(), "Retain holds the finalizer; no requeue needed")
 
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), updated)).To(Succeed(),
 			"binding should still exist (finalizer holds it)")
 		Expect(updated.DeletionTimestamp).NotTo(BeNil())
@@ -361,7 +361,7 @@ var _ = Describe("ResourceReleaseBinding controller — finalize", func() {
 		Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 		Expect(cond.Reason).To(Equal(string(ReasonRetainHold)))
 
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})).To(Succeed(),
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})).To(Succeed(),
 			"RenderedRelease must remain when retainPolicy=Retain")
 	})
 })

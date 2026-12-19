@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterprojecttype
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterProjectType Controller", func() {
@@ -27,15 +27,15 @@ var _ = Describe("ClusterProjectType Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Creating the ClusterProjectType resource")
-			cpt := &openchoreov1alpha1.ClusterProjectType{}
+			cpt := &openritiv1alpha1.ClusterProjectType{}
 			err := k8sClient.Get(ctx, cptNamespacedName, cpt)
 			if err != nil && errors.IsNotFound(err) {
-				cpt = &openchoreov1alpha1.ClusterProjectType{
+				cpt = &openritiv1alpha1.ClusterProjectType{
 					ObjectMeta: metav1.ObjectMeta{
 						Name: cptName,
 					},
-					Spec: openchoreov1alpha1.ClusterProjectTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTemplate{
+					Spec: openritiv1alpha1.ClusterProjectTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTemplate{
 							{
 								ID: "default-deny-egress",
 								Template: &runtime.RawExtension{

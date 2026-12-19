@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -12,8 +12,8 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 // Condition types and reasons read from a binding's status. Both binding
@@ -57,7 +57,7 @@ type Observation struct {
 	// reconcile wrote it, or nil when the reconcile did not get that far. For an
 	// undeploy it is any of the binding's RenderedReleases that still exists,
 	// nil once all are gone.
-	RenderedRelease *openchoreov1alpha1.RenderedRelease
+	RenderedRelease *openritiv1alpha1.RenderedRelease
 }
 
 // Health maps an observation to the health of the revision recording the
@@ -79,29 +79,29 @@ type Observation struct {
 //     health is current.
 //   - Degraded when ResourcesReady reports degraded resources.
 //   - Unknown when ResourcesReady is missing or reports unknown resources.
-func (o Observation) Health() openchoreov1alpha1.RevisionHealth {
+func (o Observation) Health() openritiv1alpha1.RevisionHealth {
 	if o.Undeploy {
 		if o.RenderedRelease == nil {
-			return openchoreov1alpha1.RevisionHealthHealthy
+			return openritiv1alpha1.RevisionHealthHealthy
 		}
-		return openchoreov1alpha1.RevisionHealthProgressing
+		return openritiv1alpha1.RevisionHealthProgressing
 	}
 
 	if o.SyncFailed {
-		return openchoreov1alpha1.RevisionHealthFailed
+		return openritiv1alpha1.RevisionHealthFailed
 	}
 
 	if o.RenderedRelease == nil {
-		return openchoreov1alpha1.RevisionHealthProgressing
+		return openritiv1alpha1.RevisionHealthProgressing
 	}
 	applied := apimeta.FindStatusCondition(o.RenderedRelease.Status.Conditions, renderedrelease.ConditionResourcesApplied)
 	if applied == nil || applied.ObservedGeneration != o.RenderedRelease.Generation {
 		// The renderedrelease controller has not reported on this generation yet,
 		// so the resource health beside it still describes the previous spec.
-		return openchoreov1alpha1.RevisionHealthProgressing
+		return openritiv1alpha1.RevisionHealthProgressing
 	}
 	if applied.Status == metav1.ConditionFalse {
-		return openchoreov1alpha1.RevisionHealthFailed
+		return openritiv1alpha1.RevisionHealthFailed
 	}
 
 	for _, hold := range o.HoldConditions {
@@ -109,31 +109,31 @@ func (o Observation) Health() openchoreov1alpha1.RevisionHealth {
 			// The binding returned before evaluating its resources, so a
 			// ResourcesReady from an earlier reconcile can describe another
 			// RenderedRelease.
-			return openchoreov1alpha1.RevisionHealthProgressing
+			return openritiv1alpha1.RevisionHealthProgressing
 		}
 	}
 
 	ready := apimeta.FindStatusCondition(o.Conditions, conditionResourcesReady)
 	if ready == nil {
-		return openchoreov1alpha1.RevisionHealthUnknown
+		return openritiv1alpha1.RevisionHealthUnknown
 	}
 	if ready.ObservedGeneration != o.Generation {
 		// Not yet evaluated for this spec (a guard returned early, or the
 		// RenderedRelease was just written).
-		return openchoreov1alpha1.RevisionHealthProgressing
+		return openritiv1alpha1.RevisionHealthProgressing
 	}
 	if ready.Status == metav1.ConditionTrue {
-		return openchoreov1alpha1.RevisionHealthHealthy
+		return openritiv1alpha1.RevisionHealthHealthy
 	}
 	switch ready.Reason {
 	case reasonResourcesProgressing, reasonJobRunning:
-		return openchoreov1alpha1.RevisionHealthProgressing
+		return openritiv1alpha1.RevisionHealthProgressing
 	case reasonResourcesDegraded:
-		return openchoreov1alpha1.RevisionHealthDegraded
+		return openritiv1alpha1.RevisionHealthDegraded
 	case reasonResourceApplyFailed, reasonJobFailed, reasonResourcesNotReady:
-		return openchoreov1alpha1.RevisionHealthFailed
+		return openritiv1alpha1.RevisionHealthFailed
 	default:
-		return openchoreov1alpha1.RevisionHealthUnknown
+		return openritiv1alpha1.RevisionHealthUnknown
 	}
 }
 

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -20,8 +20,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // buildHubbleFlowFilters returns the OR'd whitelist of FlowFilters used to follow

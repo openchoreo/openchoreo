@@ -1,9 +1,9 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: scheduled-task
   annotations:
-    openchoreo.dev/description: "A component that runs to completion on a schedule"
+    openriti.dev/description: "A component that runs to completion on a schedule"
 spec:
   workloadType: cronjob
 
@@ -96,7 +96,7 @@ spec:
           labels: ${metadata.labels}
         automountServiceAccountToken: false
         imagePullSecrets: |
-          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : riti_omit()}
 
     - id: cronjob
       template:
@@ -109,7 +109,7 @@ spec:
         spec:
           schedule: ${environmentConfigs.schedule}
           timeZone: |
-            ${has(parameters.timeZone) ? parameters.timeZone : oc_omit()}
+            ${has(parameters.timeZone) ? parameters.timeZone : riti_omit()}
           successfulJobsHistoryLimit: ${parameters.successfulJobsHistoryLimit}
           failedJobsHistoryLimit: ${parameters.failedJobsHistoryLimit}
           concurrencyPolicy: ${parameters.concurrencyPolicy}
@@ -131,9 +131,9 @@ spec:
                       image: ${workload.container.image}
                       imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                       command: |
-                        ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                        ${has(workload.container.command) ? workload.container.command : riti_omit()}
                       args: |
-                        ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                        ${has(workload.container.args) ? workload.container.args : riti_omit()}
                       resources:
                         requests:
                           cpu: ${environmentConfigs.resources.requests.cpu}
@@ -216,4 +216,4 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}

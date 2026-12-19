@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authzrolebinding
@@ -10,12 +10,12 @@ import (
 	celast "github.com/google/cel-go/common/ast"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // validateRoleMappings validates conditions on each RoleMapping, collecting errors across all conditions.
-func validateRoleMappings(mappings []openchoreodevv1alpha1.RoleMapping) field.ErrorList {
+func validateRoleMappings(mappings []openritidevv1alpha1.RoleMapping) field.ErrorList {
 	var allErrs field.ErrorList
 	basePath := field.NewPath("spec").Child("roleMappings")
 	for i, m := range mappings {
@@ -58,7 +58,7 @@ func extractDottedAccesses(expr celast.Expr, roots map[string]bool) []string {
 //     intersection of allowed attributes for all listed actions.
 //
 // All validation errors are collected and returned together.
-func ValidateCondition(cond openchoreodevv1alpha1.AuthzCondition, fieldPath *field.Path) field.ErrorList {
+func ValidateCondition(cond openritidevv1alpha1.AuthzCondition, fieldPath *field.Path) field.ErrorList {
 	var allErrs field.ErrorList
 
 	if len(cond.Actions) == 0 {

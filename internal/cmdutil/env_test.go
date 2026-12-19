@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package cmdutil
@@ -30,9 +30,9 @@ func TestGetEnv(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				t.Setenv("OPENCHOREO_TEST_STR", tt.value)
+				t.Setenv("OPENRITI_TEST_STR", tt.value)
 			}
-			if got := GetEnv("OPENCHOREO_TEST_STR", "fallback"); got != tt.want {
+			if got := GetEnv("OPENRITI_TEST_STR", "fallback"); got != tt.want {
 				t.Fatalf("GetEnv() = %q, want %q", got, tt.want)
 			}
 		})
@@ -64,9 +64,9 @@ func TestGetEnvBool(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				t.Setenv("OPENCHOREO_TEST_BOOL", tt.value)
+				t.Setenv("OPENRITI_TEST_BOOL", tt.value)
 			}
-			if got := GetEnvBool("OPENCHOREO_TEST_BOOL", tt.def); got != tt.want {
+			if got := GetEnvBool("OPENRITI_TEST_BOOL", tt.def); got != tt.want {
 				t.Fatalf("GetEnvBool(%q, %v) = %v, want %v", tt.value, tt.def, got, tt.want)
 			}
 		})
@@ -93,9 +93,9 @@ func TestGetEnvInt(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				t.Setenv("OPENCHOREO_TEST_INT", tt.value)
+				t.Setenv("OPENRITI_TEST_INT", tt.value)
 			}
-			if got := GetEnvInt("OPENCHOREO_TEST_INT", 8443); got != tt.want {
+			if got := GetEnvInt("OPENRITI_TEST_INT", 8443); got != tt.want {
 				t.Fatalf("GetEnvInt(%q) = %d, want %d", tt.value, got, tt.want)
 			}
 		})
@@ -123,9 +123,9 @@ func TestGetEnvDuration(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				t.Setenv("OPENCHOREO_TEST_DUR", tt.value)
+				t.Setenv("OPENRITI_TEST_DUR", tt.value)
 			}
-			if got := GetEnvDuration("OPENCHOREO_TEST_DUR", 30*time.Second); got != tt.want {
+			if got := GetEnvDuration("OPENRITI_TEST_DUR", 30*time.Second); got != tt.want {
 				t.Fatalf("GetEnvDuration(%q) = %v, want %v", tt.value, got, tt.want)
 			}
 		})

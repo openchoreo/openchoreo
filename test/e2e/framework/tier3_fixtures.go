@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -11,7 +11,7 @@ import (
 
 const (
 	Tier3GiteaNamespace          = "e2e-gitea"
-	Tier3UpstreamSampleWorkloads = "https://github.com/openchoreo/sample-workloads.git"
+	Tier3UpstreamSampleWorkloads = "https://github.com/openriti-platform/sample-workloads.git"
 	Tier3SampleWorkloadsRepo     = "sample-workloads"
 	Tier3NoWorkloadRepo          = "no-workload-sample"
 	Tier3PaketoNodeRepo          = "paketo-node-sample"
@@ -79,7 +79,7 @@ metadata:
   name: %s
   namespace: %s
   labels:
-    openchoreo.dev/e2e-managed: "true"
+    openriti.dev/e2e-managed: "true"
 data:
   readyAt: "%s"
 `, name, Tier3GiteaNamespace, time.Now().UTC().Format(time.RFC3339)))

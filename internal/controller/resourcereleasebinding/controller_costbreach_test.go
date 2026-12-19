@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	resourcepipeline "github.com/openchoreo/openchoreo/internal/pipeline/resource"
-	"github.com/openchoreo/openchoreo/internal/revision"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	resourcepipeline "github.com/openriti-platform/openriti/internal/pipeline/resource"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -83,16 +83,16 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		return &runtime.RawExtension{Raw: raw}
 	}
 
-	newRelease := func(name string, spec openchoreov1alpha1.ResourceTypeSpec) *openchoreov1alpha1.ResourceRelease {
-		return &openchoreov1alpha1.ResourceRelease{
+	newRelease := func(name string, spec openritiv1alpha1.ResourceTypeSpec) *openritiv1alpha1.ResourceRelease {
+		return &openritiv1alpha1.ResourceRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ResourceReleaseSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseOwner{
+			Spec: openritiv1alpha1.ResourceReleaseSpec{
+				Owner: openritiv1alpha1.ResourceReleaseOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
-				ResourceType: openchoreov1alpha1.ResourceReleaseResourceType{
-					Kind: openchoreov1alpha1.ResourceTypeRefKindResourceType,
+				ResourceType: openritiv1alpha1.ResourceReleaseResourceType{
+					Kind: openritiv1alpha1.ResourceTypeRefKindResourceType,
 					Name: "mysql",
 					Spec: spec,
 				},
@@ -100,20 +100,20 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		}
 	}
 
-	createRelease := func(release *openchoreov1alpha1.ResourceRelease) {
+	createRelease := func(release *openritiv1alpha1.ResourceRelease) {
 		Expect(k8sClient.Create(ctx, release)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
 	}
 
-	makeBinding := func(name, releaseName, env string) *openchoreov1alpha1.ResourceReleaseBinding {
-		b := &openchoreov1alpha1.ResourceReleaseBinding{
+	makeBinding := func(name, releaseName, env string) *openritiv1alpha1.ResourceReleaseBinding {
+		b := &openritiv1alpha1.ResourceReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:       name,
 				Namespace:  "default",
 				Finalizers: []string{ResourceReleaseBindingFinalizer},
 			},
-			Spec: openchoreov1alpha1.ResourceReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ResourceReleaseBindingOwner{
+			Spec: openritiv1alpha1.ResourceReleaseBindingSpec{
+				Owner: openritiv1alpha1.ResourceReleaseBindingOwner{
 					ProjectName:  "test-project",
 					ResourceName: "test-resource",
 				},
@@ -129,7 +129,7 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 			// break sibling specs that count the RenderedReleases in the namespace.
 			// Scoped to this binding's derived name rather than deleting everything in
 			// the namespace, so cleanup cannot reach another spec's object.
-			rr := &openchoreov1alpha1.RenderedRelease{
+			rr := &openritiv1alpha1.RenderedRelease{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      makeRenderedReleaseName(b),
 					Namespace: b.Namespace,
@@ -145,18 +145,18 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		return b
 	}
 
-	makeEnv := func(prefix string) *openchoreov1alpha1.Environment {
-		dp := &openchoreov1alpha1.DataPlane{
+	makeEnv := func(prefix string) *openritiv1alpha1.Environment {
+		dp := &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-dp", Namespace: "default"},
 		}
 		Expect(k8sClient.Create(ctx, dp)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, dp) })
 
-		env := &openchoreov1alpha1.Environment{
+		env := &openritiv1alpha1.Environment{
 			ObjectMeta: metav1.ObjectMeta{Name: prefix + "-env", Namespace: "default"},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindDataPlane,
 					Name: dp.Name,
 				},
 			},
@@ -166,20 +166,20 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		return env
 	}
 
-	reconcileBinding := func(b *openchoreov1alpha1.ResourceReleaseBinding) (reconcile.Result, *openchoreov1alpha1.ResourceReleaseBinding) {
+	reconcileBinding := func(b *openritiv1alpha1.ResourceReleaseBinding) (reconcile.Result, *openritiv1alpha1.ResourceReleaseBinding) {
 		result, err := reconciler.Reconcile(ctx, reconcile.Request{
 			NamespacedName: client.ObjectKeyFromObject(b),
 		})
 		Expect(err).NotTo(HaveOccurred())
-		updated := &openchoreov1alpha1.ResourceReleaseBinding{}
+		updated := &openritiv1alpha1.ResourceReleaseBinding{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		return result, updated
 	}
 
 	It("marks Synced=False with the cost message when manifest rendering breaches the cost guard", func() {
 		env := makeEnv("cost-manifests")
-		createRelease(newRelease("cost-manifests-release", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("cost-manifests-release", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: hostileTemplate("cost-claim")},
 			},
 		}))
@@ -202,8 +202,8 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		reconciler.Pipeline = resourcepipeline.NewPipeline(resourcepipeline.WithRenderTimeout(time.Nanosecond))
 
 		env := makeEnv("deadline-manifests")
-		createRelease(newRelease("deadline-manifests-release", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("deadline-manifests-release", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: cheapTemplate("deadline-claim")},
 			},
 		}))
@@ -217,22 +217,22 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
 
 		// A deadline is load-dependent: it does not fail the revision.
-		revs := &openchoreov1alpha1.ResourceReleaseBindingRevisionList{}
+		revs := &openritiv1alpha1.ResourceReleaseBindingRevisionList{}
 		Expect(k8sClient.List(ctx, revs, client.InNamespace("default"),
 			client.MatchingLabels{revision.LabelKeyResourceReleaseBinding: binding.Name})).To(Succeed())
 		Expect(revs.Items).NotTo(BeEmpty())
 		for _, rev := range revs.Items {
-			Expect(rev.Status.Health).NotTo(Equal(openchoreov1alpha1.RevisionHealthFailed))
+			Expect(rev.Status.Health).NotTo(Equal(openritiv1alpha1.RevisionHealthFailed))
 		}
 	})
 
 	It("reports a breach in output resolution on the OutputsResolved condition", func() {
 		env := makeEnv("cost-outputs")
-		createRelease(newRelease("cost-outputs-release", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("cost-outputs-release", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: cheapTemplate("cost-outputs-claim")},
 			},
-			Outputs: []openchoreov1alpha1.ResourceTypeOutput{
+			Outputs: []openritiv1alpha1.ResourceTypeOutput{
 				{Name: "host", Value: hostileExpr},
 			},
 		}))
@@ -255,8 +255,8 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 
 	It("reports a breach in a readyWhen evaluation on the ResourcesReady condition", func() {
 		env := makeEnv("cost-readywhen")
-		createRelease(newRelease("cost-readywhen-release", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("cost-readywhen-release", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{
 					ID:        "claim",
 					Template:  cheapTemplate("cost-readywhen-claim"),
@@ -282,8 +282,8 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 	// randomized map order.
 	It("produces a byte-identical condition message on every reconcile of a budget breach", func() {
 		env := makeEnv("cost-budget")
-		createRelease(newRelease("cost-budget-release", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("cost-budget-release", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: budgetBurningTemplate("cost-budget-claim")},
 			},
 		}))
@@ -312,13 +312,13 @@ var _ = Describe("ResourceReleaseBinding controller — CEL cost breach", func()
 	// cheap snapshot, which re-enqueues it through the normal watch.
 	It("recovers on the next reconcile once the binding is re-pinned to a cheap snapshot", func() {
 		env := makeEnv("cost-recovery")
-		createRelease(newRelease("cost-recovery-bad", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("cost-recovery-bad", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: hostileTemplate("cost-recovery-claim")},
 			},
 		}))
-		createRelease(newRelease("cost-recovery-good", openchoreov1alpha1.ResourceTypeSpec{
-			Resources: []openchoreov1alpha1.ResourceTypeManifest{
+		createRelease(newRelease("cost-recovery-good", openritiv1alpha1.ResourceTypeSpec{
+			Resources: []openritiv1alpha1.ResourceTypeManifest{
 				{ID: "claim", Template: cheapTemplate("cost-recovery-claim")},
 			},
 		}))

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestDeriveUsePipeline(t *testing.T) {
@@ -24,29 +24,29 @@ func TestDeriveUsePipeline(t *testing.T) {
 	t.Run("derives pipeline from project deploymentPipelineRef", func(t *testing.T) {
 		idx := index.New("/repo")
 		addProject(t, idx, namespace, projectName, pipelineName)
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{ProjectName: projectName}
-		require.NoError(t, deriveUsePipeline(ocIndex, namespace, &params))
+		require.NoError(t, deriveUsePipeline(fsIndex, namespace, &params))
 		assert.Equal(t, pipelineName, params.UsePipeline)
 	})
 
 	t.Run("skips derivation when UsePipeline already set", func(t *testing.T) {
 		idx := index.New("/repo")
 		addProject(t, idx, namespace, projectName, pipelineName)
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{ProjectName: projectName, UsePipeline: "explicit-pipeline"}
-		require.NoError(t, deriveUsePipeline(ocIndex, namespace, &params))
+		require.NoError(t, deriveUsePipeline(fsIndex, namespace, &params))
 		assert.Equal(t, "explicit-pipeline", params.UsePipeline)
 	})
 
 	t.Run("error when project not found", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{ProjectName: "nonexistent"}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, `project "nonexistent" not found in namespace "test-ns"`, err.Error())
 	})
@@ -54,39 +54,39 @@ func TestDeriveUsePipeline(t *testing.T) {
 	t.Run("error when deploymentPipelineRef is empty", func(t *testing.T) {
 		idx := index.New("/repo")
 		addProject(t, idx, namespace, projectName, "")
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{ProjectName: projectName}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, `project "my-proj" has no deploymentPipelineRef set`, err.Error())
 	})
 
 	t.Run("error when --all is set and UsePipeline is empty", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{All: true}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, "--use-pipeline is required when using --all", err.Error())
 	})
 
 	t.Run("no error when --all is set and UsePipeline is provided", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{All: true, UsePipeline: pipelineName}
-		require.NoError(t, deriveUsePipeline(ocIndex, namespace, &params))
+		require.NoError(t, deriveUsePipeline(fsIndex, namespace, &params))
 		assert.Equal(t, pipelineName, params.UsePipeline)
 	})
 
 	t.Run("error when both UsePipeline and ProjectName are empty", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, "--use-pipeline is required (could not derive from project)", err.Error())
 	})
@@ -94,10 +94,10 @@ func TestDeriveUsePipeline(t *testing.T) {
 	t.Run("error when ProjectName is empty and UsePipeline is empty", func(t *testing.T) {
 		idx := index.New("/repo")
 		addProject(t, idx, namespace, projectName, pipelineName)
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, "--use-pipeline is required (could not derive from project)", err.Error())
 	})
@@ -105,10 +105,10 @@ func TestDeriveUsePipeline(t *testing.T) {
 	t.Run("project in different namespace is not found", func(t *testing.T) {
 		idx := index.New("/repo")
 		addProject(t, idx, "other-ns", "other-proj", pipelineName)
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{ProjectName: "other-proj"}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, `project "other-proj" not found in namespace "test-ns"`, err.Error())
 	})
@@ -116,10 +116,10 @@ func TestDeriveUsePipeline(t *testing.T) {
 	t.Run("project without spec field returns empty pipelineRef error", func(t *testing.T) {
 		idx := index.New("/repo")
 		addProjectRaw(t, idx, namespace, projectName, nil)
-		ocIndex := fsmode.WrapIndex(idx)
+		fsIndex := fsmode.WrapIndex(idx)
 
 		params := GenerateParams{ProjectName: projectName}
-		err := deriveUsePipeline(ocIndex, namespace, &params)
+		err := deriveUsePipeline(fsIndex, namespace, &params)
 		require.Error(t, err)
 		assert.Equal(t, `project "my-proj" has no deploymentPipelineRef set`, err.Error())
 	})
@@ -139,7 +139,7 @@ func addProject(t *testing.T, idx *index.Index, namespace, name, pipelineRef str
 func addProjectRaw(t *testing.T, idx *index.Index, namespace, name string, spec map[string]any) {
 	t.Helper()
 	obj := map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "Project",
 		"metadata": map[string]any{
 			"name":      name,

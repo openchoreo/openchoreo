@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // fakeFlowStream is a test double for hubbleFlowStream that yields canned
@@ -71,8 +71,8 @@ func inScopeFlow(t *testing.T) *observer.GetFlowsResponse {
 				Source: &flow.Endpoint{
 					Namespace: "dp-team-1",
 					Labels: []string{
-						"k8s:openchoreo.dev/namespace=team-1",
-						"k8s:openchoreo.dev/environment=development",
+						"k8s:openriti.dev/namespace=team-1",
+						"k8s:openriti.dev/environment=development",
 					},
 				},
 			},
@@ -87,7 +87,7 @@ func TestBuildHubbleFlowFilters_ORsSourceAndDestination(t *testing.T) {
 	// component is EITHER side. Labels within a filter are comma-joined into one
 	// selector so they AND together — separate entries would OR.
 	require.Len(t, filters, 2)
-	expected := "k8s:openchoreo.dev/namespace=my-team,k8s:openchoreo.dev/environment=development,k8s:openchoreo.dev/project=shopfront,k8s:openchoreo.dev/component=checkout,!k8s:openchoreo.dev/release-line"
+	expected := "k8s:openriti.dev/namespace=my-team,k8s:openriti.dev/environment=development,k8s:openriti.dev/project=shopfront,k8s:openriti.dev/component=checkout,!k8s:openriti.dev/release-line"
 
 	require.Len(t, filters[0].GetSourceLabel(), 1, "must be a single comma-joined selector (AND), not multiple OR'd entries")
 	assert.Equal(t, expected, filters[0].GetSourceLabel()[0])
@@ -102,7 +102,7 @@ func TestBuildHubbleFlowFilters_EnvironmentWide(t *testing.T) {
 	filters := buildHubbleFlowFilters(wirelogsScope{environment: "development", namespace: "my-team"})
 
 	require.Len(t, filters, 2)
-	expected := "k8s:openchoreo.dev/namespace=my-team,k8s:openchoreo.dev/environment=development"
+	expected := "k8s:openriti.dev/namespace=my-team,k8s:openriti.dev/environment=development"
 
 	require.Len(t, filters[0].GetSourceLabel(), 1)
 	assert.Equal(t, expected, filters[0].GetSourceLabel()[0])
@@ -116,7 +116,7 @@ func TestBuildHubbleFlowFilters_ProjectOnly(t *testing.T) {
 	filters := buildHubbleFlowFilters(wirelogsScope{project: "shopfront", environment: "development", namespace: "my-team"})
 
 	require.Len(t, filters, 2)
-	expected := "k8s:openchoreo.dev/namespace=my-team,k8s:openchoreo.dev/environment=development,k8s:openchoreo.dev/project=shopfront"
+	expected := "k8s:openriti.dev/namespace=my-team,k8s:openriti.dev/environment=development,k8s:openriti.dev/project=shopfront"
 	assert.Equal(t, expected, filters[0].GetSourceLabel()[0])
 	assert.Equal(t, expected, filters[1].GetDestinationLabel()[0])
 }
@@ -125,7 +125,7 @@ func TestBuildHubbleFlowFilters_ComponentWithoutProject(t *testing.T) {
 	filters := buildHubbleFlowFilters(wirelogsScope{component: "checkout", environment: "development", namespace: "my-team"})
 
 	require.Len(t, filters, 2)
-	expected := "k8s:openchoreo.dev/namespace=my-team,k8s:openchoreo.dev/environment=development,k8s:openchoreo.dev/component=checkout,!k8s:openchoreo.dev/release-line"
+	expected := "k8s:openriti.dev/namespace=my-team,k8s:openriti.dev/environment=development,k8s:openriti.dev/component=checkout,!k8s:openriti.dev/release-line"
 	assert.Equal(t, expected, filters[0].GetSourceLabel()[0])
 	assert.Equal(t, expected, filters[1].GetDestinationLabel()[0])
 }
@@ -136,7 +136,7 @@ func TestBuildHubbleFlowFilters_ReleaseLine(t *testing.T) {
 	})
 
 	require.Len(t, filters, 2)
-	expected := "k8s:openchoreo.dev/namespace=my-team,k8s:openchoreo.dev/environment=development,k8s:openchoreo.dev/project=shopfront,k8s:openchoreo.dev/component=checkout,k8s:openchoreo.dev/release-line=canary"
+	expected := "k8s:openriti.dev/namespace=my-team,k8s:openriti.dev/environment=development,k8s:openriti.dev/project=shopfront,k8s:openriti.dev/component=checkout,k8s:openriti.dev/release-line=canary"
 	assert.Equal(t, expected, filters[0].GetSourceLabel()[0])
 	assert.Equal(t, expected, filters[1].GetDestinationLabel()[0])
 }
@@ -147,7 +147,7 @@ func TestBuildHubbleFlowFilters_AllReleaseLines(t *testing.T) {
 	})
 
 	require.Len(t, filters, 2)
-	expected := "k8s:openchoreo.dev/namespace=my-team,k8s:openchoreo.dev/environment=development,k8s:openchoreo.dev/project=shopfront,k8s:openchoreo.dev/component=checkout"
+	expected := "k8s:openriti.dev/namespace=my-team,k8s:openriti.dev/environment=development,k8s:openriti.dev/project=shopfront,k8s:openriti.dev/component=checkout"
 	assert.Equal(t, expected, filters[0].GetSourceLabel()[0])
 	assert.Equal(t, expected, filters[1].GetDestinationLabel()[0])
 }
@@ -372,7 +372,7 @@ func TestAgent_HandleHubbleStreamInit_HappyPath(t *testing.T) {
 	for i, c := range chunks[1:3] {
 		assert.False(t, c.IsClose, "flow chunk %d must not be a close", i)
 		assert.NotEmpty(t, c.Data, "flow chunk %d must carry payload", i)
-		assert.Contains(t, string(c.Data), "openchoreo.dev/environment=development",
+		assert.Contains(t, string(c.Data), "openriti.dev/environment=development",
 			"protojson payload should carry the in-scope label")
 	}
 
@@ -401,7 +401,7 @@ func TestAgent_HandleHubbleStreamInit_ReleaseLineConfirmedOnSentinel(t *testing.
 	})
 
 	require.NotNil(t, captured)
-	assert.Contains(t, captured.GetWhitelist()[0].GetSourceLabel()[0], "k8s:openchoreo.dev/release-line=canary")
+	assert.Contains(t, captured.GetWhitelist()[0].GetSourceLabel()[0], "k8s:openriti.dev/release-line=canary")
 
 	chunks := decodeChunks(t, mock.getWrittenMessages())
 	require.NotEmpty(t, chunks)
@@ -427,7 +427,7 @@ func TestAgent_HandleHubbleStreamInit_ComponentDefaultsToMainLine(t *testing.T) 
 	})
 
 	require.NotNil(t, captured)
-	assert.True(t, strings.HasSuffix(captured.GetWhitelist()[0].GetSourceLabel()[0], ",!k8s:openchoreo.dev/release-line"))
+	assert.True(t, strings.HasSuffix(captured.GetWhitelist()[0].GetSourceLabel()[0], ",!k8s:openriti.dev/release-line"))
 
 	chunks := decodeChunks(t, mock.getWrittenMessages())
 	require.NotEmpty(t, chunks)

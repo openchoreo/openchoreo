@@ -1,0 +1,100 @@
+// Copyright 2026 The OpenRiti Authors
+// SPDX-License-Identifier: Apache-2.0
+
+package secretreference
+
+import (
+	"context"
+	"log/slog"
+
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authz "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services"
+)
+
+const (
+	resourceTypeSecretReference = "secretReference"
+)
+
+// secretReferenceServiceWithAuthz wraps a Service and adds authorization checks.
+// Handlers should use this. Other services should use the unwrapped Service directly.
+type secretReferenceServiceWithAuthz struct {
+	internal Service
+	authz    *services.AuthzChecker
+}
+
+var _ Service = (*secretReferenceServiceWithAuthz)(nil)
+
+// NewServiceWithAuthz creates a secret reference service with authorization checks.
+func NewServiceWithAuthz(k8sClient client.Client, authzPDP authz.PDP, logger *slog.Logger) Service {
+	return &secretReferenceServiceWithAuthz{
+		internal: NewService(k8sClient, logger),
+		authz:    services.NewAuthzChecker(authzPDP, logger),
+	}
+}
+
+func (s *secretReferenceServiceWithAuthz) CreateSecretReference(ctx context.Context, namespaceName string, sr *openritiv1alpha1.SecretReference) (*openritiv1alpha1.SecretReference, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionCreateSecretReference,
+		ResourceType: resourceTypeSecretReference,
+		ResourceID:   sr.Name,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.CreateSecretReference(ctx, namespaceName, sr)
+}
+
+func (s *secretReferenceServiceWithAuthz) UpdateSecretReference(ctx context.Context, namespaceName string, sr *openritiv1alpha1.SecretReference) (*openritiv1alpha1.SecretReference, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionUpdateSecretReference,
+		ResourceType: resourceTypeSecretReference,
+		ResourceID:   sr.Name,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.UpdateSecretReference(ctx, namespaceName, sr)
+}
+
+func (s *secretReferenceServiceWithAuthz) ListSecretReferences(ctx context.Context, namespaceName string, opts services.ListOptions) (*services.ListResult[openritiv1alpha1.SecretReference], error) {
+	return services.FilteredList(ctx, opts, s.authz,
+		func(ctx context.Context, pageOpts services.ListOptions) (*services.ListResult[openritiv1alpha1.SecretReference], error) {
+			return s.internal.ListSecretReferences(ctx, namespaceName, pageOpts)
+		},
+		func(sr openritiv1alpha1.SecretReference) services.CheckRequest {
+			return services.CheckRequest{
+				Action:       authz.ActionViewSecretReference,
+				ResourceType: resourceTypeSecretReference,
+				ResourceID:   sr.Name,
+				Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+			}
+		},
+	)
+}
+
+func (s *secretReferenceServiceWithAuthz) GetSecretReference(ctx context.Context, namespaceName, secretReferenceName string) (*openritiv1alpha1.SecretReference, error) {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewSecretReference,
+		ResourceType: resourceTypeSecretReference,
+		ResourceID:   secretReferenceName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.GetSecretReference(ctx, namespaceName, secretReferenceName)
+}
+
+func (s *secretReferenceServiceWithAuthz) DeleteSecretReference(ctx context.Context, namespaceName, secretReferenceName string) error {
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionDeleteSecretReference,
+		ResourceType: resourceTypeSecretReference,
+		ResourceID:   secretReferenceName,
+		Hierarchy:    authz.ResourceHierarchy{Namespace: namespaceName},
+	}); err != nil {
+		return err
+	}
+	return s.internal.DeleteSecretReference(ctx, namespaceName, secretReferenceName)
+}

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package jwt
@@ -361,7 +361,13 @@ func TestMiddleware_TokenFromCookie(t *testing.T) {
 	}))
 
 	req := httptest.NewRequest("GET", "/test", nil)
-	req.AddCookie(&http.Cookie{Name: "jwt", Value: token})
+	req.AddCookie(&http.Cookie{
+		Name:     "jwt",
+		Value:    token,
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+	})
 	w := httptest.NewRecorder()
 
 	handler.ServeHTTP(w, req)

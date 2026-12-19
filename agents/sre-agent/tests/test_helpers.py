@@ -1,7 +1,7 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for time-range validation and OpenChoreo scope resolution."""
+"""Tests for time-range validation and OpenRiti scope resolution."""
 
 from unittest.mock import AsyncMock, patch
 

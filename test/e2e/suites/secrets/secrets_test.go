@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -14,7 +14,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var dpNs string
@@ -28,7 +28,7 @@ var _ = Describe("Secrets and External Secrets", Ordered, Label("tier2"), func()
 	)
 
 	componentSelector := fmt.Sprintf(
-		"openchoreo.dev/component=%s,openchoreo.dev/environment=%s",
+		"openriti.dev/component=%s,openriti.dev/environment=%s",
 		componentName, environmentName,
 	)
 

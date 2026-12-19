@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: github-stats-report-run-01
@@ -8,8 +8,8 @@ spec:
     name: github-stats-report
     parameters:
       source:
-        org: "openchoreo"
-        repo: "openchoreo"
+        org: "openriti"
+        repo: "openriti"
       output:
         format: "table"
 

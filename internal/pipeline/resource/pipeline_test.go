@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcepipeline
@@ -13,7 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // rawExt marshals v to JSON and wraps the bytes in a RawExtension. Used to
@@ -89,12 +89,12 @@ func fixtureMetadata() MetadataContext {
 		DataPlaneName:     "kind-cluster",
 		DataPlaneUID:      "dp-uid",
 		Labels: map[string]string{
-			"openchoreo.dev/resource":    "analytics-shared-db",
-			"openchoreo.dev/project":     "analytics",
-			"openchoreo.dev/environment": "dev",
+			"openriti.dev/resource":    "analytics-shared-db",
+			"openriti.dev/project":     "analytics",
+			"openriti.dev/environment": "dev",
 		},
 		Annotations: map[string]string{
-			"openchoreo.dev/owner": "platform-team",
+			"openriti.dev/owner": "platform-team",
 		},
 	}
 }
@@ -237,7 +237,7 @@ func TestRenderManifests(t *testing.T) {
 			Ingress: &GatewayNetworkData{
 				External: &GatewayEndpointData{
 					Name:      "dp-gateway",
-					Namespace: "openchoreo-system",
+					Namespace: "openriti-system",
 					HTTPS: &GatewayListenerData{
 						ListenerName: "https",
 						Port:         443,
@@ -250,7 +250,7 @@ func TestRenderManifests(t *testing.T) {
 			Ingress: &GatewayNetworkData{
 				External: &GatewayEndpointData{
 					Name:      "env-gateway",
-					Namespace: "openchoreo-system",
+					Namespace: "openriti-system",
 					HTTPS: &GatewayListenerData{
 						ListenerName: "https",
 						Port:         443,
@@ -554,7 +554,7 @@ func TestRenderManifests(t *testing.T) {
 			"kind":       "Probe",
 			"spec": map[string]any{
 				"alwaysPresent": "yes",
-				"conditional":   "${parameters.show ? 'visible' : oc_omit()}",
+				"conditional":   "${parameters.show ? 'visible' : riti_omit()}",
 			},
 		}))
 		setParams(t, input, map[string]any{"show": false})
@@ -565,7 +565,7 @@ func TestRenderManifests(t *testing.T) {
 		spec := got.Entries[0].Object["spec"].(map[string]any)
 		require.Equal(t, "yes", spec["alwaysPresent"])
 		_, present := spec["conditional"]
-		require.False(t, present, "oc_omit() should remove the key from the rendered output")
+		require.False(t, present, "riti_omit() should remove the key from the rendered output")
 	})
 
 	t.Run("does_not_force_set_namespace", func(t *testing.T) {
@@ -656,13 +656,13 @@ func TestRenderManifests(t *testing.T) {
 			{"dataPlaneUID", "${metadata.dataPlaneUID}", md.DataPlaneUID},
 			{
 				field: "labels.byKey",
-				expr:  "${metadata.labels['openchoreo.dev/resource']}",
-				want:  md.Labels["openchoreo.dev/resource"],
+				expr:  "${metadata.labels['openriti.dev/resource']}",
+				want:  md.Labels["openriti.dev/resource"],
 			},
 			{
 				field: "annotations.byKey",
-				expr:  "${metadata.annotations['openchoreo.dev/owner']}",
-				want:  md.Annotations["openchoreo.dev/owner"],
+				expr:  "${metadata.annotations['openriti.dev/owner']}",
+				want:  md.Annotations["openriti.dev/owner"],
 			},
 		}
 

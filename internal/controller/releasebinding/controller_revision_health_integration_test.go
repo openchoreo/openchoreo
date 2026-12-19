@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -17,10 +17,10 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/revision"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // These specs drive revision health from the binding's ResourcesReady condition,
@@ -54,9 +54,9 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 	}
 
 	// revisionNamed returns the binding's revision numbered n.
-	revisionNamed := func(n int64) *openchoreov1alpha1.ReleaseBindingRevision {
+	revisionNamed := func(n int64) *openritiv1alpha1.ReleaseBindingRevision {
 		GinkgoHelper()
-		var list openchoreov1alpha1.ReleaseBindingRevisionList
+		var list openritiv1alpha1.ReleaseBindingRevisionList
 		Expect(k8sClient.List(ctx, &list, client.InNamespace(ns),
 			client.MatchingLabels{revision.LabelKeyReleaseBinding: rbName})).To(Succeed())
 		for i := range list.Items {
@@ -73,7 +73,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 	// resource health counts as current.
 	markApplied := func() {
 		GinkgoHelper()
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, rr)).To(Succeed())
 		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
 			Type:               renderedrelease.ConditionResourcesApplied,
@@ -102,9 +102,9 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 	// observeWith runs the controller's health observation against the stored
 	// binding, as a reconcile that wrote rendered (nil: one that stopped before
 	// writing it, without a sync failure), and returns the requeue it asks for.
-	observeWith := func(rendered *openchoreov1alpha1.RenderedRelease) time.Duration {
+	observeWith := func(rendered *openritiv1alpha1.RenderedRelease) time.Duration {
 		GinkgoHelper()
-		cr := &openchoreov1alpha1.ComponentRelease{}
+		cr := &openritiv1alpha1.ComponentRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: crName}, cr)).To(Succeed())
 		requeueAfter, err := r.observeRevisionHealth(ctx, r.revisionSnapshotter(nil), fetchRB(rbName), cr,
 			renderOutcome{release: rendered})
@@ -115,7 +115,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 	// the stored RenderedRelease it read or wrote.
 	observe := func() time.Duration {
 		GinkgoHelper()
-		stored := &openchoreov1alpha1.RenderedRelease{}
+		stored := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, stored)).To(Succeed())
 		return observeWith(stored)
 	}
@@ -142,11 +142,11 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		forceDelete(rbName)
 		forceDeleteRelease(rrName)
 		for _, obj := range []client.Object{
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}},
-			&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
-			&openchoreov1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
-			&openchoreov1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project}},
+			&openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}},
+			&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
+			&openritiv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
+			&openritiv1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project}},
 		} {
 			_ = k8sClient.Delete(ctx, obj)
 		}
@@ -160,7 +160,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		setResourcesReady(metav1.ConditionFalse, ReasonResourcesProgressing)
 		Expect(observe()).To(BeZero(), "nothing to wait for while Progressing")
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 		Expect(r1.Status.HealthySince).To(BeNil())
 
 		By("ResourcesReady=True/Ready")
@@ -172,7 +172,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		Expect(requeue).To(BeNumerically("<=", window+time.Second), "requeue for the rest of the window instead of sleeping")
 
 		r1 = revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		Expect(r1.Status.HealthySince).NotTo(BeNil())
 		Expect(r1.Status.ObservedAt).NotTo(BeNil())
 		Expect(r1.Status.KnownGood).To(BeFalse(), "not known-good before the window has passed")
@@ -184,7 +184,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		}, 4*window, 200*time.Millisecond).Should(Succeed())
 		// healthySince is stored with one-second precision, so allow that much.
 		Expect(time.Since(healthyAt)).To(BeNumerically(">=", window-time.Second))
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(revisionNamed(1).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 	})
 
 	// The reconcile has just written a new generation of the RenderedRelease
@@ -198,19 +198,19 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		markApplied()
 		setResourcesReady(metav1.ConditionTrue, ReasonReady)
 
-		stored := &openchoreov1alpha1.RenderedRelease{}
+		stored := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, stored)).To(Succeed())
 		written := stored.DeepCopy()
 		written.Generation++ // its status still reports the previous generation
 
 		observeWith(written)
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 		Expect(r1.Status.KnownGood).To(BeFalse(), "not known-good before the new generation is applied")
 
 		By("the stored RenderedRelease alone would have passed it as Healthy")
 		observe()
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(revisionNamed(1).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 	})
 
 	It("records nothing from a reconcile that did not render", func() {
@@ -223,14 +223,14 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		// evaluated against the RenderedRelease it would read now.
 		observeWith(nil)
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 		Expect(r1.Status.KnownGood).To(BeFalse())
 
 		By("a revision keeps the health it last had")
 		setResourcesReady(metav1.ConditionTrue, ReasonReady)
 		observe()
 		healthy := revisionNamed(1).Status
-		Expect(healthy.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(healthy.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		setResourcesReady(metav1.ConditionFalse, ReasonResourcesNotReady)
 		observeWith(nil)
 		Expect(revisionNamed(1).Status).To(Equal(healthy),
@@ -257,7 +257,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 
 		observe()
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 		Expect(r1.Status.KnownGood).To(BeFalse())
 
 		By("once the connections resolve, ResourcesReady decides")
@@ -270,7 +270,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		})
 		Expect(k8sClient.Status().Update(ctx, rb)).To(Succeed())
 		observe()
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(revisionNamed(1).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 	})
 
 	It("keeps an undeploy Progressing until the observability RenderedRelease is gone too", func() {
@@ -278,31 +278,31 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 
 		// An observability RenderedRelease that stays while it is deleted.
 		obsName := rrName + "-observability"
-		dp := &openchoreov1alpha1.RenderedRelease{}
+		dp := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, dp)).To(Succeed())
-		obs := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{
-			Namespace: ns, Name: obsName, Finalizers: []string{"openchoreo.dev/test-hold"}}}
+		obs := &openritiv1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{
+			Namespace: ns, Name: obsName, Finalizers: []string{"openriti.dev/test-hold"}}}
 		obs.Spec = dp.Spec
 		Expect(k8sClient.Create(ctx, obs)).To(Succeed())
 		DeferCleanup(func() { forceDeleteRelease(obsName) })
 
 		rb := fetchRB(rbName)
-		rb.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+		rb.Spec.State = openritiv1alpha1.ReleaseStateUndeploy
 		Expect(k8sClient.Update(ctx, rb)).To(Succeed())
 		reconcileRB()
 		forceDeleteRelease(rrName) // the data-plane release is gone
 
 		observeWith(nil) // an undeploy does not render
-		Expect(revisionNamed(2).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing),
+		Expect(revisionNamed(2).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing),
 			"the observability RenderedRelease is still being removed")
 
 		forceDeleteRelease(obsName)
 		Eventually(func() bool {
-			err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: obsName}, &openchoreov1alpha1.RenderedRelease{})
+			err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: obsName}, &openritiv1alpha1.RenderedRelease{})
 			return err != nil
 		}, timeout, interval).Should(BeTrue())
 		observeWith(nil) // an undeploy does not render
-		Expect(revisionNamed(2).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(revisionNamed(2).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 	})
 
 	It("stays not known-good when Ready turns Degraded within the window", func() {
@@ -315,7 +315,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		setResourcesReady(metav1.ConditionFalse, ReasonResourcesDegraded)
 		Expect(observe()).To(BeZero(), "a Degraded revision has no known-good window running")
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthDegraded))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthDegraded))
 		Expect(r1.Status.HealthySince).To(BeNil())
 
 		By("observing Degraded past the end of the original window")
@@ -339,10 +339,10 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 			setResourcesReady(metav1.ConditionFalse, reason)
 			observe()
 			r1 := revisionNamed(1)
-			Expect(r1.Status.Health).NotTo(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+			Expect(r1.Status.Health).NotTo(Equal(openritiv1alpha1.RevisionHealthHealthy))
 			Expect(r1.Status.KnownGood).To(BeTrue(), "known-good must never be written back to false")
 		}
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthUnknown))
+		Expect(revisionNamed(1).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthUnknown))
 	})
 
 	It("freezes the previous revision's health when a new revision becomes active", func() {
@@ -352,27 +352,27 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		setResourcesReady(metav1.ConditionTrue, ReasonReady)
 		observe()
 		r1Before := revisionNamed(1)
-		Expect(r1Before.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(r1Before.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 
 		override(3)
 		reconcileRB()
 
 		r1 := revisionNamed(1)
 		Expect(r1.Status.Active).To(BeFalse())
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy), "r1 keeps its last observed health")
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy), "r1 keeps its last observed health")
 		Expect(r1.Status.KnownGood).To(BeTrue())
 		Expect(r1.Status.HealthySince).To(Equal(r1Before.Status.HealthySince))
 		Expect(r1.Status.ObservedAt).To(Equal(r1Before.Status.ObservedAt))
 
 		r2 := revisionNamed(2)
 		Expect(r2.Status.Active).To(BeTrue())
-		Expect(r2.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing))
+		Expect(r2.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing))
 
 		By("health changes on the binding now reach only r2")
 		markApplied()
 		setResourcesReady(metav1.ConditionFalse, ReasonResourcesDegraded)
 		observe()
-		Expect(revisionNamed(2).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthDegraded))
+		Expect(revisionNamed(2).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthDegraded))
 		Expect(revisionNamed(1).Status).To(Equal(r1.Status))
 	})
 
@@ -409,11 +409,11 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 	It("requeues Reconcile for the rest of the known-good window", func() {
 		By("recording r1, then reporting a healthy primary Deployment on the RenderedRelease")
 		reconcileRB()
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, rr)).To(Succeed())
-		rr.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{{
+		rr.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{{
 			ID: "deployment", Group: "apps", Version: "v1", Kind: "Deployment", Name: "rev-deployment",
-			HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+			HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 		}}
 		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
 			Type: renderedrelease.ConditionResourcesApplied, Status: metav1.ConditionTrue,
@@ -423,7 +423,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 
 		result := mustReconcile(r, req)
 		Expect(conditionFor(fetchRB(rbName), string(ConditionResourcesReady)).Status).To(Equal(metav1.ConditionTrue))
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(revisionNamed(1).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		Expect(result.RequeueAfter).To(BeNumerically(">", 0))
 		Expect(result.RequeueAfter).To(BeNumerically("<=", window+time.Second))
 
@@ -443,11 +443,11 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		GinkgoHelper()
 		r.RevisionKnownGoodWindow = time.Hour
 		reconcileRB()
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, rr)).To(Succeed())
-		rr.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{{
+		rr.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{{
 			ID: "deployment", Group: "apps", Version: "v1", Kind: "Deployment", Name: "rev-deployment",
-			HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+			HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 		}}
 		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
 			Type: renderedrelease.ConditionResourcesApplied, Status: metav1.ConditionTrue,
@@ -456,7 +456,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		Expect(k8sClient.Status().Update(ctx, rr)).To(Succeed())
 		mustReconcile(r, req)
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy))
 		Expect(r1.Status.HealthySince).NotTo(BeNil())
 		return r1.Status.HealthySince
 	}
@@ -479,8 +479,8 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		By("a reconcile whose RenderedRelease update hits a conflict")
 		restart()
 		r.Client = &faultInjectingClient{Client: k8sClient, update: func(obj client.Object) error {
-			if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
-				return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"},
+			if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
+				return apierrors.NewConflict(schema.GroupResource{Group: "openriti.dev", Resource: "renderedreleases"},
 					obj.GetName(), fmt.Errorf("the object has been modified"))
 			}
 			return nil
@@ -492,7 +492,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		Expect(synced.Reason).To(Equal(string(ReasonReleaseUpdateFailed)))
 
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthHealthy),
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthHealthy),
 			"a conflict says nothing about the spec")
 		Expect(r1.Status.HealthySince).To(Equal(healthySince), "the known-good window keeps running")
 	})
@@ -502,8 +502,8 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 
 		restart()
 		r.Client = &faultInjectingClient{Client: k8sClient, update: func(obj client.Object) error {
-			if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
-				return apierrors.NewInvalid(schema.GroupKind{Group: "openchoreo.dev", Kind: "RenderedRelease"},
+			if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
+				return apierrors.NewInvalid(schema.GroupKind{Group: "openriti.dev", Kind: "RenderedRelease"},
 					obj.GetName(), nil)
 			}
 			return nil
@@ -512,7 +512,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		Expect(err).To(HaveOccurred())
 
 		r1 := revisionNamed(1)
-		Expect(r1.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthFailed))
+		Expect(r1.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthFailed))
 		Expect(r1.Status.HealthySince).To(BeNil())
 	})
 
@@ -522,8 +522,8 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		By("a reconcile whose RenderedRelease update hits a conflict leaves ReleaseSynced=False/ReleaseUpdateFailed")
 		restart()
 		r.Client = &faultInjectingClient{Client: k8sClient, update: func(obj client.Object) error {
-			if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
-				return apierrors.NewConflict(schema.GroupResource{Group: "openchoreo.dev", Resource: "renderedreleases"},
+			if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
+				return apierrors.NewConflict(schema.GroupResource{Group: "openriti.dev", Resource: "renderedreleases"},
 					obj.GetName(), fmt.Errorf("the object has been modified"))
 			}
 			return nil
@@ -548,7 +548,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 			To(Equal(string(ReasonReleaseUpdateFailed)))
 		observe()
 
-		Expect(revisionNamed(1).Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing),
+		Expect(revisionNamed(1).Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing),
 			"held, not failed: the write this reconcile made succeeded")
 	})
 
@@ -556,7 +556,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		reconcileRB()
 
 		By("the RenderedRelease of r1 reports an apply failure for its current generation")
-		rr := &openchoreov1alpha1.RenderedRelease{}
+		rr := &openritiv1alpha1.RenderedRelease{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rrName}, rr)).To(Succeed())
 		apimeta.SetStatusCondition(&rr.Status.Conditions, metav1.Condition{
 			Type: renderedrelease.ConditionResourcesApplied, Status: metav1.ConditionFalse,
@@ -567,7 +567,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 		By("a new spec, recorded as r2 by a reconcile that stops before it renders")
 		override(3)
 		r.Client = &faultInjectingClient{Client: k8sClient, list: func(list client.ObjectList) error {
-			if _, ok := list.(*openchoreov1alpha1.ObservabilityAlertsNotificationChannelList); ok {
+			if _, ok := list.(*openritiv1alpha1.ObservabilityAlertsNotificationChannelList); ok {
 				return apierrors.NewServiceUnavailable("set by test")
 			}
 			return nil
@@ -577,7 +577,7 @@ var _ = Describe("ReleaseBinding Controller — revision health", func() {
 
 		r2 := revisionNamed(2)
 		Expect(r2.Status.Active).To(BeTrue())
-		Expect(r2.Status.Health).To(Equal(openchoreov1alpha1.RevisionHealthProgressing),
+		Expect(r2.Status.Health).To(Equal(openritiv1alpha1.RevisionHealthProgressing),
 			"the apply failure belongs to the RenderedRelease of r1, which r2 has not replaced yet")
 	})
 })

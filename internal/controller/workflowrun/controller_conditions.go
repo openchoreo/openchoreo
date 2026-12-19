@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -7,8 +7,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
@@ -30,7 +30,7 @@ const (
 	ReasonWorkflowRenderingFailed       controller.ConditionReason = "WorkflowRenderingFailed"
 )
 
-func setWorkflowPendingCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
+func setWorkflowPendingCondition(workflowRun *openritiv1alpha1.WorkflowRun) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowCompleted),
 		Status:             metav1.ConditionFalse,
@@ -40,7 +40,7 @@ func setWorkflowPendingCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
 	})
 }
 
-func setWorkflowRunningCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
+func setWorkflowRunningCondition(workflowRun *openritiv1alpha1.WorkflowRun) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowRunning),
 		Status:             metav1.ConditionTrue,
@@ -50,7 +50,7 @@ func setWorkflowRunningCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
 	})
 }
 
-func setWorkflowSucceededCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
+func setWorkflowSucceededCondition(workflowRun *openritiv1alpha1.WorkflowRun) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowRunning),
 		Status:             metav1.ConditionFalse,
@@ -74,7 +74,7 @@ func setWorkflowSucceededCondition(workflowRun *openchoreov1alpha1.WorkflowRun) 
 	})
 }
 
-func setWorkflowFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
+func setWorkflowFailedCondition(workflowRun *openritiv1alpha1.WorkflowRun) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowRunning),
 		Status:             metav1.ConditionFalse,
@@ -98,7 +98,7 @@ func setWorkflowFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
 	})
 }
 
-func setWorkflowPlaneNotFoundCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
+func setWorkflowPlaneNotFoundCondition(workflowRun *openritiv1alpha1.WorkflowRun) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowCompleted),
 		Status:             metav1.ConditionFalse,
@@ -108,7 +108,7 @@ func setWorkflowPlaneNotFoundCondition(workflowRun *openchoreov1alpha1.WorkflowR
 	})
 }
 
-func setWorkflowPlaneResolutionFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, err error) {
+func setWorkflowPlaneResolutionFailedCondition(workflowRun *openritiv1alpha1.WorkflowRun, err error) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowCompleted),
 		Status:             metav1.ConditionFalse,
@@ -118,7 +118,7 @@ func setWorkflowPlaneResolutionFailedCondition(workflowRun *openchoreov1alpha1.W
 	})
 }
 
-func setWorkflowNotFoundCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
+func setWorkflowNotFoundCondition(workflowRun *openritiv1alpha1.WorkflowRun) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowRunning),
 		Status:             metav1.ConditionFalse,
@@ -142,7 +142,7 @@ func setWorkflowNotFoundCondition(workflowRun *openchoreov1alpha1.WorkflowRun) {
 	})
 }
 
-func setWorkflowResolutionFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, err error) {
+func setWorkflowResolutionFailedCondition(workflowRun *openritiv1alpha1.WorkflowRun, err error) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowCompleted),
 		Status:             metav1.ConditionFalse,
@@ -161,7 +161,7 @@ func setWorkflowResolutionFailedCondition(workflowRun *openchoreov1alpha1.Workfl
 // Unlike its neighbors here, this one builds the condition through controller.NewCondition:
 // a render error quotes tenant-authored template text, and that builder is where the message
 // bound lives. The other setters carry API errors of their own making and keep the literal.
-func setWorkflowRenderingFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, err error) {
+func setWorkflowRenderingFailedCondition(workflowRun *openritiv1alpha1.WorkflowRun, err error) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, controller.NewCondition(
 		ConditionWorkflowCompleted,
 		metav1.ConditionFalse,
@@ -171,25 +171,25 @@ func setWorkflowRenderingFailedCondition(workflowRun *openchoreov1alpha1.Workflo
 	))
 }
 
-func isWorkflowInitiated(workflowRun *openchoreov1alpha1.WorkflowRun) bool {
+func isWorkflowInitiated(workflowRun *openritiv1alpha1.WorkflowRun) bool {
 	return meta.FindStatusCondition(workflowRun.Status.Conditions, string(ConditionWorkflowCompleted)) != nil
 }
 
-func isWorkflowCompleted(workflowRun *openchoreov1alpha1.WorkflowRun) bool {
+func isWorkflowCompleted(workflowRun *openritiv1alpha1.WorkflowRun) bool {
 	return meta.IsStatusConditionTrue(workflowRun.Status.Conditions, string(ConditionWorkflowCompleted))
 }
 
-func isWorkflowSucceeded(workflowRun *openchoreov1alpha1.WorkflowRun) bool {
+func isWorkflowSucceeded(workflowRun *openritiv1alpha1.WorkflowRun) bool {
 	return meta.IsStatusConditionTrue(workflowRun.Status.Conditions, string(ConditionWorkflowSucceeded))
 }
 
-func isWorkflowRunning(workflowRun *openchoreov1alpha1.WorkflowRun) bool {
+func isWorkflowRunning(workflowRun *openritiv1alpha1.WorkflowRun) bool {
 	return meta.IsStatusConditionTrue(workflowRun.Status.Conditions, string(ConditionWorkflowRunning))
 }
 
 // setComponentValidationFailedCondition marks the workflow run as permanently failed
 // due to a component workflow validation error.
-func setComponentValidationFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, message string) {
+func setComponentValidationFailedCondition(workflowRun *openritiv1alpha1.WorkflowRun, message string) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowRunning),
 		Status:             metav1.ConditionFalse,

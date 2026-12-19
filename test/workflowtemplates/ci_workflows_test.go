@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowtemplates
@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 type ciWorkflowContract struct {
@@ -26,7 +26,7 @@ type ciWorkflowContract struct {
 
 // lineImageTag tags a release line's images with the line, so lines that build the same commit don't
 // overwrite each other's images. The main line keeps v1.
-const lineImageTag = "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
+const lineImageTag = "${'openriti.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openriti.dev/release-line'] : 'v1'}"
 
 var ciWorkflowContracts = []ciWorkflowContract{
 	{
@@ -60,13 +60,13 @@ func TestCIWorkflows_ParseAndShape(t *testing.T) {
 		t.Run(tc.file, func(t *testing.T) {
 			wf := loadCIWorkflow(t, tc.file)
 
-			requireEqualContract(t, wf.APIVersion, "openchoreo.dev/v1alpha1",
-				"CI workflow apiVersion must stay on the OpenChoreo workflow API")
+			requireEqualContract(t, wf.APIVersion, "openriti.dev/v1alpha1",
+				"CI workflow apiVersion must stay on the OpenRiti workflow API")
 			requireEqualContract(t, wf.Kind, "ClusterWorkflow",
 				"CI workflow YAML must define a ClusterWorkflow")
 			requireEqualContract(t, wf.Metadata.Name, tc.metadataName,
 				"CI workflow metadata.name must match the shipped builder")
-			requireEqualContract(t, wf.Metadata.Labels["openchoreo.dev/workflow-type"], "component",
+			requireEqualContract(t, wf.Metadata.Labels["openriti.dev/workflow-type"], "component",
 				"CI workflow must be advertised as a component workflow")
 			requireEqualContract(t, wf.Spec.WorkflowPlaneRef.Kind, "ClusterWorkflowPlane",
 				"CI workflow must target a ClusterWorkflowPlane")
@@ -181,7 +181,7 @@ func TestCIWorkflows_BuildParameters(t *testing.T) {
 
 			requireParameterValueParts(t, args, "build-env", []string{"parameters", "buildEnv"},
 				"CI workflow must expose buildEnv as workflow parameter build-env")
-			requireParameterValueParts(t, args, "image-name", []string{"metadata", "namespaceName", "openchoreo.dev/project", "openchoreo.dev/component"},
+			requireParameterValueParts(t, args, "image-name", []string{"metadata", "namespaceName", "openriti.dev/project", "openriti.dev/component"},
 				"CI workflow must derive image-name from namespace/project/component")
 			requireParameterValue(t, args, "image-tag", lineImageTag,
 				"CI workflow must tag images v1, and v1-<line> for a release line")
@@ -207,8 +207,8 @@ func TestCIWorkflows_LineImageTag(t *testing.T) {
 		require.NoError(t, err)
 		return got
 	}
-	assert.Equal(t, "v1", render(map[string]any{"openchoreo.dev/component": "hello"}))
-	assert.Equal(t, "v1-next", render(map[string]any{"openchoreo.dev/component": "hello", "openchoreo.dev/release-line": "next"}))
+	assert.Equal(t, "v1", render(map[string]any{"openriti.dev/component": "hello"}))
+	assert.Equal(t, "v1-next", render(map[string]any{"openriti.dev/component": "hello", "openriti.dev/release-line": "next"}))
 }
 
 func TestCIWorkflows_SecretResources(t *testing.T) {
