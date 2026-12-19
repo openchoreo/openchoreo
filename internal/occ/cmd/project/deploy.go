@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/bindingrevision"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/setoverride"
 	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
@@ -145,6 +146,11 @@ func (p *Project) promoteProject(ctx context.Context, params DeployParams) (*gen
 	}
 
 	prb := newBinding(fmt.Sprintf("%s-%s", params.ProjectName, params.To), params.ProjectName, params.To, &releaseName)
+	// Marked as created by promotion so its first revision records cause
+	// Promote (the controller removes the annotation afterwards).
+	prb.Metadata.Annotations = &map[string]string{
+		openchoreov1alpha1.AnnotationKeyRevisionCause: string(openchoreov1alpha1.RevisionCausePromote),
+	}
 	merged, err := applyEnvConfigOverrides(&prb, params.Set)
 	if err != nil {
 		return nil, err

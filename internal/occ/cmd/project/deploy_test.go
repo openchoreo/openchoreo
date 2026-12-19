@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
 	"github.com/openchoreo/openchoreo/internal/occ/testutil"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
@@ -195,7 +196,10 @@ func TestPromote_UsesSourceRelease_Create(t *testing.T) {
 	mc.EXPECT().CreateProjectReleaseBinding(mock.Anything, "acme", mock.MatchedBy(func(b gen.ProjectReleaseBinding) bool {
 		return b.Metadata.Name == "online-store-staging" &&
 			b.Spec != nil && b.Spec.Environment == "staging" &&
-			b.Spec.ProjectRelease != nil && *b.Spec.ProjectRelease == "online-store-abc"
+			b.Spec.ProjectRelease != nil && *b.Spec.ProjectRelease == "online-store-abc" &&
+			// The first revision of a binding created by promotion records cause Promote.
+			b.Metadata.Annotations != nil &&
+			(*b.Metadata.Annotations)[openchoreov1alpha1.AnnotationKeyRevisionCause] == string(openchoreov1alpha1.RevisionCausePromote)
 	})).Return(&gen.ProjectReleaseBinding{
 		Metadata: gen.ObjectMeta{Name: "online-store-staging"},
 		Spec:     &gen.ProjectReleaseBindingSpec{Environment: "staging", ProjectRelease: ptr("online-store-abc")},
