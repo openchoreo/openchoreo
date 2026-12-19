@@ -5,6 +5,7 @@ package projectreleasebinding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -245,6 +246,10 @@ func (r *Reconciler) reconcile(ctx context.Context, binding *openchoreov1alpha1.
 	// failed: with no error when retrying cannot help (a render error, an
 	// ownership conflict), and otherwise with the error.
 	syncFailed = rr == nil && (err == nil || !revision.Retryable(err))
+	if _, ok := errors.AsType[*transientRenderError](err); ok {
+		// Synced is False; the deferred aggregator handles Ready.
+		return ctrl.Result{}, nil
+	}
 	if err != nil {
 		return ctrl.Result{}, err
 	}
