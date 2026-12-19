@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -14,19 +14,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	ocLabels "github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
 	// ComponentFinalizer is the finalizer that ensures owned resources are deleted before Component
-	ComponentFinalizer = "openchoreo.dev/component-cleanup"
+	ComponentFinalizer = "openriti.dev/component-cleanup"
 )
 
 // ensureFinalizer ensures that the finalizer is added to the Component.
 // The first return value indicates whether the finalizer was added to the Component.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, comp *openchoreov1alpha1.Component) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, comp *openritiv1alpha1.Component) (bool, error) {
 	// If the Component is being deleted, no need to add the finalizer
 	if !comp.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -40,7 +40,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, comp *openchoreov1alph
 }
 
 // finalize cleans up the resources associated with the Component.
-func (r *Reconciler) finalize(ctx context.Context, old, comp *openchoreov1alpha1.Component) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, comp *openritiv1alpha1.Component) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("component", comp.Name)
 
 	if !controllerutil.ContainsFinalizer(comp, ComponentFinalizer) {
@@ -104,11 +104,11 @@ func (r *Reconciler) finalize(ctx context.Context, old, comp *openchoreov1alpha1
 
 // hasOwnedComponentReleases checks if any ComponentReleases owned by this Component still exist,
 // and deletes them if they exist.
-func (r *Reconciler) hasOwnedComponentReleases(ctx context.Context, comp *openchoreov1alpha1.Component) (bool, error) {
+func (r *Reconciler) hasOwnedComponentReleases(ctx context.Context, comp *openritiv1alpha1.Component) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("component", comp.Name)
 
 	// List ComponentReleases owned by this Component using field index
-	releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+	releaseList := &openritiv1alpha1.ComponentReleaseList{}
 	if err := r.List(ctx, releaseList,
 		client.InNamespace(comp.Namespace),
 		client.MatchingFields{"spec.owner.componentName": comp.Name}); err != nil {
@@ -137,11 +137,11 @@ func (r *Reconciler) hasOwnedComponentReleases(ctx context.Context, comp *opench
 
 // hasOwnedReleaseBindings checks if any ReleaseBindings owned by this Component still exist,
 // and deletes them if they exist.
-func (r *Reconciler) hasOwnedReleaseBindings(ctx context.Context, comp *openchoreov1alpha1.Component) (bool, error) {
+func (r *Reconciler) hasOwnedReleaseBindings(ctx context.Context, comp *openritiv1alpha1.Component) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("component", comp.Name)
 
 	// List ReleaseBindings owned by this Component using shared field index
-	bindingList := &openchoreov1alpha1.ReleaseBindingList{}
+	bindingList := &openritiv1alpha1.ReleaseBindingList{}
 	if err := r.List(ctx, bindingList,
 		client.InNamespace(comp.Namespace),
 		client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: comp.Name}); err != nil {
@@ -170,13 +170,13 @@ func (r *Reconciler) hasOwnedReleaseBindings(ctx context.Context, comp *openchor
 
 // hasOwnedWorkloads checks if any Workloads owned by this Component still exist,
 // and deletes them if they exist.
-func (r *Reconciler) hasOwnedWorkloads(ctx context.Context, comp *openchoreov1alpha1.Component) (bool, error) {
+func (r *Reconciler) hasOwnedWorkloads(ctx context.Context, comp *openritiv1alpha1.Component) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("component", comp.Name)
 
 	// List Workloads owned by this Component using field index
 	// The workloadOwnerIndex uses composite key: projectName/componentName
 	ownerKey := fmt.Sprintf("%s/%s", comp.Spec.Owner.ProjectName, comp.Name)
-	workloadList := &openchoreov1alpha1.WorkloadList{}
+	workloadList := &openritiv1alpha1.WorkloadList{}
 	if err := r.List(ctx, workloadList,
 		client.InNamespace(comp.Namespace),
 		client.MatchingFields{workloadOwnerIndex: ownerKey}); err != nil {
@@ -205,16 +205,16 @@ func (r *Reconciler) hasOwnedWorkloads(ctx context.Context, comp *openchoreov1al
 
 // hasOwnedWorkflowRuns checks if any WorkflowRuns owned by this Component still exist,
 // and deletes them if they exist.
-func (r *Reconciler) hasOwnedWorkflowRuns(ctx context.Context, comp *openchoreov1alpha1.Component) (bool, error) {
+func (r *Reconciler) hasOwnedWorkflowRuns(ctx context.Context, comp *openritiv1alpha1.Component) (bool, error) {
 	logger := log.FromContext(ctx).WithValues("component", comp.Name)
 
 	// List WorkflowRuns owned by this Component using project and component labels.
-	workflowRunList := &openchoreov1alpha1.WorkflowRunList{}
+	workflowRunList := &openritiv1alpha1.WorkflowRunList{}
 	if err := r.List(ctx, workflowRunList,
 		client.InNamespace(comp.Namespace),
 		client.MatchingLabels{
-			ocLabels.LabelKeyProjectName:   comp.Spec.Owner.ProjectName,
-			ocLabels.LabelKeyComponentName: comp.Name,
+			openritilabels.LabelKeyProjectName:   comp.Spec.Owner.ProjectName,
+			openritilabels.LabelKeyComponentName: comp.Name,
 		}); err != nil {
 		return false, fmt.Errorf("failed to list workflow runs: %w", err)
 	}
@@ -241,7 +241,7 @@ func (r *Reconciler) hasOwnedWorkflowRuns(ctx context.Context, comp *openchoreov
 
 // hasOwnedReleaseLines checks if any ReleaseLines owned by this Component still exist,
 // and deletes them if they exist.
-func (r *Reconciler) hasOwnedReleaseLines(ctx context.Context, comp *openchoreov1alpha1.Component) (bool, error) {
+func (r *Reconciler) hasOwnedReleaseLines(ctx context.Context, comp *openritiv1alpha1.Component) (bool, error) {
 	lines, err := r.listReleaseLines(ctx, comp)
 	if err != nil {
 		return false, err

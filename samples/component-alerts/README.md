@@ -8,15 +8,15 @@ This sample builds on top of the `gcp-microservices-demo` in `samples/gcp-micros
 
 ### Prerequisites
 
-- A running OpenChoreo control plane, data plane, and observability plane
-- `kubectl` configured to talk to the cluster where OpenChoreo is installed
+- A running OpenRiti control plane, data plane, and observability plane
+- `kubectl` configured to talk to the cluster where OpenRiti is installed
 
 ### Architecture Overview
 
 This sample uses a simple, role-based workflow:
 
 - **Platform Engineers (one-time setup)**:
-  - Deploy the `observability-alert-rule` trait once per OpenChoreo installation
+  - Deploy the `observability-alert-rule` trait once per OpenRiti installation
   - Allow the `observability-alert-rule` trait in the desired `ComponentType`. This is already done for you in the default component types `deployment/service` and `deployment/web-application`
   - Configure notification channels once per environment (email, webhook, etc.)
 
@@ -29,7 +29,7 @@ This sample uses a simple, role-based workflow:
 
 ### Files in this folder
 
-- `alert-rule-trait.yaml`: The `Trait` definition for `observability-alert-rule` that enables attaching alert rules to components. This trait uses `openAPIV3Schema` format and is typically installed as part of the OpenChoreo control plane, but is included here for reference. **One-time setup by Platform Engineers.**
+- `alert-rule-trait.yaml`: The `Trait` definition for `observability-alert-rule` that enables attaching alert rules to components. This trait uses `openAPIV3Schema` format and is typically installed as part of the OpenRiti control plane, but is included here for reference. **One-time setup by Platform Engineers.**
 - `alert-notification-channels.yaml`: Two `ObservabilityAlertsNotificationChannel`s (one email, one webhook) for the `development` environment. Their SMTP credentials and webhook API key come from `SecretReference`s that you create first. **One-time setup per environment by Platform Engineers.**
 - `components-with-alert-rules.yaml`: `Component` definitions for `frontend`, `recommendation`, and `cart` microservices with alert rules attached as `observability-alert-rule` traits. **Defined once by Developers - alert rules propagate through environments.**
 - `failure-scenario-setup.yaml`: `ReleaseBinding`s that deliberately misconfigure the system (env var overrides, CPU / memory limit overrides) to cause alerts to fire. Also demonstrates environment-specific alert customization via `traitEnvironmentConfigs`.
@@ -41,9 +41,9 @@ This sample uses a simple, role-based workflow:
 
 ### Step 1: Deploy Alert Rule Trait (One-Time Setup)
 
-Platform Engineers deploy this trait once per OpenChoreo installation so developers can attach alert rules to any component.
+Platform Engineers deploy this trait once per OpenRiti installation so developers can attach alert rules to any component.
 
-The trait is typically installed as part of the OpenChoreo control plane by default unless you have disabled the default resources. If it's not available, you can deploy it manually:
+The trait is typically installed as part of the OpenRiti control plane by default unless you have disabled the default resources. If it's not available, you can deploy it manually:
 
 ```bash
 kubectl apply -f samples/component-alerts/alert-rule-trait.yaml
@@ -83,7 +83,7 @@ Platform Engineers configure notification channels once per environment (email/w
    kubectl get observabilityalertsnotificationchannels -n default
    ```
 
-4. The notification channels are bounded to the environment. In this sample they are created for the `development` environment. The email channel sets `isEnvDefault: true`, which makes it the default notification channel for the environment. OpenChoreo does not pick a default for you: if no channel is marked, alert rules that list no channels of their own fail to render. If several channels of an environment are marked, the most recently created one is used. To change the default, mark the channel you want and unmark the others.
+4. The notification channels are bounded to the environment. In this sample they are created for the `development` environment. The email channel sets `isEnvDefault: true`, which makes it the default notification channel for the environment. OpenRiti does not pick a default for you: if no channel is marked, alert rules that list no channels of their own fail to render. If several channels of an environment are marked, the most recently created one is used. To change the default, mark the channel you want and unmark the others.
 
 ---
 
@@ -157,7 +157,7 @@ Deploy the `trigger-alerts` script to trigger the alerts:
 
 Verify the alerts received to configured notification channels:
 - For the email channel, check the inbox configured in `alert-notification-channels.yaml`.
-- For the webhook channel, check the target endpoint and/or the OpenChoreo observer logs.
+- For the webhook channel, check the target endpoint and/or the OpenRiti observer logs.
 
 ---
 
@@ -184,10 +184,10 @@ kubectl delete -f samples/component-alerts/alert-rule-trait.yaml
 
 ### Webhook returns 400 Bad Request (e.g., Slack)
 
-**Problem**: Some webhook endpoints (like Slack) require a specific JSON payload format, but OpenChoreo sends the raw alert details object by default.
+**Problem**: Some webhook endpoints (like Slack) require a specific JSON payload format, but OpenRiti sends the raw alert details object by default.
 
 **Root Cause**:
-- OpenChoreo sends by default: `{"ruleName": "...", "description": "...", "severity": "...", ...}`
+- OpenRiti sends by default: `{"ruleName": "...", "description": "...", "severity": "...", ...}`
 - Slack expects: `{"text": "...", "blocks": [...]}`
 
 **Solution**: Use the `payloadTemplate` feature in `webhookConfig` to transform the payload format.

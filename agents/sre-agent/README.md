@@ -1,4 +1,4 @@
-# RCA Agent for OpenChoreo
+# RCA Agent for OpenRiti
 
 An autonomous Root Cause Analysis agent that investigates alerts using observability data and LLMs.
 
@@ -14,7 +14,7 @@ When the experimental auto-remediation feature is enabled, a remediation agent r
 
 The agent connects to two MCP (Model Context Protocol) servers:
 - **Observability MCP** – provides tools for traces, logs, and metrics
-- **OpenChoreo MCP** – provides tools for projects, environments, and components
+- **OpenRiti MCP** – provides tools for projects, environments, and components
 
 Only a whitelisted set of read-only tools are exposed to the agent, preventing unintended modifications and limiting scope to investigation.
 
@@ -33,14 +33,14 @@ Output middleware intercepts tool responses and transforms raw data before it re
 
 ## Local Development
 
-The following instructions are for local development. For deploying on OpenChoreo, refer docs.
+The following instructions are for local development. For deploying on OpenRiti, refer docs.
 
 ### Prerequisites
 
 - **[uv](https://docs.astral.sh/uv/)** package manager
 - **LLM API access** - We recommend the latest models from OpenAI or Anthropic for best results
 - **OpenSearch cluster** - Port-forward the OpenSearch service to your local machine
-- **MCP servers** - Port-forward both the OpenChoreo MCP server and OpenChoreo Observability MCP server to your local machine
+- **MCP servers** - Port-forward both the OpenRiti MCP server and OpenRiti Observability MCP server to your local machine
 
 ### Configuration
 
@@ -51,8 +51,8 @@ The following instructions are for local development. For deploying on OpenChore
 | `OPENSEARCH_ADDRESS` | OpenSearch cluster address |
 | `OPENSEARCH_USERNAME` | OpenSearch username |
 | `OPENSEARCH_PASSWORD` | OpenSearch password |
-| `CONTROL_PLANE_URL` | OpenChoreo control plane URL (MCP URL derived from this) |
-| `OBSERVER_MCP_URL` | OpenChoreo Observability MCP server URL |
+| `CONTROL_PLANE_URL` | OpenRiti control plane URL (MCP URL derived from this) |
+| `OBSERVER_MCP_URL` | OpenRiti Observability MCP server URL |
 | `REMED_AGENT` | Enable remediation agent (default: false) |
 
 ### Authentication (Optional)

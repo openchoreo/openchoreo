@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowtemplates
@@ -377,8 +377,8 @@ func TestPublishImage_BehaviorWithAndWithoutAuth(t *testing.T) {
 		wantRegistry string
 		wantTLS      string
 	}{
-		{"cloud-auth", "publish-image.yaml", true, "ttl.sh/openchoreo-builds", "--tls-verify=true"},
-		{"cloud-anonymous", "publish-image.yaml", false, "ttl.sh/openchoreo-builds", "--tls-verify=true"},
+		{"cloud-auth", "publish-image.yaml", true, "ttl.sh/openriti-builds", "--tls-verify=true"},
+		{"cloud-anonymous", "publish-image.yaml", false, "ttl.sh/openriti-builds", "--tls-verify=true"},
 		{"k3d-auth", "publish-image-k3d.yaml", true, "host.k3d.internal:10082", "--tls-verify=false"},
 		{"k3d-anonymous", "publish-image-k3d.yaml", false, "host.k3d.internal:10082", "--tls-verify=false"},
 	} {
@@ -439,7 +439,7 @@ func TestPublishImage_LoadsAndTagsBuildOutput(t *testing.T) {
 		file         string
 		wantRegistry string
 	}{
-		{"cloud", "publish-image.yaml", "ttl.sh/openchoreo-builds"},
+		{"cloud", "publish-image.yaml", "ttl.sh/openriti-builds"},
 		{"k3d", "publish-image-k3d.yaml", "host.k3d.internal:10082"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -2,17 +2,17 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a React web application in OpenChoreo from a pre-built container image. The application uses a production-ready React SPA served on port 8080.
+This sample demonstrates how to deploy a React web application in OpenRiti from a pre-built container image. The application uses a production-ready React SPA served on port 8080.
 
 The application is deployed from the pre-built image:
 `choreoanonymouspullable.azurecr.io/react-spa:v0.9`
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo:
+The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/react-starter-web-app/react-starter.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/react-starter-web-app/react-starter.yaml
 ```
 
 > [!NOTE]
@@ -23,13 +23,13 @@ kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/sa
 Once the application is deployed, you can access the React application at:
 
 ```text
-http://http-react-starter-development-default-cde5190f.openchoreoapis.localhost:19080
+http://http-react-starter-development-default-cde5190f.openritiapis.localhost:19080
 ```
 
 You can also dynamically get the URL using:
 
 ```bash
-HOSTNAME=$(kubectl get httproute -A -l openchoreo.dev/component=react-starter -o jsonpath='{.items[0].spec.hostnames[0]}')
+HOSTNAME=$(kubectl get httproute -A -l openriti.dev/component=react-starter -o jsonpath='{.items[0].spec.hostnames[0]}')
 echo "Access the application at: http://${HOSTNAME}:19080"
 ```
 
@@ -49,24 +49,24 @@ If you cannot access the application:
 
 3. **Verify the HTTPRoute is configured correctly:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=react-starter -o yaml
+   kubectl get httproute -A -l openriti.dev/component=react-starter -o yaml
    ```
 
 4. **Check the deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=react-starter
+   kubectl get deployment -A -l openriti.dev/component=react-starter
    ```
 
 5. **Check pod logs for errors:**
    ```bash
-   POD_UUID=$(kubectl get pods -A -l "$(kubectl get deploy -A -l openchoreo.dev/component=react-starter -o jsonpath='{.items[0].spec.selector.matchLabels}' | jq -r 'to_entries|map("\(.key)=\(.value)")|join(",")')" -o jsonpath='{range .items[*]}{.metadata.labels.openchoreo\.dev/component-uid}{"\n"}{end}' | sort -u | head -n1)
-   POD_NAMESPACE=$(kubectl get deploy -A -l openchoreo.dev/component=react-starter -o jsonpath='{.items[0].metadata.namespace}')
-   kubectl logs -n $POD_NAMESPACE -l openchoreo.dev/component-uid=$POD_UUID --tail=50
+   POD_UUID=$(kubectl get pods -A -l "$(kubectl get deploy -A -l openriti.dev/component=react-starter -o jsonpath='{.items[0].spec.selector.matchLabels}' | jq -r 'to_entries|map("\(.key)=\(.value)")|join(",")')" -o jsonpath='{range .items[*]}{.metadata.labels.openriti\.dev/component-uid}{"\n"}{end}' | sort -u | head -n1)
+   POD_NAMESPACE=$(kubectl get deploy -A -l openriti.dev/component=react-starter -o jsonpath='{.items[0].metadata.namespace}')
+   kubectl logs -n $POD_NAMESPACE -l openriti.dev/component-uid=$POD_UUID --tail=50
    ```
 
 6. **Verify the web application URL:**
    ```bash
-   kubectl get httproute -A -l openchoreo.dev/component=react-starter -o jsonpath='{.items[0].spec.hostnames[0]}'
+   kubectl get httproute -A -l openriti.dev/component=react-starter -o jsonpath='{.items[0].spec.hostnames[0]}'
    ```
 
 ## Clean Up
@@ -74,5 +74,5 @@ If you cannot access the application:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/react-starter-web-app/react-starter.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/react-starter-web-app/react-starter.yaml
 ```

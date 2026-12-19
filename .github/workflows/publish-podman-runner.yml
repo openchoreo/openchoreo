@@ -1,6 +1,6 @@
 name: Publish podman-runner
 
-# Run by hand from the Actions tab. podman-runner has its own version numbers, separate from OpenChoreo releases.
+# Run by hand from the Actions tab. podman-runner has its own version numbers, separate from OpenRiti releases.
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ permissions:
 
 env:
   OCI_REGISTRY_HOST: ${{ vars.OCI_REGISTRY_HOST || 'ghcr.io' }}
-  IMAGE_REPO_PREFIX: ${{ vars.IMAGE_REPO_PREFIX || 'ghcr.io/openchoreo' }}
+  IMAGE_REPO_PREFIX: ${{ vars.IMAGE_REPO_PREFIX || 'ghcr.io/openriti-platform' }}
 
 jobs:
   publish:

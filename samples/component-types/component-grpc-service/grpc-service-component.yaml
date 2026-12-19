@@ -6,13 +6,13 @@
 # - Environment-specific overrides via ReleaseBinding
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: grpc-service
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
-    openchoreo.dev/description: "A long-running gRPC service exposed via Gateway API GRPCRoute"
+    openriti.dev/legacy-endpoints: "true"
+    openriti.dev/description: "A long-running gRPC service exposed via Gateway API GRPCRoute"
 spec:
   workloadType: deployment
 
@@ -68,9 +68,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   env: ${dependencies.toContainerEnvs()}
 
     - id: service
@@ -93,9 +93,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: GRPCRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          name: ${riti_generate_name(metadata.componentName, endpoint.key)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -103,12 +103,12 @@ spec:
           # Unlike HTTP (which disambiguates components by path prefix), gRPC has no
           # base path — the request path IS /<package>.<Service>/<Method>. So routing
           # is by hostname + service/method, and multi-tenant isolation requires a
-          # UNIQUE hostname per component endpoint. oc_dns_label() builds a DNS-safe
+          # UNIQUE hostname per component endpoint. riti_dns_label() builds a DNS-safe
           # (<=63 char) subdomain from component/endpoint/environment/namespace.
           hostnames: |
             ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(metadata.componentName, endpoint.key, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, riti_dns_label(metadata.componentName, endpoint.key, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             # Render one match per (service, method) extracted from the endpoint's
             # proto schema. workload.toEndpointResources(<endpointName>) is an opt-in macro: the
@@ -119,7 +119,7 @@ spec:
                 ${workload.toEndpointResources(endpoint.key).hasValue()
                   ? workload.toEndpointResources(endpoint.key).value().map(r,
                       {"method": {"type": "Exact", "service": r.service, "method": r.method}})
-                  : oc_omit()}
+                  : riti_omit()}
               backendRefs:
                 - name: ${metadata.componentName}
                   port: ${endpoint.value.port}
@@ -131,9 +131,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: GRPCRoute
         metadata:
-          name: '${oc_generate_name(metadata.componentName, endpoint.key, "internal")}'
+          name: '${riti_generate_name(metadata.componentName, endpoint.key, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "internal"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -141,7 +141,7 @@ spec:
           hostnames: |
             ${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(metadata.componentName, endpoint.key, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, riti_dns_label(metadata.componentName, endpoint.key, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             # Render one match per (service, method) extracted from the endpoint's
             # proto schema. workload.toEndpointResources(<endpointName>) is an opt-in macro: the
@@ -152,13 +152,13 @@ spec:
                 ${workload.toEndpointResources(endpoint.key).hasValue()
                   ? workload.toEndpointResources(endpoint.key).value().map(r,
                       {"method": {"type": "Exact", "service": r.service, "method": r.method}})
-                  : oc_omit()}
+                  : riti_omit()}
               backendRefs:
                 - name: ${metadata.componentName}
                   port: ${endpoint.value.port}
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-grpc-service
@@ -172,7 +172,7 @@ spec:
     name: deployment/grpc-service
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-grpc-service-workload
@@ -201,10 +201,10 @@ spec:
           message HelloReply  { string message = 1; }
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/hello-world-grpc:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/hello-world-grpc:latest"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-grpc-service-development

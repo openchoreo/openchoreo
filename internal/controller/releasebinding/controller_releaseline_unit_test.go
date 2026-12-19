@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -16,12 +16,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
+	pipelinecontext "github.com/openriti-platform/openriti/internal/pipeline/component/context"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 const testReleaseLine = "my-component-v2"
@@ -30,10 +30,10 @@ func buildMetadataContextForLine(line string) pipelinecontext.MetadataContext {
 	cr := makeValidComponentRelease(testProjectName, testComponentName)
 	cr.Spec.Owner.ReleaseLine = line
 	return newTestReconciler().buildMetadataContext(cr,
-		&openchoreov1alpha1.Component{ObjectMeta: metav1.ObjectMeta{UID: "comp-uid"}},
-		&openchoreov1alpha1.Project{ObjectMeta: metav1.ObjectMeta{UID: "proj-uid"}},
-		&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "dp", UID: "dp-uid"}},
-		&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{UID: "env-uid"}},
+		&openritiv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{UID: "comp-uid"}},
+		&openritiv1alpha1.Project{ObjectMeta: metav1.ObjectMeta{UID: "proj-uid"}},
+		&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Name: "dp", UID: "dp-uid"}},
+		&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{UID: "env-uid"}},
 		testEnvStaging, lineUID(line), testDataPlaneNamespace)
 }
 
@@ -134,11 +134,11 @@ func TestValidateComponentRelease_ReleaseLineMismatch(t *testing.T) {
 
 func TestValidateReleaseLine(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
-	line := &openchoreov1alpha1.ReleaseLine{
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
+	line := &openritiv1alpha1.ReleaseLine{
 		ObjectMeta: metav1.ObjectMeta{Name: testReleaseLine, Namespace: "default"},
-		Spec: openchoreov1alpha1.ReleaseLineSpec{
-			Owner: openchoreov1alpha1.ReleaseLineOwner{ProjectName: testProjectName, ComponentName: testComponentName},
+		Spec: openritiv1alpha1.ReleaseLineSpec{
+			Owner: openritiv1alpha1.ReleaseLineOwner{ProjectName: testProjectName, ComponentName: testComponentName},
 		},
 	}
 	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(line).Build(), Scheme: scheme}
@@ -178,60 +178,60 @@ func TestValidateReleaseLine(t *testing.T) {
 }
 
 func TestResolveConnection_SelectsTargetReleaseLine(t *testing.T) {
-	newTarget := func(name, line, url string) *openchoreov1alpha1.ReleaseBinding {
-		return &openchoreov1alpha1.ReleaseBinding{
+	newTarget := func(name, line, url string) *openritiv1alpha1.ReleaseBinding {
+		return &openritiv1alpha1.ReleaseBinding{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ReleaseBindingOwner{
+			Spec: openritiv1alpha1.ReleaseBindingSpec{
+				Owner: openritiv1alpha1.ReleaseBindingOwner{
 					ProjectName: testProjectName, ComponentName: testComponentName, ReleaseLine: line,
 				},
 				Environment: testEnvStaging,
 			},
-			Status: openchoreov1alpha1.ReleaseBindingStatus{
-				Endpoints: []openchoreov1alpha1.EndpointURLStatus{{
+			Status: openritiv1alpha1.ReleaseBindingStatus{
+				Endpoints: []openritiv1alpha1.EndpointURLStatus{{
 					Name:       "http",
-					ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: url, Port: 8080},
+					ServiceURL: &openritiv1alpha1.EndpointURL{Scheme: "http", Host: url, Port: 8080},
 				}},
 			},
 		}
 	}
 
-	newComponent := func(name string) *openchoreov1alpha1.Component {
-		return &openchoreov1alpha1.Component{
+	newComponent := func(name string) *openritiv1alpha1.Component {
+		return &openritiv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec:       openchoreov1alpha1.ComponentSpec{Owner: openchoreov1alpha1.ComponentOwner{ProjectName: testProjectName}},
+			Spec:       openritiv1alpha1.ComponentSpec{Owner: openritiv1alpha1.ComponentOwner{ProjectName: testProjectName}},
 		}
 	}
-	newLine := func(name, component string) *openchoreov1alpha1.ReleaseLine {
-		return &openchoreov1alpha1.ReleaseLine{
+	newLine := func(name, component string) *openritiv1alpha1.ReleaseLine {
+		return &openritiv1alpha1.ReleaseLine{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Spec: openchoreov1alpha1.ReleaseLineSpec{
-				Owner: openchoreov1alpha1.ReleaseLineOwner{ProjectName: testProjectName, ComponentName: component},
+			Spec: openritiv1alpha1.ReleaseLineSpec{
+				Owner: openritiv1alpha1.ReleaseLineOwner{ProjectName: testProjectName, ComponentName: component},
 			},
 		}
 	}
 
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(newTarget("main", "", "main.svc"), newTarget("v2", testReleaseLine, "v2.svc"),
 			newComponent(testComponentName), newComponent("plain"), newComponent("lined"),
 			newLine("canary", testComponentName), newLine("beta", "lined")).
-		WithIndex(&openchoreov1alpha1.ReleaseBinding{}, controller.IndexKeyReleaseBindingOwnerEnv, func(obj client.Object) []string {
-			rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+		WithIndex(&openritiv1alpha1.ReleaseBinding{}, controller.IndexKeyReleaseBindingOwnerEnv, func(obj client.Object) []string {
+			rb := obj.(*openritiv1alpha1.ReleaseBinding)
 			return []string{controller.MakeReleaseBindingOwnerEnvKey(rb.Spec.Owner.ProjectName, rb.Spec.Owner.ComponentName, rb.Spec.Environment)}
 		}).
 		Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 
-	targetOf := func(component, line string) openchoreov1alpha1.ConnectionTarget {
-		return openchoreov1alpha1.ConnectionTarget{
+	targetOf := func(component, line string) openritiv1alpha1.ConnectionTarget {
+		return openritiv1alpha1.ConnectionTarget{
 			Namespace: "default", Project: testProjectName, Component: component, ReleaseLine: line,
-			Endpoint: "http", Visibility: openchoreov1alpha1.EndpointVisibilityProject, Environment: testEnvStaging,
+			Endpoint: "http", Visibility: openritiv1alpha1.EndpointVisibilityProject, Environment: testEnvStaging,
 		}
 	}
-	target := func(line string) openchoreov1alpha1.ConnectionTarget { return targetOf(testComponentName, line) }
+	target := func(line string) openritiv1alpha1.ConnectionTarget { return targetOf(testComponentName, line) }
 
 	for line, wantHost := range map[string]string{"": "main.svc", testReleaseLine: "v2.svc"} {
 		resolved, pending, err := r.resolveConnection(context.Background(), target(line))
@@ -242,7 +242,7 @@ func TestResolveConnection_SelectsTargetReleaseLine(t *testing.T) {
 	}
 
 	for name, tc := range map[string]struct {
-		target openchoreov1alpha1.ConnectionTarget
+		target openritiv1alpha1.ConnectionTarget
 		want   string
 	}{
 		"line of a component without lines": {targetOf("plain", "next"), `release line "next" not found`},
@@ -275,36 +275,36 @@ func TestBlockReleaseLine(t *testing.T) {
 }
 
 func TestFindReleaseLineCollision(t *testing.T) {
-	manifest := func(kind, apiVersion, name string) openchoreov1alpha1.RenderedManifest {
+	manifest := func(kind, apiVersion, name string) openritiv1alpha1.RenderedManifest {
 		raw, err := json.Marshal(map[string]any{
 			"apiVersion": apiVersion, "kind": kind,
 			"metadata": map[string]any{"name": name, "namespace": "dp-ns"},
 		})
 		require.NoError(t, err)
-		return openchoreov1alpha1.RenderedManifest{ID: kind + "-" + name, Object: &runtime.RawExtension{Raw: raw}}
+		return openritiv1alpha1.RenderedManifest{ID: kind + "-" + name, Object: &runtime.RawExtension{Raw: raw}}
 	}
-	releaseOn := func(plane, name, component string, resources ...openchoreov1alpha1.RenderedManifest) *openchoreov1alpha1.RenderedRelease {
-		return &openchoreov1alpha1.RenderedRelease{
+	releaseOn := func(plane, name, component string, resources ...openritiv1alpha1.RenderedManifest) *openritiv1alpha1.RenderedRelease {
+		return &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default", Labels: map[string]string{
 				labels.LabelKeyProjectName:     testProjectName,
 				labels.LabelKeyComponentName:   component,
 				labels.LabelKeyEnvironmentName: testEnvStaging,
 			}},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{TargetPlane: plane, Resources: resources},
+			Spec: openritiv1alpha1.RenderedReleaseSpec{TargetPlane: plane, Resources: resources},
 		}
 	}
-	renderedRelease := func(name, component string, resources ...openchoreov1alpha1.RenderedManifest) *openchoreov1alpha1.RenderedRelease {
-		return releaseOn(openchoreov1alpha1.TargetPlaneDataPlane, name, component, resources...)
+	renderedRelease := func(name, component string, resources ...openritiv1alpha1.RenderedManifest) *openritiv1alpha1.RenderedRelease {
+		return releaseOn(openritiv1alpha1.TargetPlaneDataPlane, name, component, resources...)
 	}
 
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	r := &Reconciler{Scheme: scheme, Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 		renderedRelease("comp-main-staging", testComponentName,
 			manifest("Deployment", "apps/v1", "comp-main"), manifest("Service", "v1", "comp")),
 		renderedRelease("other-main-staging", "other", manifest("Service", "v1", "shared")),
-		releaseOn(openchoreov1alpha1.TargetPlaneObservabilityPlane, "comp-main-staging-observability", testComponentName,
-			manifest("ObservabilityAlertRule", "openchoreo.dev/v1alpha1", "comp-high-error-rate")),
+		releaseOn(openritiv1alpha1.TargetPlaneObservabilityPlane, "comp-main-staging-observability", testComponentName,
+			manifest("ObservabilityAlertRule", "openriti.dev/v1alpha1", "comp-high-error-rate")),
 	).Build()}
 
 	rb := makeValidReleaseBinding(testProjectName, testComponentName)
@@ -314,7 +314,7 @@ func TestFindReleaseLineCollision(t *testing.T) {
 	own := "comp-v2-staging"
 
 	t.Run("distinct names", func(t *testing.T) {
-		msg, err := r.findReleaseLineCollision(context.Background(), rb, own, openchoreov1alpha1.TargetPlaneDataPlane, []openchoreov1alpha1.RenderedManifest{
+		msg, err := r.findReleaseLineCollision(context.Background(), rb, own, openritiv1alpha1.TargetPlaneDataPlane, []openritiv1alpha1.RenderedManifest{
 			manifest("Deployment", "apps/v1", "comp-v2"), manifest("Service", "v1", "comp-v2"),
 			manifest("Service", "v1", "shared"),
 		})
@@ -323,7 +323,7 @@ func TestFindReleaseLineCollision(t *testing.T) {
 	})
 
 	t.Run("same name on another line", func(t *testing.T) {
-		msg, err := r.findReleaseLineCollision(context.Background(), rb, own, openchoreov1alpha1.TargetPlaneDataPlane, []openchoreov1alpha1.RenderedManifest{
+		msg, err := r.findReleaseLineCollision(context.Background(), rb, own, openritiv1alpha1.TargetPlaneDataPlane, []openritiv1alpha1.RenderedManifest{
 			manifest("Deployment", "apps/v1", "comp-v2"), manifest("Service", "v1", "comp"),
 		})
 		require.NoError(t, err)
@@ -333,21 +333,21 @@ func TestFindReleaseLineCollision(t *testing.T) {
 	})
 
 	t.Run("observability plane", func(t *testing.T) {
-		alert := manifest("ObservabilityAlertRule", "openchoreo.dev/v1alpha1", "comp-high-error-rate")
+		alert := manifest("ObservabilityAlertRule", "openriti.dev/v1alpha1", "comp-high-error-rate")
 		msg, err := r.findReleaseLineCollision(context.Background(), rb, own+"-observability",
-			openchoreov1alpha1.TargetPlaneObservabilityPlane, []openchoreov1alpha1.RenderedManifest{alert})
+			openritiv1alpha1.TargetPlaneObservabilityPlane, []openritiv1alpha1.RenderedManifest{alert})
 		require.NoError(t, err)
-		assert.Contains(t, msg, "ObservabilityAlertRule.openchoreo.dev dp-ns/comp-high-error-rate")
+		assert.Contains(t, msg, "ObservabilityAlertRule.openriti.dev dp-ns/comp-high-error-rate")
 		assert.Contains(t, msg, `"comp-main-staging-observability"`)
 
 		msg, err = r.findReleaseLineCollision(context.Background(), rb, own,
-			openchoreov1alpha1.TargetPlaneDataPlane, []openchoreov1alpha1.RenderedManifest{alert})
+			openritiv1alpha1.TargetPlaneDataPlane, []openritiv1alpha1.RenderedManifest{alert})
 		require.NoError(t, err)
 		assert.Empty(t, msg, "releases on another plane are not compared")
 	})
 
 	t.Run("own release is ignored", func(t *testing.T) {
-		msg, err := r.findReleaseLineCollision(context.Background(), rb, "comp-main-staging", openchoreov1alpha1.TargetPlaneDataPlane, []openchoreov1alpha1.RenderedManifest{
+		msg, err := r.findReleaseLineCollision(context.Background(), rb, "comp-main-staging", openritiv1alpha1.TargetPlaneDataPlane, []openritiv1alpha1.RenderedManifest{
 			manifest("Service", "v1", "comp"),
 		})
 		require.NoError(t, err)
@@ -356,10 +356,10 @@ func TestFindReleaseLineCollision(t *testing.T) {
 }
 
 func TestFindMainLinePodLabel(t *testing.T) {
-	manifest := func(obj map[string]any) openchoreov1alpha1.RenderedManifest {
+	manifest := func(obj map[string]any) openritiv1alpha1.RenderedManifest {
 		raw, err := json.Marshal(obj)
 		require.NoError(t, err)
-		return openchoreov1alpha1.RenderedManifest{ID: "r", Object: &runtime.RawExtension{Raw: raw}}
+		return openritiv1alpha1.RenderedManifest{ID: "r", Object: &runtime.RawExtension{Raw: raw}}
 	}
 	podTemplate := func(podLabels map[string]any) map[string]any {
 		return map[string]any{"template": map[string]any{"metadata": map[string]any{"labels": podLabels}}}
@@ -396,7 +396,7 @@ func TestFindMainLinePodLabel(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			msg, err := findMainLinePodLabel(testReleaseLine, []openchoreov1alpha1.RenderedManifest{manifest(tt.obj)})
+			msg, err := findMainLinePodLabel(testReleaseLine, []openritiv1alpha1.RenderedManifest{manifest(tt.obj)})
 			require.NoError(t, err)
 			if tt.want == "" {
 				assert.Empty(t, msg)
@@ -410,28 +410,28 @@ func TestFindMainLinePodLabel(t *testing.T) {
 
 // Dependencies on two lines of one component's endpoint each get their own line's address.
 func TestBuildConnectionItems_PerReleaseLine(t *testing.T) {
-	resolvedOn := func(line, host string) openchoreov1alpha1.ResolvedConnection {
-		return openchoreov1alpha1.ResolvedConnection{
+	resolvedOn := func(line, host string) openritiv1alpha1.ResolvedConnection {
+		return openritiv1alpha1.ResolvedConnection{
 			Namespace: testNamespace, Project: testProjectName, Component: "hello", ReleaseLine: line, Endpoint: "http",
-			Visibility: openchoreov1alpha1.EndpointVisibilityProject,
-			URL:        openchoreov1alpha1.EndpointURL{Scheme: "http", Host: host, Port: 9090},
+			Visibility: openritiv1alpha1.EndpointVisibilityProject,
+			URL:        openritiv1alpha1.EndpointURL{Scheme: "http", Host: host, Port: 9090},
 		}
 	}
-	dependOn := func(line, env string) openchoreov1alpha1.WorkloadConnection {
-		return openchoreov1alpha1.WorkloadConnection{
+	dependOn := func(line, env string) openritiv1alpha1.WorkloadConnection {
+		return openritiv1alpha1.WorkloadConnection{
 			Component: "hello", ReleaseLine: line, Name: "http",
-			Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
-			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: env},
+			Visibility:  string(openritiv1alpha1.EndpointVisibilityProject),
+			EnvBindings: openritiv1alpha1.ConnectionEnvBindings{Address: env},
 		}
 	}
-	rb := &openchoreov1alpha1.ReleaseBinding{
+	rb := &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-		Spec:       openchoreov1alpha1.ReleaseBindingSpec{Owner: openchoreov1alpha1.ReleaseBindingOwner{ProjectName: testProjectName}},
-		Status: openchoreov1alpha1.ReleaseBindingStatus{ResolvedConnections: []openchoreov1alpha1.ResolvedConnection{
+		Spec:       openritiv1alpha1.ReleaseBindingSpec{Owner: openritiv1alpha1.ReleaseBindingOwner{ProjectName: testProjectName}},
+		Status: openritiv1alpha1.ReleaseBindingStatus{ResolvedConnections: []openritiv1alpha1.ResolvedConnection{
 			resolvedOn("", "hello.dp.svc"), resolvedOn(testReleaseLine, "hello-v2.dp.svc"),
 		}},
 	}
-	conns := []openchoreov1alpha1.WorkloadConnection{dependOn("", "HELLO_URL"), dependOn(testReleaseLine, "HELLO_V2_URL")}
+	conns := []openritiv1alpha1.WorkloadConnection{dependOn("", "HELLO_URL"), dependOn(testReleaseLine, "HELLO_V2_URL")}
 
 	got := map[string]string{}
 	for _, item := range buildConnectionItems(rb, conns) {

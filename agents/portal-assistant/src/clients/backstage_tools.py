@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """The Backstage check-authoring tools, by the exact names the agent uses.

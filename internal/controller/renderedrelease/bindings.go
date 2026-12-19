@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // This file holds what the bindings share to keep a release in Observe mode.
@@ -34,9 +34,9 @@ func EmitObserved(
 	owner client.Object,
 	key types.NamespacedName,
 	labels map[string]string,
-	spec openchoreov1alpha1.RenderedReleaseSpec,
-) (*openchoreov1alpha1.RenderedRelease, controllerutil.OperationResult, error) {
-	rr := &openchoreov1alpha1.RenderedRelease{
+	spec openritiv1alpha1.RenderedReleaseSpec,
+) (*openritiv1alpha1.RenderedRelease, controllerutil.OperationResult, error) {
+	rr := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace},
 	}
 	op, err := controllerutil.CreateOrUpdate(ctx, c, rr, func() error {
@@ -45,7 +45,7 @@ func EmitObserved(
 		}
 		rr.Labels = labels
 		rr.Spec = spec
-		rr.Spec.Mode = openchoreov1alpha1.RenderedReleaseModeObserve
+		rr.Spec.Mode = openritiv1alpha1.RenderedReleaseModeObserve
 		return controllerutil.SetControllerReference(owner, rr, scheme)
 	})
 	if err != nil {
@@ -61,8 +61,8 @@ func GetObserving(
 	c client.Reader,
 	owner metav1.Object,
 	key types.NamespacedName,
-) (*openchoreov1alpha1.RenderedRelease, error) {
-	rr := &openchoreov1alpha1.RenderedRelease{}
+) (*openritiv1alpha1.RenderedRelease, error) {
+	rr := &openritiv1alpha1.RenderedRelease{}
 	if err := c.Get(ctx, key, rr); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
@@ -70,7 +70,7 @@ func GetObserving(
 		return nil, fmt.Errorf("failed to get RenderedRelease %q: %w", key.Name, err)
 	}
 	if !metav1.IsControlledBy(rr, owner) || !rr.DeletionTimestamp.IsZero() ||
-		rr.Spec.Mode != openchoreov1alpha1.RenderedReleaseModeObserve {
+		rr.Spec.Mode != openritiv1alpha1.RenderedReleaseModeObserve {
 		return nil, nil
 	}
 	return rr, nil
@@ -80,7 +80,7 @@ func GetObserving(
 // conditioned on the release's UID and resourceVersion, so a release that has
 // since been converted to Manage, and may have applied resources, is never
 // deleted from a stale read.
-func DeleteObserving(ctx context.Context, c client.Writer, rr *openchoreov1alpha1.RenderedRelease) error {
+func DeleteObserving(ctx context.Context, c client.Writer, rr *openritiv1alpha1.RenderedRelease) error {
 	err := c.Delete(ctx, rr, client.Preconditions{UID: &rr.UID, ResourceVersion: &rr.ResourceVersion})
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("failed to delete RenderedRelease %q: %w", rr.Name, err)
@@ -91,7 +91,7 @@ func DeleteObserving(ctx context.Context, c client.Writer, rr *openchoreov1alpha
 // ObservesOnlyIn reports whether every object rr observes is in namespace. A
 // binding keeps an Observe-mode release only while it reads the namespace its
 // project observes now.
-func ObservesOnlyIn(rr *openchoreov1alpha1.RenderedRelease, namespace string) bool {
+func ObservesOnlyIn(rr *openritiv1alpha1.RenderedRelease, namespace string) bool {
 	for _, observed := range rr.Spec.ObservedResources {
 		if observed.Namespace != namespace {
 			return false

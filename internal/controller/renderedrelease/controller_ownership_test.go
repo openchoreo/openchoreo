@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -9,14 +9,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 func TestOwnerOf(t *testing.T) {
-	release := &openchoreov1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Name: "api-prod", Namespace: "acme", UID: "uid-1"}}
+	release := &openritiv1alpha1.RenderedRelease{ObjectMeta: metav1.ObjectMeta{Name: "api-prod", Namespace: "acme", UID: "uid-1"}}
 	applied := func() *unstructured.Unstructured {
 		obj := unstructuredObj("v1", "ConfigMap", "payments", "settings")
 		obj.SetLabels(map[string]string{
@@ -98,10 +98,10 @@ func TestGuardIsOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	release := &openchoreov1alpha1.RenderedRelease{
+	release := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "api-prod", Namespace: "acme"},
-		Spec: openchoreov1alpha1.RenderedReleaseSpec{
-			Owner:           openchoreov1alpha1.RenderedReleaseOwner{ProjectName: "shop", ComponentName: "api"},
+		Spec: openritiv1alpha1.RenderedReleaseSpec{
+			Owner:           openritiv1alpha1.RenderedReleaseOwner{ProjectName: "shop", ComponentName: "api"},
 			EnvironmentName: "prod",
 		},
 	}

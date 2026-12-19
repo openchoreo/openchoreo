@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -17,15 +17,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
 	// ResourceFinalizer ensures owned ResourceReleases are cleaned up and that
 	// deletion blocks while ResourceReleaseBindings still reference the Resource.
 	// Bindings are deleted externally; their own finalizers enforce retainPolicy.
-	ResourceFinalizer = "openchoreo.dev/resource-cleanup"
+	ResourceFinalizer = "openriti.dev/resource-cleanup"
 
 	// requeueWaitForChildren is how long we wait between reconciles while owned
 	// children (bindings or releases) are still being torn down. Matches
@@ -36,7 +36,7 @@ const (
 // ensureFinalizer adds the resource-cleanup finalizer when missing. The first
 // return value indicates whether the finalizer was just added (caller should
 // requeue to pick up the change).
-func (r *Reconciler) ensureFinalizer(ctx context.Context, res *openchoreov1alpha1.Resource) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, res *openritiv1alpha1.Resource) (bool, error) {
 	if !res.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -54,7 +54,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, res *openchoreov1alpha
 //     bindings is externally driven; their own finalizers enforce retainPolicy.
 //  3. Once bindings are gone, cascade-delete owned ResourceReleases.
 //  4. Once releases are gone, remove the finalizer and let K8s GC the Resource.
-func (r *Reconciler) finalize(ctx context.Context, old, res *openchoreov1alpha1.Resource) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, res *openritiv1alpha1.Resource) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("resource", res.Name)
 
 	if !controllerutil.ContainsFinalizer(res, ResourceFinalizer) {
@@ -117,8 +117,8 @@ func (r *Reconciler) finalize(ctx context.Context, old, res *openchoreov1alpha1.
 // deleteOwnedResourceReleaseBindingsAndWait triggers deletion of every ResourceReleaseBinding
 // owned by the given Resource depending on its retention policy. Returns true if any
 // bindings still exist; the caller should requeue to wait for them to be deleted.
-func (r *Reconciler) deleteOwnedResourceReleaseBindingsAndWait(ctx context.Context, res *openchoreov1alpha1.Resource) (bool, error) {
-	bindings := &openchoreov1alpha1.ResourceReleaseBindingList{}
+func (r *Reconciler) deleteOwnedResourceReleaseBindingsAndWait(ctx context.Context, res *openritiv1alpha1.Resource) (bool, error) {
+	bindings := &openritiv1alpha1.ResourceReleaseBindingList{}
 	if err := r.List(ctx, bindings,
 		client.InNamespace(res.Namespace),
 		client.MatchingFields{controller.IndexKeyResourceReleaseBindingOwnerResourceName: res.Name}); err != nil {
@@ -136,7 +136,7 @@ func (r *Reconciler) deleteOwnedResourceReleaseBindingsAndWait(ctx context.Conte
 		if err != nil {
 			return false, fmt.Errorf("resolve effective retainPolicy for binding %s: %w", binding.Name, err)
 		}
-		if retain == openchoreov1alpha1.ResourceRetainPolicyRetain {
+		if retain == openritiv1alpha1.ResourceRetainPolicyRetain {
 			continue
 		}
 		if err := r.Delete(ctx, binding); err != nil {
@@ -150,23 +150,23 @@ func (r *Reconciler) deleteOwnedResourceReleaseBindingsAndWait(ctx context.Conte
 //  1. binding override (spec.retainPolicy)
 //  2. snapshot default (ResourceRelease.spec.resourceType.spec.retainPolicy)
 //  3. universal default (Delete)
-func (r *Reconciler) effectiveRetainPolicy(ctx context.Context, binding *openchoreov1alpha1.ResourceReleaseBinding) (openchoreov1alpha1.ResourceRetainPolicy, error) {
+func (r *Reconciler) effectiveRetainPolicy(ctx context.Context, binding *openritiv1alpha1.ResourceReleaseBinding) (openritiv1alpha1.ResourceRetainPolicy, error) {
 	if binding.Spec.RetainPolicy != "" {
 		return binding.Spec.RetainPolicy, nil
 	}
 	if binding.Spec.ResourceRelease == "" {
-		return openchoreov1alpha1.ResourceRetainPolicyDelete, nil
+		return openritiv1alpha1.ResourceRetainPolicyDelete, nil
 	}
-	rr := &openchoreov1alpha1.ResourceRelease{}
+	rr := &openritiv1alpha1.ResourceRelease{}
 	err := r.Get(ctx, client.ObjectKey{Name: binding.Spec.ResourceRelease, Namespace: binding.Namespace}, rr)
 	switch {
 	case err == nil:
 		if rr.Spec.ResourceType.Spec.RetainPolicy != "" {
 			return rr.Spec.ResourceType.Spec.RetainPolicy, nil
 		}
-		return openchoreov1alpha1.ResourceRetainPolicyDelete, nil
+		return openritiv1alpha1.ResourceRetainPolicyDelete, nil
 	case apierrors.IsNotFound(err):
-		return openchoreov1alpha1.ResourceRetainPolicyDelete, nil
+		return openritiv1alpha1.ResourceRetainPolicyDelete, nil
 	default:
 		return "", fmt.Errorf("get ResourceRelease %q: %w", binding.Spec.ResourceRelease, err)
 	}
@@ -175,8 +175,8 @@ func (r *Reconciler) effectiveRetainPolicy(ctx context.Context, binding *opencho
 // deleteOwnedResourceReleases triggers deletion of every ResourceRelease owned
 // by the given Resource. Returns true if any were deleted; the caller should
 // requeue to wait for the API server to GC them.
-func (r *Reconciler) deleteOwnedResourceReleases(ctx context.Context, res *openchoreov1alpha1.Resource) (bool, error) {
-	releases := &openchoreov1alpha1.ResourceReleaseList{}
+func (r *Reconciler) deleteOwnedResourceReleases(ctx context.Context, res *openritiv1alpha1.Resource) (bool, error) {
+	releases := &openritiv1alpha1.ResourceReleaseList{}
 	if err := r.List(ctx, releases,
 		client.InNamespace(res.Namespace),
 		client.MatchingFields{controller.IndexKeyResourceReleaseOwnerResourceName: res.Name}); err != nil {

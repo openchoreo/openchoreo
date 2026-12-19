@@ -10,7 +10,7 @@ spec:
         parameters:
           - name: git-revision
           - name: build-cache
-            default: "build-cache.openchoreo-workflow-plane.svc.cluster.local:5100"
+            default: "build-cache.openriti-workflow-plane.svc.cluster.local:5100"
           - name: cache-layers-mode
             default: "reuse"
       volumes:
@@ -22,7 +22,7 @@ spec:
             name: "{{workflow.parameters.workflowrun-name}}-registries-conf"
             optional: true
       container:
-        image: ghcr.io/openchoreo/podman-runner:v1.3
+        image: ghcr.io/openriti-platform/podman-runner:v1.3
         env:
           - name: IMAGE_NAME
             value: '{{workflow.parameters.image-name}}'

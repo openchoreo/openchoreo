@@ -66,7 +66,7 @@ rules:
   - update
   - watch
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - clustercomponenttypes
   - clusterdataplanes
@@ -114,7 +114,7 @@ rules:
   - update
   - watch
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - clustercomponenttypes/finalizers
   - clusterdataplanes/finalizers
@@ -158,7 +158,7 @@ rules:
   verbs:
   - update
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - clustercomponenttypes/status
   - clusterdataplanes/status
@@ -204,7 +204,7 @@ rules:
   - patch
   - update
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - releaselines
   verbs:
@@ -215,7 +215,7 @@ rules:
   - update
   - watch
 - apiGroups:
-  - openchoreo.dev
+  - openriti.dev
   resources:
   - renderedreleases
   verbs:

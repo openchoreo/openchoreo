@@ -6,7 +6,7 @@ import (
 	context "context"
 	jsontext "encoding/json/jsontext"
 
-	gen "github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	gen "github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 
 	mock "github.com/stretchr/testify/mock"
 )

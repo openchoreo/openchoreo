@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -17,8 +17,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 var _ = Describe("RenderedRelease that renders what it claims", func() {
@@ -123,7 +123,7 @@ var _ = Describe("RenderedRelease that renders what it claims", func() {
 
 			f.mustPass()
 			Expect(sent()).To(Equal([]string{"read", "read", "apply by UID"}))
-			Expect(fetchRelease(f.name).Status.ObservedResources[0].HealthStatus).To(Equal(openchoreov1alpha1.HealthStatusHealthy))
+			Expect(fetchRelease(f.name).Status.ObservedResources[0].HealthStatus).To(Equal(openritiv1alpha1.HealthStatusHealthy))
 		})
 
 		It(where+": labels on the next pass what it created but could not label", func() {
@@ -419,7 +419,7 @@ var _ = Describe("RenderedRelease that renders what it claims", func() {
 
 		It("comes soon with a claim that is missing in Observe mode", func() {
 			start("interval-observe", false)
-			f.change(inMode(openchoreov1alpha1.RenderedReleaseModeObserve), claiming(missing()))
+			f.change(inMode(openritiv1alpha1.RenderedReleaseModeObserve), claiming(missing()))
 			result := f.mustPass()
 			Expect(result.RequeueAfter).To(BeNumerically(">=", 10*time.Second))
 			Expect(result.RequeueAfter).To(BeNumerically("<", 12*time.Second))

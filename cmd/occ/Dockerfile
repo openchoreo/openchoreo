@@ -4,8 +4,8 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 ARG TARGETOS
 ARG TARGETARCH
 
-LABEL org.opencontainers.image.source="https://github.com/openchoreo/openchoreo"
-LABEL org.opencontainers.image.description="OpenChoreo CLI"
+LABEL org.opencontainers.image.source="https://github.com/openriti-platform/openriti"
+LABEL org.opencontainers.image.description="OpenRiti CLI"
 LABEL org.opencontainers.image.license="Apache-2.0"
 
 # Copy the pre-built binary produced by the Makefile into the image

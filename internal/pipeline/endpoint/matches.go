@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointpipeline
@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // MatchProblem reports why a backend's match is one the data planes cannot
@@ -29,7 +29,7 @@ import (
 //     request would depend on the data plane. owners maps each match already
 //     checked to its backend, so pass the same map for every backend of an
 //     Endpoint, in order.
-func MatchProblem(ref openchoreov1alpha1.EndpointBackendRef, owners map[string]string) string {
+func MatchProblem(ref openritiv1alpha1.EndpointBackendRef, owners map[string]string) string {
 	m := ref.Match
 	if m == nil {
 		return ""
@@ -53,7 +53,7 @@ func MatchProblem(ref openchoreov1alpha1.EndpointBackendRef, owners map[string]s
 		if name == "cookie" && len(m.Cookies) > 0 {
 			add("match the cookie with cookies, or the Cookie header with headers, not both")
 		}
-		if h.Type != openchoreov1alpha1.EndpointHeaderMatchRegularExpression {
+		if h.Type != openritiv1alpha1.EndpointHeaderMatchRegularExpression {
 			continue
 		}
 		if _, err := regexp.Compile(h.Value); err != nil {
@@ -88,27 +88,27 @@ func pathProblem(p string) string {
 
 // matchKey identifies a match by its conditions, whatever their order and
 // the case of header names.
-func matchKey(m *openchoreov1alpha1.EndpointMatch) string {
+func matchKey(m *openritiv1alpha1.EndpointMatch) string {
 	var parts []string
 	if m.Path != nil {
 		t := m.Path.Type
 		if t == "" {
-			t = openchoreov1alpha1.EndpointPathMatchPathPrefix
+			t = openritiv1alpha1.EndpointPathMatchPathPrefix
 		}
 		v := m.Path.Value
 		// /next and /next/ select the same requests as a prefix, and the "/"
 		// prefix selects them all, as no path does.
-		if t == openchoreov1alpha1.EndpointPathMatchPathPrefix && len(v) > 1 {
+		if t == openritiv1alpha1.EndpointPathMatchPathPrefix && len(v) > 1 {
 			v = strings.TrimSuffix(v, "/")
 		}
-		if t != openchoreov1alpha1.EndpointPathMatchPathPrefix || v != "/" {
+		if t != openritiv1alpha1.EndpointPathMatchPathPrefix || v != "/" {
 			parts = append(parts, "path\x00"+string(t)+"\x00"+v)
 		}
 	}
 	for _, h := range m.Headers {
 		t := h.Type
 		if t == "" {
-			t = openchoreov1alpha1.EndpointHeaderMatchExact
+			t = openritiv1alpha1.EndpointHeaderMatchExact
 		}
 		parts = append(parts, "header\x00"+strings.ToLower(h.Name)+"\x00"+string(t)+"\x00"+h.Value)
 	}

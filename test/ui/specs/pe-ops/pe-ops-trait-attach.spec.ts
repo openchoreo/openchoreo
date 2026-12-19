@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -10,7 +10,7 @@ import { WorkloadConfigPO } from '../../po/workloadConfig';
 
 // Pre-built greeter sample — same digest used across the e2e suite.
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 const ENDPOINT_PORT = 9090;
 const NS = 'default';
 const ts = Date.now().toString(36);
@@ -33,7 +33,7 @@ const TRAIT_INSTANCE_NAME = 'observability-alert-rule-1';
 // passes without requiring real infrastructure.
 const NOTIF_CHANNEL_NAME = 'e2e-notif-dev';
 const notifChannelYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   name: ${NOTIF_CHANNEL_NAME}
@@ -64,7 +64,7 @@ function getLatestRelease(): ComponentRelease | null {
     [
       'get', 'componentrelease',
       '-n', NS,
-      '-l', `openchoreo.dev/component=${COMPONENT_NAME}`,
+      '-l', `openriti.dev/component=${COMPONENT_NAME}`,
       '--sort-by=.metadata.creationTimestamp',
       '-o', 'json',
     ],
@@ -200,7 +200,7 @@ test.describe('pe-ops: trait attach / detach via workload-config Component tab',
             [
               'get', 'releasebinding',
               '-n', NS,
-              '-l', `openchoreo.dev/component=${COMPONENT_NAME}`,
+              '-l', `openriti.dev/component=${COMPONENT_NAME}`,
               '-o', 'jsonpath={.items[*].status.conditions[?(@.type=="Ready")].status}',
             ],
             { check: false },

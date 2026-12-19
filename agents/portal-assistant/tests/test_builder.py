@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for the per-case tool filter in the agent builder."""
@@ -44,7 +44,7 @@ async def _backstage_auth_for(monkeypatch, case_type, backstage_token):
     monkeypatch.setattr(builder, "get_tools_for_user", fake_get_tools_for_user)
     with contextlib.suppress(_StopAfterTools):
         await builder._build_agent(
-            "openchoreo-token",
+            "openriti-token",
             {"case_type": case_type},
             user_sub="u",
             backstage_token=backstage_token,
@@ -113,7 +113,7 @@ def test_check_authoring_keeps_only_backstage_read_tools():
             "tech-insights__dry-run-check",
             "tech-insights__validate-check",
             "tech-insights__create-check",
-            # OpenChoreo / observability tools the case doesn't need.
+            # OpenRiti / observability tools the case doesn't need.
             "list_components",
             "query_component_logs",
             "create_component",

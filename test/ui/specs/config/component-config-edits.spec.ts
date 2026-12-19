@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -18,7 +18,7 @@ import { WorkloadConfigPO } from '../../po/workloadConfig';
 import { OverridesPO } from '../../po/overrides';
 
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 const ENDPOINT_PORT = 9090;
 const NS = 'default';
 
@@ -82,7 +82,7 @@ function getDevelopmentReleaseBinding(): ReleaseBindingJSON {
         '-n',
         NS,
         '-l',
-        `openchoreo.dev/component=${COMPONENT_NAME}`,
+        `openriti.dev/component=${COMPONENT_NAME}`,
         '-o',
         'json',
       ],
@@ -113,7 +113,7 @@ function getOverrideFileByKey(fileKey: string) {
 // ── Seed fixtures ───────────────────────────────────────────────────────
 
 const secretRefYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: SecretReference
 metadata:
   name: ${SECRET_REF_NAME}
@@ -135,7 +135,7 @@ spec:
 // use its own scoped role so only releasebinding actions are denied, not
 // all developer actions.
 const abacSeedYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata:
   name: ${ABAC_BINDING_NAME}-rb-role
@@ -145,7 +145,7 @@ spec:
     - releasebinding:create
     - releasebinding:update
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${ABAC_BINDING_NAME}
@@ -166,7 +166,7 @@ spec:
             - releasebinding:update
           expression: resource.environment in ["${NS}/development", "${NS}/staging"]
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata:
   name: ${ABAC_BINDING_NAME}-deny
@@ -271,7 +271,7 @@ test.describe('component config edits through Backstage UI', () => {
               '-n',
               NS,
               '-l',
-              `openchoreo.dev/component=${COMPONENT_NAME}`,
+              `openriti.dev/component=${COMPONENT_NAME}`,
               '-o',
               'jsonpath={.items[*].status.conditions[?(@.type=="Ready")].status}',
             ],
@@ -658,7 +658,7 @@ test.describe('component config edits through Backstage UI', () => {
             '-n',
             NS,
             '-l',
-            `openchoreo.dev/component=${COMPONENT_NAME}`,
+            `openriti.dev/component=${COMPONENT_NAME}`,
             '-o',
             'json',
           ],
@@ -719,7 +719,7 @@ test.describe('component config edits through Backstage UI', () => {
             '-n',
             NS,
             '-l',
-            `openchoreo.dev/component=${COMPONENT_NAME}`,
+            `openriti.dev/component=${COMPONENT_NAME}`,
             '-o',
             'json',
           ],

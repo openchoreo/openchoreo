@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 func TestExportCommand_ExportsWithBothFlagsAndCurrentDirectory(t *testing.T) {
@@ -36,9 +36,9 @@ func TestExportCommand_ExportsWithBothFlagsAndCurrentDirectory(t *testing.T) {
 				switch req.URL.Path {
 				case "/.well-known/oauth-protected-resource":
 					return testutil.JSONResp(http.StatusOK, map[string]any{
-						"authorization_servers":       []string{"https://issuer.example.test"},
-						"openchoreo_security_enabled": true,
-						"openchoreo_clients":          []any{map[string]any{"name": "cli", "client_id": "test-cli"}},
+						"authorization_servers":     []string{"https://issuer.example.test"},
+						"openriti_security_enabled": true,
+						"openriti_clients":          []any{map[string]any{"name": "cli", "client_id": "test-cli"}},
 					}), nil
 				case "/.well-known/openid-configuration":
 					return testutil.JSONResp(http.StatusOK, map[string]string{

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -19,11 +19,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/component"
-	"github.com/openchoreo/openchoreo/internal/labels"
-	rlconfig "github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/component"
+	"github.com/openriti-platform/openriti/internal/labels"
+	rlconfig "github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 const (
@@ -44,30 +44,30 @@ var _ = Describe("ReleaseLine Controller", func() {
 	var (
 		r       *Reconciler
 		objects []client.Object
-		comp    *openchoreov1alpha1.Component
+		comp    *openritiv1alpha1.Component
 	)
 
-	newLine := func(name string) *openchoreov1alpha1.ReleaseLine {
-		return &openchoreov1alpha1.ReleaseLine{
+	newLine := func(name string) *openritiv1alpha1.ReleaseLine {
+		return &openritiv1alpha1.ReleaseLine{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec: openchoreov1alpha1.ReleaseLineSpec{
-				Owner: openchoreov1alpha1.ReleaseLineOwner{ProjectName: project, ComponentName: compName},
+			Spec: openritiv1alpha1.ReleaseLineSpec{
+				Owner: openritiv1alpha1.ReleaseLineOwner{ProjectName: project, ComponentName: compName},
 			},
 		}
 	}
-	newWorkload := func(name, line, image string) *openchoreov1alpha1.Workload {
-		return &openchoreov1alpha1.Workload{
+	newWorkload := func(name, line, image string) *openritiv1alpha1.Workload {
+		return &openritiv1alpha1.Workload{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec: openchoreov1alpha1.WorkloadSpec{
-				Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: project, ComponentName: compName, ReleaseLine: line},
-				WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-					Container: openchoreov1alpha1.Container{Image: image},
+			Spec: openritiv1alpha1.WorkloadSpec{
+				Owner: openritiv1alpha1.WorkloadOwner{ProjectName: project, ComponentName: compName, ReleaseLine: line},
+				WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+					Container: openritiv1alpha1.Container{Image: image},
 				},
 			},
 		}
 	}
-	fetchLine := func(g Gomega, name string) *openchoreov1alpha1.ReleaseLine {
-		l := &openchoreov1alpha1.ReleaseLine{}
+	fetchLine := func(g Gomega, name string) *openritiv1alpha1.ReleaseLine {
+		l := &openritiv1alpha1.ReleaseLine{}
 		g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: ns}, l)).To(Succeed())
 		return l
 	}
@@ -78,9 +78,9 @@ var _ = Describe("ReleaseLine Controller", func() {
 		}
 	}
 	// reconcileUntil reconciles the line until its Ready condition has the reason.
-	reconcileUntil := func(name string, reason controller.ConditionReason) *openchoreov1alpha1.ReleaseLine {
+	reconcileUntil := func(name string, reason controller.ConditionReason) *openritiv1alpha1.ReleaseLine {
 		GinkgoHelper()
-		var line *openchoreov1alpha1.ReleaseLine
+		var line *openritiv1alpha1.ReleaseLine
 		Eventually(func(g Gomega) {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: name, Namespace: ns}})
 			g.Expect(err).NotTo(HaveOccurred())
@@ -91,8 +91,8 @@ var _ = Describe("ReleaseLine Controller", func() {
 		}, timeout, interval).Should(Succeed())
 		return line
 	}
-	bindingsOf := func(g Gomega) []openchoreov1alpha1.ReleaseBinding {
-		list := &openchoreov1alpha1.ReleaseBindingList{}
+	bindingsOf := func(g Gomega) []openritiv1alpha1.ReleaseBinding {
+		list := &openritiv1alpha1.ReleaseBindingList{}
 		g.Expect(k8sClient.List(ctx, list, client.InNamespace(ns),
 			client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: compName})).To(Succeed())
 		return list.Items
@@ -106,39 +106,39 @@ var _ = Describe("ReleaseLine Controller", func() {
 			steps:    component.NewSteps(k8sClient, k8sClient.Scheme(), record.NewFakeRecorder(100)),
 		}
 		objects = nil
-		comp = &openchoreov1alpha1.Component{
+		comp = &openritiv1alpha1.Component{
 			ObjectMeta: metav1.ObjectMeta{Name: compName, Namespace: ns},
-			Spec: openchoreov1alpha1.ComponentSpec{
-				Owner:         openchoreov1alpha1.ComponentOwner{ProjectName: project},
-				ComponentType: openchoreov1alpha1.ComponentTypeRef{Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType, Name: "deployment/" + ctName},
+			Spec: openritiv1alpha1.ComponentSpec{
+				Owner:         openritiv1alpha1.ComponentOwner{ProjectName: project},
+				ComponentType: openritiv1alpha1.ComponentTypeRef{Kind: openritiv1alpha1.ComponentTypeRefKindComponentType, Name: "deployment/" + ctName},
 				AutoDeploy:    true,
 				Parameters:    &runtime.RawExtension{Raw: []byte(`{"replicas":1,"resources":{"cpu":"100m","memory":"128Mi"}}`)},
 			},
 		}
 		create(
-			&openchoreov1alpha1.ComponentType{
+			&openritiv1alpha1.ComponentType{
 				ObjectMeta: metav1.ObjectMeta{Name: ctName, Namespace: ns},
-				Spec: openchoreov1alpha1.ComponentTypeSpec{
+				Spec: openritiv1alpha1.ComponentTypeSpec{
 					WorkloadType: "deployment",
-					Resources: []openchoreov1alpha1.ResourceTemplate{{
+					Resources: []openritiv1alpha1.ResourceTemplate{{
 						ID:       "deployment",
 						Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment"}`)},
 					}},
 				},
 			},
-			&openchoreov1alpha1.Project{
+			&openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{Name: project, Namespace: ns},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: pipelineName},
-					Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: pipelineName},
+					Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 				},
 			},
-			&openchoreov1alpha1.DeploymentPipeline{
+			&openritiv1alpha1.DeploymentPipeline{
 				ObjectMeta: metav1.ObjectMeta{Name: pipelineName, Namespace: ns},
-				Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-					PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-						SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-						TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{Name: "staging"}},
+				Spec: openritiv1alpha1.DeploymentPipelineSpec{
+					PromotionPaths: []openritiv1alpha1.PromotionPath{{
+						SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: "dev"},
+						TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{Name: "staging"}},
 					}},
 				},
 			},
@@ -147,9 +147,9 @@ var _ = Describe("ReleaseLine Controller", func() {
 
 	AfterEach(func() {
 		for _, list := range []client.ObjectList{
-			&openchoreov1alpha1.ReleaseLineList{}, &openchoreov1alpha1.ComponentReleaseList{},
-			&openchoreov1alpha1.ReleaseBindingList{}, &openchoreov1alpha1.WorkloadList{},
-			&openchoreov1alpha1.WorkflowRunList{},
+			&openritiv1alpha1.ReleaseLineList{}, &openritiv1alpha1.ComponentReleaseList{},
+			&openritiv1alpha1.ReleaseBindingList{}, &openritiv1alpha1.WorkloadList{},
+			&openritiv1alpha1.WorkflowRunList{},
 		} {
 			Expect(k8sClient.List(ctx, list, client.InNamespace(ns))).To(Succeed())
 			Expect(meta.EachListItem(list, func(o runtime.Object) error {
@@ -186,8 +186,10 @@ var _ = Describe("ReleaseLine Controller", func() {
 			}
 
 			By("Verifying the v2 release carries its line, its workload, and merged parameters")
-			cr := &openchoreov1alpha1.ComponentRelease{}
-			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: releases[v2Line], Namespace: ns}, cr)).To(Succeed())
+			cr := &openritiv1alpha1.ComponentRelease{}
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: releases[v2Line], Namespace: ns}, cr)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
 			Expect(cr.Spec.Owner.ReleaseLine).To(Equal(v2Line))
 			Expect(cr.Spec.Workload.Container.Image).To(Equal("nginx:2"))
 			var params map[string]any
@@ -236,13 +238,13 @@ var _ = Describe("ReleaseLine Controller", func() {
 		It("removes the line's release, binding, workload and builds when the line is deleted", func() {
 			reconcileUntil(stableLine, ReasonComponentReleaseReady)
 			reconcileUntil(v2Line, ReasonComponentReleaseReady)
-			build := func(line string) *openchoreov1alpha1.WorkflowRun {
-				return &openchoreov1alpha1.WorkflowRun{
+			build := func(line string) *openritiv1alpha1.WorkflowRun {
+				return &openritiv1alpha1.WorkflowRun{
 					ObjectMeta: metav1.ObjectMeta{Name: "rl-build-" + line, Namespace: ns, Labels: map[string]string{
 						labels.LabelKeyProjectName: project, labels.LabelKeyComponentName: compName, labels.LabelKeyReleaseLine: line,
 					}},
-					Spec: openchoreov1alpha1.WorkflowRunSpec{Workflow: openchoreov1alpha1.WorkflowRunConfig{
-						Kind: openchoreov1alpha1.WorkflowRefKindClusterWorkflow, Name: "builder"}},
+					Spec: openritiv1alpha1.WorkflowRunSpec{Workflow: openritiv1alpha1.WorkflowRunConfig{
+						Kind: openritiv1alpha1.WorkflowRefKindClusterWorkflow, Name: "builder"}},
 				}
 			}
 			create(build(v2Line), build(stableLine))
@@ -251,7 +253,7 @@ var _ = Describe("ReleaseLine Controller", func() {
 			Eventually(func(g Gomega) {
 				_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: v2Line, Namespace: ns}})
 				g.Expect(err).NotTo(HaveOccurred())
-				err = k8sClient.Get(ctx, types.NamespacedName{Name: v2Line, Namespace: ns}, &openchoreov1alpha1.ReleaseLine{})
+				err = k8sClient.Get(ctx, types.NamespacedName{Name: v2Line, Namespace: ns}, &openritiv1alpha1.ReleaseLine{})
 				g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
 			}, timeout, interval).Should(Succeed())
 
@@ -262,12 +264,12 @@ var _ = Describe("ReleaseLine Controller", func() {
 				}
 				g.Expect(lines).To(Equal(map[string]bool{stableLine: true}))
 
-				wl := &openchoreov1alpha1.Workload{}
+				wl := &openritiv1alpha1.Workload{}
 				err := k8sClient.Get(ctx, types.NamespacedName{Name: "rl-wl-v2", Namespace: ns}, wl)
 				g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
 				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "rl-wl-stable", Namespace: ns}, wl)).To(Succeed())
 
-				run := &openchoreov1alpha1.WorkflowRun{}
+				run := &openritiv1alpha1.WorkflowRun{}
 				err = k8sClient.Get(ctx, types.NamespacedName{Name: "rl-build-" + v2Line, Namespace: ns}, run)
 				g.Expect(apierrors.IsNotFound(err)).To(BeTrue())
 				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "rl-build-" + stableLine, Namespace: ns}, run)).To(Succeed())

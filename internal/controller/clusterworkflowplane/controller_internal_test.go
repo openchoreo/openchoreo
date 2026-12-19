@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflowplane
@@ -12,17 +12,17 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 // ---------- shouldIgnoreReconcile ----------
 
 func TestShouldIgnoreReconcile_NoConditions(t *testing.T) {
 	r := &Reconciler{}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 	if r.shouldIgnoreReconcile(cwp) {
 		t.Error("expected false when no conditions are set")
 	}
@@ -30,7 +30,7 @@ func TestShouldIgnoreReconcile_NoConditions(t *testing.T) {
 
 func TestShouldIgnoreReconcile_WithCreatedCondition(t *testing.T) {
 	r := &Reconciler{}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 	cwp.Status.Conditions = []metav1.Condition{NewClusterWorkflowPlaneCreatedCondition(1)}
 	if !r.shouldIgnoreReconcile(cwp) {
 		t.Error("expected true when Created condition is present")
@@ -39,7 +39,7 @@ func TestShouldIgnoreReconcile_WithCreatedCondition(t *testing.T) {
 
 func TestShouldIgnoreReconcile_WithUnrelatedCondition(t *testing.T) {
 	r := &Reconciler{}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 	cwp.Status.Conditions = []metav1.Condition{
 		{
 			Type:               "SomeOtherCondition",
@@ -57,7 +57,7 @@ func TestShouldIgnoreReconcile_WithUnrelatedCondition(t *testing.T) {
 
 func TestPopulateAgentConnectionStatus_NilGateway(t *testing.T) {
 	r := &Reconciler{GatewayClient: nil}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 		t.Errorf("expected nil error when GatewayClient is nil, got: %v", err)
 	}
@@ -74,9 +74,9 @@ func TestPopulateAgentConnectionStatus_Connected_SingleAgent(t *testing.T) {
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-1"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-1"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-1"},
 	}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -103,9 +103,9 @@ func TestPopulateAgentConnectionStatus_Connected_HAMode(t *testing.T) {
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-ha"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-ha"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-ha"},
 	}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -123,11 +123,11 @@ func TestPopulateAgentConnectionStatus_AlreadyConnected_NoTransition(t *testing.
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-already"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-already"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-already"},
 	}
-	cwp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{Connected: true}
+	cwp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{Connected: true}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -144,11 +144,11 @@ func TestPopulateAgentConnectionStatus_DisconnectedTransition(t *testing.T) {
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-down"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-down"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-down"},
 	}
-	cwp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{Connected: true}
+	cwp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{Connected: true}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -170,11 +170,11 @@ func TestPopulateAgentConnectionStatus_AlreadyDisconnected_NoTransition(t *testi
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-still-down"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-still"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-still"},
 	}
-	cwp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{Connected: false}
+	cwp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{Connected: false}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -188,9 +188,9 @@ func TestPopulateAgentConnectionStatus_GatewayError(t *testing.T) {
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-err"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-err"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-err"},
 	}
 	if err := r.populateAgentConnectionStatus(context.Background(), cwp); err == nil {
 		t.Error("expected error when gateway returns 500")
@@ -204,9 +204,9 @@ func TestNotifyGateway_Success(t *testing.T) {
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-notify"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-notify"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-notify"},
 	}
 	if err := r.notifyGateway(context.Background(), cwp, "updated"); err != nil {
 		t.Errorf("unexpected error: %v", err)
@@ -221,9 +221,9 @@ func TestNotifyGateway_Failure(t *testing.T) {
 	defer shutdown()
 
 	r := &Reconciler{GatewayClient: gwClient}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-notify-err"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-notify-err"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-notify-err"},
 	}
 	if err := r.notifyGateway(context.Background(), cwp, "updated"); err == nil {
 		t.Error("expected error when gateway returns 500")
@@ -235,9 +235,9 @@ func TestNotifyGateway_Failure(t *testing.T) {
 func TestInvalidateCache(t *testing.T) {
 	mgr := kubernetesClient.NewManager()
 	r := &Reconciler{ClientMgr: mgr, CacheVersion: "v2"}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-cache"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-cache"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-cache"},
 	}
 	// Should not panic; covers the RemoveClient call.
 	r.invalidateCache(context.Background(), cwp)
@@ -247,9 +247,9 @@ func TestInvalidateCache(t *testing.T) {
 
 func TestFinalize_NoFinalizer(t *testing.T) {
 	r := &Reconciler{}
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{Name: "cwp-no-finalizer"},
-		Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-noop"},
+		Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-noop"},
 	}
 	if controllerutil.ContainsFinalizer(cwp, ClusterWorkflowPlaneCleanupFinalizer) {
 		t.Fatal("precondition: cwp must not have the cleanup finalizer")
@@ -312,9 +312,9 @@ func TestPopulateAgentConnectionStatus_RenotifiesOnMissingGrant(t *testing.T) {
 			defer shutdown()
 
 			r := &Reconciler{GatewayClient: gwClient}
-			cwp := &openchoreov1alpha1.ClusterWorkflowPlane{
+			cwp := &openritiv1alpha1.ClusterWorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "cwp-1"},
-				Spec:       openchoreov1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-1"},
+				Spec:       openritiv1alpha1.ClusterWorkflowPlaneSpec{PlaneID: "plane-1"},
 			}
 			if err := r.populateAgentConnectionStatus(context.Background(), cwp); err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -357,10 +357,10 @@ func TestPopulateAgentConnectionStatus_LastHeartbeatTime(t *testing.T) {
 			defer shutdown()
 
 			r := &Reconciler{GatewayClient: gwClient}
-			plane := &openchoreov1alpha1.ClusterWorkflowPlane{
+			plane := &openritiv1alpha1.ClusterWorkflowPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "plane-1"},
 			}
-			plane.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{
+			plane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
 				Connected:         true,
 				LastHeartbeatTime: &metav1.Time{Time: recorded},
 			}

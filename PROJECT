@@ -2,146 +2,146 @@
 # This file is used to track the info used to scaffold your project
 # and allow the plugins properly work.
 # More info: https://book.kubebuilder.io/reference/project-config.html
-domain: openchoreo.dev
+domain: openriti.dev
 layout:
 - go.kubebuilder.io/v4
-projectName: openchoreo
-repo: github.com/openchoreo/openchoreo
+projectName: openriti
+repo: github.com/openriti-platform/openriti
 resources:
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Project
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Component
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ComponentType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Trait
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Workload
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: RenderedRelease
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: WorkflowPlane
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Workflow
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: WorkflowRun
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: SecretReference
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ComponentRelease
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ReleaseBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
-- domain: openchoreo.dev
-  group: openchoreo.dev
+- domain: openriti.dev
+  group: openriti.dev
   kind: ComponentType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
   webhooks:
     validation: true
     webhookVersion: v1
-- domain: openchoreo.dev
-  group: openchoreo.dev
+- domain: openriti.dev
+  group: openriti.dev
   kind: Component
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
   webhooks:
     defaulting: true
     validation: true
     webhookVersion: v1
-- domain: openchoreo.dev
-  group: openchoreo.dev
+- domain: openriti.dev
+  group: openriti.dev
   kind: Trait
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
   webhooks:
     validation: true
     webhookVersion: v1
-- domain: openchoreo.dev
-  group: openchoreo.dev
+- domain: openriti.dev
+  group: openriti.dev
   kind: ComponentRelease
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
   webhooks:
     defaulting: true
     validation: true
     webhookVersion: v1
-- domain: openchoreo.dev
-  group: openchoreo.dev
+- domain: openriti.dev
+  group: openriti.dev
   kind: ReleaseBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
   webhooks:
     defaulting: true
@@ -151,109 +151,109 @@ resources:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ComponentWorkflow
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ComponentWorkflowRun
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ObservabilityPlane
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ObservabilityAlertsNotificationChannel
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ObservabilityAlertRule
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterDataPlane
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterWorkflowPlane
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterObservabilityPlane
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: AuthzRole
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: AuthzRoleBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterAuthzRole
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterAuthzRoleBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
-  group: openchoreo.dev
+  domain: openriti.dev
+  group: openriti.dev
   kind: ClusterComponentType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
-  group: openchoreo.dev
+  domain: openriti.dev
+  group: openriti.dev
   kind: ClusterTrait
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
-- domain: openchoreo.dev
-  group: openchoreo.dev
+- domain: openriti.dev
+  group: openriti.dev
   kind: ClusterTrait
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
   webhooks:
     validation: true
@@ -261,116 +261,116 @@ resources:
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
-  group: openchoreo.dev
+  domain: openriti.dev
+  group: openriti.dev
   kind: ClusterWorkflow
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ResourceType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterResourceType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Resource
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ResourceRelease
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ResourceReleaseBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ProjectType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterProjectType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ProjectRelease
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ProjectReleaseBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: EndpointType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: ClusterEndpointType
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: Endpoint
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: EndpointRelease
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 - api:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: openchoreo.dev
+  domain: openriti.dev
   kind: EndpointReleaseBinding
-  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  path: github.com/openriti-platform/openriti/api/v1alpha1
   version: v1alpha1
 version: "3"

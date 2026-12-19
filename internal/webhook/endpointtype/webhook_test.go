@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointtype
@@ -11,14 +11,14 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // The endpoint-type validator's contract is covered in
 // internal/validation/endpoint/endpointtype_test.go; these only verify
 // dispatch through ValidateCreate/Update/Delete and the error shape.
-func route(name string) openchoreodevv1alpha1.ResourceTemplate {
-	return openchoreodevv1alpha1.ResourceTemplate{
+func route(name string) openritidevv1alpha1.ResourceTemplate {
+	return openritidevv1alpha1.ResourceTemplate{
 		ID: "route",
 		Template: &runtime.RawExtension{Raw: []byte(
 			`{"apiVersion":"gateway.networking.k8s.io/v1","kind":"HTTPRoute","metadata":{"name":"` + name + `"}}`)},
@@ -36,9 +36,9 @@ var _ = Describe("EndpointType Webhook", func() {
 		validator = Validator{}
 	})
 
-	newType := func(tmpl openchoreodevv1alpha1.ResourceTemplate) *openchoreodevv1alpha1.EndpointType {
-		return &openchoreodevv1alpha1.EndpointType{
-			Spec: openchoreodevv1alpha1.EndpointTypeSpec{Resources: []openchoreodevv1alpha1.ResourceTemplate{tmpl}},
+	newType := func(tmpl openritidevv1alpha1.ResourceTemplate) *openritidevv1alpha1.EndpointType {
+		return &openritidevv1alpha1.EndpointType{
+			Spec: openritidevv1alpha1.EndpointTypeSpec{Resources: []openritidevv1alpha1.ResourceTemplate{tmpl}},
 		}
 	}
 
@@ -69,7 +69,7 @@ var _ = Describe("EndpointType Webhook", func() {
 	})
 
 	It("rejects the wrong object type", func() {
-		_, err := validator.ValidateCreate(ctx, &openchoreodevv1alpha1.ClusterEndpointType{})
+		_, err := validator.ValidateCreate(ctx, &openritidevv1alpha1.ClusterEndpointType{})
 		Expect(err).To(HaveOccurred())
 	})
 })

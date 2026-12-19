@@ -1,6 +1,6 @@
-# test/ui — OpenChoreo Backstage UI tests
+# test/ui — OpenRiti Backstage UI tests
 
-Playwright tests that drive the Backstage portal end-to-end in Chromium against a running OpenChoreo cluster — sign-in, catalog, component lifecycle, and role-based access, asserted through the real UI.
+Playwright tests that drive the Backstage portal end-to-end in Chromium against a running OpenRiti cluster — sign-in, catalog, component lifecycle, and role-based access, asserted through the real UI.
 
 ## Structure
 
@@ -26,7 +26,7 @@ make e2e.setup E2E_WITH_UI=true   # e2e cluster with Backstage enabled (or `make
 cd test/ui
 npm ci
 npx playwright install --with-deps chromium
-UI_BASE_URL=http://openchoreo.e2e-cp.local:28080 npm test
+UI_BASE_URL=http://openriti.e2e-cp.local:28080 npm test
 ```
 
 For a fresh install the test identities (PE, Dev, ABAC-restricted) are seeded automatically by ThunderID's bootstrap; on an already-installed cluster run `scripts/seed-idp-users.sh` (ThunderID is briefly down while it re-runs the setup Job). To watch a run, use `PWSLOWMO=1000 npx playwright test --headed`.
@@ -56,7 +56,7 @@ Specs sign in through the real Thunder OIDC redirect (the shared helper in `fixt
 The `auth/pkce-login` spec spawns `occ` as a host process, so the e2e hostnames must resolve via real DNS (Chromium's resolver rules don't apply):
 
 ```sh
-sudo sh -c 'echo "127.0.0.1 openchoreo.e2e-cp.local api.e2e-cp.local thunder.e2e-cp.local observer.e2e-op.local" >> /etc/hosts'
+sudo sh -c 'echo "127.0.0.1 openriti.e2e-cp.local api.e2e-cp.local thunder.e2e-cp.local observer.e2e-op.local" >> /etc/hosts'
 ```
 
 It also needs the `occ` binary (`make go.build.occ`, auto-resolved from `bin/dist/`, override with `OCC_BIN`) and uses `OCC_CONTROL_PLANE_URL` (default `http://api.e2e-cp.local:28080`) for the API — distinct from `UI_BASE_URL`, which is the portal.
@@ -70,7 +70,7 @@ The exact steps each spec performs. Click a spec to expand; the source link poin
 
 Source: [`specs/auth/sign-in.spec.ts:14`](specs/auth/sign-in.spec.ts#L14)
 
-1. Navigate to `/` and click the on-page `Sign In` button (OpenChoreo OIDC provider)
+1. Navigate to `/` and click the on-page `Sign In` button (OpenRiti OIDC provider)
 2. Fill the Thunder login gate with the platform-engineer credentials and submit
 3. Wait for the `Home` link in the Backstage sidebar — proof the OIDC redirect round-tripped and a session exists
 4. Assert the page title matches the portal
@@ -214,10 +214,10 @@ Source: [`specs/observability/observability-panels.spec.ts`](specs/observability
 
 Source: [`specs/audit/audit-logs.spec.ts`](specs/audit/audit-logs.spec.ts)
 
-1. Self-skips unless `ClusterObservabilityPlane "default"` exists; requires `make e2e.setup E2E_WITH_UI=true E2E_WITH_OBSERVABILITY=true`, which enables audit on openchoreo-api, the observer, and the OpenSearch logs module
+1. Self-skips unless `ClusterObservabilityPlane "default"` exists; requires `make e2e.setup E2E_WITH_UI=true E2E_WITH_OBSERVABILITY=true`, which enables audit on openriti-api, the observer, and the OpenSearch logs module
 2. As PE, opens `/audit-logs`; asserts the heading, filter bar, "Last 7 days" time range, "Oldest First" sort, and the fixed table columns
-3. Creates a project through the scaffolder and confirms it with kubectl, then deep-links to `/audit-logs?f=action:create_project&f=resource.name:<project>&timeRange=1h&sort=desc` and clicks Refresh until the record is ingested; asserts exactly one row, actor `platform-engineer@openchoreo.dev`, result `success`, surface `rest`
-4. Opens the record drawer; asserts "via the REST API", the actor, category `management`, producer `openchoreo-api`, and the request line, then clicks the actor value and asserts it becomes an `actor.id:` filter chip that still matches the record
+3. Creates a project through the scaffolder and confirms it with kubectl, then deep-links to `/audit-logs?f=action:create_project&f=resource.name:<project>&timeRange=1h&sort=desc` and clicks Refresh until the record is ingested; asserts exactly one row, actor `platform-engineer@openriti.dev`, result `success`, surface `rest`
+4. Opens the record drawer; asserts "via the REST API", the actor, category `management`, producer `openriti-api`, and the request line, then clicks the actor value and asserts it becomes an `actor.id:` filter chip that still matches the record
 5. Deletes the project from its entity page, confirms it is gone with kubectl, and finds the matching `delete_project` record
 6. As the developer, opens `/audit-logs` and asserts "Insufficient Permissions" with no table rendered
 

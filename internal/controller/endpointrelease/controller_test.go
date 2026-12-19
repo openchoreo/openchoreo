@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointrelease
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("EndpointRelease Controller", func() {
@@ -27,27 +27,27 @@ var _ = Describe("EndpointRelease Controller", func() {
 			Name:      resourceName,
 			Namespace: "default",
 		}
-		endpointrelease := &openchoreov1alpha1.EndpointRelease{}
+		endpointrelease := &openritiv1alpha1.EndpointRelease{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind EndpointRelease")
 			err := k8sClient.Get(ctx, typeNamespacedName, endpointrelease)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreov1alpha1.EndpointRelease{
+				resource := &openritiv1alpha1.EndpointRelease{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreov1alpha1.EndpointReleaseSpec{
-						Owner: openchoreov1alpha1.EndpointReleaseOwner{
+					Spec: openritiv1alpha1.EndpointReleaseSpec{
+						Owner: openritiv1alpha1.EndpointReleaseOwner{
 							ProjectName:  "test-project",
 							EndpointName: "test-endpoint",
 						},
-						EndpointType: openchoreov1alpha1.EndpointReleaseEndpointType{
-							Kind: openchoreov1alpha1.EndpointTypeRefKindEndpointType,
+						EndpointType: openritiv1alpha1.EndpointReleaseEndpointType{
+							Kind: openritiv1alpha1.EndpointTypeRefKindEndpointType,
 							Name: "http-route",
-							Spec: openchoreov1alpha1.EndpointTypeSpec{
-								Resources: []openchoreov1alpha1.ResourceTemplate{
+							Spec: openritiv1alpha1.EndpointTypeSpec{
+								Resources: []openritiv1alpha1.ResourceTemplate{
 									{
 										ID: "route",
 										Template: &runtime.RawExtension{
@@ -57,11 +57,11 @@ var _ = Describe("EndpointRelease Controller", func() {
 								},
 							},
 						},
-						Visibility: []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
-						BackendRefs: []openchoreov1alpha1.EndpointBackendRef{{
+						Visibility: []openritiv1alpha1.EndpointVisibility{openritiv1alpha1.EndpointVisibilityExternal},
+						BackendRefs: []openritiv1alpha1.EndpointBackendRef{{
 							Name:      "stable",
-							Kind:      openchoreov1alpha1.EndpointBackendKindComponent,
-							Component: &openchoreov1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"},
+							Kind:      openritiv1alpha1.EndpointBackendKindComponent,
+							Component: &openritiv1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"},
 						}},
 					},
 				}
@@ -71,7 +71,7 @@ var _ = Describe("EndpointRelease Controller", func() {
 
 		AfterEach(func() {
 			// Cleanup logic after each test, like removing the resource instance.
-			resource := &openchoreov1alpha1.EndpointRelease{}
+			resource := &openritiv1alpha1.EndpointRelease{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

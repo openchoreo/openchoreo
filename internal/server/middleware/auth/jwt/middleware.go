@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package jwt
@@ -11,8 +11,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	apilogger "github.com/openchoreo/openchoreo/internal/server/middleware/logger"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	apilogger "github.com/openriti-platform/openriti/internal/server/middleware/logger"
 )
 
 // Middleware creates a new JWT authentication middleware with the given configuration

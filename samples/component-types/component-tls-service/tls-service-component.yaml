@@ -6,13 +6,13 @@
 # - Mounting a self-signed cert + nginx config into the pod via container.files
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: tls-service
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
-    openchoreo.dev/description: "A long-running service exposed via Gateway API TLSRoute (SNI passthrough; the workload terminates TLS)"
+    openriti.dev/legacy-endpoints: "true"
+    openriti.dev/description: "A long-running service exposed via Gateway API TLSRoute (SNI passthrough; the workload terminates TLS)"
 spec:
   workloadType: deployment
 
@@ -67,9 +67,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   env: ${dependencies.toContainerEnvs()}
                   volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
               volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
@@ -94,9 +94,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: TLSRoute
         metadata:
-          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          name: ${riti_generate_name(metadata.componentName, endpoint.key)}
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external", "openchoreo.dev/tls-mode": "passthrough"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external", "openriti.dev/tls-mode": "passthrough"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -125,7 +125,7 @@ spec:
             ${config.value}
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-tls-service
@@ -139,7 +139,7 @@ spec:
     name: deployment/tls-service
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-tls-service-workload
@@ -176,61 +176,60 @@ spec:
         mountPath: /etc/nginx/certs
         value: |
           -----BEGIN CERTIFICATE-----
-          MIIDpjCCAo6gAwIBAgIUDUN8fbNm2Gh0uiUJEtJX6JfckHYwDQYJKoZIhvcNAQEL
-          BQAwNzE1MDMGA1UEAwwsZGV2ZWxvcG1lbnQtZGVmYXVsdC5vcGVuY2hvcmVvYXBp
-          cy5sb2NhbGhvc3QwHhcNMjYwNTIyMDgzNDI2WhcNMzYwNTE5MDgzNDI2WjA3MTUw
-          MwYDVQQDDCxkZXZlbG9wbWVudC1kZWZhdWx0Lm9wZW5jaG9yZW9hcGlzLmxvY2Fs
-          aG9zdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAKjAqaEarNasotHU
-          R0LN2nztHsMJyu+NIf+R2VdblCiPX6CFyGP9b5uj07ONSp9WildKb4XuyOgrKIKd
-          3TpHWooBX4+j4ptj6Z0p4ttjCuTK8eVVu7YJ+5yeP1RPLb7ALuv5BKFNcAMorH/C
-          bVd/b7mivGe9AwyGkPQjbB/7CQXm89s9cT6N5D39/IrIeSAG8pSgcNzAYjD8QLII
-          eYZLYu9f79lOP8r2ygIR/EH1/jVO2PTLtAIDWz2ID3trpRyHNP7pVrN8g8QSuQ+b
-          OvOXmJKnn4p3JlA00ku06FDFhnACTlH6Wi4vHJ4o+BsQhBKG7QcNJy0bV3Nt6kgK
-          jF/yQ7cCAwEAAaOBqTCBpjAdBgNVHQ4EFgQU6rwop7oXXpZgSuV4eMN9Hbxen0Yw
-          HwYDVR0jBBgwFoAU6rwop7oXXpZgSuV4eMN9Hbxen0YwDwYDVR0TAQH/BAUwAwEB
-          /zBTBgNVHREETDBKgixkZXZlbG9wbWVudC1kZWZhdWx0Lm9wZW5jaG9yZW9hcGlz
-          LmxvY2FsaG9zdIIaKi5vcGVuY2hvcmVvYXBpcy5sb2NhbGhvc3QwDQYJKoZIhvcN
-          AQELBQADggEBAIh+di0vNyxKlI7CBZ8V0MyfKZP1GfanIuWLLM6oBLij8YSg9h+B
-          Es/Tfmis9AIksfKP6CFMfYrbx4MWG85ot+LsjwoXNivL8CRBj++6qi2e4w5uNXUV
-          +w+m9qV0MG7sF065+AP1YK0w93Wb75nux/bbIqIiQwnSmkGDwKul2yfZrn9rsaYY
-          sxBG+wppqZ7bXvDgwXQ398yIljRbMYvKxk/aP+gAB+dJarf0JRdsJxaChhy6ZVUS
-          vVQG7uh3c65UnStDRns0IwSosNp1cVjxZT/VsF/fRU2NiG4X5zCYwz9j/t2QBOKx
-          cOWDj4zpHlXkJnSKQDlGWaivxUiNWyoZbwE=
+          MIIDfTCCAmWgAwIBAgIUer6DWQ2JeHya4nUMgYnbhAumovgwDQYJKoZIhvcNAQEL
+          BQAwNTEzMDEGA1UEAwwqZGV2ZWxvcG1lbnQtZGVmYXVsdC5vcGVucml0aWFwaXMu
+          bG9jYWxob3N0MB4XDTI2MTIxNzA5NTgwNVoXDTM2MTIxNDA5NTgwNVowNTEzMDEG
+          A1UEAwwqZGV2ZWxvcG1lbnQtZGVmYXVsdC5vcGVucml0aWFwaXMubG9jYWxob3N0
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnL33Cpl+vax5O7hkn03Q
+          myOnBs/rnYTJjSYC09pBkZj4+s0RyX6GYGaSmQ8f4ly3tzXNu5Xw3moGj3y7xBAz
+          K2tQNAOticfGW9OR3jMuYsk2l3ZtFxcTUdx8w3Fa1RRTKhqUNbWs48dACXlfWL88
+          ffgneG6vkPUcCuN0QQNYW8w52+9qLBIBELVFYKMHzlLbMP3VjjhGGQ32Gbdztnb4
+          1YZmVdZ9cf+g9eNRi7P0QqlFoX6fiD689EBjCV640nyYhVy36dyrdpMPRGc1ygl0
+          1V09Wjj4hIxD+Q5Oy3RMACjOZRZErhAZkIjUo61x50q756rjrXnfZ4TEO4igw+uW
+          YQIDAQABo4GEMIGBMB0GA1UdDgQWBBSoaFlVUAopGP9QkaR4f+FgSIOFDTAPBgNV
+          HRMBAf8EBTADAQH/ME8GA1UdEQRIMEaCKmRldmVsb3BtZW50LWRlZmF1bHQub3Bl
+          bnJpdGlhcGlzLmxvY2FsaG9zdIIYKi5vcGVucml0aWFwaXMubG9jYWxob3N0MA0G
+          CSqGSIb3DQEBCwUAA4IBAQBS22bLbGr0qs4KKDJGvLhS9AJo+y5Bd+EvA4ppQAIo
+          XMMmkCl5jxSmgB/JBoUbEw6PzyBAQ30QcW+Jzmq9pJukCPCZwLW9+Z/um4ZpLOwL
+          yNtm+hqUdidXjIiAiHlJOaN1vgOOGZq+WXZ28MXVaJ+x/QCNKZxW2OrL3sEZQI3I
+          T1UP0eohHyaLeXONwMaWQIOLWzOoy4YI/TUlfN9f4GrcRPiLMhsM+9utgJuwQn/N
+          oib5dLTby/pwWyaGhLg3sHYwSCAx8R4EiO3ijPNA45zVcSOrczRO0G8kHfMlKZ0t
+          gj/gTw5K9N9CakXVZE8r4Wzqs6SYHLj7JAMmyD2xKiD2
           -----END CERTIFICATE-----
       - key: tls.key
         mountPath: /etc/nginx/certs
         value: |
           -----BEGIN PRIVATE KEY-----
-          MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCowKmhGqzWrKLR
-          1EdCzdp87R7DCcrvjSH/kdlXW5Qoj1+ghchj/W+bo9OzjUqfVopXSm+F7sjoKyiC
-          nd06R1qKAV+Po+KbY+mdKeLbYwrkyvHlVbu2Cfucnj9UTy2+wC7r+QShTXADKKx/
-          wm1Xf2+5orxnvQMMhpD0I2wf+wkF5vPbPXE+jeQ9/fyKyHkgBvKUoHDcwGIw/ECy
-          CHmGS2LvX+/ZTj/K9soCEfxB9f41Ttj0y7QCA1s9iA97a6UchzT+6VazfIPEErkP
-          mzrzl5iSp5+KdyZQNNJLtOhQxYZwAk5R+louLxyeKPgbEIQShu0HDSctG1dzbepI
-          Coxf8kO3AgMBAAECggEAGbOaQki7SUjq1XV00wZiQAOnW0I7D8gZhQC0LvtqMdFA
-          WcT2c9AuNvC5NhAPbPwzvr6+BJKNM9sa5OXhQ1aJwhoacVifE1agxoiSHiLUDmug
-          cvLfT4butPhfIdqbV4GSw+rd2yldpYWE3EKC/8APhqDz/ALMG5TFMAHTHn3P7n9y
-          i0gVUozms1zcATgRFmHAqYwRHRm7p7locqXnY81nEJHt3u1zcdA1+eH+0kNtv2/M
-          BTvwHjy3VDGVTBY94JazN/7qW1GDI9NMw7q1S1M39xXimgtgMibDd6Cf6AYRHzIa
-          hiMpDMqPFOrk2Q0FF6xPXfbnk29LAH+/Xv76DYFH+QKBgQDXXUhBdjXqZhdPdj5r
-          /YvMRnDWl24Y2RlxMMJofDyLn69eSD74e4N8/1hrutsX0EQ0wdGSFodbO8m3R/Z1
-          Dk35rxz6mXrTlMKjNy6tJ0+YR/K/1QodN5Jgfn+S2Zuj8iwYRTggl33wvqM16LjY
-          rVrVbxbrWiKIglNzmjMhcr4KWQKBgQDIl+WaaI66EHB4bIvw/OlhmDlonO/iLXNe
-          NLhJV8z7WL5RMfnxcuDb+t1Zr9byYCEBz7+IKK71tjA7dWwIUbZ8ZmCeXlxDZHtF
-          +Nsek7PhMwZjtIDQ/eKjFgGaIfnu315D5K4JHb+toxJ0I9rkGMVfg8vF9yNfNss9
-          8M+UxVbcjwKBgHYYJ8QFr0DuZH/lRgtviBYm1j9F4FBt0762zxP+dDDYCpD3qtgU
-          2qBTYMgKOZPQV2ZalbG2+tgza8Q+CM5dXrK4rHpaaPjWjPh1DPpUIRhO87TvfFFT
-          JMgW9ZuwCeGXrUhNxJ5Sk/PMhbDNAXeHb9SzyuyZi3AxjtNIThtcUQtZAoGAf79E
-          yR43b0WS6w5t3O6kjrPMM9RmbQt3ApLenk7dS2EL61fBjsQTceUE3N5ALKGNw8KT
-          ftox+mepteQlBfNMHVNxysnbRkwSudAvc/yqvQuq0QqeUvqtQCF+qbNjoX39YY2c
-          TE/2x1UoJnDDMSqZYCfmOVAX5cZWjz7yZBN9Kv8CgYASOIkxHUNPLP+tdZ3vJFrT
-          UYYzHIhYwHwLonU2MPmGmFN87w/LDCJHSgfgkqrcRat0VtN8A9xtj9U69ffUvJCa
-          KR+0ucvVUo3Vlr71Gmb5UG/u3/NhgHINgASBVZ0rKzdDTN9UeSNv5xsQzexkSN2e
-          fxJ63Q6XbJKNIZJhjjY0Vw==
+          MIIEuwIBADANBgkqhkiG9w0BAQEFAASCBKUwggShAgEAAoIBAQCcvfcKmX69rHk7
+          uGSfTdCbI6cGz+udhMmNJgLT2kGRmPj6zRHJfoZgZpKZDx/iXLe3Nc27lfDeagaP
+          fLvEEDMra1A0A62Jx8Zb05HeMy5iyTaXdm0XFxNR3HzDcVrVFFMqGpQ1tazjx0AJ
+          eV9Yvzx9+Cd4bq+Q9RwK43RBA1hbzDnb72osEgEQtUVgowfOUtsw/dWOOEYZDfYZ
+          t3O2dvjVhmZV1n1x/6D141GLs/RCqUWhfp+IPrz0QGMJXrjSfJiFXLfp3Kt2kw9E
+          ZzXKCXTVXT1aOPiEjEP5Dk7LdEwAKM5lFkSuEBmQiNSjrXHnSrvnquOted9nhMQ7
+          iKDD65ZhAgMBAAECgf9K0ZYa35CgLLQYZ1LT61EOvPX9sNvHVQGtXqrHqM2jsmGN
+          VlYnPteyxhBnZdDSb9YPBJ/JhMlCLo1ZimQWmT6gezLNoVo1BCd4FB9ZvkfMeXL8
+          DPIF4GRYe+cSMNaRRiJskENiLLzz/Y7G9vWMZ1ZFl/ultGNNAbNhGMtlcGaJ0Mxj
+          YbY2JuIqPx9LvvOFVnCV4S8homiS67EglSoVtx+cFv04eDCMtlJCg2/BplzeEjiq
+          Ou0iP2EcWdXv6qMPxgZ/pgtkjMv+SCjMiiV5Lws4yctdrvojdJeFbFQdWt2w0jBG
+          jo2LFyiGEf+249Hhsv7facfTlXKOLilB/Q6zK10CgYEA2H2l7qdEWMwqT0NrlFJx
+          XLWC0vyDvIsTBymVbh/7QtDnAQOEIgimSltI+D0YxfkHLpcutedTROSfOPeXr/yG
+          6dvXLwx2N3yi9g/GUuqdV3vr9kEInmzhJGhTgAjpwDy/TU0kP4lEdxffzN/tx46Z
+          WTg9YEyktOfeIPKHeI8yHm8CgYEAuVjhyKBSshQWTPbyOERjdkOBW8o6vRKHJ9HP
+          Sij2CY2aXs438Ie4t938m8eDDIXlXE5/sfqjKqLW6BqtHJLmaqKpr75oJpU3bNVP
+          t7Ckbp7tQ2xnW7jo3Che8hW+imkl4a037k8FqSU454jnm1KT5QxskEibMOktTpID
+          bf3IAC8CgYEAzf4ooD/qSa/i5k7Zk2Uq1rMji0yYsROIBH2t4P5vXzFVTOKinJus
+          Vv4rHYFNDDsbeVqDKLS2x8veMR9t5xea6/Sx+OObrMpcaVOzOvxgwHh6mnNhFxW0
+          2KaoJSDWAoQK5yvqvMYJLmS6H8BHCWYHRhy8UeA7rKMf+iureayPXOMCgYAmV0mV
+          i/yvU9JtJ2Rh2VvN2hcHWuUduZh110QPLjv/K+i0FeqieiDvAB/CRdpJG+WfW6m0
+          solQR5E3QFVxJL4/bti1PykiWhm2DMZJ1GOfcobYPLOA2NZqvHsvjun0jd3FOmTo
+          ijY8kDOeScbHbaSkbBaFHk/kJUg3CaNl/GqEBwKBgBdai5uFdCcQchwRpUTgxNJc
+          y8RaXcl+fMASLlVFIBTOUfCNV0rWav9zNBgid8cyX7IM/9WfM5dJP5yhBxFlH37N
+          38XOG049jkBQ5e1smz8lzRhH6vEh+366zIifSxeWOVd9TTgL78dKtFmNvjQAkmAX
+          sx3ZxlUecGddxvovYS+G
           -----END PRIVATE KEY-----
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-tls-service-development

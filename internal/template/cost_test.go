@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -94,7 +94,7 @@ func TestWithCostLimitOverridesDefault(t *testing.T) {
 }
 
 // Cost must be charged on every evaluation path, including the two that return before a
-// result is produced: oc_omit(), which short-circuits the walk, and an expression that
+// result is produced: riti_omit(), which short-circuits the walk, and an expression that
 // breaches the per-expression limit. Work performed counts even when its result is
 // discarded, or a template could spend the reconcile's whole allowance for free by making
 // every expression fail.
@@ -112,12 +112,12 @@ func TestBudgetIsChargedOnEveryEvaluationPath(t *testing.T) {
 		t.Fatal("expected an ordinary evaluation to charge the budget")
 	}
 
-	if _, err := e.Render(ctx, "${oc_omit()}", inputs); err != nil {
+	if _, err := e.Render(ctx, "${riti_omit()}", inputs); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	afterOmit := budget.Spent()
 	if afterOmit <= afterPlain {
-		t.Fatalf("expected oc_omit() to charge the budget: %d -> %d", afterPlain, afterOmit)
+		t.Fatalf("expected riti_omit() to charge the budget: %d -> %d", afterPlain, afterOmit)
 	}
 
 	if _, err := e.Render(ctx, hostileExpr, inputs); !errors.Is(err, ErrCostLimitExceeded) {

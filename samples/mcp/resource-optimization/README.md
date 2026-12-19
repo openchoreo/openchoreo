@@ -1,6 +1,6 @@
-# Resource Optimization with OpenChoreo MCP Server
+# Resource Optimization with OpenRiti MCP Server
 
-This guide walks you through a resource optimization scenario using the OpenChoreo MCP server and AI assistants. You'll intentionally over-provision services in the GCP Microservices Demo, then use AI-assisted analysis to detect the waste and right-size the deployments.
+This guide walks you through a resource optimization scenario using the OpenRiti MCP server and AI assistants. You'll intentionally over-provision services in the GCP Microservices Demo, then use AI-assisted analysis to detect the waste and right-size the deployments.
 
 ## Prerequisites
 
@@ -9,8 +9,8 @@ Before starting this guide, ensure you have completed all [prerequisites](../REA
 Additionally, you need:
 
 1. **GCP Microservices Demo deployed** — follow the [GCP Microservices Demo](../../gcp-microservices-demo/) sample to deploy the Online Boutique application
-2. **Observability plane** configured and running — see [Observability & Alerting](https://openchoreo.dev/docs/platform-engineer-guide/observability-alerting/) for setup instructions
-3. **Both MCP servers configured** — you need both the Control Plane and Observability Plane MCP servers connected to your AI assistant. See the [Configuration Guide](https://openchoreo.dev/docs/ai/mcp-servers)
+2. **Observability plane** configured and running — see [Observability & Alerting](https://openriti.dev/docs/platform-engineer-guide/observability-alerting/) for setup instructions
+3. **Both MCP servers configured** — you need both the Control Plane and Observability Plane MCP servers connected to your AI assistant. See the [Configuration Guide](https://openriti.dev/docs/ai/mcp-servers)
 
 ## What You'll Learn
 
@@ -35,7 +35,7 @@ These lightweight services typically use a fraction of these resources.
 
 ## Step 1: Introduce Over-Provisioning
 
-Patch the ReleaseBindings with excessive resource allocations. This is the OpenChoreo-native way to configure resources — patching deployments directly would be overwritten by the controllers.
+Patch the ReleaseBindings with excessive resource allocations. This is the OpenRiti-native way to configure resources — patching deployments directly would be overwritten by the controllers.
 
 ```bash
 # Over-provision frontend: 2 CPU / 2Gi memory

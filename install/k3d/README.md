@@ -1,6 +1,6 @@
-# k3d Setup for OpenChoreo
+# k3d Setup for OpenRiti
 
-Local development setups for OpenChoreo using k3d (k3s in Docker).
+Local development setups for OpenRiti using k3d (k3s in Docker).
 
 ## Prerequisites
 
@@ -13,12 +13,12 @@ Local development setups for OpenChoreo using k3d (k3s in Docker).
 
 ### Single-Cluster Setup
 
-All OpenChoreo planes run in one k3d cluster.
+All OpenRiti planes run in one k3d cluster.
 
 [See single-cluster/README.md](./single-cluster/README.md)
 
 ### Multi-Cluster Setup
 
-Each OpenChoreo plane runs in its own k3d cluster.
+Each OpenRiti plane runs in its own k3d cluster.
 
 [See multi-cluster/README.md](./multi-cluster/README.md)

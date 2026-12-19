@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -16,9 +16,9 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/scanner"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/pkg/fsindex/scanner"
 )
 
 // errNoWorkloadDoc marks a YAML file with no Workload document: an error for a file the

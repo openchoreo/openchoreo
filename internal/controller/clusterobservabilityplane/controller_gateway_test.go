@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterobservabilityplane_test
@@ -13,10 +13,10 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterobservabilityplane"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller/clusterobservabilityplane"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 var _ = Describe("ClusterObservabilityPlane Controller — spec change after create (shouldIgnoreReconcile=true)", func() {
@@ -53,7 +53,7 @@ var _ = Describe("ClusterObservabilityPlane Controller — spec change after cre
 		Expect(err).NotTo(HaveOccurred())
 		Expect(*calls).To(Equal(1))
 
-		fresh := &openchoreov1alpha1.ClusterObservabilityPlane{}
+		fresh := &openritiv1alpha1.ClusterObservabilityPlane{}
 		Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 		Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 	})

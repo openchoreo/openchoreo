@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
 )
 
 // commandStopGrace is how long the command's process group gets to exit after SIGTERM,

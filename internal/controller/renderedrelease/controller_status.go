@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -20,14 +20,14 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // updateStatus updates the Release status with applied and observed resources
 // Returns true if the status was updated, false if unchanged
-func (r *Reconciler) updateStatus(ctx context.Context, old, release *openchoreov1alpha1.RenderedRelease,
-	resourceStatuses, observedStatuses []openchoreov1alpha1.RenderedManifestStatus) (bool, error) {
+func (r *Reconciler) updateStatus(ctx context.Context, old, release *openritiv1alpha1.RenderedRelease,
+	resourceStatuses, observedStatuses []openritiv1alpha1.RenderedManifestStatus) (bool, error) {
 	logger := log.FromContext(ctx)
 
 	// Update the status
@@ -97,17 +97,17 @@ func (idx liveResourceIndex) lookup(desired *unstructured.Unstructured) (*unstru
 }
 
 // buildResourceStatus converts applied unstructured objects to ResourceStatus entries using live resources
-func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openchoreov1alpha1.RenderedRelease, desiredResources, liveResources []*unstructured.Unstructured) []openchoreov1alpha1.RenderedManifestStatus {
+func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openritiv1alpha1.RenderedRelease, desiredResources, liveResources []*unstructured.Unstructured) []openritiv1alpha1.RenderedManifestStatus {
 	logger := log.FromContext(ctx)
 	liveIndex := indexLiveResources(liveResources)
 
 	// Build a map of old resource statuses for quick lookup by resource ID
-	oldResourceMap := make(map[string]openchoreov1alpha1.RenderedManifestStatus)
+	oldResourceMap := make(map[string]openritiv1alpha1.RenderedManifestStatus)
 	for _, oldResource := range old.Status.Resources {
 		oldResourceMap[oldResource.ID] = oldResource
 	}
 
-	resourceStatuses := make([]openchoreov1alpha1.RenderedManifestStatus, 0, len(desiredResources))
+	resourceStatuses := make([]openritiv1alpha1.RenderedManifestStatus, 0, len(desiredResources))
 
 	for _, desiredObj := range desiredResources {
 		gvk := desiredObj.GroupVersionKind()
@@ -115,7 +115,7 @@ func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openchoreov1a
 
 		var resourceStatus *runtime.RawExtension
 		var lastObservedTime *metav1.Time
-		healthStatus := openchoreov1alpha1.HealthStatusUnknown
+		healthStatus := openritiv1alpha1.HealthStatusUnknown
 
 		if liveResource, found := liveIndex.lookup(desiredObj); found {
 			resourceStatus, healthStatus = liveStatusAndHealth(logger, resourceID, gvk, liveResource)
@@ -129,17 +129,17 @@ func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openchoreov1a
 			// server's generation for the spec that was written, so a live object
 			// behind it has not been observed yet.
 			if snapshotPrecedesApply(desiredObj, liveResource) {
-				healthStatus = openchoreov1alpha1.HealthStatusProgressing
+				healthStatus = openritiv1alpha1.HealthStatusProgressing
 			}
 
-			var oldResource *openchoreov1alpha1.RenderedManifestStatus
+			var oldResource *openritiv1alpha1.RenderedManifestStatus
 			if prev, exists := oldResourceMap[resourceID]; exists {
 				oldResource = &prev
 			}
 			lastObservedTime = nextLastObservedTime(oldResource, resourceStatus, healthStatus)
 		}
 
-		status := openchoreov1alpha1.RenderedManifestStatus{
+		status := openritiv1alpha1.RenderedManifestStatus{
 			ID:               resourceID,
 			Group:            gvk.Group,
 			Version:          gvk.Version,
@@ -161,7 +161,7 @@ func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openchoreov1a
 // health check for gvk. A status that cannot be marshaled is left out and a
 // failed health check reads as Unknown; both are logged.
 func liveStatusAndHealth(logger logr.Logger, resourceID string, gvk schema.GroupVersionKind,
-	live *unstructured.Unstructured) (*runtime.RawExtension, openchoreov1alpha1.HealthStatus) {
+	live *unstructured.Unstructured) (*runtime.RawExtension, openritiv1alpha1.HealthStatus) {
 	var resourceStatus *runtime.RawExtension
 	if statusField, found, _ := unstructured.NestedFieldCopy(live.Object, "status"); found && statusField != nil {
 		statusBytes, err := json.Marshal(statusField)
@@ -185,7 +185,7 @@ func liveStatusAndHealth(logger logr.Logger, resourceID string, gvk schema.Group
 			"gvk", gvk.String(),
 			"namespace", live.GetNamespace(),
 			"name", live.GetName())
-		return resourceStatus, openchoreov1alpha1.HealthStatusUnknown
+		return resourceStatus, openritiv1alpha1.HealthStatusUnknown
 	}
 	return resourceStatus, health
 }
@@ -193,8 +193,8 @@ func liveStatusAndHealth(logger logr.Logger, resourceID string, gvk schema.Group
 // nextLastObservedTime keeps prev's LastObservedTime while the status and health
 // are unchanged from prev, so an unchanged resource does not rewrite the release
 // status. Otherwise, or when there is no previous entry, it is now.
-func nextLastObservedTime(prev *openchoreov1alpha1.RenderedManifestStatus, status *runtime.RawExtension,
-	health openchoreov1alpha1.HealthStatus) *metav1.Time {
+func nextLastObservedTime(prev *openritiv1alpha1.RenderedManifestStatus, status *runtime.RawExtension,
+	health openritiv1alpha1.HealthStatus) *metav1.Time {
 	if prev != nil && prev.LastObservedTime != nil &&
 		apiequality.Semantic.DeepEqual(prev.Status, status) && prev.HealthStatus == health {
 		return prev.LastObservedTime
@@ -216,15 +216,15 @@ func snapshotPrecedesApply(applied, live *unstructured.Unstructured) bool {
 }
 
 // hasTransitioningResources checks if any resources are in a transitioning state
-func (r *Reconciler) hasTransitioningResources(resources []openchoreov1alpha1.RenderedManifestStatus) bool {
+func (r *Reconciler) hasTransitioningResources(resources []openritiv1alpha1.RenderedManifestStatus) bool {
 	for _, resource := range resources {
 		// Check health status to determine if resource is transitioning
 		// - Progressing: actively changing state (rolling update, scaling, etc.)
 		// - Unknown: can't determine state (could be transitioning)
 		// - Degraded: in error state but Kubernetes may be retrying (CrashLoopBackOff, ImagePullBackOff, etc.)
-		if resource.HealthStatus == openchoreov1alpha1.HealthStatusProgressing ||
-			resource.HealthStatus == openchoreov1alpha1.HealthStatusUnknown ||
-			resource.HealthStatus == openchoreov1alpha1.HealthStatusDegraded {
+		if resource.HealthStatus == openritiv1alpha1.HealthStatusProgressing ||
+			resource.HealthStatus == openritiv1alpha1.HealthStatusUnknown ||
+			resource.HealthStatus == openritiv1alpha1.HealthStatusDegraded {
 			return true
 		}
 	}
@@ -270,7 +270,7 @@ func isResurrectable(live *unstructured.Unstructured) bool {
 	return err == nil && found && replicas == 0
 }
 
-func GetHealthCheckFunc(gvk schema.GroupVersionKind) func(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error) {
+func GetHealthCheckFunc(gvk schema.GroupVersionKind) func(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error) {
 	if check, ok := kindHealthCheckFunc(gvk); ok {
 		return check
 	}
@@ -288,7 +288,7 @@ func HasKindHealthCheck(gvk schema.GroupVersionKind) bool {
 	return ok
 }
 
-func kindHealthCheckFunc(gvk schema.GroupVersionKind) (func(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error), bool) {
+func kindHealthCheckFunc(gvk schema.GroupVersionKind) (func(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error), bool) {
 	switch {
 	case gvk.Group == appsAPIGroup && gvk.Kind == deploymentKind:
 		return getDeploymentHealth, true
@@ -303,24 +303,24 @@ func kindHealthCheckFunc(gvk schema.GroupVersionKind) (func(obj *unstructured.Un
 	return nil, false
 }
 
-func getDeploymentHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error) {
+func getDeploymentHealth(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error) {
 	// Convert unstructured object to Deployment
 	var deployment appsv1.Deployment
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj.Object, &deployment); err != nil {
-		return openchoreov1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to deployment: %w", err)
+		return openritiv1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to deployment: %w", err)
 	}
 
 	// Check if deployment is paused (or deliberately scaled to zero) -> Suspended
 	if deployment.Spec.Paused {
-		return openchoreov1alpha1.HealthStatusSuspended, nil
+		return openritiv1alpha1.HealthStatusSuspended, nil
 	}
 	if deployment.Spec.Replicas != nil && *deployment.Spec.Replicas == 0 {
-		return openchoreov1alpha1.HealthStatusSuspended, nil
+		return openritiv1alpha1.HealthStatusSuspended, nil
 	}
 
 	// New spec not yet observed -> Progressing
 	if deployment.Status.ObservedGeneration == 0 || deployment.Generation > deployment.Status.ObservedGeneration {
-		return openchoreov1alpha1.HealthStatusProgressing, nil
+		return openritiv1alpha1.HealthStatusProgressing, nil
 	}
 
 	// Extract replica details
@@ -338,10 +338,10 @@ func getDeploymentHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.Hea
 
 	// Progress deadline or replica failure -> Degraded
 	if progressingCond != nil && progressingCond.Reason == reasonProgressDeadlineExceeded {
-		return openchoreov1alpha1.HealthStatusDegraded, nil
+		return openritiv1alpha1.HealthStatusDegraded, nil
 	}
 	if replicaFailCond != nil && replicaFailCond.Status == corev1.ConditionTrue {
-		return openchoreov1alpha1.HealthStatusDegraded, nil
+		return openritiv1alpha1.HealthStatusDegraded, nil
 	}
 
 	// All pods on new revision but none are available yet -> check if rollout is still in progress
@@ -351,20 +351,20 @@ func getDeploymentHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.Hea
 			// and scaled up). If pods are still not available after rollout completion, it
 			// indicates a runtime failure (e.g., CrashLoopBackOff, failing readiness probes).
 			if progressingCond.Reason == "NewReplicaSetAvailable" {
-				return openchoreov1alpha1.HealthStatusDegraded, nil
+				return openritiv1alpha1.HealthStatusDegraded, nil
 			}
 			// Other reasons (e.g., "ReplicaSetUpdated") mean pods are still being created
-			return openchoreov1alpha1.HealthStatusProgressing, nil
+			return openritiv1alpha1.HealthStatusProgressing, nil
 		}
 		// Progressing is False or unknown -> degraded
-		return openchoreov1alpha1.HealthStatusDegraded, nil
+		return openritiv1alpha1.HealthStatusDegraded, nil
 	}
 
 	// Serving traffic impacted? -> Degraded
 	// We only check if we have seen at least one available pod or ready replica
 	if availableCond != nil && availableCond.Status != corev1.ConditionTrue &&
 		unavailableReplicas > 0 && (readyReplicas > 0 || availableReplicas > 0) {
-		return openchoreov1alpha1.HealthStatusDegraded, nil
+		return openritiv1alpha1.HealthStatusDegraded, nil
 	}
 
 	// All replicas are up to date, ready, and available -> healthy
@@ -372,7 +372,7 @@ func getDeploymentHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.Hea
 		desiredReplicas == readyReplicas &&
 		desiredReplicas == availableReplicas
 	if allReplicasMatch && unavailableReplicas == 0 {
-		return openchoreov1alpha1.HealthStatusHealthy, nil
+		return openritiv1alpha1.HealthStatusHealthy, nil
 	}
 
 	// Deployment is in progress if:
@@ -380,7 +380,7 @@ func getDeploymentHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.Hea
 	// - Not all replicas are ready
 	// - Not all replicas are available
 	// - Some replicas are unavailable
-	return openchoreov1alpha1.HealthStatusProgressing, nil
+	return openritiv1alpha1.HealthStatusProgressing, nil
 }
 
 func extractDeploymentConditions(conditions []appsv1.DeploymentCondition) (available, progressing, replicaFailure *appsv1.DeploymentCondition) {
@@ -399,16 +399,16 @@ func extractDeploymentConditions(conditions []appsv1.DeploymentCondition) (avail
 }
 
 // TODO: Check the statefulset health tracking and update logic
-func getStatefulSetHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error) {
+func getStatefulSetHealth(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error) {
 	// Convert an unstructured object to StatefulSet
 	var statefulSet appsv1.StatefulSet
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj.Object, &statefulSet); err != nil {
-		return openchoreov1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to statefulset: %w", err)
+		return openritiv1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to statefulset: %w", err)
 	}
 
 	// If status is not populated yet, it's progressing
 	if statefulSet.Status.ObservedGeneration == 0 || statefulSet.Generation > statefulSet.Status.ObservedGeneration {
-		return openchoreov1alpha1.HealthStatusProgressing, nil
+		return openritiv1alpha1.HealthStatusProgressing, nil
 	}
 
 	// Get desired replicas (default to 1 if not specified)
@@ -419,7 +419,7 @@ func getStatefulSetHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.He
 
 	// Check for update in progress
 	if statefulSet.Status.CurrentRevision != statefulSet.Status.UpdateRevision {
-		return openchoreov1alpha1.HealthStatusProgressing, nil
+		return openritiv1alpha1.HealthStatusProgressing, nil
 	}
 
 	// Determine health based on replica counts
@@ -432,24 +432,24 @@ func getStatefulSetHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.He
 		desiredReplicas == availableReplicas &&
 		desiredReplicas == updatedReplicas
 	if allReplicasMatch {
-		return openchoreov1alpha1.HealthStatusHealthy, nil
+		return openritiv1alpha1.HealthStatusHealthy, nil
 	}
 
 	// If we have some ready replicas but not all, it's progressing
-	return openchoreov1alpha1.HealthStatusProgressing, nil
+	return openritiv1alpha1.HealthStatusProgressing, nil
 }
 
-func getPodHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error) {
+func getPodHealth(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error) {
 	// Convert an unstructured object to Pod
 	var pod corev1.Pod
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj.Object, &pod); err != nil {
-		return openchoreov1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to pod: %w", err)
+		return openritiv1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to pod: %w", err)
 	}
 
 	// Check pod phase
 	switch pod.Status.Phase {
 	case corev1.PodPending:
-		return openchoreov1alpha1.HealthStatusProgressing, nil
+		return openritiv1alpha1.HealthStatusProgressing, nil
 	case corev1.PodRunning:
 		// Check if all containers are ready
 		for _, containerStatus := range pod.Status.ContainerStatuses {
@@ -458,60 +458,60 @@ func getPodHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStat
 				if containerStatus.State.Waiting.Reason == "CrashLoopBackOff" ||
 					containerStatus.State.Waiting.Reason == "ImagePullBackOff" ||
 					containerStatus.State.Waiting.Reason == "ErrImagePull" {
-					return openchoreov1alpha1.HealthStatusDegraded, nil
+					return openritiv1alpha1.HealthStatusDegraded, nil
 				}
 			}
 			if !containerStatus.Ready {
-				return openchoreov1alpha1.HealthStatusProgressing, nil
+				return openritiv1alpha1.HealthStatusProgressing, nil
 			}
 		}
-		return openchoreov1alpha1.HealthStatusHealthy, nil
+		return openritiv1alpha1.HealthStatusHealthy, nil
 	case corev1.PodSucceeded:
-		return openchoreov1alpha1.HealthStatusHealthy, nil
+		return openritiv1alpha1.HealthStatusHealthy, nil
 	case corev1.PodFailed:
-		return openchoreov1alpha1.HealthStatusDegraded, nil
+		return openritiv1alpha1.HealthStatusDegraded, nil
 	case corev1.PodUnknown:
-		return openchoreov1alpha1.HealthStatusUnknown, nil
+		return openritiv1alpha1.HealthStatusUnknown, nil
 	default:
-		return openchoreov1alpha1.HealthStatusUnknown, nil
+		return openritiv1alpha1.HealthStatusUnknown, nil
 	}
 }
 
-func getCronJobHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error) {
+func getCronJobHealth(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error) {
 	// Convert unstructured object to CronJob
 	var cronJob batchv1.CronJob
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj.Object, &cronJob); err != nil {
-		return openchoreov1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to cronjob: %w", err)
+		return openritiv1alpha1.HealthStatusUnknown, fmt.Errorf("failed to convert to cronjob: %w", err)
 	}
 
 	// Check if CronJob is suspended
 	if cronJob.Spec.Suspend != nil && *cronJob.Spec.Suspend {
-		return openchoreov1alpha1.HealthStatusSuspended, nil
+		return openritiv1alpha1.HealthStatusSuspended, nil
 	}
 
 	// Check active jobs
 	activeJobs := len(cronJob.Status.Active)
 
-	// TODO: Fine tune - what makes a CronJob healthy in OpenChoreo?
+	// TODO: Fine tune - what makes a CronJob healthy in OpenRiti?
 
 	// If there's an active job, it's progressing
 	if activeJobs > 0 {
-		return openchoreov1alpha1.HealthStatusProgressing, nil
+		return openritiv1alpha1.HealthStatusProgressing, nil
 	}
 
 	// Check last schedule time
 	if cronJob.Status.LastScheduleTime != nil {
 		// CronJob has run at least once, consider it healthy
-		return openchoreov1alpha1.HealthStatusHealthy, nil
+		return openritiv1alpha1.HealthStatusHealthy, nil
 	}
 
 	// CronJob hasn't run yet - could be newly created or waiting for schedule
-	return openchoreov1alpha1.HealthStatusProgressing, nil
+	return openritiv1alpha1.HealthStatusProgressing, nil
 }
 
-func getUnknownResourceHealth(obj *unstructured.Unstructured) (openchoreov1alpha1.HealthStatus, error) {
+func getUnknownResourceHealth(obj *unstructured.Unstructured) (openritiv1alpha1.HealthStatus, error) {
 	// For unknown resources, we can't determine health status reliably
 	// Resources like ConfigMaps, Secrets, Services, etc. don't have meaningful health states
 	// They are either present or not, so if we got here, they exist
-	return openchoreov1alpha1.HealthStatusHealthy, nil
+	return openritiv1alpha1.HealthStatusHealthy, nil
 }

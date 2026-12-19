@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -19,14 +19,14 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	"github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	"github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpaudit"
 )
 
 const (
@@ -121,7 +121,7 @@ func TestQueryAuditLogsRejectsInvalidQueries(t *testing.T) {
 			name: "duplicate filter value",
 			args: AuditLogsQueryArgs{
 				StartTime: auditStart, EndTime: auditEnd,
-				Producers: []string{"openchoreo-api", "openchoreo-api"},
+				Producers: []string{"openriti-api", "openriti-api"},
 			},
 			want: "duplicate",
 		},

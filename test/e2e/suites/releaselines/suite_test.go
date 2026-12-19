@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var kubeContext string
@@ -23,8 +23,8 @@ func init() {
 
 func TestE2EReleaseLines(t *testing.T) {
 	RegisterFailHandler(Fail)
-	fmt.Fprintf(GinkgoWriter, "Starting OpenChoreo release lines e2e suite\n")
-	RunSpecs(t, "OpenChoreo E2E Release Lines Suite")
+	fmt.Fprintf(GinkgoWriter, "Starting OpenRiti release lines e2e suite\n")
+	RunSpecs(t, "OpenRiti E2E Release Lines Suite")
 }
 
 var _ = BeforeSuite(func() {

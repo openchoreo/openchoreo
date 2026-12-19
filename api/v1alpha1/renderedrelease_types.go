@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
@@ -72,7 +72,7 @@ type RenderedReleaseSpec struct {
 	//   - If another release manages it, the release applies nothing.
 	//
 	// Listing an object also protects it. An object that the release applies while it
-	// is listed gets the label openchoreo.dev/claimed, before the apply if it exists, or
+	// is listed gets the label openriti.dev/claimed, before the apply if it exists, or
 	// right after it if the release creates it. From then on the release never deletes
 	// it, even when it is no longer listed. When the release stops applying it (it is
 	// dropped from spec.resources, the release moves to Observe mode, or the release is

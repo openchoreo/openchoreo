@@ -2,10 +2,10 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a GitHub Issue Reporter as a scheduled task in OpenChoreo from a pre-built container image. The scheduled task runs periodically to report GitHub issues and integrates with MySQL database and email notifications.
+This sample demonstrates how to deploy a GitHub Issue Reporter as a scheduled task in OpenRiti from a pre-built container image. The scheduled task runs periodically to report GitHub issues and integrates with MySQL database and email notifications.
 
 The scheduled task is deployed from the pre-built image:
-`cr.openchoreo.dev/openchoreo/samples/github-issue-reporter:latest`
+`cr.openriti.dev/openriti-platform/samples/github-issue-reporter:latest`
 
 Features:
 - **GitHub Integration**: Connects to GitHub repositories to fetch issue data
@@ -15,10 +15,10 @@ Features:
 
 ## Step 1: Deploy the Application
 
-The following command will create the relevant resources in OpenChoreo:
+The following command will create the relevant resources in OpenRiti:
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
 ```
 
 > [!NOTE]
@@ -30,14 +30,14 @@ Check the status of the scheduled task and its job executions:
 
 ```bash
 # View the CronJob created by the scheduled task
-kubectl get cronjob -A -l openchoreo.dev/component=github-issue-reporter
+kubectl get cronjob -A -l openriti.dev/component=github-issue-reporter
 
 # Monitor job executions
-kubectl get jobs -A -l openchoreo.dev/component=github-issue-reporter
+kubectl get jobs -A -l openriti.dev/component=github-issue-reporter
 
 # View logs from the latest job pod
-POD_NAMESPACE=$(kubectl get jobs -A -l openchoreo.dev/component=github-issue-reporter -o jsonpath='{.items[0].metadata.namespace}')
-JOB_NAME=$(kubectl get jobs -n $POD_NAMESPACE -l openchoreo.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp --no-headers | tail -1 | awk '{print $1}')
+POD_NAMESPACE=$(kubectl get jobs -A -l openriti.dev/component=github-issue-reporter -o jsonpath='{.items[0].metadata.namespace}')
+JOB_NAME=$(kubectl get jobs -n $POD_NAMESPACE -l openriti.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp --no-headers | tail -1 | awk '{print $1}')
 POD_NAME=$(kubectl get pods -n $POD_NAMESPACE -l job-name=$JOB_NAME -o jsonpath='{.items[0].metadata.name}')
 kubectl logs -n $POD_NAMESPACE $POD_NAME --tail=50
 ```
@@ -83,21 +83,21 @@ If the scheduled task is not working correctly:
 
 3. **Verify the CronJob is created:**
    ```bash
-   kubectl get cronjob -A -l openchoreo.dev/component=github-issue-reporter -o yaml
+   kubectl get cronjob -A -l openriti.dev/component=github-issue-reporter -o yaml
    ```
 
 4. **Check recent job executions:**
    ```bash
-   kubectl get jobs -A -l openchoreo.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp
+   kubectl get jobs -A -l openriti.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp
    ```
 
 5. **View job logs for debugging:**
    ```bash
    # Get the latest job name
-   JOB_NAME=$(kubectl get jobs -A -l openchoreo.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}')
+   JOB_NAME=$(kubectl get jobs -A -l openriti.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}')
 
    # Get the namespace of the job
-   JOB_NAMESPACE=$(kubectl get jobs -A -l openchoreo.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.namespace}')
+   JOB_NAMESPACE=$(kubectl get jobs -A -l openriti.dev/component=github-issue-reporter --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.namespace}')
 
    # View logs
    kubectl logs -n $JOB_NAMESPACE job/$JOB_NAME
@@ -105,7 +105,7 @@ If the scheduled task is not working correctly:
 
 6. **Check for failed jobs:**
    ```bash
-   kubectl get jobs -A -l openchoreo.dev/component=github-issue-reporter --field-selector status.successful!=1
+   kubectl get jobs -A -l openriti.dev/component=github-issue-reporter --field-selector status.successful!=1
    ```
 
 ## Schedule Configuration
@@ -128,5 +128,5 @@ You can also override the schedule for specific environments by modifying the `R
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/issue-reporter-schedule-task/github-issue-reporter.yaml
 ```

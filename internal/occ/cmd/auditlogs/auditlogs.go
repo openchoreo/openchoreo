@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auditlogs
@@ -16,11 +16,11 @@ import (
 	"text/tabwriter"
 	"time"
 
-	obsgen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/logformat"
-	"github.com/openchoreo/openchoreo/internal/occ/observerclient"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	obsgen "github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/logformat"
+	"github.com/openriti-platform/openriti/internal/occ/observerclient"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 const (
@@ -50,7 +50,7 @@ var (
 )
 
 var (
-	errAuditDisabled = errors.New("audit logging is not enabled on this OpenChoreo installation")
+	errAuditDisabled = errors.New("audit logging is not enabled on this OpenRiti installation")
 	errNoObserver    = errors.New("audit logging is enabled, but the control plane advertises no observer serving it: " +
 		"the observability plane configured for audit logs was not found")
 )

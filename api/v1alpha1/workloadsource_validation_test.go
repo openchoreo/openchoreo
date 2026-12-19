@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
@@ -21,7 +21,7 @@ import (
 // --source-commit, so passing a branch or tag as the commit is an easy mistake,
 // and without the pattern it would be stored as provenance pointing at nothing.
 func TestWorkloadSourceCRDValidations(t *testing.T) {
-	const crdPath = "../../config/crd/bases/openchoreo.dev_workloads.yaml"
+	const crdPath = "../../config/crd/bases/openriti.dev_workloads.yaml"
 
 	raw, err := os.ReadFile(crdPath)
 	if err != nil {

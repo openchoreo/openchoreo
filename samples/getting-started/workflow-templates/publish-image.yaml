@@ -23,7 +23,7 @@ spec:
           emptyDir:
             sizeLimit: 10Gi
       container:
-        image: cr.openchoreo.dev/openchoreo/podman-runner:v1.3
+        image: cr.openriti.dev/openriti-platform/podman-runner:v1.3
         env:
           - name: GIT_REVISION
             value: '{{inputs.parameters.git-revision}}'
@@ -40,7 +40,7 @@ spec:
 
             SRC_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}-${GIT_REVISION}"
 
-            REGISTRY_ENDPOINT="ttl.sh/openchoreo-builds"
+            REGISTRY_ENDPOINT="ttl.sh/openriti-builds"
             AUTH_FILE="/etc/secrets/registry-push-secret/.dockerconfigjson"
 
             echo ">> Source image: $SRC_IMAGE"

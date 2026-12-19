@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -21,8 +21,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 var _ = Describe("RenderedRelease guard", func() {
@@ -165,7 +165,7 @@ var _ = Describe("RenderedRelease guard", func() {
 			return obj
 		}
 		clusterWidget := func() *unstructured.Unstructured {
-			return unstructuredObj("test.openchoreo.dev/v1", "ClusterWidget", "", "guard-widget")
+			return unstructuredObj("test.openriti.dev/v1", "ClusterWidget", "", "guard-widget")
 		}
 		ownNamespace := func() *unstructured.Unstructured { return unstructuredObj("v1", "Namespace", "", f.own) }
 
@@ -302,7 +302,7 @@ var _ = Describe("RenderedRelease guard", func() {
 			outside(configMap("seen", "helm"))
 			f.render(configMap("a", "1"))
 			release := fetchRelease(f.name)
-			release.Spec.ObservedResources = []openchoreov1alpha1.ObservedResource{
+			release.Spec.ObservedResources = []openritiv1alpha1.ObservedResource{
 				{ID: "seen", APIVersion: "v1", Kind: "ConfigMap", Namespace: elsewhere, Name: "seen"},
 			}
 			Expect(k8sClient.Update(ctx, release)).To(Succeed())
@@ -553,7 +553,7 @@ var _ = Describe("RenderedRelease guard", func() {
 		It("applies an object it renders twice, also when an operator gets to it in between", func() {
 			start("twice")
 			render := rendering(configMap("a", "1"), configMap("a", "2"))
-			f.change(func(spec *openchoreov1alpha1.RenderedReleaseSpec) {
+			f.change(func(spec *openritiv1alpha1.RenderedReleaseSpec) {
 				render(spec)
 				spec.Resources[1].ID = "again"
 			})
@@ -589,7 +589,7 @@ var _ = Describe("RenderedRelease guard", func() {
 		shared := appliedBy(testNs, "release-guard-shared-first", configMap("shared", "1"))
 		// The second release had applied it too, so it is in its inventory.
 		release := fetchRelease(f.name)
-		release.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{
+		release.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{
 			{ID: "shared", Version: "v1", Kind: "ConfigMap", Namespace: elsewhere, Name: "shared"},
 		}
 		Expect(k8sClient.Status().Update(ctx, release)).To(Succeed())
@@ -601,7 +601,7 @@ var _ = Describe("RenderedRelease guard", func() {
 
 		f.deleteRelease()
 		f.mustPass()
-		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{}))).To(BeTrue())
+		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, f.key(), &openritiv1alpha1.RenderedRelease{}))).To(BeTrue())
 		expectUnchanged(shared)
 	})
 
@@ -641,7 +641,7 @@ var _ = Describe("RenderedRelease guard", func() {
 			f.render(rule(elsewhere, "new"), rule(taken, "a"))
 
 			result, err := f.pass()
-			expectRefused(result, err, "ObservabilityAlertRule.openchoreo.dev "+taken+"/a")
+			expectRefused(result, err, "ObservabilityAlertRule.openriti.dev "+taken+"/a")
 			expectUnchanged(existing)
 			Expect(apierrors.IsNotFound(k8sClient.Get(ctx, client.ObjectKey{Name: elsewhere}, &corev1.Namespace{}))).To(BeTrue())
 		})
@@ -651,7 +651,7 @@ var _ = Describe("RenderedRelease guard", func() {
 		start("observe")
 		before := outside(configMap("a", "helm"))
 		f.render(configMap("a", "1"))
-		setMode(f.name, openchoreov1alpha1.RenderedReleaseModeObserve)
+		setMode(f.name, openritiv1alpha1.RenderedReleaseModeObserve)
 
 		f.mustPass()
 		Expect(f.reads()).To(BeEmpty())

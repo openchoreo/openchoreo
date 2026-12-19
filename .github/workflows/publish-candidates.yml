@@ -11,8 +11,8 @@ permissions: {}
 
 env:
   OCI_REGISTRY_HOST: ${{ vars.OCI_REGISTRY_HOST || 'ghcr.io' }}
-  IMAGE_REPO_PREFIX: ${{ vars.IMAGE_REPO_PREFIX || 'ghcr.io/openchoreo' }}
-  HELM_OCI_REGISTRY: ${{ vars.HELM_OCI_REGISTRY || 'oci://ghcr.io/openchoreo/helm-charts' }}
+  IMAGE_REPO_PREFIX: ${{ vars.IMAGE_REPO_PREFIX || 'ghcr.io/openriti-platform' }}
+  HELM_OCI_REGISTRY: ${{ vars.HELM_OCI_REGISTRY || 'oci://ghcr.io/openriti-platform/helm-charts' }}
   PUBLISH_LATEST: ${{ vars.PUBLISH_LATEST || 'true' }}
 
 jobs:
@@ -42,10 +42,10 @@ jobs:
           name: manager
           path: bin/dist
 
-      - name: Download openchoreo-api binaries
+      - name: Download openriti-api binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: openchoreo-api
+          name: openriti-api
           path: bin/dist
 
       - name: Download observer binaries
@@ -110,7 +110,7 @@ jobs:
         run: |
           SHA=$(git rev-parse --short=8 HEAD)
           ALL_EXIST=true
-          for IMG in controller quick-start openchoreo-api observer event-forwarder sre-agent finops-agent portal-assistant openchoreo-cli cluster-gateway cluster-agent remote-agent remote-agent-router; do
+          for IMG in controller quick-start openriti-api observer event-forwarder sre-agent finops-agent portal-assistant openriti-cli cluster-gateway cluster-agent remote-agent remote-agent-router; do
             if docker buildx imagetools inspect "${IMAGE_REPO_PREFIX}/${IMG}:${SHA}" >/dev/null 2>&1; then
               echo "  ✅ ${IMG}:${SHA} exists"
             else

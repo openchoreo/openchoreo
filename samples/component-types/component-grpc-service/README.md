@@ -1,6 +1,6 @@
 # gRPC Service Component Sample
 
-This sample demonstrates how to deploy a gRPC service component in OpenChoreo using a Gateway API `GRPCRoute`.
+This sample demonstrates how to deploy a gRPC service component in OpenRiti using a Gateway API `GRPCRoute`.
 
 ## Overview
 
@@ -22,7 +22,7 @@ References the `deployment/grpc-service` ClusterComponentType.
 
 ### Workload (`demo-app-grpc-service-workload`)
 
-Specifies the container image ([`cr.openchoreo.dev/openchoreo/samples/hello-world-grpc`](https://github.com/openchoreo/sample-workloads) — a public gRPC server that exposes `greeter.Greeter/SayHello` on port `9090` with reflection enabled) and a `grpc` endpoint. The endpoint carries an inline `schema` (`type: proto`) describing the `Greeter` service. The ClusterComponentType template opts into schema parsing via the `workload.toEndpointResources(<endpointName>)` macro; OpenChoreo then parses this proto at render time and exposes the extracted services/methods (keyed by endpoint name) so the generated `GRPCRoute` matches the exact `(service, method)` rather than routing all traffic. The macro is opt-in — schemas are only parsed when a template calls it — and if the schema is omitted the route falls back to a catch-all rule.
+Specifies the container image ([`cr.openriti.dev/openriti-platform/samples/hello-world-grpc`](https://github.com/openriti-platform/sample-workloads) — a public gRPC server that exposes `greeter.Greeter/SayHello` on port `9090` with reflection enabled) and a `grpc` endpoint. The endpoint carries an inline `schema` (`type: proto`) describing the `Greeter` service. The ClusterComponentType template opts into schema parsing via the `workload.toEndpointResources(<endpointName>)` macro; OpenRiti then parses this proto at render time and exposes the extracted services/methods (keyed by endpoint name) so the generated `GRPCRoute` matches the exact `(service, method)` rather than routing all traffic. The macro is opt-in — schemas are only parsed when a template calls it — and if the schema is omitted the route falls back to a catch-all rule.
 
 ### ReleaseBinding (`demo-app-grpc-service-development`)
 
@@ -30,7 +30,7 @@ Deploys the component to the `development` environment with a single replica.
 
 ## How It Works
 
-The OpenChoreo controller manager renders the ClusterComponentType templates into a `Deployment`, `Service`, and `GRPCRoute` for the data plane. The ReleaseBinding controller resolves the endpoint URLs from the rendered `GRPCRoute` and writes them to `.status.endpoints[].externalURLs`:
+The OpenRiti controller manager renders the ClusterComponentType templates into a `Deployment`, `Service`, and `GRPCRoute` for the data plane. The ReleaseBinding controller resolves the endpoint URLs from the rendered `GRPCRoute` and writes them to `.status.endpoints[].externalURLs`:
 
 - `externalURLs.http` — cleartext gRPC over the gateway's `http` listener (scheme `grpc`)
 - `externalURLs.https` — gRPC + TLS terminated at the gateway over the `https` listener (scheme `grpcs`)
@@ -44,24 +44,24 @@ path to attach a prefix to. So for multiple gRPC components to coexist on the sa
 without colliding (e.g. two components both serving `greeter.Greeter`), each endpoint needs
 its **own hostname**.
 
-This ComponentType builds a unique subdomain per endpoint with `oc_dns_label(...)` (a
+This ComponentType builds a unique subdomain per endpoint with `riti_dns_label(...)` (a
 DNS-safe, ≤63-character label derived from component / endpoint / environment / namespace):
 
 ```
-<oc_dns_label(component, endpoint, environment, namespace)>.openchoreoapis.localhost
-# e.g. demo-app-grpc-grpc-development-default-3b9d1d04.openchoreoapis.localhost
+<riti_dns_label(component, endpoint, environment, namespace)>.openritiapis.localhost
+# e.g. demo-app-grpc-grpc-development-default-3b9d1d04.openritiapis.localhost
 ```
 
 The resolved `externalURLs` host (and the `:authority` clients dial) is this unique name.
 
-> **Deployment note:** per-endpoint hostnames require wildcard DNS (`*.openchoreoapis.localhost`)
+> **Deployment note:** per-endpoint hostnames require wildcard DNS (`*.openritiapis.localhost`)
 > and a matching wildcard gateway certificate in real environments. On k3d, `*.localhost`
 > already resolves to `127.0.0.1`, so setting `grpcurl -authority <host>` is enough.
 
 ## Deploy the sample
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-grpc-service/grpc-service-component.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-grpc-service/grpc-service-component.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -84,12 +84,12 @@ You should see something like:
     },
     "externalURLs": {
       "http": {
-        "host": "demo-app-grpc-grpc-development-default-3b9d1d04.openchoreoapis.localhost",
+        "host": "demo-app-grpc-grpc-development-default-3b9d1d04.openritiapis.localhost",
         "port": 19080,
         "scheme": "grpc"
       },
       "https": {
-        "host": "demo-app-grpc-grpc-development-default-3b9d1d04.openchoreoapis.localhost",
+        "host": "demo-app-grpc-grpc-development-default-3b9d1d04.openritiapis.localhost",
         "port": 19443,
         "scheme": "grpcs"
       }
@@ -123,7 +123,7 @@ HOST=$(kubectl get releasebinding demo-app-grpc-service-development \
 
 grpcurl -plaintext -import-path . -proto greeter.proto \
   -authority "$HOST" \
-  -d '{"name":"OpenChoreo"}' \
+  -d '{"name":"OpenRiti"}' \
   127.0.0.1:19080 \
   greeter.Greeter/SayHello
 ```
@@ -132,20 +132,20 @@ Expected response:
 
 ```json
 {
-  "message": "Hello, OpenChoreo!"
+  "message": "Hello, OpenRiti!"
 }
 ```
 
-> `$HOST` is the per-endpoint subdomain (e.g. `demo-app-grpc-grpc-development-default-3b9d1d04.openchoreoapis.localhost`).
-> Because `*.openchoreoapis.localhost` resolves to `127.0.0.1`, you can also `curl`/dial the
+> `$HOST` is the per-endpoint subdomain (e.g. `demo-app-grpc-grpc-development-default-3b9d1d04.openritiapis.localhost`).
+> Because `*.openritiapis.localhost` resolves to `127.0.0.1`, you can also `curl`/dial the
 > hostname directly; `-authority` sets the gRPC `:authority` header the gateway matches on.
-> The shared `development-default.openchoreoapis.localhost` host no longer routes to this
+> The shared `development-default.openritiapis.localhost` host no longer routes to this
 > service — that isolation is the point of the per-endpoint hostname.
 
 ## Cleanup
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-grpc-service/grpc-service-component.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-grpc-service/grpc-service-component.yaml
 ```
 
 ## Troubleshooting
@@ -159,19 +159,19 @@ kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/h
 2. **Verify the GRPCRoute is rendered and accepted by the gateway:**
 
    ```bash
-   kubectl get grpcroute -A -l openchoreo.dev/component=demo-app-grpc-service -o yaml
+   kubectl get grpcroute -A -l openriti.dev/component=demo-app-grpc-service -o yaml
    ```
 
 3. **Check deployment and pods:**
 
    ```bash
-   kubectl get deployment,pods -A -l openchoreo.dev/component=demo-app-grpc-service
+   kubectl get deployment,pods -A -l openriti.dev/component=demo-app-grpc-service
    ```
 
 4. **Verify the rendered route carries the schema-derived method match:**
 
    ```bash
-   kubectl get grpcroute -A -l openchoreo.dev/component=demo-app-grpc-service \
+   kubectl get grpcroute -A -l openriti.dev/component=demo-app-grpc-service \
      -o jsonpath='{.items[0].spec.rules[0].matches}' | jq .
    ```
 

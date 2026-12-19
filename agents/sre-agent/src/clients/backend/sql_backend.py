@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
@@ -206,8 +206,8 @@ def _row_to_doc(row: Any) -> dict[str, Any]:
         "projectUid": row["project_uid"],
         "environmentUid": row["environment_uid"],
         "resource": {
-            "openchoreo.dev/environment-uid": row["environment_uid"],
-            "openchoreo.dev/project-uid": row["project_uid"],
+            "openriti.dev/environment-uid": row["environment_uid"],
+            "openriti.dev/project-uid": row["project_uid"],
         },
     }
     if row["report"]:

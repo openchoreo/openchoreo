@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package environment
@@ -15,19 +15,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/dataplane"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/dataplane"
 )
 
 const (
 	// EnvCleanupFinalizer is the finalizer that is used to clean up the environment.
-	EnvCleanupFinalizer = "openchoreo.dev/environment-cleanup"
+	EnvCleanupFinalizer = "openriti.dev/environment-cleanup"
 )
 
 // ensureFinalizer ensures that the finalizer is added to the environment.
 // The first return value indicates whether the finalizer was added to the environment.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, environment *openchoreov1alpha1.Environment) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, environment *openritiv1alpha1.Environment) (bool, error) {
 	if !environment.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -47,7 +47,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, environment *openchore
 //  4. Delete the data plane namespaces associated with the environment.
 //  5. Wait for namespace deletion to complete.
 //  6. Remove the finalizer to allow garbage collection.
-func (r *Reconciler) finalize(ctx context.Context, old, environment *openchoreov1alpha1.Environment) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, old, environment *openritiv1alpha1.Environment) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("environment", environment.Name)
 	if !controllerutil.ContainsFinalizer(environment, EnvCleanupFinalizer) {
 		return ctrl.Result{}, nil
@@ -191,14 +191,14 @@ func (r *Reconciler) finalize(ctx context.Context, old, environment *openchoreov
 
 // isWaitingOnDependents reports whether the Ready condition says that finalization is
 // waiting for release bindings or notification channels to be deleted.
-func isWaitingOnDependents(environment *openchoreov1alpha1.Environment) bool {
+func isWaitingOnDependents(environment *openritiv1alpha1.Environment) bool {
 	cond := meta.FindStatusCondition(environment.Status.Conditions, ConditionReady.String())
 	return cond != nil && (cond.Reason == string(ReasonReleaseBindingsPending) ||
 		cond.Reason == string(ReasonNotificationChannelsPending))
 }
 
 // removeFinalizer removes the cleanup finalizer from the environment.
-func (r *Reconciler) removeFinalizer(ctx context.Context, environment *openchoreov1alpha1.Environment) (ctrl.Result, error) {
+func (r *Reconciler) removeFinalizer(ctx context.Context, environment *openritiv1alpha1.Environment) (ctrl.Result, error) {
 	if controllerutil.RemoveFinalizer(environment, EnvCleanupFinalizer) {
 		if err := r.Update(ctx, environment); err != nil {
 			return ctrl.Result{}, err
@@ -220,15 +220,15 @@ func (r *Reconciler) removeFinalizer(ctx context.Context, environment *openchore
 //
 // Returns (true, nil) if cleanup can be skipped, (false, nil) if ClusterDataPlane
 // still exists, or (false, err) if the lookup itself failed.
-func (r *Reconciler) shouldSkipCleanupForMissingDataPlane(ctx context.Context, env *openchoreov1alpha1.Environment) (bool, error) {
+func (r *Reconciler) shouldSkipCleanupForMissingDataPlane(ctx context.Context, env *openritiv1alpha1.Environment) (bool, error) {
 	// Non-ClusterDataPlane refs: the DataPlane is genuinely gone, safe to skip.
 	if env.Spec.DataPlaneRef == nil ||
-		env.Spec.DataPlaneRef.Kind != openchoreov1alpha1.DataPlaneRefKindClusterDataPlane {
+		env.Spec.DataPlaneRef.Kind != openritiv1alpha1.DataPlaneRefKindClusterDataPlane {
 		return true, nil
 	}
 
 	// ClusterDataPlane ref: verify the cluster-scoped resource is also missing.
-	cdp := &openchoreov1alpha1.ClusterDataPlane{}
+	cdp := &openritiv1alpha1.ClusterDataPlane{}
 	if err := r.Get(ctx, client.ObjectKey{Name: env.Spec.DataPlaneRef.Name}, cdp); err != nil {
 		if apierrors.IsNotFound(err) {
 			return true, nil
@@ -257,8 +257,8 @@ func isDataPlaneNotFoundError(err error) bool {
 
 // findReferencingPipeline returns the name of the first DeploymentPipeline that references
 // the given environment in its promotionPaths. Returns empty string if none found.
-func (r *Reconciler) findReferencingPipeline(ctx context.Context, environment *openchoreov1alpha1.Environment) (string, error) {
-	pipelineList := &openchoreov1alpha1.DeploymentPipelineList{}
+func (r *Reconciler) findReferencingPipeline(ctx context.Context, environment *openritiv1alpha1.Environment) (string, error) {
+	pipelineList := &openritiv1alpha1.DeploymentPipelineList{}
 	if err := r.List(ctx, pipelineList,
 		client.InNamespace(environment.Namespace),
 		client.MatchingFields{controller.IndexKeyDeploymentPipelineEnvironmentRef: environment.Name},
@@ -275,8 +275,8 @@ func (r *Reconciler) findReferencingPipeline(ctx context.Context, environment *o
 
 // deleteAndCountReleaseBindings deletes all release bindings that reference this environment
 // and returns the count of those still present (pending deletion or not yet deleted).
-func (r *Reconciler) deleteAndCountReleaseBindings(ctx context.Context, environment *openchoreov1alpha1.Environment) (int, error) {
-	releaseBindingList := &openchoreov1alpha1.ReleaseBindingList{}
+func (r *Reconciler) deleteAndCountReleaseBindings(ctx context.Context, environment *openritiv1alpha1.Environment) (int, error) {
+	releaseBindingList := &openritiv1alpha1.ReleaseBindingList{}
 	if err := r.List(ctx, releaseBindingList, client.InNamespace(environment.Namespace)); err != nil {
 		return 0, fmt.Errorf("failed to list release bindings: %w", err)
 	}
@@ -301,8 +301,8 @@ func (r *Reconciler) deleteAndCountReleaseBindings(ctx context.Context, environm
 // deleteAndCountProjectReleaseBindings deletes all project release bindings that
 // reference this environment and returns the count of those still present
 // (pending deletion or not yet deleted).
-func (r *Reconciler) deleteAndCountProjectReleaseBindings(ctx context.Context, environment *openchoreov1alpha1.Environment) (int, error) {
-	bindingList := &openchoreov1alpha1.ProjectReleaseBindingList{}
+func (r *Reconciler) deleteAndCountProjectReleaseBindings(ctx context.Context, environment *openritiv1alpha1.Environment) (int, error) {
+	bindingList := &openritiv1alpha1.ProjectReleaseBindingList{}
 	if err := r.List(ctx, bindingList, client.InNamespace(environment.Namespace)); err != nil {
 		return 0, fmt.Errorf("failed to list project release bindings: %w", err)
 	}
@@ -327,8 +327,8 @@ func (r *Reconciler) deleteAndCountProjectReleaseBindings(ctx context.Context, e
 // deleteAndCountNotificationChannels deletes all notification channels that
 // reference this environment and returns the count of those still present
 // (pending deletion or not yet deleted).
-func (r *Reconciler) deleteAndCountNotificationChannels(ctx context.Context, environment *openchoreov1alpha1.Environment) (int, error) {
-	channelList := &openchoreov1alpha1.ObservabilityAlertsNotificationChannelList{}
+func (r *Reconciler) deleteAndCountNotificationChannels(ctx context.Context, environment *openritiv1alpha1.Environment) (int, error) {
+	channelList := &openritiv1alpha1.ObservabilityAlertsNotificationChannelList{}
 	if err := r.List(ctx, channelList, client.InNamespace(environment.Namespace)); err != nil {
 		return 0, fmt.Errorf("failed to list notification channels: %w", err)
 	}

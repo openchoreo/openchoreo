@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -10,7 +10,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // ReleaseLineDependencyProblem explains why a dependency on a component's release line matches
@@ -19,7 +19,7 @@ import (
 // lines that is not deployed.
 func ReleaseLineDependencyProblem(ctx context.Context, c client.Reader,
 	namespace, project, component, releaseLine, environment string) (string, error) {
-	comp := &openchoreov1alpha1.Component{}
+	comp := &openritiv1alpha1.Component{}
 	if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: component}, comp); err != nil {
 		if apierrors.IsNotFound(err) {
 			return "", nil
@@ -31,7 +31,7 @@ func ReleaseLineDependencyProblem(ctx context.Context, c client.Reader,
 	}
 
 	if releaseLine == "" {
-		var lines openchoreov1alpha1.ReleaseLineList
+		var lines openritiv1alpha1.ReleaseLineList
 		if err := c.List(ctx, &lines, client.InNamespace(namespace)); err != nil {
 			return "", fmt.Errorf("failed to list release lines: %w", err)
 		}
@@ -44,7 +44,7 @@ func ReleaseLineDependencyProblem(ctx context.Context, c client.Reader,
 		return "", nil
 	}
 
-	line := &openchoreov1alpha1.ReleaseLine{}
+	line := &openritiv1alpha1.ReleaseLine{}
 	if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: releaseLine}, line); err != nil {
 		if !apierrors.IsNotFound(err) {
 			return "", fmt.Errorf("failed to get release line %q: %w", releaseLine, err)

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -23,9 +23,9 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	ocLabels "github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	openritilabels "github.com/openriti-platform/openriti/internal/labels"
 )
 
 // ── test helpers ──────────────────────────────────────────────────────────────
@@ -46,12 +46,12 @@ func itReconciler() *Reconciler {
 
 // minimalCT returns a namespaced ComponentType with the given workloadType.
 // resources includes one template whose ID matches workloadType (required by CRD validation).
-func minimalCT(name, workloadType string) *openchoreov1alpha1.ComponentType {
-	return &openchoreov1alpha1.ComponentType{
+func minimalCT(name, workloadType string) *openritiv1alpha1.ComponentType {
+	return &openritiv1alpha1.ComponentType{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: itNamespace},
-		Spec: openchoreov1alpha1.ComponentTypeSpec{
+		Spec: openritiv1alpha1.ComponentTypeSpec{
 			WorkloadType: workloadType,
-			Resources: []openchoreov1alpha1.ResourceTemplate{
+			Resources: []openritiv1alpha1.ResourceTemplate{
 				{
 					ID:       workloadType,
 					Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment"}`)},
@@ -62,12 +62,12 @@ func minimalCT(name, workloadType string) *openchoreov1alpha1.ComponentType {
 }
 
 // minimalCCT returns a cluster-scoped ClusterComponentType.
-func minimalCCT(name, workloadType string) *openchoreov1alpha1.ClusterComponentType {
-	return &openchoreov1alpha1.ClusterComponentType{
+func minimalCCT(name, workloadType string) *openritiv1alpha1.ClusterComponentType {
+	return &openritiv1alpha1.ClusterComponentType{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: openchoreov1alpha1.ClusterComponentTypeSpec{
+		Spec: openritiv1alpha1.ClusterComponentTypeSpec{
 			WorkloadType: workloadType,
-			Resources: []openchoreov1alpha1.ResourceTemplate{
+			Resources: []openritiv1alpha1.ResourceTemplate{
 				{
 					ID:       workloadType,
 					Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment"}`)},
@@ -79,17 +79,17 @@ func minimalCCT(name, workloadType string) *openchoreov1alpha1.ClusterComponentT
 
 // minimalComp returns a Component with the ComponentFinalizer already set.
 // fullCTName is the "{workloadType}/{ctName}" string (e.g. "deployment/myct").
-func minimalComp(name, project, ctKind, fullCTName string, autoDeploy bool) *openchoreov1alpha1.Component {
-	return &openchoreov1alpha1.Component{
+func minimalComp(name, project, ctKind, fullCTName string, autoDeploy bool) *openritiv1alpha1.Component {
+	return &openritiv1alpha1.Component{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       name,
 			Namespace:  itNamespace,
 			Finalizers: []string{ComponentFinalizer},
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: project},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKind(ctKind),
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: project},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKind(ctKind),
 				Name: fullCTName,
 			},
 			AutoDeploy: autoDeploy,
@@ -98,41 +98,41 @@ func minimalComp(name, project, ctKind, fullCTName string, autoDeploy bool) *ope
 }
 
 // minimalWorkload returns a Workload owned by the given project/component.
-func minimalWorkload(name, project, component, image string) *openchoreov1alpha1.Workload {
-	return &openchoreov1alpha1.Workload{
+func minimalWorkload(name, project, component, image string) *openritiv1alpha1.Workload {
+	return &openritiv1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: itNamespace},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   project,
 				ComponentName: component,
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{Image: image},
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{Image: image},
 			},
 		},
 	}
 }
 
 // minimalProject returns a Project with the given DeploymentPipelineRef.
-func minimalProject(name, pipelineRef string) *openchoreov1alpha1.Project {
-	return &openchoreov1alpha1.Project{
+func minimalProject(name, pipelineRef string) *openritiv1alpha1.Project {
+	return &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: itNamespace},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: pipelineRef},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: pipelineRef},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 		},
 	}
 }
 
 // minimalPipeline returns a DeploymentPipeline with a single dev→staging promotion path.
-func minimalPipeline(name string) *openchoreov1alpha1.DeploymentPipeline {
-	return &openchoreov1alpha1.DeploymentPipeline{
+func minimalPipeline(name string) *openritiv1alpha1.DeploymentPipeline {
+	return &openritiv1alpha1.DeploymentPipeline{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: itNamespace},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{
 				{
-					SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+					SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: "dev"},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 						{Name: "staging"},
 					},
 				},
@@ -150,7 +150,7 @@ func forceDeleteObj(ctx context.Context, obj client.Object) {
 }
 
 // conditionFor returns the named condition from Component.Status.Conditions, or nil.
-func conditionFor(comp *openchoreov1alpha1.Component) *metav1.Condition {
+func conditionFor(comp *openritiv1alpha1.Component) *metav1.Condition {
 	if comp == nil {
 		return nil
 	}
@@ -163,8 +163,8 @@ func conditionFor(comp *openchoreov1alpha1.Component) *metav1.Condition {
 }
 
 // fetchComp re-fetches a Component directly from the API server.
-func fetchComp(ctx context.Context, name string) *openchoreov1alpha1.Component {
-	comp := &openchoreov1alpha1.Component{}
+func fetchComp(ctx context.Context, name string) *openritiv1alpha1.Component {
+	comp := &openritiv1alpha1.Component{}
 	if err := k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: itNamespace}, comp); err != nil {
 		return nil
 	}
@@ -244,8 +244,8 @@ var _ = Describe("Component Controller — ComponentType resolution", func() {
 			compName = "cct-comp"
 			project  = "cct-proj"
 		)
-		var cct *openchoreov1alpha1.ClusterComponentType
-		var comp *openchoreov1alpha1.Component
+		var cct *openritiv1alpha1.ClusterComponentType
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			By("Creating a ClusterComponentType")
@@ -253,7 +253,7 @@ var _ = Describe("Component Controller — ComponentType resolution", func() {
 			Expect(k8sClient.Create(ctx, cct)).To(Succeed())
 
 			By("Creating a Component referencing the ClusterComponentType with finalizer pre-seeded")
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindClusterComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindClusterComponentType),
 				"deployment/"+cctName, false)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -281,8 +281,8 @@ var _ = Describe("Component Controller — ComponentType resolution", func() {
 			compName = "mismatch-comp"
 			project  = "mismatch-proj"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			By("Creating a ComponentType with workloadType=statefulset")
@@ -290,7 +290,7 @@ var _ = Describe("Component Controller — ComponentType resolution", func() {
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
 			By("Creating a Component with name 'deployment/<ctName>' (workloadType mismatch)")
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -325,14 +325,14 @@ var _ = Describe("Component Controller — dependency not found conditions", fun
 			compName = "wl-notfound-comp"
 			project  = "wl-notfound-proj"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -358,9 +358,9 @@ var _ = Describe("Component Controller — dependency not found conditions", fun
 			wlName   = "proj-notfound-wl"
 			project  = "proj-notfound-proj"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
@@ -369,7 +369,7 @@ var _ = Describe("Component Controller — dependency not found conditions", fun
 			wl = minimalWorkload(wlName, project, compName, "nginx:latest")
 			Expect(k8sClient.Create(ctx, wl)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -398,10 +398,10 @@ var _ = Describe("Component Controller — dependency not found conditions", fun
 			project      = "dp-notfound-proj"
 			pipelineName = "dp-notfound-pipe"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var proj *openchoreov1alpha1.Project
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var proj *openritiv1alpha1.Project
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
@@ -413,7 +413,7 @@ var _ = Describe("Component Controller — dependency not found conditions", fun
 			proj = minimalProject(project, pipelineName)
 			Expect(k8sClient.Create(ctx, proj)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -449,21 +449,21 @@ var _ = Describe("Component Controller — Workflow validation", func() {
 			compName = "wf-notallowed-comp"
 			project  = "wf-notallowed-proj"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			By("Creating ComponentType with allowedWorkflows=[allowed-wf]")
 			ct = minimalCT(ctName, "deployment")
-			ct.Spec.AllowedWorkflows = []openchoreov1alpha1.WorkflowRef{
+			ct.Spec.AllowedWorkflows = []openritiv1alpha1.WorkflowRef{
 				{Name: "allowed-wf"},
 			}
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
 			By("Creating Component with workflow=other-wf (not in allowed list)")
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
-			comp.Spec.Workflow = &openchoreov1alpha1.ComponentWorkflowConfig{Name: "other-wf"}
+			comp.Spec.Workflow = &openritiv1alpha1.ComponentWorkflowConfig{Name: "other-wf"}
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
 
@@ -488,21 +488,21 @@ var _ = Describe("Component Controller — Workflow validation", func() {
 			project      = "wf-notfound-proj"
 			workflowName = "my-wf"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			By("Creating ComponentType with allowedWorkflows=[my-wf]")
 			ct = minimalCT(ctName, "deployment")
-			ct.Spec.AllowedWorkflows = []openchoreov1alpha1.WorkflowRef{
+			ct.Spec.AllowedWorkflows = []openritiv1alpha1.WorkflowRef{
 				{Name: workflowName},
 			}
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
 			By("Creating Component referencing my-wf (no Workflow resource exists)")
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
-			comp.Spec.Workflow = &openchoreov1alpha1.ComponentWorkflowConfig{Name: workflowName}
+			comp.Spec.Workflow = &openritiv1alpha1.ComponentWorkflowConfig{Name: workflowName}
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
 
@@ -537,15 +537,15 @@ var _ = Describe("Component Controller — Trait validation", func() {
 			project   = "trait-notfound-proj"
 			traitName = "trait-notfound-trait"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			By("Creating ComponentType with allowedTraits=[trait-notfound-trait]")
 			ct = minimalCT(ctName, "deployment")
-			ct.Spec.AllowedTraits = []openchoreov1alpha1.TraitRef{
-				{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: traitName},
+			ct.Spec.AllowedTraits = []openritiv1alpha1.TraitRef{
+				{Kind: openritiv1alpha1.TraitRefKindTrait, Name: traitName},
 			}
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
@@ -554,10 +554,10 @@ var _ = Describe("Component Controller — Trait validation", func() {
 			Expect(k8sClient.Create(ctx, wl)).To(Succeed())
 
 			By("Creating Component referencing the missing trait")
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
-			comp.Spec.Traits = []openchoreov1alpha1.ComponentTrait{
-				{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: traitName, InstanceName: "inst1"},
+			comp.Spec.Traits = []openritiv1alpha1.ComponentTrait{
+				{Kind: openritiv1alpha1.TraitRefKindTrait, Name: traitName, InstanceName: "inst1"},
 			}
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -585,15 +585,15 @@ var _ = Describe("Component Controller — Trait validation", func() {
 			wlName   = "trait-notallowed-wl"
 			project  = "trait-notallowed-proj"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			By("Creating ComponentType with allowedTraits=[allowed-trait]")
 			ct = minimalCT(ctName, "deployment")
-			ct.Spec.AllowedTraits = []openchoreov1alpha1.TraitRef{
-				{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "allowed-trait"},
+			ct.Spec.AllowedTraits = []openritiv1alpha1.TraitRef{
+				{Kind: openritiv1alpha1.TraitRefKindTrait, Name: "allowed-trait"},
 			}
 			Expect(k8sClient.Create(ctx, ct)).To(Succeed())
 
@@ -602,10 +602,10 @@ var _ = Describe("Component Controller — Trait validation", func() {
 			Expect(k8sClient.Create(ctx, wl)).To(Succeed())
 
 			By("Creating Component referencing other-trait (not in allowedTraits)")
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
-			comp.Spec.Traits = []openchoreov1alpha1.ComponentTrait{
-				{Kind: openchoreov1alpha1.TraitRefKindTrait, Name: "other-trait", InstanceName: "inst1"},
+			comp.Spec.Traits = []openritiv1alpha1.ComponentTrait{
+				{Kind: openritiv1alpha1.TraitRefKindTrait, Name: "other-trait", InstanceName: "inst1"},
 			}
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -642,11 +642,11 @@ var _ = Describe("Component Controller — Happy path autoDeploy=false", func() 
 			project      = "no-autodeploy-proj"
 			pipelineName = "no-autodeploy-pipe"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var proj *openchoreov1alpha1.Project
-		var pipe *openchoreov1alpha1.DeploymentPipeline
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var proj *openritiv1alpha1.Project
+		var pipe *openritiv1alpha1.DeploymentPipeline
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
@@ -661,7 +661,7 @@ var _ = Describe("Component Controller — Happy path autoDeploy=false", func() 
 			pipe = minimalPipeline(pipelineName)
 			Expect(k8sClient.Create(ctx, pipe)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, false)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -684,13 +684,13 @@ var _ = Describe("Component Controller — Happy path autoDeploy=false", func() 
 			Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 
 			By("Verifying no ComponentRelease was created for this component")
-			releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+			releaseList := &openritiv1alpha1.ComponentReleaseList{}
 			Expect(k8sClient.List(ctx, releaseList, client.InNamespace(itNamespace),
 				client.MatchingFields{"spec.owner.componentName": compName})).To(Succeed())
 			Expect(releaseList.Items).To(BeEmpty())
 
 			By("Verifying no ReleaseBinding was created for this component")
-			bindingList := &openchoreov1alpha1.ReleaseBindingList{}
+			bindingList := &openritiv1alpha1.ReleaseBindingList{}
 			Expect(k8sClient.List(ctx, bindingList, client.InNamespace(itNamespace),
 				client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: compName})).To(Succeed())
 			Expect(bindingList.Items).To(BeEmpty())
@@ -717,11 +717,11 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			project      = "autodeploy-proj"
 			pipelineName = "autodeploy-pipe"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var proj *openchoreov1alpha1.Project
-		var pipe *openchoreov1alpha1.DeploymentPipeline
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var proj *openritiv1alpha1.Project
+		var pipe *openritiv1alpha1.DeploymentPipeline
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
@@ -736,7 +736,7 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			pipe = minimalPipeline(pipelineName)
 			Expect(k8sClient.Create(ctx, pipe)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, true)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
@@ -744,14 +744,14 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 		AfterEach(func() {
 			forceDeleteObj(ctx, comp)
 			// Clean up ComponentRelease and ReleaseBinding created by autoDeploy
-			releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+			releaseList := &openritiv1alpha1.ComponentReleaseList{}
 			if err := k8sClient.List(ctx, releaseList, client.InNamespace(itNamespace),
 				client.MatchingFields{"spec.owner.componentName": compName}); err == nil {
 				for i := range releaseList.Items {
 					_ = k8sClient.Delete(ctx, &releaseList.Items[i])
 				}
 			}
-			bindingList := &openchoreov1alpha1.ReleaseBindingList{}
+			bindingList := &openritiv1alpha1.ReleaseBindingList{}
 			if err := k8sClient.List(ctx, bindingList, client.InNamespace(itNamespace),
 				client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: compName}); err == nil {
 				for i := range bindingList.Items {
@@ -782,14 +782,14 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			By("Verifying ComponentRelease was created")
 			Eventually(func() error {
 				return k8sClient.Get(ctx, types.NamespacedName{Name: releaseName, Namespace: itNamespace},
-					&openchoreov1alpha1.ComponentRelease{})
+					&openritiv1alpha1.ComponentRelease{})
 			}, itTimeout, itInterval).Should(Succeed())
 
 			By("Verifying ReleaseBinding was created for the root environment (dev)")
 			expectedBindingName := compName + "-dev"
 			Eventually(func() error {
 				return k8sClient.Get(ctx, types.NamespacedName{Name: expectedBindingName, Namespace: itNamespace},
-					&openchoreov1alpha1.ReleaseBinding{})
+					&openritiv1alpha1.ReleaseBinding{})
 			}, itTimeout, itInterval).Should(Succeed())
 		})
 	})
@@ -802,11 +802,11 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			project      = "autodeploy-dup-proj"
 			pipelineName = "autodeploy-dup-pipe"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var proj *openchoreov1alpha1.Project
-		var pipe *openchoreov1alpha1.DeploymentPipeline
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var proj *openritiv1alpha1.Project
+		var pipe *openritiv1alpha1.DeploymentPipeline
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
@@ -821,21 +821,21 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			pipe = minimalPipeline(pipelineName)
 			Expect(k8sClient.Create(ctx, pipe)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, true)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
 
 		AfterEach(func() {
 			forceDeleteObj(ctx, comp)
-			releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+			releaseList := &openritiv1alpha1.ComponentReleaseList{}
 			if err := k8sClient.List(ctx, releaseList, client.InNamespace(itNamespace),
 				client.MatchingFields{"spec.owner.componentName": compName}); err == nil {
 				for i := range releaseList.Items {
 					_ = k8sClient.Delete(ctx, &releaseList.Items[i])
 				}
 			}
-			bindingList := &openchoreov1alpha1.ReleaseBindingList{}
+			bindingList := &openritiv1alpha1.ReleaseBindingList{}
 			if err := k8sClient.List(ctx, bindingList, client.InNamespace(itNamespace),
 				client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: compName}); err == nil {
 				for i := range bindingList.Items {
@@ -860,7 +860,7 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			By("Waiting for ComponentRelease to be visible in cache")
 			Eventually(func() error {
 				return k8sClient.Get(ctx, types.NamespacedName{Name: firstReleaseName, Namespace: itNamespace},
-					&openchoreov1alpha1.ComponentRelease{})
+					&openritiv1alpha1.ComponentRelease{})
 			}, itTimeout, itInterval).Should(Succeed())
 
 			By("Second reconcile with unchanged spec")
@@ -874,7 +874,7 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 
 			By("Verifying exactly one ComponentRelease exists for this component")
 			Eventually(func(g Gomega) {
-				releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+				releaseList := &openritiv1alpha1.ComponentReleaseList{}
 				g.Expect(k8sClient.List(ctx, releaseList, client.InNamespace(itNamespace),
 					client.MatchingFields{"spec.owner.componentName": compName})).To(Succeed())
 				g.Expect(releaseList.Items).To(HaveLen(1))
@@ -891,11 +891,11 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			project      = "autodeploy-hashchange-proj"
 			pipelineName = "autodeploy-hashchange-pipe"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var proj *openchoreov1alpha1.Project
-		var pipe *openchoreov1alpha1.DeploymentPipeline
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var proj *openritiv1alpha1.Project
+		var pipe *openritiv1alpha1.DeploymentPipeline
+		var comp *openritiv1alpha1.Component
 
 		BeforeEach(func() {
 			ct = minimalCT(ctName, "deployment")
@@ -910,21 +910,21 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			pipe = minimalPipeline(pipelineName)
 			Expect(k8sClient.Create(ctx, pipe)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, true)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		})
 
 		AfterEach(func() {
 			forceDeleteObj(ctx, comp)
-			releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+			releaseList := &openritiv1alpha1.ComponentReleaseList{}
 			if err := k8sClient.List(ctx, releaseList, client.InNamespace(itNamespace),
 				client.MatchingFields{"spec.owner.componentName": compName}); err == nil {
 				for i := range releaseList.Items {
 					_ = k8sClient.Delete(ctx, &releaseList.Items[i])
 				}
 			}
-			bindingList := &openchoreov1alpha1.ReleaseBindingList{}
+			bindingList := &openritiv1alpha1.ReleaseBindingList{}
 			if err := k8sClient.List(ctx, bindingList, client.InNamespace(itNamespace),
 				client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: compName}); err == nil {
 				for i := range bindingList.Items {
@@ -947,7 +947,7 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			firstReleaseName := c.Status.LatestRelease.Name
 
 			By("Updating Workload image to trigger hash change")
-			updatedWl := &openchoreov1alpha1.Workload{}
+			updatedWl := &openritiv1alpha1.Workload{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: wlName, Namespace: itNamespace}, updatedWl)).To(Succeed())
 			updatedWl.Spec.Container.Image = "nginx:1.21"
 			Expect(k8sClient.Update(ctx, updatedWl)).To(Succeed())
@@ -971,12 +971,12 @@ var _ = Describe("Component Controller — Happy path autoDeploy=true", func() {
 			newReleaseName := c3.Status.LatestRelease.Name
 			Eventually(func() error {
 				return k8sClient.Get(ctx, types.NamespacedName{Name: newReleaseName, Namespace: itNamespace},
-					&openchoreov1alpha1.ComponentRelease{})
+					&openritiv1alpha1.ComponentRelease{})
 			}, itTimeout, itInterval).Should(Succeed())
 
 			By("Verifying old ComponentRelease still exists (not auto-deleted)")
 			err := k8sClient.Get(ctx, types.NamespacedName{Name: firstReleaseName, Namespace: itNamespace},
-				&openchoreov1alpha1.ComponentRelease{})
+				&openritiv1alpha1.ComponentRelease{})
 			Expect(k8serrors.IsNotFound(err)).To(BeFalse(),
 				"old ComponentRelease %q should still exist", firstReleaseName)
 		})
@@ -1002,7 +1002,7 @@ var _ = Describe("Component Controller — Finalization", func() {
 			compNamespacedName := types.NamespacedName{Name: compName, Namespace: itNamespace}
 
 			By("Creating a Component without finalizer (tests finalizer addition)")
-			comp := minimalComp(compName, projectName, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp := minimalComp(compName, projectName, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/service", false)
 			comp.Finalizers = nil
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
@@ -1052,25 +1052,25 @@ var _ = Describe("Component Controller — Finalization", func() {
 			compNamespacedName := types.NamespacedName{Name: compName, Namespace: itNamespace}
 
 			By("Creating a Component without finalizer")
-			comp := minimalComp(compName, projectName, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp := minimalComp(compName, projectName, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/service", false)
 			comp.Finalizers = nil
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 
 			By("Creating an owned ComponentRelease")
-			release := &openchoreov1alpha1.ComponentRelease{
+			release := &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{Name: releaseName, Namespace: itNamespace},
-				Spec: openchoreov1alpha1.ComponentReleaseSpec{
-					Owner: openchoreov1alpha1.ComponentReleaseOwner{
+				Spec: openritiv1alpha1.ComponentReleaseSpec{
+					Owner: openritiv1alpha1.ComponentReleaseOwner{
 						ProjectName:   projectName,
 						ComponentName: compName,
 					},
-					ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-						Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+					ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+						Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 						Name: "deployment/test-type",
-						Spec: openchoreov1alpha1.ComponentTypeSpec{
+						Spec: openritiv1alpha1.ComponentTypeSpec{
 							WorkloadType: "deployment",
-							Resources: []openchoreov1alpha1.ResourceTemplate{
+							Resources: []openritiv1alpha1.ResourceTemplate{
 								{
 									ID:       "deployment",
 									Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment"}`)},
@@ -1078,18 +1078,18 @@ var _ = Describe("Component Controller — Finalization", func() {
 							},
 						},
 					},
-					Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-						Container: openchoreov1alpha1.Container{Image: "nginx:latest"},
+					Workload: openritiv1alpha1.WorkloadTemplateSpec{
+						Container: openritiv1alpha1.Container{Image: "nginx:latest"},
 					},
 				},
 			}
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
 
 			By("Creating an owned ReleaseBinding")
-			binding := &openchoreov1alpha1.ReleaseBinding{
+			binding := &openritiv1alpha1.ReleaseBinding{
 				ObjectMeta: metav1.ObjectMeta{Name: bindingName, Namespace: itNamespace},
-				Spec: openchoreov1alpha1.ReleaseBindingSpec{
-					Owner: openchoreov1alpha1.ReleaseBindingOwner{
+				Spec: openritiv1alpha1.ReleaseBindingSpec{
+					Owner: openritiv1alpha1.ReleaseBindingOwner{
 						ProjectName:   projectName,
 						ComponentName: compName,
 					},
@@ -1103,17 +1103,17 @@ var _ = Describe("Component Controller — Finalization", func() {
 			Expect(k8sClient.Create(ctx, wl)).To(Succeed())
 
 			By("Creating an owned WorkflowRun")
-			workflowRun := &openchoreov1alpha1.WorkflowRun{
+			workflowRun := &openritiv1alpha1.WorkflowRun{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      workflowRunName,
 					Namespace: itNamespace,
 					Labels: map[string]string{
-						ocLabels.LabelKeyProjectName:   projectName,
-						ocLabels.LabelKeyComponentName: compName,
+						openritilabels.LabelKeyProjectName:   projectName,
+						openritilabels.LabelKeyComponentName: compName,
 					},
 				},
-				Spec: openchoreov1alpha1.WorkflowRunSpec{
-					Workflow: openchoreov1alpha1.WorkflowRunConfig{Name: "test-workflow"},
+				Spec: openritiv1alpha1.WorkflowRunSpec{
+					Workflow: openritiv1alpha1.WorkflowRunConfig{Name: "test-workflow"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, workflowRun)).To(Succeed())
@@ -1165,18 +1165,18 @@ var _ = Describe("Component Controller — Finalization", func() {
 
 			By("Verifying all resources are deleted")
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: releaseName, Namespace: itNamespace},
-				&openchoreov1alpha1.ComponentRelease{})).NotTo(Succeed())
+				&openritiv1alpha1.ComponentRelease{})).NotTo(Succeed())
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: bindingName, Namespace: itNamespace},
-				&openchoreov1alpha1.ReleaseBinding{})).NotTo(Succeed())
+				&openritiv1alpha1.ReleaseBinding{})).NotTo(Succeed())
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: workloadName, Namespace: itNamespace},
-				&openchoreov1alpha1.Workload{})).NotTo(Succeed())
+				&openritiv1alpha1.Workload{})).NotTo(Succeed())
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: workflowRunName, Namespace: itNamespace},
-				&openchoreov1alpha1.WorkflowRun{})).NotTo(Succeed())
+				&openritiv1alpha1.WorkflowRun{})).NotTo(Succeed())
 		})
 	})
 
 	Context("When deleting a Component with slow-deleting child (blocked by finalizer)", func() {
-		const childFinalizer = "test.openchoreo.dev/block-deletion"
+		const childFinalizer = "test.openriti.dev/block-deletion"
 
 		It("should wait for blocked child to finish terminating before removing Component finalizer", func() {
 			compName := componentName + "-blocked-child"
@@ -1185,29 +1185,29 @@ var _ = Describe("Component Controller — Finalization", func() {
 			releaseNamespacedName := types.NamespacedName{Name: releaseName, Namespace: itNamespace}
 
 			By("Creating a Component without finalizer")
-			comp := minimalComp(compName, projectName, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp := minimalComp(compName, projectName, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/service", false)
 			comp.Finalizers = nil
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 
 			By("Creating an owned ComponentRelease with a blocking finalizer")
-			release := &openchoreov1alpha1.ComponentRelease{
+			release := &openritiv1alpha1.ComponentRelease{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       releaseName,
 					Namespace:  itNamespace,
 					Finalizers: []string{childFinalizer},
 				},
-				Spec: openchoreov1alpha1.ComponentReleaseSpec{
-					Owner: openchoreov1alpha1.ComponentReleaseOwner{
+				Spec: openritiv1alpha1.ComponentReleaseSpec{
+					Owner: openritiv1alpha1.ComponentReleaseOwner{
 						ProjectName:   projectName,
 						ComponentName: compName,
 					},
-					ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
-						Kind: openchoreov1alpha1.ComponentTypeRefKindComponentType,
+					ComponentType: openritiv1alpha1.ComponentReleaseComponentType{
+						Kind: openritiv1alpha1.ComponentTypeRefKindComponentType,
 						Name: "deployment/test-type",
-						Spec: openchoreov1alpha1.ComponentTypeSpec{
+						Spec: openritiv1alpha1.ComponentTypeSpec{
 							WorkloadType: "deployment",
-							Resources: []openchoreov1alpha1.ResourceTemplate{
+							Resources: []openritiv1alpha1.ResourceTemplate{
 								{
 									ID:       "deployment",
 									Template: &runtime.RawExtension{Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment"}`)},
@@ -1215,8 +1215,8 @@ var _ = Describe("Component Controller — Finalization", func() {
 							},
 						},
 					},
-					Workload: openchoreov1alpha1.WorkloadTemplateSpec{
-						Container: openchoreov1alpha1.Container{Image: "nginx:latest"},
+					Workload: openritiv1alpha1.WorkloadTemplateSpec{
+						Container: openritiv1alpha1.Container{Image: "nginx:latest"},
 					},
 				},
 			}
@@ -1240,7 +1240,7 @@ var _ = Describe("Component Controller — Finalization", func() {
 
 			By("Verifying ComponentRelease is marked for deletion but still exists")
 			Eventually(func(g Gomega) {
-				blockedRelease := &openchoreov1alpha1.ComponentRelease{}
+				blockedRelease := &openritiv1alpha1.ComponentRelease{}
 				g.Expect(k8sClient.Get(ctx, releaseNamespacedName, blockedRelease)).To(Succeed())
 				g.Expect(blockedRelease.DeletionTimestamp.IsZero()).To(BeFalse())
 				g.Expect(blockedRelease.Finalizers).To(ContainElement(childFinalizer))
@@ -1267,14 +1267,14 @@ var _ = Describe("Component Controller — Finalization", func() {
 			}
 
 			By("Simulating child finalizer removal (external process completes cleanup)")
-			releaseToUnblock := &openchoreov1alpha1.ComponentRelease{}
+			releaseToUnblock := &openritiv1alpha1.ComponentRelease{}
 			Expect(k8sClient.Get(ctx, releaseNamespacedName, releaseToUnblock)).To(Succeed())
 			releaseToUnblock.Finalizers = nil
 			Expect(k8sClient.Update(ctx, releaseToUnblock)).To(Succeed())
 
 			By("Waiting for ComponentRelease to be fully deleted")
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, releaseNamespacedName, &openchoreov1alpha1.ComponentRelease{})
+				err := k8sClient.Get(ctx, releaseNamespacedName, &openritiv1alpha1.ComponentRelease{})
 				return k8serrors.IsNotFound(err)
 			}, itTimeout, itInterval).Should(BeTrue())
 
@@ -1299,7 +1299,7 @@ type mockErrorClient struct {
 }
 
 func (c *mockErrorClient) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
-	if _, ok := obj.(*openchoreov1alpha1.ComponentRelease); ok {
+	if _, ok := obj.(*openritiv1alpha1.ComponentRelease); ok {
 		return c.errToReturn
 	}
 	return c.Client.Create(ctx, obj, opts...)
@@ -1314,11 +1314,11 @@ var _ = Describe("Component Controller — AutoDeploy webhook rejection", func()
 			project      = "webhook-reject-proj"
 			pipelineName = "webhook-reject-pipe"
 		)
-		var ct *openchoreov1alpha1.ComponentType
-		var wl *openchoreov1alpha1.Workload
-		var proj *openchoreov1alpha1.Project
-		var pipe *openchoreov1alpha1.DeploymentPipeline
-		var comp *openchoreov1alpha1.Component
+		var ct *openritiv1alpha1.ComponentType
+		var wl *openritiv1alpha1.Workload
+		var proj *openritiv1alpha1.Project
+		var pipe *openritiv1alpha1.DeploymentPipeline
+		var comp *openritiv1alpha1.Component
 		var fakeRecorder *record.FakeRecorder
 
 		BeforeEach(func() {
@@ -1334,7 +1334,7 @@ var _ = Describe("Component Controller — AutoDeploy webhook rejection", func()
 			pipe = minimalPipeline(pipelineName)
 			Expect(k8sClient.Create(ctx, pipe)).To(Succeed())
 
-			comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+			comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 				"deployment/"+ctName, true)
 			Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 
@@ -1392,12 +1392,12 @@ var _ = Describe("Component Controller — AutoDeploy webhook rejection", func()
 				}
 			},
 			Entry("Invalid error (permanent)", k8serrors.NewInvalid(
-				schema.GroupKind{Group: "openchoreo.dev", Kind: "ComponentRelease"},
+				schema.GroupKind{Group: "openriti.dev", Kind: "ComponentRelease"},
 				"test",
 				field.ErrorList{field.Invalid(field.NewPath("spec"), nil, "simulated webhook rejection")},
 			), false),
 			Entry("Forbidden error (retryable)", k8serrors.NewForbidden(
-				schema.GroupResource{Group: "openchoreo.dev", Resource: "ComponentRelease"},
+				schema.GroupResource{Group: "openriti.dev", Resource: "ComponentRelease"},
 				"test",
 				errors.New("simulated forbidden"),
 			), true),

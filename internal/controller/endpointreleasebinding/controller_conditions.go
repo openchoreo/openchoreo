@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -6,7 +6,7 @@ package endpointreleasebinding
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Condition types.
@@ -185,7 +185,7 @@ const (
 
 	// BackendReasonObservedComponent indicates the backend component's
 	// ReleaseBinding is in Observe mode and reports no Service for the workload
-	// endpoint. Its pods are not OpenChoreo's, so they do not carry the pod
+	// endpoint. Its pods are not OpenRiti's, so they do not carry the pod
 	// selectors a type would render a Service with. It does not resolve while
 	// the binding stays in Observe mode.
 	BackendReasonObservedComponent = "ObservedComponent"

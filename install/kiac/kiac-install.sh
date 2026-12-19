@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# kiac-install.sh — install OpenChoreo on a kiac cluster
+# kiac-install.sh — install OpenRiti on a kiac cluster
 #   kiac = Kubernetes in Apple Containers (https://github.com/saiyam1814/kiac)
 #
 # One-liner:
 #   curl -fsSL <raw>/kiac-install.sh | bash -s -- --version 1.1.2
 #
-# Mirrors OpenChoreo's install/k3d/k3d-install.sh, adapted for kiac:
+# Mirrors OpenRiti's install/k3d/k3d-install.sh, adapted for kiac:
 #   * cluster via `kiac create cluster` (VM-isolated nodes), context kiac-<name>
 #   * Gateway API EXPERIMENTAL channel (kgateway v2.3.11 watches TLSRoute)
 #   * reachability via kiac-lb's real LoadBalancer IP (no host.k3d.internal,
@@ -14,11 +14,11 @@
 #
 # Requires: Apple silicon Mac, macOS 26+, apple/container 1.0.0+, kiac 0.3.0+.
 # Validated end-to-end on macOS 26.2 / apple/container 1.0.0 / kiac v0.3.0 /
-# OpenChoreo 1.1.2 (fresh cluster -> sample Component -> endpoint reachable).
+# OpenRiti 1.1.2 (fresh cluster -> sample Component -> endpoint reachable).
 # =============================================================================
 set -euo pipefail
 
-# ---- pinned versions (keep in sync with OpenChoreo install/k3d/single-cluster) ----
+# ---- pinned versions (keep in sync with OpenRiti install/k3d/single-cluster) ----
 GATEWAY_API_VERSION="v1.5.1"
 CERT_MANAGER_VERSION="v1.19.4"
 ESO_VERSION="2.0.1"
@@ -28,40 +28,40 @@ THUNDER_VERSION="1.0.1"
 HELM3_FALLBACK="v3.16.4"
 
 # ---- defaults / flags ----
-CLUSTER_NAME="openchoreo"
-OPENCHOREO_VERSION="1.1.2"
+CLUSTER_NAME="openriti"
+OPENRITI_VERSION="1.1.2"
 WORKERS=2
 CNI="kindnet"            # kindnet | cilium  (cilium enables NetworkPolicy enforcement)
 K8S_VERSION="1.33"
 CPUS="4"; CP_MEMORY="6G"; WORKER_MEMORY="8G"
 USE_EXISTING=false       # --use-existing: install into the current kiac cluster, don't create one
 
-CONTROL_PLANE_NS="openchoreo-control-plane"
-DATA_PLANE_NS="openchoreo-data-plane"
+CONTROL_PLANE_NS="openriti-control-plane"
+DATA_PLANE_NS="openriti-data-plane"
 THUNDER_NS="thunder"
 OPENBAO_NS="openbao"
-HELM_REPO="${OPENCHOREO_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
 LB_IP=""
 WITH_PORTAL=true
 
 usage() {
   cat <<EOF
 Usage: kiac-install.sh [OPTIONS]
-  --version VER          OpenChoreo version (default: ${OPENCHOREO_VERSION})
+  --version VER          OpenRiti version (default: ${OPENRITI_VERSION})
   --cluster-name NAME    kiac cluster name (default: ${CLUSTER_NAME})
   --workers N            worker node VMs (default: ${WORKERS})
   --cni kindnet|cilium   pod network (cilium => NetworkPolicy enforcement; default: ${CNI})
   --use-existing         don't create a cluster; install into current kiac context
-  --without-portal       exclude the bundled Backstage developer portal (OpenChoreo 1.4.0+)
+  --without-portal       exclude the bundled Backstage developer portal (OpenRiti 1.4.0+)
   --with-portal          include the bundled Backstage portal (default)
   -h, --help
 
-Installs the OpenChoreo control plane and data plane (single-cluster). The
+Installs the OpenRiti control plane and data plane (single-cluster). The
 workflow (build) and observability planes are not yet wired for kiac.
 EOF
 }
 while [[ $# -gt 0 ]]; do case $1 in
-  --version) OPENCHOREO_VERSION="$2"; shift 2;;
+  --version) OPENRITI_VERSION="$2"; shift 2;;
   --cluster-name) CLUSTER_NAME="$2"; shift 2;;
   --workers) WORKERS="$2"; shift 2;;
   --cni) CNI="$2"; shift 2;;
@@ -72,37 +72,37 @@ while [[ $# -gt 0 ]]; do case $1 in
   *) echo "unknown option: $1" >&2; usage >&2; exit 1;;
 esac; done
 
-RAW="https://raw.githubusercontent.com/openchoreo/openchoreo/v${OPENCHOREO_VERSION}"
+RAW="https://raw.githubusercontent.com/openriti-platform/openriti/v${OPENRITI_VERSION}"
 
 # Releases before 1.4.0 seed the portal's ThunderID application from
 # values-thunder.yaml and do not ship values-thunder-portal.yaml.
 predates_portal_split() {
-  [[ "$OPENCHOREO_VERSION" =~ ^v?([0-9]+)\.([0-9]+)\. ]] || return 1
+  [[ "$OPENRITI_VERSION" =~ ^v?([0-9]+)\.([0-9]+)\. ]] || return 1
   (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 4) ))
 }
 if [[ "$WITH_PORTAL" == "false" ]] && predates_portal_split; then
-  echo "ERROR: --without-portal needs OpenChoreo 1.4.0 or later; ${OPENCHOREO_VERSION} registers" >&2
+  echo "ERROR: --without-portal needs OpenRiti 1.4.0 or later; ${OPENRITI_VERSION} registers" >&2
   echo "       the portal's OAuth client whether or not the portal is installed." >&2
   exit 1
 fi
 CTX="kiac-${CLUSTER_NAME}"
 K="kubectl --context ${CTX}"
-CV="${OPENCHOREO_VERSION}"
+CV="${OPENRITI_VERSION}"
 
 step() { echo; echo "==> $1"; }
 info() { echo "    $1"; }
 fail() { echo "ERROR: $1" >&2; exit 1; }
 
-# OpenChoreo charts target Helm 3.12+. If the system helm is v4 (or missing),
+# OpenRiti charts target Helm 3.12+. If the system helm is v4 (or missing),
 # transparently use a pinned Helm 3 in a cache dir. Sandbox plugins either way.
 resolve_helm() {
-  export HELM_PLUGINS="${TMPDIR:-/tmp}/kiac-oc/helm-plugins"; mkdir -p "$HELM_PLUGINS"
+  export HELM_PLUGINS="${TMPDIR:-/tmp}/kiac-openriti/helm-plugins"; mkdir -p "$HELM_PLUGINS"
   local major=""
   if command -v helm >/dev/null 2>&1; then
     major="$(helm version --template '{{.Version}}' 2>/dev/null | sed 's/^v//' | cut -d. -f1 || true)"
     [[ "$major" == "3" ]] && { HELM="helm"; return; }
   fi
-  local dir="${TMPDIR:-/tmp}/kiac-oc"; mkdir -p "$dir"
+  local dir="${TMPDIR:-/tmp}/kiac-openriti"; mkdir -p "$dir"
   if [[ ! -x "$dir/helm" ]]; then
     info "system helm is v${major:-none}; fetching pinned Helm ${HELM3_FALLBACK}"
     curl -fsSL "https://get.helm.sh/helm-${HELM3_FALLBACK}-darwin-arm64.tar.gz" \
@@ -196,7 +196,7 @@ spec:
       auth:
         kubernetes:
           mountPath: "kubernetes"
-          role: "openchoreo-secret-writer-role"
+          role: "openriti-secret-writer-role"
           serviceAccountRef: { name: "external-secrets-openbao", namespace: "${OPENBAO_NS}" }
 EOF
   $K wait --for=condition=Ready clustersecretstore/default --timeout=180s || true
@@ -204,7 +204,7 @@ EOF
 
 seed_optional_secrets() {
   step "Seeding optional platform secrets"
-  # OpenChoreo's backstage ExternalSecret references optional GitHub-integration keys
+  # OpenRiti's backstage ExternalSecret references optional GitHub-integration keys
   # that aren't seeded by default; without them ESO fails the whole sync and backstage
   # never starts. Placeholders are fine unless you wire GitHub Actions/OAuth login.
   for kkey in backstage-github-actions-token backstage-github-oauth-client-secret; do
@@ -251,7 +251,7 @@ EOF
   if [[ "$WITH_PORTAL" != "true" ]]; then
     portal_args=(--set backstage.enabled=false --set eventForwarder.enabled=false)
   fi
-  H upgrade --install openchoreo-control-plane "${HELM_REPO}/openchoreo-control-plane" \
+  H upgrade --install openriti-control-plane "${HELM_REPO}/openriti-control-plane" \
     --version "$CV" -n "$CONTROL_PLANE_NS" --create-namespace \
     --values "${RAW}/install/k3d/single-cluster/values-cp.yaml" --timeout 600s \
     ${portal_args[@]+"${portal_args[@]}"}
@@ -266,7 +266,7 @@ EOF
 
 install_default_resources() {
   step "Default resources (project, environments, component types, pipeline, traits)"
-  $K label namespace default openchoreo.dev/control-plane=true --overwrite
+  $K label namespace default openriti.dev/control-plane=true --overwrite
   kapply_retry "${RAW}/samples/getting-started/all.yaml"
 }
 
@@ -276,7 +276,7 @@ install_data_plane() {
   local ca; ca=$($K get configmap cluster-gateway-ca -n "$CONTROL_PLANE_NS" -o jsonpath='{.data.ca\.crt}')
   $K create configmap cluster-gateway-ca --from-literal=ca.crt="$ca" \
     -n "$DATA_PLANE_NS" --dry-run=client -o yaml | $K apply -f -
-  H upgrade --install openchoreo-data-plane "${HELM_REPO}/openchoreo-data-plane" \
+  H upgrade --install openriti-data-plane "${HELM_REPO}/openriti-data-plane" \
     --version "$CV" -n "$DATA_PLANE_NS" --create-namespace \
     --values "${RAW}/install/k3d/single-cluster/values-dp.yaml" --timeout 600s
 
@@ -285,7 +285,7 @@ install_data_plane() {
   local dca; dca=$($K get secret cluster-agent-tls -n "$DATA_PLANE_NS" -o jsonpath='{.data.ca\.crt}' | base64 -d)
   local dpfile; dpfile=$(mktemp)
   cat > "$dpfile" <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterDataPlane
 metadata: { name: default }
 spec:
@@ -298,7 +298,7 @@ $(echo "$dca" | sed 's/^/        /')
   gateway:
     ingress:
       external:
-        http: { host: openchoreoapis.localhost, listenerName: http, port: 19080 }
+        http: { host: openritiapis.localhost, listenerName: http, port: 19080 }
         name: gateway-default
         namespace: ${DATA_PLANE_NS}
 EOF
@@ -335,7 +335,7 @@ detect_lb_ip() {
 }
 
 print_summary() {
-  step "OpenChoreo is installed on kiac 🎉"
+  step "OpenRiti is installed on kiac 🎉"
   local ip="${LB_IP:-<lb-ip>}"
   info "LoadBalancer IP : ${ip}   (context: ${CTX})"
   info ""
@@ -343,18 +343,18 @@ print_summary() {
   echo  "    kubectl --context ${CTX} apply -f ${RAW}/samples/from-image/go-greeter-service/greeter-service.yaml"
   info ""
   info "Reach its endpoint directly through kiac-lb (no /etc/hosts needed):"
-  echo  "    curl -H 'Host: development-default.openchoreoapis.localhost' http://${ip}:19080/greeter-service-http/greeter/greet?name=you"
+  echo  "    curl -H 'Host: development-default.openritiapis.localhost' http://${ip}:19080/greeter-service-http/greeter/greet?name=you"
   info ""
   if [[ "$WITH_PORTAL" == "true" ]]; then
     info "Portal (add the line below to /etc/hosts first):"
-    echo  "    ${ip} openchoreo.localhost api.openchoreo.localhost thunder.openchoreo.localhost"
-    info "    then open http://openchoreo.localhost:8080  (admin@openchoreo.dev / Admin@123)"
-    info "    Note: portal login relies on in-cluster resolution of *.openchoreo.localhost;"
+    echo  "    ${ip} openriti.localhost api.openriti.localhost thunder.openriti.localhost"
+    info "    then open http://openriti.localhost:8080  (admin@openriti.dev / Admin@123)"
+    info "    Note: portal login relies on in-cluster resolution of *.openriti.localhost;"
     info "    on the kubeadm distro add a CoreDNS entry mapping those hosts to ${ip}."
   else
-    info "Portal: not installed (to add it later: https://openchoreo.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later)"
+    info "Portal: not installed (to add it later: https://openriti.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later)"
     info "Add the line below to /etc/hosts to reach the API and ThunderID:"
-    echo  "    ${ip} api.openchoreo.localhost thunder.openchoreo.localhost"
+    echo  "    ${ip} api.openriti.localhost thunder.openriti.localhost"
   fi
   info ""
   info "Delete everything: kiac delete cluster --name ${CLUSTER_NAME}"

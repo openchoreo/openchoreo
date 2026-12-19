@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -12,8 +12,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/authz/casbin"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/authz/casbin"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // Config holds configuration for authorization initialization.

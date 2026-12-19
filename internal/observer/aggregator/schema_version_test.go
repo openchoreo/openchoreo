@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package aggregator
@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/store/deliveryinsights"
+	"github.com/openriti-platform/openriti/internal/observer/store/deliveryinsights"
 )
 
 // migratingStore reports the store as migrated past this Observer once newer is

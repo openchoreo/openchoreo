@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -16,10 +16,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/planenamespace"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/planenamespace"
 )
 
 var _ = Describe("DataPlane plane namespace cleanup", func() {
@@ -55,7 +55,7 @@ var _ = Describe("DataPlane plane namespace cleanup", func() {
 	createNamespaceWithDataPlane := func(nsName string) types.NamespacedName {
 		Expect(k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}})).To(Succeed())
 		nn := types.NamespacedName{Name: dpName, Namespace: nsName}
-		Expect(k8sClient.Create(ctx, &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{
+		Expect(k8sClient.Create(ctx, &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{
 			Name: nn.Name, Namespace: nn.Namespace, Finalizers: []string{DataPlaneCleanupFinalizer},
 		}})).To(Succeed())
 		DeferCleanup(forceDeleteDP, ctx, nn)
@@ -63,7 +63,7 @@ var _ = Describe("DataPlane plane namespace cleanup", func() {
 	}
 
 	deleteDataPlane := func(nn types.NamespacedName) {
-		dp := &openchoreov1alpha1.DataPlane{}
+		dp := &openritiv1alpha1.DataPlane{}
 		Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 		Expect(k8sClient.Delete(ctx, dp)).To(Succeed())
 	}
@@ -71,7 +71,7 @@ var _ = Describe("DataPlane plane namespace cleanup", func() {
 	finalizeUntilGone := func(r *Reconciler, nn types.NamespacedName) {
 		Eventually(func() bool {
 			_, _ = r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
-			return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.DataPlane{}))
+			return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.DataPlane{}))
 		}, "10s", "200ms").Should(BeTrue())
 	}
 
@@ -88,7 +88,7 @@ var _ = Describe("DataPlane plane namespace cleanup", func() {
 		result, err := reconcilerFor(newPlane(nsName)).Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 		Expect(err).NotTo(HaveOccurred())
 
-		dp := &openchoreov1alpha1.DataPlane{}
+		dp := &openritiv1alpha1.DataPlane{}
 		Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 		Expect(apimeta.FindStatusCondition(dp.Status.Conditions, string(ConditionFinalizing))).NotTo(BeNil())
 		Expect(result.RequeueAfter).To(Equal(finalizingRequeueDelay))
@@ -115,22 +115,22 @@ var _ = Describe("DataPlane plane namespace cleanup", func() {
 	It("keeps the kv namespace and waits for secrets when only the DataPlane is deleted", func() {
 		const nsName = "kv-dp-live"
 		nn := createNamespaceWithDataPlane(nsName)
-		sr := &openchoreov1alpha1.SecretReference{
+		sr := &openritiv1alpha1.SecretReference{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: "db", Namespace: nsName,
-				Labels: map[string]string{"openchoreo.dev/managed-by": "openchoreo-api"},
+				Labels: map[string]string{"openriti.dev/managed-by": "openriti-api"},
 			},
-			Spec: openchoreov1alpha1.SecretReferenceSpec{
-				TargetPlane: &openchoreov1alpha1.TargetPlaneRef{Kind: "DataPlane", Name: dpName},
-				Data: []openchoreov1alpha1.SecretDataSource{{
+			Spec: openritiv1alpha1.SecretReferenceSpec{
+				TargetPlane: &openritiv1alpha1.TargetPlaneRef{Kind: "DataPlane", Name: dpName},
+				Data: []openritiv1alpha1.SecretDataSource{{
 					SecretKey: "password",
-					RemoteRef: openchoreov1alpha1.RemoteReference{Key: nsName + "/generic/db", Property: "password"},
+					RemoteRef: openritiv1alpha1.RemoteReference{Key: nsName + "/generic/db", Property: "password"},
 				}},
 			},
 		}
 		Expect(k8sClient.Create(ctx, sr)).To(Succeed())
 		Eventually(func(g Gomega) {
-			var list openchoreov1alpha1.SecretReferenceList
+			var list openritiv1alpha1.SecretReferenceList
 			g.Expect(k8sClient.List(ctx, &list, client.InNamespace(nsName))).To(Succeed())
 			g.Expect(list.Items).To(HaveLen(1))
 		}, "10s", "200ms").Should(Succeed())
@@ -142,7 +142,7 @@ var _ = Describe("DataPlane plane namespace cleanup", func() {
 		result, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(Equal(controller.PlaneDeletionRetryInterval))
-		dp := &openchoreov1alpha1.DataPlane{}
+		dp := &openritiv1alpha1.DataPlane{}
 		Expect(k8sClient.Get(ctx, nn, dp)).To(Succeed())
 		cond := apimeta.FindStatusCondition(dp.Status.Conditions, string(ConditionFinalizing))
 		Expect(cond).NotTo(BeNil())

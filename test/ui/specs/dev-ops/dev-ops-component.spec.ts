@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor } from '../../fixtures/auth';
@@ -12,7 +12,7 @@ const COMPONENT_NAME = `dev-comp-${ts}`;
 const COMPONENT_TYPE_NAME = `zz-ct-dev-${ts}`;
 // Same pinned greeter sample the lifecycle spec + e2e Ginkgo suites use.
 const PRE_BUILT_IMAGE =
-  'ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
+  'ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40';
 // Components live in the project's namespace (`default`), linked by
 // spec.owner.projectName — not a namespace named after the project.
 const NS = 'default';
@@ -21,7 +21,7 @@ const NS = 'default';
 // pre-applied via kubectl; the spec then asserts that the Dev identity can
 // drive Component creation through the scaffolder.
 const seedProjectYAML = `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: ${PROJECT_NAME}
@@ -114,7 +114,7 @@ test.describe('dev-ops: Dev CRUD inside a PE-seeded project', () => {
     // This test verifies the *server-side* denial: the form still renders, and
     // the deny surfaces only when the create action calls the API. Reaching the
     // form past the disabled card has no click path, so the URL is required.
-    await page.goto('/create/templates/default/create-openchoreo-componenttype');
+    await page.goto('/create/templates/default/create-openriti-componenttype');
     await page
       .getByRole('textbox', { name: /ComponentType Name/i })
       .waitFor({ state: 'visible', timeout: 30_000 });

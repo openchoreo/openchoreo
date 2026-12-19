@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: snip-redis
@@ -18,7 +18,7 @@ spec:
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/project-url-shortener/redis"
@@ -27,20 +27,20 @@ spec:
         filePath: "/project-url-shortener/redis/Dockerfile"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: snip-redis-build-01
   labels:
-    openchoreo.dev/project: "url-shortener"
-    openchoreo.dev/component: "snip-redis"
+    openriti.dev/project: "url-shortener"
+    openriti.dev/component: "snip-redis"
 spec:
   workflow:
     kind: ClusterWorkflow
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/project-url-shortener/redis"

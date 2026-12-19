@@ -1,0 +1,40 @@
+{{- if .Values.eventForwarder.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "openriti-control-plane.event-forwarder.name" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: event-forwarder
+data:
+  config.yaml: |
+    server:
+      port: {{ .Values.eventForwarder.config.server.port }}
+
+    webhooks:
+      endpoints:
+        {{- /*
+             The portal is the default subscriber, so drop its endpoint when the
+             portal is not installed: left in, the forwarder posts every
+             resource change to a Service that does not exist. Matched on
+             the portal's own Service URL, built from backstage.name and the
+             service port rather than hardcoded, so a renamed portal still
+             matches. Any other endpoint an operator configured is untouched.
+          */}}
+        {{- $endpoints := .Values.eventForwarder.config.webhooks.endpoints | default list }}
+        {{- if not .Values.backstage.enabled }}
+        {{- $portalURL := printf "http://%s:%v/" (include "openriti-control-plane.backstage.name" .) .Values.backstage.service.port }}
+        {{- $kept := list }}
+        {{- range $e := $endpoints }}
+        {{- if not (hasPrefix $portalURL $e.url) }}
+        {{- $kept = append $kept $e }}
+        {{- end }}
+        {{- end }}
+        {{- $endpoints = $kept }}
+        {{- end }}
+        {{- toYaml $endpoints | nindent 8 }}
+
+    logging:
+      level: {{ .Values.eventForwarder.config.logging.level | quote }}
+{{- end }}

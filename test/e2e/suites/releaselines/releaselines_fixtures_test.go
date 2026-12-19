@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -15,12 +15,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 const (
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 
 	projectName = "rl-proj"
@@ -39,15 +39,15 @@ const (
 
 	healthTrait   = "health"
 	scalerTrait   = "scaler"
-	greeterImage  = "ghcr.io/openchoreo/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
+	greeterImage  = "ghcr.io/openriti-platform/samples/greeter-service@sha256:5c67732c99ac3505dbab14c7ec92c33be57904420d62812694c64b56c5f92d40"
 	greeterPort   = 9090
 	greeterPath   = "/greeter/greet"
 	testerLabel   = "app=rl-tester"
 	testerName    = "rl-tester"
 	testerContain = "tester"
 
-	labelComponent   = "openchoreo.dev/component"
-	labelReleaseLine = "openchoreo.dev/release-line"
+	labelComponent   = "openriti.dev/component"
+	labelReleaseLine = "openriti.dev/release-line"
 )
 
 // clusterDataPlane is the e2e cluster's data plane. E2E_CLUSTER_DATAPLANE overrides it to run the
@@ -89,7 +89,7 @@ func objectMeta(name string) metav1.ObjectMeta {
 	return metav1.ObjectMeta{
 		Name:      name,
 		Namespace: cpNs,
-		Labels:    map[string]string{"openchoreo.dev/name": name},
+		Labels:    map[string]string{"openriti.dev/name": name},
 	}
 }
 
@@ -103,7 +103,7 @@ func cpNamespaceYAML() string {
 		TypeMeta: metav1.TypeMeta{APIVersion: kubernetesAPIVerV1, Kind: "Namespace"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:   cpNs,
-			Labels: map[string]string{"openchoreo.dev/control-plane": "true"},
+			Labels: map[string]string{"openriti.dev/control-plane": "true"},
 		},
 	}
 	return mustYAMLDocs(ns)
@@ -112,53 +112,53 @@ func cpNamespaceYAML() string {
 // platformResourcesYAML creates a development → staging pipeline and binds the project to both
 // environments, so each gets a data plane namespace.
 func platformResourcesYAML() string {
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 		ObjectMeta: objectMeta("default"),
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-				SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: envDev},
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{Name: envStaging}},
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{{
+				SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: envDev},
+				TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{Name: envStaging}},
 			}},
 		},
 	}
 	docs := []any{pipeline}
 	for _, env := range []string{envDev, envStaging} {
-		docs = append(docs, &openchoreov1alpha1.Environment{
-			TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		docs = append(docs, &openritiv1alpha1.Environment{
+			TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: objectMeta(env),
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 			},
 		})
 	}
-	docs = append(docs, &openchoreov1alpha1.Project{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+	docs = append(docs, &openritiv1alpha1.Project{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 		ObjectMeta: objectMeta(projectName),
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type: openchoreov1alpha1.ProjectTypeRef{
-				Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType,
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type: openritiv1alpha1.ProjectTypeRef{
+				Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType,
 				Name: "default",
 			},
 		},
 	})
 	for _, env := range []string{envDev, envStaging} {
-		docs = append(docs, &openchoreov1alpha1.ProjectReleaseBinding{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+		docs = append(docs, &openritiv1alpha1.ProjectReleaseBinding{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      projectName + "-" + env,
 				Namespace: cpNs,
 				Labels: map[string]string{
-					"openchoreo.dev/project":     projectName,
-					"openchoreo.dev/environment": env,
+					"openriti.dev/project":     projectName,
+					"openriti.dev/environment": env,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
 				Environment: env,
 			},
 		})
@@ -166,14 +166,14 @@ func platformResourcesYAML() string {
 	return mustYAMLDocs(docs...)
 }
 
-func lineComponent(name, componentType string, traits []openchoreov1alpha1.ComponentTrait) *openchoreov1alpha1.Component {
-	return &openchoreov1alpha1.Component{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+func lineComponent(name, componentType string, traits []openritiv1alpha1.ComponentTrait) *openritiv1alpha1.Component {
+	return &openritiv1alpha1.Component{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: objectMeta(name),
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: projectName},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: projectName},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: componentType,
 			},
 			AutoDeploy: true,
@@ -182,44 +182,44 @@ func lineComponent(name, componentType string, traits []openchoreov1alpha1.Compo
 	}
 }
 
-func releaseLine(name, component string) *openchoreov1alpha1.ReleaseLine {
-	return &openchoreov1alpha1.ReleaseLine{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ReleaseLine"},
+func releaseLine(name, component string) *openritiv1alpha1.ReleaseLine {
+	return &openritiv1alpha1.ReleaseLine{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ReleaseLine"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNs,
 		},
-		Spec: openchoreov1alpha1.ReleaseLineSpec{
-			Owner: openchoreov1alpha1.ReleaseLineOwner{ProjectName: projectName, ComponentName: component},
+		Spec: openritiv1alpha1.ReleaseLineSpec{
+			Owner: openritiv1alpha1.ReleaseLineOwner{ProjectName: projectName, ComponentName: component},
 		},
 	}
 }
 
 // lineWorkload is the greeter Workload of one release line. An empty line gives the Workload of the
 // component's main line.
-func lineWorkload(component, line string) *openchoreov1alpha1.Workload {
+func lineWorkload(component, line string) *openritiv1alpha1.Workload {
 	name := component + "-workload"
 	if line != "" {
 		name = scopedName(component, line, "workload")
 	}
-	return &openchoreov1alpha1.Workload{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
+	return &openritiv1alpha1.Workload{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Workload"},
 		ObjectMeta: objectMeta(name),
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   projectName,
 				ComponentName: component,
 				ReleaseLine:   line,
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Endpoints: map[string]openritiv1alpha1.WorkloadEndpoint{
 					"http": {
-						Type:       openchoreov1alpha1.EndpointProtocolHTTP,
+						Type:       openritiv1alpha1.EndpointProtocolHTTP,
 						Port:       greeterPort,
-						Visibility: []openchoreov1alpha1.EndpointVisibility{"project", "external"},
+						Visibility: []openritiv1alpha1.EndpointVisibility{"project", "external"},
 					},
 				},
-				Container: openchoreov1alpha1.Container{
+				Container: openritiv1alpha1.Container{
 					Image: greeterImage,
 					Args:  []string{"--port", fmt.Sprint(greeterPort)},
 				},
@@ -232,8 +232,8 @@ func lineWorkload(component, line string) *openchoreov1alpha1.Workload {
 // for its main line yet. stable inherits everything. canary adds a liveness probe to the component's
 // health trait, and adds an autoscaler trait of its own.
 func greeterYAML() string {
-	health := openchoreov1alpha1.ComponentTrait{
-		Kind:         openchoreov1alpha1.TraitRefKindClusterTrait,
+	health := openritiv1alpha1.ComponentTrait{
+		Kind:         openritiv1alpha1.TraitRefKindClusterTrait,
 		Name:         "health-probes",
 		InstanceName: healthTrait,
 		Parameters: rawJSON(map[string]any{
@@ -243,12 +243,12 @@ func greeterYAML() string {
 			},
 		}),
 	}
-	comp := lineComponent(componentGreeter, lineComponentType, []openchoreov1alpha1.ComponentTrait{health})
+	comp := lineComponent(componentGreeter, lineComponentType, []openritiv1alpha1.ComponentTrait{health})
 
 	canary := releaseLine(lineCanary, componentGreeter)
-	canary.Spec.Traits = []openchoreov1alpha1.ComponentTrait{
+	canary.Spec.Traits = []openritiv1alpha1.ComponentTrait{
 		{
-			Kind:         openchoreov1alpha1.TraitRefKindClusterTrait,
+			Kind:         openritiv1alpha1.TraitRefKindClusterTrait,
 			Name:         "health-probes",
 			InstanceName: healthTrait,
 			Parameters: rawJSON(map[string]any{
@@ -259,7 +259,7 @@ func greeterYAML() string {
 			}),
 		},
 		{
-			Kind:         openchoreov1alpha1.TraitRefKindClusterTrait,
+			Kind:         openritiv1alpha1.TraitRefKindClusterTrait,
 			Name:         "horizontal-pod-autoscaler",
 			InstanceName: scalerTrait,
 			Parameters:   rawJSON(map[string]any{"replicas": map[string]any{"min": 1, "max": 2}}),
@@ -277,11 +277,11 @@ func greeterYAML() string {
 
 // promotionYAML binds a release of a line to staging.
 func promotionYAML(component, line, release string) string {
-	rb := &openchoreov1alpha1.ReleaseBinding{
-		TypeMeta:   metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ReleaseBinding"},
+	rb := &openritiv1alpha1.ReleaseBinding{
+		TypeMeta:   metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ReleaseBinding"},
 		ObjectMeta: objectMeta(scopedName(component, line, envStaging)),
-		Spec: openchoreov1alpha1.ReleaseBindingSpec{
-			Owner: openchoreov1alpha1.ReleaseBindingOwner{
+		Spec: openritiv1alpha1.ReleaseBindingSpec{
+			Owner: openritiv1alpha1.ReleaseBindingOwner{
 				ProjectName:   projectName,
 				ComponentName: component,
 				ReleaseLine:   line,
@@ -301,9 +301,9 @@ func testerPodYAML(dpNamespace string) string {
 			Name:      testerName,
 			Namespace: dpNamespace,
 			Labels: map[string]string{
-				"app":                       testerName,
-				"openchoreo.dev/project":    projectName,
-				"openchoreo.dev/managed-by": "e2e-releaselines",
+				"app":                     testerName,
+				"openriti.dev/project":    projectName,
+				"openriti.dev/managed-by": "e2e-releaselines",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{

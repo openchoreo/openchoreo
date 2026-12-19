@@ -208,10 +208,10 @@ type AlertRuleRequest struct {
 		Window string `json:"window"`
 	} `json:"condition"`
 	Metadata struct {
-		// ComponentUid The OpenChoreo component UID to query
+		// ComponentUid The OpenRiti component UID to query
 		ComponentUid openapi_types.UUID `json:"componentUid"`
 
-		// EnvironmentUid The OpenChoreo environment UID to query
+		// EnvironmentUid The OpenRiti environment UID to query
 		EnvironmentUid openapi_types.UUID `json:"environmentUid"`
 
 		// Name The name of the alert rule
@@ -220,10 +220,10 @@ type AlertRuleRequest struct {
 		// Namespace The namespace of the alert rule CR
 		Namespace string `json:"namespace"`
 
-		// ProjectUid The OpenChoreo project UID to query
+		// ProjectUid The OpenRiti project UID to query
 		ProjectUid openapi_types.UUID `json:"projectUid"`
 
-		// ReleaseLineUid The UID of the component's release line the rule evaluates, filtered on the openchoreo.dev/release-line-uid label alone. Absent for the component's main line, which componentUid covers. Adapters that scope the rule to it set the OpenChoreo-Release-Line-Applied response header to "true".
+		// ReleaseLineUid The UID of the component's release line the rule evaluates, filtered on the openriti.dev/release-line-uid label alone. Absent for the component's main line, which componentUid covers. Adapters that scope the rule to it set the OpenRiti-Release-Line-Applied response header to "true".
 		ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
 	} `json:"metadata"`
 	Source struct {
@@ -254,10 +254,10 @@ type AlertRuleResponse struct {
 		Window *string `json:"window,omitempty"`
 	} `json:"condition,omitempty"`
 	Metadata *struct {
-		// ComponentUid The OpenChoreo component UID to query
+		// ComponentUid The OpenRiti component UID to query
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID to query
+		// EnvironmentUid The OpenRiti environment UID to query
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
 		// Name The name of the alert rule
@@ -266,7 +266,7 @@ type AlertRuleResponse struct {
 		// Namespace The namespace of the alert rule CR
 		Namespace *string `json:"namespace,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID to query
+		// ProjectUid The OpenRiti project UID to query
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 	} `json:"metadata,omitempty"`
 	Source *struct {
@@ -493,7 +493,7 @@ type AuditLogRecord struct {
 	// OperationId Canonical operation identifier, e.g. `CreateProject`
 	OperationId *string `json:"operation_id,omitempty"`
 
-	// Producer Emitting service, e.g. `openchoreo-api`
+	// Producer Emitting service, e.g. `openriti-api`
 	Producer *string `json:"producer,omitempty"`
 
 	// Request What the operation was asked for, on reads audited under `access`. Stored but
@@ -503,7 +503,7 @@ type AuditLogRecord struct {
 	// RequestId Correlates this record with the access log line for the same request
 	RequestId *string `json:"request_id,omitempty"`
 
-	// Resource The target resource, and the point in OpenChoreo's tree the decision was
+	// Resource The target resource, and the point in OpenRiti's tree the decision was
 	// authorized at. Absent on a rejection that resolved no operation.
 	Resource *AuditLogResource `json:"resource,omitempty"`
 
@@ -535,7 +535,7 @@ type AuditLogRequest struct {
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
 }
 
-// AuditLogResource The target resource, and the point in OpenChoreo's tree the decision was
+// AuditLogResource The target resource, and the point in OpenRiti's tree the decision was
 // authorized at. Absent on a rejection that resolved no operation.
 type AuditLogResource struct {
 	Component *string `json:"component,omitempty"`
@@ -687,7 +687,7 @@ type AuditLogsQueryRequest struct {
 	// OperationId Canonical operation identifiers, e.g. `CreateProject`
 	OperationId *[]string `json:"operation_id,omitempty"`
 
-	// Producer Emitting services, e.g. `openchoreo-api`
+	// Producer Emitting services, e.g. `openriti-api`
 	Producer *[]string `json:"producer,omitempty"`
 
 	// RequestId Correlation IDs shared with the access log, matched exactly
@@ -756,7 +756,7 @@ type AuditLogsResourceFilter struct {
 	// Name Resource names, as the handler recorded them
 	Name *[]string `json:"name,omitempty"`
 
-	// Namespace OpenChoreo namespaces
+	// Namespace OpenRiti namespaces
 	Namespace   *[]string `json:"namespace,omitempty"`
 	Project     *[]string `json:"project,omitempty"`
 	ReleaseLine *[]string `json:"release_line,omitempty"`
@@ -811,22 +811,22 @@ type ComponentLogEntry struct {
 
 	// Metadata The metadata of the log entry
 	Metadata *struct {
-		// ComponentName The OpenChoreo component name that generated the log
+		// ComponentName The OpenRiti component name that generated the log
 		ComponentName *string `json:"componentName,omitempty"`
 
-		// ComponentUid The OpenChoreo component UID that generated the log
+		// ComponentUid The OpenRiti component UID that generated the log
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
 		// ContainerName The container name that generated the log
 		ContainerName *string `json:"containerName,omitempty"`
 
-		// EnvironmentName The OpenChoreo environment name that generated the log
+		// EnvironmentName The OpenRiti environment name that generated the log
 		EnvironmentName *string `json:"environmentName,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID that generated the log
+		// EnvironmentUid The OpenRiti environment UID that generated the log
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-		// NamespaceName The OpenChoreo namespace name that generated the log
+		// NamespaceName The OpenRiti namespace name that generated the log
 		NamespaceName *string `json:"namespaceName,omitempty"`
 
 		// PodName The Kubernetes pod name that generated the log
@@ -835,16 +835,16 @@ type ComponentLogEntry struct {
 		// PodNamespace The namespace of the Kubernetes pod that generated the log
 		PodNamespace *string `json:"podNamespace,omitempty"`
 
-		// ProjectName The OpenChoreo project name that generated the log
+		// ProjectName The OpenRiti project name that generated the log
 		ProjectName *string `json:"projectName,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID that generated the log
+		// ProjectUid The OpenRiti project UID that generated the log
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 
-		// ReleaseLineName The component's release line that generated the log, from the pod's openchoreo.dev/release-line label. Absent for its main line.
+		// ReleaseLineName The component's release line that generated the log, from the pod's openriti.dev/release-line label. Absent for its main line.
 		ReleaseLineName *string `json:"releaseLineName,omitempty"`
 
-		// ReleaseLineUid The UID of the component's release line that generated the log, from the pod's openchoreo.dev/release-line-uid label. Absent for its main line.
+		// ReleaseLineUid The UID of the component's release line that generated the log, from the pod's openriti.dev/release-line-uid label. Absent for its main line.
 		ReleaseLineUid *openapi_types.UUID `json:"releaseLineUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
@@ -854,16 +854,16 @@ type ComponentLogEntry struct {
 
 // ComponentSearchScope defines model for ComponentSearchScope.
 type ComponentSearchScope struct {
-	// AllReleaseLines Covers every line of the component, its main line and its release lines: openchoreo.dev/component-uid, or openchoreo.dev/release-line-component-uid, which release line pods carry instead. Has no effect without componentUid, and releaseLineUid takes precedence. Adapters that support it set the OpenChoreo-Release-Line-Applied response header to "true".
+	// AllReleaseLines Covers every line of the component, its main line and its release lines: openriti.dev/component-uid, or openriti.dev/release-line-component-uid, which release line pods carry instead. Has no effect without componentUid, and releaseLineUid takes precedence. Adapters that support it set the OpenRiti-Release-Line-Applied response header to "true".
 	AllReleaseLines *bool `json:"allReleaseLines,omitempty"`
 
-	// ComponentUid The UID of the component. On its own it covers the component's main line: openchoreo.dev/component-uid without an openchoreo.dev/release-line-uid label.
+	// ComponentUid The UID of the component. On its own it covers the component's main line: openriti.dev/component-uid without an openriti.dev/release-line-uid label.
 	ComponentUid   *string `json:"componentUid,omitempty"`
 	EnvironmentUid *string `json:"environmentUid,omitempty"`
 	Namespace      string  `json:"namespace"`
 	ProjectUid     *string `json:"projectUid,omitempty"`
 
-	// ReleaseLineUid The UID of one of the component's release lines to restrict the result to. Adapters that support it filter on the openchoreo.dev/release-line-uid label alone, since release line pods don't carry the openchoreo.dev/component-uid label, and set the OpenChoreo-Release-Line-Applied response header to "true".
+	// ReleaseLineUid The UID of one of the component's release lines to restrict the result to. Adapters that support it filter on the openriti.dev/release-line-uid label alone, since release line pods don't carry the openriti.dev/component-uid label, and set the OpenRiti-Release-Line-Applied response header to "true".
 	ReleaseLineUid *string `json:"releaseLineUid,omitempty"`
 }
 
@@ -889,19 +889,19 @@ type EventEntry struct {
 
 	// Metadata The metadata of the event
 	Metadata *struct {
-		// ComponentName The OpenChoreo component name the event is associated with
+		// ComponentName The OpenRiti component name the event is associated with
 		ComponentName *string `json:"componentName,omitempty"`
 
-		// ComponentUid The OpenChoreo component UID the event is associated with
+		// ComponentUid The OpenRiti component UID the event is associated with
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
-		// EnvironmentName The OpenChoreo environment name the event is associated with
+		// EnvironmentName The OpenRiti environment name the event is associated with
 		EnvironmentName *string `json:"environmentName,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID the event is associated with
+		// EnvironmentUid The OpenRiti environment UID the event is associated with
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-		// NamespaceName The OpenChoreo namespace name the event is associated with
+		// NamespaceName The OpenRiti namespace name the event is associated with
 		NamespaceName *string `json:"namespaceName,omitempty"`
 
 		// ObjectKind The kind of the Kubernetes object the event involves (e.g. CronJob)
@@ -913,16 +913,16 @@ type EventEntry struct {
 		// ObjectNamespace The namespace of the Kubernetes object the event involves
 		ObjectNamespace *string `json:"objectNamespace,omitempty"`
 
-		// ProjectName The OpenChoreo project name the event is associated with
+		// ProjectName The OpenRiti project name the event is associated with
 		ProjectName *string `json:"projectName,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID the event is associated with
+		// ProjectUid The OpenRiti project UID the event is associated with
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 
-		// ResourceName The OpenChoreo Resource name the event is associated with. Set on resource-scoped queries.
+		// ResourceName The OpenRiti Resource name the event is associated with. Set on resource-scoped queries.
 		ResourceName *string `json:"resourceName,omitempty"`
 
-		// ResourceUid The OpenChoreo Resource UID the event is associated with. Set on resource-scoped queries.
+		// ResourceUid The OpenRiti Resource UID the event is associated with. Set on resource-scoped queries.
 		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
@@ -1210,13 +1210,13 @@ type ResourceLogEntry struct {
 		// ContainerName The container name that generated the log
 		ContainerName *string `json:"containerName,omitempty"`
 
-		// EnvironmentName The OpenChoreo environment name that generated the log
+		// EnvironmentName The OpenRiti environment name that generated the log
 		EnvironmentName *string `json:"environmentName,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID that generated the log
+		// EnvironmentUid The OpenRiti environment UID that generated the log
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
-		// NamespaceName The OpenChoreo namespace name that generated the log
+		// NamespaceName The OpenRiti namespace name that generated the log
 		NamespaceName *string `json:"namespaceName,omitempty"`
 
 		// PodName The Kubernetes pod name that generated the log
@@ -1225,16 +1225,16 @@ type ResourceLogEntry struct {
 		// PodNamespace The namespace of the Kubernetes pod that generated the log
 		PodNamespace *string `json:"podNamespace,omitempty"`
 
-		// ProjectName The OpenChoreo project name that generated the log
+		// ProjectName The OpenRiti project name that generated the log
 		ProjectName *string `json:"projectName,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID that generated the log
+		// ProjectUid The OpenRiti project UID that generated the log
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 
-		// ResourceName The OpenChoreo Resource name that generated the log, from the openchoreo.dev/resource label
+		// ResourceName The OpenRiti Resource name that generated the log, from the openriti.dev/resource label
 		ResourceName *string `json:"resourceName,omitempty"`
 
-		// ResourceUid The OpenChoreo Resource UID that generated the log, from the openchoreo.dev/resource-uid label
+		// ResourceUid The OpenRiti Resource UID that generated the log, from the openriti.dev/resource-uid label
 		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
@@ -1282,14 +1282,14 @@ type ResourceLogsQueryResponse struct {
 
 // ResourceSearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
 type ResourceSearchScope struct {
-	// EnvironmentUid The UID of the environment, matched on openchoreo.dev/environment-uid
+	// EnvironmentUid The UID of the environment, matched on openriti.dev/environment-uid
 	EnvironmentUid string `json:"environmentUid"`
 	Namespace      string `json:"namespace"`
 
-	// ProjectUid The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+	// ProjectUid The UID of the project that owns the Resource, matched on openriti.dev/project-uid
 	ProjectUid string `json:"projectUid"`
 
-	// ResourceUid The UID of the Resource, matched on openchoreo.dev/resource-uid
+	// ResourceUid The UID of the Resource, matched on openriti.dev/resource-uid
 	ResourceUid string `json:"resourceUid"`
 }
 

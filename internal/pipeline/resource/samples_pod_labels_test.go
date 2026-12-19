@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcepipeline
@@ -18,20 +18,20 @@ func TestSamples_PodsCarryPlatformLabels(t *testing.T) {
 		Ingress: &GatewayNetworkData{
 			External: &GatewayEndpointData{
 				Name:      "gateway",
-				Namespace: "openchoreo-system",
+				Namespace: "openriti-system",
 				HTTPS:     &GatewayListenerData{ListenerName: "https", Port: 443, Host: "*.dev.example.com"},
 			},
 		},
 	}
 	// The labels the ResourceReleaseBinding controller passes as ${metadata.labels}.
 	platformLabels := map[string]string{
-		"openchoreo.dev/namespace":       "cp-acme",
-		"openchoreo.dev/project":         "analytics",
-		"openchoreo.dev/project-uid":     "proj-uid",
-		"openchoreo.dev/resource":        "analytics-shared-db",
-		"openchoreo.dev/resource-uid":    "res-uid",
-		"openchoreo.dev/environment":     "dev",
-		"openchoreo.dev/environment-uid": "env-uid",
+		"openriti.dev/namespace":       "cp-acme",
+		"openriti.dev/project":         "analytics",
+		"openriti.dev/project-uid":     "proj-uid",
+		"openriti.dev/resource":        "analytics-shared-db",
+		"openriti.dev/resource-uid":    "res-uid",
+		"openriti.dev/environment":     "dev",
+		"openriti.dev/environment-uid": "env-uid",
 	}
 
 	// Each sample's pod templates, counting the admin UI.

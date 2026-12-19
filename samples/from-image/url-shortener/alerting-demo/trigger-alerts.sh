@@ -39,18 +39,18 @@ echo "=== Creating short URLs ==="
 
 CODE1=$(curl -s -X POST "$BFF/api/shorten" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://openchoreo.dev","username":"demo"}' | jq -r '.short_code')
-echo "openchoreo.dev  -> $CODE1"
+  -d '{"url":"https://openriti.dev","username":"demo"}' | jq -r '.short_code')
+echo "openriti.dev     -> $CODE1"
 
 CODE2=$(curl -s -X POST "$BFF/api/shorten" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://wso2.com","username":"demo"}' | jq -r '.short_code')
-echo "wso2.com        -> $CODE2"
+  -d '{"url":"https://example.com","username":"demo"}' | jq -r '.short_code')
+echo "example.com      -> $CODE2"
 
 CODE3=$(curl -s -X POST "$BFF/api/shorten" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://wso2.com/choreo","username":"demo"}' | jq -r '.short_code')
-echo "wso2.com/choreo -> $CODE3"
+  -d '{"url":"https://example.org/docs","username":"demo"}' | jq -r '.short_code')
+echo "example.org/docs -> $CODE3"
 
 CODES=("$CODE1" "$CODE2" "$CODE3")
 

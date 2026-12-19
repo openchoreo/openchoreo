@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
@@ -348,7 +348,7 @@ type LatestEndpointRelease struct {
 // (ports, protocols) stays on Workload.spec.endpoints; the network policy that
 // admits the Endpoint's visibility to each backend ships with its routes.
 // The plural "endpoints" and the short name "ep" are taken by core v1 Endpoints
-// in kubectl, so this kind has no short name; use "endpoints.openchoreo.dev".
+// in kubectl, so this kind has no short name; use "endpoints.openriti.dev".
 // The name is at most 63 characters because it is carried as a label value on
 // what the Endpoint renders.
 type Endpoint struct {

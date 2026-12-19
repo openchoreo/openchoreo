@@ -1,11 +1,11 @@
 # Template Context Variables
 
-This guide documents the context variables available in OpenChoreo templates. Different template locations have access
+This guide documents the context variables available in OpenRiti templates. Different template locations have access
 to different context types.
 
 ## Overview
 
-OpenChoreo uses two context types depending on where the template is evaluated:
+OpenRiti uses two context types depending on where the template is evaluated:
 
 | Context Type         | Used In                                       | Key Variables                                                                                                                                |
 |----------------------|-----------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
@@ -61,8 +61,8 @@ metadata:
 
   # Common labels for all resources
   labels: # ${metadata.labels}
-    openchoreo.dev/component: "my-service"
-    openchoreo.dev/project: "my-project"
+    openriti.dev/component: "my-service"
+    openriti.dev/project: "my-project"
     # ... other platform labels
 
   # Common annotations for all resources
@@ -70,12 +70,12 @@ metadata:
 
   # Pod selectors - use for selector.matchLabels, pod template labels, and service selectors
   podSelectors: # ${metadata.podSelectors}
-    openchoreo.dev/component-uid: "abc123"
-    openchoreo.dev/environment-uid: "dev"
-    openchoreo.dev/project-uid: "xyz789"
+    openriti.dev/component-uid: "abc123"
+    openriti.dev/environment-uid: "dev"
+    openriti.dev/project-uid: "xyz789"
 ```
 
-For a release line, `podSelectors` adds `openchoreo.dev/release-line` and `openchoreo.dev/release-line-uid`, and carries the component UID as `openchoreo.dev/release-line-component-uid` instead of `openchoreo.dev/component-uid`, so the main line's selectors never match the line's pods. Label pods with `podSelectors` only, not with `labels`, which keep `openchoreo.dev/component-uid` on every line. To find every pod of a component, match `openchoreo.dev/component-uid` or `openchoreo.dev/release-line-component-uid`.
+For a release line, `podSelectors` adds `openriti.dev/release-line` and `openriti.dev/release-line-uid`, and carries the component UID as `openriti.dev/release-line-component-uid` instead of `openriti.dev/component-uid`, so the main line's selectors never match the line's pods. Label pods with `podSelectors` only, not with `labels`, which keep `openriti.dev/component-uid` on every line. To find every pod of a component, match `openriti.dev/component-uid` or `openriti.dev/release-line-component-uid`.
 
 **Example usage:**
 
@@ -210,7 +210,7 @@ dataplane:
     ingress: # ${dataplane.gateway.ingress}
       external: # ${dataplane.gateway.ingress.external}
         name: "gateway-default"               # ${dataplane.gateway.ingress.external.name}
-        namespace: "openchoreo-data-plane"     # ${dataplane.gateway.ingress.external.namespace}
+        namespace: "openriti-data-plane"     # ${dataplane.gateway.ingress.external.namespace}
         http: # ${dataplane.gateway.ingress.external.http}
           listenerName: "http"                # ${dataplane.gateway.ingress.external.http.listenerName}
           port: 8080                          # ${dataplane.gateway.ingress.external.http.port}
@@ -234,7 +234,7 @@ includeWhen: ${has(dataplane.secretStore)}
 # Or use ternary for conditional values
 secretStoreRef:
   ${has(dataplane.secretStore) ? {"name":
-    dataplane.secretStore}: oc_omit()}
+    dataplane.secretStore}: riti_omit()}
 ```
 
 **Example usage:**
@@ -263,7 +263,7 @@ gateway:
   ingress:
     external:
       name: "gateway-default"                 # ${gateway.ingress.external.name}
-      namespace: "openchoreo-data-plane"       # ${gateway.ingress.external.namespace}
+      namespace: "openriti-data-plane"       # ${gateway.ingress.external.namespace}
       http:
         listenerName: "http"                   # ${gateway.ingress.external.http.listenerName}
         port: 8080                             # ${gateway.ingress.external.http.port}
@@ -274,7 +274,7 @@ gateway:
         host: "app.example.com"               # ${gateway.ingress.external.https.host}
     internal:
       name: "gateway-internal"                 # ${gateway.ingress.internal.name}
-      namespace: "openchoreo-data-plane"       # ${gateway.ingress.internal.namespace}
+      namespace: "openriti-data-plane"       # ${gateway.ingress.internal.namespace}
 ```
 
 **Optional:** The `gateway` field is optional. Use `has()` to guard conditional logic.
@@ -361,9 +361,9 @@ spec:
     apiVersion: gateway.networking.k8s.io/v1
     kind: HTTPRoute
     metadata:
-      name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+      name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
       namespace: ${metadata.namespace}
-      labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+      labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
     spec:
       parentRefs:
         - name: ${gateway.ingress.external.name}
@@ -395,9 +395,9 @@ spec:
     apiVersion: gateway.networking.k8s.io/v1
     kind: HTTPRoute
     metadata:
-      name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
+      name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
       namespace: ${metadata.namespace}
-      labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "internal"})}'
+      labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
     spec:
       parentRefs:
         - name: ${gateway.ingress.internal.name}
@@ -799,7 +799,7 @@ trait:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: ${oc_generate_name(metadata.name, trait.instanceName)}
+  name: ${riti_generate_name(metadata.name, trait.instanceName)}
   labels:
     trait: ${trait.name}
     instance: ${trait.instanceName}
@@ -968,7 +968,7 @@ resources:
       apiVersion: v1
       kind: Service
       metadata:
-        name: ${oc_generate_name(metadata.name, port.name)}
+        name: ${riti_generate_name(metadata.name, port.name)}
       spec:
         ports:
           - port: ${port.port}   # Access loop variable

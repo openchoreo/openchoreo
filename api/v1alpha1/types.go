@@ -1,11 +1,11 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package v1alpha1
 
 import "encoding/json"
 
-// This file contains common types shared across multiple OpenChoreo CRDs
+// This file contains common types shared across multiple OpenRiti CRDs
 
 // ReleaseState defines the desired state of the Release created by a binding
 type ReleaseState string
@@ -20,7 +20,7 @@ const (
 	ReleaseStateUndeploy ReleaseState = "Undeploy"
 )
 
-// BindingMode decides whether a binding deploys what OpenChoreo renders or
+// BindingMode decides whether a binding deploys what OpenRiti renders or
 // observes objects that already run on the data plane.
 // +kubebuilder:validation:Enum=Manage;Observe
 type BindingMode string

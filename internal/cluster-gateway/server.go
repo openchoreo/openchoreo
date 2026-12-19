@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -29,8 +29,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
-	"github.com/openchoreo/openchoreo/internal/cluster-gateway/fabric"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-gateway/fabric"
 )
 
 const (

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 // FormatDualScopedResourceName returns the authz-engine identifier for a dual-scoped resource.
@@ -141,7 +141,7 @@ func CheckAuthorization(
 ) error {
 	// Recorded before the pdp == nil check below, so a denial, a PDP error,
 	// and an authz-disabled deployment all produce an audit event carrying
-	// the hierarchy the decision was made on. Mirrors openchoreo-api's
+	// the hierarchy the decision was made on. Mirrors openriti-api's
 	// AuthzChecker.Check; a no-op when the request has no audit context.
 	//
 	// Environment is read from the ABAC attributes for the same reason as

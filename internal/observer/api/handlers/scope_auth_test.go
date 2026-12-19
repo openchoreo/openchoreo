@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -20,9 +20,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	servicemocks "github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	servicemocks "github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // ---- helpers -------------------------------------------------------------------

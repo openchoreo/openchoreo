@@ -1,7 +1,7 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the LLM factory, bearer auth, MCP client, and OpenChoreo API client."""
+"""Tests for the LLM factory, bearer auth, MCP client, and OpenRiti API client."""
 
 from unittest.mock import AsyncMock, patch
 
@@ -11,7 +11,7 @@ import pytest
 import common.llm_auth as llm_auth
 import src.clients.llm as llm
 from common.auth.bearer import BearerTokenAuth
-from src.clients import openchoreo_api
+from src.clients import openriti_api
 from src.clients.mcp import MCPClient
 
 AUTH = httpx.BasicAuth("user", "pass")
@@ -81,7 +81,7 @@ async def test_mcp_get_tools_wraps_failure_in_runtime_error():
 
 
 @pytest.mark.asyncio
-async def test_openchoreo_api_get_returns_json_with_base_url_and_headers():
+async def test_openriti_api_get_returns_json_with_base_url_and_headers():
     captured = {}
 
     class FakeResponse:
@@ -106,8 +106,8 @@ async def test_openchoreo_api_get_returns_json_with_base_url_and_headers():
             captured["headers"] = headers
             return FakeResponse()
 
-    with patch("src.clients.openchoreo_api.httpx.AsyncClient", FakeClient):
-        result = await openchoreo_api.get("/namespaces/ns/projects/p", AUTH)
+    with patch("src.clients.openriti_api.httpx.AsyncClient", FakeClient):
+        result = await openriti_api.get("/namespaces/ns/projects/p", AUTH)
 
     assert result == {"ok": True}
     assert captured["url"].endswith("/api/v1/namespaces/ns/projects/p")
@@ -115,7 +115,7 @@ async def test_openchoreo_api_get_returns_json_with_base_url_and_headers():
 
 
 @pytest.mark.asyncio
-async def test_openchoreo_api_get_propagates_http_errors():
+async def test_openriti_api_get_propagates_http_errors():
     class FakeResponse:
         def raise_for_status(self):
             raise httpx.HTTPStatusError("boom", request=None, response=None)
@@ -137,7 +137,7 @@ async def test_openchoreo_api_get_propagates_http_errors():
             return FakeResponse()
 
     with (
-        patch("src.clients.openchoreo_api.httpx.AsyncClient", FakeClient),
+        patch("src.clients.openriti_api.httpx.AsyncClient", FakeClient),
         pytest.raises(httpx.HTTPStatusError),
     ):
-        await openchoreo_api.get("/x", AUTH)
+        await openriti_api.get("/x", AUTH)

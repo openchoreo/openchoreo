@@ -1,7 +1,7 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package config provides a unified configuration loader for OpenChoreo components.
+// Package config provides a unified configuration loader for OpenRiti components.
 package config
 
 import (
@@ -33,9 +33,9 @@ type Validator interface {
 }
 
 // NewLoader creates a new configuration loader.
-// envPrefix should be like "OC_API" (without trailing delimiter).
+// envPrefix should be like "OPENRITI_API" (without trailing delimiter).
 // Environment variables use double underscore (__) for nesting:
-// OC_API__SERVER__PORT -> server.port
+// OPENRITI_API__SERVER__PORT -> server.port
 func NewLoader(envPrefix string) *Loader {
 	return &Loader{
 		k:         koanf.New("."),
@@ -44,7 +44,7 @@ func NewLoader(envPrefix string) *Loader {
 }
 
 // LoadWithDefaults loads configuration with the following priority (highest to lowest):
-//  1. Environment variables (OC_API__SERVER__PORT -> server.port)
+//  1. Environment variables (OPENRITI_API__SERVER__PORT -> server.port)
 //  2. Config file (YAML)
 //  3. Struct defaults
 //
@@ -66,7 +66,7 @@ func (l *Loader) LoadWithDefaults(defaults any, configPath string) error {
 		}
 	}
 
-	// Double underscore (__) for nesting: OC_API__SERVER__PORT -> server.port
+	// Double underscore (__) for nesting: OPENRITI_API__SERVER__PORT -> server.port
 	envProvider := env.Provider(l.envPrefix, ".", func(s string) string {
 		key := strings.ToLower(strings.TrimPrefix(s, l.envPrefix))
 		key = strings.ReplaceAll(key, "__", ".")

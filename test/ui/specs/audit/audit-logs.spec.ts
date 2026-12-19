@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { test, expect, storageStateFor, ROLES } from '../../fixtures/auth';
@@ -9,7 +9,7 @@ import { DeletePO } from '../../po/delete';
 import { ProjectPO } from '../../po/project';
 
 // Audit records are routed and stored by the observability plane, and the
-// e2e setup only enables audit on openchoreo-api, the observer and the logs
+// e2e setup only enables audit on openriti-api, the observer and the logs
 // module when that plane is installed (make/e2e.mk). Run the full suite with
 // `make e2e.setup E2E_WITH_UI=true E2E_WITH_OBSERVABILITY=true`.
 // Only a successful lookup that finds nothing skips the suite; a failing
@@ -123,7 +123,7 @@ test.describe('audit: portal actions publish audit records the Audit Logs page s
     await expect(drawer.getByRole('button', { name: PE, exact: true })).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'management', exact: true })).toBeVisible();
     await expect(
-      drawer.getByRole('button', { name: 'openchoreo-api', exact: true }),
+      drawer.getByRole('button', { name: 'openriti-api', exact: true }),
     ).toBeVisible();
     await expect(drawer.getByText(`/namespaces/${NS}/projects`).first()).toBeVisible();
 

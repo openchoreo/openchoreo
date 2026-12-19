@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -12,11 +12,11 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestValidateEndpointTypeSpec_ShippedSampleIsValid(t *testing.T) {
-	raw, err := os.ReadFile("../../../config/samples/openchoreo_v1alpha1_clusterendpointtype.yaml")
+	raw, err := os.ReadFile("../../../config/samples/openriti_v1alpha1_clusterendpointtype.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

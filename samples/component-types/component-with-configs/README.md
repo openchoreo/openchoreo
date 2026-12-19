@@ -1,10 +1,10 @@
 # Component with Configurations Sample
 
-This sample demonstrates how to deploy a component with environment variables, config files, and secrets in OpenChoreo.
+This sample demonstrates how to deploy a component with environment variables, config files, and secrets in OpenRiti.
 
 ## Overview
 
-This sample includes the following OpenChoreo Custom Resources:
+This sample includes the following OpenRiti Custom Resources:
 
 ### ComponentType (`service-with-configs`)
 
@@ -65,7 +65,7 @@ Represents a deployment of the component in a specific environment. It:
 
 ## Key Features
 
-This sample demonstrates the comprehensive configuration capabilities available in OpenChoreo ComponentTypes:
+This sample demonstrates the comprehensive configuration capabilities available in OpenRiti ComponentTypes:
 
 - **Environment Variables**: Both plain text and secret-backed values
 - **Config Files**: Plain text configuration files mounted into containers
@@ -86,14 +86,14 @@ This sample demonstrates the comprehensive configuration capabilities available 
 4. **Workload** specifies what container(s) to run and their configurations (env vars, files, secrets)
 5. **ReleaseBinding** specifies the actual deployment with environment-specific overrides
 
-The OpenChoreo controller manager uses these resources and generates the Kubernetes resources (Deployment, Service, HTTPRoute, ConfigMaps, ExternalSecrets) based on the templates and parameters.
+The OpenRiti controller manager uses these resources and generates the Kubernetes resources (Deployment, Service, HTTPRoute, ConfigMaps, ExternalSecrets) based on the templates and parameters.
 
 ## Deploy the sample
 
 Apply the sample:
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-with-configs/component-with-configs.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-with-configs/component-with-configs.yaml
 ```
 
 ## Check the ReleaseBinding status
@@ -107,19 +107,19 @@ kubectl get releasebinding demo-app-development -o yaml | grep -A 50 "^status:"
 ### Check ConfigMaps
 
 ```bash
-kubectl get configmap -A -l openchoreo.dev/component=demo-app
+kubectl get configmap -A -l openriti.dev/component=demo-app
 ```
 
 ### Check ExternalSecrets
 
 ```bash
-kubectl get externalsecret -A -l openchoreo.dev/component=demo-app
+kubectl get externalsecret -A -l openriti.dev/component=demo-app
 ```
 
 ### Check Deployment
 
 ```bash
-kubectl get deployment -A -l openchoreo.dev/component=demo-app
+kubectl get deployment -A -l openriti.dev/component=demo-app
 ```
 
 ## Verify Environment Variables and Config Files in Pod
@@ -129,7 +129,7 @@ Once the pods are running, you can verify that environment variables and config 
 ### Get a pod name
 
 ```bash
-POD_NAMESPACE=$(kubectl get deployment -A -l openchoreo.dev/component=demo-app -o jsonpath='{.items[0].metadata.namespace}')
+POD_NAMESPACE=$(kubectl get deployment -A -l openriti.dev/component=demo-app -o jsonpath='{.items[0].metadata.namespace}')
 POD_NAME=$(kubectl get pods -n $POD_NAMESPACE -o jsonpath='{.items[0].metadata.name}')
 ```
 
@@ -165,7 +165,7 @@ schema_generation:
 Remove all resources:
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/openchoreo/openchoreo/refs/heads/main/samples/component-types/component-with-configs/component-with-configs.yaml
+kubectl delete -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/component-types/component-with-configs/component-with-configs.yaml
 ```
 
 ## Troubleshooting
@@ -184,25 +184,25 @@ If the application is not accessible or resources are not created:
 
 3. **Check deployment status:**
    ```bash
-   kubectl get deployment -A -l openchoreo.dev/component=demo-app
+   kubectl get deployment -A -l openriti.dev/component=demo-app
    ```
 
 4. **Check pod logs:**
    ```bash
-   kubectl logs -n $(kubectl get pods -A -l openchoreo.dev/component=demo-app -o jsonpath='{.items[0].metadata.namespace}') -l openchoreo.dev/component=demo-app --tail=50
+   kubectl logs -n $(kubectl get pods -A -l openriti.dev/component=demo-app -o jsonpath='{.items[0].metadata.namespace}') -l openriti.dev/component=demo-app --tail=50
    ```
 
 5. **Verify ConfigMaps are created:**
    ```bash
-   kubectl get configmap -A -l openchoreo.dev/component=demo-app -o yaml
+   kubectl get configmap -A -l openriti.dev/component=demo-app -o yaml
    ```
 
 6. **Verify ExternalSecrets status:**
    ```bash
-   kubectl get externalsecret -A -l openchoreo.dev/component=demo-app -o yaml
+   kubectl get externalsecret -A -l openriti.dev/component=demo-app -o yaml
    ```
 
 7. **Check if secrets are synced:**
    ```bash
-   kubectl get secret -A -l openchoreo.dev/component=demo-app
+   kubectl get secret -A -l openriti.dev/component=demo-app
    ```

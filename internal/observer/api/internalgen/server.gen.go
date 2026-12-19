@@ -22,7 +22,7 @@ import (
 	"github.com/oapi-codegen/runtime"
 	strictnethttp "github.com/oapi-codegen/runtime/strictmiddleware/nethttp"
 	openapi_types "github.com/oapi-codegen/runtime/types"
-	externalRef0 "github.com/openchoreo/openchoreo/internal/observer/api/gen"
+	externalRef0 "github.com/openriti-platform/openriti/internal/observer/api/gen"
 )
 
 // Defines values for AlertRuleRequestConditionOperator.
@@ -112,10 +112,10 @@ type AlertRuleRequest struct {
 		Window string `json:"window"`
 	} `json:"condition"`
 	Metadata struct {
-		// ComponentUid The OpenChoreo component UID to query
+		// ComponentUid The OpenRiti component UID to query
 		ComponentUid openapi_types.UUID `json:"componentUid"`
 
-		// EnvironmentUid The OpenChoreo environment UID to query
+		// EnvironmentUid The OpenRiti environment UID to query
 		EnvironmentUid openapi_types.UUID `json:"environmentUid"`
 
 		// Name The name of the alert rule
@@ -124,7 +124,7 @@ type AlertRuleRequest struct {
 		// Namespace The namespace of the alert rule CR
 		Namespace string `json:"namespace"`
 
-		// ProjectUid The OpenChoreo project UID to query
+		// ProjectUid The OpenRiti project UID to query
 		ProjectUid openapi_types.UUID `json:"projectUid"`
 
 		// ReleaseLineUid The UID of the component's release line the rule evaluates. Absent for components without release lines.
@@ -170,10 +170,10 @@ type AlertRuleResponse struct {
 		Window *string `json:"window,omitempty"`
 	} `json:"condition,omitempty"`
 	Metadata *struct {
-		// ComponentUid The OpenChoreo component UID to query
+		// ComponentUid The OpenRiti component UID to query
 		ComponentUid *openapi_types.UUID `json:"componentUid,omitempty"`
 
-		// EnvironmentUid The OpenChoreo environment UID to query
+		// EnvironmentUid The OpenRiti environment UID to query
 		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
 
 		// Name The name of the alert rule
@@ -182,7 +182,7 @@ type AlertRuleResponse struct {
 		// Namespace The namespace of the alert rule CR
 		Namespace *string `json:"namespace,omitempty"`
 
-		// ProjectUid The OpenChoreo project UID to query
+		// ProjectUid The OpenRiti project UID to query
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
 	} `json:"metadata,omitempty"`
 	Source *struct {
@@ -1064,41 +1064,41 @@ func (sh *strictHandler) HandleAlertWebhook(w http.ResponseWriter, r *http.Reque
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

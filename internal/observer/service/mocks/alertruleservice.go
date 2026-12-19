@@ -5,7 +5,7 @@ package mocks
 import (
 	context "context"
 
-	internalgen "github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
+	internalgen "github.com/openriti-platform/openriti/internal/observer/api/internalgen"
 	mock "github.com/stretchr/testify/mock"
 )
 

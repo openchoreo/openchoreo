@@ -2,7 +2,7 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: openchoreo-e2e
+  name: openriti-e2e
 image: rancher/k3s:v1.37.2-k3s1
 servers: 1
 agents: 0
@@ -72,7 +72,7 @@ registries:
       "host.k3d.internal:20082":
         endpoint:
           - http://host.k3d.internal:20082
-      # Pull cr.openchoreo.dev images (modules, workflow templates) from ghcr.io directly
-      "cr.openchoreo.dev":
+      # Pull cr.openriti.dev images (modules, workflow templates) from ghcr.io directly
+      "cr.openriti.dev":
         endpoint:
           - https://ghcr.io

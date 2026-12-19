@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for which MCP servers MCPClient registers."""
@@ -28,7 +28,7 @@ def test_no_backstage_server_without_a_token_issued_for_the_user(monkeypatch):
 
     # Every Backstage call runs as the user: no token, no Backstage tools.
     assert "backstage" not in client._clients
-    assert "openchoreo" in client._clients
+    assert "openriti" in client._clients
 
 
 def test_backstage_server_uses_the_token_issued_for_the_user(monkeypatch):
@@ -41,8 +41,8 @@ def test_backstage_server_uses_the_token_issued_for_the_user(monkeypatch):
 
     assert client._clients["backstage"].connections["backstage"]["url"] == _URL
     assert _backstage_auth(client)._token == "issued-for-user"
-    # The other servers keep the user's OpenChoreo token.
-    assert client._clients["openchoreo"].connections["openchoreo"]["auth"]._token == "user-token"
+    # The other servers keep the user's OpenRiti token.
+    assert client._clients["openriti"].connections["openriti"]["auth"]._token == "user-token"
 
 
 def test_backstage_can_be_excluded_or_selected_alone(monkeypatch):
@@ -53,7 +53,7 @@ def test_backstage_can_be_excluded_or_selected_alone(monkeypatch):
     without = mcp_module.MCPClient(auth=auth, backstage_auth=issued, backstage="exclude")
     only = mcp_module.MCPClient(auth=auth, backstage_auth=issued, backstage="only")
 
-    assert "backstage" not in without._clients and "openchoreo" in without._clients
+    assert "backstage" not in without._clients and "openriti" in without._clients
     assert list(only._clients) == ["backstage"]
 
 

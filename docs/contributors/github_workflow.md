@@ -24,7 +24,7 @@ upstream repository.
 
 ## Forking the Repository
 
-1. Navigate to the repository on GitHub: [openchoreo/openchoreo](https://github.com/openchoreo/openchoreo).
+1. Navigate to the repository on GitHub: [openriti-platform/openriti](https://github.com/openriti-platform/openriti).
 2. Click the **Fork** button in the top-right corner.
 3. This will create a fork under your GitHub account.
 
@@ -34,8 +34,8 @@ To work on your fork locally:
 
 ```sh
 # Replace <your-username> with your GitHub username
-git clone https://github.com/<your-username>/openchoreo.git
-cd openchoreo
+git clone https://github.com/<your-username>/openriti.git
+cd openriti
 ```
 
 ## Configuring Upstream
@@ -44,7 +44,7 @@ To keep your fork up to date with the original repository:
 
 ```sh
 # Add the upstream repository
-git remote add upstream https://github.com/openchoreo/openchoreo.git
+git remote add upstream https://github.com/openriti-platform/openriti.git
 
 # Verify the remote repositories
 git remote -v
@@ -53,10 +53,10 @@ git remote -v
 Expected output:
 
 ```text
-origin    https://github.com/<your-username>/openchoreo.git (fetch)
-origin    https://github.com/<your-username>/openchoreo.git (push)
-upstream  https://github.com/openchoreo/openchoreo.git (fetch)
-upstream  https://github.com/openchoreo/openchoreo.git (push)
+origin    https://github.com/<your-username>/openriti.git (fetch)
+origin    https://github.com/<your-username>/openriti.git (push)
+upstream  https://github.com/openriti-platform/openriti.git (fetch)
+upstream  https://github.com/openriti-platform/openriti.git (push)
 ```
 
 ## Syncing with Upstream
@@ -168,9 +168,9 @@ PR titles must follow this format and are validated by the `lint-pr.yml` CI work
 
 | Scope        | Covers                                |
 |--------------|---------------------------------------|
-| `api`        | `cmd/openchoreo-api`, `api/v1alpha1/` |
+| `api`        | `cmd/openriti-api`, `api/v1alpha1/` |
 | `controller` | `internal/controller/*`               |
-| `cli`        | `cmd/choreoctl`, `cmd/occ`            |
+| `cli`        | `cmd/occ`                             |
 | `helm`       | `install/helm/*`                      |
 | `deps`       | `go.mod`, dependencies                |
 

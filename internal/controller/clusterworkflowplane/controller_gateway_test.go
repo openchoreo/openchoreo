@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflowplane_test
@@ -13,11 +13,11 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterworkflowplane"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/clusterworkflowplane"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 func cwpReconcilerWithGateway(gwClient *gw.Client) *clusterworkflowplane.Reconciler {
@@ -53,7 +53,7 @@ var _ = Describe("ClusterWorkflowPlane Controller — gateway create/delete path
 			Expect(*calls).To(Equal(1))
 
 			// Status poll skipped to avoid HA flapping → AgentConnection should still be nil.
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection).To(BeNil())
 		})
@@ -87,7 +87,7 @@ var _ = Describe("ClusterWorkflowPlane Controller — gateway create/delete path
 		AfterEach(func() { forceDeleteCWP(ctx, cwpName) })
 
 		It("notifies gateway on deletion", func() {
-			cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, cwp)).To(Succeed())
 
@@ -131,7 +131,7 @@ var _ = Describe("ClusterWorkflowPlane Controller — spec change after create (
 		Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
 		Expect(*calls).To(Equal(1))
 
-		fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+		fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 		Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 		Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 	})

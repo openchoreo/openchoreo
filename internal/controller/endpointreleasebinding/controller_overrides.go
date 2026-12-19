@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -9,14 +9,14 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/meta"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
 )
 
 // clearBackendOverridesApplied drops BackendOverridesApplied from a binding
 // without overrides, even on a pass that stops before its release loads.
-func clearBackendOverridesApplied(binding *openchoreov1alpha1.EndpointReleaseBinding) {
+func clearBackendOverridesApplied(binding *openritiv1alpha1.EndpointReleaseBinding) {
 	if len(binding.Spec.BackendOverrides) == 0 {
 		meta.RemoveStatusCondition(&binding.Status.Conditions, string(ConditionBackendOverridesApplied))
 	}
@@ -27,7 +27,7 @@ func clearBackendOverridesApplied(binding *openchoreov1alpha1.EndpointReleaseBin
 // ignored, True otherwise. It runs before any step that can stop the pass, so
 // the condition is set once, to its final value. Returns why the overrides
 // can't be rendered, or "".
-func reportOverrides(binding *openchoreov1alpha1.EndpointReleaseBinding, release *openchoreov1alpha1.EndpointRelease) string {
+func reportOverrides(binding *openritiv1alpha1.EndpointReleaseBinding, release *openritiv1alpha1.EndpointRelease) string {
 	if len(binding.Spec.BackendOverrides) == 0 {
 		return ""
 	}
@@ -53,7 +53,7 @@ func reportOverrides(binding *openchoreov1alpha1.EndpointReleaseBinding, release
 // would send that share to an error, and a route with no weight sends
 // traffic nowhere. The ReleaseBinding watch re-runs the binding once a
 // backend becomes available.
-func checkBackends(binding *openchoreov1alpha1.EndpointReleaseBinding, resolved *resolvedBackends, overrideProblem string) bool {
+func checkBackends(binding *openritiv1alpha1.EndpointReleaseBinding, resolved *resolvedBackends, overrideProblem string) bool {
 	env := binding.Spec.Environment
 	switch {
 	case len(resolved.blocking) > 0 || len(resolved.backends) == 0:
@@ -82,7 +82,7 @@ func checkBackends(binding *openchoreov1alpha1.EndpointReleaseBinding, resolved 
 // resolved backends' matches and mirrors. A type that never reads ${rules}
 // would render the default split and drop them, so the binding gets
 // Synced=False and the current RenderedRelease is left as it is.
-func checkRulesRead(binding *openchoreov1alpha1.EndpointReleaseBinding, release *openchoreov1alpha1.EndpointRelease, resolved *resolvedBackends) bool {
+func checkRulesRead(binding *openritiv1alpha1.EndpointReleaseBinding, release *openritiv1alpha1.EndpointRelease, resolved *resolvedBackends) bool {
 	et := release.Spec.EndpointType
 	if len(resolved.routed) == 0 || endpointpipeline.ReadsRules(&et.Spec) {
 		return true

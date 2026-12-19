@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -11,16 +11,16 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/componentrelease"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/output"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
-	componentvalidation "github.com/openchoreo/openchoreo/internal/validation/component"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/componentrelease"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
+	"github.com/openriti-platform/openriti/internal/releaseline"
+	componentvalidation "github.com/openriti-platform/openriti/internal/validation/component"
 )
 
 const (
-	componentReleaseAPIVersion = "openchoreo.dev/v1alpha1"
+	componentReleaseAPIVersion = "openriti.dev/v1alpha1"
 	componentReleaseKind       = "ComponentRelease"
 )
 

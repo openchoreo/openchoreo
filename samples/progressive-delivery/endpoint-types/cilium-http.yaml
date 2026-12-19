@@ -7,7 +7,7 @@
 # kubeProxyReplacement and envoyConfig.enabled. The gateway is expected outside
 # the mesh, so each request is split once. Callers that reach internal
 # visibility through the internal gateway need http-progressive instead.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterEndpointType
 metadata:
   name: cilium-http
@@ -50,7 +50,7 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: ${oc_generate_name(metadata.endpointName, "external")}
+          name: ${riti_generate_name(metadata.endpointName, "external")}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -71,7 +71,7 @@ spec:
                     : {"type": "PathPrefix", "value": parameters.pathPrefix},
                   "headers": size(m.conditions) > 0
                     ? m.conditions.map(h, {"type": h.type, "name": h.name, "value": h.value})
-                    : oc_omit()
+                    : riti_omit()
                 }),
                 "filters": [size(r.matches) > 0 && has(r.matches[0].path) && r.matches[0].path.type == "Exact"
                     ? {"type": "URLRewrite", "urlRewrite": {"path": {"type": "ReplaceFullPath",
@@ -92,7 +92,7 @@ spec:
         apiVersion: cilium.io/v2
         kind: CiliumEnvoyConfig
         metadata:
-          name: ${oc_generate_name(metadata.endpointName, "mesh")}
+          name: ${riti_generate_name(metadata.endpointName, "mesh")}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
@@ -120,32 +120,32 @@ spec:
           resources: |
             ${[{
                 "@type": "type.googleapis.com/envoy.config.listener.v3.Listener",
-                "name": oc_generate_name(metadata.endpointName, "listener"),
+                "name": riti_generate_name(metadata.endpointName, "listener"),
                 "filter_chains": [{"filters": [{
                   "name": "envoy.filters.network.http_connection_manager",
                   "typed_config": {
                     "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
                     "stat_prefix": metadata.endpointName,
-                    "rds": {"route_config_name": oc_generate_name(metadata.endpointName, "routes")},
+                    "rds": {"route_config_name": riti_generate_name(metadata.endpointName, "routes")},
                     "upgrade_configs": [{"upgrade_type": "websocket"}],
                     "http_filters": [{
                       "name": "envoy.filters.http.router",
                       "typed_config": {"@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"}}]}}]}]
               }, {
                 "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
-                "name": oc_generate_name(metadata.endpointName, "routes"),
+                "name": riti_generate_name(metadata.endpointName, "routes"),
                 "virtual_hosts": [{
                   "name": metadata.endpointName,
                   "domains": ["*"],
                   "routes": rules.map(r, (size(r.matches) > 0 ? dyn(r.matches) : dyn([{"conditions": []}])).map(m, {
                       "name": r.name,
                       "match": {
-                        "prefix": has(m.path) ? oc_omit() : "/",
-                        "safe_regex": has(m.path) ? {"regex": (r.backends[0].basePath == "/" ? m.path.regex : (r.backends[0].basePath.endsWith("/") ? r.backends[0].basePath.substring(0, size(r.backends[0].basePath) - 1) : r.backends[0].basePath).replace("\\", "\\\\").replace(".", "\\.").replace("+", "\\+").replace("*", "\\*").replace("?", "\\?").replace("(", "\\(").replace(")", "\\)").replace("|", "\\|").replace("[", "\\[").replace("]", "\\]").replace("{", "\\{").replace("}", "\\}").replace("^", "\\^").replace("$", "\\$") + (m.path.regex == "/.*" ? "(/.*)?" : m.path.regex))} : oc_omit(),
+                        "prefix": has(m.path) ? riti_omit() : "/",
+                        "safe_regex": has(m.path) ? {"regex": (r.backends[0].basePath == "/" ? m.path.regex : (r.backends[0].basePath.endsWith("/") ? r.backends[0].basePath.substring(0, size(r.backends[0].basePath) - 1) : r.backends[0].basePath).replace("\\", "\\\\").replace(".", "\\.").replace("+", "\\+").replace("*", "\\*").replace("?", "\\?").replace("(", "\\(").replace(")", "\\)").replace("|", "\\|").replace("[", "\\[").replace("]", "\\]").replace("{", "\\{").replace("}", "\\}").replace("^", "\\^").replace("$", "\\$") + (m.path.regex == "/.*" ? "(/.*)?" : m.path.regex))} : riti_omit(),
                         "headers": size(m.conditions) > 0
                           ? m.conditions.map(h, {"name": h.name == "host" ? ":authority" : h.name, "string_match":
                               h.type == "Exact" ? {"exact": h.value} : {"safe_regex": {"regex": h.value}}})
-                          : oc_omit()
+                          : riti_omit()
                       },
                       "route": {
                         "weighted_clusters": {"clusters": r.backends.filter(b, b.weight > 0)
@@ -154,7 +154,7 @@ spec:
                           ? r.mirrors.map(mi, {
                               "cluster": mi.backend.namespace + "/" + mi.backend.serviceName + ":" + string(mi.backend.port),
                               "runtime_fraction": {"default_value": {"numerator": mi.percent, "denominator": "HUNDRED"}}})
-                          : oc_omit()
+                          : riti_omit()
                       }
                     })).flatten()
                 }]

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/logformat"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/logformat"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const (
@@ -62,7 +62,7 @@ func (w *WorkflowRun) Logs(params LogsParams) error {
 	return w.fetchArchivedLogs(ctx, apiClient, params)
 }
 
-// fetchLiveLogs fetches logs from the OpenChoreo API (workflow plane proxy)
+// fetchLiveLogs fetches logs from the OpenRiti API (workflow plane proxy)
 func (w *WorkflowRun) fetchLiveLogs(ctx context.Context, apiClient client.Interface, params LogsParams) error {
 	sinceSeconds := parseSinceToSeconds(params.Since)
 

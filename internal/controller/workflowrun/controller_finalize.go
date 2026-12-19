@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -16,18 +16,18 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
 	// WorkflowRunCleanupFinalizer is the finalizer used to clean up workflow plane resources.
-	WorkflowRunCleanupFinalizer = "openchoreo.dev/workflowrun-cleanup"
+	WorkflowRunCleanupFinalizer = "openriti.dev/workflowrun-cleanup"
 )
 
 // ensureFinalizer ensures that the finalizer is added to the WorkflowRun.
 // Returns true if the finalizer was added (indicating the caller should return early).
-func (r *Reconciler) ensureFinalizer(ctx context.Context, cwRun *openchoreodevv1alpha1.WorkflowRun) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, cwRun *openritidevv1alpha1.WorkflowRun) (bool, error) {
 	// If already being deleted, no need to add finalizer
 	if !cwRun.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -41,7 +41,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, cwRun *openchoreodevv1
 }
 
 // finalize cleans up the workflow plane resources associated with the WorkflowRun.
-func (r *Reconciler) finalize(ctx context.Context, cwRun *openchoreodevv1alpha1.WorkflowRun) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, cwRun *openritidevv1alpha1.WorkflowRun) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if !controllerutil.ContainsFinalizer(cwRun, WorkflowRunCleanupFinalizer) {
@@ -105,7 +105,7 @@ func (r *Reconciler) finalize(ctx context.Context, cwRun *openchoreodevv1alpha1.
 }
 
 // deleteResource deletes a single resource from the workflow plane using the ResourceReference.
-func (r *Reconciler) deleteResource(ctx context.Context, wpClient client.Client, ref openchoreodevv1alpha1.ResourceReference) error {
+func (r *Reconciler) deleteResource(ctx context.Context, wpClient client.Client, ref openritidevv1alpha1.ResourceReference) error {
 	gv, err := schema.ParseGroupVersion(ref.APIVersion)
 	if err != nil {
 		return fmt.Errorf("failed to parse API version %q: %w", ref.APIVersion, err)
@@ -130,7 +130,7 @@ func (r *Reconciler) deleteResource(ctx context.Context, wpClient client.Client,
 
 // hasResourcesInStatus returns true if the WorkflowRun has resources or a run reference
 // that need to be cleaned up from the workflow plane.
-func hasResourcesInStatus(cwRun *openchoreodevv1alpha1.WorkflowRun) bool {
+func hasResourcesInStatus(cwRun *openritidevv1alpha1.WorkflowRun) bool {
 	if cwRun.Status.RunReference != nil && cwRun.Status.RunReference.Name != "" {
 		return true
 	}
@@ -141,7 +141,7 @@ func hasResourcesInStatus(cwRun *openchoreodevv1alpha1.WorkflowRun) bool {
 }
 
 // removeFinalizer removes the finalizer from the WorkflowRun.
-func (r *Reconciler) removeFinalizer(ctx context.Context, cwRun *openchoreodevv1alpha1.WorkflowRun) (ctrl.Result, error) {
+func (r *Reconciler) removeFinalizer(ctx context.Context, cwRun *openritidevv1alpha1.WorkflowRun) (ctrl.Result, error) {
 	if controllerutil.RemoveFinalizer(cwRun, WorkflowRunCleanupFinalizer) {
 		if err := r.Update(ctx, cwRun); err != nil {
 			return ctrl.Result{}, err

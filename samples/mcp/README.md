@@ -1,42 +1,42 @@
-# OpenChoreo MCP Server - AI Assistant Examples
+# OpenRiti MCP Server - AI Assistant Examples
 
-This directory contains practical guides for using the OpenChoreo MCP (Model Context Protocol) server with AI assistants like Claude Code, Cursor, VS Code, and Claude Desktop.
+This directory contains practical guides for using the OpenRiti MCP (Model Context Protocol) server with AI assistants like Claude Code, Cursor, VS Code, and Claude Desktop.
 
 ## Prerequisites
 
 Before you begin, ensure you have completed the following prerequisites:
 
-### 1. Running OpenChoreo Instance
+### 1. Running OpenRiti Instance
 
-You need a running OpenChoreo instance. If you haven't set one up yet:
+You need a running OpenRiti instance. If you haven't set one up yet:
 
-- Complete the [Quick Start Guide](https://openchoreo.dev/docs/getting-started/quick-start-guide/)
-- Or follow the [Installation Guide](https://openchoreo.dev/docs/getting-started/try-it-out/on-k3d-locally/) for your preferred setup method
+- Complete the [Quick Start Guide](https://openriti.dev/docs/getting-started/quick-start-guide/)
+- Or follow the [Installation Guide](https://openriti.dev/docs/getting-started/try-it-out/on-k3d-locally/) for your preferred setup method
 
 ### 2. Configure MCP Server
 
-The OpenChoreo MCP server must be configured and accessible. See the [Configuration Guide](https://openchoreo.dev/docs/ai/mcp-servers) for detailed instructions to obtain:
+The OpenRiti MCP server must be configured and accessible. See the [Configuration Guide](https://openriti.dev/docs/ai/mcp-servers) for detailed instructions to obtain:
 
 - MCP server endpoint
 - An access token
 
 ### 3. AI Assistant Setup
 
-Install an AI Assistant (AI Agent) and configure the OpenChoreo MCP server.
+Install an AI Assistant (AI Agent) and configure the OpenRiti MCP server.
 - Transport: `http`
 - Authorization header
 
 ## Guides
 
 ### 1. [Getting Started](./getting-started/)
-Learn the basics of connecting your AI assistant to OpenChoreo and performing simple operations like listing namespaces and projects.
+Learn the basics of connecting your AI assistant to OpenRiti and performing simple operations like listing namespaces and projects.
 
 **Prerequisites:** All prerequisites above must be completed.
 
 **Time:** 2 minutes
 
 ### 2. [Service Deployment](./service-deployment/)
-Deploy a complete service from source code to production using the OpenChoreo MCP server. Choose from:
+Deploy a complete service from source code to production using the OpenRiti MCP server. Choose from:
 
 - **[Step-by-Step Guide](./service-deployment/step-by-step/)** - Guided walkthrough with explicit prompts
 - **[Developer Chat](./service-deployment/developer-chat/)** - Natural conversation-based deployment
@@ -79,5 +79,5 @@ Detect and fix over-provisioned workloads in the GCP Microservices Demo. You'll 
 
 ## Getting Help
 
-- [OpenChoreo Documentation](https://openchoreo.dev/)
-- [Slack Community](https://openchoreo.dev/slack/)
+- [OpenRiti Documentation](https://openriti.dev/)
+- [Slack Community](https://openriti.dev/slack/)

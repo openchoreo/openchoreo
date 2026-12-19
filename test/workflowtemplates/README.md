@@ -4,7 +4,7 @@ Contract tests for the build/CI YAMLs in `samples/getting-started/`:
 
 - `workflow-templates/*.yaml`: reusable Argo `ClusterWorkflowTemplate`s whose
   logic lives in embedded shell scripts.
-- `ci-workflows/*.yaml`: OpenChoreo `ClusterWorkflow`s that pass component
+- `ci-workflows/*.yaml`: OpenRiti `ClusterWorkflow`s that pass component
   parameters into those Argo workflow templates.
 
 These tests load the YAML and assert on the contracts each file must preserve,

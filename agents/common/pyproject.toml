@@ -1,7 +1,7 @@
 [project]
 name = "common"
 version = "0.1.0"
-description = "Shared infrastructure for the OpenChoreo Python agent services"
+description = "Shared infrastructure for the OpenRiti Python agent services"
 requires-python = ">=3.14"
 dependencies = [
     "authlib>=1.9.10",

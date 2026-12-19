@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package project
@@ -22,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 var (
@@ -56,7 +56,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(cfg).NotTo(BeNil())
 
-	err = openchoreov1alpha1.AddToScheme(scheme.Scheme)
+	err = openritiv1alpha1.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// Create a manager with cache enabled only for Component (needed for field index queries)
@@ -69,9 +69,9 @@ var _ = BeforeSuite(func() {
 		Cache: cache.Options{
 			// Only cache types required for field index queries
 			ByObject: map[client.Object]cache.ByObject{
-				&openchoreov1alpha1.Component{}:             {},
-				&openchoreov1alpha1.Resource{}:              {},
-				&openchoreov1alpha1.ProjectReleaseBinding{}: {},
+				&openritiv1alpha1.Component{}:             {},
+				&openritiv1alpha1.Resource{}:              {},
+				&openritiv1alpha1.ProjectReleaseBinding{}: {},
 			},
 			DefaultNamespaces: map[string]cache.Config{},
 		},
@@ -79,10 +79,10 @@ var _ = BeforeSuite(func() {
 			Cache: &client.CacheOptions{
 				// Disable cache reads for types not in ByObject
 				DisableFor: []client.Object{
-					&openchoreov1alpha1.Project{},
-					&openchoreov1alpha1.DataPlane{},
-					&openchoreov1alpha1.Environment{},
-					&openchoreov1alpha1.DeploymentPipeline{},
+					&openritiv1alpha1.Project{},
+					&openritiv1alpha1.DataPlane{},
+					&openritiv1alpha1.Environment{},
+					&openritiv1alpha1.DeploymentPipeline{},
 				},
 			},
 		},
@@ -90,9 +90,9 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	// Register the shared field index used by the project controller for Component lookups
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Component{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Component{},
 		controller.IndexKeyComponentOwnerProjectName, func(obj client.Object) []string {
-			component := obj.(*openchoreov1alpha1.Component)
+			component := obj.(*openritiv1alpha1.Component)
 			if component.Spec.Owner.ProjectName == "" {
 				return nil
 			}
@@ -100,9 +100,9 @@ var _ = BeforeSuite(func() {
 		})
 	Expect(err).NotTo(HaveOccurred())
 
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Resource{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Resource{},
 		controller.IndexKeyResourceOwnerProjectName, func(obj client.Object) []string {
-			resource := obj.(*openchoreov1alpha1.Resource)
+			resource := obj.(*openritiv1alpha1.Resource)
 			if resource.Spec.Owner.ProjectName == "" {
 				return nil
 			}
@@ -110,11 +110,11 @@ var _ = BeforeSuite(func() {
 		})
 	Expect(err).NotTo(HaveOccurred())
 
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ProjectReleaseBinding{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ProjectReleaseBinding{},
 		controller.IndexKeyProjectReleaseBindingOwner, controller.IndexProjectReleaseBindingOwner)
 	Expect(err).NotTo(HaveOccurred())
 
-	err = mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ProjectRelease{},
+	err = mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.ProjectRelease{},
 		controller.IndexKeyProjectReleaseOwner, controller.IndexProjectReleaseOwner)
 	Expect(err).NotTo(HaveOccurred())
 

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -78,7 +78,7 @@ const reasonTraceSummaryRead = "Returns trace summaries, which carry no span att
 // unaudited rather than bound to an operation in mcpEnrichment.
 //
 // Exhaustive over the tools observer registers minus the bound ones, following
-// RESTExemptions rather than openchoreo-api's MCPToolExemptions. That one lists
+// RESTExemptions rather than openriti-api's MCPToolExemptions. That one lists
 // only tools whose declared authz action is state-modifying, leaning on a
 // ToolPermission registry observer does not have; and the verb would be the
 // wrong test here anyway, since query_audit_logs is a read that is audited.

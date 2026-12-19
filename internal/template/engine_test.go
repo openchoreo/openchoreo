@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -73,8 +73,8 @@ numeric: 2
 			name: "map with omit and merge helpers",
 			template: `
 annotations:
-  base: '${oc_merge({"team": "platform"}, metadata.labels)}'
-  optional: '${has(spec.flag) && spec.flag ? {"enabled": "true"} : oc_omit()}'
+  base: '${riti_merge({"team": "platform"}, metadata.labels)}'
+  optional: '${has(spec.flag) && spec.flag ? {"enabled": "true"} : riti_omit()}'
 `,
 			inputs: `{
   "metadata": {"labels": {"team": "payments", "region": "us"}},
@@ -89,9 +89,9 @@ annotations:
 `,
 		},
 		{
-			name: "variadic oc_merge with three maps",
+			name: "variadic riti_merge with three maps",
 			template: `
-config: '${oc_merge({"a": 1, "b": 2}, {"b": 20, "c": 30}, {"c": 300, "d": 400})}'
+config: '${riti_merge({"a": 1, "b": 2}, {"b": 20, "c": 30}, {"c": 300, "d": 400})}'
 `,
 			inputs: `{}`,
 			want: `config:
@@ -102,9 +102,9 @@ config: '${oc_merge({"a": 1, "b": 2}, {"b": 20, "c": 30}, {"c": 300, "d": 400})}
 `,
 		},
 		{
-			name: "variadic oc_merge with four maps - layer overriding",
+			name: "variadic riti_merge with four maps - layer overriding",
 			template: `
-labels: '${oc_merge(
+labels: '${riti_merge(
   {"app": "default", "env": "dev", "version": "v1"},
   metadata.labels,
   parameters.labels,
@@ -125,12 +125,12 @@ labels: '${oc_merge(
 `,
 		},
 		{
-			name: "oc_omit() inside map literals with conditional fields",
+			name: "riti_omit() inside map literals with conditional fields",
 			template: `
 config: |
   ${parameters.sizeLimit != "" || parameters.medium != "" ? {
-    "sizeLimit": parameters.sizeLimit != "" ? parameters.sizeLimit : oc_omit(),
-    "medium": parameters.medium != "" ? parameters.medium : oc_omit()
+    "sizeLimit": parameters.sizeLimit != "" ? parameters.sizeLimit : riti_omit(),
+    "medium": parameters.medium != "" ? parameters.medium : riti_omit()
   } : {}}
 `,
 			inputs: `{
@@ -144,20 +144,20 @@ config: |
 `,
 		},
 		{
-			name: "oc_omit() inside map literals removes all omitted fields",
+			name: "riti_omit() inside map literals removes all omitted fields",
 			template: `
 volumes:
   - name: cache
     emptyDir: |
       ${parameters.cache.sizeLimit != "" || parameters.cache.medium != "" ? {
-        "sizeLimit": parameters.cache.sizeLimit != "" ? parameters.cache.sizeLimit : oc_omit(),
-        "medium": parameters.cache.medium != "" ? parameters.cache.medium : oc_omit()
+        "sizeLimit": parameters.cache.sizeLimit != "" ? parameters.cache.sizeLimit : riti_omit(),
+        "medium": parameters.cache.medium != "" ? parameters.cache.medium : riti_omit()
       } : {}}
   - name: workspace
     emptyDir: |
       ${parameters.workspace.sizeLimit != "" || parameters.workspace.medium != "" ? {
-        "sizeLimit": parameters.workspace.sizeLimit != "" ? parameters.workspace.sizeLimit : oc_omit(),
-        "medium": parameters.workspace.medium != "" ? parameters.workspace.medium : oc_omit()
+        "sizeLimit": parameters.workspace.sizeLimit != "" ? parameters.workspace.sizeLimit : riti_omit(),
+        "medium": parameters.workspace.medium != "" ? parameters.workspace.medium : riti_omit()
       } : {}}
 `,
 			inputs: `{
@@ -211,36 +211,36 @@ spec:
 `,
 		},
 		{
-			name: "oc_generate_name with single argument",
+			name: "riti_generate_name with single argument",
 			template: `
-name: ${oc_generate_name("Hello World!")}
+name: ${riti_generate_name("Hello World!")}
 `,
 			inputs: `{}`,
 			want: `name: hello-world-7f83b165
 `,
 		},
 		{
-			name: "oc_generate_name with multiple arguments",
+			name: "riti_generate_name with multiple arguments",
 			template: `
-name: ${oc_generate_name("my-app", "v1.2.3")}
+name: ${riti_generate_name("my-app", "v1.2.3")}
 `,
 			inputs: `{}`,
 			want: `name: my-app-v1.2.3-4f878dd8
 `,
 		},
 		{
-			name: "oc_generate_name with many arguments",
+			name: "riti_generate_name with many arguments",
 			template: `
-name: ${oc_generate_name("front", "-", "end", "-", "prod", "-", "us-west", "-", "99")}
+name: ${riti_generate_name("front", "-", "end", "-", "prod", "-", "us-west", "-", "99")}
 `,
 			inputs: `{}`,
 			want: `name: front--end--prod--us-west--99-d5cf2aae
 `,
 		},
 		{
-			name: "oc_generate_name with dynamic values",
+			name: "riti_generate_name with dynamic values",
 			template: `
-name: ${oc_generate_name(metadata.name, "-", spec.version)}
+name: ${riti_generate_name(metadata.name, "-", spec.version)}
 `,
 			inputs: `{
   "metadata": {"name": "payment-service"},
@@ -250,45 +250,45 @@ name: ${oc_generate_name(metadata.name, "-", spec.version)}
 `,
 		},
 		{
-			name: "oc_dns_label with single argument",
+			name: "riti_dns_label with single argument",
 			template: `
-name: ${oc_dns_label("Hello World!")}
+name: ${riti_dns_label("Hello World!")}
 `,
 			inputs: `{}`,
 			want: `name: hello-world-7f83b165
 `,
 		},
 		{
-			name: "oc_dns_label with multiple arguments",
+			name: "riti_dns_label with multiple arguments",
 			template: `
-name: ${oc_dns_label("my-app", "v1.2.3")}
+name: ${riti_dns_label("my-app", "v1.2.3")}
 `,
 			inputs: `{}`,
 			want: `name: my-app-v1.2.3-4f878dd8
 `,
 		},
 		{
-			name: "oc_dns_label truncates to 63 characters",
+			name: "riti_dns_label truncates to 63 characters",
 			template: `
-name: ${oc_dns_label("very-long-endpoint-name", "very-long-component-name", "very-long-env-name")}
+name: ${riti_dns_label("very-long-endpoint-name", "very-long-component-name", "very-long-env-name")}
 `,
 			inputs: `{}`,
 			want: `name: very-long-endpoint-very-long-compone-very-long-env-nam-23ab5d45
 `,
 		},
 		{
-			name: "oc_dns_label with list argument",
+			name: "riti_dns_label with list argument",
 			template: `
-name: ${oc_dns_label(["http", "my-service", "prod", "default"])}
+name: ${riti_dns_label(["http", "my-service", "prod", "default"])}
 `,
 			inputs: `{}`,
 			want: `name: http-my-service-prod-default-800d0dd2
 `,
 		},
 		{
-			name: "oc_dns_label with dynamic values",
+			name: "riti_dns_label with dynamic values",
 			template: `
-name: ${oc_dns_label(metadata.endpointName, metadata.componentName, spec.environment)}
+name: ${riti_dns_label(metadata.endpointName, metadata.componentName, spec.environment)}
 `,
 			inputs: `{
   "metadata": {"endpointName": "http", "componentName": "payment-service"},
@@ -298,54 +298,54 @@ name: ${oc_dns_label(metadata.endpointName, metadata.componentName, spec.environ
 `,
 		},
 		{
-			name: "oc_dns_label with special characters",
+			name: "riti_dns_label with special characters",
 			template: `
-name: ${oc_dns_label("My App!")}
+name: ${riti_dns_label("My App!")}
 `,
 			inputs: `{}`,
 			want: `name: my-app-6e06c02a
 `,
 		},
 		{
-			name: "oc_generate_name_limit with single argument",
+			name: "riti_generate_name_limit with single argument",
 			template: `
-name: ${oc_generate_name_limit(20, "Hello World!")}
+name: ${riti_generate_name_limit(20, "Hello World!")}
 `,
 			inputs: `{}`,
 			want: `name: hello-world-7f83b165
 `,
 		},
 		{
-			name: "oc_generate_name_limit truncates to the given length",
+			name: "riti_generate_name_limit truncates to the given length",
 			template: `
-name: ${oc_generate_name_limit(30, "very-long-endpoint-name", "very-long-component-name", "very-long-env-name")}
+name: ${riti_generate_name_limit(30, "very-long-endpoint-name", "very-long-component-name", "very-long-env-name")}
 `,
 			inputs: `{}`,
 			want: `name: very-lo-very-l-very-l-23ab5d45
 `,
 		},
 		{
-			name: "oc_generate_name_limit at 63 matches oc_dns_label",
+			name: "riti_generate_name_limit at 63 matches riti_dns_label",
 			template: `
-name: ${oc_generate_name_limit(63, "very-long-endpoint-name", "very-long-component-name", "very-long-env-name")}
+name: ${riti_generate_name_limit(63, "very-long-endpoint-name", "very-long-component-name", "very-long-env-name")}
 `,
 			inputs: `{}`,
 			want: `name: very-long-endpoint-very-long-compone-very-long-env-nam-23ab5d45
 `,
 		},
 		{
-			name: "oc_generate_name_limit with list argument at 253 matches oc_generate_name",
+			name: "riti_generate_name_limit with list argument at 253 matches riti_generate_name",
 			template: `
-name: ${oc_generate_name_limit(253, ["http", "my-service", "prod", "default"])}
+name: ${riti_generate_name_limit(253, ["http", "my-service", "prod", "default"])}
 `,
 			inputs: `{}`,
 			want: `name: http-my-service-prod-default-800d0dd2
 `,
 		},
 		{
-			name: "oc_generate_name_limit with dynamic values",
+			name: "riti_generate_name_limit with dynamic values",
 			template: `
-name: ${oc_generate_name_limit(int(spec.maxLength), metadata.componentName, spec.environment)}
+name: ${riti_generate_name_limit(int(spec.maxLength), metadata.componentName, spec.environment)}
 `,
 			inputs: `{
   "metadata": {"componentName": "payment-service"},
@@ -368,14 +368,14 @@ services:
 `,
 		},
 		{
-			name: "oc_omit() in list - removes omitted elements",
+			name: "riti_omit() in list - removes omitted elements",
 			template: `
 items: |
   ${[
     "first",
-    parameters.includeSecond ? "second" : oc_omit(),
+    parameters.includeSecond ? "second" : riti_omit(),
     "third",
-    parameters.includeFourth ? "fourth" : oc_omit()
+    parameters.includeFourth ? "fourth" : riti_omit()
   ]}
 `,
 			inputs: `{
@@ -391,21 +391,21 @@ items: |
 `,
 		},
 		{
-			name: "oc_omit() in nested maps within list",
+			name: "riti_omit() in nested maps within list",
 			template: `
 resources: |
   ${[
     {
       "name": "cpu-request",
-      "value": parameters.cpuRequest != "" ? parameters.cpuRequest : oc_omit()
+      "value": parameters.cpuRequest != "" ? parameters.cpuRequest : riti_omit()
     },
     {
       "name": "memory-request",
-      "value": parameters.memRequest != "" ? parameters.memRequest : oc_omit()
+      "value": parameters.memRequest != "" ? parameters.memRequest : riti_omit()
     },
     {
       "name": "cpu-limit",
-      "value": parameters.cpuLimit != "" ? parameters.cpuLimit : oc_omit()
+      "value": parameters.cpuLimit != "" ? parameters.cpuLimit : riti_omit()
     }
   ]}
 `,
@@ -425,19 +425,19 @@ resources: |
 `,
 		},
 		{
-			name: "oc_omit() in deeply nested structures",
+			name: "riti_omit() in deeply nested structures",
 			template: `
 config: |
   ${{
     "level1": {
       "level2": {
         "enabled": parameters.enabled,
-        "setting1": parameters.setting1 != "" ? parameters.setting1 : oc_omit(),
-        "setting2": parameters.setting2 != "" ? parameters.setting2 : oc_omit()
+        "setting1": parameters.setting1 != "" ? parameters.setting1 : riti_omit(),
+        "setting2": parameters.setting2 != "" ? parameters.setting2 : riti_omit()
       },
       "optional": parameters.optionalEnabled ? {
         "value": parameters.optionalValue
-      } : oc_omit()
+      } : riti_omit()
     }
   }}
 `,
@@ -458,20 +458,20 @@ config: |
 `,
 		},
 		{
-			name: "oc_omit() in list of lists with nested structures",
+			name: "riti_omit() in list of lists with nested structures",
 			template: `
 matrix: |
   ${[
     [
       "always-present",
-      parameters.includeOptional1 ? "optional1" : oc_omit()
+      parameters.includeOptional1 ? "optional1" : riti_omit()
     ],
     parameters.includeRow2 ? [
       "row2-item1",
       "row2-item2"
-    ] : oc_omit(),
+    ] : riti_omit(),
     [
-      parameters.includeOptional2 ? "optional2" : oc_omit(),
+      parameters.includeOptional2 ? "optional2" : riti_omit(),
       "always-present-2"
     ]
   ]}
@@ -490,22 +490,22 @@ matrix: |
 `,
 		},
 		{
-			name: "oc_omit() in map of maps with nested omissions",
+			name: "riti_omit() in map of maps with nested omissions",
 			template: `
 settings: |
   ${{
     "database": {
       "host": parameters.dbHost,
-      "port": parameters.dbPort != 0 ? parameters.dbPort : oc_omit(),
+      "port": parameters.dbPort != 0 ? parameters.dbPort : riti_omit(),
       "ssl": parameters.dbSSL != "" ? {
         "enabled": true,
         "cert": parameters.dbSSL
-      } : oc_omit()
+      } : riti_omit()
     },
     "cache": parameters.cacheEnabled ? {
       "host": parameters.cacheHost,
-      "ttl": parameters.cacheTTL != 0 ? parameters.cacheTTL : oc_omit()
-    } : oc_omit()
+      "ttl": parameters.cacheTTL != 0 ? parameters.cacheTTL : riti_omit()
+    } : riti_omit()
   }}
 `,
 			inputs: `{
@@ -526,13 +526,13 @@ settings: |
 `,
 		},
 		{
-			name: "oc_omit() with list comprehension and filtering",
+			name: "riti_omit() with list comprehension and filtering",
 			template: `
 volumes: |
   ${[
     {"name": "config", "configMap": {"name": "app-config"}},
-    parameters.tmpStorage ? {"name": "tmp", "emptyDir": {}} : oc_omit(),
-    parameters.secretName != "" ? {"name": "secret", "secret": {"secretName": parameters.secretName}} : oc_omit()
+    parameters.tmpStorage ? {"name": "tmp", "emptyDir": {}} : riti_omit(),
+    parameters.secretName != "" ? {"name": "secret", "secret": {"secretName": parameters.secretName}} : riti_omit()
   ]}
 `,
 			inputs: `{
@@ -550,16 +550,16 @@ volumes: |
 `,
 		},
 		{
-			name: "oc_omit() in mixed list with maps and primitives",
+			name: "riti_omit() in mixed list with maps and primitives",
 			template: `
 mixed: |
   ${[
     "string-value",
     42,
-    parameters.includeMap ? {"key": "value"} : oc_omit(),
+    parameters.includeMap ? {"key": "value"} : riti_omit(),
     true,
-    parameters.includeNumber ? 99 : oc_omit(),
-    {"nested": parameters.includeNested ? "present" : oc_omit()}
+    parameters.includeNumber ? 99 : riti_omit(),
+    {"nested": parameters.includeNested ? "present" : riti_omit()}
   ]}
 `,
 			inputs: `{
@@ -580,8 +580,8 @@ mixed: |
 		{
 			name: "hash function",
 			template: `
-hash: ${oc_hash("hello world")}
-dynamicHash: ${oc_hash(metadata.value)}
+hash: ${riti_hash("hello world")}
+dynamicHash: ${riti_hash(metadata.value)}
 `,
 			inputs: `{
   "metadata": {"value": "test data"}
@@ -593,7 +593,7 @@ dynamicHash: 578fbe87
 		{
 			name: "endpoint resources mapped into grpcroute matches",
 			template: `
-matches: '${size(endpoint.resources) > 0 ? endpoint.resources.map(r, {"method": {"type": "Exact", "service": r.service, "method": r.method}}) : oc_omit()}'
+matches: '${size(endpoint.resources) > 0 ? endpoint.resources.map(r, {"method": {"type": "Exact", "service": r.service, "method": r.method}}) : riti_omit()}'
 `,
 			inputs: `{
   "endpoint": {"resources": [
@@ -611,7 +611,7 @@ matches: '${size(endpoint.resources) > 0 ? endpoint.resources.map(r, {"method": 
 			name: "empty endpoint resources omit matches (catch-all fallback)",
 			template: `
 rule:
-  matches: '${size(endpoint.resources) > 0 ? endpoint.resources.map(r, {"method": {"type": "Exact", "service": r.service, "method": r.method}}) : oc_omit()}'
+  matches: '${size(endpoint.resources) > 0 ? endpoint.resources.map(r, {"method": {"type": "Exact", "service": r.service, "method": r.method}}) : riti_omit()}'
   port: ${endpoint.port}
 `,
 			inputs: `{
@@ -785,59 +785,59 @@ flags:
 			errContains: "must evaluate to a string",
 		},
 		{
-			name:        "oc_merge with no arguments",
-			template:    `value: ${oc_merge()}`,
+			name:        "riti_merge with no arguments",
+			template:    `value: ${riti_merge()}`,
 			inputs:      `{}`,
 			wantErr:     true,
-			errContains: "oc_merge requires at least 2 arguments",
+			errContains: "riti_merge requires at least 2 arguments",
 		},
 		{
-			name: "oc_merge with single argument",
+			name: "riti_merge with single argument",
 			template: `
-value: '${oc_merge({"a": 1})}'
+value: '${riti_merge({"a": 1})}'
 `,
 			inputs:      `{}`,
 			wantErr:     true,
-			errContains: "oc_merge requires at least 2 arguments",
+			errContains: "riti_merge requires at least 2 arguments",
 		},
 		{
-			name:        "oc_generate_name_limit with only a length",
-			template:    `value: ${oc_generate_name_limit(52)}`,
+			name:        "riti_generate_name_limit with only a length",
+			template:    `value: ${riti_generate_name_limit(52)}`,
 			inputs:      `{}`,
 			wantErr:     true,
-			errContains: "oc_generate_name_limit requires a length limit and at least one name part",
+			errContains: "riti_generate_name_limit requires a length limit and at least one name part",
 		},
 		{
-			name:        "oc_generate_name_limit with an empty list",
-			template:    `value: ${oc_generate_name_limit(52, [])}`,
+			name:        "riti_generate_name_limit with an empty list",
+			template:    `value: ${riti_generate_name_limit(52, [])}`,
 			inputs:      `{}`,
 			wantErr:     true,
-			errContains: "oc_generate_name_limit requires at least one name part",
+			errContains: "riti_generate_name_limit requires at least one name part",
 		},
 		{
-			name:        "oc_generate_name_limit below the minimum for its parts",
-			template:    `value: ${oc_generate_name_limit(13, "a", "b", "c")}`,
+			name:        "riti_generate_name_limit below the minimum for its parts",
+			template:    `value: ${riti_generate_name_limit(13, "a", "b", "c")}`,
 			inputs:      `{}`,
 			wantErr:     true,
 			errContains: "maxLength 13 is outside [14, 253] for 3 name part(s)",
 		},
 		{
-			name:        "oc_generate_name_limit above the DNS subdomain maximum",
-			template:    `value: ${oc_generate_name_limit(254, "my-app")}`,
+			name:        "riti_generate_name_limit above the DNS subdomain maximum",
+			template:    `value: ${riti_generate_name_limit(254, "my-app")}`,
 			inputs:      `{}`,
 			wantErr:     true,
 			errContains: "maxLength 254 is outside [10, 253] for 1 name part(s)",
 		},
 		{
-			name:        "oc_generate_name_limit with a string length",
-			template:    `value: ${oc_generate_name_limit("52", "my-app")}`,
+			name:        "riti_generate_name_limit with a string length",
+			template:    `value: ${riti_generate_name_limit("52", "my-app")}`,
 			inputs:      `{}`,
 			wantErr:     true,
 			errContains: "no matching overload",
 		},
 		{
-			name:        "oc_generate_name_limit with a JSON number length needs int()",
-			template:    `value: ${oc_generate_name_limit(spec.maxLength, "my-app")}`,
+			name:        "riti_generate_name_limit with a JSON number length needs int()",
+			template:    `value: ${riti_generate_name_limit(spec.maxLength, "my-app")}`,
 			inputs:      `{"spec": {"maxLength": 52}}`,
 			wantErr:     true,
 			errContains: "no such overload",
@@ -1257,7 +1257,7 @@ func TestRender_OmitSentinelExclusion(t *testing.T) {
 
 		tpl := map[string]any{
 			"keep":   "value",
-			"remove": "${oc_omit()}",
+			"remove": "${riti_omit()}",
 		}
 		result, err := engine.Render(t.Context(), tpl, map[string]any{})
 		require.NoError(t, err)
@@ -1272,7 +1272,7 @@ func TestRender_OmitSentinelExclusion(t *testing.T) {
 	t.Run("omit in array element", func(t *testing.T) {
 		t.Parallel()
 
-		tpl := []any{"first", "${oc_omit()}", "third"}
+		tpl := []any{"first", "${riti_omit()}", "third"}
 		result, err := engine.Render(t.Context(), tpl, map[string]any{})
 		require.NoError(t, err)
 

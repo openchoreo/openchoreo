@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -18,33 +18,33 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/auditconfig"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/observer/aggregator"
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	apihandler "github.com/openchoreo/openchoreo/internal/observer/api/handlers"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
-	k8s "github.com/openchoreo/openchoreo/internal/observer/clients"
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	observermcp "github.com/openchoreo/openchoreo/internal/observer/mcp"
-	observermiddleware "github.com/openchoreo/openchoreo/internal/observer/middleware"
-	"github.com/openchoreo/openchoreo/internal/observer/notifications"
-	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/observer/store/alertentry"
-	"github.com/openchoreo/openchoreo/internal/observer/store/deliveryinsights"
-	"github.com/openchoreo/openchoreo/internal/observer/store/incidententry"
-	apiconfig "github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
-	"github.com/openchoreo/openchoreo/internal/server/middleware"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/jwt"
-	apilogger "github.com/openchoreo/openchoreo/internal/server/middleware/logger"
-	mcpmiddleware "github.com/openchoreo/openchoreo/internal/server/middleware/mcp"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/internal/auditconfig"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/observer/aggregator"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	apihandler "github.com/openriti-platform/openriti/internal/observer/api/handlers"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
+	k8s "github.com/openriti-platform/openriti/internal/observer/clients"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	observermcp "github.com/openriti-platform/openriti/internal/observer/mcp"
+	observermiddleware "github.com/openriti-platform/openriti/internal/observer/middleware"
+	"github.com/openriti-platform/openriti/internal/observer/notifications"
+	"github.com/openriti-platform/openriti/internal/observer/notifications/destination"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/observer/store/alertentry"
+	"github.com/openriti-platform/openriti/internal/observer/store/deliveryinsights"
+	"github.com/openriti-platform/openriti/internal/observer/store/incidententry"
+	apiconfig "github.com/openriti-platform/openriti/internal/openriti-api/config"
+	"github.com/openriti-platform/openriti/internal/server/middleware"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/jwt"
+	apilogger "github.com/openriti-platform/openriti/internal/server/middleware/logger"
+	mcpmiddleware "github.com/openriti-platform/openriti/internal/server/middleware/mcp"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpaudit"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 // staleDeliverySweepInterval is how often the observer marks alert notifications that a stopped
@@ -336,7 +336,7 @@ func main() {
 
 	// One Emitter shared across all three surfaces, so one policy applies to
 	// every one of them. The middlewares that consume it are built inside the
-	// composers, mirroring openchoreo-api's OpenAPIMiddlewares.
+	// composers, mirroring openriti-api's OpenAPIMiddlewares.
 	auditEmitter, err := initAuditEmitter(cfg)
 	if err != nil {
 		logger.Error("Failed to initialize audit", "error", err)
@@ -884,7 +884,7 @@ func oauthMetadataConfig(logger *slog.Logger) apihandler.OAuthMetadataConfig {
 	}
 
 	return apihandler.OAuthMetadataConfig{
-		ResourceName: "OpenChoreo Observer MCP Server",
+		ResourceName: "OpenRiti Observer MCP Server",
 		ResourceURL:  observerBaseURL + "/mcp",
 		AuthorizationServers: []string{
 			authServerBaseURL,

@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: doclet-document
@@ -13,7 +13,7 @@ spec:
   autoDeploy: true
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: doclet-document
@@ -40,4 +40,4 @@ spec:
         envBindings:
           url: DOCLET_NATS_URL
   container:
-    image: cr.openchoreo.dev/openchoreo/samples/doclet-document:latest
+    image: cr.openriti.dev/openriti-platform/samples/doclet-document:latest

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -15,32 +15,32 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
-func lookupPRB(name, project, env string, mode openchoreov1alpha1.BindingMode, namespace string) *openchoreov1alpha1.ProjectReleaseBinding {
-	return &openchoreov1alpha1.ProjectReleaseBinding{
+func lookupPRB(name, project, env string, mode openritiv1alpha1.BindingMode, namespace string) *openritiv1alpha1.ProjectReleaseBinding {
+	return &openritiv1alpha1.ProjectReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "acme"},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: project},
+		Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: project},
 			Environment: env,
 			Mode:        mode,
 		},
-		Status: openchoreov1alpha1.ProjectReleaseBindingStatus{Namespace: namespace},
+		Status: openritiv1alpha1.ProjectReleaseBindingStatus{Namespace: namespace},
 	}
 }
 
 func lookupClient(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 }
 
 func TestFind(t *testing.T) {
-	manage := openchoreov1alpha1.BindingModeManage
+	manage := openritiv1alpha1.BindingModeManage
 	deleting := lookupPRB("payments-dev-old", "payments", "dev", manage, "")
 	now := metav1.Now()
 	deleting.DeletionTimestamp = &now
@@ -75,7 +75,7 @@ func TestFind(t *testing.T) {
 }
 
 func TestObservedNamespace(t *testing.T) {
-	observe := openchoreov1alpha1.BindingModeObserve
+	observe := openritiv1alpha1.BindingModeObserve
 	notAllowed := lookupPRB("billing-prod", "billing", "prod", observe, "")
 	notAllowed.Status.Conditions = []metav1.Condition{{
 		Type:    string(ConditionReady),
@@ -85,7 +85,7 @@ func TestObservedNamespace(t *testing.T) {
 	}}
 	c := lookupClient(t,
 		lookupPRB("payments-prod", "payments", "prod", observe, "payments"),
-		lookupPRB("payments-dev", "payments", "dev", openchoreov1alpha1.BindingModeManage, "dp-acme-payments-dev"),
+		lookupPRB("payments-dev", "payments", "dev", openritiv1alpha1.BindingModeManage, "dp-acme-payments-dev"),
 		notAllowed,
 		lookupPRB("orders-prod-a", "orders", "prod", observe, "orders"),
 		lookupPRB("orders-prod-b", "orders", "prod", observe, "orders"),
@@ -115,8 +115,8 @@ func TestObservedNamespace(t *testing.T) {
 }
 
 func TestManagedNamespace(t *testing.T) {
-	observe := openchoreov1alpha1.BindingModeObserve
-	manage := openchoreov1alpha1.BindingModeManage
+	observe := openritiv1alpha1.BindingModeObserve
+	manage := openritiv1alpha1.BindingModeManage
 	unpinned := lookupPRB("billing-prod", "billing", "prod", manage, "")
 	unpinned.Status.Conditions = []metav1.Condition{{
 		Type:    string(ConditionReady),
@@ -161,19 +161,19 @@ func TestManagedNamespace(t *testing.T) {
 
 func TestObserveChangedPredicate(t *testing.T) {
 	p := ObserveChangedPredicate()
-	observe := openchoreov1alpha1.BindingModeObserve
-	prb := func(mode openchoreov1alpha1.BindingMode, namespace string) *openchoreov1alpha1.ProjectReleaseBinding {
+	observe := openritiv1alpha1.BindingModeObserve
+	prb := func(mode openritiv1alpha1.BindingMode, namespace string) *openritiv1alpha1.ProjectReleaseBinding {
 		return lookupPRB("payments-prod", "payments", "prod", mode, namespace)
 	}
 
-	manage := openchoreov1alpha1.BindingModeManage
-	withReady := func(b *openchoreov1alpha1.ProjectReleaseBinding, msg string) *openchoreov1alpha1.ProjectReleaseBinding {
+	manage := openritiv1alpha1.BindingModeManage
+	withReady := func(b *openritiv1alpha1.ProjectReleaseBinding, msg string) *openritiv1alpha1.ProjectReleaseBinding {
 		b.Status.Conditions = []metav1.Condition{{
 			Type: string(ConditionReady), Status: metav1.ConditionFalse, Reason: "Waiting", Message: msg,
 		}}
 		return b
 	}
-	deleting := func(b *openchoreov1alpha1.ProjectReleaseBinding) *openchoreov1alpha1.ProjectReleaseBinding {
+	deleting := func(b *openritiv1alpha1.ProjectReleaseBinding) *openritiv1alpha1.ProjectReleaseBinding {
 		now := metav1.Now()
 		b.DeletionTimestamp = &now
 		return b
@@ -184,12 +184,12 @@ func TestObserveChangedPredicate(t *testing.T) {
 
 	cases := []struct {
 		name           string
-		oldPRB, newPRB *openchoreov1alpha1.ProjectReleaseBinding
+		oldPRB, newPRB *openritiv1alpha1.ProjectReleaseBinding
 		want           bool
 	}{
 		{"namespace_reported", prb(observe, ""), prb(observe, "payments"), true},
 		{"namespace_cleared", prb(observe, "payments"), prb(observe, ""), true},
-		{"mode_changed", prb(openchoreov1alpha1.BindingModeManage, "payments"), prb(observe, "payments"), true},
+		{"mode_changed", prb(openritiv1alpha1.BindingModeManage, "payments"), prb(observe, "payments"), true},
 		{"deletion_started", prb(observe, "payments"), deleting(prb(observe, "payments")), true},
 		{"ready_message_changed_without_namespace",
 			withReady(prb(manage, ""), "spec.projectRelease is unset"),

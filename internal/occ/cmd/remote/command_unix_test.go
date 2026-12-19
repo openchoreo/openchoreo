@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 //go:build unix
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
 )
 
 func TestRunSessionCommandExitCodes(t *testing.T) {

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package synth
@@ -13,8 +13,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 // WorkloadDescriptor represents the structure of a workload.yaml file
@@ -126,7 +126,7 @@ type ConversionParams struct {
 }
 
 // ConvertWorkloadDescriptorToWorkloadCR converts a workload.yaml descriptor to a Workload CR
-func ConvertWorkloadDescriptorToWorkloadCR(descriptorPath string, params CreateWorkloadParams) (*openchoreov1alpha1.Workload, error) {
+func ConvertWorkloadDescriptorToWorkloadCR(descriptorPath string, params CreateWorkloadParams) (*openritiv1alpha1.Workload, error) {
 	// Read the workload descriptor file
 	descriptor, err := readWorkloadDescriptor(descriptorPath)
 	if err != nil {
@@ -223,29 +223,29 @@ func WorkloadName(componentName, releaseLine string) string {
 }
 
 // createBaseWorkload creates the basic workload structure with common fields
-func createBaseWorkload(workloadName string, params CreateWorkloadParams) (*openchoreov1alpha1.Workload, error) {
+func createBaseWorkload(workloadName string, params CreateWorkloadParams) (*openritiv1alpha1.Workload, error) {
 	source, err := SourceFromParams(params)
 	if err != nil {
 		return nil, err
 	}
 
-	workload := &openchoreov1alpha1.Workload{
+	workload := &openritiv1alpha1.Workload{
 		TypeMeta: metav1.TypeMeta{
-			APIVersion: "openchoreo.dev/v1alpha1",
+			APIVersion: "openriti.dev/v1alpha1",
 			Kind:       "Workload",
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      workloadName,
 			Namespace: params.NamespaceName,
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
+		Spec: openritiv1alpha1.WorkloadSpec{
+			Owner: openritiv1alpha1.WorkloadOwner{
 				ProjectName:   params.ProjectName,
 				ComponentName: params.ComponentName,
 				ReleaseLine:   releaseline.Normalize(params.ReleaseLine),
 			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
+			WorkloadTemplateSpec: openritiv1alpha1.WorkloadTemplateSpec{
+				Container: openritiv1alpha1.Container{
 					Image: params.ImageURL,
 				},
 				Source: source,
@@ -259,13 +259,13 @@ func createBaseWorkload(workloadName string, params CreateWorkloadParams) (*open
 // SourceFromParams builds the workload's commit provenance from CLI flags, or
 // nil when none were given (Source is optional: DF/CFR/MTTR compute without
 // it; only Lead Time for Changes needs it).
-func SourceFromParams(params CreateWorkloadParams) (*openchoreov1alpha1.WorkloadSource, error) {
+func SourceFromParams(params CreateWorkloadParams) (*openritiv1alpha1.WorkloadSource, error) {
 	if params.SourceCommit == "" && params.SourceBranch == "" &&
 		params.SourceRepository == "" && params.SourceAuthoredAt == "" {
 		return nil, nil
 	}
 
-	source := &openchoreov1alpha1.WorkloadSource{
+	source := &openritiv1alpha1.WorkloadSource{
 		Commit:     params.SourceCommit,
 		Branch:     params.SourceBranch,
 		Repository: params.SourceRepository,
@@ -282,7 +282,7 @@ func SourceFromParams(params CreateWorkloadParams) (*openchoreov1alpha1.Workload
 	return source, nil
 }
 
-func convertDescriptorToWorkload(descriptor *WorkloadDescriptor, params CreateWorkloadParams, descriptorPath string) (*openchoreov1alpha1.Workload, error) {
+func convertDescriptorToWorkload(descriptor *WorkloadDescriptor, params CreateWorkloadParams, descriptorPath string) (*openritiv1alpha1.Workload, error) {
 	// Determine workload name
 	workloadName := WorkloadName(params.ComponentName, params.ReleaseLine)
 	if workloadName == "" {
@@ -314,16 +314,16 @@ func convertDescriptorToWorkload(descriptor *WorkloadDescriptor, params CreateWo
 }
 
 // addEndpointsFromDescriptor adds endpoints from the descriptor to the workload
-func addEndpointsFromDescriptor(workload *openchoreov1alpha1.Workload, descriptor *WorkloadDescriptor, descriptorPath string) error {
+func addEndpointsFromDescriptor(workload *openritiv1alpha1.Workload, descriptor *WorkloadDescriptor, descriptorPath string) error {
 	if len(descriptor.Endpoints) == 0 {
 		return nil
 	}
 
-	workload.Spec.Endpoints = make(map[string]openchoreov1alpha1.WorkloadEndpoint)
+	workload.Spec.Endpoints = make(map[string]openritiv1alpha1.WorkloadEndpoint)
 	for _, descriptorEndpoint := range descriptor.Endpoints {
-		var visibility []openchoreov1alpha1.EndpointVisibility
+		var visibility []openritiv1alpha1.EndpointVisibility
 		for _, v := range descriptorEndpoint.Visibility {
-			vis := openchoreov1alpha1.EndpointVisibility(v)
+			vis := openritiv1alpha1.EndpointVisibility(v)
 			if !validEndpointVisibilities[vis] {
 				return fmt.Errorf("invalid endpoint visibility %q for endpoint %q: must be one of [project, namespace, internal, external]",
 					v, descriptorEndpoint.Name)
@@ -331,11 +331,11 @@ func addEndpointsFromDescriptor(workload *openchoreov1alpha1.Workload, descripto
 			visibility = append(visibility, vis)
 		}
 
-		endpoint := openchoreov1alpha1.WorkloadEndpoint{
+		endpoint := openritiv1alpha1.WorkloadEndpoint{
 			DisplayName: descriptorEndpoint.DisplayName,
 			Port:        descriptorEndpoint.Port,
 			TargetPort:  descriptorEndpoint.TargetPort,
-			Type:        openchoreov1alpha1.EndpointProtocol(descriptorEndpoint.Type),
+			Type:        openritiv1alpha1.EndpointProtocol(descriptorEndpoint.Type),
 			BasePath:    descriptorEndpoint.BasePath,
 			Visibility:  visibility,
 		}
@@ -354,8 +354,8 @@ func addEndpointsFromDescriptor(workload *openchoreov1alpha1.Workload, descripto
 				return err
 			}
 
-			endpoint.Schema = &openchoreov1alpha1.Schema{
-				Type:    schemaFormatByEndpointType[openchoreov1alpha1.EndpointProtocol(descriptorEndpoint.Type)],
+			endpoint.Schema = &openritiv1alpha1.Schema{
+				Type:    schemaFormatByEndpointType[openritiv1alpha1.EndpointProtocol(descriptorEndpoint.Type)],
 				Content: schemaContent,
 			}
 		}
@@ -370,30 +370,30 @@ func addEndpointsFromDescriptor(workload *openchoreov1alpha1.Workload, descripto
 // types recognized by internal/pipeline/component/schemaextract. Endpoint types
 // with no API schema format (TCP, UDP) are intentionally absent, so a
 // map lookup yields "" and no schema type is emitted for them.
-var schemaFormatByEndpointType = map[openchoreov1alpha1.EndpointProtocol]string{
-	openchoreov1alpha1.EndpointProtocolHTTP:      "openapi",
-	openchoreov1alpha1.EndpointProtocolGRPC:      "proto",
-	openchoreov1alpha1.EndpointProtocolGraphQL:   "graphql",
-	openchoreov1alpha1.EndpointProtocolWebsocket: "asyncapi",
+var schemaFormatByEndpointType = map[openritiv1alpha1.EndpointProtocol]string{
+	openritiv1alpha1.EndpointProtocolHTTP:      "openapi",
+	openritiv1alpha1.EndpointProtocolGRPC:      "proto",
+	openritiv1alpha1.EndpointProtocolGraphQL:   "graphql",
+	openritiv1alpha1.EndpointProtocolWebsocket: "asyncapi",
 }
 
 // validEndpointVisibilities is the set of allowed visibility values for endpoints.
-var validEndpointVisibilities = map[openchoreov1alpha1.EndpointVisibility]bool{
-	openchoreov1alpha1.EndpointVisibilityProject:   true,
-	openchoreov1alpha1.EndpointVisibilityNamespace: true,
-	openchoreov1alpha1.EndpointVisibilityInternal:  true,
-	openchoreov1alpha1.EndpointVisibilityExternal:  true,
+var validEndpointVisibilities = map[openritiv1alpha1.EndpointVisibility]bool{
+	openritiv1alpha1.EndpointVisibilityProject:   true,
+	openritiv1alpha1.EndpointVisibilityNamespace: true,
+	openritiv1alpha1.EndpointVisibilityInternal:  true,
+	openritiv1alpha1.EndpointVisibilityExternal:  true,
 }
 
 // validDependencyVisibilities is the set of allowed visibility values for dependency endpoint connections.
 // WorkloadConnection.Visibility is restricted to project and namespace by the CRD validation.
-var validDependencyVisibilities = map[openchoreov1alpha1.EndpointVisibility]bool{
-	openchoreov1alpha1.EndpointVisibilityProject:   true,
-	openchoreov1alpha1.EndpointVisibilityNamespace: true,
+var validDependencyVisibilities = map[openritiv1alpha1.EndpointVisibility]bool{
+	openritiv1alpha1.EndpointVisibilityProject:   true,
+	openritiv1alpha1.EndpointVisibilityNamespace: true,
 }
 
 // addDependenciesFromDescriptor adds dependencies from the descriptor to the workload
-func addDependenciesFromDescriptor(workload *openchoreov1alpha1.Workload, descriptor *WorkloadDescriptor) error {
+func addDependenciesFromDescriptor(workload *openritiv1alpha1.Workload, descriptor *WorkloadDescriptor) error {
 	if descriptor.Dependencies == nil ||
 		(len(descriptor.Dependencies.Endpoints) == 0 && len(descriptor.Dependencies.Resources) == 0) {
 		return nil
@@ -413,18 +413,18 @@ func addDependenciesFromDescriptor(workload *openchoreov1alpha1.Workload, descri
 	}
 
 	if workload.Spec.Dependencies == nil {
-		workload.Spec.Dependencies = &openchoreov1alpha1.WorkloadDependencies{}
+		workload.Spec.Dependencies = &openritiv1alpha1.WorkloadDependencies{}
 	}
 	workload.Spec.Dependencies.Endpoints = connections
 	workload.Spec.Dependencies.Resources = resources
 	return nil
 }
 
-func buildEndpointConnections(entries []WorkloadDescriptorConnection) ([]openchoreov1alpha1.WorkloadConnection, error) {
+func buildEndpointConnections(entries []WorkloadDescriptorConnection) ([]openritiv1alpha1.WorkloadConnection, error) {
 	if len(entries) == 0 {
 		return nil, nil
 	}
-	connections := make([]openchoreov1alpha1.WorkloadConnection, 0, len(entries))
+	connections := make([]openritiv1alpha1.WorkloadConnection, 0, len(entries))
 	for i, dc := range entries {
 		if dc.Component == "" {
 			return nil, fmt.Errorf("dependency endpoint[%d]: component is required", i)
@@ -435,17 +435,17 @@ func buildEndpointConnections(entries []WorkloadDescriptorConnection) ([]opencho
 		if dc.Visibility == "" {
 			return nil, fmt.Errorf("dependency endpoint[%d] (component %q): visibility is required", i, dc.Component)
 		}
-		visibility := openchoreov1alpha1.EndpointVisibility(dc.Visibility)
+		visibility := openritiv1alpha1.EndpointVisibility(dc.Visibility)
 		if !validDependencyVisibilities[visibility] {
 			return nil, fmt.Errorf("invalid dependency endpoint visibility %q for component %q endpoint %q: must be one of [project, namespace]",
 				dc.Visibility, dc.Component, dc.Name)
 		}
-		connections = append(connections, openchoreov1alpha1.WorkloadConnection{
+		connections = append(connections, openritiv1alpha1.WorkloadConnection{
 			Project:    dc.Project,
 			Component:  dc.Component,
 			Name:       dc.Name,
 			Visibility: string(visibility),
-			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{
+			EnvBindings: openritiv1alpha1.ConnectionEnvBindings{
 				Address:  dc.EnvBindings.Address,
 				Host:     dc.EnvBindings.Host,
 				Port:     dc.EnvBindings.Port,
@@ -456,11 +456,11 @@ func buildEndpointConnections(entries []WorkloadDescriptorConnection) ([]opencho
 	return connections, nil
 }
 
-func buildResourceDependencies(entries []WorkloadDescriptorResourceDependency) ([]openchoreov1alpha1.WorkloadResourceDependency, error) {
+func buildResourceDependencies(entries []WorkloadDescriptorResourceDependency) ([]openritiv1alpha1.WorkloadResourceDependency, error) {
 	if len(entries) == 0 {
 		return nil, nil
 	}
-	resources := make([]openchoreov1alpha1.WorkloadResourceDependency, 0, len(entries))
+	resources := make([]openritiv1alpha1.WorkloadResourceDependency, 0, len(entries))
 	for i, dr := range entries {
 		if dr.Ref == "" {
 			return nil, fmt.Errorf("dependency resource[%d]: ref is required", i)
@@ -475,7 +475,7 @@ func buildResourceDependencies(entries []WorkloadDescriptorResourceDependency) (
 				return nil, fmt.Errorf("dependency resource[%d] (ref %q): fileBindings keys (output names) and values (mount paths) cannot be empty", i, dr.Ref)
 			}
 		}
-		resources = append(resources, openchoreov1alpha1.WorkloadResourceDependency{
+		resources = append(resources, openritiv1alpha1.WorkloadResourceDependency{
 			Ref:          dr.Ref,
 			EnvBindings:  dr.EnvBindings,
 			FileBindings: dr.FileBindings,
@@ -485,12 +485,12 @@ func buildResourceDependencies(entries []WorkloadDescriptorResourceDependency) (
 }
 
 // addConfigurationsFromDescriptor adds configurations (env vars and files) from the descriptor to the workload
-func addConfigurationsFromDescriptor(workload *openchoreov1alpha1.Workload, descriptor *WorkloadDescriptor, descriptorPath string) error {
+func addConfigurationsFromDescriptor(workload *openritiv1alpha1.Workload, descriptor *WorkloadDescriptor, descriptorPath string) error {
 	// Add environment variables
 	if len(descriptor.Configurations.Env) > 0 {
-		workload.Spec.Container.Env = make([]openchoreov1alpha1.EnvVar, len(descriptor.Configurations.Env))
+		workload.Spec.Container.Env = make([]openritiv1alpha1.EnvVar, len(descriptor.Configurations.Env))
 		for i, envVar := range descriptor.Configurations.Env {
-			crEnvVar := openchoreov1alpha1.EnvVar{
+			crEnvVar := openritiv1alpha1.EnvVar{
 				Key: envVar.Name,
 			}
 
@@ -506,11 +506,11 @@ func addConfigurationsFromDescriptor(workload *openchoreov1alpha1.Workload, desc
 
 	// Add file configurations
 	if len(descriptor.Configurations.Files) > 0 {
-		workload.Spec.Container.Files = make([]openchoreov1alpha1.FileVar, 0, len(descriptor.Configurations.Files))
+		workload.Spec.Container.Files = make([]openritiv1alpha1.FileVar, 0, len(descriptor.Configurations.Files))
 		baseDir := filepath.Dir(descriptorPath)
 
 		for _, fileVar := range descriptor.Configurations.Files {
-			crFileVar := openchoreov1alpha1.FileVar{
+			crFileVar := openritiv1alpha1.FileVar{
 				Key:       fileVar.Name,
 				MountPath: fileVar.MountPath,
 			}
@@ -540,15 +540,15 @@ func addConfigurationsFromDescriptor(workload *openchoreov1alpha1.Workload, desc
 }
 
 // convertEnvVarSource converts a descriptor env var source to a CR env var source
-func convertEnvVarSource(source *WorkloadDescriptorEnvVarSource) *openchoreov1alpha1.EnvVarValueFrom {
+func convertEnvVarSource(source *WorkloadDescriptorEnvVarSource) *openritiv1alpha1.EnvVarValueFrom {
 	if source == nil {
 		return nil
 	}
 
-	result := &openchoreov1alpha1.EnvVarValueFrom{}
+	result := &openritiv1alpha1.EnvVarValueFrom{}
 
 	if source.SecretKeyRef != nil {
-		result.SecretKeyRef = &openchoreov1alpha1.SecretKeyRef{
+		result.SecretKeyRef = &openritiv1alpha1.SecretKeyRef{
 			Name: source.SecretKeyRef.Name,
 			Key:  source.SecretKeyRef.Key,
 		}
@@ -558,7 +558,7 @@ func convertEnvVarSource(source *WorkloadDescriptorEnvVarSource) *openchoreov1al
 }
 
 // CreateBasicWorkload creates a basic Workload CR without reading from a descriptor file
-func CreateBasicWorkload(params CreateWorkloadParams) (*openchoreov1alpha1.Workload, error) {
+func CreateBasicWorkload(params CreateWorkloadParams) (*openritiv1alpha1.Workload, error) {
 	// Validate conversion parameters
 	if err := validateConversionParams(params); err != nil {
 		return nil, fmt.Errorf("invalid conversion parameters: %w", err)
@@ -577,7 +577,7 @@ func CreateBasicWorkload(params CreateWorkloadParams) (*openchoreov1alpha1.Workl
 }
 
 // ConvertWorkloadCRToYAML converts a Workload CR to clean YAML bytes with proper field ordering
-func ConvertWorkloadCRToYAML(workload *openchoreov1alpha1.Workload) ([]byte, error) {
+func ConvertWorkloadCRToYAML(workload *openritiv1alpha1.Workload) ([]byte, error) {
 	// Create a custom structure to control field ordering
 	// Note: sigs.k8s.io/yaml uses JSON tags, but we keep both for compatibility
 	type orderedWorkload struct {
@@ -588,11 +588,11 @@ func ConvertWorkloadCRToYAML(workload *openchoreov1alpha1.Workload) ([]byte, err
 			Namespace string `json:"namespace,omitempty" yaml:"namespace,omitempty"`
 		} `json:"metadata" yaml:"metadata"`
 		Spec struct {
-			Owner        openchoreov1alpha1.WorkloadOwner               `json:"owner" yaml:"owner"`
-			Container    openchoreov1alpha1.Container                   `json:"container" yaml:"container"`
-			Endpoints    map[string]openchoreov1alpha1.WorkloadEndpoint `json:"endpoints,omitempty" yaml:"endpoints,omitempty"`
-			Dependencies *openchoreov1alpha1.WorkloadDependencies       `json:"dependencies,omitempty" yaml:"dependencies,omitempty"`
-			Source       *openchoreov1alpha1.WorkloadSource             `json:"source,omitempty" yaml:"source,omitempty"`
+			Owner        openritiv1alpha1.WorkloadOwner               `json:"owner" yaml:"owner"`
+			Container    openritiv1alpha1.Container                   `json:"container" yaml:"container"`
+			Endpoints    map[string]openritiv1alpha1.WorkloadEndpoint `json:"endpoints,omitempty" yaml:"endpoints,omitempty"`
+			Dependencies *openritiv1alpha1.WorkloadDependencies       `json:"dependencies,omitempty" yaml:"dependencies,omitempty"`
+			Source       *openritiv1alpha1.WorkloadSource             `json:"source,omitempty" yaml:"source,omitempty"`
 		} `json:"spec" yaml:"spec"`
 	}
 

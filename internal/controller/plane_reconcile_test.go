@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -12,13 +12,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-func predicateTestPlane() *openchoreov1alpha1.DataPlane {
-	return &openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{
+func predicateTestPlane() *openritiv1alpha1.DataPlane {
+	return &openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{
 		Name: "dp", Namespace: "ns", Generation: 1, ResourceVersion: "1",
-		Finalizers: []string{"openchoreo.dev/dataplane-cleanup"},
+		Finalizers: []string{"openriti.dev/dataplane-cleanup"},
 	}}
 }
 
@@ -26,7 +26,7 @@ func TestPlaneChangedPredicate_Update(t *testing.T) {
 	now := metav1.Now()
 	tests := []struct {
 		name   string
-		mutate func(*openchoreov1alpha1.DataPlane)
+		mutate func(*openritiv1alpha1.DataPlane)
 		want   bool
 	}{
 		{
@@ -34,9 +34,9 @@ func TestPlaneChangedPredicate_Update(t *testing.T) {
 			// connection status on every refresh, and reconciling its own write
 			// doubles the work for every plane CR.
 			name: "status-only write is dropped",
-			mutate: func(dp *openchoreov1alpha1.DataPlane) {
+			mutate: func(dp *openritiv1alpha1.DataPlane) {
 				dp.ResourceVersion = "2"
-				dp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{Connected: true, ConnectedAgents: 2}
+				dp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{Connected: true, ConnectedAgents: 2}
 			},
 			want: false,
 		},
@@ -44,17 +44,17 @@ func TestPlaneChangedPredicate_Update(t *testing.T) {
 			// A changed client CA must reach the gateway without waiting for
 			// the next refresh.
 			name:   "spec change passes",
-			mutate: func(dp *openchoreov1alpha1.DataPlane) { dp.Generation = 2 },
+			mutate: func(dp *openritiv1alpha1.DataPlane) { dp.Generation = 2 },
 			want:   true,
 		},
 		{
 			name:   "label change passes",
-			mutate: func(dp *openchoreov1alpha1.DataPlane) { dp.Labels = map[string]string{"team": "a"} },
+			mutate: func(dp *openritiv1alpha1.DataPlane) { dp.Labels = map[string]string{"team": "a"} },
 			want:   true,
 		},
 		{
 			name:   "annotation change passes",
-			mutate: func(dp *openchoreov1alpha1.DataPlane) { dp.Annotations = map[string]string{"note": "x"} },
+			mutate: func(dp *openritiv1alpha1.DataPlane) { dp.Annotations = map[string]string{"note": "x"} },
 			want:   true,
 		},
 		{
@@ -62,12 +62,12 @@ func TestPlaneChangedPredicate_Update(t *testing.T) {
 			// would leave a deleted plane holding its finalizer, and its
 			// namespace terminating, until a periodic refresh came round.
 			name:   "marking for deletion passes",
-			mutate: func(dp *openchoreov1alpha1.DataPlane) { dp.DeletionTimestamp = &now },
+			mutate: func(dp *openritiv1alpha1.DataPlane) { dp.DeletionTimestamp = &now },
 			want:   true,
 		},
 		{
 			name:   "finalizer change passes",
-			mutate: func(dp *openchoreov1alpha1.DataPlane) { dp.Finalizers = nil },
+			mutate: func(dp *openritiv1alpha1.DataPlane) { dp.Finalizers = nil },
 			want:   true,
 		},
 	}
@@ -126,7 +126,7 @@ func TestRecordAgentHeartbeat(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			status := &openchoreov1alpha1.AgentConnectionStatus{LastHeartbeatTime: tt.previous}
+			status := &openritiv1alpha1.AgentConnectionStatus{LastHeartbeatTime: tt.previous}
 			RecordAgentHeartbeat(status, tt.lastSeen)
 			if tt.want == nil {
 				assert.Nil(t, status.LastHeartbeatTime)

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # E2E variant of samples/getting-started/workflow-templates/publish-image-k3d.yaml.
@@ -34,7 +34,7 @@ spec:
             optional: true
             secretName: '{{workflow.parameters.registry-push-secret}}'
       container:
-        image: ghcr.io/openchoreo/podman-runner@sha256:8774791f31e8f120ab80cf0a6ff4751e4ea4186b6ec68ac62742cea82f6d3bb6
+        image: ghcr.io/openriti-platform/podman-runner@sha256:8774791f31e8f120ab80cf0a6ff4751e4ea4186b6ec68ac62742cea82f6d3bb6
         env:
           - name: GIT_REVISION
             value: '{{inputs.parameters.git-revision}}'

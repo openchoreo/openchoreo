@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """Tests for ChatRequest validation — particularly the new total-content cap."""
@@ -250,7 +250,7 @@ def _chat_kwargs(monkeypatch, headers):
 
     monkeypatch.setattr(agent_routes, "stream_chat", fake_stream_chat)
     http_request = SimpleNamespace(
-        state=SimpleNamespace(bearer_token="openchoreo-token", user_sub="u"),
+        state=SimpleNamespace(bearer_token="openriti-token", user_sub="u"),
         headers=headers,
     )
     request = ChatRequest(messages=[ChatMessage(role="user", content="hi")])
@@ -262,7 +262,7 @@ def test_chat_passes_the_backstage_user_token_on(monkeypatch):
     seen = _chat_kwargs(monkeypatch, {"x-backstage-user-token": "issued-for-user"})
 
     assert seen["backstage_token"] == "issued-for-user"
-    assert seen["token"] == "openchoreo-token"
+    assert seen["token"] == "openriti-token"
 
 
 def test_chat_without_the_header_has_no_backstage_token(monkeypatch):

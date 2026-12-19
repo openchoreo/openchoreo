@@ -1,10 +1,10 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: web-application
   annotations:
-    openchoreo.dev/legacy-endpoints: "true"
-    openchoreo.dev/description: "A long-running component that serves web requests and exposes at least one HTTP endpoint"
+    openriti.dev/legacy-endpoints: "true"
+    openriti.dev/description: "A long-running component that serves web requests and exposes at least one HTTP endpoint"
 spec:
   workloadType: deployment
 
@@ -85,7 +85,7 @@ spec:
           labels: ${metadata.labels}
         automountServiceAccountToken: false
         imagePullSecrets: |
-          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : oc_omit()}
+          ${size(environmentConfigs.imagePullSecrets) > 0 ? environmentConfigs.imagePullSecrets.map(n, {"name": n}) : riti_omit()}
 
     - id: deployment
       template:
@@ -110,9 +110,9 @@ spec:
                   image: ${workload.container.image}
                   imagePullPolicy: ${environmentConfigs.imagePullPolicy}
                   command: |
-                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                    ${has(workload.container.command) ? workload.container.command : riti_omit()}
                   args: |
-                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
                   resources:
                     requests:
                       cpu: ${environmentConfigs.resources.requests.cpu}
@@ -146,9 +146,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}
@@ -156,7 +156,7 @@ spec:
           hostnames: |
             ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, riti_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             - backendRefs:
                 - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
@@ -168,9 +168,9 @@ spec:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, "internal")}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "internal"})}'
+          labels: '${riti_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "internal"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.internal.name}
@@ -178,7 +178,7 @@ spec:
           hostnames: |
             ${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]
               .filter(g, g.hasValue()).map(g, g.value().host).distinct()
-              .map(h, oc_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+              .map(h, riti_dns_label(endpoint.key, metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, metadata.environmentName, metadata.componentNamespace) + "." + h)}
           rules:
             - backendRefs:
                 - name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
@@ -253,4 +253,4 @@ spec:
               remoteRef:
                 key: ${file.remoteRef.key}
                 property: |
-                  ${has(file.remoteRef.property) ? file.remoteRef.property : oc_omit()}
+                  ${has(file.remoteRef.property) ? file.remoteRef.property : riti_omit()}

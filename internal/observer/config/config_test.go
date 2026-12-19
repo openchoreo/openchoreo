@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -229,7 +229,7 @@ func TestValidate(t *testing.T) {
 				NotificationRetryBackoff:   time.Second,
 			},
 			UIDResolver: UIDResolverConfig{
-				OpenChoreoAPIURL:  "http://localhost:9099",
+				OpenRitiAPIURL:    "http://localhost:9099",
 				OAuthTokenURL:     "http://localhost:8080/oauth2/token",
 				OAuthClientID:     "test-client",
 				OAuthClientSecret: "test-secret",

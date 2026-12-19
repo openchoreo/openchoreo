@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # The e2e workflow that shards the suite into independent legs, one
@@ -37,7 +37,7 @@ on:
         type: string
         default: "0.0.0-latest-dev"
       backstage_image_tag:
-        description: "Backstage (openchoreo-ui) image tag for the UI leg, e.g. the backstage-plugins commit's 8-char short SHA or 'latest-dev'; empty uses the chart's AppVersion default"
+        description: "Backstage (openriti-ui) image tag for the UI leg, e.g. the backstage-plugins commit's 8-char short SHA or 'latest-dev'; empty uses the chart's AppVersion default"
         required: false
         type: string
         default: ""
@@ -84,7 +84,7 @@ on:
         type: string
         default: "0.0.0-latest-dev"
       backstage_image_tag:
-        description: "Backstage (openchoreo-ui) image tag for the UI leg, e.g. the backstage-plugins commit's 8-char short SHA or 'latest-dev'; empty uses the chart's AppVersion default"
+        description: "Backstage (openriti-ui) image tag for the UI leg, e.g. the backstage-plugins commit's 8-char short SHA or 'latest-dev'; empty uses the chart's AppVersion default"
         required: false
         type: string
         default: ""
@@ -139,8 +139,8 @@ env:
   OCI_REGISTRY_HOST: ${{ vars.OCI_REGISTRY_HOST || 'ghcr.io' }}
   OCI_REGISTRY_USERNAME: ${{ secrets.OCI_REGISTRY_USERNAME }}
   OCI_REGISTRY_PASSWORD: ${{ secrets.OCI_REGISTRY_PASSWORD }}
-  IMAGE_REPO_PREFIX: ${{ vars.IMAGE_REPO_PREFIX || 'ghcr.io/openchoreo' }}
-  HELM_OCI_REGISTRY: ${{ vars.HELM_OCI_REGISTRY || 'oci://ghcr.io/openchoreo/helm-charts' }}
+  IMAGE_REPO_PREFIX: ${{ vars.IMAGE_REPO_PREFIX || 'ghcr.io/openriti-platform' }}
+  HELM_OCI_REGISTRY: ${{ vars.HELM_OCI_REGISTRY || 'oci://ghcr.io/openriti-platform/helm-charts' }}
   # `inputs` is empty on the nightly `schedule` trigger, so fall back to the
   # rolling latest-dev chart; the dispatch/call paths already default to it too.
   HELM_CHART_VERSION: ${{ inputs.helm_chart_version || '0.0.0-latest-dev' }}
@@ -215,7 +215,7 @@ jobs:
           fi
 
       - name: Add e2e host entries
-        run: echo '127.0.0.1 api.e2e-cp.local thunder.e2e-cp.local openchoreo.e2e-cp.local' | sudo tee -a /etc/hosts
+        run: echo '127.0.0.1 api.e2e-cp.local thunder.e2e-cp.local openriti.e2e-cp.local' | sudo tee -a /etc/hosts
 
       - name: Login to container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -286,7 +286,7 @@ jobs:
           fi
 
       - name: Add e2e host entries
-        run: echo '127.0.0.1 api.e2e-cp.local thunder.e2e-cp.local openchoreo.e2e-cp.local' | sudo tee -a /etc/hosts
+        run: echo '127.0.0.1 api.e2e-cp.local thunder.e2e-cp.local openriti.e2e-cp.local' | sudo tee -a /etc/hosts
 
       - name: Login to container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -362,7 +362,7 @@ jobs:
         # mapping (31080:11080), so the observer MCP specs drive host-side MCP
         # sessions against observer.e2e-mc-op.local. Other DP/WP/OP services are
         # still reached only via host.k3d.internal from within k3d nodes.
-        run: echo '127.0.0.1 api.e2e-mc-cp.local thunder.e2e-mc-cp.local openchoreo.e2e-mc-cp.local cluster-gateway.e2e-mc-cp.local observer.e2e-mc-op.local' | sudo tee -a /etc/hosts
+        run: echo '127.0.0.1 api.e2e-mc-cp.local thunder.e2e-mc-cp.local openriti.e2e-mc-cp.local cluster-gateway.e2e-mc-cp.local observer.e2e-mc-op.local' | sudo tee -a /etc/hosts
 
       - name: Login to container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -401,15 +401,15 @@ jobs:
       E2E_WITH_BUILD: "true"
       E2E_WITH_OBSERVABILITY: "true"
       E2E_WITH_UI: "true"
-      # Backstage image tag for the UI install. openchoreo-ui is built by the
+      # Backstage image tag for the UI install. openriti-ui is built by the
       # backstage-plugins repo (tagged with its commit short SHA), so the chart's
       # AppVersion default has no matching image at the release ref; the caller
       # passes the backstage-plugins release-branch tip SHA here. Empty on the
       # schedule/dispatch paths, where the latest-dev chart's AppVersion resolves.
       E2E_BACKSTAGE_IMAGE_TAG: ${{ inputs.backstage_image_tag }}
-      E2E_KUBECONTEXT: k3d-openchoreo-e2e
-      UI_BASE_URL: http://openchoreo.e2e-cp.local:28080
-      # OpenChoreo API URL the pkce-login spec points occ at (NOT the Backstage
+      E2E_KUBECONTEXT: k3d-openriti-e2e
+      UI_BASE_URL: http://openriti.e2e-cp.local:28080
+      # OpenRiti API URL the pkce-login spec points occ at (NOT the Backstage
       # portal URL above).
       OCC_CONTROL_PLANE_URL: http://api.e2e-cp.local:28080
     steps:
@@ -489,7 +489,7 @@ jobs:
         # real DNS — without this entry the spec self-skips.
         if: steps.ui-suite.outputs.present == 'true'
         run: |
-          echo "127.0.0.1 openchoreo.e2e-cp.local api.e2e-cp.local thunder.e2e-cp.local" | sudo tee -a /etc/hosts
+          echo "127.0.0.1 openriti.e2e-cp.local api.e2e-cp.local thunder.e2e-cp.local" | sudo tee -a /etc/hosts
 
       - name: Build occ CLI
         # The pkce-login spec spawns bin/occ for the browser-assisted PKCE leg.
@@ -514,7 +514,7 @@ jobs:
           username: ${{ env.OCI_REGISTRY_HOST == 'ghcr.io' && (secrets.OCI_REGISTRY_USERNAME || github.actor) || secrets.OCI_REGISTRY_USERNAME }}
           password: ${{ env.OCI_REGISTRY_HOST == 'ghcr.io' && (secrets.OCI_REGISTRY_PASSWORD || github.token) || secrets.OCI_REGISTRY_PASSWORD }}
 
-      - name: Install OpenChoreo e2e cluster
+      - name: Install OpenRiti e2e cluster
         if: steps.ui-suite.outputs.present == 'true'
         run: |
           make e2e.setup \
@@ -576,8 +576,8 @@ jobs:
       E2E_WITH_UI: "true"
       E2E_WITH_EXT_IDP: "true"
       E2E_BACKSTAGE_IMAGE_TAG: ${{ inputs.backstage_image_tag }}
-      E2E_KUBECONTEXT: k3d-openchoreo-e2e
-      UI_BASE_URL: http://openchoreo.e2e-cp.local:28080
+      E2E_KUBECONTEXT: k3d-openriti-e2e
+      UI_BASE_URL: http://openriti.e2e-cp.local:28080
     steps:
       - name: Clone the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -646,7 +646,7 @@ jobs:
         # (e.g. occ) that resolves via the OS resolver.
         if: steps.ui-suite.outputs.present == 'true'
         run: |
-          echo "127.0.0.1 openchoreo.e2e-cp.local api.e2e-cp.local dex.e2e-cp.local" | sudo tee -a /etc/hosts
+          echo "127.0.0.1 openriti.e2e-cp.local api.e2e-cp.local dex.e2e-cp.local" | sudo tee -a /etc/hosts
 
       - name: Install UI test dependencies
         if: steps.ui-suite.outputs.present == 'true'
@@ -666,7 +666,7 @@ jobs:
           username: ${{ env.OCI_REGISTRY_HOST == 'ghcr.io' && (secrets.OCI_REGISTRY_USERNAME || github.actor) || secrets.OCI_REGISTRY_USERNAME }}
           password: ${{ env.OCI_REGISTRY_HOST == 'ghcr.io' && (secrets.OCI_REGISTRY_PASSWORD || github.token) || secrets.OCI_REGISTRY_PASSWORD }}
 
-      - name: Install OpenChoreo e2e cluster with Dex
+      - name: Install OpenRiti e2e cluster with Dex
         if: steps.ui-suite.outputs.present == 'true'
         run: |
           make e2e.setup \

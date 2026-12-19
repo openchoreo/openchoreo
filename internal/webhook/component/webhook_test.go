@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -9,26 +9,26 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("Component Webhook", func() {
 	var (
-		obj       *openchoreodevv1alpha1.Component
-		oldObj    *openchoreodevv1alpha1.Component
+		obj       *openritidevv1alpha1.Component
+		oldObj    *openritidevv1alpha1.Component
 		validator Validator
 		defaulter Defaulter
 	)
 
 	BeforeEach(func() {
-		obj = &openchoreodevv1alpha1.Component{}
-		oldObj = &openchoreodevv1alpha1.Component{}
+		obj = &openritidevv1alpha1.Component{}
+		oldObj = &openritidevv1alpha1.Component{}
 		validator = Validator{}
 		defaulter = Defaulter{}
 	})
 
-	componentWithTraits := func(traits []openchoreodevv1alpha1.ComponentTrait) *openchoreodevv1alpha1.Component {
-		c := &openchoreodevv1alpha1.Component{}
+	componentWithTraits := func(traits []openritidevv1alpha1.ComponentTrait) *openritidevv1alpha1.Component {
+		c := &openritidevv1alpha1.Component{}
 		c.Spec.Traits = traits
 		return c
 	}
@@ -59,8 +59,8 @@ var _ = Describe("Component Webhook", func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("should reject a Component whose name contains dots (e.g. wso2-is-7.1.0)", func() {
-			obj.Name = "wso2-is-7.1.0"
+		It("should reject a Component whose name contains dots (e.g. identity-server-7.1.0)", func() {
+			obj.Name = "identity-server-7.1.0"
 			_, err := validator.ValidateCreate(ctx, obj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("DNS-1035"))
@@ -103,7 +103,7 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should admit a Component with unique trait instance names", func() {
-			obj = componentWithTraits([]openchoreodevv1alpha1.ComponentTrait{
+			obj = componentWithTraits([]openritidevv1alpha1.ComponentTrait{
 				{Name: "sidecar", InstanceName: "sidecar-a"},
 				{Name: "sidecar", InstanceName: "sidecar-b"},
 			})
@@ -112,7 +112,7 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should reject a Component with duplicate trait instance names", func() {
-			obj = componentWithTraits([]openchoreodevv1alpha1.ComponentTrait{
+			obj = componentWithTraits([]openritidevv1alpha1.ComponentTrait{
 				{Name: "sidecar", InstanceName: "my-sidecar"},
 				{Name: "other-trait", InstanceName: "my-sidecar"},
 			})
@@ -122,7 +122,7 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should return an error when given a non-Component object", func() {
-			wrongObj := &openchoreodevv1alpha1.Project{}
+			wrongObj := &openritidevv1alpha1.Project{}
 			_, err := validator.ValidateCreate(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Component object"))
@@ -136,22 +136,22 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should admit an update with a valid DNS-1035 name", func() {
-			newObj := &openchoreodevv1alpha1.Component{}
+			newObj := &openritidevv1alpha1.Component{}
 			newObj.Name = "valid-name-123"
 			_, err := validator.ValidateUpdate(ctx, oldObj, newObj)
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("should reject an update whose name contains dots (e.g. wso2-is-7.1.0)", func() {
-			newObj := &openchoreodevv1alpha1.Component{}
-			newObj.Name = "wso2-is-7.1.0"
+		It("should reject an update whose name contains dots (e.g. identity-server-7.1.0)", func() {
+			newObj := &openritidevv1alpha1.Component{}
+			newObj.Name = "identity-server-7.1.0"
 			_, err := validator.ValidateUpdate(ctx, oldObj, newObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("DNS-1035"))
 		})
 
 		It("should admit an update with unique trait instance names in the new object", func() {
-			newObj := componentWithTraits([]openchoreodevv1alpha1.ComponentTrait{
+			newObj := componentWithTraits([]openritidevv1alpha1.ComponentTrait{
 				{Name: "trait-a", InstanceName: "instance-1"},
 				{Name: "trait-b", InstanceName: "instance-2"},
 			})
@@ -160,7 +160,7 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should reject an update introducing duplicate trait instance names", func() {
-			newObj := componentWithTraits([]openchoreodevv1alpha1.ComponentTrait{
+			newObj := componentWithTraits([]openritidevv1alpha1.ComponentTrait{
 				{Name: "trait-a", InstanceName: "dup"},
 				{Name: "trait-b", InstanceName: "dup"},
 			})
@@ -170,14 +170,14 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should return an error when oldObj is not a Component", func() {
-			wrongObj := &openchoreodevv1alpha1.Project{}
+			wrongObj := &openritidevv1alpha1.Project{}
 			_, err := validator.ValidateUpdate(ctx, wrongObj, obj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Component object for the oldObj"))
 		})
 
 		It("should return an error when newObj is not a Component", func() {
-			wrongObj := &openchoreodevv1alpha1.Project{}
+			wrongObj := &openritidevv1alpha1.Project{}
 			_, err := validator.ValidateUpdate(ctx, oldObj, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Component object for the newObj"))
@@ -191,7 +191,7 @@ var _ = Describe("Component Webhook", func() {
 		})
 
 		It("should return an error when given a non-Component object", func() {
-			wrongObj := &openchoreodevv1alpha1.Project{}
+			wrongObj := &openritidevv1alpha1.Project{}
 			_, err := validator.ValidateDelete(ctx, wrongObj)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a Component object"))

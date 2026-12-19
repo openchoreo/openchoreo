@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -18,10 +18,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	clustergateway "github.com/openchoreo/openchoreo/internal/cluster-gateway"
-	"github.com/openchoreo/openchoreo/internal/cluster-gateway/fabric"
-	"github.com/openchoreo/openchoreo/internal/cmdutil"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	clustergateway "github.com/openriti-platform/openriti/internal/cluster-gateway"
+	"github.com/openriti-platform/openriti/internal/cluster-gateway/fabric"
+	"github.com/openriti-platform/openriti/internal/cmdutil"
 )
 
 const (
@@ -43,7 +43,7 @@ var (
 
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
-	utilruntime.Must(openchoreov1alpha1.AddToScheme(scheme))
+	utilruntime.Must(openritiv1alpha1.AddToScheme(scheme))
 }
 
 func main() {
@@ -133,7 +133,7 @@ func main() {
 
 	logger := cmdutil.SetupLogger(logLevel)
 
-	logger.Info("starting OpenChoreo Cluster Gateway",
+	logger.Info("starting OpenRiti Cluster Gateway",
 		"port", port,
 		"internalPort", internalPort,
 		"serverCert", serverCertPath,
@@ -185,9 +185,9 @@ func main() {
 	cacheCtx, stopCache := context.WithCancel(context.Background())
 	defer stopCache()
 	for _, obj := range []client.Object{
-		&openchoreov1alpha1.DataPlane{}, &openchoreov1alpha1.ClusterDataPlane{},
-		&openchoreov1alpha1.WorkflowPlane{}, &openchoreov1alpha1.ClusterWorkflowPlane{},
-		&openchoreov1alpha1.ObservabilityPlane{}, &openchoreov1alpha1.ClusterObservabilityPlane{},
+		&openritiv1alpha1.DataPlane{}, &openritiv1alpha1.ClusterDataPlane{},
+		&openritiv1alpha1.WorkflowPlane{}, &openritiv1alpha1.ClusterWorkflowPlane{},
+		&openritiv1alpha1.ObservabilityPlane{}, &openritiv1alpha1.ClusterObservabilityPlane{},
 	} {
 		if _, err := planeCache.GetInformer(cacheCtx, obj); err != nil {
 			logger.Error("failed to create plane CR informer", "type", fmt.Sprintf("%T", obj), "error", err)

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -6,10 +6,10 @@ package endpoint
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func NewEndpointCmd(f client.NewClientFunc) *cobra.Command {
@@ -17,7 +17,7 @@ func NewEndpointCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "endpoint",
 		Aliases: []string{"endpoints"},
 		Short:   "Manage endpoints",
-		Long:    `Manage endpoints for OpenChoreo.`,
+		Long:    `Manage endpoints for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),

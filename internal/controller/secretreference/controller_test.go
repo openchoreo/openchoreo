@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package secretreference
@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("SecretReference Controller", func() {
@@ -26,25 +26,25 @@ var _ = Describe("SecretReference Controller", func() {
 			Name:      resourceName,
 			Namespace: "default", // TODO(user):Modify as needed
 		}
-		secretreference := &openchoreodevv1alpha1.SecretReference{}
+		secretreference := &openritidevv1alpha1.SecretReference{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind SecretReference")
 			err := k8sClient.Get(ctx, typeNamespacedName, secretreference)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &openchoreodevv1alpha1.SecretReference{
+				resource := &openritidevv1alpha1.SecretReference{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: "default",
 					},
-					Spec: openchoreodevv1alpha1.SecretReferenceSpec{
-						Template: openchoreodevv1alpha1.SecretTemplate{
+					Spec: openritidevv1alpha1.SecretReferenceSpec{
+						Template: openritidevv1alpha1.SecretTemplate{
 							Type: "kubernetes.io/dockerconfigjson",
 						},
-						Data: []openchoreodevv1alpha1.SecretDataSource{
+						Data: []openritidevv1alpha1.SecretDataSource{
 							{
 								SecretKey: ".dockerconfigjson",
-								RemoteRef: openchoreodevv1alpha1.RemoteReference{
+								RemoteRef: openritidevv1alpha1.RemoteReference{
 									Key: "secret/data/docker/hub",
 								},
 							},
@@ -57,7 +57,7 @@ var _ = Describe("SecretReference Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &openchoreodevv1alpha1.SecretReference{}
+			resource := &openritidevv1alpha1.SecretReference{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 

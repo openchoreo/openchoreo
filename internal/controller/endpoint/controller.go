@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -21,10 +21,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	endpointpipeline "github.com/openchoreo/openchoreo/internal/pipeline/endpoint"
-	endpointvalidation "github.com/openchoreo/openchoreo/internal/validation/endpoint"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	endpointpipeline "github.com/openriti-platform/openriti/internal/pipeline/endpoint"
+	endpointvalidation "github.com/openriti-platform/openriti/internal/validation/endpoint"
 )
 
 // Reconciler reconciles an Endpoint object
@@ -33,24 +33,24 @@ type Reconciler struct {
 	Scheme *runtime.Scheme
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpoints,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpoints/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpoints/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointtypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterendpointtypes,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleasebindings,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workloads,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpoints,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpoints/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpoints/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointtypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=clusterendpointtypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointreleases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=endpointreleasebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=workloads,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=components,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=releaselines,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=projects,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openriti.dev,resources=deploymentpipelines,verbs=get;list;watch
 
 // Reconcile is part of the main kubernetes reconciliation loop
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	ep := &openchoreov1alpha1.Endpoint{}
+	ep := &openritiv1alpha1.Endpoint{}
 	if err := r.Get(ctx, req.NamespacedName, ep); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("Endpoint not found. Ignoring since it must be deleted.")
@@ -77,7 +77,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return r.reconcile(ctx, old, ep)
 }
 
-func (r *Reconciler) reconcile(ctx context.Context, old, ep *openchoreov1alpha1.Endpoint) (result ctrl.Result, rErr error) {
+func (r *Reconciler) reconcile(ctx context.Context, old, ep *openritiv1alpha1.Endpoint) (result ctrl.Result, rErr error) {
 	logger := log.FromContext(ctx)
 
 	// Deferred status write: skip when nothing changed, aggregate errors with
@@ -135,7 +135,7 @@ func (r *Reconciler) reconcile(ctx context.Context, old, ep *openchoreov1alpha1.
 		if err := r.ensureEndpointRelease(ctx, ep, snapshot, releaseName); err != nil {
 			return ctrl.Result{}, err
 		}
-		ep.Status.LatestRelease = &openchoreov1alpha1.LatestEndpointRelease{
+		ep.Status.LatestRelease = &openritiv1alpha1.LatestEndpointRelease{
 			Name: releaseName,
 			Hash: releaseHash,
 		}
@@ -164,32 +164,32 @@ func (r *Reconciler) reconcile(ctx context.Context, old, ep *openchoreov1alpha1.
 // resolveType fetches the (Cluster)EndpointType referenced by ep.Spec.Type and
 // returns the snapshot to embed in an EndpointRelease. Returns an
 // apierrors.IsNotFound error when the referenced template is missing.
-func (r *Reconciler) resolveType(ctx context.Context, ep *openchoreov1alpha1.Endpoint) (
-	openchoreov1alpha1.EndpointReleaseEndpointType, error,
+func (r *Reconciler) resolveType(ctx context.Context, ep *openritiv1alpha1.Endpoint) (
+	openritiv1alpha1.EndpointReleaseEndpointType, error,
 ) {
 	kind := resolvedKind(ep.Spec.Type.Kind)
 	name := ep.Spec.Type.Name
 
 	switch kind {
-	case openchoreov1alpha1.EndpointTypeRefKindClusterEndpointType:
-		cet := &openchoreov1alpha1.ClusterEndpointType{}
+	case openritiv1alpha1.EndpointTypeRefKindClusterEndpointType:
+		cet := &openritiv1alpha1.ClusterEndpointType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name}, cet); err != nil {
-			return openchoreov1alpha1.EndpointReleaseEndpointType{}, err
+			return openritiv1alpha1.EndpointReleaseEndpointType{}, err
 		}
 		// ClusterEndpointTypeSpec is structurally identical to EndpointTypeSpec
 		// today; if it ever diverges, this cast breaks at compile time and
 		// EndpointReleaseEndpointType.Spec needs a kind discriminator.
-		return openchoreov1alpha1.EndpointReleaseEndpointType{
+		return openritiv1alpha1.EndpointReleaseEndpointType{
 			Kind: kind,
 			Name: name,
-			Spec: openchoreov1alpha1.EndpointTypeSpec(cet.Spec),
+			Spec: openritiv1alpha1.EndpointTypeSpec(cet.Spec),
 		}, nil
 	default:
-		et := &openchoreov1alpha1.EndpointType{}
+		et := &openritiv1alpha1.EndpointType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: ep.Namespace}, et); err != nil {
-			return openchoreov1alpha1.EndpointReleaseEndpointType{}, err
+			return openritiv1alpha1.EndpointReleaseEndpointType{}, err
 		}
-		return openchoreov1alpha1.EndpointReleaseEndpointType{
+		return openritiv1alpha1.EndpointReleaseEndpointType{
 			Kind: kind,
 			Name: name,
 			Spec: et.Spec,
@@ -208,7 +208,7 @@ func (r *Reconciler) resolveType(ctx context.Context, ep *openchoreov1alpha1.End
 // lives on the data plane, so its existence varies by environment and belongs
 // with the binding's per-environment resolution, alongside an undeployed
 // component.
-func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha1.Endpoint) ([]backendProblem, error) {
+func (r *Reconciler) validateBackends(ctx context.Context, ep *openritiv1alpha1.Endpoint) ([]backendProblem, error) {
 	// TODO: this lists every Workload in the namespace on each reconcile and
 	// filters by owner in memory. It reads from the informer cache, so it is
 	// cheap at today's namespace sizes, but it scales with the namespace rather
@@ -217,7 +217,7 @@ func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha
 	// privately, and controller-runtime rejects registering the same index
 	// twice. Moving that index into controller.SetupSharedIndexes would let this
 	// become one indexed lookup per backend.
-	var workloads openchoreov1alpha1.WorkloadList
+	var workloads openritiv1alpha1.WorkloadList
 	if err := r.List(ctx, &workloads, client.InNamespace(ep.Namespace)); err != nil {
 		return nil, fmt.Errorf("list Workloads: %w", err)
 	}
@@ -228,7 +228,7 @@ func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha
 		if msg := endpointpipeline.MatchProblem(ref, matchOwners); msg != "" {
 			problems = append(problems, backendProblem{ReasonInvalidMatch, msg})
 		}
-		if ref.Kind != openchoreov1alpha1.EndpointBackendKindComponent || ref.Component == nil {
+		if ref.Kind != openritiv1alpha1.EndpointBackendKindComponent || ref.Component == nil {
 			continue
 		}
 		subject := fmt.Sprintf("component %q", ref.Component.Name)
@@ -262,7 +262,7 @@ type backendProblem struct {
 
 // findWorkload returns the Workload of the given component's release line, or
 // nil. An empty line is the component's main line, whose Workload names no line.
-func findWorkload(items []openchoreov1alpha1.Workload, projectName, componentName, line string) *openchoreov1alpha1.Workload {
+func findWorkload(items []openritiv1alpha1.Workload, projectName, componentName, line string) *openritiv1alpha1.Workload {
 	for i := range items {
 		owner := items[i].Spec.Owner
 		if owner.ProjectName == projectName && owner.ComponentName == componentName && owner.ReleaseLine == line {
@@ -273,7 +273,7 @@ func findWorkload(items []openchoreov1alpha1.Workload, projectName, componentNam
 }
 
 // endpointNames lists a Workload's endpoint names in sorted order for messages.
-func endpointNames(w *openchoreov1alpha1.Workload) string {
+func endpointNames(w *openritiv1alpha1.Workload) string {
 	if len(w.Spec.Endpoints) == 0 {
 		return "none"
 	}
@@ -292,17 +292,17 @@ func endpointNames(w *openchoreov1alpha1.Workload) string {
 // landing on the same name).
 func (r *Reconciler) ensureEndpointRelease(
 	ctx context.Context,
-	ep *openchoreov1alpha1.Endpoint,
-	snapshot openchoreov1alpha1.EndpointReleaseEndpointType,
+	ep *openritiv1alpha1.Endpoint,
+	snapshot openritiv1alpha1.EndpointReleaseEndpointType,
 	name string,
 ) error {
-	release := &openchoreov1alpha1.EndpointRelease{
+	release := &openritiv1alpha1.EndpointRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: ep.Namespace,
 		},
-		Spec: openchoreov1alpha1.EndpointReleaseSpec{
-			Owner: openchoreov1alpha1.EndpointReleaseOwner{
+		Spec: openritiv1alpha1.EndpointReleaseSpec{
+			Owner: openritiv1alpha1.EndpointReleaseOwner{
 				ProjectName:  ep.Spec.Owner.ProjectName,
 				EndpointName: ep.Name,
 			},
@@ -321,7 +321,7 @@ func (r *Reconciler) ensureEndpointRelease(
 		return fmt.Errorf("create EndpointRelease %q: %w", name, err)
 	}
 
-	existing := &openchoreov1alpha1.EndpointRelease{}
+	existing := &openritiv1alpha1.EndpointRelease{}
 	if getErr := r.Get(ctx, types.NamespacedName{Name: name, Namespace: ep.Namespace}, existing); getErr != nil {
 		return fmt.Errorf("verify existing EndpointRelease %q: %w", name, getErr)
 	}
@@ -334,9 +334,9 @@ func (r *Reconciler) ensureEndpointRelease(
 
 // resolvedKind returns the Kind to use for type resolution, defaulting an empty
 // Kind to EndpointType (namespaced) per the Endpoint CRD's stated default.
-func resolvedKind(k openchoreov1alpha1.EndpointTypeRefKind) openchoreov1alpha1.EndpointTypeRefKind {
+func resolvedKind(k openritiv1alpha1.EndpointTypeRefKind) openritiv1alpha1.EndpointTypeRefKind {
 	if k == "" {
-		return openchoreov1alpha1.EndpointTypeRefKindEndpointType
+		return openritiv1alpha1.EndpointTypeRefKindEndpointType
 	}
 	return k
 }
@@ -352,17 +352,17 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.Endpoint{}).
-		Watches(&openchoreov1alpha1.EndpointType{},
+		For(&openritiv1alpha1.Endpoint{}).
+		Watches(&openritiv1alpha1.EndpointType{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForEndpointType)).
-		Watches(&openchoreov1alpha1.ClusterEndpointType{},
+		Watches(&openritiv1alpha1.ClusterEndpointType{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForClusterEndpointType)).
-		Watches(&openchoreov1alpha1.Workload{},
+		Watches(&openritiv1alpha1.Workload{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForWorkload)).
-		Watches(&openchoreov1alpha1.Component{},
+		Watches(&openritiv1alpha1.Component{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForComponent),
 			builder.WithPredicates(createOnly())).
-		Watches(&openchoreov1alpha1.ReleaseLine{},
+		Watches(&openritiv1alpha1.ReleaseLine{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForReleaseLine),
 			builder.WithPredicates(createOnly())).
 		Named("endpoint").

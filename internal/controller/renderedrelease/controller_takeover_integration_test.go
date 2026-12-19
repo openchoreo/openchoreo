@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -16,14 +16,14 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 var _ = Describe("RenderedRelease takeover", func() {
 	const (
-		manage  = openchoreov1alpha1.RenderedReleaseModeManage
-		observe = openchoreov1alpha1.RenderedReleaseModeObserve
+		manage  = openritiv1alpha1.RenderedReleaseModeManage
+		observe = openritiv1alpha1.RenderedReleaseModeObserve
 	)
 	var (
 		f *releaseFixture

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observability
@@ -97,7 +97,7 @@ type AuditLogHTTPInfo struct {
 }
 
 // AuditLogResource is the target resource of an audited action together with
-// the point in OpenChoreo's tree the decision was authorized at. Nil on a
+// the point in OpenRiti's tree the decision was authorized at. Nil on a
 // rejection that resolved no operation.
 type AuditLogResource struct {
 	Type        string         `json:"type,omitempty"`

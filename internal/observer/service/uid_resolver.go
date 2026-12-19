@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 // tokenCache holds the OAuth2 access token with its expiration
@@ -61,7 +61,7 @@ func namedNotFound(err error, kind, name string) error {
 }
 
 // ResourceUIDResolver provides methods to resolve resource names to UIDs
-// by calling the openchoreo-api with OAuth2 client credentials authentication.
+// by calling the openriti-api with OAuth2 client credentials authentication.
 type ResourceUIDResolver struct {
 	config     *config.UIDResolverConfig
 	httpClient *http.Client
@@ -429,7 +429,7 @@ func (r *ResourceUIDResolver) HasReleaseLines(ctx context.Context, namespaceName
 	return false, nil
 }
 
-// fetchResourceUID makes an HTTP GET request to the openchoreo-api and extracts data.uid
+// fetchResourceUID makes an HTTP GET request to the openriti-api and extracts data.uid
 // resolvedResource is what a scope lookup reads back: the UID the store is keyed
 // by, and for a component the project that owns it, which is the only authority
 // on which project a component is actually in.
@@ -468,15 +468,15 @@ func (r *ResourceUIDResolver) fetchResource(ctx context.Context, path string) (r
 	}, nil
 }
 
-// fetchBody GETs a path of the openchoreo-api and returns the body of a 200 response.
+// fetchBody GETs a path of the openriti-api and returns the body of a 200 response.
 func (r *ResourceUIDResolver) fetchBody(ctx context.Context, path string) ([]byte, error) {
 	// Skip API call if not configured
-	if r.config.OpenChoreoAPIURL == "" {
-		return nil, fmt.Errorf("openchoreo API URL not configured")
+	if r.config.OpenRitiAPIURL == "" {
+		return nil, fmt.Errorf("openriti API URL not configured")
 	}
 
 	// Build request URL
-	reqURL := strings.TrimSuffix(r.config.OpenChoreoAPIURL, "/") + path
+	reqURL := strings.TrimSuffix(r.config.OpenRitiAPIURL, "/") + path
 	for attempt := 0; attempt < (r.config.MaxAuthRetry + 1); attempt++ {
 		body, err, retry := r.doFetch(ctx, reqURL, path, attempt)
 		if retry {
@@ -545,12 +545,12 @@ func (r *ResourceUIDResolver) doFetch(
 
 		remaining := r.config.MaxAuthRetry - attempt
 		if remaining > 0 {
-			r.logger.Debug("Received 401 from openchoreo-api; invalidating cached token and retrying",
+			r.logger.Debug("Received 401 from openriti-api; invalidating cached token and retrying",
 				"path", path, "attempt", attempt+1, "remaining_retries", remaining)
 			return nil, nil, true
 		}
 
-		r.logger.Error("Received 401 from openchoreo-api and retries are exhausted",
+		r.logger.Error("Received 401 from openriti-api and retries are exhausted",
 			"path", path, "max_auth_retry", r.config.MaxAuthRetry)
 		return nil, fmt.Errorf("%w: received 401 after %d attempt(s)", ErrScopeAuthFailed, r.config.MaxAuthRetry+1), false
 

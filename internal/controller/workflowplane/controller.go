@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowplane
@@ -19,14 +19,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
-	WorkflowPlaneCleanupFinalizer = "openchoreo.dev/workflowplane-cleanup"
+	WorkflowPlaneCleanupFinalizer = "openriti.dev/workflowplane-cleanup"
 )
 
 // Reconciler reconciles a WorkflowPlane object
@@ -43,9 +43,9 @@ type Reconciler struct {
 	APIReader client.Reader
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workflowplanes,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workflowplanes/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=workflowplanes/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=workflowplanes,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=workflowplanes/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=workflowplanes/finalizers,verbs=update
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -53,7 +53,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the WorkflowPlane instance
-	workflowPlane := &openchoreov1alpha1.WorkflowPlane{}
+	workflowPlane := &openritiv1alpha1.WorkflowPlane{}
 	if err := r.Get(ctx, req.NamespacedName, workflowPlane); err != nil {
 		if apierrors.IsNotFound(err) {
 			logger.Info("WorkflowPlane resource not found. Ignoring since it must be deleted.")
@@ -174,13 +174,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 }
 
-func (r *Reconciler) shouldIgnoreReconcile(workflowPlane *openchoreov1alpha1.WorkflowPlane) bool {
+func (r *Reconciler) shouldIgnoreReconcile(workflowPlane *openritiv1alpha1.WorkflowPlane) bool {
 	return meta.FindStatusCondition(workflowPlane.Status.Conditions, string(controller.TypeCreated)) != nil
 }
 
 // ensureFinalizer ensures that the finalizer is added to the workflowplane.
 // The first return value indicates whether the finalizer was added to the workflowplane.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, workflowPlane *openchoreov1alpha1.WorkflowPlane) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, workflowPlane *openritiv1alpha1.WorkflowPlane) (bool, error) {
 	if !workflowPlane.DeletionTimestamp.IsZero() {
 		return false, nil
 	}
@@ -192,7 +192,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, workflowPlane *opencho
 	return false, nil
 }
 
-func (r *Reconciler) finalize(ctx context.Context, _, workflowPlane *openchoreov1alpha1.WorkflowPlane) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, _, workflowPlane *openritiv1alpha1.WorkflowPlane) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("workflowplane", workflowPlane.Name)
 
 	if !controllerutil.ContainsFinalizer(workflowPlane, WorkflowPlaneCleanupFinalizer) {
@@ -202,7 +202,7 @@ func (r *Reconciler) finalize(ctx context.Context, _, workflowPlane *openchoreov
 	// Runs before the gateway notification, which disconnects the plane's agents.
 	if r.PlaneClientProvider != nil && r.APIReader != nil {
 		msg, err := controller.FinalizeNamespacedPlane(ctx, r.Client, r.APIReader, workflowPlane,
-			string(openchoreov1alpha1.WorkflowPlaneRefKindWorkflowPlane),
+			string(openritiv1alpha1.WorkflowPlaneRefKindWorkflowPlane),
 			func() (client.Client, error) { return r.PlaneClientProvider.WorkflowPlaneClient(workflowPlane) })
 		if err != nil {
 			return ctrl.Result{}, err
@@ -244,7 +244,7 @@ func (r *Reconciler) finalize(ctx context.Context, _, workflowPlane *openchoreov
 }
 
 // invalidateCache invalidates the cached Kubernetes client for this WorkflowPlane
-func (r *Reconciler) invalidateCache(ctx context.Context, workflowPlane *openchoreov1alpha1.WorkflowPlane) {
+func (r *Reconciler) invalidateCache(ctx context.Context, workflowPlane *openritiv1alpha1.WorkflowPlane) {
 	logger := log.FromContext(ctx).WithValues("workflowplane", workflowPlane.Name)
 
 	effectivePlaneID := workflowPlane.Spec.PlaneID
@@ -268,7 +268,7 @@ func (r *Reconciler) invalidateCache(ctx context.Context, workflowPlane *opencho
 }
 
 // notifyGateway notifies the cluster gateway about WorkflowPlane lifecycle events
-func (r *Reconciler) notifyGateway(ctx context.Context, workflowPlane *openchoreov1alpha1.WorkflowPlane, event string) error {
+func (r *Reconciler) notifyGateway(ctx context.Context, workflowPlane *openritiv1alpha1.WorkflowPlane, event string) error {
 	logger := log.FromContext(ctx).WithValues("workflowplane", workflowPlane.Name)
 
 	effectivePlaneID := workflowPlane.Spec.PlaneID
@@ -305,7 +305,7 @@ func (r *Reconciler) notifyGateway(ctx context.Context, workflowPlane *openchore
 
 // populateAgentConnectionStatus queries the cluster-gateway for agent connection status
 // and populates the WorkflowPlane status fields (without persisting to API server)
-func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, workflowPlane *openchoreov1alpha1.WorkflowPlane) error {
+func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, workflowPlane *openritiv1alpha1.WorkflowPlane) error {
 	logger := log.FromContext(ctx).WithValues("workflowplane", workflowPlane.Name)
 
 	// Skip if gateway client not configured
@@ -343,7 +343,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, workflow
 	// Populate WorkflowPlane status fields (caller will persist to API server)
 	now := metav1.Now()
 	if workflowPlane.Status.AgentConnection == nil {
-		workflowPlane.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{}
+		workflowPlane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{}
 	}
 
 	// Track previous connection state to detect transitions
@@ -401,7 +401,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.WorkflowPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
+		For(&openritiv1alpha1.WorkflowPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
 		Named("workflowplane").
 		Complete(r)
 }

@@ -1,7 +1,7 @@
 
 # Deploying Service Component from Source - Step-by-Step Guide
 
-This comprehensive guide walks you through the complete lifecycle of deploying an application using the OpenChoreo MCP server - from creating a project to deploying a REST API service to production.
+This comprehensive guide walks you through the complete lifecycle of deploying an application using the OpenRiti MCP server - from creating a project to deploying a REST API service to production.
 
 ## Prerequisites
 
@@ -26,7 +26,7 @@ You'll learn to:
 
 ## Step 1: Verify Prerequisites
 
-First, verify that your OpenChoreo instance has the necessary infrastructure.
+First, verify that your OpenRiti instance has the necessary infrastructure.
 Prompt:
 ```text
 List the environments in my "default" namespace
@@ -57,7 +57,7 @@ Prompt:
 Create a component called "greeter-service" in the greeter project. 
 It should be a deployment/service type, listening on port 9090, 
 with 1 replica, and publicly exposed. Configure it to build from 
-the GitHub repository https://github.com/openchoreo/sample-workloads,
+the GitHub repository https://github.com/openriti-platform/sample-workloads,
 using the Docker workflow, with the source in /service-go-greeter directory.
 ```
 
@@ -131,7 +131,7 @@ What is the endpoint URL for my greeter service in development? The gateway is r
 
 **Sample Curl**
 ```sh
-curl http://development-default.openchoreoapis.localhost:19080/greeter/greet?name=World
+curl http://development-default.openritiapis.localhost:19080/greeter/greet?name=World
 ```
 
 **Expected response:**
@@ -161,7 +161,7 @@ Promote the greeter-service up to the production environment
 
 ## Congratulations! 🎉
 
-You've successfully deployed a service using the OpenChoreo MCP server! You now know how to:
+You've successfully deployed a service using the OpenRiti MCP server! You now know how to:
 
 - Create projects and components using AI assistants
 - Configure Docker build workflows from source repositories
@@ -170,4 +170,4 @@ You've successfully deployed a service using the OpenChoreo MCP server! You now 
 - Monitor component health and status
 - Manage the complete service lifecycle through natural language
 
-**Share your success** with the community on [Slack](https://openchoreo.dev/slack/)!
+**Share your success** with the community on [Slack](https://openriti.dev/slack/)!

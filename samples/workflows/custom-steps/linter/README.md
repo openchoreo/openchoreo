@@ -1,6 +1,6 @@
 # Linter Custom Step — Spectral
 
-This sample demonstrates how to add an API linting step to an OpenChoreo CI workflow using [Spectral](https://stoplight.io/open-source/spectral), an open-source linter for OpenAPI and AsyncAPI specifications.
+This sample demonstrates how to add an API linting step to an OpenRiti CI workflow using [Spectral](https://stoplight.io/open-source/spectral), an open-source linter for OpenAPI and AsyncAPI specifications.
 
 ## Files
 
@@ -97,7 +97,7 @@ Repeat for any other component types (`web-application`, `worker`, etc.) that sh
 In your `Component` manifest, change `workflow.name` from `dockerfile-builder` to `dockerfile-builder-linter` and add the `spectral` parameters block:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -136,13 +136,13 @@ kubectl apply -f my-service.yaml
 Create a `WorkflowRun` to test the pipeline:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: my-service-build-01
   labels:
-    openchoreo.dev/project: "default"
-    openchoreo.dev/component: "my-service"
+    openriti.dev/project: "default"
+    openriti.dev/component: "my-service"
 spec:
   workflow:
     kind: ClusterWorkflow

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authzrolebinding
@@ -6,10 +6,10 @@ package authzrolebinding
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func NewAuthzRoleBindingCmd(f client.NewClientFunc) *cobra.Command {
@@ -17,7 +17,7 @@ func NewAuthzRoleBindingCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "authzrolebinding",
 		Aliases: []string{"authzrolebindings", "arb"},
 		Short:   "Manage authz role bindings",
-		Long:    `Manage namespace-scoped authorization role bindings for OpenChoreo.`,
+		Long:    `Manage namespace-scoped authorization role bindings for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),

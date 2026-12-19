@@ -13,7 +13,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: push-buildpack-cache-images
-  namespace: openchoreo-workflow-plane
+  namespace: openriti-workflow-plane
 spec:
   backoffLimit: 3
   template:
@@ -23,7 +23,7 @@ spec:
       restartPolicy: OnFailure
       containers:
       - name: push-images
-        image: ghcr.io/openchoreo/podman-runner:v1.3
+        image: ghcr.io/openriti-platform/podman-runner:v1.3
         imagePullPolicy: IfNotPresent
         securityContext:
           privileged: true
@@ -101,9 +101,9 @@ spec:
           push_image "docker.io/buildpacksio/lifecycle@sha256:3274fe28594f484240fc3f17e46b7b45e304830e544dcdd82ce19472d159ef71" "buildpacks-cache/lifecycle:0.20.5"
           push_image "gcr.io/buildpacks/builder@sha256:5977b4bd47d3e9ff729eefe9eb99d321d4bba7aa3b14986323133f40b622aef1" "buildpacks-cache/google-builder:latest"
           push_image "gcr.io/buildpacks/google-22/run@sha256:a8ccb6641b4d98b0adf6397f954e7194611d1ae61310f0561f1c00fdf7f9ba96" "buildpacks-cache/google-run:latest"
-          # ghcr.io/openchoreo/buildpack/ballerina:18
-          push_image "ghcr.io/openchoreo/buildpack/ballerina@sha256:4615d47b43885210b2ae9a9b6f327cd8c10165a2d5af8e13dce6fcfefeae8a0d" "buildpacks-cache/ballerina-builder:18"
-          # ghcr.io/openchoreo/buildpack/ballerina:18-run
-          push_image "ghcr.io/openchoreo/buildpack/ballerina@sha256:121499416443e19dcb43a22e7acfa246d29427a978a43b29b5b4e7a8385b222c" "buildpacks-cache/ballerina-run:18"
+          # ghcr.io/openriti-platform/buildpack/ballerina:18
+          push_image "ghcr.io/openriti-platform/buildpack/ballerina@sha256:4615d47b43885210b2ae9a9b6f327cd8c10165a2d5af8e13dce6fcfefeae8a0d" "buildpacks-cache/ballerina-builder:18"
+          # ghcr.io/openriti-platform/buildpack/ballerina:18-run
+          push_image "ghcr.io/openriti-platform/buildpack/ballerina@sha256:121499416443e19dcb43a22e7acfa246d29427a978a43b29b5b4e7a8385b222c" "buildpacks-cache/ballerina-run:18"
 
           echo "All buildpack images cached successfully"

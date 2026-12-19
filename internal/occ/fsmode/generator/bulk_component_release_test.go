@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestDiscoverComponents(t *testing.T) {
@@ -20,8 +20,8 @@ func TestDiscoverComponents(t *testing.T) {
 	addComponent(t, idx, "comp-b", "proj-1", "deployment/service", "/repo/comp-b.yaml")
 	addComponent(t, idx, "comp-c", "proj-2", "deployment/worker", "/repo/comp-c.yaml")
 
-	ocIndex := fsmode.WrapIndex(idx)
-	gen := NewReleaseGenerator(ocIndex)
+	fsIndex := fsmode.WrapIndex(idx)
+	gen := NewReleaseGenerator(fsIndex)
 
 	t.Run("all flag returns all components", func(t *testing.T) {
 		components, err := gen.discoverComponents(BulkReleaseOptions{All: true})
@@ -64,8 +64,8 @@ func TestGenerateBulkReleases(t *testing.T) {
 			map[string]any{"container": map[string]any{"image": "img-b:v1"}},
 			"/repo/svc-b-workload.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewReleaseGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewReleaseGenerator(fsIndex)
 
 		result, err := gen.GenerateBulkReleases(BulkReleaseOptions{
 			ProjectName: "myproj",
@@ -79,8 +79,8 @@ func TestGenerateBulkReleases(t *testing.T) {
 
 	t.Run("no components found returns error", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewReleaseGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewReleaseGenerator(fsIndex)
 
 		_, err := gen.GenerateBulkReleases(BulkReleaseOptions{All: true})
 		require.Error(t, err)
@@ -101,8 +101,8 @@ func TestGenerateBulkReleases(t *testing.T) {
 			"/repo/svc-good-workload.yaml")
 		// No workload for svc-bad
 
-		ocIndex := fsmode.WrapIndex(idx)
-		gen := NewReleaseGenerator(ocIndex)
+		fsIndex := fsmode.WrapIndex(idx)
+		gen := NewReleaseGenerator(fsIndex)
 
 		result, err := gen.GenerateBulkReleases(BulkReleaseOptions{
 			ProjectName: "myproj",

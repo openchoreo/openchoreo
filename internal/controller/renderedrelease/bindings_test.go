@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -16,18 +16,18 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func bindingsScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	require.NoError(t, openritiv1alpha1.AddToScheme(scheme))
 	return scheme
 }
 
-func bindingOwner(name, uid string) *openchoreov1alpha1.ReleaseBinding {
-	return &openchoreov1alpha1.ReleaseBinding{
+func bindingOwner(name, uid string) *openritiv1alpha1.ReleaseBinding {
+	return &openritiv1alpha1.ReleaseBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "acme", UID: types.UID(uid)},
 	}
 }
@@ -40,10 +40,10 @@ func TestEmitObserved(t *testing.T) {
 	ctx := context.Background()
 	key := types.NamespacedName{Name: "api-prod", Namespace: "acme"}
 	labels := map[string]string{"team": "payments"}
-	spec := openchoreov1alpha1.RenderedReleaseSpec{
+	spec := openritiv1alpha1.RenderedReleaseSpec{
 		EnvironmentName: "prod",
-		TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
-		ObservedResources: []openchoreov1alpha1.ObservedResource{
+		TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
+		ObservedResources: []openritiv1alpha1.ObservedResource{
 			{ID: "deployment-api", APIVersion: "apps/v1", Kind: "Deployment", Name: "api", Namespace: "payments"},
 		},
 	}
@@ -51,7 +51,7 @@ func TestEmitObserved(t *testing.T) {
 	rr, op, err := EmitObserved(ctx, c, scheme, owner, key, labels, spec)
 	require.NoError(t, err)
 	assert.Equal(t, controllerutil.OperationResultCreated, op)
-	assert.Equal(t, openchoreov1alpha1.RenderedReleaseModeObserve, rr.Spec.Mode, "the mode is always Observe")
+	assert.Equal(t, openritiv1alpha1.RenderedReleaseModeObserve, rr.Spec.Mode, "the mode is always Observe")
 	assert.Equal(t, labels, rr.Labels)
 	assert.True(t, metav1.IsControlledBy(rr, owner))
 
@@ -61,7 +61,7 @@ func TestEmitObserved(t *testing.T) {
 
 	// The fake client sets no UID, so seed the release the way the API server
 	// returns it.
-	held := &openchoreov1alpha1.RenderedRelease{
+	held := &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "worker-prod", Namespace: "acme", UID: "release-uid"},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(other, held, scheme))
@@ -74,22 +74,22 @@ func TestGetObserving(t *testing.T) {
 	scheme := bindingsScheme(t)
 	owner := bindingOwner("api-prod", "owner-uid")
 	other := bindingOwner("worker-prod", "other-uid")
-	release := func(name string, mode openchoreov1alpha1.RenderedReleaseMode, controlledBy client.Object) *openchoreov1alpha1.RenderedRelease {
-		rr := &openchoreov1alpha1.RenderedRelease{
+	release := func(name string, mode openritiv1alpha1.RenderedReleaseMode, controlledBy client.Object) *openritiv1alpha1.RenderedRelease {
+		rr := &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "acme"},
-			Spec:       openchoreov1alpha1.RenderedReleaseSpec{Mode: mode},
+			Spec:       openritiv1alpha1.RenderedReleaseSpec{Mode: mode},
 		}
 		require.NoError(t, controllerutil.SetControllerReference(controlledBy, rr, scheme))
 		return rr
 	}
-	deleting := release("deleting", openchoreov1alpha1.RenderedReleaseModeObserve, owner)
+	deleting := release("deleting", openritiv1alpha1.RenderedReleaseModeObserve, owner)
 	now := metav1.Now()
 	deleting.DeletionTimestamp = &now
 	deleting.Finalizers = []string{"test"}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
-		release("observing", openchoreov1alpha1.RenderedReleaseModeObserve, owner),
-		release("managing", openchoreov1alpha1.RenderedReleaseModeManage, owner),
-		release("others", openchoreov1alpha1.RenderedReleaseModeObserve, other),
+		release("observing", openritiv1alpha1.RenderedReleaseModeObserve, owner),
+		release("managing", openritiv1alpha1.RenderedReleaseModeManage, owner),
+		release("others", openritiv1alpha1.RenderedReleaseModeObserve, other),
 		deleting,
 	).Build()
 
@@ -113,10 +113,10 @@ func TestGetObserving(t *testing.T) {
 }
 
 func TestObservesOnlyIn(t *testing.T) {
-	release := func(namespaces ...string) *openchoreov1alpha1.RenderedRelease {
-		rr := &openchoreov1alpha1.RenderedRelease{}
+	release := func(namespaces ...string) *openritiv1alpha1.RenderedRelease {
+		rr := &openritiv1alpha1.RenderedRelease{}
 		for _, ns := range namespaces {
-			rr.Spec.ObservedResources = append(rr.Spec.ObservedResources, openchoreov1alpha1.ObservedResource{
+			rr.Spec.ObservedResources = append(rr.Spec.ObservedResources, openritiv1alpha1.ObservedResource{
 				ID: "x-" + ns, APIVersion: "v1", Kind: "Service", Name: "x", Namespace: ns,
 			})
 		}

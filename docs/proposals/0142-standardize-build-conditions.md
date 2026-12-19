@@ -13,8 +13,8 @@
 Approved
 
 **Related Issues/PRs**:  
-https://github.com/openchoreo/openchoreo/issues/142
-https://github.com/openchoreo/openchoreo/pull/149
+https://github.com/openriti-platform/openriti/issues/142
+https://github.com/openriti-platform/openriti/pull/149
 
 ---
 

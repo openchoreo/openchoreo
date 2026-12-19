@@ -1,6 +1,6 @@
 # Existing language model endpoint (OpenAI-compatible)
 
-This sample makes a language model that already runs somewhere else, such as OpenAI, available to workloads as an OpenChoreo Resource.
+This sample makes a language model that already runs somewhere else, such as OpenAI, available to workloads as an OpenRiti Resource.
 The `external-llm` ClusterResourceType deploys nothing for the model. It copies the API key from the platform secret store into the data plane and publishes the base URL, model, and API key as outputs. Workloads consume them with the standard OpenAI environment variables, so application code does not change when you switch providers or move to the self-hosted [`ollama-cpu`](../ollama-cpu) sample.
 
 ```
@@ -44,7 +44,7 @@ Set per environment on the `ResourceReleaseBinding` under `resourceTypeEnvironme
 
 ## Prerequisites
 
-- An OpenChoreo cluster with the [getting-started](../../getting-started) resources applied (the `default` project and the `development` environment).
+- An OpenRiti cluster with the [getting-started](../../getting-started) resources applied (the `default` project and the `development` environment).
 - An OpenAI API key.
 - Internet access from the data plane to `api.openai.com`.
 
@@ -64,9 +64,9 @@ kubectl exec -n openbao openbao-0 -- sh -c '
 Apply the type, the Resource, and its development binding:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/llm/external-llm/type.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/llm/external-llm/resource.yaml
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/llm/external-llm/binding-development.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/external-llm/type.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/external-llm/resource.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/llm/external-llm/binding-development.yaml
 ```
 
 ## 3. Promote to the development environment
@@ -118,7 +118,7 @@ curl -s "$base_url/chat/completions" \
 Bind the outputs to environment variables in the workload. OpenAI SDKs read `OPENAI_BASE_URL` and `OPENAI_API_KEY` on their own:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 spec:
   dependencies:
@@ -141,7 +141,7 @@ Any server that serves the OpenAI chat completions API works, for example a vLLM
 Store a second key, for example `openai-api-key-production`, and name it in that environment's binding:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ResourceReleaseBinding
 metadata:
   name: external-llm-production

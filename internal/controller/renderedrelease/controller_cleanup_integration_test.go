@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -23,8 +23,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // A release stops rendering its objects in three places, and all of them clean up the
@@ -66,7 +66,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		f.mustPass()
 		Expect(f.deletes()).To(BeEmpty())
 		if p.finalizes {
-			err := k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{})
+			err := k8sClient.Get(ctx, f.key(), &openritiv1alpha1.RenderedRelease{})
 			Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the finalizer is done, got %v", err)
 		}
 	}
@@ -256,7 +256,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 
 		f.deleteRelease()
 		f.mustPass()
-		err = k8sClient.Get(ctx, f.key(), &openchoreov1alpha1.RenderedRelease{})
+		err = k8sClient.Get(ctx, f.key(), &openritiv1alpha1.RenderedRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "got %v", err)
 	})
 
@@ -264,7 +264,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		*releaseFixture
 		crd      *apiextensionsv1.CustomResourceDefinition
 		widget   *unstructured.Unstructured
-		recorded openchoreov1alpha1.AppliedKind
+		recorded openritiv1alpha1.AppliedKind
 	}
 
 	const (
@@ -416,7 +416,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		Expect(liveV1).NotTo(BeNil())
 		originalUID := liveV1.GetUID()
 		Expect(originalUID).NotTo(BeEmpty())
-		recorded := openchoreov1alpha1.AppliedKind{Group: group, Version: "v1", Kind: kind}
+		recorded := openritiv1alpha1.AppliedKind{Group: group, Version: "v1", Kind: kind}
 		Expect(fetchRelease(f.name).Status.AppliedKinds).To(ContainElement(recorded))
 
 		if hold {
@@ -528,7 +528,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		defer cancel()
 		var finalizationErr error
 		releaseIsGone := func() bool {
-			release := &openchoreov1alpha1.RenderedRelease{}
+			release := &openritiv1alpha1.RenderedRelease{}
 			err := k8sClient.Get(pollCtx, f.key(), release)
 			if apierrors.IsNotFound(err) {
 				return true
@@ -563,7 +563,8 @@ var _ = Describe("RenderedRelease cleanup", func() {
 	}
 
 	It("cleans up an applied resource after its API version is no longer served", func() {
-		f := prepareTransition("cleanup-unserved-version", "renderedrelease-cleanup-regression.openchoreo.dev", false)
+		f := prepareTransition("cleanup-unserved-version", "renderedrelease-cleanup-regression.openriti.dev", false)
+
 		By("finalizing the release while leaving the independent CRD installed")
 		f.deleteRelease()
 
@@ -588,7 +589,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 			Expect(string(deletes[0].answer)).To(Equal(injectedBody))
 			Expect(err).To(MatchError(ContainSubstring("ambiguous HTTP 404")))
 
-			pending := &openchoreov1alpha1.RenderedRelease{}
+			pending := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(attemptCtx, f.key(), pending)).To(Succeed())
 			Expect(pending.Finalizers).To(ContainElement(DataPlaneCleanupFinalizer))
 			finalizing := findCondition(pending, string(ConditionFinalizing))
@@ -606,7 +607,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 	})
 
 	It("keeps tracking a terminating resource found through another API version until finalization completes", func() {
-		f := prepareTransition("cleanup-held-version", "renderedrelease-cleanup-held.openchoreo.dev", true)
+		f := prepareTransition("cleanup-held-version", "renderedrelease-cleanup-held.openriti.dev", true)
 
 		By("dropping the Widget from the spec and letting ordinary cleanup request its deletion")
 		f.render()
@@ -628,7 +629,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 		f.deleteRelease()
 		Expect(f.deletes()).To(BeEmpty())
 		result := f.mustPass()
-		pending := &openchoreov1alpha1.RenderedRelease{}
+		pending := &openritiv1alpha1.RenderedRelease{}
 		err := k8sClient.Get(ctx, f.key(), pending)
 		Expect(client.IgnoreNotFound(err)).To(Succeed())
 		Expect(f.deletes()).To(BeEmpty(), "the terminating Widget must not be deleted twice")
@@ -669,7 +670,7 @@ var _ = Describe("RenderedRelease cleanup", func() {
 			Expect(retry.RequeueAfter).To(Equal(finalizeRetryInterval))
 			Expect(countWidgetDeletes()).To(Equal(deletesBefore), "finalization repeated DELETE %s", widgetPath)
 
-			stillPending := &openchoreov1alpha1.RenderedRelease{}
+			stillPending := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(attemptCtx, f.key(), stillPending)).To(Succeed())
 			Expect(stillPending.DeletionTimestamp).NotTo(BeNil())
 			Expect(stillPending.Finalizers).To(ContainElement(DataPlaneCleanupFinalizer))

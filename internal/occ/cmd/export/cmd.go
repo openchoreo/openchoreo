@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package export
@@ -14,8 +14,8 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 // NewExportCmd builds the command for exporting configuration as YAML files.
@@ -23,8 +23,8 @@ func NewExportCmd(f client.NewClientFunc) *cobra.Command {
 	var params Params
 	cmd := &cobra.Command{
 		Use:   "export",
-		Short: "Export OpenChoreo configuration as YAML manifests",
-		Long: `Export supported OpenChoreo configuration across the cluster into a GitOps
+		Short: "Export OpenRiti configuration as YAML manifests",
+		Long: `Export supported OpenRiti configuration across the cluster into a GitOps
 directory tree, with one YAML manifest per resource. Requires unrestricted
 read access to all supported resource kinds.
 

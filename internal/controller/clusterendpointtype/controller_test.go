@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterendpointtype
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ClusterEndpointType Controller", func() {
@@ -28,18 +28,18 @@ var _ = Describe("ClusterEndpointType Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Creating the ClusterEndpointType resource")
-			crt := &openchoreov1alpha1.ClusterEndpointType{}
+			crt := &openritiv1alpha1.ClusterEndpointType{}
 			err := k8sClient.Get(ctx, crtNamespacedName, crt)
 			if err != nil && !errors.IsNotFound(err) {
 				Expect(err).NotTo(HaveOccurred())
 			}
 			if errors.IsNotFound(err) {
-				crt = &openchoreov1alpha1.ClusterEndpointType{
+				crt = &openritiv1alpha1.ClusterEndpointType{
 					ObjectMeta: metav1.ObjectMeta{
 						Name: crtName,
 					},
-					Spec: openchoreov1alpha1.ClusterEndpointTypeSpec{
-						Resources: []openchoreov1alpha1.ResourceTemplate{
+					Spec: openritiv1alpha1.ClusterEndpointTypeSpec{
+						Resources: []openritiv1alpha1.ResourceTemplate{
 							{
 								ID: "route",
 								Template: &runtime.RawExtension{

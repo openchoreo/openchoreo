@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/logformat"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/logformat"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 const logOutputExampleColumns = "timestamp,log"
@@ -22,7 +22,7 @@ func NewComponentCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "component",
 		Aliases: []string{"comp", "components"},
 		Short:   "Manage components",
-		Long:    `Manage components for OpenChoreo.`,
+		Long:    `Manage components for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newListCmd(f),
@@ -371,7 +371,7 @@ func newWorkflowCmd(f client.NewClientFunc) *cobra.Command {
 		Use:     "workflow",
 		Aliases: []string{"wf"},
 		Short:   "Manage component workflows",
-		Long:    `Manage component workflows for OpenChoreo.`,
+		Long:    `Manage component workflows for OpenRiti.`,
 	}
 	cmd.AddCommand(
 		newStartWorkflowCmd(f),

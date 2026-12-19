@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package apply
@@ -21,9 +21,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 const (
@@ -62,13 +62,13 @@ func TestExtractResourceInfo(t *testing.T) {
 			name: "valid resource",
 			resource: map[string]any{
 				keyKind:       kindProject,
-				keyAPIVersion: "core.openchoreo.dev/v1alpha1",
+				keyAPIVersion: "core.openriti.dev/v1alpha1",
 				keyMetadata: map[string]any{
 					keyName:      "my-project",
 					keyNamespace: testMyNs,
 				},
 			},
-			wantInfo: resourceInfo{kind: kindProject, apiVersion: "core.openchoreo.dev/v1alpha1", name: "my-project", namespace: testMyNs},
+			wantInfo: resourceInfo{kind: kindProject, apiVersion: "core.openriti.dev/v1alpha1", name: "my-project", namespace: testMyNs},
 		},
 		{
 			name:     "missing kind",
@@ -529,7 +529,7 @@ func TestApply_ExistingCreateOnlyResourceIsWarning(t *testing.T) {
 	}))
 
 	yamlFile := filepath.Join(t.TempDir(), "release.yaml")
-	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: backend-54dfc8bb9f
@@ -560,7 +560,7 @@ func TestApply_WarningsAndErrorsTogether(t *testing.T) {
 	}))
 
 	yamlFile := filepath.Join(t.TempDir(), "mixed.yaml")
-	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: backend-54dfc8bb9f
@@ -597,7 +597,7 @@ func TestApply_FileErrorWithWarningCountsAppliedResources(t *testing.T) {
 	}))
 
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "valid.yaml"), []byte(`apiVersion: openchoreo.dev/v1alpha1
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "valid.yaml"), []byte(`apiVersion: openriti.dev/v1alpha1
 kind: ComponentRelease
 metadata:
   name: backend-54dfc8bb9f
@@ -644,7 +644,7 @@ kind: Namespace
 metadata:
   name: default
   labels:
-    openchoreo.dev/control-plane: "true"
+    openriti.dev/control-plane: "true"
 `), 0600))
 
 	out := testutil.CaptureStdout(t, func() {
@@ -679,9 +679,9 @@ kind: Namespace
 metadata:
   name: default
   labels:
-    openchoreo.dev/control-plane: "true"
+    openriti.dev/control-plane: "true"
   annotations:
-    openchoreo.dev/display-name: Default
+    openriti.dev/display-name: Default
 `), 0600))
 
 	out := testutil.CaptureStdout(t, func() {
@@ -693,8 +693,8 @@ metadata:
 	assert.NotContains(t, putBody, "apiVersion")
 	metadata, ok := putBody["metadata"].(map[string]any)
 	require.True(t, ok, "PUT body has no metadata: %v", putBody)
-	assert.Equal(t, map[string]any{"openchoreo.dev/control-plane": "true"}, metadata["labels"])
-	assert.Equal(t, map[string]any{"openchoreo.dev/display-name": "Default"}, metadata["annotations"])
+	assert.Equal(t, map[string]any{"openriti.dev/control-plane": "true"}, metadata["labels"])
+	assert.Equal(t, map[string]any{"openriti.dev/display-name": "Default"}, metadata["annotations"])
 }
 
 func TestApply_CoreV1RejectedWithoutControlPlaneLabel(t *testing.T) {
@@ -717,7 +717,7 @@ kind: Namespace
 metadata:
   name: plain
   labels:
-    openchoreo.dev/control-plane: "false"
+    openriti.dev/control-plane: "false"
 `,
 		},
 		{
@@ -728,7 +728,7 @@ metadata:
   name: cm
   namespace: default
   labels:
-    openchoreo.dev/control-plane: "true"
+    openriti.dev/control-plane: "true"
 `,
 		},
 		{
@@ -738,7 +738,7 @@ kind: Namespace
 metadata:
   name: plain
   labels:
-    openchoreo.dev/control-plane: "true"
+    openriti.dev/control-plane: "true"
 `,
 		},
 	}
@@ -827,7 +827,7 @@ func TestApply_ReleaseLineRoutedToOwnerComponent(t *testing.T) {
 
 	dir := t.TempDir()
 	yamlFile := filepath.Join(dir, "lines.yaml")
-	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openchoreo.dev/v1alpha1
+	require.NoError(t, os.WriteFile(yamlFile, []byte(`apiVersion: openriti.dev/v1alpha1
 kind: ReleaseLine
 metadata:
   name: main
@@ -837,7 +837,7 @@ spec:
     projectName: default
     componentName: hello
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseLine
 metadata:
   name: next

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -22,11 +22,11 @@ import (
 	"github.com/knadh/koanf/v2"
 	"gopkg.in/yaml.v3"
 
-	"github.com/openchoreo/openchoreo/internal/auditconfig"
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	"github.com/openchoreo/openchoreo/internal/observer/notifications/destination"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
+	"github.com/openriti-platform/openriti/internal/auditconfig"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	"github.com/openriti-platform/openriti/internal/observer/notifications/destination"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/subject"
 )
 
 // MaxLimit is the maximum number of results that can be returned by any query endpoint.
@@ -134,7 +134,7 @@ type AlertingConfig struct {
 	RCAServiceURL string `koanf:"rca.service.url"`
 	// AIRCAEnabled controls whether AI-powered root cause analysis is enabled.
 	AIRCAEnabled bool `koanf:"ai.rca.enabled"`
-	// ObservabilityNamespace is the Kubernetes namespace where openchoreo-observability-plane is deployed.
+	// ObservabilityNamespace is the Kubernetes namespace where openriti-observability-plane is deployed.
 	// Used for creating/listing PrometheusRule CRs for metric-based alerting.
 	ObservabilityNamespace string `koanf:"observability.namespace"`
 	// AlertStoreBackend controls where fired alert entries are persisted.
@@ -208,10 +208,10 @@ type DeliveryInsightsConfig struct {
 }
 
 // UIDResolverConfig holds configuration for the resource UID resolver
-// which resolves resource names to UIDs via the openchoreo-api
+// which resolves resource names to UIDs via the openriti-api
 type UIDResolverConfig struct {
-	// OpenChoreoAPIURL is the base URL for the openchoreo-api service
-	OpenChoreoAPIURL string `koanf:"openchoreo.api.url"`
+	// OpenRitiAPIURL is the base URL for the openriti-api service
+	OpenRitiAPIURL string `koanf:"openriti.api.url"`
 	// OAuthTokenURL is the OAuth2 token endpoint URL for client credentials grant
 	OAuthTokenURL string `koanf:"oauth.token.url"`
 	// OAuthClientID is the OAuth2 client ID for authentication
@@ -232,7 +232,7 @@ type UIDResolverConfig struct {
 	// Timeout is the HTTP client timeout for API calls
 	Timeout time.Duration `koanf:"timeout"`
 	// MaxAuthRetry is the maximum number of additional attempts after a 401
-	// response from openchoreo-api when resolving a resource UID.
+	// response from openriti-api when resolving a resource UID.
 	MaxAuthRetry int `koanf:"max.auth.retry"`
 }
 
@@ -325,7 +325,7 @@ func Load() (*Config, error) {
 		"METRICS_ADAPTER_TIMEOUT":                   "adapters.metrics.adapter.timeout",
 		"FINOPS_ADAPTER_URL":                        "adapters.finops.adapter.url",
 		"FINOPS_ADAPTER_TIMEOUT":                    "adapters.finops.adapter.timeout",
-		"UID_RESOLVER_OPENCHOREO_API_URL":           "uid_resolver.openchoreo.api.url",
+		"UID_RESOLVER_OPENRITI_API_URL":             "uid_resolver.openriti.api.url",
 		"UID_RESOLVER_OAUTH_TOKEN_URL":              "uid_resolver.oauth.token.url",
 		"UID_RESOLVER_OAUTH_CLIENT_ID":              "uid_resolver.oauth.client.id",
 		"UID_RESOLVER_OAUTH_CLIENT_SECRET":          "uid_resolver.oauth.client.secret",
@@ -491,7 +491,7 @@ func getDefaults() map[string]interface{} {
 		"alerting": map[string]interface{}{
 			"rca.service.url":              "http://sre-agent:8080",
 			"ai.rca.enabled":               false,
-			"observability.namespace":      "openchoreo-observability-plane",
+			"observability.namespace":      "openriti-observability-plane",
 			"alert.store.backend":          "sqlite",
 			"alert.store.dsn":              defaultAlertStoreDSN,
 			"alert.suppression.window":     "1h",
@@ -530,10 +530,10 @@ func getDefaults() map[string]interface{} {
 			"tracing.rawquery.burst":               5,
 		},
 		"uid_resolver": map[string]interface{}{
-			"openchoreo.api.url":       "http://api.openchoreo.localhost:9099",
-			"oauth.token.url":          "http://thunder.openchoreo.localhost:8080/oauth2/token",
-			"oauth.client.id":          "openchoreo-observer-resource-reader-client",
-			"oauth.client.secret":      "openchoreo-observer-resource-reader-client-secret",
+			"openriti.api.url":         "http://api.openriti.localhost:9099",
+			"oauth.token.url":          "http://thunder.openriti.localhost:8080/oauth2/token",
+			"oauth.client.id":          "openriti-observer-resource-reader-client",
+			"oauth.client.secret":      "openriti-observer-resource-reader-client-secret",
 			"tls.insecure.skip.verify": false,
 			"timeout":                  "30s",
 			"max.auth.retry":           2,
@@ -748,8 +748,8 @@ func (c *Config) validateDeliveryInsights() error {
 // validate() to keep that function under the cyclomatic limit; these six checks
 // are one cohesive group and read better together than inline.
 func (c *Config) validateUIDResolver() error {
-	if c.UIDResolver.OpenChoreoAPIURL == "" {
-		return fmt.Errorf("uid resolver openchoreo API URL is required")
+	if c.UIDResolver.OpenRitiAPIURL == "" {
+		return fmt.Errorf("uid resolver openriti API URL is required")
 	}
 	if c.UIDResolver.OAuthTokenURL == "" {
 		return fmt.Errorf("uid resolver oauth token URL is required")

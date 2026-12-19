@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package helm
@@ -15,7 +15,7 @@ import (
 // backstageGuardOverrides clear the chart's placeholder-domain and
 // required-value guards with Backstage enabled, so its Deployment renders.
 var backstageGuardOverrides = []string{
-	"--set", "openchoreoApi.http.hostnames[0]=api.example.com",
+	"--set", "openritiApi.http.hostnames[0]=api.example.com",
 	"--set", "gateway.tls.hostname=example.com",
 	"--set", "security.oidc.issuer=https://idp.example.com",
 	"--set", "backstage.http.hostnames[0]=portal.example.com",
@@ -55,8 +55,8 @@ func renderBackstageContainer(t *testing.T, extraArgs ...string) renderedContain
 	}
 
 	args := append([]string{
-		"template", "openchoreo", controlPlaneChart,
-		"--namespace", "openchoreo-control-plane",
+		"template", "openriti", controlPlaneChart,
+		"--namespace", "openriti-control-plane",
 		"--show-only", "templates/backstage/deployment.yaml",
 	}, backstageGuardOverrides...)
 	args = append(args, extraArgs...)
@@ -167,8 +167,8 @@ func TestBackstageSchema_StartupProbeFitsInt32(t *testing.T) {
 	for _, field := range []string{"periodSeconds", "timeoutSeconds", "failureThreshold"} {
 		t.Run(field, func(t *testing.T) {
 			args := append([]string{
-				"template", "openchoreo", controlPlaneChart,
-				"--namespace", "openchoreo-control-plane",
+				"template", "openriti", controlPlaneChart,
+				"--namespace", "openriti-control-plane",
 				"--show-only", "templates/backstage/deployment.yaml",
 			}, backstageGuardOverrides...)
 
@@ -295,8 +295,8 @@ func TestBackstageSchema_LivenessReadinessProbesFitInt32(t *testing.T) {
 		for _, field := range []string{"initialDelaySeconds", "periodSeconds", "timeoutSeconds", "failureThreshold"} {
 			t.Run(probe+"."+field, func(t *testing.T) {
 				args := append([]string{
-					"template", "openchoreo", controlPlaneChart,
-					"--namespace", "openchoreo-control-plane",
+					"template", "openriti", controlPlaneChart,
+					"--namespace", "openriti-control-plane",
 					"--show-only", "templates/backstage/deployment.yaml",
 				}, backstageGuardOverrides...)
 				key := "backstage." + probe + "." + field

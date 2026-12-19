@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package fabric implements the cluster gateway fabric: horizontal scaling of
@@ -22,7 +22,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // Peer identifies a gateway replica in the mesh.
