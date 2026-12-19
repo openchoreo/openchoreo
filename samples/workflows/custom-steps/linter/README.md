@@ -31,6 +31,12 @@ The `dockerfile-builder-linter` workflow accepts all the same parameters as `doc
 
 ## Applying the Samples
 
+For multi-cluster k3d, add `--context k3d-openriti-wp` to the
+`spectral-lint` apply and verification commands in Step 1. Add
+`--context k3d-openriti-cp` to every command in Steps 2 and 3: the linter
+ClusterWorkflow apply, OAuth get/patch, verification and allowed-workflow update.
+Single-cluster installations use their intended cluster context throughout.
+
 ### Step 1 — Apply the ClusterWorkflowTemplate
 
 The `ClusterWorkflowTemplate` defines the reusable lint step and must be applied before the `ClusterWorkflow` that references it:
@@ -47,8 +53,66 @@ kubectl get clusterworkflowtemplate spectral-lint
 
 ### Step 2 — Apply the ClusterWorkflow
 
+`dockerfile-builder-linter` is a separate `ClusterWorkflow` and does **not** inherit OAuth settings from `dockerfile-builder` or the other default builders. Its shipped `oauth-token-url` (`https://host.k3d.internal:8080/oauth2/token`) is only a placeholder.
+
+Before triggering builds, platform engineers must configure both `oauth-token-url` and `oauth-host-header` under `spec.runTemplate.spec.arguments.parameters` (never in the developer-facing `spec.parameters` schema), either by editing `dockerfile-builder-linter.yaml` before applying it or by patching the live resource with `jq` and `kubectl patch --type=json` afterwards:
+
+| Installation | `oauth-token-url` | `oauth-host-header` |
+| --- | --- | --- |
+| Standard ThunderID | `https://thunder.<control-plane-base-domain>/oauth2/token` | `""` |
+| Local k3d | `http://host.k3d.internal:8080/oauth2/token` | `thunder.openriti.localhost` |
+| External IdP | Provider's HTTPS token endpoint (for example, `https://idp.example.com/realms/openriti/protocol/openid-connect/token`) | `""`, unless a platform-managed gateway requires a different `Host` header |
+
+An empty `oauth-host-header` omits the `Host` override so the token request uses the host from `oauth-token-url`. Set a non-empty `oauth-host-header` only when a local k3d gateway or platform-managed reverse proxy requires virtual-host routing.
+
+Apply the `ClusterWorkflow`:
+
 ```bash
 kubectl apply -f dockerfile-builder-linter.yaml
+```
+
+Then patch `oauth-token-url` and `oauth-host-header` on the control plane (requires `jq`; in a multi-cluster k3d setup add `--context k3d-openriti-cp` to both `kubectl` commands). Replace `TOKEN_URL` and `OAUTH_HOST_HEADER` with the values for your environment from the table above (local k3d shown):
+
+```bash
+# Stop this configuration block on failure without exiting the interactive shell.
+(
+TOKEN_URL="http://host.k3d.internal:8080/oauth2/token"
+OAUTH_HOST_HEADER="thunder.openriti.localhost"
+# Standard ThunderID example:
+#   TOKEN_URL="https://thunder.<control-plane-base-domain>/oauth2/token"
+#   OAUTH_HOST_HEADER=""
+# External IdP example:
+#   TOKEN_URL="https://idp.example.com/realms/openriti/protocol/openid-connect/token"
+#   OAUTH_HOST_HEADER=""
+
+wf_json=$(kubectl get clusterworkflow dockerfile-builder-linter -o json) || { echo "ERROR: Failed to get ClusterWorkflow dockerfile-builder-linter" >&2; exit 1; }
+patch=$(printf '%s' "$wf_json" | jq -ces \
+  --arg url "$TOKEN_URL" \
+  --arg host "$OAUTH_HOST_HEADER" '
+  if length != 1 or (.[0] | type) != "object" then
+    error("expected a single ClusterWorkflow JSON object")
+  else
+    .[0].spec.runTemplate.spec.arguments.parameters as $args |
+    if ($args | type) != "array" or any($args[]; type != "object") then
+      error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+    else
+      [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+      [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+      if ($u | length) != 1 or ($h | length) != 1 then
+        error("expected exactly one oauth-token-url and oauth-host-header parameter")
+      else
+        [
+          {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+          {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+          {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+          {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+        ]
+      end
+    end
+  end
+') || { echo "ERROR: Failed to construct OAuth patch for dockerfile-builder-linter" >&2; exit 1; }
+kubectl patch clusterworkflow dockerfile-builder-linter --type=json -p "$patch" || { echo "ERROR: Failed to patch ClusterWorkflow dockerfile-builder-linter" >&2; exit 1; }
+)
 ```
 
 Verify it was created:

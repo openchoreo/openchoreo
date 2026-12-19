@@ -129,9 +129,60 @@ helm_release_exists() {
     helm list -n "$namespace" --short | grep -q "^${release}$"
 }
 
+# Existing clusters must be quiescent before any installer mutation.
+require_drained_quick_start_cluster() {
+    [[ "${OPENRITI_MAINTENANCE_WINDOW:-}" == "true" ]] || {
+        log_error "existing cluster: pause all build submission sources, drain WorkflowRuns, then rerun with OPENRITI_MAINTENANCE_WINDOW=true; keep submissions paused until OAuth routing is verified (install/k3d/README.md)"
+        return 1
+    }
+    local crd runs
+    crd=$(kubectl get crd workflowruns.openriti.dev --ignore-not-found -o name) || {
+        log_error "cannot check WorkflowRun CRD"; return 1;
+    }
+    if [[ -n "$crd" ]]; then
+        runs=$(kubectl get workflowruns -A -o json) || {
+            log_error "cannot list WorkflowRuns"; return 1;
+        }
+        printf '%s' "$runs" | jq -e '
+          type == "object" and (.items | type) == "array" and
+          all(.items[]; type == "object" and
+            any(.status.conditions[]?; .type == "WorkflowCompleted" and .status == "True"))
+        ' >/dev/null || {
+            log_error "drain all nonterminal WorkflowRuns, including render-retrying runs, before rerunning the installer"
+            return 1
+        }
+    fi
+}
+
+# Pin all kubectl and Helm operations without changing the user's current context.
+select_quick_start_context() {
+    # Use a private kubeconfig for both checks and every subsequent mutation.
+    local target_config
+    target_config=$(mktemp) || return 1
+    if ! k3d kubeconfig get "$CLUSTER_NAME" > "$target_config"; then
+        rm -f "$target_config"
+        log_error "cannot determine target Kubernetes context"
+        return 1
+    fi
+    QUICK_START_KUBECONFIG="$target_config"
+    export KUBECONFIG="$target_config"
+    local context
+    context=$(kubectl config current-context) || return 1
+    [[ "$context" == "k3d-${CLUSTER_NAME}" ]] || { log_error "unexpected target Kubernetes context"; return 1; }
+}
+
 # Create k3d cluster with specific configuration
 create_k3d_cluster() {
-    if cluster_exists; then
+    local clusters
+    clusters=$(k3d cluster list -o json) || { log_error "cannot discover k3d clusters"; return 1; }
+    local exists
+    exists=$(printf '%s' "$clusters" | jq -er --arg name "$CLUSTER_NAME" '
+      if type != "array" or any(.[]; type != "object" or (.name | type) != "string")
+      then error("invalid cluster discovery response")
+      else any(.[]; .name == $name) | tostring end') || return 1
+    if [[ "$exists" == "true" ]]; then
+        select_quick_start_context || return 1
+        require_drained_quick_start_cluster || return 1
         log_warning "k3d cluster '$CLUSTER_NAME' already exists, skipping creation"
         return 0
     fi
@@ -182,6 +233,7 @@ create_k3d_cluster() {
     fi
 
     if [[ "$create_ok" == "true" ]]; then
+        select_quick_start_context || return 1
         log_success "k3d cluster '$CLUSTER_NAME' created successfully"
     else
         log_error "Failed to create k3d cluster '$CLUSTER_NAME'"
@@ -1314,8 +1366,8 @@ install_default_resources() {
     fi
 
     if [[ ! -f "$resources_file" ]]; then
-        log_warning "Default resources file not found, skipping"
-        return 0
+        log_error "Default resources file not found"
+        return 1
     fi
 
     # Wait for CRDs to be available
@@ -1325,8 +1377,8 @@ install_default_resources() {
     while ! kubectl get crd projects.openriti.dev >/dev/null 2>&1; do
         attempt=$((attempt + 1))
         if [[ $attempt -ge $max_attempts ]]; then
-            log_warning "Timed out waiting for CRDs, skipping default resources"
-            return 0
+            log_error "Timed out waiting for CRDs"
+            return 1
         fi
         sleep 2
     done
@@ -1337,6 +1389,45 @@ install_default_resources() {
         apply_attempt=$((apply_attempt + 1))
         local apply_output
         if apply_output=$(kubectl apply -f "$resources_file" 2>&1); then
+            local builder wf_json patch
+            for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+                if ! wf_json=$(kubectl get clusterworkflow "$builder" -o json); then
+                    log_error "Failed to fetch ClusterWorkflow $builder for OAuth configuration"
+                    return 1
+                fi
+                if ! patch=$(printf '%s' "$wf_json" | jq -ces \
+                    --arg url "http://host.k3d.internal:8080/oauth2/token" \
+                    --arg host "thunder.openriti.localhost" '
+                  if length != 1 or (.[0] | type) != "object" then
+                    error("expected a single ClusterWorkflow JSON object")
+                  else
+                    .[0].spec.runTemplate.spec.arguments.parameters as $args |
+                    if ($args | type) != "array" or any($args[]; type != "object") then
+                      error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+                    else
+                      [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+                      [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+                      if ($u | length) != 1 or ($h | length) != 1 then
+                        error("expected exactly one oauth-token-url and oauth-host-header parameter")
+                      else
+                        [
+                          {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+                          {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+                          {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+                          {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+                        ]
+                      end
+                    end
+                  end
+                '); then
+                    log_error "Failed to build workload-publisher OAuth JSON Patch for $builder"
+                    return 1
+                fi
+                if ! kubectl patch clusterworkflow "$builder" --type=json -p "$patch"; then
+                    log_error "Failed to patch workload-publisher OAuth routing for $builder"
+                    return 1
+                fi
+            done
             log_success "Default resources installed"
             return 0
         fi
@@ -1348,7 +1439,8 @@ install_default_resources() {
 
     log_warning "Failed to install default resources after $apply_attempts attempts:"
     echo "$apply_output"
-    log_info "You can apply them manually: kubectl apply -f samples/getting-started/all.yaml"
+    log_error "Fix the underlying failure and rerun the complete installer with the same options and OPENRITI_MAINTENANCE_WINDOW=true. Keep all submission sources paused through recovery. Verify OAuth URL and Host values in all four default builders, endpoint reachability, Host routing and TLS trust before resuming submissions."
+    return 1
 }
 
 # Label the default namespace as a control plane namespace
@@ -1521,6 +1613,10 @@ verify_prerequisites() {
 
     if ! command_exists kubectl; then
         missing_tools+=("kubectl")
+    fi
+
+    if ! command_exists jq; then
+        missing_tools+=("jq")
     fi
 
     if ! command_exists helm; then

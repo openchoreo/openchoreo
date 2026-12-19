@@ -7,8 +7,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Source helper functions
 source "${SCRIPT_DIR}/.helpers.sh"
 
+# Cleanup may only remove kubeconfig files created by this invocation.
+unset QUICK_START_KUBECONFIG
+
 # Catch unexpected exits so users don't think the install succeeded
-trap 'exit_code=$?; if [[ $exit_code -ne 0 ]]; then echo ""; log_error "Installation failed unexpectedly (exit code $exit_code)"; log_error "Re-run with --debug for more details"; fi' EXIT
+trap 'exit_code=$?; if [[ $exit_code -ne 0 ]]; then echo ""; log_error "Installation failed unexpectedly (exit code $exit_code)"; log_error "Fix the failure and rerun the complete installer with the same options and --debug. For existing clusters set OPENRITI_MAINTENANCE_WINDOW=true; keep submissions paused until all four builders OAuth values, endpoint reachability, Host routing and TLS trust are verified."; fi; if [[ -n "${QUICK_START_KUBECONFIG:-}" ]]; then rm -f "$QUICK_START_KUBECONFIG"; fi' EXIT
 
 # Parse command line arguments
 ENABLE_WORKFLOW_PLANE=false

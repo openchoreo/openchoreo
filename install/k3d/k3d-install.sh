@@ -59,6 +59,9 @@ Options:
   -h, --help              Show this help
 
 Environment:
+  OPENRITI_MAINTENANCE_WINDOW Set to true only after pausing all build submission
+                                sources when rerunning on an existing cluster.
+                                Keep them paused until routing is verified.
   OPENRITI_HELM_REPO          OpenRiti chart repository or local chart directory
                                 (default: oci://cr.openriti.dev/openriti-platform/helm-charts)
   OPENRITI_MODULES_HELM_REPO  Observability module chart repository
@@ -154,7 +157,7 @@ fail() { echo "ERROR: $1" >&2; exit 1; }
 
 require_tools() {
     local missing=()
-    for t in k3d kubectl helm docker; do
+    for t in k3d kubectl helm docker jq; do
         command -v "$t" >/dev/null 2>&1 || missing+=("$t")
     done
     if [[ "$SOURCE_MODE" == "remote" ]]; then
@@ -164,8 +167,22 @@ require_tools() {
     docker info >/dev/null 2>&1 || fail "docker daemon is not reachable"
 }
 
+require_drained_cluster() {
+    [[ "${OPENRITI_MAINTENANCE_WINDOW:-}" == "true" ]] || fail "existing cluster: pause all build submission sources, drain WorkflowRuns, then rerun with OPENRITI_MAINTENANCE_WINDOW=true; keep submissions paused until OAuth routing is verified (install/k3d/README.md)"
+    local crd runs
+    crd=$($KUBECTL get crd workflowruns.openriti.dev --ignore-not-found -o name) || fail "cannot check WorkflowRun CRD"
+    if [[ -n "$crd" ]]; then
+        runs=$($KUBECTL get workflowruns -A -o json) || fail "cannot list WorkflowRuns"
+        printf '%s' "$runs" | jq -e '
+          (.items | type) == "array" and
+          all(.items[]; any(.status.conditions[]?; .type == "WorkflowCompleted" and .status == "True"))
+        ' >/dev/null || fail "drain all nonterminal WorkflowRuns, including render-retrying runs, before rerunning the installer"
+    fi
+}
+
 create_cluster() {
     if k3d cluster list 2>/dev/null | grep -q "^${CLUSTER_NAME} "; then
+        require_drained_cluster
         info "cluster '${CLUSTER_NAME}' already exists, skipping creation"
     else
         step "Creating k3d cluster '${CLUSTER_NAME}'"
@@ -333,6 +350,45 @@ install_default_resources() {
     step "Installing default resources"
     $KUBECTL label namespace default openriti.dev/control-plane=true --overwrite
     $KUBECTL apply -f "$(asset samples/getting-started/all.yaml)"
+    # The authentication destination belongs to the platform-controlled runTemplate.
+    # Use a targeted JSON Patch with name assertions so server-managed metadata never
+    # enters last-applied-configuration and subsequent manifest reapplies remain clean.
+    local builder wf_json patch
+    for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+        wf_json=$($KUBECTL get clusterworkflow "$builder" -o json)
+        patch=$(printf '%s' "$wf_json" | jq -ces \
+            --arg url "http://host.k3d.internal:8080/oauth2/token" \
+            --arg host "thunder.openriti.localhost" '
+          if length != 1 or (.[0] | type) != "object" then
+            error("expected a single ClusterWorkflow JSON object")
+          else
+            .[0].spec.runTemplate.spec.arguments.parameters as $args |
+            if ($args | type) != "array" or any($args[]; type != "object") then
+              error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+            else
+              [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+              [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+              if ($u | length) == 0 and ($h | length) == 0 then
+                [] # Older release workflows do not support the OAuth overlay.
+              elif ($u | length) != 1 or ($h | length) != 1 then
+                error("expected exactly one oauth-token-url and oauth-host-header parameter")
+              else
+                [
+                  {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+                  {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+                  {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+                  {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+                ]
+              end
+            end
+          end
+        ')
+        if [[ "$patch" == "[]" ]]; then
+            echo "Skipping OAuth overlay for $builder: selected release workflow has no OAuth arguments"
+            continue
+        fi
+        $KUBECTL patch clusterworkflow "$builder" --type=json -p "$patch"
+    done
 }
 
 # copy_gateway_ca <namespace> — give a plane's agent the cluster-gateway CA

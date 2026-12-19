@@ -364,6 +364,26 @@ Builds continue to work normally after Zot is removed. The `optional: true` Conf
 
 ### 5.3 Restore Original Workflow Templates and CI Workflows
 
+Before changing these resources, pause build submissions from all sources,
+including webhooks, automation, the console, and CLI users. Wait for queued and
+running WorkflowRuns that use these builders to finish. Include all nonterminal
+runs, even those without a `status.runReference`: a `WorkflowCompleted=False`
+condition with reason `WorkflowRenderingFailed` is retried automatically and can
+submit later. List WorkflowRuns across namespaces (`kubectl get workflowruns -A -o yaml`
+on the control plane), identify affected builders via `spec.workflow`, correct
+their rendering errors and wait for completion, or delete unwanted runs. Do not
+begin restoration while any affected run lacks `WorkflowCompleted=True`.
+Keep submissions paused
+through the manifest applies, OAuth routing updates, and verification below:
+the original builder manifests temporarily restore the standard HTTPS token URL
+and empty Host header, which do not provide the local k3d ThunderID route.
+
+The cleanup and apply commands below assume single-cluster k3d. For multi-cluster
+k3d, add `--context k3d-openriti-wp` to the `clusterworkflowtemplate` annotation
+cleanup and the four `workflow-templates/` applies. Add
+`--context k3d-openriti-cp` to the `clusterworkflow` annotation cleanup, the four
+`ci-workflows/` applies, and all OAuth routing and verification commands.
+
 If the live objects were previously patched from `kubectl get -o yaml`, their `kubectl.kubernetes.io/last-applied-configuration` annotations might contain server-owned metadata such as `resourceVersion`. Remove those annotations before restoring with client-side apply:
 
 ```bash
@@ -382,19 +402,114 @@ kubectl annotate clusterworkflow \
   kubectl.kubernetes.io/last-applied-configuration-
 ```
 
-Then apply the original manifests:
+Then apply manifests from an immutable release tag or commit matching the installed
+platform and publisher template contract. Do not mix builders from mutable main
+with an installed publisher from another revision. The selected builders must
+include both OAuth arguments and their generate-workload input handoff. Keep
+submissions paused if compatibility or the routing patch cannot be verified.
+Use the cluster contexts described above.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/containerfile-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/paketo-buildpacks-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/gcp-buildpacks-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/ballerina-buildpack-build.yaml
+# Set this to the compatible release tag or full commit SHA before running.
+: "${RESTORE_REF:?Set RESTORE_REF to the compatible installed revision}"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/containerfile-build.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/paketo-buildpacks-build.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/gcp-buildpacks-build.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/ballerina-buildpack-build.yaml"
 
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/dockerfile-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/dockerfile-builder.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml"
 ```
+
+Remove the cache schema explicitly after applying the builders. Removing the
+last-applied annotation above also removes the baseline client-side apply needs
+to delete this field. This guarded patch is safe to rerun and stops on read,
+JSON parsing, or patch errors (requires `jq`; use the control-plane context):
+
+```bash
+(
+for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+  builder_json=$(kubectl get clusterworkflow "$builder" -o json) || { echo "ERROR: Failed to get $builder" >&2; exit 1; }
+  cache_patch=$(printf '%s' "$builder_json" | jq -c -e -s '
+    if length != 1 or (.[0] | type) != "object" then
+      error("expected a single ClusterWorkflow JSON object")
+    elif (.[0].spec.parameters.openAPIV3Schema.properties // {} | has("cache")) then
+      [{"op":"remove","path":"/spec/parameters/openAPIV3Schema/properties/cache"}]
+    else [] end
+  ') || { echo "ERROR: Failed to construct cache cleanup for $builder" >&2; exit 1; }
+  if [ "$cache_patch" != "[]" ]; then
+    kubectl patch clusterworkflow "$builder" --type=json -p "$cache_patch" || { echo "ERROR: Failed to remove cache schema from $builder" >&2; exit 1; }
+  fi
+done
+)
+```
+
+For local k3d, restore the platform-owned OAuth routing after applying the builders
+(requires `jq`). This uses a targeted JSON Patch so server-managed metadata does
+not enter `kubectl.kubernetes.io/last-applied-configuration`. Use the
+control-plane context for both `kubectl` commands below; in a multi-cluster
+setup add `--context k3d-openriti-cp` to each `kubectl` invocation. Standard
+and external installations should instead apply their configured HTTPS IdP
+endpoint and Host header via the same patch or their own manifests.
+
+```bash
+# Stop this configuration block on failure without exiting the interactive shell.
+(
+for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+  wf_json=$(kubectl get clusterworkflow "$builder" -o json) || { echo "ERROR: Failed to get ClusterWorkflow $builder" >&2; exit 1; }
+  patch=$(printf '%s' "$wf_json" | jq -ces \
+    --arg url "http://host.k3d.internal:8080/oauth2/token" \
+    --arg host "thunder.openriti.localhost" '
+    if length != 1 or (.[0] | type) != "object" then
+      error("expected a single ClusterWorkflow JSON object")
+    else
+      .[0].spec.runTemplate.spec.arguments.parameters as $args |
+      if ($args | type) != "array" or any($args[]; type != "object") then
+        error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+      else
+        [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+        [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+        if ($u | length) != 1 or ($h | length) != 1 then
+          error("expected exactly one oauth-token-url and oauth-host-header parameter")
+        else
+          [
+            {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+            {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+            {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+            {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+          ]
+        end
+      end
+    end
+  ') || { echo "ERROR: Failed to construct OAuth patch for $builder" >&2; exit 1; }
+  kubectl patch clusterworkflow "$builder" --type=json -p "$patch" || { echo "ERROR: Failed to patch ClusterWorkflow $builder" >&2; exit 1; }
+done
+)
+```
+
+Before resuming submissions, inspect each of the four live ClusterWorkflows:
+
+```bash
+kubectl get clusterworkflow dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder \
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{range .spec.runTemplate.spec.arguments.parameters[?(@.name=="oauth-token-url")]}{.name}{"="}{.value}{"\n"}{end}{range .spec.runTemplate.spec.arguments.parameters[?(@.name=="oauth-host-header")]}{.name}{"="}{.value}{"\n"}{end}{end}'
+```
+
+For local k3d, every builder must show `oauth-token-url=http://host.k3d.internal:8080/oauth2/token`
+and `oauth-host-header=thunder.openriti.localhost`. For other installations,
+verify both values against the platform's intended IdP configuration. If the
+optional linter builder is installed, configure and verify its routing separately
+as described in [the linter guide](../../../samples/workflows/custom-steps/linter/README.md).
+Resume submissions only after all affected builders have the intended routing
+and the workflow plane can reach and trust the token endpoint. If any restore
+step fails or is interrupted, keep submissions paused and complete the restore
+and verification before reopening them.
+
+If a build was submitted during the restore, inspect its rendered OAuth arguments
+and result. Updating the ClusterWorkflow does not repair an already rendered run;
+submit a fresh run after routing is corrected if necessary, and check for images
+the earlier run may have pushed before failing to update its Workload.
 
 ## How It Works
 

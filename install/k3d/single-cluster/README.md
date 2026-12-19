@@ -180,8 +180,41 @@ kubectl get secret cluster-gateway-ca -n openriti-control-plane \
 ## 4. Install Default Resources
 
 ```bash
-kubectl apply -f samples/getting-started/all.yaml
+# Stop this configuration block on failure without exiting the interactive shell.
+(
+kubectl apply -f samples/getting-started/all.yaml || { echo "ERROR: Failed to install default resources" >&2; exit 1; }
+# Requires jq. Patch only the platform-owned OAuth arguments for local k3d.
+for builder in dockerfile-builder ballerina-buildpack-builder gcp-buildpacks-builder paketo-buildpacks-builder; do
+  wf_json=$(kubectl get clusterworkflow "$builder" -o json) || { echo "ERROR: Failed to get ClusterWorkflow $builder" >&2; exit 1; }
+  patch=$(printf '%s' "$wf_json" | jq -ces \
+    --arg url "http://host.k3d.internal:8080/oauth2/token" \
+    --arg host "thunder.openriti.localhost" '
+    if length != 1 or (.[0] | type) != "object" then
+      error("expected a single ClusterWorkflow JSON object")
+    else
+      .[0].spec.runTemplate.spec.arguments.parameters as $args |
+      if ($args | type) != "array" or any($args[]; type != "object") then
+        error("expected spec.runTemplate.spec.arguments.parameters to be an array of objects")
+      else
+        [range($args | length) | select($args[.].name == "oauth-token-url")] as $u |
+        [range($args | length) | select($args[.].name == "oauth-host-header")] as $h |
+        if ($u | length) != 1 or ($h | length) != 1 then
+          error("expected exactly one oauth-token-url and oauth-host-header parameter")
+        else
+          [
+            {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/name","value":"oauth-token-url"},
+            {"op":(if ($args[$u[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($u[0])/value","value":$url},
+            {"op":"test","path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/name","value":"oauth-host-header"},
+            {"op":(if ($args[$h[0]] | has("value")) then "replace" else "add" end),"path":"/spec/runTemplate/spec/arguments/parameters/\($h[0])/value","value":$host}
+          ]
+        end
+      end
+    end
+  ') || { echo "ERROR: Failed to construct OAuth patch for $builder" >&2; exit 1; }
+  kubectl patch clusterworkflow "$builder" --type=json -p "$patch" || { echo "ERROR: Failed to patch ClusterWorkflow $builder" >&2; exit 1; }
+done
 kubectl label namespace default openriti.dev/control-plane=true --overwrite
+)
 ```
 
 ## 5. Setup Data Plane
