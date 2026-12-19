@@ -402,18 +402,25 @@ kubectl annotate clusterworkflow \
   kubectl.kubernetes.io/last-applied-configuration-
 ```
 
-Then apply the original manifests, using the cluster contexts described above.
+Then apply manifests from an immutable release tag or commit matching the installed
+platform and publisher template contract. Do not mix builders from mutable main
+with an installed publisher from another revision. The selected builders must
+include both OAuth arguments and their generate-workload input handoff. Keep
+submissions paused if compatibility or the routing patch cannot be verified.
+Use the cluster contexts described above.
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/containerfile-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/paketo-buildpacks-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/gcp-buildpacks-build.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/workflow-templates/ballerina-buildpack-build.yaml
+# Set this to the compatible release tag or full commit SHA before running.
+: "${RESTORE_REF:?Set RESTORE_REF to the compatible installed revision}"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/containerfile-build.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/paketo-buildpacks-build.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/gcp-buildpacks-build.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/workflow-templates/ballerina-buildpack-build.yaml"
 
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/dockerfile-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/openriti/refs/heads/main/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/dockerfile-builder.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/paketo-buildpacks-builder.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/gcp-buildpacks-builder.yaml"
+kubectl apply -f "https://raw.githubusercontent.com/openriti-platform/openriti/${RESTORE_REF}/samples/getting-started/ci-workflows/ballerina-buildpack-builder.yaml"
 ```
 
 Remove the cache schema explicitly after applying the builders. Removing the

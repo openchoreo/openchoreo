@@ -391,12 +391,18 @@ case "$1" in
     if [ "$2" = "crd" ]; then exit 0; fi
     if [ "$FAIL_MODE" = "get-failure" ]; then exit 1; fi
     if [ "$FAIL_MODE" = "empty-json" ]; then exit 0; fi
-    cat "$FIXTURES/$3.json"
+    if [ -f "$FIXTURES/$3.live.json" ]; then cat "$FIXTURES/$3.live.json"; else cat "$FIXTURES/$3.json"; fi
     ;;
   patch)
     if [ "$FAIL_MODE" = "patch-failure" ]; then exit 1; fi
     if [ "$2" != "clusterworkflow" ] || [ "$4" != "--type=json" ] || [ "$5" != "-p" ]; then exit 2; fi
     printf '%s\t%s\n' "$3" "$6" >> "$FIXTURES/patches.tsv"
+    if [ "$FAIL_MODE" = "repeated-patch" ]; then
+      source="$FIXTURES/$3.json"
+      [ ! -f "$FIXTURES/$3.live.json" ] || source="$FIXTURES/$3.live.json"
+      jq --argjson patch "$6" 'reduce ($patch[] | select(.op != "test")) as $op (. ; setpath(($op.path | split("/")[1:] | map(tonumber? // .)); $op.value))' "$source" > "$FIXTURES/$3.next.json" || exit 1
+      mv "$FIXTURES/$3.next.json" "$FIXTURES/$3.live.json"
+    fi
     ;;
   apply)
     if [ "$FAIL_MODE" = "bundle-apply-failure" ]; then exit 1; fi
@@ -447,7 +453,7 @@ esac
 					require.NoError(t, os.WriteFile(filepath.Join(root, tc.metadataName+".json"), liveJSON, 0o600))
 				}
 			}, func(root string) []string {
-				return []string{"KUBECTL=kubectl", "export FIXTURES=" + root + "\nexport FAIL_MODE=" + mode + "\nKUBECTL=kubectl"}
+				return []string{"KUBECTL=kubectl", "export FIXTURES='" + strings.ReplaceAll(root, "'", "'\"'\"'") + "'\nexport FAIL_MODE=" + mode + "\nKUBECTL=kubectl"}
 			})
 
 			switch mode {
@@ -572,7 +578,7 @@ esac
 			require.NoError(t, os.MkdirAll(filepath.Join(root, "samples", "getting-started"), 0o755))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "samples", "getting-started", "all.yaml"), []byte("fixture"), 0o600))
 		}, func(root string) []string {
-			return []string{"KUBECTL=kubectl", "export FIXTURES=" + root + "\nKUBECTL=kubectl"}
+			return []string{"KUBECTL=kubectl", "export FIXTURES='" + strings.ReplaceAll(root, "'", "'\"'\"'") + "'\nKUBECTL=kubectl"}
 		})
 		requireScriptExitCode(t, res, 1, "bundle apply failures must return non-zero")
 		requireCallContains(t, res, "kubectl apply", "all.yaml", "must have attempted bundle apply")

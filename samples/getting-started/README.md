@@ -167,6 +167,11 @@ installer sets the local values above. The manual k3d installation guides includ
 the equivalent configuration. An empty Host header sends no override, so curl
 uses the token URL's host. Token requests verify TLS certificates.
 
+For standard and k3d upgrades, pause all submission sources and drain all
+nonterminal WorkflowRuns and Argo Workflows before changing these resources.
+Keep submissions paused until live OAuth arguments, token endpoint reachability,
+Host routing and TLS trust have been verified.
+
 Apply updated ClusterWorkflows before updating the generate-workload template:
 the token URL no longer has a template default. Existing custom workflows must
 pass it explicitly. Preserve your platform settings when reapplying samples.

@@ -31,6 +31,12 @@ The `dockerfile-builder-linter` workflow accepts all the same parameters as `doc
 
 ## Applying the Samples
 
+For multi-cluster k3d, add `--context k3d-openriti-wp` to the
+`spectral-lint` apply and verification commands in Step 1. Add
+`--context k3d-openriti-cp` to every command in Steps 2 and 3: the linter
+ClusterWorkflow apply, OAuth get/patch, verification and allowed-workflow update.
+Single-cluster installations use their intended cluster context throughout.
+
 ### Step 1 — Apply the ClusterWorkflowTemplate
 
 The `ClusterWorkflowTemplate` defines the reusable lint step and must be applied before the `ClusterWorkflow` that references it:
