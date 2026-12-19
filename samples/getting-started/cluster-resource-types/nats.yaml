@@ -169,7 +169,7 @@ spec:
     # serves the client port. The HTTPRoute below just routes the gateway
     # to that monitoring port — no separate admin pod is needed.
     - id: admin-route
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute

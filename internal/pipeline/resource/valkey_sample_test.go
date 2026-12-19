@@ -142,3 +142,44 @@ func TestSamples_RenderWithEgressOnlyEnvironment(t *testing.T) {
 		})
 	}
 }
+
+// TestSamples_SkipAdminWithoutHTTPListener covers an external ingress endpoint
+// that has neither an http nor an https listener. There is no admin URL to
+// build, so the admin resources must not render either.
+func TestSamples_SkipAdminWithoutHTTPListener(t *testing.T) {
+	dp := &v1alpha1.DataPlane{
+		Spec: v1alpha1.DataPlaneSpec{
+			Gateway: v1alpha1.GatewaySpec{
+				Ingress: &v1alpha1.GatewayNetworkSpec{
+					External: &v1alpha1.GatewayEndpointSpec{
+						Name:      "dp-ingress",
+						Namespace: "gateway",
+					},
+				},
+			},
+		},
+	}
+
+	for _, file := range []string{"valkey.yaml", "postgres.yaml", "nats.yaml"} {
+		t.Run(file, func(t *testing.T) {
+			input := makeRenderInput(loadSampleSpec(t, file))
+			input.DataPlane = BuildDataPlaneContext(dp)
+			input.Environment = BuildEnvironmentContext(&v1alpha1.Environment{}, dp)
+			setEnvConfigs(t, input, map[string]any{"adminEnabled": true})
+
+			got, err := NewPipeline().RenderManifests(t.Context(), input)
+			require.NoError(t, err)
+			for _, e := range got.Entries {
+				require.NotContains(t, e.ID, "admin", "admin resources need an http or https listener")
+			}
+
+			resolved, err := NewPipeline().ResolveOutputs(t.Context(), input, nil)
+			require.NoError(t, err)
+			for _, ro := range resolved {
+				if ro.Name == "adminURL" {
+					require.Equal(t, "no-gateway-configured", ro.Value)
+				}
+			}
+		})
+	}
+}
