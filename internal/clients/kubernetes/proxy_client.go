@@ -14,7 +14,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"sort"
 	"strings"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -36,6 +39,13 @@ type ProxyClient struct {
 	crName      string
 	httpClient  *http.Client
 	scheme      *runtime.Scheme
+}
+
+// APIResourceMapping identifies a served Kubernetes resource and its scope.
+type APIResourceMapping struct {
+	GVK        schema.GroupVersionKind
+	GVR        schema.GroupVersionResource
+	Namespaced bool
 }
 
 // NewProxyClient creates a new proxy client for accessing a data plane or workflow plane through the cluster gateway
@@ -150,7 +160,33 @@ func (pc *ProxyClient) List(ctx context.Context, list client.ObjectList, opts ..
 		return err
 	}
 
-	apiPath, err := pc.buildListPath(gvk, listOpts.Namespace)
+	mapping := APIResourceMapping{
+		GVK:        gvk,
+		GVR:        schema.GroupVersionResource{Group: gvk.Group, Version: gvk.Version, Resource: pluralizeKind(gvk.Kind)},
+		Namespaced: isNamespaced(gvk),
+	}
+	return pc.listWithResourceMapping(ctx, list, mapping, listOpts)
+}
+
+// ListWithResourceMapping lists objects using a resource mapping obtained from API discovery.
+func (pc *ProxyClient) ListWithResourceMapping(ctx context.Context, list client.ObjectList, mapping APIResourceMapping, opts ...client.ListOption) error {
+	listOpts := &client.ListOptions{}
+	for _, opt := range opts {
+		opt.ApplyToList(listOpts)
+	}
+
+	listGVK, err := getGVKForList(list, pc.scheme)
+	if err != nil {
+		return err
+	}
+	if listGVK != mapping.GVK {
+		return fmt.Errorf("list GVK %s does not match resource mapping GVK %s", listGVK, mapping.GVK)
+	}
+	return pc.listWithResourceMapping(ctx, list, mapping, listOpts)
+}
+
+func (pc *ProxyClient) listWithResourceMapping(ctx context.Context, list client.ObjectList, mapping APIResourceMapping, listOpts *client.ListOptions) error {
+	apiPath, err := pc.buildListPathForMapping(mapping, listOpts.Namespace)
 	if err != nil {
 		return err
 	}
@@ -164,30 +200,348 @@ func (pc *ProxyClient) List(ctx context.Context, list client.ObjectList, opts ..
 
 	req, err := http.NewRequestWithContext(ctx, "GET", proxyURL, nil)
 	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
+		return fmt.Errorf("failed to create list request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := pc.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("proxy request failed: %w", err)
+		return fmt.Errorf("proxy list request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return pc.handleErrorResponse(resp, gvk, "")
+		return pc.handleErrorResponse(resp, mapping.GVK, "")
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("failed to read response: %w", err)
+		return fmt.Errorf("failed to read list response: %w", err)
 	}
 
 	if err := json.Unmarshal(body, list); err != nil {
-		return fmt.Errorf("failed to decode response: %w", err)
+		return fmt.Errorf("failed to decode list response: %w", err)
 	}
 
 	return nil
+}
+
+// FindAlternativeResource discovers a served version of the requested GroupKind.
+// It prefers the requested version if it still serves the kind and returns
+// no mapping if no served version exposes the kind.
+func (pc *ProxyClient) FindAlternativeResource(ctx context.Context, requested schema.GroupVersionKind) (APIResourceMapping, bool, error) {
+	if requested.Group == "" {
+		return pc.findCoreResourceMapping(ctx, requested)
+	}
+	if err := validatePathSegments(requested, "", "", ""); err != nil {
+		return APIResourceMapping{}, false, err
+	}
+	return pc.findNamedResourceMapping(ctx, requested)
+}
+
+// discoverNamedVersions returns nil, nil only for a recognized absent group.
+func (pc *ProxyClient) discoverNamedVersions(ctx context.Context, requested schema.GroupVersionKind) ([]string, error) {
+	statusCode, body, err := pc.getDiscoveryDocument(ctx, "/apis/"+requested.Group)
+	if err != nil {
+		return nil, err
+	}
+	if statusCode == http.StatusNotFound {
+		if isKubernetesNotFoundStatus(body) {
+			return nil, nil
+		}
+		definitelyAbsent, ambiguous := classifyDiscoveryNotFound(body)
+		if definitelyAbsent {
+			return nil, nil
+		}
+		if ambiguous != "" {
+			return nil, fmt.Errorf("ambiguous API group discovery 404: %s", ambiguous)
+		}
+	}
+	if statusCode != http.StatusOK {
+		return nil, fmt.Errorf("API group discovery for %q returned HTTP %d: %s", requested.Group, statusCode, body)
+	}
+
+	var apiGroup metav1.APIGroup
+	if err := json.Unmarshal(body, &apiGroup); err != nil {
+		return nil, fmt.Errorf("failed to decode API group discovery for %q: %w", requested.Group, err)
+	}
+	if apiGroup.Name != requested.Group {
+		return nil, fmt.Errorf("API group discovery for %q returned group %q", requested.Group, apiGroup.Name)
+	}
+
+	return orderedNamedVersions(apiGroup, requested)
+}
+
+func (pc *ProxyClient) findNamedResourceMapping(ctx context.Context, requested schema.GroupVersionKind) (APIResourceMapping, bool, error) {
+	orderedVersions, err := pc.discoverNamedVersions(ctx, requested)
+	if err != nil || orderedVersions == nil {
+		return APIResourceMapping{}, false, err
+	}
+
+	var staleVersions []string
+	for _, version := range orderedVersions {
+		mapping, found, stale, err := pc.discoverNamedResourceInVersion(ctx, requested, version)
+		if err != nil || found {
+			return mapping, found, err
+		}
+		if stale {
+			staleVersions = append(staleVersions, version)
+		}
+	}
+	if len(staleVersions) > 0 {
+		return APIResourceMapping{}, false, fmt.Errorf("advertised API version %s/%s became unavailable during discovery; retry", requested.Group, strings.Join(staleVersions, ", "))
+	}
+
+	// Another kind can keep a version available after the requested kind moves.
+	// Recheck the group once before accepting a negative scan. This detects
+	// version set changes, but cannot make the resource reads atomic.
+	refreshed, err := pc.discoverNamedVersions(ctx, requested)
+	if err != nil || refreshed == nil {
+		return APIResourceMapping{}, false, err
+	}
+	// Priority only affects probe order. Both lists are already deduplicated.
+	slices.Sort(orderedVersions)
+	slices.Sort(refreshed)
+	if !slices.Equal(orderedVersions, refreshed) {
+		return APIResourceMapping{}, false, fmt.Errorf("advertised API versions for %q changed during discovery from %v to %v; retry", requested.Group, orderedVersions, refreshed)
+	}
+	return APIResourceMapping{}, false, nil
+}
+
+func orderedNamedVersions(apiGroup metav1.APIGroup, requested schema.GroupVersionKind) ([]string, error) {
+	parseVersion := func(version metav1.GroupVersionForDiscovery) (string, error) {
+		groupVersion := version.GroupVersion
+		parsed, err := schema.ParseGroupVersion(groupVersion)
+		if err != nil {
+			return "", fmt.Errorf("invalid discovered group version %q: %w", groupVersion, err)
+		}
+		if parsed.Version == "" || (version.Version != "" && version.Version != parsed.Version) {
+			return "", fmt.Errorf("invalid discovered group version %q for version %q", groupVersion, version.Version)
+		}
+		if parsed.Group != requested.Group {
+			return "", fmt.Errorf("discovered group version %q belongs to group %q, want %q", groupVersion, parsed.Group, requested.Group)
+		}
+		return parsed.Version, nil
+	}
+
+	versions := make([]string, 0, len(apiGroup.Versions))
+	for _, version := range apiGroup.Versions {
+		name, err := parseVersion(version)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(versions, name) {
+			versions = append(versions, name)
+		}
+	}
+	if len(versions) == 0 {
+		return nil, fmt.Errorf("API group discovery for %q advertised no versions", requested.Group)
+	}
+
+	preferredVersion := ""
+	if apiGroup.PreferredVersion != (metav1.GroupVersionForDiscovery{}) {
+		preferred, err := parseVersion(apiGroup.PreferredVersion)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(versions, preferred) {
+			return nil, fmt.Errorf("API group %q did not advertise its preferred version %q", requested.Group, preferred)
+		}
+		preferredVersion = preferred
+	}
+	ordered := make([]string, 0, len(versions))
+	if slices.Contains(versions, requested.Version) {
+		ordered = append(ordered, requested.Version)
+	}
+	if preferredVersion != "" && preferredVersion != requested.Version {
+		ordered = append(ordered, preferredVersion)
+	}
+	alternatives := make([]string, 0, len(versions))
+	for _, version := range versions {
+		if version != requested.Version && version != preferredVersion {
+			alternatives = append(alternatives, version)
+		}
+	}
+	sort.Strings(alternatives)
+	return append(ordered, alternatives...), nil
+}
+
+func (pc *ProxyClient) discoverNamedResourceInVersion(ctx context.Context, requested schema.GroupVersionKind, version string) (APIResourceMapping, bool, bool, error) {
+	gvk := requested
+	gvk.Version = version
+	if err := validatePathSegments(gvk, "", "", ""); err != nil {
+		return APIResourceMapping{}, false, false, err
+	}
+	path := fmt.Sprintf("/apis/%s/%s", requested.Group, version)
+	statusCode, body, err := pc.getDiscoveryDocument(ctx, path)
+	if err != nil {
+		return APIResourceMapping{}, false, false, err
+	}
+	if statusCode == http.StatusNotFound {
+		if isKubernetesNotFoundStatus(body) {
+			return APIResourceMapping{}, false, true, nil
+		}
+		definitelyAbsent, ambiguous := classifyDiscoveryNotFound(body)
+		if definitelyAbsent {
+			return APIResourceMapping{}, false, true, nil
+		}
+		if ambiguous != "" {
+			return APIResourceMapping{}, false, false, fmt.Errorf("ambiguous API version discovery 404 for %q: %s", path, ambiguous)
+		}
+	}
+	if statusCode != http.StatusOK {
+		return APIResourceMapping{}, false, false, fmt.Errorf("API version discovery for %q returned HTTP %d: %s", path, statusCode, body)
+	}
+
+	var resources metav1.APIResourceList
+	if err := json.Unmarshal(body, &resources); err != nil {
+		return APIResourceMapping{}, false, false, fmt.Errorf("failed to decode API resource discovery for %q: %w", path, err)
+	}
+	if resources.GroupVersion != requested.Group+"/"+version {
+		return APIResourceMapping{}, false, false, fmt.Errorf("API resource discovery for %q returned groupVersion %q", path, resources.GroupVersion)
+	}
+	for _, resource := range resources.APIResources {
+		if resource.Kind != requested.Kind || strings.Contains(resource.Name, "/") {
+			continue
+		}
+		mapping := APIResourceMapping{
+			GVK:        gvk,
+			GVR:        schema.GroupVersionResource{Group: requested.Group, Version: version, Resource: resource.Name},
+			Namespaced: resource.Namespaced,
+		}
+		if err := mapping.validate(); err != nil {
+			return APIResourceMapping{}, false, false, err
+		}
+		if err := validatePathSegments(mapping.GVK, mapping.GVR.Resource, "", ""); err != nil {
+			return APIResourceMapping{}, false, false, err
+		}
+		return mapping, true, false, nil
+	}
+	return APIResourceMapping{}, false, false, nil
+}
+
+const discoveryRequestTimeout = 30 * time.Second
+
+func (pc *ProxyClient) getDiscoveryDocument(ctx context.Context, path string) (int, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, discoveryRequestTimeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pc.buildProxyURL(path), nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed to create discovery request: %w", err)
+	}
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := pc.httpClient.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("API discovery request for %q failed: %w", path, err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed to read API discovery response for %q: %w", path, err)
+	}
+	return resp.StatusCode, body, nil
+}
+
+func (pc *ProxyClient) findCoreResourceMapping(ctx context.Context, requested schema.GroupVersionKind) (APIResourceMapping, bool, error) {
+	statusCode, body, err := pc.getDiscoveryDocument(ctx, "/api")
+	if err != nil {
+		return APIResourceMapping{}, false, err
+	}
+	if statusCode == http.StatusNotFound {
+		if isKubernetesNotFoundStatus(body) {
+			return APIResourceMapping{}, false, nil
+		}
+		definitelyAbsent, ambiguous := classifyDiscoveryNotFound(body)
+		if definitelyAbsent {
+			return APIResourceMapping{}, false, nil
+		}
+		if ambiguous != "" {
+			return APIResourceMapping{}, false, fmt.Errorf("ambiguous core API discovery 404: %s", ambiguous)
+		}
+	}
+	if statusCode != http.StatusOK {
+		return APIResourceMapping{}, false, fmt.Errorf("core API discovery returned HTTP %d: %s", statusCode, body)
+	}
+	var versions metav1.APIVersions
+	if err := json.Unmarshal(body, &versions); err != nil {
+		return APIResourceMapping{}, false, fmt.Errorf("failed to decode core API discovery: %w", err)
+	}
+	if len(versions.Versions) == 0 {
+		return APIResourceMapping{}, false, fmt.Errorf("core API discovery advertised no versions")
+	}
+
+	ordered := append([]string(nil), versions.Versions...)
+	sort.Strings(ordered)
+	if slices.Contains(ordered, requested.Version) {
+		ordered = append([]string{requested.Version}, ordered...)
+		ordered = slices.Compact(ordered)
+	}
+	for _, version := range ordered {
+		path := "/api/" + version
+		statusCode, body, err := pc.getDiscoveryDocument(ctx, path)
+		if err != nil {
+			return APIResourceMapping{}, false, err
+		}
+		if statusCode == http.StatusNotFound {
+			if isKubernetesNotFoundStatus(body) {
+				continue
+			}
+			definitelyAbsent, ambiguous := classifyDiscoveryNotFound(body)
+			if definitelyAbsent {
+				continue
+			}
+			if ambiguous != "" {
+				return APIResourceMapping{}, false, fmt.Errorf("ambiguous core API version discovery 404 for %q: %s", path, ambiguous)
+			}
+		}
+		if statusCode != http.StatusOK {
+			return APIResourceMapping{}, false, fmt.Errorf("core API version discovery for %q returned HTTP %d: %s", path, statusCode, body)
+		}
+		var resources metav1.APIResourceList
+		if err := json.Unmarshal(body, &resources); err != nil {
+			return APIResourceMapping{}, false, fmt.Errorf("failed to decode core API resource discovery for %q: %w", path, err)
+		}
+		if resources.GroupVersion != "v1" && resources.GroupVersion != version {
+			return APIResourceMapping{}, false, fmt.Errorf("core API resource discovery for %q returned groupVersion %q", path, resources.GroupVersion)
+		}
+		for _, resource := range resources.APIResources {
+			if resource.Kind == requested.Kind && !strings.Contains(resource.Name, "/") {
+				mapping := APIResourceMapping{
+					GVK:        schema.GroupVersionKind{Group: "", Version: version, Kind: requested.Kind},
+					GVR:        schema.GroupVersionResource{Group: "", Version: version, Resource: resource.Name},
+					Namespaced: resource.Namespaced,
+				}
+				if err := mapping.validate(); err != nil {
+					return APIResourceMapping{}, false, err
+				}
+				return mapping, true, nil
+			}
+		}
+	}
+	return APIResourceMapping{}, false, nil
+}
+
+func isKubernetesNotFoundStatus(body []byte) bool {
+	var status metav1.Status
+	if err := json.Unmarshal(body, &status); err != nil {
+		return false
+	}
+	return status.Status == metav1.StatusFailure &&
+		status.Reason == metav1.StatusReasonNotFound
+}
+
+func classifyDiscoveryNotFound(body []byte) (definitelyAbsent bool, ambiguous string) {
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 {
+		return false, "empty 404 response"
+	}
+	if bytes.Equal(trimmed, []byte("404 page not found")) {
+		return true, ""
+	}
+	return false, fmt.Sprintf("unexpected 404 body %q", trimmed)
 }
 
 // Create creates an object in the data plane Kubernetes API via the cluster gateway
@@ -350,8 +704,18 @@ func (pc *ProxyClient) Delete(ctx context.Context, obj client.Object, opts ...cl
 	if err != nil {
 		return err
 	}
+	mapping := mappingForGVK(gvk)
+	return pc.deleteWithResourceMapping(ctx, obj, mapping, false, opts...)
+}
 
-	apiPath, err := pc.buildDeletePath(gvk, obj.GetNamespace(), obj.GetName())
+// DeleteWithResourceMapping deletes an object using a mapping discovered during
+// the current reconciliation. It does not retain mappings between operations.
+func (pc *ProxyClient) DeleteWithResourceMapping(ctx context.Context, obj client.Object, mapping APIResourceMapping, opts ...client.DeleteOption) error {
+	return pc.deleteWithResourceMapping(ctx, obj, mapping, true, opts...)
+}
+
+func (pc *ProxyClient) deleteWithResourceMapping(ctx context.Context, obj client.Object, mapping APIResourceMapping, classifyNotFound bool, opts ...client.DeleteOption) error {
+	apiPath, err := pc.buildGetPathForMapping(mapping, obj.GetNamespace(), obj.GetName())
 	if err != nil {
 		return err
 	}
@@ -385,8 +749,37 @@ func (pc *ProxyClient) Delete(ctx context.Context, obj client.Object, opts ...cl
 
 	// Any 2xx is a success, as with the controller-runtime client: the API server answers
 	// 202 when the object is not deleted at once.
-	if (resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices) && resp.StatusCode != http.StatusNotFound {
-		return pc.handleErrorResponse(resp, gvk, obj.GetName())
+	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+		return nil
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		if !classifyNotFound {
+			return nil
+		}
+		body, readErr := io.ReadAll(resp.Body)
+		if readErr != nil {
+			return fmt.Errorf("failed to read delete NotFound response: %w", readErr)
+		}
+		var status metav1.Status
+		if json.Unmarshal(body, &status) == nil &&
+			status.Status == metav1.StatusFailure &&
+			status.Reason == metav1.StatusReasonNotFound &&
+			status.Details != nil &&
+			status.Details.Name == obj.GetName() {
+			detailsKind := status.Details.Kind
+			if strings.EqualFold(detailsKind, mapping.GVK.Kind) ||
+				strings.EqualFold(detailsKind, mapping.GVR.Resource) ||
+				strings.EqualFold(detailsKind, pluralizeKind(mapping.GVK.Kind)) {
+				return nil
+			}
+		}
+		if isKubernetesNotFoundStatus(body) {
+			return pc.handleErrorResponseWithBody(resp, mapping.GVK, obj.GetName(), body)
+		}
+		return fmt.Errorf("delete request returned ambiguous HTTP 404: %s", string(body))
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return pc.handleErrorResponse(resp, mapping.GVK, obj.GetName())
 	}
 
 	return nil
@@ -594,21 +987,29 @@ func (psr *proxySubResourceClient) Apply(ctx context.Context, obj runtime.ApplyC
 
 // buildGetPath builds the Kubernetes API path for a GET request
 func (pc *ProxyClient) buildGetPath(gvk schema.GroupVersionKind, namespace, name string) (string, error) {
-	resource := pluralizeKind(gvk.Kind)
+	return pc.buildGetPathForMapping(mappingForGVK(gvk), namespace, name)
+}
+
+func (pc *ProxyClient) buildGetPathForMapping(mapping APIResourceMapping, namespace, name string) (string, error) {
+	if err := mapping.validate(); err != nil {
+		return "", err
+	}
+	gvk := mapping.GVK
+	resource := mapping.GVR.Resource
 	if err := validatePathSegments(gvk, resource, namespace, name); err != nil {
 		return "", err
 	}
 
 	// Core API group (empty string)
 	if gvk.Group == "" {
-		if namespace != "" && isNamespaced(gvk) {
+		if namespace != "" && mapping.Namespaced {
 			return fmt.Sprintf("/api/%s/namespaces/%s/%s/%s", gvk.Version, namespace, resource, name), nil
 		}
 		return fmt.Sprintf("/api/%s/%s/%s", gvk.Version, resource, name), nil
 	}
 
 	// Non-core API groups (e.g., apps, batch, networking.k8s.io)
-	if namespace != "" && isNamespaced(gvk) {
+	if namespace != "" && mapping.Namespaced {
 		return fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", gvk.Group, gvk.Version, namespace, resource, name), nil
 	}
 	return fmt.Sprintf("/apis/%s/%s/%s/%s", gvk.Group, gvk.Version, resource, name), nil
@@ -616,24 +1017,49 @@ func (pc *ProxyClient) buildGetPath(gvk schema.GroupVersionKind, namespace, name
 
 // buildListPath builds the Kubernetes API path for a LIST request
 func (pc *ProxyClient) buildListPath(gvk schema.GroupVersionKind, namespace string) (string, error) {
-	resource := pluralizeKind(gvk.Kind)
+	return pc.buildListPathForMapping(mappingForGVK(gvk), namespace)
+}
+
+func (pc *ProxyClient) buildListPathForMapping(mapping APIResourceMapping, namespace string) (string, error) {
+	if err := mapping.validate(); err != nil {
+		return "", err
+	}
+	gvk := mapping.GVK
+	resource := mapping.GVR.Resource
 	if err := validatePathSegments(gvk, resource, namespace, ""); err != nil {
 		return "", err
 	}
 
 	// Core API group (empty string)
 	if gvk.Group == "" {
-		if namespace != "" && isNamespaced(gvk) {
+		if namespace != "" && mapping.Namespaced {
 			return fmt.Sprintf("/api/%s/namespaces/%s/%s", gvk.Version, namespace, resource), nil
 		}
 		return fmt.Sprintf("/api/%s/%s", gvk.Version, resource), nil
 	}
 
 	// Non-core API groups (e.g., apps, batch, networking.k8s.io)
-	if namespace != "" && isNamespaced(gvk) {
+	if namespace != "" && mapping.Namespaced {
 		return fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", gvk.Group, gvk.Version, namespace, resource), nil
 	}
 	return fmt.Sprintf("/apis/%s/%s/%s", gvk.Group, gvk.Version, resource), nil
+}
+
+func mappingForGVK(gvk schema.GroupVersionKind) APIResourceMapping {
+	return APIResourceMapping{
+		GVK:        gvk,
+		GVR:        schema.GroupVersionResource{Group: gvk.Group, Version: gvk.Version, Resource: pluralizeKind(gvk.Kind)},
+		Namespaced: isNamespaced(gvk),
+	}
+}
+
+func (mapping APIResourceMapping) validate() error {
+	if mapping.GVK.Kind == "" || mapping.GVR.Resource == "" ||
+		mapping.GVK.Group != mapping.GVR.Group || mapping.GVK.Version != mapping.GVR.Version {
+		return fmt.Errorf("invalid API resource mapping: GVK %s does not match GVR %s",
+			mapping.GVK, mapping.GVR)
+	}
+	return nil
 }
 
 // validatePathSegments checks that each part of a request path is a single
@@ -758,7 +1184,10 @@ func (pc *ProxyClient) buildSubResourcePatchQueryParams(opts *client.SubResource
 // handleErrorResponse converts HTTP error responses to Kubernetes API errors
 func (pc *ProxyClient) handleErrorResponse(resp *http.Response, gvk schema.GroupVersionKind, name string) error {
 	body, _ := io.ReadAll(resp.Body)
+	return pc.handleErrorResponseWithBody(resp, gvk, name, body)
+}
 
+func (pc *ProxyClient) handleErrorResponseWithBody(resp *http.Response, gvk schema.GroupVersionKind, name string, body []byte) error {
 	// Try to parse as Kubernetes Status object
 	var status metav1.Status
 	if err := json.Unmarshal(body, &status); err == nil && status.Status == "Failure" {

@@ -123,7 +123,7 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *openri
 	// STEP 3: List all live resources we manage. Everything is deleted, so nothing is
 	// desired, but the kinds in spec.resources are searched with the recorded ones.
 	gvks := cleanupGVKs(release, r.specResources(ctx, release), targetPlaneDataPlane)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
+	liveResources, mappings, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
@@ -139,7 +139,7 @@ func (r *Reconciler) finalizeDataPlane(ctx context.Context, old, release *openri
 	plan := planCleanup(release, renderedSet{}, liveResources)
 
 	// STEP 4: Give back and delete
-	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
+	if err := r.cleanUp(ctx, planeClient, plan, mappings); err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
 			return ctrl.Result{}, updateErr
@@ -195,7 +195,7 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *openrit
 
 	// STEP 3: List the obs-plane resource types managed by this release
 	releaseResourceGVKs := r.intersectObsPlaneGVKs(ctx, release)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, releaseResourceGVKs)
+	liveResources, mappings, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, releaseResourceGVKs)
 	if err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
@@ -207,7 +207,7 @@ func (r *Reconciler) finalizeObsPlane(ctx context.Context, old, release *openrit
 	plan := planCleanup(release, renderedSet{}, liveResources)
 
 	// STEP 4: Give back and delete
-	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
+	if err := r.cleanUp(ctx, planeClient, plan, mappings); err != nil {
 		meta.SetStatusCondition(&release.Status.Conditions, NewRenderedReleaseCleanupFailedCondition(release.Generation, err))
 		if updateErr := controller.UpdateStatusConditions(ctx, r.Client, old, release); updateErr != nil {
 			return ctrl.Result{}, updateErr

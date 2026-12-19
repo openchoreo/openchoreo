@@ -234,7 +234,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// and every kind recorded in status.appliedKinds, to ensure we find all resources that
 	// might need cleanup, preventing resource leaks
 	gvks := cleanupGVKs(release, desiredResources, targetPlane)
-	liveResources, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
+	liveResources, mappings, err := r.listLiveResourcesByGVKs(ctx, planeClient, release, gvks)
 	if err != nil {
 		logger.Error(err, "Failed to list live resources from target plane", "targetPlane", targetPlane)
 		return ctrl.Result{}, err
@@ -247,7 +247,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// back. The claims' own reads find those of a kind that isn't listed.
 	rendered := renderedSetOf(desiredResources)
 	plan := planCleanup(release, rendered, slices.Concat(liveResources, observed.live))
-	if err := r.cleanUp(ctx, planeClient, plan); err != nil {
+	if err := r.cleanUp(ctx, planeClient, plan, mappings); err != nil {
 		logger.Error(err, "Failed to clean up stale resources")
 		return ctrl.Result{}, err
 	}
@@ -725,19 +725,16 @@ func findAllKnownGVKs(desiredResources []*unstructured.Unstructured, appliedReso
 }
 
 // listLiveResourcesByGVKs queries specific resource types with label selector
-func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openritiv1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, error) {
+func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient client.Client, release *openritiv1alpha1.RenderedRelease, gvks []schema.GroupVersionKind) ([]*unstructured.Unstructured, map[schema.GroupVersionKind]kubernetesClient.APIResourceMapping, error) {
 	var allLiveResources []*unstructured.Unstructured
+	mappings := make(map[schema.GroupVersionKind]kubernetesClient.APIResourceMapping)
+	type alternativeResourceClient interface {
+		FindAlternativeResource(context.Context, schema.GroupVersionKind) (kubernetesClient.APIResourceMapping, bool, error)
+		ListWithResourceMapping(context.Context, client.ObjectList, kubernetesClient.APIResourceMapping, ...client.ListOption) error
+	}
 
 	// Query each GVK with our label selector
 	for _, gvk := range gvks {
-		// Create unstructured list for this GVK
-		list := &unstructured.UnstructuredList{}
-		list.SetGroupVersionKind(schema.GroupVersionKind{
-			Group:   gvk.Group,
-			Version: gvk.Version,
-			Kind:    gvk.Kind + "List", // e.g., "Deployment" -> "DeploymentList"
-		})
-
 		// Build label selector
 		labelSelector := metav1.LabelSelector{
 			MatchLabels: map[string]string{
@@ -747,25 +744,45 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 		}
 		selector, err := metav1.LabelSelectorAsSelector(&labelSelector)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create label selector: %w", err)
+			return nil, nil, fmt.Errorf("failed to create label selector: %w", err)
 		}
 
+		list := &unstructured.UnstructuredList{}
+		list.SetGroupVersionKind(schema.GroupVersionKind{
+			Group:   gvk.Group,
+			Version: gvk.Version,
+			Kind:    gvk.Kind + "List",
+		})
+		listOptions := &client.ListOptions{LabelSelector: selector}
+
 		// List resources with label selector
-		if err := planeClient.List(ctx, list, &client.ListOptions{
-			LabelSelector: selector,
-		}); err != nil {
-			if apimeta.IsNoMatchError(err) {
-				// GVK is not registered in this cluster — silently skip
+		err = planeClient.List(ctx, list, listOptions)
+		if err != nil && (apimeta.IsNoMatchError(err) || apierrors.IsNotFound(err)) {
+			resolver, canResolve := planeClient.(alternativeResourceClient)
+			if !canResolve {
 				continue
 			}
-			// ProxyClient reports a kind the plane does not serve as NotFound, since the plane's
-			// API server answers its list with a 404. Neither the gateway nor the agent answers
-			// 404 on this path, so there are no objects of this kind, such as after the release
-			// deleted the CRD that served it.
-			if apierrors.IsNotFound(err) {
+			mapping, found, resolveErr := resolver.FindAlternativeResource(ctx, gvk)
+			if resolveErr != nil {
+				return nil, nil, fmt.Errorf("failed to discover a served version for %s: %w", gvk.String(), resolveErr)
+			}
+			if !found {
 				continue
 			}
-			return nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
+
+			list = &unstructured.UnstructuredList{}
+			list.SetGroupVersionKind(schema.GroupVersionKind{
+				Group:   mapping.GVK.Group,
+				Version: mapping.GVK.Version,
+				Kind:    mapping.GVK.Kind + "List",
+			})
+			if err := resolver.ListWithResourceMapping(ctx, list, mapping, listOptions); err != nil {
+				return nil, nil, fmt.Errorf("failed to list resources for discovered version %s: %w", mapping.GVK.String(), err)
+			}
+			mappings[mapping.GVK] = mapping
+			gvk = mapping.GVK
+		} else if err != nil {
+			return nil, nil, fmt.Errorf("failed to list resources for %s: %w", gvk.String(), err)
 		}
 
 		// Stamp each item with the GVK it was listed under: live resources are paired
@@ -779,7 +796,7 @@ func (r *Reconciler) listLiveResourcesByGVKs(ctx context.Context, planeClient cl
 		}
 	}
 
-	return allLiveResources, nil
+	return allLiveResources, mappings, nil
 }
 
 // getStableRequeueInterval returns the requeue interval for stable resources: the
