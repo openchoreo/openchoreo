@@ -964,3 +964,33 @@ esac
 		})
 	}
 }
+
+func TestQuickStartInstaller_InheritedCleanupState(t *testing.T) {
+	installer, err := os.ReadFile("../../install/quick-start/install.sh")
+	require.NoError(t, err)
+	helpers, err := os.ReadFile("../../install/quick-start/.helpers.sh")
+	require.NoError(t, err)
+	config, err := os.ReadFile("../../install/quick-start/.config.sh")
+	require.NoError(t, err)
+	dir := t.TempDir()
+	for name, data := range map[string][]byte{"install.sh": installer, ".helpers.sh": helpers, ".config.sh": config} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), data, 0600))
+	}
+	for _, args := range [][]string{{"--help"}, {"--invalid-option"}} {
+		t.Run(args[0], func(t *testing.T) {
+			callerFile := filepath.Join(t.TempDir(), "caller-kubeconfig")
+			require.NoError(t, os.WriteFile(callerFile, []byte("caller-owned"), 0600))
+			cmd := exec.Command("bash", append([]string{filepath.Join(dir, "install.sh")}, args...)...)
+			cmd.Env = append(os.Environ(), "QUICK_START_KUBECONFIG="+callerFile)
+			output, err := cmd.CombinedOutput()
+			if args[0] == "--help" {
+				require.NoError(t, err, string(output))
+			} else {
+				require.Error(t, err)
+			}
+			preserved, err := os.ReadFile(callerFile)
+			require.NoError(t, err)
+			require.Equal(t, "caller-owned", string(preserved))
+		})
+	}
+}
