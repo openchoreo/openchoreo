@@ -16,6 +16,7 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	projectpipeline "github.com/openchoreo/openchoreo/internal/pipeline/project"
+	"github.com/openchoreo/openchoreo/internal/revision"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -172,6 +173,14 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
+		// A deadline is load-dependent: it does not fail the revision.
+		revs := &openchoreov1alpha1.ProjectReleaseBindingRevisionList{}
+		Expect(k8sClient.List(ctx, revs, client.InNamespace(binding.Namespace),
+			client.MatchingLabels{revision.LabelKeyProjectReleaseBinding: binding.Name})).To(Succeed())
+		Expect(revs.Items).NotTo(BeEmpty())
+		for _, rev := range revs.Items {
+			Expect(rev.Status.Health).NotTo(Equal(openchoreov1alpha1.RevisionHealthFailed))
+		}
 	})
 
 	// Recovery: a ProjectRelease is immutable, so the fix is to re-pin the

@@ -6494,7 +6494,7 @@ paths:
 
         Rolling a project back re-applies the older ProjectRelease's resources to the project's
         data-plane namespace, so resources the current release added and the target does not
-        declare are removed from it. The response warns, with code RESOURCES_REMOVED, which
+        declare are removed from it. The response warns, with code ResourcesRemoved, which
         resources those are. Bindings in Observe mode apply nothing and record no revisions, so
         they cannot be rolled back.
 
