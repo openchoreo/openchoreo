@@ -74,6 +74,7 @@ import (
 	csisecretv1 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/secretstorecsi/v1"
 	"github.com/openriti-platform/openriti/internal/version"
 	authzrolebindingwebhook "github.com/openriti-platform/openriti/internal/webhook/authzrolebinding"
+	bindingrevisionwebhook "github.com/openriti-platform/openriti/internal/webhook/bindingrevision"
 	clusterauthzrolebindingwebhook "github.com/openriti-platform/openriti/internal/webhook/clusterauthzrolebinding"
 	clustercomponenttypewebhook "github.com/openriti-platform/openriti/internal/webhook/clustercomponenttype"
 	clusterendpointtypewebhook "github.com/openriti-platform/openriti/internal/webhook/clusterendpointtype"
@@ -613,6 +614,8 @@ func main() {
 			{"ClusterTrait", clustertraitwebhook.SetupClusterTraitWebhookWithManager},
 			{"ComponentRelease", componentreleasewebhook.SetupComponentReleaseWebhookWithManager},
 			{"ReleaseBinding", releasebindingwebhook.SetupReleaseBindingWebhookWithManager},
+			{"ReleaseBindingRevision", bindingrevisionwebhook.SetupReleaseBindingRevisionWebhookWithManager},
+			{"ResourceReleaseBindingRevision", bindingrevisionwebhook.SetupResourceReleaseBindingRevisionWebhookWithManager},
 			{"ResourceType", resourcetypewebhook.SetupResourceTypeWebhookWithManager},
 			{"ClusterResourceType", clusterresourcetypewebhook.SetupClusterResourceTypeWebhookWithManager},
 			{"ResourceRelease", resourcereleasewebhook.SetupResourceReleaseWebhookWithManager},
