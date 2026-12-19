@@ -287,7 +287,7 @@ func (s *resourceReleaseBindingService) DeleteResourceReleaseBindingRevision(ctx
 		CurrentRevision: binding.Status.CurrentRevision,
 		HighestRevision: binding.Status.HighestRevision,
 		SpecHash:        specHash,
-	}, req.DryRun); err != nil {
+	}, req); err != nil {
 		return nil, err
 	}
 
