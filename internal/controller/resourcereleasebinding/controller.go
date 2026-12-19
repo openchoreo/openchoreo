@@ -6,6 +6,7 @@ package resourcereleasebinding
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -281,6 +282,10 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	// failed: with no error when retrying cannot help (a render error, an
 	// ownership conflict), and otherwise with the error.
 	syncFailed = rr == nil && (err == nil || !revision.Retryable(err))
+	if _, ok := errors.AsType[*transientRenderError](err); ok {
+		// Synced is False; the deferred aggregator handles Ready.
+		return ctrl.Result{}, nil
+	}
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -293,6 +298,13 @@ func (r *Reconciler) reconcile(ctx context.Context, old, binding *openchoreov1al
 	retryAfter := r.evaluateReadiness(ctx, binding, release, environment, dataPlane, resource, project, rr)
 	return ctrl.Result{RequeueAfter: retryAfter}, nil
 }
+
+// transientRenderError is a render that stopped for a reason a later render
+// can clear (its deadline): it leaves the binding's revision health as it was.
+type transientRenderError struct{ err error }
+
+func (e *transientRenderError) Error() string { return e.err.Error() }
+func (e *transientRenderError) Unwrap() error { return e.err }
 
 // renderAndEmit drives the pipeline against the snapshot and writes the
 // resulting RenderedRelease. Returns the live RenderedRelease on success
@@ -333,6 +345,12 @@ func (r *Reconciler) renderAndEmit(
 		markSyncedFalse(binding, ReasonRenderingFailed,
 			fmt.Sprintf("Failed to render manifests: %v", err))
 		logger.Info("Pipeline render failed", "error", err)
+		// A render deadline is load-dependent, so it does not fail the
+		// revision; an invalid template does. Neither is returned for a
+		// requeue: rendering the same inputs again is left to the next change.
+		if revision.Retryable(err) {
+			return nil, &transientRenderError{err: err}
+		}
 		return nil, nil
 	}
 
