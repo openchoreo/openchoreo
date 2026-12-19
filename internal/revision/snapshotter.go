@@ -398,8 +398,18 @@ func (s *Snapshotter[B, R]) ObserveHealth(ctx context.Context, binding B,
 // switches to observing resources it does not manage) calls it so that no
 // revision reads active while none is applied. It is safe to call on every
 // reconcile: only revisions still marked active are written.
+//
+// While the binding's status still names a current revision -- the reconcile
+// that switches it to observing -- the revisions are read from the apiserver:
+// a revision reactivated by a rollback just before may still read inactive in
+// the cache, and skipping it would leave it active once the caller clears the
+// current revision. Later reconciles find nothing active in the cache.
 func (s *Snapshotter[B, R]) Deactivate(ctx context.Context, binding B) error {
-	revs, err := s.list(ctx, s.Client, binding)
+	reader := client.Reader(s.Client)
+	if s.Adapter.CurrentRevision(binding) != "" {
+		reader = s.reader()
+	}
+	revs, err := s.list(ctx, reader, binding)
 	if err != nil {
 		return err
 	}

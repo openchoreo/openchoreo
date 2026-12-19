@@ -446,19 +446,21 @@ func TestPBT_PreviousActiveFollowsActivationHistory(t *testing.T) {
 			sort.Slice(others, func(a, b int) bool { return others[a] < others[b] })
 			m.activate(rapid.SampledFrom(others).Draw(t, fmt.Sprintf("rb%d", i)), !legacy)
 		}
-		// Optionally delete some non-active revisions (history limit or by hand).
-		deleted := map[int64]bool{}
-		for n := range m.revs {
-			if n != m.active && rapid.Bool().Draw(t, fmt.Sprintf("del%d", n)) {
-				deleted[n] = true
-			}
-		}
-		var acts []Activation
+		// Revisions in number order, so each draw below goes to the same
+		// revision when rapid replays an input (map order would not).
 		keys := make([]int64, 0, len(m.revs))
 		for n := range m.revs {
 			keys = append(keys, n)
 		}
 		sort.Slice(keys, func(a, b int) bool { return keys[a] < keys[b] })
+		// Optionally delete some non-active revisions (history limit or by hand).
+		deleted := map[int64]bool{}
+		for _, n := range keys {
+			if n != m.active && rapid.Bool().Draw(t, fmt.Sprintf("del%d", n)) {
+				deleted[n] = true
+			}
+		}
+		var acts []Activation
 		for _, n := range keys {
 			if !deleted[n] {
 				acts = append(acts, Activation{Object: m.revs[n], Number: n})

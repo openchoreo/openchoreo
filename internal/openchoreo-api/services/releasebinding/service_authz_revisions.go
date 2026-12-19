@@ -40,6 +40,9 @@ func revisionCheckRequest(action, namespaceName string, rev *openchoreov1alpha1.
 
 func (s *releaseBindingServiceWithAuthz) ListReleaseBindingRevisions(ctx context.Context, namespaceName, componentName,
 	environment, binding string, opts services.ListOptions) (*services.ListResult[openchoreov1alpha1.ReleaseBindingRevision], error) {
+	if err := services.ValidateCursor(opts.Cursor); err != nil {
+		return nil, err
+	}
 	return services.FilteredList(ctx, opts, s.authz,
 		func(ctx context.Context, pageOpts services.ListOptions) (*services.ListResult[openchoreov1alpha1.ReleaseBindingRevision], error) {
 			return s.internal.ListReleaseBindingRevisions(ctx, namespaceName, componentName, environment, binding, pageOpts)
@@ -105,5 +108,8 @@ func (s *releaseBindingServiceWithAuthz) DeleteReleaseBindingRevision(ctx contex
 	if err := s.authz.Check(ctx, revisionCheckRequest(authz.ActionDeleteReleaseBindingRevision, namespaceName, rev)); err != nil {
 		return nil, err
 	}
+	// The delete acts only on the revision checked here, not on another
+	// created under its name since.
+	req.RevisionUID = rev.UID
 	return s.internal.DeleteReleaseBindingRevision(ctx, namespaceName, revisionName, req)
 }

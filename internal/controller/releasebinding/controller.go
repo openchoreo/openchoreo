@@ -806,7 +806,9 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openc
 		msg := fmt.Sprintf("Failed to render resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
-		outcome.syncFailed = true
+		// A render deadline is load-dependent: the retry this error triggers
+		// can succeed, so it does not fail the revision. Invalid templates do.
+		outcome.failSync(err)
 		logger.Error(err, "Failed to render resources")
 		return ctrl.Result{}, fmt.Errorf("failed to render resources: %w", err)
 	}

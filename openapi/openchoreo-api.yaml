@@ -14455,7 +14455,8 @@ components:
             Optional reason for the rollback. It is written to the binding's
             openchoreo.dev/change-message annotation with the restored spec, shown on the
             binding's RevisionReactivated event, and recorded in the audit log. A rollback
-            creates no revision, so it is not stored on one.
+            creates no revision and leaves the target's spec.message as it was: the reason is
+            stored in the target revision's status.activations[].message instead.
           example: Payments failing since r4
         expectedBindingGeneration:
           type: integer
