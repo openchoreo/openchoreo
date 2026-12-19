@@ -35,3 +35,52 @@ func TestChangedSincePreview_ActiveRevision(t *testing.T) {
 		})
 	}
 }
+
+func TestChangedSincePreview_ChangesAndWarnings(t *testing.T) {
+	change := func(field string, target any) gen.RollbackSpecChange {
+		return gen.RollbackSpecChange{Field: field, Target: target}
+	}
+	warning := func(code gen.RollbackWarningCode, message string) gen.RollbackWarning {
+		return gen.RollbackWarning{Code: code, Message: message}
+	}
+	tests := []struct {
+		name           string
+		preview, check gen.RollbackResponse
+		want           string
+	}{
+		{
+			name:    "same changes and warnings",
+			preview: gen.RollbackResponse{Changes: []gen.RollbackSpecChange{change("releaseName", "web-r1")}},
+			check:   gen.RollbackResponse{Changes: []gen.RollbackSpecChange{change("releaseName", "web-r1")}},
+		},
+		{
+			name:    "a change the preview did not show",
+			preview: gen.RollbackResponse{Changes: []gen.RollbackSpecChange{change("releaseName", "web-r1")}},
+			check: gen.RollbackResponse{Changes: []gen.RollbackSpecChange{change("releaseName", "web-r1"),
+				change("componentTypeEnvironmentConfigs", map[string]any{"replicas": 3})}},
+			want: "the changes the rollback makes are different",
+		},
+		{
+			name:    "the same change to another value",
+			preview: gen.RollbackResponse{Changes: []gen.RollbackSpecChange{change("releaseName", "web-r1")}},
+			check:   gen.RollbackResponse{Changes: []gen.RollbackSpecChange{change("releaseName", "web-r2")}},
+			want:    "the changes the rollback makes are different",
+		},
+		{
+			name:    "a known warning code with another message",
+			preview: gen.RollbackResponse{Warnings: []gen.RollbackWarning{warning("SecretReferenceDrift", "secret a")}},
+			check:   gen.RollbackResponse{Warnings: []gen.RollbackWarning{warning("SecretReferenceDrift", "secret b")}},
+			want:    "a new warning appeared (SecretReferenceDrift: secret b)",
+		},
+		{
+			name:    "a warning the check no longer reports",
+			preview: gen.RollbackResponse{Warnings: []gen.RollbackWarning{warning("SecretReferenceDrift", "secret a")}},
+			check:   gen.RollbackResponse{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, changedSincePreview(&tt.preview, &tt.check))
+		})
+	}
+}

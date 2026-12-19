@@ -8,6 +8,7 @@ package bindingrevision
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -602,16 +603,35 @@ func changedSincePreview(preview, check *gen.RollbackResponse) string {
 		}
 		return fmt.Sprintf("the active revision changed from %s to %s", from, to)
 	}
-	shown := map[gen.RollbackWarningCode]bool{}
+	// The changes shown are what the user confirmed: a binding replaced at
+	// the same generation, or anything else that alters them, needs a new look.
+	if !sameChanges(preview.Changes, check.Changes) {
+		return "the changes the rollback makes are different"
+	}
+	// A warning is identified by its code and message: the same code can name
+	// other secrets or another release than the preview did.
+	type warningKey struct {
+		code    gen.RollbackWarningCode
+		message string
+	}
+	shown := map[warningKey]bool{}
 	for _, w := range preview.Warnings {
-		shown[w.Code] = true
+		shown[warningKey{w.Code, w.Message}] = true
 	}
 	for _, w := range check.Warnings {
-		if !shown[w.Code] {
+		if !shown[warningKey{w.Code, w.Message}] {
 			return fmt.Sprintf("a new warning appeared (%s: %s)", w.Code, literal(w.Message))
 		}
 	}
 	return ""
+}
+
+// sameChanges reports whether a and b describe the same spec changes, compared
+// as the JSON the server sent.
+func sameChanges(a, b []gen.RollbackSpecChange) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(ja, jb)
 }
 
 // printPlan describes what a rollback will do.
