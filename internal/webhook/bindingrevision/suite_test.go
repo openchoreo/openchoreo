@@ -100,6 +100,8 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	err = SetupResourceReleaseBindingRevisionWebhookWithManager(mgr)
 	Expect(err).NotTo(HaveOccurred())
+	err = SetupProjectReleaseBindingRevisionWebhookWithManager(mgr)
+	Expect(err).NotTo(HaveOccurred())
 
 	go func() {
 		defer GinkgoRecover()

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package revision provides the hashing and naming helpers shared by
-// ReleaseBindingRevision and ResourceReleaseBindingRevision.
+// ReleaseBindingRevision, ResourceReleaseBindingRevision and
+// ProjectReleaseBindingRevision.
 package revision
 
 import (
