@@ -22,6 +22,7 @@ import (
 	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 	"github.com/openriti-platform/openriti/internal/labels"
 	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/internal/revision"
 	"github.com/openriti-platform/openriti/internal/template"
 )
 
@@ -64,6 +65,12 @@ func (r *Reconciler) renderAndEmit(
 		markSyncedFalse(binding, ReasonRenderingFailed,
 			fmt.Sprintf("Failed to render manifests: %v", err))
 		logger.Info("Pipeline render failed", "error", err)
+		// A render deadline is load-dependent, so it does not fail the
+		// revision; an invalid template does. Neither is returned for a
+		// requeue: rendering the same inputs again is left to the next change.
+		if revision.Retryable(err) {
+			return nil, &transientRenderError{err: err}
+		}
 		return nil, nil
 	}
 
@@ -278,3 +285,10 @@ func (r *Reconciler) fetchSupportingResources(
 
 	return environment, dataPlane, project, nil
 }
+
+// transientRenderError is a render that stopped for a reason a later render
+// can clear (its deadline): it leaves the binding's revision health as it was.
+type transientRenderError struct{ err error }
+
+func (e *transientRenderError) Error() string { return e.err.Error() }
+func (e *transientRenderError) Unwrap() error { return e.err }

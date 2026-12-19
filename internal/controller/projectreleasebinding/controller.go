@@ -5,6 +5,7 @@ package projectreleasebinding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -15,14 +16,18 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	"github.com/openriti-platform/openriti/internal/controller"
 	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // Reconciler reconciles a ProjectReleaseBinding object.
@@ -44,11 +49,34 @@ type Reconciler struct {
 	// timeout again at each step. Zero disables the deadline. It is handed to the
 	// pipeline at construction; the pipeline derives the deadline per entry point.
 	RenderTimeout time.Duration
+
+	// RevisionKnownGoodWindow is how long a revision must stay Healthy before it
+	// is marked known-good. Zero marks it known-good on its first Healthy observation.
+	RevisionKnownGoodWindow time.Duration
+
+	// RevisionHistoryLimit is the number of old ProjectReleaseBindingRevisions kept
+	// per binding, for bindings whose spec sets no revisionHistoryLimit and whose
+	// Environment sets no projectRevisionHistoryLimit: the controller's
+	// --project-revision-history-limit.
+	// Zero keeps no old revision.
+	RevisionHistoryLimit int
+
+	// Recorder records events on ProjectReleaseBindings, such as a revision
+	// history that protected revisions keep above the limit. Set by SetupWithManager.
+	Recorder record.EventRecorder
+
+	// APIReader reads from the apiserver, bypassing the cache. Revision
+	// recording uses it when the revision cache is behind a binding. Set by
+	// SetupWithManager; when nil, the cached Client is used.
+	APIReader client.Reader
 }
 
 // +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindings/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindingrevisions,verbs=get;list;watch;create;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=projectreleasebindingrevisions/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=openriti.dev,resources=projectreleases,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openriti.dev,resources=environments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openriti.dev,resources=dataplanes,verbs=get;list;watch
@@ -154,7 +182,74 @@ func (r *Reconciler) reconcile(ctx context.Context, binding *openritiv1alpha1.Pr
 		return ctrl.Result{}, nil
 	}
 
+	// Record the validated spec as a revision before rendering. A revision error
+	// does not block the rollout: it is returned once the rest of the reconcile
+	// has run. Revisions are recorded in Manage mode only; Observe mode returned
+	// above, as it applies nothing.
+	snapshotter := revision.NewProjectReleaseBindingSnapshotter(r.Client, r.Scheme, revision.Options{
+		KnownGoodWindow: r.RevisionKnownGoodWindow,
+		// A binding that sets no spec.revisionHistoryLimit takes the
+		// Environment's limit, and when that is unset too, the controller's.
+		HistoryLimit: revision.EnvironmentHistoryLimit(environment, revision.ProjectLimit, r.RevisionHistoryLimit),
+		Recorder:     r.Recorder,
+		APIReader:    r.APIReader,
+	})
+	// The RenderedRelease this reconcile writes, once it has one, and whether
+	// rendering or writing it failed for a reason a retry does not fix; the
+	// revision health is judged from them (see observeRevisionHealth).
+	var (
+		rendered   *openritiv1alpha1.RenderedRelease
+		syncFailed bool
+	)
+	revResult, revErr := snapshotter.Record(ctx, binding)
+	// Point the binding at its active revision and record the highest revision
+	// number it has used; persisted with the rest of the status by the deferred
+	// update.
+	if revResult.Name != "" {
+		binding.Status.CurrentRevision = revResult.Name
+	}
+	binding.Status.HighestRevision = max(binding.Status.HighestRevision, revResult.Highest)
+	if revErr != nil {
+		logger.Error(revErr, "Failed to record ProjectReleaseBinding revision")
+		defer func() {
+			rErr = kerrors.NewAggregate([]error{rErr, fmt.Errorf("record revision: %w", revErr)})
+		}()
+	} else {
+		switch {
+		case revResult.Created:
+			logger.Info("Recorded ProjectReleaseBinding revision",
+				"revision", revResult.Number, "cause", revResult.Cause)
+		case revResult.Reactivated:
+			logger.Info("Reactivated ProjectReleaseBinding revision", "revision", revResult.Number)
+		}
+	}
+	if revResult.Name != "" {
+		// The active revision follows the binding's health as this reconcile
+		// leaves it, on every return path below, including errors. Deferred
+		// before the status write's defer runs, so it sees the conditions
+		// evaluateReadiness set.
+		defer func() {
+			requeueAfter, healthErr := r.observeRevisionHealth(ctx, snapshotter, binding, rendered, syncFailed)
+			if healthErr != nil {
+				logger.Error(healthErr, "Failed to update ProjectReleaseBinding revision health")
+				rErr = kerrors.NewAggregate([]error{rErr, fmt.Errorf("record revision health: %w", healthErr)})
+				return
+			}
+			if requeueAfter > 0 && (result.RequeueAfter == 0 || requeueAfter < result.RequeueAfter) {
+				result.RequeueAfter = requeueAfter
+			}
+		}()
+	}
+
 	rr, err := r.renderAndEmit(ctx, binding, release, environment, dataPlane, project)
+	// renderAndEmit returns no RenderedRelease when rendering or writing it
+	// failed: with no error when retrying cannot help (a render error, an
+	// ownership conflict), and otherwise with the error.
+	syncFailed = rr == nil && (err == nil || !revision.Retryable(err))
+	if _, ok := errors.AsType[*transientRenderError](err); ok {
+		// Synced is False; the deferred aggregator handles Ready.
+		return ctrl.Result{}, nil
+	}
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -163,9 +258,41 @@ func (r *Reconciler) reconcile(ctx context.Context, binding *openritiv1alpha1.Pr
 		// handles Ready.
 		return ctrl.Result{}, nil
 	}
+	rendered = rr
 
 	r.evaluateReadiness(binding, rr)
 	return ctrl.Result{}, nil
+}
+
+// observeRevisionHealth maps what this reconcile did with the binding's spec
+// to a revision health and records it on the active revision. It returns how
+// long until that revision can become known-good, if it is waiting for that.
+//
+// As for the other binding kinds, health is only judged from what this
+// reconcile found out: syncFailed (rendering or writing the RenderedRelease
+// failed for a reason a retry does not fix) fails the revision, and rendered --
+// the RenderedRelease this reconcile wrote, the object readiness was evaluated
+// from -- decides otherwise. A reconcile that did neither records nothing; the
+// revision keeps the health it last had. A namespace not yet ready holds the
+// revision at Progressing: the project's resources are applied into it.
+func (r *Reconciler) observeRevisionHealth(
+	ctx context.Context,
+	snapshotter *revision.Snapshotter[*openritiv1alpha1.ProjectReleaseBinding, *openritiv1alpha1.ProjectReleaseBindingRevision],
+	binding *openritiv1alpha1.ProjectReleaseBinding,
+	rendered *openritiv1alpha1.RenderedRelease,
+	syncFailed bool,
+) (time.Duration, error) {
+	if rendered == nil && !syncFailed {
+		return 0, nil
+	}
+	observation := revision.Observation{
+		Generation:      binding.Generation,
+		Conditions:      binding.Status.Conditions,
+		SyncFailed:      syncFailed,
+		HoldConditions:  []string{string(ConditionNamespaceReady)},
+		RenderedRelease: rendered,
+	}
+	return snapshotter.ObserveHealth(ctx, binding, observation.Health())
 }
 
 // markSyncedFalse marks Synced=False and forces NamespaceReady and
@@ -222,6 +349,12 @@ func isTrue(c *metav1.Condition) bool {
 // binding settles into a "*NotFound" Synced=False state because one of
 // those upstream resources lands after the binding is created.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
+	if r.APIReader == nil {
+		r.APIReader = mgr.GetAPIReader()
+	}
+	if r.Recorder == nil {
+		r.Recorder = mgr.GetEventRecorderFor("projectreleasebinding-controller")
+	}
 	if r.Pipeline == nil {
 		r.Pipeline = projectpipeline.NewPipeline(
 			projectpipeline.WithCostLimit(r.CELCostLimit),
@@ -231,6 +364,14 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&openritiv1alpha1.ProjectReleaseBinding{}).
 		Owns(&openritiv1alpha1.RenderedRelease{}).
+		// Revisions are listed from the cache when recording. Their spec never
+		// changes, so the predicate passes only create and delete events and the
+		// controller's own status writes on revisions do not re-trigger it.
+		Owns(&openritiv1alpha1.ProjectReleaseBindingRevision{},
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		// Environments are watched for every change, which includes their
+		// projectRevisionHistoryLimit: a change to it trims the histories of
+		// the bindings that set none.
 		Watches(&openritiv1alpha1.DataPlane{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForDataPlane)).
 		Watches(&openritiv1alpha1.ClusterDataPlane{},

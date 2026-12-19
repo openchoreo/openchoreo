@@ -182,13 +182,16 @@ rules:
     - environments/status
     - observabilityalertsnotificationchannels/status
     - observabilityplanes/status
+    - projectreleasebindingrevisions/status
     - projectreleasebindings/status
     - projectreleases/status
     - projects/status
     - projecttypes/status
+    - releasebindingrevisions/status
     - releasebindings/status
     - releaselines/status
     - renderedreleases/status
+    - resourcereleasebindingrevisions/status
     - resourcereleasebindings/status
     - resourcereleases/status
     - resources/status
@@ -203,6 +206,19 @@ rules:
     - get
     - patch
     - update
+- apiGroups:
+    - openriti.dev
+  resources:
+    - projectreleasebindingrevisions
+    - releasebindingrevisions
+    - resourcereleasebindingrevisions
+  verbs:
+    - create
+    - delete
+    - get
+    - list
+    - patch
+    - watch
 - apiGroups:
     - openriti.dev
   resources:

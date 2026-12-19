@@ -18,6 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -37,6 +38,7 @@ import (
 	componentpipeline "github.com/openriti-platform/openriti/internal/pipeline/component"
 	pipelinecontext "github.com/openriti-platform/openriti/internal/pipeline/component/context"
 	"github.com/openriti-platform/openriti/internal/releaseline"
+	"github.com/openriti-platform/openriti/internal/revision"
 	"github.com/openriti-platform/openriti/internal/template"
 )
 
@@ -99,11 +101,32 @@ type Reconciler struct {
 	// ReferencedConfigRollout limits the configuration changes that restart a component's pods
 	// to what their pod template references, instead of any change to the rendered resources.
 	ReferencedConfigRollout bool
+
+	// RevisionKnownGoodWindow is how long a revision must stay Healthy before it
+	// is marked known-good. Zero marks it known-good on its first Healthy observation.
+	RevisionKnownGoodWindow time.Duration
+
+	// RevisionHistoryLimit is the number of old ReleaseBindingRevisions kept per
+	// binding, for bindings whose spec sets no revisionHistoryLimit and whose
+	// Environment sets no componentRevisionHistoryLimit: the controller's
+	// --component-revision-history-limit. Zero keeps no old revision.
+	RevisionHistoryLimit int
+
+	// Recorder records events on ReleaseBindings, such as a revision history
+	// that protected revisions keep above the limit. Set by SetupWithManager.
+	Recorder record.EventRecorder
+
+	// APIReader reads from the apiserver, bypassing the cache. Revision
+	// recording uses it when the revision cache is behind a binding. Set by
+	// SetupWithManager; when nil, the cached Client is used.
+	APIReader client.Reader
 }
 
 // +kubebuilder:rbac:groups=openriti.dev,resources=releasebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=openriti.dev,resources=releasebindings/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=openriti.dev,resources=releasebindings/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=releasebindingrevisions,verbs=get;list;watch;create;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=releasebindingrevisions/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=openriti.dev,resources=componentreleases,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openriti.dev,resources=releaselines,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openriti.dev,resources=components,verbs=get;list;watch
@@ -116,6 +139,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=openriti.dev,resources=renderedreleases,verbs=get;list;watch;create;update;patch;delete;deletecollection
 // +kubebuilder:rbac:groups=openriti.dev,resources=secretreferences,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 // Reconcile is part of the main kubernetes reconciliation loop
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, rErr error) {
@@ -294,8 +318,196 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, err
 	}
 
-	return r.reconcileRelease(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project,
+	return r.reconcileRecorded(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project,
 		releaseLineUID, dataPlaneNamespace)
+}
+
+// reconcileRecorded records the binding's validated spec as a revision, runs
+// reconcileRelease, and records the health the reconcile left the active
+// revision in.
+func (r *Reconciler) reconcileRecorded(ctx context.Context, releaseBinding *openritiv1alpha1.ReleaseBinding,
+	componentRelease *openritiv1alpha1.ComponentRelease, environment *openritiv1alpha1.Environment,
+	dataPlaneResult *controller.DataPlaneResult, component *openritiv1alpha1.Component, project *openritiv1alpha1.Project,
+	releaseLineUID, dataPlaneNamespace string) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	// Record the validated spec as a revision before rendering, so every spec the
+	// controller acts on -- including Undeploy -- has a revision. A revision
+	// error does not block the rollout: reconcileRelease still runs, and the
+	// error is returned after it. Returning an error makes controller-runtime
+	// requeue the request with its rate-limited backoff and ignore the
+	// RequeueAfter of this reconcile.
+	snapshotter := r.revisionSnapshotter(environment)
+	active, revErr := r.recordRevision(ctx, snapshotter, releaseBinding)
+
+	var outcome renderOutcome
+	res, err := r.reconcileRelease(ctx, releaseBinding, componentRelease, environment, dataPlaneResult, component, project,
+		releaseLineUID, dataPlaneNamespace, &outcome)
+
+	// The active revision follows the binding's health as this reconcile left it,
+	// on every return path of reconcileRelease, including errors -- and even when
+	// recording failed after the binding had an active revision, so a write that
+	// keeps failing does not leave its health stale.
+	if active {
+		requeueAfter, healthErr := r.observeRevisionHealth(ctx, snapshotter, releaseBinding, componentRelease, outcome)
+		if healthErr != nil {
+			logger.Error(healthErr, "Failed to update ReleaseBinding revision health")
+			revErr = kerrors.NewAggregate([]error{revErr, healthErr})
+		} else {
+			res = withRequeueAfter(res, requeueAfter)
+		}
+	}
+
+	if revErr != nil {
+		return res, kerrors.NewAggregate([]error{err, fmt.Errorf("record revision: %w", revErr)})
+	}
+	return res, err
+}
+
+// recordRevision records the binding's spec as a revision (see
+// revision.Snapshotter.Record), logs what changed, and points the binding's
+// status at its active revision and the highest revision number it has used.
+// The status is persisted with the rest by the deferred update in Reconcile.
+// active reports whether the binding has an active revision, even when
+// recording returned an error.
+func (r *Reconciler) recordRevision(
+	ctx context.Context,
+	snapshotter *revision.Snapshotter[*openritiv1alpha1.ReleaseBinding, *openritiv1alpha1.ReleaseBindingRevision],
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+) (active bool, err error) {
+	logger := log.FromContext(ctx)
+	revResult, revErr := snapshotter.Record(ctx, releaseBinding)
+	if revErr != nil {
+		logger.Error(revErr, "Failed to record ReleaseBinding revision")
+	} else {
+		switch {
+		case revResult.Created:
+			logger.Info("Recorded ReleaseBinding revision",
+				"revision", revResult.Number, "cause", revResult.Cause)
+		case revResult.Reactivated:
+			logger.Info("Reactivated ReleaseBinding revision", "revision", revResult.Number)
+		}
+	}
+	if revResult.Name != "" {
+		releaseBinding.Status.CurrentRevision = revResult.Name
+	}
+	releaseBinding.Status.HighestRevision = max(releaseBinding.Status.HighestRevision, revResult.Highest)
+	return revResult.Name != "", revErr
+}
+
+// revisionSnapshotter returns the Snapshotter recording this controller's
+// ReleaseBindingRevisions for a binding in environment. A binding that sets no
+// spec.revisionHistoryLimit takes the Environment's limit, and when that is
+// unset too, the controller's.
+func (r *Reconciler) revisionSnapshotter(environment *openritiv1alpha1.Environment) *revision.Snapshotter[*openritiv1alpha1.ReleaseBinding, *openritiv1alpha1.ReleaseBindingRevision] {
+	return revision.NewReleaseBindingSnapshotter(r.Client, r.Scheme, revision.Options{
+		KnownGoodWindow: r.RevisionKnownGoodWindow,
+		HistoryLimit:    revision.EnvironmentHistoryLimit(environment, revision.ComponentLimit, r.RevisionHistoryLimit),
+		Recorder:        r.Recorder,
+		APIReader:       r.APIReader,
+	})
+}
+
+// renderOutcome is what a reconcile did with the binding's spec, as far as the
+// revision health needs it.
+type renderOutcome struct {
+	// release is the dataplane RenderedRelease the reconcile wrote, once it
+	// wrote it.
+	release *openritiv1alpha1.RenderedRelease
+	// syncFailed is true when the reconcile could not render the spec or write
+	// its RenderedReleases, for a reason a retry does not fix (see
+	// revision.Retryable).
+	syncFailed bool
+}
+
+// failSync records on the outcome that the reconcile could not render the spec
+// or write its RenderedReleases because of err. A retryable error does not
+// count: it says nothing about the spec.
+func (o *renderOutcome) failSync(err error) {
+	if !revision.Retryable(err) {
+		o.syncFailed = true
+	}
+}
+
+// observeRevisionHealth maps what this reconcile did with the binding's spec
+// to a revision health and records it on the active revision. It returns how
+// long until that revision can become known-good, if it is waiting for that.
+//
+// Health is only judged from what this reconcile found out:
+//   - A render or release write that failed for a reason a retry does not fix
+//     fails the revision.
+//   - Once the reconcile wrote the dataplane RenderedRelease, health is judged
+//     from the object it wrote: the one ResourcesReady was evaluated from, or
+//     the one just written. Reading it again could return a newer status than
+//     ResourcesReady saw, or, through the cache, the generation before the one
+//     just written; either could pass a revision as Healthy before its spec is
+//     applied.
+//   - A reconcile that stopped before writing it -- on an error a retry can
+//     clear, or before it got to rendering -- records nothing: the
+//     RenderedRelease it could read still carries an earlier spec, whose
+//     failures are not this revision's, and the binding's conditions were not
+//     evaluated again. The revision keeps the health it last had.
+//
+// An undeploy is the exception: its health is whether its RenderedReleases are
+// gone, which is read here.
+func (r *Reconciler) observeRevisionHealth(
+	ctx context.Context,
+	snapshotter *revision.Snapshotter[*openritiv1alpha1.ReleaseBinding, *openritiv1alpha1.ReleaseBindingRevision],
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	componentRelease *openritiv1alpha1.ComponentRelease,
+	outcome renderOutcome,
+) (time.Duration, error) {
+	observation := revision.Observation{
+		Generation:     releaseBinding.Generation,
+		Conditions:     releaseBinding.Status.Conditions,
+		SyncFailed:     outcome.syncFailed,
+		HoldConditions: []string{string(ConditionConnectionsResolved), string(ConditionResourceDependenciesReady)},
+		Undeploy:       releaseBinding.Spec.State == openritiv1alpha1.ReleaseStateUndeploy,
+	}
+
+	if !observation.Undeploy {
+		if outcome.release == nil && !outcome.syncFailed {
+			return 0, nil
+		}
+		observation.RenderedRelease = outcome.release
+		return snapshotter.ObserveHealth(ctx, releaseBinding, observation.Health())
+	}
+
+	renderedRelease := &openritiv1alpha1.RenderedRelease{}
+	err := r.Get(ctx, types.NamespacedName{
+		Name:      makeDataPlaneReleaseName(componentRelease, releaseBinding),
+		Namespace: releaseBinding.Namespace,
+	}, renderedRelease)
+	switch {
+	case err == nil:
+		observation.RenderedRelease = renderedRelease
+	case !apierrors.IsNotFound(err):
+		return 0, fmt.Errorf("get dataplane RenderedRelease: %w", err)
+	default:
+		// An undeploy is done once the observability RenderedRelease is gone
+		// too: until then it stands for the release still being removed.
+		observabilityRelease := &openritiv1alpha1.RenderedRelease{}
+		err := r.Get(ctx, types.NamespacedName{
+			Name:      makeObservabilityReleaseName(componentRelease, releaseBinding),
+			Namespace: releaseBinding.Namespace,
+		}, observabilityRelease)
+		switch {
+		case err == nil:
+			observation.RenderedRelease = observabilityRelease
+		case !apierrors.IsNotFound(err):
+			return 0, fmt.Errorf("get observability RenderedRelease: %w", err)
+		}
+	}
+	return snapshotter.ObserveHealth(ctx, releaseBinding, observation.Health())
+}
+
+// withRequeueAfter returns result with RequeueAfter set to after when that is
+// sooner than what result already asks for.
+func withRequeueAfter(result ctrl.Result, after time.Duration) ctrl.Result {
+	if after > 0 && (result.RequeueAfter == 0 || after < result.RequeueAfter) {
+		result.RequeueAfter = after
+	}
+	return result
 }
 
 // validateComponentRelease validates the ComponentRelease configuration
@@ -501,13 +713,16 @@ func (r *Reconciler) collectSecretReferences(ctx context.Context, workload *open
 }
 
 // reconcileRelease creates or updates the Release resource and sets appropriate status conditions.
+// It records in outcome what the revision health needs (see observeRevisionHealth):
+// the dataplane RenderedRelease once it is written, and whether rendering or
+// writing failed.
 //
 // nolint:gocyclo // Long reconcile state machine; complexity is structural, not accidental.
 // Matches the same nolint directive on setResourcesReadyStatus and the workflowrun reconcile.
 func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openritiv1alpha1.ReleaseBinding,
 	componentRelease *openritiv1alpha1.ComponentRelease, environment *openritiv1alpha1.Environment,
 	dataPlaneResult *controller.DataPlaneResult, component *openritiv1alpha1.Component, project *openritiv1alpha1.Project,
-	releaseLineUID, dataPlaneNamespace string) (ctrl.Result, error) {
+	releaseLineUID, dataPlaneNamespace string, outcome *renderOutcome) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	// Handle undeploy state - delete Release resources if they exist
@@ -546,6 +761,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 		msg := fmt.Sprintf("Failed to collect SecretReferences: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.failSync(err)
 		logger.Error(err, "Failed to collect SecretReferences")
 		return ctrl.Result{}, fmt.Errorf("failed to collect SecretReferences: %w", err)
 	}
@@ -618,6 +834,9 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 		msg := fmt.Sprintf("Failed to render resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		// A render deadline is load-dependent: the retry this error triggers
+		// can succeed, so it does not fail the revision. Invalid templates do.
+		outcome.failSync(err)
 		logger.Error(err, "Failed to render resources")
 		return ctrl.Result{}, fmt.Errorf("failed to render resources: %w", err)
 	}
@@ -662,6 +881,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 		msg := fmt.Sprintf("Failed to convert dataplane resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.syncFailed = true
 		logger.Error(err, "Failed to convert dataplane resources to Release format")
 		return ctrl.Result{}, fmt.Errorf("failed to convert dataplane resources: %w", err)
 	}
@@ -672,6 +892,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 		msg := fmt.Sprintf("Failed to convert observability plane resources: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonRenderingFailed, msg)
+		outcome.syncFailed = true
 		logger.Error(err, "Failed to convert observability plane resources to Release format")
 		return ctrl.Result{}, fmt.Errorf("failed to convert observability plane resources: %w", err)
 	}
@@ -765,6 +986,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 			msg := fmt.Sprintf("Release %q exists but is owned by another resource", dataPlaneRelease.Name)
 			controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 				ReasonReleaseOwnershipConflict, msg)
+			outcome.syncFailed = true
 			logger.Error(err, msg)
 			return ctrl.Result{}, nil
 		}
@@ -773,9 +995,11 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 		msg := fmt.Sprintf("Failed to reconcile dataplane Release: %v", err)
 		controller.MarkFalseCondition(releaseBinding, ConditionReleaseSynced,
 			ReasonReleaseUpdateFailed, msg)
+		outcome.failSync(err)
 		logger.Error(err, "Failed to reconcile dataplane Release", "release", dataPlaneRelease.Name)
 		return ctrl.Result{}, err
 	}
+	outcome.release = dataPlaneRelease
 
 	// Delivery events describe the rollout the RenderedRelease above just carried
 	// to the data plane, so they are reconciled here, before any of the guards
@@ -792,10 +1016,12 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, releaseBinding *openr
 	// Reconcile observability plane Release (create, update, or cleanup)
 	obsResult, err := r.reconcileObservabilityRelease(ctx, releaseBinding, componentRelease, dataPlaneResult, observabilityPlaneReleaseResources)
 	if err != nil {
+		outcome.failSync(err)
 		return ctrl.Result{}, err
 	}
 	// Check if we should return early due to ownership conflict
 	if obsResult.ownershipConflict {
+		outcome.syncFailed = true
 		return ctrl.Result{}, nil
 	}
 
@@ -1736,12 +1962,18 @@ func (r *Reconciler) getDefaultNotificationChannelName(ctx context.Context, name
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
+	if r.APIReader == nil {
+		r.APIReader = mgr.GetAPIReader()
+	}
 	if r.Pipeline == nil {
 		r.Pipeline = componentpipeline.NewPipeline(
 			componentpipeline.WithCostLimit(r.CELCostLimit),
 			componentpipeline.WithRenderTimeout(r.RenderTimeout),
 			componentpipeline.WithReferencedConfigRollout(r.ReferencedConfigRollout),
 		)
+	}
+	if r.Recorder == nil {
+		r.Recorder = mgr.GetEventRecorderFor("releasebinding-controller")
 	}
 
 	ctx := context.Background()
@@ -1769,6 +2001,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&openritiv1alpha1.ReleaseBinding{}).
 		Owns(&openritiv1alpha1.RenderedRelease{}).
+		// Revisions are listed from the cache when recording. Their spec never
+		// changes, so the predicate passes only create and delete events and the
+		// controller's own status writes on revisions do not re-trigger it.
+		Owns(&openritiv1alpha1.ReleaseBindingRevision{},
+			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&openritiv1alpha1.Component{},
 			handler.EnqueueRequestsFromMapFunc(r.findReleaseBindingsForComponent)).
 		Watches(&openritiv1alpha1.ComponentRelease{},

@@ -11,6 +11,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
+	"github.com/openriti-platform/openriti/internal/occ/cmd/bindingrevision"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
 	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
@@ -20,12 +21,13 @@ import (
 
 // ProjectReleaseBinding implements project release binding operations
 type ProjectReleaseBinding struct {
-	client client.Interface
+	client  client.Interface
+	confirm bindingrevision.Confirmer
 }
 
 // New creates a new project release binding implementation
 func New(c client.Interface) *ProjectReleaseBinding {
-	return &ProjectReleaseBinding{client: c}
+	return &ProjectReleaseBinding{client: c, confirm: bindingrevision.ConfirmOnTerminal}
 }
 
 // List lists project release bindings in a namespace, optionally filtered by project
@@ -143,4 +145,29 @@ func printList(items []gen.ProjectReleaseBinding) error {
 	}
 
 	return w.Flush()
+}
+
+// Rollback restores the binding spec recorded by one of the binding's
+// revisions: it previews the rollback, asks for confirmation unless Yes is set,
+// and applies it. See occ projectreleasebindingrevision list for the revisions.
+func (prb *ProjectReleaseBinding) Rollback(params RollbackParams) error {
+	if err := cmdutil.RequireFields("rollback", "projectreleasebinding",
+		map[string]string{"namespace": params.Namespace}); err != nil {
+		return err
+	}
+	if err := bindingrevision.CheckMessage(params.Message); err != nil {
+		return err
+	}
+	return bindingrevision.RunRollback(context.Background(), bindingrevision.RollbackOptions{
+		Kind:     "project release binding",
+		Binding:  params.ProjectReleaseBindingName,
+		Revision: params.Revision,
+		DryRun:   params.DryRun,
+		Yes:      params.Yes,
+		Out:      os.Stdout,
+		Confirm:  prb.confirm,
+	}, func(ctx context.Context, revision *int64, dryRun bool, expectedGeneration int64) (*gen.RollbackResponse, error) {
+		return prb.client.RollbackProjectReleaseBinding(ctx, params.Namespace, params.ProjectReleaseBindingName,
+			bindingrevision.RollbackRequest(revision, dryRun, params.Message, expectedGeneration))
+	})
 }

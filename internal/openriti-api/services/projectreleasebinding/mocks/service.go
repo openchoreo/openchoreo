@@ -5,6 +5,8 @@ package mocks
 import (
 	context "context"
 
+	bindingrevision "github.com/openriti-platform/openriti/internal/openriti-api/services/bindingrevision"
+
 	mock "github.com/stretchr/testify/mock"
 
 	services "github.com/openriti-platform/openriti/internal/openriti-api/services"
@@ -133,6 +135,67 @@ func (_c *MockService_DeleteProjectReleaseBinding_Call) RunAndReturn(run func(co
 	return _c
 }
 
+// DeleteProjectReleaseBindingRevision provides a mock function with given fields: ctx, namespaceName, revisionName, req
+func (_m *MockService) DeleteProjectReleaseBindingRevision(ctx context.Context, namespaceName string, revisionName string, req bindingrevision.DeleteRequest) (*bindingrevision.DeleteResult, error) {
+	ret := _m.Called(ctx, namespaceName, revisionName, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteProjectReleaseBindingRevision")
+	}
+
+	var r0 *bindingrevision.DeleteResult
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, bindingrevision.DeleteRequest) (*bindingrevision.DeleteResult, error)); ok {
+		return rf(ctx, namespaceName, revisionName, req)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, bindingrevision.DeleteRequest) *bindingrevision.DeleteResult); ok {
+		r0 = rf(ctx, namespaceName, revisionName, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*bindingrevision.DeleteResult)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, bindingrevision.DeleteRequest) error); ok {
+		r1 = rf(ctx, namespaceName, revisionName, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_DeleteProjectReleaseBindingRevision_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteProjectReleaseBindingRevision'
+type MockService_DeleteProjectReleaseBindingRevision_Call struct {
+	*mock.Call
+}
+
+// DeleteProjectReleaseBindingRevision is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - revisionName string
+//   - req bindingrevision.DeleteRequest
+func (_e *MockService_Expecter) DeleteProjectReleaseBindingRevision(ctx interface{}, namespaceName interface{}, revisionName interface{}, req interface{}) *MockService_DeleteProjectReleaseBindingRevision_Call {
+	return &MockService_DeleteProjectReleaseBindingRevision_Call{Call: _e.mock.On("DeleteProjectReleaseBindingRevision", ctx, namespaceName, revisionName, req)}
+}
+
+func (_c *MockService_DeleteProjectReleaseBindingRevision_Call) Run(run func(ctx context.Context, namespaceName string, revisionName string, req bindingrevision.DeleteRequest)) *MockService_DeleteProjectReleaseBindingRevision_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(bindingrevision.DeleteRequest))
+	})
+	return _c
+}
+
+func (_c *MockService_DeleteProjectReleaseBindingRevision_Call) Return(_a0 *bindingrevision.DeleteResult, _a1 error) *MockService_DeleteProjectReleaseBindingRevision_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_DeleteProjectReleaseBindingRevision_Call) RunAndReturn(run func(context.Context, string, string, bindingrevision.DeleteRequest) (*bindingrevision.DeleteResult, error)) *MockService_DeleteProjectReleaseBindingRevision_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetProjectReleaseBinding provides a mock function with given fields: ctx, namespaceName, projectReleaseBindingName
 func (_m *MockService) GetProjectReleaseBinding(ctx context.Context, namespaceName string, projectReleaseBindingName string) (*v1alpha1.ProjectReleaseBinding, error) {
 	ret := _m.Called(ctx, namespaceName, projectReleaseBindingName)
@@ -189,6 +252,129 @@ func (_c *MockService_GetProjectReleaseBinding_Call) Return(_a0 *v1alpha1.Projec
 }
 
 func (_c *MockService_GetProjectReleaseBinding_Call) RunAndReturn(run func(context.Context, string, string) (*v1alpha1.ProjectReleaseBinding, error)) *MockService_GetProjectReleaseBinding_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetProjectReleaseBindingRevision provides a mock function with given fields: ctx, namespaceName, revisionName
+func (_m *MockService) GetProjectReleaseBindingRevision(ctx context.Context, namespaceName string, revisionName string) (*v1alpha1.ProjectReleaseBindingRevision, error) {
+	ret := _m.Called(ctx, namespaceName, revisionName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProjectReleaseBindingRevision")
+	}
+
+	var r0 *v1alpha1.ProjectReleaseBindingRevision
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) (*v1alpha1.ProjectReleaseBindingRevision, error)); ok {
+		return rf(ctx, namespaceName, revisionName)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) *v1alpha1.ProjectReleaseBindingRevision); ok {
+		r0 = rf(ctx, namespaceName, revisionName)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*v1alpha1.ProjectReleaseBindingRevision)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = rf(ctx, namespaceName, revisionName)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_GetProjectReleaseBindingRevision_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProjectReleaseBindingRevision'
+type MockService_GetProjectReleaseBindingRevision_Call struct {
+	*mock.Call
+}
+
+// GetProjectReleaseBindingRevision is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - revisionName string
+func (_e *MockService_Expecter) GetProjectReleaseBindingRevision(ctx interface{}, namespaceName interface{}, revisionName interface{}) *MockService_GetProjectReleaseBindingRevision_Call {
+	return &MockService_GetProjectReleaseBindingRevision_Call{Call: _e.mock.On("GetProjectReleaseBindingRevision", ctx, namespaceName, revisionName)}
+}
+
+func (_c *MockService_GetProjectReleaseBindingRevision_Call) Run(run func(ctx context.Context, namespaceName string, revisionName string)) *MockService_GetProjectReleaseBindingRevision_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string))
+	})
+	return _c
+}
+
+func (_c *MockService_GetProjectReleaseBindingRevision_Call) Return(_a0 *v1alpha1.ProjectReleaseBindingRevision, _a1 error) *MockService_GetProjectReleaseBindingRevision_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_GetProjectReleaseBindingRevision_Call) RunAndReturn(run func(context.Context, string, string) (*v1alpha1.ProjectReleaseBindingRevision, error)) *MockService_GetProjectReleaseBindingRevision_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListProjectReleaseBindingRevisions provides a mock function with given fields: ctx, namespaceName, projectName, environment, binding, opts
+func (_m *MockService) ListProjectReleaseBindingRevisions(ctx context.Context, namespaceName string, projectName string, environment string, binding string, opts services.ListOptions) (*services.ListResult[v1alpha1.ProjectReleaseBindingRevision], error) {
+	ret := _m.Called(ctx, namespaceName, projectName, environment, binding, opts)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListProjectReleaseBindingRevisions")
+	}
+
+	var r0 *services.ListResult[v1alpha1.ProjectReleaseBindingRevision]
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, string, services.ListOptions) (*services.ListResult[v1alpha1.ProjectReleaseBindingRevision], error)); ok {
+		return rf(ctx, namespaceName, projectName, environment, binding, opts)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, string, services.ListOptions) *services.ListResult[v1alpha1.ProjectReleaseBindingRevision]); ok {
+		r0 = rf(ctx, namespaceName, projectName, environment, binding, opts)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*services.ListResult[v1alpha1.ProjectReleaseBindingRevision])
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, string, services.ListOptions) error); ok {
+		r1 = rf(ctx, namespaceName, projectName, environment, binding, opts)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_ListProjectReleaseBindingRevisions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListProjectReleaseBindingRevisions'
+type MockService_ListProjectReleaseBindingRevisions_Call struct {
+	*mock.Call
+}
+
+// ListProjectReleaseBindingRevisions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - projectName string
+//   - environment string
+//   - binding string
+//   - opts services.ListOptions
+func (_e *MockService_Expecter) ListProjectReleaseBindingRevisions(ctx interface{}, namespaceName interface{}, projectName interface{}, environment interface{}, binding interface{}, opts interface{}) *MockService_ListProjectReleaseBindingRevisions_Call {
+	return &MockService_ListProjectReleaseBindingRevisions_Call{Call: _e.mock.On("ListProjectReleaseBindingRevisions", ctx, namespaceName, projectName, environment, binding, opts)}
+}
+
+func (_c *MockService_ListProjectReleaseBindingRevisions_Call) Run(run func(ctx context.Context, namespaceName string, projectName string, environment string, binding string, opts services.ListOptions)) *MockService_ListProjectReleaseBindingRevisions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(string), args[5].(services.ListOptions))
+	})
+	return _c
+}
+
+func (_c *MockService_ListProjectReleaseBindingRevisions_Call) Return(_a0 *services.ListResult[v1alpha1.ProjectReleaseBindingRevision], _a1 error) *MockService_ListProjectReleaseBindingRevisions_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_ListProjectReleaseBindingRevisions_Call) RunAndReturn(run func(context.Context, string, string, string, string, services.ListOptions) (*services.ListResult[v1alpha1.ProjectReleaseBindingRevision], error)) *MockService_ListProjectReleaseBindingRevisions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -250,6 +436,67 @@ func (_c *MockService_ListProjectReleaseBindings_Call) Return(_a0 *services.List
 }
 
 func (_c *MockService_ListProjectReleaseBindings_Call) RunAndReturn(run func(context.Context, string, string, services.ListOptions) (*services.ListResult[v1alpha1.ProjectReleaseBinding], error)) *MockService_ListProjectReleaseBindings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RollbackProjectReleaseBinding provides a mock function with given fields: ctx, namespaceName, bindingName, req
+func (_m *MockService) RollbackProjectReleaseBinding(ctx context.Context, namespaceName string, bindingName string, req bindingrevision.RollbackRequest) (*bindingrevision.RollbackResult, error) {
+	ret := _m.Called(ctx, namespaceName, bindingName, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RollbackProjectReleaseBinding")
+	}
+
+	var r0 *bindingrevision.RollbackResult
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, bindingrevision.RollbackRequest) (*bindingrevision.RollbackResult, error)); ok {
+		return rf(ctx, namespaceName, bindingName, req)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, bindingrevision.RollbackRequest) *bindingrevision.RollbackResult); ok {
+		r0 = rf(ctx, namespaceName, bindingName, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*bindingrevision.RollbackResult)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, bindingrevision.RollbackRequest) error); ok {
+		r1 = rf(ctx, namespaceName, bindingName, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_RollbackProjectReleaseBinding_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RollbackProjectReleaseBinding'
+type MockService_RollbackProjectReleaseBinding_Call struct {
+	*mock.Call
+}
+
+// RollbackProjectReleaseBinding is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - bindingName string
+//   - req bindingrevision.RollbackRequest
+func (_e *MockService_Expecter) RollbackProjectReleaseBinding(ctx interface{}, namespaceName interface{}, bindingName interface{}, req interface{}) *MockService_RollbackProjectReleaseBinding_Call {
+	return &MockService_RollbackProjectReleaseBinding_Call{Call: _e.mock.On("RollbackProjectReleaseBinding", ctx, namespaceName, bindingName, req)}
+}
+
+func (_c *MockService_RollbackProjectReleaseBinding_Call) Run(run func(ctx context.Context, namespaceName string, bindingName string, req bindingrevision.RollbackRequest)) *MockService_RollbackProjectReleaseBinding_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(bindingrevision.RollbackRequest))
+	})
+	return _c
+}
+
+func (_c *MockService_RollbackProjectReleaseBinding_Call) Return(_a0 *bindingrevision.RollbackResult, _a1 error) *MockService_RollbackProjectReleaseBinding_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_RollbackProjectReleaseBinding_Call) RunAndReturn(run func(context.Context, string, string, bindingrevision.RollbackRequest) (*bindingrevision.RollbackResult, error)) *MockService_RollbackProjectReleaseBinding_Call {
 	_c.Call.Return(run)
 	return _c
 }

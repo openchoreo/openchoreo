@@ -34,6 +34,7 @@ type DeployParams struct {
 	To          string   // --to flag (target env for promotion)
 	Release     string   // --release flag (optional explicit ProjectRelease name to pin)
 	Set         []string // --set values (key=value) merged into spec.environmentConfigs
+	Message     string   // --message: optional reason recorded on the new revision
 }
 
 func (p DeployParams) GetNamespace() string   { return p.Namespace }

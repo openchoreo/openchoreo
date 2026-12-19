@@ -16,6 +16,7 @@ import (
 
 	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 	projectpipeline "github.com/openriti-platform/openriti/internal/pipeline/project"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -172,6 +173,14 @@ var _ = Describe("ProjectReleaseBinding controller — CEL cost breach", func() 
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 		Expect(cond.Reason).To(Equal(string(ReasonRenderingFailed)))
+		// A deadline is load-dependent: it does not fail the revision.
+		revs := &openritiv1alpha1.ProjectReleaseBindingRevisionList{}
+		Expect(k8sClient.List(ctx, revs, client.InNamespace(binding.Namespace),
+			client.MatchingLabels{revision.LabelKeyProjectReleaseBinding: binding.Name})).To(Succeed())
+		Expect(revs.Items).NotTo(BeEmpty())
+		for _, rev := range revs.Items {
+			Expect(rev.Status.Health).NotTo(Equal(openritiv1alpha1.RevisionHealthFailed))
+		}
 	})
 
 	// Recovery: a ProjectRelease is immutable, so the fix is to re-pin the

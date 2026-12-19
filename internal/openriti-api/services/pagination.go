@@ -89,6 +89,16 @@ func decodeCursor(s string) (paginationCursor, error) {
 	return c, nil
 }
 
+// ValidateCursor returns a ValidationError when s is not a cursor decodeCursor
+// accepts, so a caller can answer a malformed cursor with 400 rather than with
+// the plain error FilteredList returns for it.
+func ValidateCursor(s string) error {
+	if _, err := decodeCursor(s); err != nil {
+		return &ValidationError{Msg: err.Error()}
+	}
+	return nil
+}
+
 // ListResource fetches a single page of items from the underlying data source.
 type ListResource[T any] func(ctx context.Context, opts ListOptions) (*ListResult[T], error)
 

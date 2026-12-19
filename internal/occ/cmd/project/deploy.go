@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/bindingrevision"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/setoverride"
 	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
 	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
@@ -21,6 +23,9 @@ func (p *Project) Deploy(params DeployParams) error {
 		"namespace": params.Namespace,
 		"name":      params.ProjectName,
 	}); err != nil {
+		return err
+	}
+	if err := bindingrevision.CheckMessage(params.Message); err != nil {
 		return err
 	}
 
@@ -87,6 +92,7 @@ func (p *Project) deployProject(ctx context.Context, params DeployParams) (*gen.
 		if err != nil {
 			return nil, err
 		}
+		bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 		return p.client.UpdateProjectReleaseBinding(ctx, params.Namespace, existing.Metadata.Name, *merged)
 	}
 
@@ -95,6 +101,7 @@ func (p *Project) deployProject(ctx context.Context, params DeployParams) (*gen.
 	if err != nil {
 		return nil, err
 	}
+	bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 	return p.client.CreateProjectReleaseBinding(ctx, params.Namespace, *merged)
 }
 
@@ -134,14 +141,21 @@ func (p *Project) promoteProject(ctx context.Context, params DeployParams) (*gen
 		if err != nil {
 			return nil, err
 		}
+		bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 		return p.client.UpdateProjectReleaseBinding(ctx, params.Namespace, existing.Metadata.Name, *merged)
 	}
 
 	prb := newBinding(fmt.Sprintf("%s-%s", params.ProjectName, params.To), params.ProjectName, params.To, &releaseName)
+	// Marked as created by promotion so its first revision records cause
+	// Promote (the controller removes the annotation afterwards).
+	prb.Metadata.Annotations = &map[string]string{
+		openritiv1alpha1.AnnotationKeyRevisionCause: string(openritiv1alpha1.RevisionCausePromote),
+	}
 	merged, err := applyEnvConfigOverrides(&prb, params.Set)
 	if err != nil {
 		return nil, err
 	}
+	bindingrevision.WithChangeMessage(&merged.Metadata, params.Message)
 	return p.client.CreateProjectReleaseBinding(ctx, params.Namespace, *merged)
 }
 
