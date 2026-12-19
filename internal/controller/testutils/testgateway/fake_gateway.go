@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package testgateway provides a fake cluster-gateway HTTP server for controller tests.
@@ -15,7 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
 )
 
 // StartFakeGateway starts a minimal HTTP server mimicking the cluster-gateway API.

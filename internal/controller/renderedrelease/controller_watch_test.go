@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -10,22 +10,22 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
-func watchTestRelease() *openchoreov1alpha1.RenderedRelease {
-	return &openchoreov1alpha1.RenderedRelease{
+func watchTestRelease() *openritiv1alpha1.RenderedRelease {
+	return &openritiv1alpha1.RenderedRelease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            "release",
 			Namespace:       "default",
 			ResourceVersion: "10",
 			Generation:      2,
-			Labels:          map[string]string{"openchoreo.dev/component": "c"},
+			Labels:          map[string]string{"openriti.dev/component": "c"},
 			Annotations:     map[string]string{"example.com/note": "a"},
 			Finalizers:      []string{DataPlaneCleanupFinalizer},
 			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: "openchoreo.dev/v1alpha1", Kind: "ReleaseBinding", Name: "binding", UID: "uid-1",
+				APIVersion: "openriti.dev/v1alpha1", Kind: "ReleaseBinding", Name: "binding", UID: "uid-1",
 			}},
 		},
 	}
@@ -35,25 +35,25 @@ func TestIgnoreStatusOnlyUpdates(t *testing.T) {
 	now := metav1.Now()
 	tests := []struct {
 		name   string
-		mutate func(n *openchoreov1alpha1.RenderedRelease)
+		mutate func(n *openritiv1alpha1.RenderedRelease)
 		want   bool
 	}{
 		{
 			name: "own status write is dropped",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
-				n.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{{ID: "es", LastObservedTime: &now}}
+				n.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{{ID: "es", LastObservedTime: &now}}
 			},
 			want: false,
 		},
 		{
 			name:   "resync with unchanged resourceVersion passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {},
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {},
 			want:   true,
 		},
 		{
 			name: "spec change passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
 				n.Generation = 3
 			},
@@ -61,7 +61,7 @@ func TestIgnoreStatusOnlyUpdates(t *testing.T) {
 		},
 		{
 			name: "restartedAt annotation passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
 				n.Annotations[controller.AnnotationKeyRestartedAt] = "2026-11-05T10:00:00Z"
 			},
@@ -69,15 +69,15 @@ func TestIgnoreStatusOnlyUpdates(t *testing.T) {
 		},
 		{
 			name: "label change passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
-				n.Labels["openchoreo.dev/component"] = "d"
+				n.Labels["openriti.dev/component"] = "d"
 			},
 			want: true,
 		},
 		{
 			name: "finalizer change passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
 				n.Finalizers = nil
 			},
@@ -85,7 +85,7 @@ func TestIgnoreStatusOnlyUpdates(t *testing.T) {
 		},
 		{
 			name: "owner reference change passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
 				n.OwnerReferences[0].UID = "uid-2"
 			},
@@ -95,7 +95,7 @@ func TestIgnoreStatusOnlyUpdates(t *testing.T) {
 			// The API server also bumps generation here; the deletion timestamp is
 			// checked on its own so the filter does not depend on that.
 			name: "deletion start passes",
-			mutate: func(n *openchoreov1alpha1.RenderedRelease) {
+			mutate: func(n *openritiv1alpha1.RenderedRelease) {
 				n.ResourceVersion = "11"
 				n.DeletionTimestamp = &now
 			},
@@ -124,33 +124,33 @@ func TestIgnoreStatusOnlyUpdates(t *testing.T) {
 }
 
 func TestTransitioningRequeuePriority(t *testing.T) {
-	health := func(hs ...openchoreov1alpha1.HealthStatus) []openchoreov1alpha1.RenderedManifestStatus {
-		out := make([]openchoreov1alpha1.RenderedManifestStatus, 0, len(hs))
+	health := func(hs ...openritiv1alpha1.HealthStatus) []openritiv1alpha1.RenderedManifestStatus {
+		out := make([]openritiv1alpha1.RenderedManifestStatus, 0, len(hs))
 		for _, h := range hs {
-			out = append(out, openchoreov1alpha1.RenderedManifestStatus{HealthStatus: h})
+			out = append(out, openritiv1alpha1.RenderedManifestStatus{HealthStatus: h})
 		}
 		return out
 	}
 	tests := []struct {
 		name      string
-		resources []openchoreov1alpha1.RenderedManifestStatus
-		observed  []openchoreov1alpha1.RenderedManifestStatus
+		resources []openritiv1alpha1.RenderedManifestStatus
+		observed  []openritiv1alpha1.RenderedManifestStatus
 		want      int
 	}{
-		{"progressing is active", health(openchoreov1alpha1.HealthStatusProgressing), nil, 0},
-		{"unknown is active", health(openchoreov1alpha1.HealthStatusUnknown), nil, 0},
-		{"degraded only is a poll", health(openchoreov1alpha1.HealthStatusDegraded), nil, handler.LowPriority},
+		{"progressing is active", health(openritiv1alpha1.HealthStatusProgressing), nil, 0},
+		{"unknown is active", health(openritiv1alpha1.HealthStatusUnknown), nil, 0},
+		{"degraded only is a poll", health(openritiv1alpha1.HealthStatusDegraded), nil, handler.LowPriority},
 		{"degraded with healthy is a poll",
-			health(openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusDegraded), nil, handler.LowPriority},
+			health(openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusDegraded), nil, handler.LowPriority},
 		{"degraded with progressing is active",
-			health(openchoreov1alpha1.HealthStatusDegraded, openchoreov1alpha1.HealthStatusProgressing), nil, 0},
-		{"observed progressing is active", nil, health(openchoreov1alpha1.HealthStatusProgressing), 0},
+			health(openritiv1alpha1.HealthStatusDegraded, openritiv1alpha1.HealthStatusProgressing), nil, 0},
+		{"observed progressing is active", nil, health(openritiv1alpha1.HealthStatusProgressing), 0},
 		// An observed resource was read directly, so Unknown means missing or
 		// unreadable: it does not settle on its own and must not hold priority 0.
-		{"observed unknown is a poll", nil, health(openchoreov1alpha1.HealthStatusUnknown), handler.LowPriority},
-		{"observed degraded is a poll", nil, health(openchoreov1alpha1.HealthStatusDegraded), handler.LowPriority},
+		{"observed unknown is a poll", nil, health(openritiv1alpha1.HealthStatusUnknown), handler.LowPriority},
+		{"observed degraded is a poll", nil, health(openritiv1alpha1.HealthStatusDegraded), handler.LowPriority},
 		{"applied unknown with observed degraded is active",
-			health(openchoreov1alpha1.HealthStatusUnknown), health(openchoreov1alpha1.HealthStatusDegraded), 0},
+			health(openritiv1alpha1.HealthStatusUnknown), health(openritiv1alpha1.HealthStatusDegraded), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

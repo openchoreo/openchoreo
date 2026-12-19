@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -13,8 +13,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // validateComponentWorkflowResult holds the outcome of component workflow validation.
@@ -34,7 +34,7 @@ type validateComponentWorkflowResult struct {
 //   - Only one label present → invalid, fail permanently
 func (r *Reconciler) validateComponentWorkflowRun(
 	ctx context.Context,
-	workflowRun *openchoreodevv1alpha1.WorkflowRun,
+	workflowRun *openritidevv1alpha1.WorkflowRun,
 ) validateComponentWorkflowResult {
 	projectLabel := workflowRun.Labels[labels.LabelKeyProjectName]
 	componentLabel := workflowRun.Labels[labels.LabelKeyComponentName]
@@ -49,7 +49,7 @@ func (r *Reconciler) validateComponentWorkflowRun(
 
 	// Only one label present → invalid
 	if hasProject != hasComponent {
-		msg := "component workflow run must have both openchoreo.dev/project and openchoreo.dev/component labels"
+		msg := "component workflow run must have both openriti.dev/project and openriti.dev/component labels"
 		setComponentValidationFailedCondition(workflowRun, msg)
 		return validateComponentWorkflowResult{shouldReturn: true, result: ctrl.Result{}}
 	}
@@ -58,7 +58,7 @@ func (r *Reconciler) validateComponentWorkflowRun(
 	logger := log.FromContext(ctx)
 
 	// Fetch the Component
-	comp := &openchoreodevv1alpha1.Component{}
+	comp := &openritidevv1alpha1.Component{}
 	compKey := types.NamespacedName{Name: componentLabel, Namespace: workflowRun.Namespace}
 	if err := r.Get(ctx, compKey, comp); err != nil {
 		if errors.IsNotFound(err) {
@@ -137,8 +137,8 @@ func (r *Reconciler) validateComponentWorkflowRun(
 // Returns nil (no error) if the type was not found.
 func (r *Reconciler) resolveComponentType(
 	ctx context.Context,
-	comp *openchoreodevv1alpha1.Component,
-) (*openchoreodevv1alpha1.ComponentType, error) {
+	comp *openritidevv1alpha1.Component,
+) (*openritidevv1alpha1.ComponentType, error) {
 	ctRef := comp.Spec.ComponentType
 
 	// Parse componentType name: {workloadType}/{componentTypeName}
@@ -149,8 +149,8 @@ func (r *Reconciler) resolveComponentType(
 	ctName := parts[1]
 
 	switch ctRef.Kind {
-	case openchoreodevv1alpha1.ComponentTypeRefKindClusterComponentType:
-		cct := &openchoreodevv1alpha1.ClusterComponentType{}
+	case openritidevv1alpha1.ComponentTypeRefKindClusterComponentType:
+		cct := &openritidevv1alpha1.ClusterComponentType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: ctName}, cct); err != nil {
 			if errors.IsNotFound(err) {
 				return nil, nil
@@ -158,23 +158,23 @@ func (r *Reconciler) resolveComponentType(
 			return nil, fmt.Errorf("failed to fetch ClusterComponentType %q: %w", ctName, err)
 		}
 		// Convert ClusterWorkflowRef to WorkflowRef for uniform handling
-		allowedWorkflows := make([]openchoreodevv1alpha1.WorkflowRef, len(cct.Spec.AllowedWorkflows))
+		allowedWorkflows := make([]openritidevv1alpha1.WorkflowRef, len(cct.Spec.AllowedWorkflows))
 		for i, ref := range cct.Spec.AllowedWorkflows {
-			allowedWorkflows[i] = openchoreodevv1alpha1.WorkflowRef{
-				Kind: openchoreodevv1alpha1.WorkflowRefKind(ref.Kind),
+			allowedWorkflows[i] = openritidevv1alpha1.WorkflowRef{
+				Kind: openritidevv1alpha1.WorkflowRefKind(ref.Kind),
 				Name: ref.Name,
 			}
 		}
-		return &openchoreodevv1alpha1.ComponentType{
+		return &openritidevv1alpha1.ComponentType{
 			ObjectMeta: cct.ObjectMeta,
-			Spec: openchoreodevv1alpha1.ComponentTypeSpec{
+			Spec: openritidevv1alpha1.ComponentTypeSpec{
 				WorkloadType:     cct.Spec.WorkloadType,
 				AllowedWorkflows: allowedWorkflows,
 			},
 		}, nil
 
 	default:
-		ct := &openchoreodevv1alpha1.ComponentType{}
+		ct := &openritidevv1alpha1.ComponentType{}
 		if err := r.Get(ctx, types.NamespacedName{Name: ctName, Namespace: comp.Namespace}, ct); err != nil {
 			if errors.IsNotFound(err) {
 				return nil, nil
@@ -186,7 +186,7 @@ func (r *Reconciler) resolveComponentType(
 }
 
 // formatAllowedWorkflows returns a human-readable list of allowed workflow references.
-func formatAllowedWorkflows(refs []openchoreodevv1alpha1.WorkflowRef) string {
+func formatAllowedWorkflows(refs []openritidevv1alpha1.WorkflowRef) string {
 	parts := make([]string, len(refs))
 	for i, ref := range refs {
 		parts[i] = fmt.Sprintf("%s/%s", ref.Kind, ref.Name)

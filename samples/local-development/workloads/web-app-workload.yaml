@@ -3,9 +3,9 @@
 # files are passed to the same `occ remote` invocation.
 #
 # `occ remote` reads this file from disk and only looks at spec.dependencies — the
-# component does not need to exist in OpenChoreo and this sample never deploys it,
+# component does not need to exist in OpenRiti and this sample never deploys it,
 # so container.image is a placeholder for whatever you build locally.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: web-app

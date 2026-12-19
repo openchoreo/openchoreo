@@ -1,6 +1,6 @@
 ---
 # Component for frontend service with log based alert rule
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: frontend
@@ -35,7 +35,7 @@ spec:
 
 ---
 # Component for recommendation service with metric (cpu_usage) based alert rule
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: recommendation
@@ -69,7 +69,7 @@ spec:
 
 ---
 # Component for cart service with metric (memory_usage) based alert rule
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: cart

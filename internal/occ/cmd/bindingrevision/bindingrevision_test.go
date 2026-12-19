@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package bindingrevision
@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -691,15 +691,15 @@ func TestRevisionFromArgs_RejectsAnExplicitZero(t *testing.T) {
 
 func TestWithChangeMessage_WithoutAMessageRemovesALeftoverOne(t *testing.T) {
 	meta := gen.ObjectMeta{Annotations: &map[string]string{
-		openchoreov1alpha1.AnnotationKeyChangeMessage: "fix checkout timeout",
-		"example.com/kept":                            "yes",
+		openritiv1alpha1.AnnotationKeyChangeMessage: "fix checkout timeout",
+		"example.com/kept":                          "yes",
 	}}
 	WithChangeMessage(&meta, "")
 	assert.Equal(t, map[string]string{"example.com/kept": "yes"}, *meta.Annotations,
 		"a deploy without --message does not carry the previous deploy's reason")
 
 	WithChangeMessage(&meta, "roll forward")
-	assert.Equal(t, "roll forward", (*meta.Annotations)[openchoreov1alpha1.AnnotationKeyChangeMessage])
+	assert.Equal(t, "roll forward", (*meta.Annotations)[openritiv1alpha1.AnnotationKeyChangeMessage])
 
 	empty := gen.ObjectMeta{}
 	WithChangeMessage(&empty, "")

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -21,7 +21,7 @@ func TestLoadReleaseConfig(t *testing.T) {
 	}{
 		{
 			name: "valid config with all fields",
-			content: `apiVersion: openchoreo.dev/v1alpha1
+			content: `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseConfig
 componentReleaseDefaults:
   defaultOutputDir: ./releases
@@ -42,7 +42,7 @@ componentReleaseDefaults:
 		},
 		{
 			name: "minimal valid config",
-			content: `apiVersion: openchoreo.dev/v1alpha1
+			content: `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseConfig
 `,
 			checkFunc: func(t *testing.T, cfg *ReleaseConfig) {
@@ -58,7 +58,7 @@ defaultOutputDir: ./releases
 		},
 		{
 			name: "missing kind",
-			content: `apiVersion: openchoreo.dev/v1alpha1
+			content: `apiVersion: openriti.dev/v1alpha1
 defaultOutputDir: ./releases
 `,
 			wantErr: "kind is required",
@@ -72,14 +72,14 @@ kind: ReleaseConfig
 		},
 		{
 			name: "wrong kind",
-			content: `apiVersion: openchoreo.dev/v1alpha1
+			content: `apiVersion: openriti.dev/v1alpha1
 kind: WrongKind
 `,
 			wantErr: "unsupported kind",
 		},
 		{
 			name: "invalid YAML",
-			content: `apiVersion: openchoreo.dev/v1alpha1
+			content: `apiVersion: openriti.dev/v1alpha1
 kind: ReleaseConfig
 invalid: [unclosed
 `,
@@ -117,7 +117,7 @@ func TestLoadReleaseConfig_FileNotFound(t *testing.T) {
 
 func TestGetReleaseOutputDir(t *testing.T) {
 	cfg := &ReleaseConfig{
-		APIVersion: "openchoreo.dev/v1alpha1",
+		APIVersion: "openriti.dev/v1alpha1",
 		Kind:       "ReleaseConfig",
 		ComponentReleaseDefaults: &ComponentReleaseDefaults{
 			DefaultOutputDir: "./global-releases",
@@ -191,7 +191,7 @@ func TestGetReleaseOutputDir_NilConfig(t *testing.T) {
 
 func TestGetReleaseOutputDir_NilComponentReleaseDefaults(t *testing.T) {
 	cfg := &ReleaseConfig{
-		APIVersion:               "openchoreo.dev/v1alpha1",
+		APIVersion:               "openriti.dev/v1alpha1",
 		Kind:                     "ReleaseConfig",
 		ComponentReleaseDefaults: nil,
 	}
@@ -262,7 +262,7 @@ func TestValidate(t *testing.T) {
 		{
 			name: "valid config",
 			config: ReleaseConfig{
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "ReleaseConfig",
 			},
 		},
@@ -273,7 +273,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:    "missing kind",
-			config:  ReleaseConfig{APIVersion: "openchoreo.dev/v1alpha1"},
+			config:  ReleaseConfig{APIVersion: "openriti.dev/v1alpha1"},
 			wantErr: "kind is required",
 		},
 		{
@@ -283,7 +283,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:    "wrong kind",
-			config:  ReleaseConfig{APIVersion: "openchoreo.dev/v1alpha1", Kind: "ConfigMap"},
+			config:  ReleaseConfig{APIVersion: "openriti.dev/v1alpha1", Kind: "ConfigMap"},
 			wantErr: "unsupported kind",
 		},
 	}

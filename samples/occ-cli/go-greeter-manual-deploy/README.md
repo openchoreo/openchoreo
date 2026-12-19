@@ -2,7 +2,7 @@
 
 ## Overview
 
-This sample demonstrates how to deploy a Go REST service in OpenChoreo using the `occ` CLI with manual control over each stage: build, deploy, and promote.
+This sample demonstrates how to deploy a Go REST service in OpenRiti using the `occ` CLI with manual control over each stage: build, deploy, and promote.
 
 The component is created with `autoDeploy: false`, so builds and deployments must be triggered explicitly.
 
@@ -17,18 +17,18 @@ Exposed REST endpoints:
 **Functionality:** Sends a greeting to the user.
 
 The source code is available at:
-https://github.com/openchoreo/sample-workloads/tree/main/service-go-greeter
+https://github.com/openriti-platform/sample-workloads/tree/main/service-go-greeter
 
 ## Prerequisites
 
-- A running OpenChoreo cluster (see [Getting Started](https://openchoreo.dev/docs/getting-started/quick-start-guide/))
-- The `occ` CLI installed and configured (see [CLI Installation](https://openchoreo.dev/docs/getting-started/cli-installation/))
+- A running OpenRiti cluster (see [Getting Started](https://openriti.dev/docs/getting-started/quick-start-guide/))
+- The `occ` CLI installed and configured (see [CLI Installation](https://openriti.dev/docs/getting-started/cli-installation/))
 - Logged in via `occ login`
 - [`yq`](https://github.com/mikefarah/yq#install) installed (used to extract the invoke URL in Step 5)
 
 ## Step 1: Apply the Component
 
-The following command will create the component in OpenChoreo with `autoDeploy: false`. This registers the component but does not trigger a build or deployment automatically.
+The following command will create the component in OpenRiti with `autoDeploy: false`. This registers the component but does not trigger a build or deployment automatically.
 
 ```bash
 occ apply -f samples/occ-cli/go-greeter-manual-deploy/greeter-service.yaml

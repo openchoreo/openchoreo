@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -11,8 +11,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/template"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // resolveExternalRefs resolves each externalRef declared in the Workflow spec.
@@ -27,7 +27,7 @@ import (
 // as DeadlineExceeded and be misread as a runaway template.
 func (r *Reconciler) resolveExternalRefs(
 	ctx context.Context,
-	externalRefs []openchoreodevv1alpha1.ExternalRef,
+	externalRefs []openritidevv1alpha1.ExternalRef,
 	celContext map[string]any,
 	namespace string,
 ) (map[string]any, error) {
@@ -99,7 +99,7 @@ func evaluateExternalRefName(
 // fetchExternalRefSpec fetches the referenced CR and returns its spec as a map.
 func (r *Reconciler) fetchExternalRefSpec(
 	ctx context.Context,
-	ref openchoreodevv1alpha1.ExternalRef,
+	ref openritidevv1alpha1.ExternalRef,
 	name string,
 	namespace string,
 ) (map[string]any, error) {
@@ -113,7 +113,7 @@ func (r *Reconciler) fetchExternalRefSpec(
 
 // fetchSecretReferenceSpec fetches a SecretReference CR and returns its spec as a map.
 func (r *Reconciler) fetchSecretReferenceSpec(ctx context.Context, name, namespace string) (map[string]any, error) {
-	secretRef := &openchoreodevv1alpha1.SecretReference{}
+	secretRef := &openritidevv1alpha1.SecretReference{}
 	if err := r.Get(ctx, types.NamespacedName{
 		Name:      name,
 		Namespace: namespace,

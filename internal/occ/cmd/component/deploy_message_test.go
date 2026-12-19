@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -11,17 +11,17 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // hasMessage matches a binding carrying msg as its change message.
 func hasMessage(msg string) any {
 	return mock.MatchedBy(func(rb gen.ReleaseBinding) bool {
 		return rb.Metadata.Annotations != nil &&
-			(*rb.Metadata.Annotations)[openchoreov1alpha1.AnnotationKeyChangeMessage] == msg
+			(*rb.Metadata.Annotations)[openritiv1alpha1.AnnotationKeyChangeMessage] == msg
 	})
 }
 
@@ -85,8 +85,8 @@ func TestDeploy_PromoteKeepsThePromoteCauseAndAddsTheMessage(t *testing.T) {
 	mc.EXPECT().GetReleaseBinding(mock.Anything, "ns", "my-comp-staging").Return(nil, nil)
 	both := mock.MatchedBy(func(rb gen.ReleaseBinding) bool {
 		a := rb.Metadata.Annotations
-		return a != nil && (*a)[openchoreov1alpha1.AnnotationKeyRevisionCause] == string(openchoreov1alpha1.RevisionCausePromote) &&
-			(*a)[openchoreov1alpha1.AnnotationKeyChangeMessage] == "Ready for QA"
+		return a != nil && (*a)[openritiv1alpha1.AnnotationKeyRevisionCause] == string(openritiv1alpha1.RevisionCausePromote) &&
+			(*a)[openritiv1alpha1.AnnotationKeyChangeMessage] == "Ready for QA"
 	})
 	mc.EXPECT().CreateReleaseBinding(mock.Anything, "ns", both).Return(&gen.ReleaseBinding{
 		Metadata: gen.ObjectMeta{Name: "my-comp-staging"},

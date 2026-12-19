@@ -23,7 +23,7 @@ while [[ $# -gt 0 ]]; do
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
-            echo "Deploy the GCP Microservices Demo to OpenChoreo."
+            echo "Deploy the GCP Microservices Demo to OpenRiti."
             echo "This demo includes 10 microservices (frontend, cart, checkout, payment, etc.)"
             echo "plus a managed Redis cache provisioned as a Resource."
             echo ""

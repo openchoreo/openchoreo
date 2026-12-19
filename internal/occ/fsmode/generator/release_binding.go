@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package generator
@@ -11,11 +11,11 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/output"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/pipeline"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/pipeline"
+	"github.com/openriti-platform/openriti/internal/releaseline"
 )
 
 // BindingGenerator generates ReleaseBinding resources
@@ -290,7 +290,7 @@ func (g *BindingGenerator) buildMinimalBinding(
 
 	return &unstructured.Unstructured{
 		Object: map[string]interface{}{
-			"apiVersion": "openchoreo.dev/v1alpha1",
+			"apiVersion": "openriti.dev/v1alpha1",
 			"kind":       "ReleaseBinding",
 			"metadata": map[string]interface{}{
 				"name":      releaseline.ScopedName(componentName, releaseLine, envName),

@@ -18,7 +18,7 @@ kubebuilder create api --version v1alpha1 --kind Component
 ```
 
 > [!NOTE]
-> The group name is not specified in the command because we use the empty group with domain `openchoreo.dev` configured in the PROJECT file.
+> The group name is not specified in the command because we use the empty group with domain `openriti.dev` configured in the PROJECT file.
 
 This generates:
 - **API types** under `api/<version>/`
@@ -98,7 +98,7 @@ testEnv = &envtest.Environment{
     // Note that you must have the required binaries setup under the bin directory to perform
     // the tests directly. When we run make test it will be setup and used automatically.
     BinaryAssetsDirectory: filepath.Join("..", "..", "..", "bin", "tools", "k8s",
-        fmt.Sprintf("1.36.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
+        fmt.Sprintf("1.37.0-%s-%s", runtime.GOOS, runtime.GOARCH)),
 }
 ```
 
@@ -107,7 +107,7 @@ testEnv = &envtest.Environment{
 In `main.go`, update the import path for the moved controller and ensure it’s registered with the manager. For example:
 ```go
 import (
-	component "github.com/openchoreo/openchoreo/internal/controller/component"
+	component "github.com/openriti-platform/openriti/internal/controller/component"
 )
 
 // Register the controller

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -6,7 +6,7 @@ package endpoint
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Constants for condition types
@@ -43,6 +43,10 @@ const (
 	// environment could not be resolved from the project's deployment pipeline.
 	// The EndpointRelease is still cut; only the automatic deployment is blocked.
 	ReasonAutoDeployFailed controller.ConditionReason = "AutoDeployFailed"
+
+	// ReasonInvalidMatch indicates a backendRef's match is one the data planes
+	// cannot all express the same way.
+	ReasonInvalidMatch controller.ConditionReason = "InvalidMatch"
 
 	// ReasonFinalizing indicates the Endpoint is being finalized.
 	ReasonFinalizing controller.ConditionReason = "Finalizing"

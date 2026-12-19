@@ -1,6 +1,6 @@
-# kiac Setup for OpenChoreo
+# kiac Setup for OpenRiti
 
-Local setup for OpenChoreo using [kiac](https://github.com/saiyam1814/kiac)
+Local setup for OpenRiti using [kiac](https://github.com/saiyam1814/kiac)
 (Kubernetes in Apple Containers). Each node is its own lightweight VM on Apple's
 `container` runtime, with a built-in LoadBalancer and no Docker Desktop.
 
@@ -15,34 +15,34 @@ Local setup for OpenChoreo using [kiac](https://github.com/saiyam1814/kiac)
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/openchoreo/openchoreo/main/install/kiac/kiac-install.sh \
+curl -fsSL https://raw.githubusercontent.com/openriti-platform/openriti/main/install/kiac/kiac-install.sh \
   | bash -s -- --version <version>
 ```
 
-This creates a kiac cluster and installs the OpenChoreo control plane and data
+This creates a kiac cluster and installs the OpenRiti control plane and data
 plane. When it finishes it prints the portal URL (unless installed with
 `--without-portal`), an `/etc/hosts` line, and a sample deploy command.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--version` | `1.1.2` | OpenChoreo version to install |
-| `--cluster-name` | `openchoreo` | kiac cluster name |
+| `--version` | `1.1.2` | OpenRiti version to install |
+| `--cluster-name` | `openriti` | kiac cluster name |
 | `--workers` | `2` | worker node VMs |
 | `--cni` | `kindnet` | `kindnet` or `cilium` (cilium enforces NetworkPolicies) |
 | `--use-existing` | off | install into the current kiac cluster instead of creating one |
-| `--without-portal` | off | exclude the bundled Backstage portal (drive the platform through `occ`, the API, or your own portal); needs OpenChoreo 1.4.0 or later |
+| `--without-portal` | off | exclude the bundled Backstage portal (drive the platform through `occ`, the API, or your own portal); needs OpenRiti 1.4.0 or later |
 
 ## Deploy a sample
 
 ```sh
-kubectl --context kiac-openchoreo apply \
-  -f https://raw.githubusercontent.com/openchoreo/openchoreo/main/samples/from-image/go-greeter-service/greeter-service.yaml
+kubectl --context kiac-openriti apply \
+  -f https://raw.githubusercontent.com/openriti-platform/openriti/main/samples/from-image/go-greeter-service/greeter-service.yaml
 ```
 
 ## Delete
 
 ```sh
-kiac delete cluster --name openchoreo
+kiac delete cluster --name openriti
 ```
 
 ## Notes
@@ -51,5 +51,5 @@ kiac delete cluster --name openchoreo
   experimental Gateway API channel (a superset of the standard channel).
 - Reachability uses kiac-lb's LoadBalancer IP; no host port mapping is required.
   Component endpoints are reachable from the host as-is; the portal additionally
-  needs in-cluster DNS for `*.openchoreo.localhost` (see the summary the script prints).
+  needs in-cluster DNS for `*.openriti.localhost` (see the summary the script prints).
 - The workflow and observability planes are not yet supported by this installer.

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -11,10 +11,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpaudit"
-	"github.com/openchoreo/openchoreo/pkg/mcp/mcpserver"
-	"github.com/openchoreo/openchoreo/pkg/mcp/tools"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpaudit"
+	"github.com/openriti-platform/openriti/pkg/mcp/mcpserver"
+	"github.com/openriti-platform/openriti/pkg/mcp/tools"
 )
 
 // HTTP query parameter names recognized by the MCP HTTP handler. These are
@@ -66,7 +66,7 @@ const (
 func NewHTTPServer(
 	logger *slog.Logger, toolsets *tools.Toolsets, pdp authzcore.PDP, auditOpts mcpaudit.MiddlewareOptions,
 ) (http.Handler, error) {
-	server := mcpserver.NewServer("openchoreo-api")
+	server := mcpserver.NewServer("openriti-api")
 	perms, toolToToolsets := toolsets.Register(server)
 
 	auditMw, err := mcpaudit.NewMiddleware(auditOpts)
@@ -92,7 +92,7 @@ func NewHTTPServer(
 // HTTP request, no JWT token, and no authenticated user identity available.
 // The service layer still enforces authz for any operations that require it.
 func NewSTDIO(toolsets *tools.Toolsets) *mcp.Server {
-	server := mcpserver.NewServer("openchoreo-cli")
+	server := mcpserver.NewServer("openriti-cli")
 	toolsets.Register(server)
 	return server
 }

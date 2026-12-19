@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authzrolebinding
@@ -15,19 +15,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var log = logf.Log.WithName("authzrolebinding-webhook")
 
 // SetupAuthzRoleBindingWebhookWithManager registers the validating webhook for AuthzRoleBinding.
 func SetupAuthzRoleBindingWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.AuthzRoleBinding{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.AuthzRoleBinding{}).
 		WithCustomValidator(&AuthzRoleBindingValidator{Client: mgr.GetClient()}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-authzrolebinding,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=authzrolebindings,verbs=create;update,versions=v1alpha1,name=vauthzrolebinding-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-authzrolebinding,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=authzrolebindings,verbs=create;update,versions=v1alpha1,name=vauthzrolebinding-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // AuthzRoleBindingValidator validates AuthzRoleBinding resources.
 //
@@ -40,7 +40,7 @@ type AuthzRoleBindingValidator struct {
 var _ webhook.CustomValidator = &AuthzRoleBindingValidator{}
 
 func (v *AuthzRoleBindingValidator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	rb, ok := obj.(*openchoreodevv1alpha1.AuthzRoleBinding)
+	rb, ok := obj.(*openritidevv1alpha1.AuthzRoleBinding)
 	if !ok {
 		return nil, fmt.Errorf("expected AuthzRoleBinding, got %T", obj)
 	}
@@ -52,7 +52,7 @@ func (v *AuthzRoleBindingValidator) ValidateCreate(_ context.Context, obj runtim
 }
 
 func (v *AuthzRoleBindingValidator) ValidateUpdate(_ context.Context, _, newObj runtime.Object) (admission.Warnings, error) {
-	rb, ok := newObj.(*openchoreodevv1alpha1.AuthzRoleBinding)
+	rb, ok := newObj.(*openritidevv1alpha1.AuthzRoleBinding)
 	if !ok {
 		return nil, fmt.Errorf("expected AuthzRoleBinding, got %T", newObj)
 	}
@@ -64,7 +64,7 @@ func (v *AuthzRoleBindingValidator) ValidateUpdate(_ context.Context, _, newObj 
 }
 
 func (v *AuthzRoleBindingValidator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	rb, ok := obj.(*openchoreodevv1alpha1.AuthzRoleBinding)
+	rb, ok := obj.(*openritidevv1alpha1.AuthzRoleBinding)
 	if !ok {
 		return nil, fmt.Errorf("expected AuthzRoleBinding, got %T", obj)
 	}

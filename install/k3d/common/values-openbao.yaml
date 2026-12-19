@@ -18,15 +18,15 @@ server:
       bao write auth/kubernetes/config \
         kubernetes_host="https://$KUBERNETES_PORT_443_TCP_ADDR:443"
 
-      bao policy write openchoreo-secret-writer-policy - <<POLICY
+      bao policy write openriti-secret-writer-policy - <<POLICY
       path "secret/data/*" { capabilities = ["create", "read", "update", "delete"] }
       path "secret/metadata/*" { capabilities = ["create", "read", "update", "delete", "list"] }
       POLICY
 
-      bao write auth/kubernetes/role/openchoreo-secret-writer-role \
+      bao write auth/kubernetes/role/openriti-secret-writer-role \
         bound_service_account_names="*" \
-        bound_service_account_namespaces="openbao,openchoreo-workflow-plane" \
-        policies=openchoreo-secret-writer-policy ttl=20m
+        bound_service_account_namespaces="openbao,openriti-workflow-plane" \
+        policies=openriti-secret-writer-policy ttl=20m
 
       # Sample apps
       bao kv put secret/npm-token value="fake-npm-token-for-development"
@@ -43,17 +43,17 @@ server:
       bao kv put secret/backstage-github-actions-token value="placeholder-not-in-use"
       bao kv put secret/backstage-github-oauth-client-secret value="placeholder-not-in-use"
       # Observer (observability)
-      bao kv put secret/observer-oauth-client-secret value="openchoreo-observer-resource-reader-client-secret"
+      bao kv put secret/observer-oauth-client-secret value="openriti-observer-resource-reader-client-secret"
       # RCA Agent (observability)
-      bao kv put secret/rca-oauth-client-secret value="openchoreo-rca-agent-secret"
+      bao kv put secret/rca-oauth-client-secret value="openriti-rca-agent-secret"
       # FinOps Agent (observability)
-      bao kv put secret/finops-agent-oauth-client-secret value="openchoreo-finops-agent-secret"
+      bao kv put secret/finops-agent-oauth-client-secret value="openriti-finops-agent-secret"
       # OpenSearch (observability)
       bao kv put secret/opensearch-username value="admin"
       bao kv put secret/opensearch-password value="ThisIsTheOpenSearchPassword1"
       # Read-only OpenSearch user for raw trace queries (observability-tracing-opensearch)
-      bao kv put secret/opensearch-raw-query-username value="openchoreo-traces-reader"
+      bao kv put secret/opensearch-raw-query-username value="openriti-traces-reader"
       bao kv put secret/opensearch-raw-query-password value="ThisIsTheTracesReaderPassword1"
       # OpenObserve (observability)
-      bao kv put secret/openobserve-admin-email value="admin@openchoreo.localhost"
+      bao kv put secret/openobserve-admin-email value="admin@openriti.localhost"
       bao kv put secret/openobserve-admin-password value="ThisIsTheOpenObservePassword1!"

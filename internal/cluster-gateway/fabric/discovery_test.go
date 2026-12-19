@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package fabric
@@ -18,7 +18,7 @@ import (
 )
 
 func testDiscovery(selfPod string) *EndpointSliceDiscovery {
-	return NewEndpointSliceDiscovery(nil, "openchoreo-control-plane", "cluster-gateway-mesh", 8445, selfPod, testLogger())
+	return NewEndpointSliceDiscovery(nil, "openriti-control-plane", "cluster-gateway-mesh", 8445, selfPod, testLogger())
 }
 
 // endpointSlice builds a slice whose endpoints are (podName, ip, ready)
@@ -26,7 +26,7 @@ func testDiscovery(selfPod string) *EndpointSliceDiscovery {
 // as ready.
 func endpointSlice(name string, endpoints ...discoveryv1.Endpoint) *discoveryv1.EndpointSlice {
 	return &discoveryv1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "openchoreo-control-plane"},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "openriti-control-plane"},
 		Endpoints:  endpoints,
 	}
 }
@@ -133,7 +133,7 @@ func TestPeersFromStore(t *testing.T) {
 			name: "objects of other kinds are ignored",
 			self: "gw-self",
 			objs: []any{
-				&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "cm", Namespace: "openchoreo-control-plane"}},
+				&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "cm", Namespace: "openriti-control-plane"}},
 				endpointSlice("s1", endpoint("gw-a", "10.0.0.1", boolPtr(true))),
 			},
 			want: []Peer{{ID: "gw-a", Addr: "10.0.0.1:8445"}},
@@ -424,7 +424,7 @@ func TestWatch_SlowConsumerGetsTheLatestPeerSet(t *testing.T) {
 // is the branch every real gateway takes.
 func TestListerWatcher_UsesTheClientWhenNotOverridden(t *testing.T) {
 	d := NewEndpointSliceDiscovery(k8sfake.NewSimpleClientset(),
-		"openchoreo-control-plane", "cluster-gateway-mesh", 8445, "gw-self", testLogger())
+		"openriti-control-plane", "cluster-gateway-mesh", 8445, "gw-self", testLogger())
 
 	if d.newListerWatcher != nil {
 		t.Fatal("the production constructor must not install a test seam")

@@ -1,7 +1,7 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package labels provides constant definitions for Kubernetes labels used across the Choreo logging system.
+// Package labels provides constant definitions for Kubernetes labels used across the OpenRiti logging system.
 // This centralizes label definitions to eliminate magic strings and improve maintainability.
 package labels
 
@@ -21,22 +21,22 @@ func ReplaceDots(s string) string {
 // - Log enrichment processes
 const (
 	// ComponentID identifies the specific microservice/component
-	ComponentID = "openchoreo.dev/component-uid"
+	ComponentID = "openriti.dev/component-uid"
 
 	// EnvironmentID identifies the deployment environment (dev, test, staging, prod, etc.)
-	EnvironmentID = "openchoreo.dev/environment-uid"
+	EnvironmentID = "openriti.dev/environment-uid"
 
 	// ProjectID identifies the project that groups multiple components
-	ProjectID = "openchoreo.dev/project-uid"
+	ProjectID = "openriti.dev/project-uid"
 
 	// ComponentName is the human-readable component name
-	ComponentName = "openchoreo.dev/component"
+	ComponentName = "openriti.dev/component"
 
 	// EnvironmentName is the human-readable environment name
-	EnvironmentName = "openchoreo.dev/environment"
+	EnvironmentName = "openriti.dev/environment"
 
 	// ProjectName is the human-readable project name
-	ProjectName = "openchoreo.dev/project"
+	ProjectName = "openriti.dev/project"
 
 	// Version is the human-readable version string (e.g., "v1.2.3")
 	Version = "version"
@@ -45,7 +45,7 @@ const (
 	VersionID = "version_id"
 
 	// NamespaceName identifies the namespace that owns the resources
-	NamespaceName = "openchoreo.dev/namespace"
+	NamespaceName = "openriti.dev/namespace"
 
 	// PipelineID identifies the CI/CD pipeline that deployed the component
 	PipelineID = "pipeline-id"
@@ -113,7 +113,7 @@ var (
 	OSTarget        = KubernetesLabelsPrefix + "." + ReplaceDots(Target)
 )
 
-// RequiredLabels are the required labels that must be present on all Choreo components for proper log filtering
+// RequiredLabels are the required labels that must be present on all OpenRiti components for proper log filtering
 var RequiredLabels = []string{
 	ComponentID,
 	EnvironmentID,

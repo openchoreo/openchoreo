@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package client
@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // A revision delete is never sent on after a redirect: one that drops the dryRun
@@ -31,7 +31,7 @@ func TestRevisionDelete_DoesNotFollowRedirects(t *testing.T) {
 			t.Cleanup(target.Close)
 			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				// The redirect drops the query, dryRun=true included.
-				http.Redirect(w, r, target.URL+r.URL.Path, status)
+				http.Redirect(w, r, target.URL+r.URL.Path, status) //nolint:gosec // the test redirects on purpose, to a local test server
 			}))
 			t.Cleanup(proxy.Close)
 

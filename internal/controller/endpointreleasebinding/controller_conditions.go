@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -6,7 +6,7 @@ package endpointreleasebinding
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Condition types.
@@ -29,6 +29,11 @@ const (
 	// visibility the Endpoint requests resolved for the binding's environment.
 	// The values live in status.urls.
 	ConditionURLsResolved controller.ConditionType = "URLsResolved"
+
+	// ConditionBackendOverridesApplied reports whether every
+	// spec.backendOverrides entry applies to the pinned release. Set only when
+	// the binding has overrides; informational, not part of Ready.
+	ConditionBackendOverridesApplied controller.ConditionType = "BackendOverridesApplied"
 
 	// ConditionReady aggregates BackendsResolved, Synced, ResourcesReady, and
 	// URLsResolved.
@@ -79,10 +84,34 @@ const (
 	// since the RenderedRelease is left as it was rather than updated.
 	ReasonBackendsUnresolved controller.ConditionReason = "BackendsUnresolved"
 
+	// ReasonNoWeightedBackend indicates every resolved backend has weight 0
+	// in this environment, so rendering would route traffic nowhere.
+	ReasonNoWeightedBackend controller.ConditionReason = "NoWeightedBackend"
+
+	// ReasonOverrideMatchInvalid indicates a spec.backendOverrides match fails
+	// the checks a release's matches pass before it is cut, such as a header
+	// pattern that is not RE2 or the same match as another backend, so the
+	// binding does not render.
+	ReasonOverrideMatchInvalid controller.ConditionReason = "OverrideMatchInvalid"
+
+	// ReasonBackendOverridesApplied indicates every spec.backendOverrides
+	// entry applies to a backend of the pinned release.
+	ReasonBackendOverridesApplied controller.ConditionReason = "BackendOverridesApplied"
+
+	// ReasonBackendOverridesIgnored indicates some spec.backendOverrides
+	// entries name a backend the pinned release does not have, or set a mirror
+	// share on a backend that is not a mirror. They are ignored.
+	ReasonBackendOverridesIgnored controller.ConditionReason = "BackendOverridesIgnored"
+
 	// ReasonRenderingFailed indicates the endpoint pipeline failed to render
 	// the type's resources (CEL evaluation error, failed validation rule,
 	// malformed template).
 	ReasonRenderingFailed controller.ConditionReason = "RenderingFailed"
+
+	// ReasonRulesNotRendered indicates a resolved backend has a match or a
+	// mirror and the EndpointType never reads ${rules}, so rendering would
+	// drop it.
+	ReasonRulesNotRendered controller.ConditionReason = "RulesNotRendered"
 
 	// ReasonReleaseCreated indicates the RenderedRelease was created or updated
 	// by this reconcile.
@@ -156,7 +185,7 @@ const (
 
 	// BackendReasonObservedComponent indicates the backend component's
 	// ReleaseBinding is in Observe mode and reports no Service for the workload
-	// endpoint. Its pods are not OpenChoreo's, so they do not carry the pod
+	// endpoint. Its pods are not OpenRiti's, so they do not carry the pod
 	// selectors a type would render a Service with. It does not resolve while
 	// the binding stays in Observe mode.
 	BackendReasonObservedComponent = "ObservedComponent"

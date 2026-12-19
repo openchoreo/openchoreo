@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflow
@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/validation/component"
-	"github.com/openchoreo/openchoreo/internal/validation/schemautil"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/validation/component"
+	"github.com/openriti-platform/openriti/internal/validation/schemautil"
 )
 
 // nolint:unused
@@ -27,13 +27,13 @@ var workflowlog = logf.Log.WithName("workflow-resource")
 
 // SetupWorkflowWebhookWithManager registers the webhook for Workflow in the manager.
 func SetupWorkflowWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.Workflow{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.Workflow{}).
 		WithCustomValidator(&Validator{}).
 		WithCustomDefaulter(&Defaulter{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-workflow,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=workflows,verbs=create;update,versions=v1alpha1,name=vworkflow-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-workflow,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=workflows,verbs=create;update,versions=v1alpha1,name=vworkflow-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator validates Workflow resources
 // +kubebuilder:object:generate=false
@@ -43,7 +43,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type Workflow.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	wf, ok := obj.(*openchoreodevv1alpha1.Workflow)
+	wf, ok := obj.(*openritidevv1alpha1.Workflow)
 	if !ok {
 		return nil, fmt.Errorf("expected a Workflow object but got %T", obj)
 	}
@@ -60,7 +60,7 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 
 // ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type Workflow.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	newWf, ok := newObj.(*openchoreodevv1alpha1.Workflow)
+	newWf, ok := newObj.(*openritidevv1alpha1.Workflow)
 	if !ok {
 		return nil, fmt.Errorf("expected a Workflow object for the newObj but got %T", newObj)
 	}
@@ -77,7 +77,7 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 
 // ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type Workflow.
 func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	wf, ok := obj.(*openchoreodevv1alpha1.Workflow)
+	wf, ok := obj.(*openritidevv1alpha1.Workflow)
 	if !ok {
 		return nil, fmt.Errorf("expected a Workflow object but got %T", obj)
 	}
@@ -86,7 +86,7 @@ func (v *Validator) ValidateDelete(_ context.Context, obj runtime.Object) (admis
 	return nil, nil
 }
 
-// +kubebuilder:webhook:path=/mutate-openchoreo-dev-v1alpha1-workflow,mutating=true,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=workflows,verbs=create;update,versions=v1alpha1,name=mworkflow-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/mutate-openriti-dev-v1alpha1-workflow,mutating=true,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=workflows,verbs=create;update,versions=v1alpha1,name=mworkflow-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Defaulter sets defaults on Workflow resources
 // +kubebuilder:object:generate=false
@@ -96,7 +96,7 @@ var _ webhook.CustomDefaulter = &Defaulter{}
 
 // Default implements webhook.CustomDefaulter so a webhook will be registered for the type Workflow.
 func (d *Defaulter) Default(_ context.Context, obj runtime.Object) error {
-	wf, ok := obj.(*openchoreodevv1alpha1.Workflow)
+	wf, ok := obj.(*openritidevv1alpha1.Workflow)
 	if !ok {
 		return fmt.Errorf("expected a Workflow object but got %T", obj)
 	}
@@ -109,9 +109,9 @@ func (d *Defaulter) Default(_ context.Context, obj runtime.Object) error {
 // Exported for reuse by the ClusterWorkflow webhook.
 func ValidateWorkflowSpec(
 	runTemplate *runtime.RawExtension,
-	resources []openchoreodevv1alpha1.WorkflowResource,
-	externalRefs []openchoreodevv1alpha1.ExternalRef,
-	parameters *openchoreodevv1alpha1.SchemaSection,
+	resources []openritidevv1alpha1.WorkflowResource,
+	externalRefs []openritidevv1alpha1.ExternalRef,
+	parameters *openritidevv1alpha1.SchemaSection,
 ) field.ErrorList {
 	allErrs := field.ErrorList{}
 

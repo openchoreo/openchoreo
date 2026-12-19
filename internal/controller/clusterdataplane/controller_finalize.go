@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterdataplane
@@ -13,17 +13,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // ClusterDataPlaneCleanupFinalizer is the finalizer that is used to clean up clusterdataplane resources.
-const ClusterDataPlaneCleanupFinalizer = "openchoreo.dev/clusterdataplane-cleanup"
+const ClusterDataPlaneCleanupFinalizer = "openriti.dev/clusterdataplane-cleanup"
 
 // ensureFinalizer ensures that the finalizer is added to the clusterdataplane.
 // The first return value indicates whether the finalizer was added to the clusterdataplane.
-func (r *Reconciler) ensureFinalizer(ctx context.Context, clusterDataPlane *openchoreov1alpha1.ClusterDataPlane) (bool, error) {
+func (r *Reconciler) ensureFinalizer(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane) (bool, error) {
 	// If the clusterdataplane is being deleted, no need to add the finalizer
 	if !clusterDataPlane.DeletionTimestamp.IsZero() {
 		return false, nil
@@ -36,7 +36,7 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, clusterDataPlane *open
 	return false, nil
 }
 
-func (r *Reconciler) finalize(ctx context.Context, clusterDataPlane *openchoreov1alpha1.ClusterDataPlane) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("clusterdataplane", clusterDataPlane.Name)
 
 	if !controllerutil.ContainsFinalizer(clusterDataPlane, ClusterDataPlaneCleanupFinalizer) {
@@ -46,7 +46,7 @@ func (r *Reconciler) finalize(ctx context.Context, clusterDataPlane *openchoreov
 	// Runs before the gateway notification, which disconnects the plane's agents.
 	if r.PlaneClientProvider != nil && r.APIReader != nil {
 		msg, err := controller.FinalizeClusterPlane(ctx, r.Client, r.APIReader,
-			string(openchoreov1alpha1.DataPlaneRefKindClusterDataPlane), clusterDataPlane.Name,
+			string(openritiv1alpha1.DataPlaneRefKindClusterDataPlane), clusterDataPlane.Name,
 			func() (client.Client, error) { return r.PlaneClientProvider.ClusterDataPlaneClient(clusterDataPlane) })
 		if err != nil {
 			return ctrl.Result{}, err

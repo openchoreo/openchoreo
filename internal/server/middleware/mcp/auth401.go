@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/openchoreo/openchoreo/internal/server/middleware"
+	"github.com/openriti-platform/openriti/internal/server/middleware"
 )
 
 // responseWriter401Interceptor wraps http.ResponseWriter to intercept 401 status codes

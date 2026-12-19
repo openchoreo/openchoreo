@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -13,8 +13,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	componentpipeline "github.com/openchoreo/openchoreo/internal/pipeline/component"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	componentpipeline "github.com/openriti-platform/openriti/internal/pipeline/component"
 )
 
 // namespacedDeploymentTemplate places the Deployment in the data plane namespace
@@ -58,11 +58,11 @@ var _ = Describe("ReleaseBinding delivery events", func() {
 			forceDelete(rbName)
 			forceDeleteRelease(releaseName)
 			for _, obj := range []client.Object{
-				&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}},
-				&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
-				&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
-				&openchoreov1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
-				&openchoreov1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName}},
+				&openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName}},
+				&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
+				&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
+				&openritiv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
+				&openritiv1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName}},
 			} {
 				_ = k8sClient.Delete(ctx, obj)
 			}
@@ -79,8 +79,8 @@ var _ = Describe("ReleaseBinding delivery events", func() {
 			Expect(k8sClient.Create(ctx, componentFixture(compName, projName))).To(Succeed())
 			cr := crFixture(crName, projName, compName)
 			cr.Spec.ComponentType.Spec.Resources[0].Template = namespacedDeploymentTemplate
-			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
-				Resources: []openchoreov1alpha1.WorkloadResourceDependency{
+			cr.Spec.Workload.Dependencies = &openritiv1alpha1.WorkloadDependencies{
+				Resources: []openritiv1alpha1.WorkloadResourceDependency{
 					{Ref: depRef, EnvBindings: map[string]string{"host": "DB_HOST"}},
 				},
 			}
@@ -99,12 +99,12 @@ var _ = Describe("ReleaseBinding delivery events", func() {
 			}
 
 			By("Reconciling until the resource-dependency guard engages")
-			reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			reconcileUntil(r, rbName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				return len(rb.Status.PendingResourceDependencies) > 0
 			})
 
 			By("Marking the rendered rollout applied and healthy, as the renderedrelease controller would")
-			rendered := &openchoreov1alpha1.RenderedRelease{}
+			rendered := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: releaseName}, rendered)).To(Succeed())
 			deployment := findDeploymentManifest(rendered)
 			workloadNamespace = deployment.Namespace
@@ -113,14 +113,14 @@ var _ = Describe("ReleaseBinding delivery events", func() {
 				ObjectMeta: metav1.ObjectMeta{Name: workloadNamespace},
 			}))).To(Succeed())
 
-			rendered.Status.Resources = []openchoreov1alpha1.RenderedManifestStatus{{
+			rendered.Status.Resources = []openritiv1alpha1.RenderedManifestStatus{{
 				ID:           "deployment",
 				Group:        "apps",
 				Version:      "v1",
 				Kind:         "Deployment",
 				Name:         deployment.Name,
 				Namespace:    workloadNamespace,
-				HealthStatus: openchoreov1alpha1.HealthStatusHealthy,
+				HealthStatus: openritiv1alpha1.HealthStatusHealthy,
 			}}
 			rendered.Status.Conditions = []metav1.Condition{appliedCondition(rendered.Generation)}
 			Expect(k8sClient.Status().Update(ctx, rendered)).To(Succeed())
@@ -140,7 +140,7 @@ var _ = Describe("ReleaseBinding delivery events", func() {
 				g.Expect(findEventByReason(events, reasonDeploymentSucceeded)).NotTo(BeNil())
 			}, timeout, interval).Should(Succeed())
 
-			rb := &openchoreov1alpha1.ReleaseBinding{}
+			rb := &openritiv1alpha1.ReleaseBinding{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: rbName}, rb)).To(Succeed())
 			Expect(rb.Status.PendingResourceDependencies).NotTo(BeEmpty(),
 				"the dependency is still missing, so the guard must still have returned early")

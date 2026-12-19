@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 // remoteAgentEndpointOverrideEnv, when set, makes occ dial this host:port instead of the

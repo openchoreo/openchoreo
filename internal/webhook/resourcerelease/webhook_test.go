@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcerelease
@@ -12,7 +12,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func mustRaw(v any) *runtime.RawExtension {
@@ -33,18 +33,18 @@ func validTemplate() *runtime.RawExtension {
 
 // validReleaseFixture builds a minimal ResourceRelease with a single-resource
 // snapshot. Tests mutate the returned object before calling the validator.
-func validReleaseFixture() *openchoreodevv1alpha1.ResourceRelease {
-	return &openchoreodevv1alpha1.ResourceRelease{
-		Spec: openchoreodevv1alpha1.ResourceReleaseSpec{
-			Owner: openchoreodevv1alpha1.ResourceReleaseOwner{
+func validReleaseFixture() *openritidevv1alpha1.ResourceRelease {
+	return &openritidevv1alpha1.ResourceRelease{
+		Spec: openritidevv1alpha1.ResourceReleaseSpec{
+			Owner: openritidevv1alpha1.ResourceReleaseOwner{
 				ProjectName:  "demo",
 				ResourceName: "mysql",
 			},
-			ResourceType: openchoreodevv1alpha1.ResourceReleaseResourceType{
-				Kind: openchoreodevv1alpha1.ResourceTypeRefKindResourceType,
+			ResourceType: openritidevv1alpha1.ResourceReleaseResourceType{
+				Kind: openritidevv1alpha1.ResourceTypeRefKindResourceType,
 				Name: "mysql",
-				Spec: openchoreodevv1alpha1.ResourceTypeSpec{
-					Resources: []openchoreodevv1alpha1.ResourceTypeManifest{
+				Spec: openritidevv1alpha1.ResourceTypeSpec{
+					Resources: []openritidevv1alpha1.ResourceTypeManifest{
 						{ID: "claim", Template: validTemplate()},
 					},
 				},
@@ -73,7 +73,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 
 		It("admits a release whose parameters satisfy the snapshot schema", func() {
 			rr := validReleaseFixture()
-			rr.Spec.ResourceType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			rr.Spec.ResourceType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: mustRaw(map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -90,7 +90,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 
 		It("rejects a release whose parameters violate the snapshot schema", func() {
 			rr := validReleaseFixture()
-			rr.Spec.ResourceType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			rr.Spec.ResourceType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: mustRaw(map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -112,7 +112,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 
 		It("rejects a release with a malformed snapshot parameter schema", func() {
 			rr := validReleaseFixture()
-			rr.Spec.ResourceType.Spec.Parameters = &openchoreodevv1alpha1.SchemaSection{
+			rr.Spec.ResourceType.Spec.Parameters = &openritidevv1alpha1.SchemaSection{
 				OpenAPIV3Schema: &runtime.RawExtension{Raw: []byte(`{not json`)},
 			}
 
@@ -127,7 +127,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 			// catches the regression instead of letting it surface only at
 			// runtime via Synced=False, Reason=RenderingFailed.
 			rr := validReleaseFixture()
-			rr.Spec.ResourceType.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			rr.Spec.ResourceType.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{
 					ID: "claim",
 					Template: mustRaw(map[string]any{
@@ -145,7 +145,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 
 		It("rejects a release whose embedded ResourceType has an undeclared applied id in readyWhen", func() {
 			rr := validReleaseFixture()
-			rr.Spec.ResourceType.Spec.Resources = []openchoreodevv1alpha1.ResourceTypeManifest{
+			rr.Spec.ResourceType.Spec.Resources = []openritidevv1alpha1.ResourceTypeManifest{
 				{
 					ID:        "claim",
 					ReadyWhen: "${applied.bogus.status.ready}",
@@ -159,7 +159,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 		})
 
 		It("returns an error for non-ResourceRelease objects", func() {
-			_, err := validator.ValidateCreate(ctx, &openchoreodevv1alpha1.ResourceType{})
+			_, err := validator.ValidateCreate(ctx, &openritidevv1alpha1.ResourceType{})
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("expected a ResourceRelease"))
 		})
@@ -175,13 +175,13 @@ var _ = Describe("ResourceRelease Webhook", func() {
 
 		It("returns an error when the new object is not a ResourceRelease", func() {
 			old := validReleaseFixture()
-			_, err := validator.ValidateUpdate(ctx, old, &openchoreodevv1alpha1.ResourceType{})
+			_, err := validator.ValidateUpdate(ctx, old, &openritidevv1alpha1.ResourceType{})
 			Expect(err).To(HaveOccurred())
 		})
 
 		It("returns an error when the old object is not a ResourceRelease", func() {
 			rr := validReleaseFixture()
-			_, err := validator.ValidateUpdate(ctx, &openchoreodevv1alpha1.ResourceType{}, rr)
+			_, err := validator.ValidateUpdate(ctx, &openritidevv1alpha1.ResourceType{}, rr)
 			Expect(err).To(HaveOccurred())
 		})
 	})
@@ -194,7 +194,7 @@ var _ = Describe("ResourceRelease Webhook", func() {
 		})
 
 		It("returns an error for non-ResourceRelease objects", func() {
-			_, err := validator.ValidateDelete(ctx, &openchoreodevv1alpha1.ResourceType{})
+			_, err := validator.ValidateDelete(ctx, &openritidevv1alpha1.ResourceType{})
 			Expect(err).To(HaveOccurred())
 		})
 	})

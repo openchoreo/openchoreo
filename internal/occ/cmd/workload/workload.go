@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workload
@@ -11,33 +11,30 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/pagination"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/output"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/typed"
-	"github.com/openchoreo/openchoreo/internal/occ/resources"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/kinds"
-	synth "github.com/openchoreo/openchoreo/internal/occ/resources/workload"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/cache"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/typed"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/resources/kinds"
+	synth "github.com/openriti-platform/openriti/internal/occ/resources/workload"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/releaseline"
+	"github.com/openriti-platform/openriti/pkg/fsindex/cache"
 )
 
 // Workload implements workload operations.
 type Workload struct {
-	config resources.CRDConfig
 	client client.Interface
 }
 
-// New creates a new Workload with the default config.
+// New creates a new Workload.
 func New(c client.Interface) *Workload {
 	return &Workload{
-		config: resources.WorkloadV1Config,
 		client: c,
 	}
 }
@@ -71,7 +68,7 @@ func (w *Workload) Create(params CreateParams) error {
 }
 
 func (w *Workload) createAPIServerMode(params synth.CreateWorkloadParams) error {
-	workloadRes, err := kinds.NewWorkloadResource(w.config, params.NamespaceName)
+	workloadRes, err := kinds.NewWorkloadResource(params.NamespaceName)
 	if err != nil {
 		return fmt.Errorf("failed to create Workload resource: %w", err)
 	}
@@ -108,7 +105,7 @@ func (w *Workload) createFileSystemMode(params CreateParams, synthParams synth.C
 		}
 	}
 
-	var workloadCR *openchoreov1alpha1.Workload
+	var workloadCR *openritiv1alpha1.Workload
 
 	if params.FilePath == "" {
 		if entry, ok := idx.GetWorkloadForComponent(params.ProjectName, params.ComponentName, line); ok {
@@ -133,7 +130,7 @@ func (w *Workload) createFileSystemMode(params CreateParams, synthParams synth.C
 	}
 
 	if workloadCR == nil {
-		workloadRes, err := kinds.NewWorkloadResource(w.config, params.NamespaceName)
+		workloadRes, err := kinds.NewWorkloadResource(params.NamespaceName)
 		if err != nil {
 			return fmt.Errorf("failed to create Workload resource: %w", err)
 		}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auth
@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 // mockControlPlaneURL is the control-plane URL every test in this file registers.
@@ -38,10 +38,10 @@ func oidcTransportFor(t *testing.T, baseURL, accessToken string) http.RoundTripp
 		case "/.well-known/oauth-protected-resource":
 			body = map[string]any{
 				"authorization_servers": []string{baseURL},
-				"openchoreo_clients": []map[string]any{
+				"openriti_clients": []map[string]any{
 					{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}},
 				},
-				"openchoreo_security_enabled": true,
+				"openriti_security_enabled": true,
 			}
 		case "/.well-known/openid-configuration":
 			body = map[string]any{

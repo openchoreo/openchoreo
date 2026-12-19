@@ -11,8 +11,8 @@ PROJECT_BIN_DIR := $(PROJECT_DIR)/bin
 RELEASE_VERSION ?= $(shell cat VERSION)
 
 # Public registry prefix that chart defaults and install commands point at
-# (images are also published to ghcr.io/openchoreo).
-OPENCHOREO_PUBLIC_REGISTRY ?= cr.openchoreo.dev/openchoreo
+# (images are also published to ghcr.io/openriti-platform).
+OPENRITI_PUBLIC_REGISTRY ?= cr.openriti.dev/openriti-platform
 
 # Store the short git sha of latest commit to be used in the make targets
 GIT_REV := $(shell git rev-parse --short=8 HEAD)

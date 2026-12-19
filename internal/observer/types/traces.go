@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package types
@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/openchoreo/openchoreo/pkg/observability"
+	"github.com/openriti-platform/openriti/pkg/observability"
 )
 
 // RawTracesQueryRequest represents the internal request for a raw trace query:

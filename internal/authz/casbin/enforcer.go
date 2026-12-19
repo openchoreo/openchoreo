@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package casbin
@@ -14,7 +14,7 @@ import (
 	"github.com/casbin/casbin/v2/model"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 //go:embed rbac_model.conf

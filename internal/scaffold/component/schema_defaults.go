@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -11,7 +11,7 @@ import (
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apiextschema "k8s.io/apiextensions-apiserver/pkg/apiserver/schema"
 
-	"github.com/openchoreo/openchoreo/internal/schema"
+	"github.com/openriti-platform/openriti/internal/schema"
 )
 
 // schemaProcessingResult holds the results of schema processing.
@@ -34,7 +34,7 @@ func ApplyDefaultsToSchema(jsonSchema *extv1.JSONSchemaProps) (*extv1.JSONSchema
 }
 
 // applyDefaultsToSchema takes a JSONSchemaProps and applies defaults to create a schemaProcessingResult.
-// This is used when the schema has already been converted from OpenChoreo format.
+// This is used when the schema has already been converted from OpenRiti format.
 func applyDefaultsToSchema(jsonSchema *extv1.JSONSchemaProps) (*schemaProcessingResult, error) {
 	if jsonSchema == nil {
 		return &schemaProcessingResult{

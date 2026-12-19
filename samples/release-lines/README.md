@@ -1,10 +1,10 @@
 # Release Lines
 
-This sample builds two lines of the same component from two branches of a Git repository and runs them side by side in one environment, following [discussion #4702](https://github.com/openchoreo/openchoreo/discussions/4702).
+This sample builds two lines of the same component from two branches of a Git repository and runs them side by side in one environment, following [discussion #4702](https://github.com/openriti-platform/openriti/discussions/4702).
 
 Every component has an implicit `main` line, which is the component itself: its Workload, ComponentReleases and ReleaseBindings leave `spec.owner.releaseLine` empty, and nothing about them changes when other lines are added. A `ReleaseLine` adds another line next to it, with its own Workload, releases and binding per environment. Adding a line to an existing component needs no migration and no change to what already runs. `default` is reserved: no ReleaseLine can take that name.
 
-The sample builds the [greeter service](https://github.com/openchoreo/sample-workloads/tree/main/service-go-greeter) of the OpenChoreo sample workloads, which reports its version at `/greeter/version`:
+The sample builds the [greeter service](https://github.com/openriti-platform/sample-workloads/tree/main/service-go-greeter) of the OpenRiti sample workloads, which reports its version at `/greeter/version`:
 
 | Release line | Branch | Version |
 |---|---|---|
@@ -76,18 +76,18 @@ The API server serves these under `/api/v1/namespaces/default/components/hello/r
 ## Call each line
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/hello-greeter-api/greeter/version
+curl http://development-default.openritiapis.localhost:19080/hello-greeter-api/greeter/version
 ```
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/hello-next-4833a175-greeter-api/greeter/version
+curl http://development-default.openritiapis.localhost:19080/hello-next-4833a175-greeter-api/greeter/version
 ```
 
 The main line answers `v1.0` and `next` answers `v1.1`.
 
 All lines render into the project's namespace. The main line's objects keep the names a component without lines gets. A release line's objects are named from `metadata.name` or `metadata.componentLineName`, so they never take the names of the main line or of another component. If two lines would render the same object, the binding reports `ReleaseLineNameCollision` and is not deployed.
 
-A release line's pods carry the `openchoreo.dev/release-line` and `openchoreo.dev/release-line-uid` labels, and their component's UID as `openchoreo.dev/release-line-component-uid` instead of `openchoreo.dev/component-uid`, which the main line's selectors require. So the main line's Service and Deployment never select a release line's pods, and its selectors never change when lines are added. A component type must label pods with `metadata.podSelectors` for this to hold. A release line whose pods carry `openchoreo.dev/component-uid` reports `ReleaseLinePodLabelOverlap` and is not deployed.
+A release line's pods carry the `openriti.dev/release-line` and `openriti.dev/release-line-uid` labels, and their component's UID as `openriti.dev/release-line-component-uid` instead of `openriti.dev/component-uid`, which the main line's selectors require. So the main line's Service and Deployment never select a release line's pods, and its selectors never change when lines are added. A component type must label pods with `metadata.podSelectors` for this to hold. A release line whose pods carry `openriti.dev/component-uid` reports `ReleaseLinePodLabelOverlap` and is not deployed.
 
 ## Consume a specific line
 

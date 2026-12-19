@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package deploymentpipeline
@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // testReconciler returns a Reconciler configured for tests.
@@ -29,7 +29,7 @@ func testReconciler() *Reconciler {
 
 // forceDeletePipeline strips the cleanup finalizer and deletes the DeploymentPipeline.
 func forceDeletePipeline(nn types.NamespacedName) {
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{}
+	pipeline := &openritiv1alpha1.DeploymentPipeline{}
 	if err := k8sClient.Get(ctx, nn, pipeline); err != nil {
 		return
 	}
@@ -37,19 +37,19 @@ func forceDeletePipeline(nn types.NamespacedName) {
 	_ = k8sClient.Update(ctx, pipeline)
 	_ = k8sClient.Delete(ctx, pipeline)
 	Eventually(func() bool {
-		return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.DeploymentPipeline{}))
+		return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.DeploymentPipeline{}))
 	}, "5s", "100ms").Should(BeTrue())
 }
 
 // forceDeleteProject deletes a Project, ignoring not-found errors.
 func forceDeleteProject(nn types.NamespacedName) {
-	project := &openchoreov1alpha1.Project{}
+	project := &openritiv1alpha1.Project{}
 	if err := k8sClient.Get(ctx, nn, project); err != nil {
 		return
 	}
 	_ = k8sClient.Delete(ctx, project)
 	Eventually(func() bool {
-		return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.Project{}))
+		return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.Project{}))
 	}, "5s", "100ms").Should(BeTrue())
 }
 
@@ -80,7 +80,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		nn := types.NamespacedName{Name: name, Namespace: ns}
 
 		BeforeEach(func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{
+			pipeline := &openritiv1alpha1.DeploymentPipeline{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      name,
 					Namespace: ns,
@@ -100,7 +100,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			Expect(result.Requeue).To(BeFalse())
 			Expect(result.RequeueAfter).To(BeZero())
 
-			fresh := &openchoreov1alpha1.DeploymentPipeline{}
+			fresh := &openritiv1alpha1.DeploymentPipeline{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fresh, PipelineCleanupFinalizer)).To(BeTrue())
 		})
@@ -114,7 +114,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		nn := types.NamespacedName{Name: name, Namespace: ns}
 
 		BeforeEach(func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{
+			pipeline := &openritiv1alpha1.DeploymentPipeline{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       name,
 					Namespace:  ns,
@@ -135,7 +135,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			Expect(result.Requeue).To(BeFalse())
 			Expect(result.RequeueAfter).To(BeZero())
 
-			fresh := &openchoreov1alpha1.DeploymentPipeline{}
+			fresh := &openritiv1alpha1.DeploymentPipeline{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, controller.TypeAvailable)
@@ -154,7 +154,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		nn := types.NamespacedName{Name: name, Namespace: ns}
 
 		BeforeEach(func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{
+			pipeline := &openritiv1alpha1.DeploymentPipeline{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       name,
 					Namespace:  ns,
@@ -169,7 +169,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		})
 
 		It("should remove finalizer and delete the DeploymentPipeline", func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{}
+			pipeline := &openritiv1alpha1.DeploymentPipeline{}
 			Expect(k8sClient.Get(ctx, nn, pipeline)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, pipeline)).To(Succeed())
 
@@ -178,7 +178,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			Eventually(func() bool {
-				return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openchoreov1alpha1.DeploymentPipeline{}))
+				return apierrors.IsNotFound(k8sClient.Get(ctx, nn, &openritiv1alpha1.DeploymentPipeline{}))
 			}, "5s", "100ms").Should(BeTrue())
 		})
 	})
@@ -193,7 +193,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		projectNN := types.NamespacedName{Name: projectName, Namespace: ns}
 
 		BeforeEach(func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{
+			pipeline := &openritiv1alpha1.DeploymentPipeline{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       pipelineName,
 					Namespace:  ns,
@@ -202,21 +202,21 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			}
 			Expect(k8sClient.Create(ctx, pipeline)).To(Succeed())
 
-			project := &openchoreov1alpha1.Project{
+			project := &openritiv1alpha1.Project{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      projectName,
 					Namespace: ns,
 				},
-				Spec: openchoreov1alpha1.ProjectSpec{
-					DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: pipelineName},
-					Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+				Spec: openritiv1alpha1.ProjectSpec{
+					DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: pipelineName},
+					Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 				},
 			}
 			Expect(k8sClient.Create(ctx, project)).To(Succeed())
 
 			// Wait for the Project to appear in the cache (field index requires cache)
 			Eventually(func() error {
-				return k8sClient.Get(ctx, projectNN, &openchoreov1alpha1.Project{})
+				return k8sClient.Get(ctx, projectNN, &openritiv1alpha1.Project{})
 			}, "5s", "100ms").Should(Succeed())
 		})
 
@@ -226,7 +226,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		})
 
 		It("should set DeletionBlocked condition and requeue", func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{}
+			pipeline := &openritiv1alpha1.DeploymentPipeline{}
 			Expect(k8sClient.Get(ctx, pipelineNN, pipeline)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, pipeline)).To(Succeed())
 
@@ -235,7 +235,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(Equal(DeletionBlockedRequeueInterval))
 
-			fresh := &openchoreov1alpha1.DeploymentPipeline{}
+			fresh := &openritiv1alpha1.DeploymentPipeline{}
 			Expect(k8sClient.Get(ctx, pipelineNN, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, controller.TypeAvailable)
 			Expect(cond).NotTo(BeNil())
@@ -245,7 +245,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 		})
 
 		It("should proceed to finalize after the referencing project is removed", func() {
-			pipeline := &openchoreov1alpha1.DeploymentPipeline{}
+			pipeline := &openritiv1alpha1.DeploymentPipeline{}
 			Expect(k8sClient.Get(ctx, pipelineNN, pipeline)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, pipeline)).To(Succeed())
 
@@ -257,11 +257,11 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			Expect(result.RequeueAfter).To(Equal(DeletionBlockedRequeueInterval))
 
 			By("removing the referencing project")
-			project := &openchoreov1alpha1.Project{}
+			project := &openritiv1alpha1.Project{}
 			Expect(k8sClient.Get(ctx, projectNN, project)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, project)).To(Succeed())
 			Eventually(func() bool {
-				return apierrors.IsNotFound(k8sClient.Get(ctx, projectNN, &openchoreov1alpha1.Project{}))
+				return apierrors.IsNotFound(k8sClient.Get(ctx, projectNN, &openritiv1alpha1.Project{}))
 			}, "5s", "100ms").Should(BeTrue())
 
 			By("second reconcile — removes finalizer and deletes pipeline")
@@ -269,7 +269,7 @@ var _ = Describe("DeploymentPipeline Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			Eventually(func() bool {
-				return apierrors.IsNotFound(k8sClient.Get(ctx, pipelineNN, &openchoreov1alpha1.DeploymentPipeline{}))
+				return apierrors.IsNotFound(k8sClient.Get(ctx, pipelineNN, &openritiv1alpha1.DeploymentPipeline{}))
 			}, "5s", "100ms").Should(BeTrue())
 		})
 	})

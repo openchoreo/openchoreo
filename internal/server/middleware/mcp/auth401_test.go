@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package mcp
@@ -9,12 +9,12 @@ import (
 	"testing"
 )
 
-const testResourceMetadataURL = "http://api.openchoreo.localhost/.well-known/oauth-protected-resource"
+const testResourceMetadataURL = "http://api.openriti.localhost/.well-known/oauth-protected-resource"
 
 func TestAuth401Interceptor(t *testing.T) {
 	resourceMetadataURL := testResourceMetadataURL
 	scopes := []string{"openid", "profile", "email"}
-	expectedHeader := `Bearer resource_metadata="http://api.openchoreo.localhost/.well-known/oauth-protected-resource", scope="openid profile email"`
+	expectedHeader := `Bearer resource_metadata="http://api.openriti.localhost/.well-known/oauth-protected-resource", scope="openid profile email"`
 
 	tests := []struct {
 		name             string
@@ -87,7 +87,7 @@ func TestAuth401Interceptor(t *testing.T) {
 func TestAuth401Interceptor_WithWrite(t *testing.T) {
 	resourceMetadataURL := testResourceMetadataURL
 	scopes := []string{"openid", "profile", "email"}
-	expectedHeader := `Bearer resource_metadata="http://api.openchoreo.localhost/.well-known/oauth-protected-resource", scope="openid profile email"`
+	expectedHeader := `Bearer resource_metadata="http://api.openriti.localhost/.well-known/oauth-protected-resource", scope="openid profile email"`
 
 	// Test handler that writes without explicitly calling WriteHeader
 	testHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

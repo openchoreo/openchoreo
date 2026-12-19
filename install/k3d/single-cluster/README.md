@@ -1,11 +1,11 @@
 # Single-Cluster Setup
 
-All-in-one OpenChoreo setup with all planes running in a single k3d cluster.
+All-in-one OpenRiti setup with all planes running in a single k3d cluster.
 
 > [!NOTE]
 > This guide is for **contributors and developers** working from a local checkout.
 > It uses local Helm charts (`install/helm/...`) and standalone setup scripts.
-> If you just want to try OpenChoreo, follow the [public getting-started guide](https://openchoreo.dev/docs/getting-started/try-it-out/on-k3d-locally/) instead, which uses published OCI chart releases.
+> If you just want to try OpenRiti, follow the [public getting-started guide](https://openriti.dev/docs/getting-started/try-it-out/on-k3d-locally/) instead, which uses published OCI chart releases.
 
 > [!IMPORTANT]
 > If you're using Colima, set `K3D_FIX_DNS=0` when creating clusters.
@@ -16,7 +16,7 @@ All-in-one OpenChoreo setup with all planes running in a single k3d cluster.
 ```bash
 k3d cluster create --config install/k3d/single-cluster/config.yaml
 
-docker exec k3d-openchoreo-server-0 sh -c \
+docker exec k3d-openriti-server-0 sh -c \
   "cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
 ```
 
@@ -68,11 +68,11 @@ Single install, watches Gateway resources across all namespaces.
 
 ```bash
 helm upgrade --install kgateway-crds oci://cr.kgateway.dev/kgateway-dev/charts/kgateway-crds \
-  --create-namespace --namespace openchoreo-control-plane \
+  --create-namespace --namespace openriti-control-plane \
   --version v2.3.11
 
 helm upgrade --install kgateway oci://cr.kgateway.dev/kgateway-dev/charts/kgateway \
-  --namespace openchoreo-control-plane --create-namespace \
+  --namespace openriti-control-plane --create-namespace \
   --version v2.3.11
 ```
 
@@ -94,7 +94,7 @@ helm upgrade --install thunder oci://ghcr.io/thunder-id/helm-charts/thunderid \
 The second values file registers the bundled portal's OAuth application. Drop it to
 install without the portal — the base file still seeds the users, groups and the
 CLI/MCP clients. To add the portal later, see
-[Adding the portal later](https://openchoreo.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later).
+[Adding the portal later](https://openriti.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later).
 
 ### CoreDNS Rewrite
 
@@ -107,10 +107,10 @@ kubectl apply -f install/k3d/common/coredns-custom.yaml
 Skip this section if you are installing without the portal.
 
 ```bash
-kubectl create namespace openchoreo-control-plane --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace openriti-control-plane --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl create secret generic backstage-secrets \
-  -n openchoreo-control-plane \
+  -n openriti-control-plane \
   --from-literal=backend-secret="$(head -c 32 /dev/urandom | base64)" \
   --from-literal=client-secret="backstage-portal-secret" \
   --from-literal=jenkins-api-key="placeholder-not-in-use" \
@@ -134,8 +134,8 @@ kubectl exec -n openbao openbao-0 -- sh -c '
 ### Install Control Plane
 
 ```bash
-helm upgrade --install openchoreo-control-plane install/helm/openchoreo-control-plane \
-  --namespace openchoreo-control-plane \
+helm upgrade --install openriti-control-plane install/helm/openriti-control-plane \
+  --namespace openriti-control-plane \
   --create-namespace \
   --values install/k3d/single-cluster/values-cp.yaml
 ```
@@ -146,8 +146,8 @@ step told you to skip. The event forwarder goes too: its only default subscriber
 portal.
 
 ```bash
-helm upgrade --install openchoreo-control-plane install/helm/openchoreo-control-plane \
-  --namespace openchoreo-control-plane \
+helm upgrade --install openriti-control-plane install/helm/openriti-control-plane \
+  --namespace openriti-control-plane \
   --create-namespace \
   --values install/k3d/single-cluster/values-cp.yaml \
   --set backstage.enabled=false \
@@ -155,7 +155,7 @@ helm upgrade --install openchoreo-control-plane install/helm/openchoreo-control-
 ```
 
 ```bash
-kubectl wait -n openchoreo-control-plane \
+kubectl wait -n openriti-control-plane \
   --for=condition=available --timeout=300s deployment --all
 ```
 
@@ -165,15 +165,15 @@ Wait for cert-manager to issue the cluster-gateway CA certificate, then populate
 
 ```bash
 # Wait for the cert-manager secret to be ready
-kubectl wait -n openchoreo-control-plane \
+kubectl wait -n openriti-control-plane \
   --for=condition=Ready certificate/cluster-gateway-ca --timeout=120s
 
 # Extract the public CA cert into the ConfigMap
-kubectl get secret cluster-gateway-ca -n openchoreo-control-plane \
+kubectl get secret cluster-gateway-ca -n openriti-control-plane \
   -o jsonpath='{.data.ca\.crt}' | base64 -d | \
   kubectl create configmap cluster-gateway-ca \
     --from-file=ca.crt=/dev/stdin \
-    -n openchoreo-control-plane \
+    -n openriti-control-plane \
     --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -181,7 +181,7 @@ kubectl get secret cluster-gateway-ca -n openchoreo-control-plane \
 
 ```bash
 kubectl apply -f samples/getting-started/all.yaml
-kubectl label namespace default openchoreo.dev/control-plane=true --overwrite
+kubectl label namespace default openriti.dev/control-plane=true --overwrite
 ```
 
 ## 5. Setup Data Plane
@@ -189,15 +189,15 @@ kubectl label namespace default openchoreo.dev/control-plane=true --overwrite
 ### Namespace and Certificates
 
 ```bash
-kubectl create namespace openchoreo-data-plane --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace openriti-data-plane --dry-run=client -o yaml | kubectl apply -f -
 
 # Copy cluster-gateway CA (public cert only) so the agent can verify the gateway server
 CA_CRT=$(kubectl get configmap cluster-gateway-ca \
-  -n openchoreo-control-plane -o jsonpath='{.data.ca\.crt}')
+  -n openriti-control-plane -o jsonpath='{.data.ca\.crt}')
 
 kubectl create configmap cluster-gateway-ca \
   --from-literal=ca.crt="$CA_CRT" \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -216,9 +216,9 @@ To use a different secret backend (Vault, AWS Secrets Manager, etc.), skip this 
 ### Install Data Plane
 
 ```bash
-helm upgrade --install openchoreo-data-plane install/helm/openchoreo-data-plane \
+helm upgrade --install openriti-data-plane install/helm/openriti-data-plane \
   --dependency-update \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --create-namespace \
   --values install/k3d/single-cluster/values-dp.yaml
 ```
@@ -230,7 +230,7 @@ Enabled by the k3d values files: the remote-connect SNI router on NodePort 30443
 No key or certificate setup is needed — the control-plane chart generates the capability signing key, and each remote-agent's TLS cert is generated on first use.
 
 ```bash
-kubectl get svc openchoreo-remote-agent-router -n openchoreo-data-plane
+kubectl get svc openriti-remote-agent-router -n openriti-data-plane
 ```
 
 Expect `NodePort` and `8443:30443/TCP`. See [samples/local-development](../../../samples/local-development/README.md).
@@ -239,10 +239,10 @@ Expect `NodePort` and `8443:30443/TCP`. See [samples/local-development](../../..
 
 ```bash
 AGENT_CA=$(kubectl get secret cluster-agent-tls \
-  -n openchoreo-data-plane -o jsonpath='{.data.ca\.crt}' | base64 -d)
+  -n openriti-data-plane -o jsonpath='{.data.ca\.crt}' | base64 -d)
 
 kubectl apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterDataPlane
 metadata:
   name: default
@@ -258,11 +258,11 @@ $(echo "$AGENT_CA" | sed 's/^/        /')
     ingress:
       external:
         http:
-          host: openchoreoapis.localhost
+          host: openritiapis.localhost
           listenerName: http
           port: 19080
         name: gateway-default
-        namespace: openchoreo-data-plane
+        namespace: openriti-data-plane
 EOF
 ```
 
@@ -271,15 +271,15 @@ EOF
 ### Namespace and Certificates
 
 ```bash
-kubectl create namespace openchoreo-workflow-plane --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace openriti-workflow-plane --dry-run=client -o yaml | kubectl apply -f -
 
 # Copy cluster-gateway CA (public cert only) so the agent can verify the gateway server
 CA_CRT=$(kubectl get configmap cluster-gateway-ca \
-  -n openchoreo-control-plane -o jsonpath='{.data.ca\.crt}')
+  -n openriti-control-plane -o jsonpath='{.data.ca\.crt}')
 
 kubectl create configmap cluster-gateway-ca \
   --from-literal=ca.crt="$CA_CRT" \
-  -n openchoreo-workflow-plane \
+  -n openriti-workflow-plane \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -290,7 +290,7 @@ helm repo add twuni https://twuni.github.io/docker-registry.helm
 helm repo update
 
 helm install registry twuni/docker-registry \
-  --namespace openchoreo-workflow-plane \
+  --namespace openriti-workflow-plane \
   --create-namespace \
   --values install/k3d/single-cluster/values-registry.yaml
 ```
@@ -298,9 +298,9 @@ helm install registry twuni/docker-registry \
 ### Install Workflow Plane
 
 ```bash
-helm upgrade --install openchoreo-workflow-plane install/helm/openchoreo-workflow-plane \
+helm upgrade --install openriti-workflow-plane install/helm/openriti-workflow-plane \
   --dependency-update \
-  --namespace openchoreo-workflow-plane \
+  --namespace openriti-workflow-plane \
   --values install/k3d/single-cluster/values-wp.yaml
 ```
 
@@ -329,10 +329,10 @@ kubectl apply -f install/k3d/common/push-buildpack-cache-images.yaml
 
 ```bash
 AGENT_CA=$(kubectl get secret cluster-agent-tls \
-  -n openchoreo-workflow-plane -o jsonpath='{.data.ca\.crt}' | base64 -d)
+  -n openriti-workflow-plane -o jsonpath='{.data.ca\.crt}' | base64 -d)
 
 kubectl apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflowPlane
 metadata:
   name: default
@@ -376,15 +376,15 @@ See [registry-cache/README.md](../registry-cache/README.md) for details and how 
 ### Namespace and Certificates
 
 ```bash
-kubectl create namespace openchoreo-observability-plane --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace openriti-observability-plane --dry-run=client -o yaml | kubectl apply -f -
 
 # Copy cluster-gateway CA (public cert only) so the agent can verify the gateway server
 CA_CRT=$(kubectl get configmap cluster-gateway-ca \
-  -n openchoreo-control-plane -o jsonpath='{.data.ca\.crt}')
+  -n openriti-control-plane -o jsonpath='{.data.ca\.crt}')
 
 kubectl create configmap cluster-gateway-ca \
   --from-literal=ca.crt="$CA_CRT" \
-  -n openchoreo-observability-plane \
+  -n openriti-observability-plane \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -396,7 +396,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: observer-secret
-  namespace: openchoreo-observability-plane
+  namespace: openriti-observability-plane
 spec:
   refreshInterval: 1h
   secretStoreRef:
@@ -411,26 +411,26 @@ spec:
       property: value
 EOF
 
-kubectl wait -n openchoreo-observability-plane \
+kubectl wait -n openriti-observability-plane \
   --for=condition=Ready externalsecret/observer-secret --timeout=60s
 ```
 
 ### Install Observability Plane
 
 ```bash
-helm upgrade --install openchoreo-observability-plane install/helm/openchoreo-observability-plane \
+helm upgrade --install openriti-observability-plane install/helm/openriti-observability-plane \
   --dependency-update \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --values install/k3d/single-cluster/values-op.yaml \
   --timeout 10m
 ```
 
 #### Install Observability Modules
 
-Install the required logs, metrics and tracing modules. Refer https://openchoreo.dev/modules for more details
+Install the required logs, metrics and tracing modules. Refer https://openriti.dev/ecosystem/ for more details
 
 ```bash
-kubectl wait -n openchoreo-observability-plane \
+kubectl wait -n openriti-observability-plane \
   --for=condition=available --timeout=600s deployment --all
 ```
 
@@ -438,10 +438,10 @@ kubectl wait -n openchoreo-observability-plane \
 
 ```bash
 AGENT_CA=$(kubectl get secret cluster-agent-tls \
-  -n openchoreo-observability-plane -o jsonpath='{.data.ca\.crt}' | base64 -d)
+  -n openriti-observability-plane -o jsonpath='{.data.ca\.crt}' | base64 -d)
 
 kubectl apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterObservabilityPlane
 metadata:
   name: default
@@ -451,7 +451,7 @@ spec:
     clientCA:
       value: |
 $(echo "$AGENT_CA" | sed 's/^/        /')
-  observerURL: http://observer.openchoreo.localhost:11080
+  observerURL: http://observer.openriti.localhost:11080
   secretStoreRef:
     name: default
 EOF
@@ -492,28 +492,28 @@ All ports are mapped 1:1 (host:container) unless noted.
 
 | Service              | URL                                           |
 |----------------------|-----------------------------------------------|
-| OpenChoreo Console   | http://openchoreo.localhost:8080 (portal only) |
-| OpenChoreo API       | http://api.openchoreo.localhost:8080           |
-| Thunder Admin        | http://thunder.openchoreo.localhost:8080       |
+| OpenRiti Console   | http://openriti.localhost:8080 (portal only) |
+| OpenRiti API       | http://api.openriti.localhost:8080           |
+| Thunder Admin        | http://thunder.openriti.localhost:8080       |
 | Argo Workflows UI    | http://localhost:10081                         |
-| Observer API         | http://observer.openchoreo.localhost:11080     |
+| Observer API         | http://observer.openriti.localhost:11080     |
 
 ## Verification
 
 ```bash
 # All pods
-kubectl get pods -n openchoreo-control-plane
-kubectl get pods -n openchoreo-data-plane
-kubectl get pods -n openchoreo-workflow-plane
-kubectl get pods -n openchoreo-observability-plane
+kubectl get pods -n openriti-control-plane
+kubectl get pods -n openriti-data-plane
+kubectl get pods -n openriti-workflow-plane
+kubectl get pods -n openriti-observability-plane
 
 # Plane resources
 kubectl get clusterdataplane,clusterworkflowplane,clusterobservabilityplane -n default
 
 # Agent connections
-kubectl logs -n openchoreo-data-plane -l app=cluster-agent --tail=5
-kubectl logs -n openchoreo-workflow-plane -l app=cluster-agent --tail=5
-kubectl logs -n openchoreo-observability-plane -l app=cluster-agent --tail=5
+kubectl logs -n openriti-data-plane -l app=cluster-agent --tail=5
+kubectl logs -n openriti-workflow-plane -l app=cluster-agent --tail=5
+kubectl logs -n openriti-observability-plane -l app=cluster-agent --tail=5
 ```
 
 ## Image Preloading
@@ -523,7 +523,7 @@ Pull images to your host first, then import into the cluster. Useful for slow ne
 ```bash
 # All planes
 install/k3d/preload-images.sh \
-  --cluster openchoreo \
+  --cluster openriti \
   --local-charts \
   --control-plane --cp-values install/k3d/single-cluster/values-cp.yaml \
   --data-plane --dp-values install/k3d/single-cluster/values-dp.yaml \
@@ -537,5 +537,5 @@ Run after creating the cluster but before installing anything.
 ## Cleanup
 
 ```bash
-k3d cluster delete openchoreo
+k3d cluster delete openriti
 ```

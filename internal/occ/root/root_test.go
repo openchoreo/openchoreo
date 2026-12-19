@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package root
@@ -13,7 +13,7 @@ import (
 func TestBuildRootCmd_Metadata(t *testing.T) {
 	cmd := BuildRootCmd()
 	assert.Equal(t, "occ", cmd.Use)
-	assert.Equal(t, "OpenChoreo CLI", cmd.Short)
+	assert.Equal(t, "OpenRiti CLI", cmd.Short)
 	assert.NotEmpty(t, cmd.Long)
 }
 
@@ -22,6 +22,7 @@ func TestBuildRootCmd_Subcommands(t *testing.T) {
 
 	expected := []string{
 		"apply",
+		"export",
 		"login",
 		"logout",
 		"config",

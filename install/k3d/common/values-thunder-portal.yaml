@@ -19,7 +19,7 @@
 configuration:
   passkey:
     allowedOrigins:
-      - "http://openchoreo.localhost:8080"
+      - "http://openriti.localhost:8080"
 
 bootstrap:
   scripts:
@@ -30,7 +30,7 @@ bootstrap:
       name: cors
       value:
         allowedOrigins:
-          - "http://openchoreo.localhost:8080"
+          - "http://openriti.localhost:8080"
           - "http://localhost:7007"
 
     51-backstage-app.yaml: |
@@ -40,19 +40,19 @@ bootstrap:
       name: Backstage
       type: fullstack
       authFlowId: 01900000-0000-7000-8000-000000000061
-      description: OpenChoreo Backstage Portal
-      logoUrl: "https://cdn.statically.io/gh/openchoreo/openchoreo.github.io@main/static/img/openchoreo-logo.png"
+      description: OpenRiti Backstage Portal
+      logoUrl: "https://cdn.statically.io/gh/openriti-platform/website@main/static/img/openriti-logo.png"
       allowedUserTypes:
-        - openchoreo-user
+        - openriti-user
       assertion:
         validityPeriod: 3600
       inboundAuthConfig:
         - type: oauth2
           config:
-            clientId: openchoreo-backstage-client
+            clientId: openriti-backstage-client
             clientSecret: backstage-portal-secret
             redirectUris:
-              - "http://openchoreo.localhost:8080/api/auth/openchoreo-auth/handler/frame"
+              - "http://openriti.localhost:8080/api/auth/openriti-auth/handler/frame"
             grantTypes:
               - authorization_code
               - client_credentials

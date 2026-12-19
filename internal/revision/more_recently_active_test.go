@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package revision
@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestMoreRecentlyActive(t *testing.T) {
-	rev := func(generation string) *openchoreov1alpha1.ReleaseBindingRevision {
-		r := &openchoreov1alpha1.ReleaseBindingRevision{}
+	rev := func(generation string) *openritiv1alpha1.ReleaseBindingRevision {
+		r := &openritiv1alpha1.ReleaseBindingRevision{}
 		if generation != "" {
 			r.ObjectMeta = metav1.ObjectMeta{Annotations: map[string]string{AnnotationKeyBindingGeneration: generation}}
 		}
@@ -22,9 +22,9 @@ func TestMoreRecentlyActive(t *testing.T) {
 	}
 	tests := []struct {
 		name        string
-		a           *openchoreov1alpha1.ReleaseBindingRevision
+		a           *openritiv1alpha1.ReleaseBindingRevision
 		aNumber     int64
-		b           *openchoreov1alpha1.ReleaseBindingRevision
+		b           *openritiv1alpha1.ReleaseBindingRevision
 		bNumber     int64
 		aMoreRecent bool
 	}{

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -8,9 +8,9 @@ import (
 	"log/slog"
 	"strings"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	observerAuthz "github.com/openchoreo/openchoreo/internal/observer/authz"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	observerAuthz "github.com/openriti-platform/openriti/internal/observer/authz"
 )
 
 // deliveryInsightsServiceWithAuthz wraps an DeliveryInsightsService and checks the deliveryinsights:view
@@ -46,6 +46,14 @@ func (s *deliveryInsightsServiceWithAuthz) QueryDoraDeployments(
 		return nil, err
 	}
 	return s.internal.QueryDoraDeployments(ctx, req)
+}
+
+// AuthorizeScope checks deliveryinsights:view for scope without running a query.
+// The MCP DORA tools call it before listing a namespace's environments, which
+// they do with the Observer's own credentials: refusing the caller after that
+// list was built would already have spent it, and could hand back its names.
+func (s *deliveryInsightsServiceWithAuthz) AuthorizeScope(ctx context.Context, scope gen.ComponentSearchScope) error {
+	return s.checkScope(ctx, scope)
 }
 
 func (s *deliveryInsightsServiceWithAuthz) checkScope(ctx context.Context, scope gen.ComponentSearchScope) error {

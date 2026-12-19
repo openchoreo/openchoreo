@@ -1,8 +1,8 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package remoteconnect defines the wire contract shared by the `occ remote` client, the
-// control plane (openchoreo-api), and the per-project+env remote-agent: the resolve
+// control plane (openriti-api), and the per-project+env remote-agent: the resolve
 // request/response (resolve.go), the CP-signed capability that scopes a session
 // (capability.go), the occ<->agent tunnel protocol and client (protocol.go,
 // client.go), and the agent->CP authorize callback (authorize.go).

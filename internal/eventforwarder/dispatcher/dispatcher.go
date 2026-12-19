@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dispatcher
@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/eventforwarder/config"
+	"github.com/openriti-platform/openriti/internal/eventforwarder/config"
 )
 
 // Event represents a lightweight Kubernetes resource change notification.

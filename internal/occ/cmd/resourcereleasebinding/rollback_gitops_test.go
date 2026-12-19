@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -12,14 +12,14 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client/mocks"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client/mocks"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 func TestRollback_GitOpsManaged(t *testing.T) {
 	const ns, binding = "ns", "db-dev"
 	refusal := errors.New(`Rollback blocked: the binding is managed by GitOps: resource release binding "db-dev" is ` +
-		`applied from Git by Flux Kustomization "flux-system/apps". Rollback through OpenChoreo revision history is ` +
+		`applied from Git by Flux Kustomization "flux-system/apps". Rollback through OpenRiti revision history is ` +
 		`not supported for GitOps-managed bindings, because GitOps would restore the configuration in Git on its next ` +
 		`sync. Revert the binding's configuration in Git and let GitOps reconcile the change`)
 

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package environment
@@ -17,11 +17,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	k8sintegrations "github.com/openchoreo/openchoreo/internal/controller/environment/integrations/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/dataplane"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
+	k8sintegrations "github.com/openriti-platform/openriti/internal/controller/environment/integrations/kubernetes"
+	"github.com/openriti-platform/openriti/internal/dataplane"
 )
 
 // Reconciler reconciles a Environment object
@@ -32,10 +32,10 @@ type Reconciler struct {
 	Recorder            record.EventRecorder
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=environments/finalizers,verbs=update
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertsnotificationchannels,verbs=get;list;watch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=environments/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertsnotificationchannels,verbs=get;list;watch;delete
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch;delete
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
@@ -53,7 +53,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the Environment instance
-	environment := &openchoreov1alpha1.Environment{}
+	environment := &openritiv1alpha1.Environment{}
 	if err := r.Get(ctx, req.NamespacedName, environment); err != nil {
 		if apierrors.IsNotFound(err) {
 			// The Environment resource may have been deleted since it triggered the reconcile
@@ -104,9 +104,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.Environment{}).
+		For(&openritiv1alpha1.Environment{}).
 		Watches(
-			&openchoreov1alpha1.DeploymentPipeline{},
+			&openritiv1alpha1.DeploymentPipeline{},
 			handler.EnqueueRequestsFromMapFunc(r.findEnvironmentsForDeploymentPipeline),
 		).
 		Named("environment").
@@ -122,7 +122,7 @@ func (r *Reconciler) makeExternalResourceHandlers(dpClient client.Client) []data
 	return resourceHandlers
 }
 
-func (r *Reconciler) getDPClient(ctx context.Context, env *openchoreov1alpha1.Environment) (client.Client, error) {
+func (r *Reconciler) getDPClient(ctx context.Context, env *openritiv1alpha1.Environment) (client.Client, error) {
 	dataPlaneResult, err := controller.GetDataPlaneFromRef(ctx, r.Client, env.Namespace, env.Spec.DataPlaneRef)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get dataplane for environment %s: %w", env.Name, err)

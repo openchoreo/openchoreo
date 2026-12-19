@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -10,8 +10,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 // releaseLineArgs are the writable fields of a release line, shared by create_release_line and
@@ -71,7 +71,7 @@ func (a releaseLineArgs) toReleaseLine(name string) (*gen.ReleaseLine, error) {
 	}
 	metadata := map[string]any{"name": name}
 	if a.Description != "" {
-		metadata["annotations"] = map[string]any{"openchoreo.dev/description": a.Description}
+		metadata["annotations"] = map[string]any{"openriti.dev/description": a.Description}
 	}
 	raw, err := json.Marshal(map[string]any{"metadata": metadata, "spec": spec})
 	if err != nil {

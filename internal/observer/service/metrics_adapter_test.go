@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/observer/config"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/config"
+	"github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // newMockUIDResolver creates a ResourceUIDResolver backed by a test HTTP server
@@ -67,7 +67,7 @@ func newMockUIDResolver(projectUID, componentUID, environmentUID string, returnE
 	}))
 
 	cfg := &config.UIDResolverConfig{
-		OpenChoreoAPIURL:      server.URL,
+		OpenRitiAPIURL:        server.URL,
 		OAuthTokenURL:         server.URL + "/token",
 		OAuthClientID:         "test-client",
 		OAuthClientSecret:     "test-secret",

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
@@ -20,9 +20,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	k8sMocks "github.com/openchoreo/openchoreo/internal/clients/kubernetes/mocks"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	k8sMocks "github.com/openriti-platform/openriti/internal/clients/kubernetes/mocks"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // inlineWebhookURL is the inline URL of the webhook channels in these tests.
@@ -60,30 +60,30 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 	})
 
 	Context("When reconciling a resource without Environment", func() {
-		var channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel
+		var channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel
 
 		BeforeEach(func() {
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel-no-env",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: "development",
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "Test Subject",
 							Body:    "Test Body",
 						},
@@ -120,23 +120,23 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 	Context("When reconciling a resource with full hierarchy", func() {
 		var (
-			channel            *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel
-			dataPlane          *openchoreodevv1alpha1.DataPlane
-			environment        *openchoreodevv1alpha1.Environment
-			observabilityPlane *openchoreodevv1alpha1.ObservabilityPlane
+			channel            *openritidevv1alpha1.ObservabilityAlertsNotificationChannel
+			dataPlane          *openritidevv1alpha1.DataPlane
+			environment        *openritidevv1alpha1.Environment
+			observabilityPlane *openritidevv1alpha1.ObservabilityPlane
 			opClient           client.Client
 		)
 
 		BeforeEach(func() {
 			// Create ObservabilityPlane with agent enabled
-			observabilityPlane = &openchoreodevv1alpha1.ObservabilityPlane{
+			observabilityPlane = &openritidevv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-observability-plane",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityPlaneSpec{
-					ClusterAgent: openchoreodevv1alpha1.ClusterAgentConfig{
-						ClientCA: openchoreodevv1alpha1.ValueFrom{
+				Spec: openritidevv1alpha1.ObservabilityPlaneSpec{
+					ClusterAgent: openritidevv1alpha1.ClusterAgentConfig{
+						ClientCA: openritidevv1alpha1.ValueFrom{
 							Value: "test-ca-cert",
 						},
 					},
@@ -146,14 +146,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, observabilityPlane)).To(Succeed())
 
 			// Create DataPlane with ObservabilityPlaneRef
-			dataPlane = &openchoreodevv1alpha1.DataPlane{
+			dataPlane = &openritidevv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-dataplane",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.DataPlaneSpec{
-					ObservabilityPlaneRef: &openchoreodevv1alpha1.ObservabilityPlaneRef{
-						Kind: openchoreodevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
+				Spec: openritidevv1alpha1.DataPlaneSpec{
+					ObservabilityPlaneRef: &openritidevv1alpha1.ObservabilityPlaneRef{
+						Kind: openritidevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
 						Name: observabilityPlane.Name,
 					},
 				},
@@ -161,14 +161,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, dataPlane)).To(Succeed())
 
 			// Create Environment with DataPlaneRef
-			environment = &openchoreodevv1alpha1.Environment{
+			environment = &openritidevv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "development",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.EnvironmentSpec{
-					DataPlaneRef: &openchoreodevv1alpha1.DataPlaneRef{
-						Kind: openchoreodevv1alpha1.DataPlaneRefKindDataPlane,
+				Spec: openritidevv1alpha1.EnvironmentSpec{
+					DataPlaneRef: &openritidevv1alpha1.DataPlaneRef{
+						Kind: openritidevv1alpha1.DataPlaneRefKindDataPlane,
 						Name: dataPlane.Name,
 					},
 				},
@@ -179,31 +179,31 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			opClient = k8sClient
 
 			// Create channel
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				TypeMeta: metav1.TypeMeta{
-					APIVersion: "openchoreo.dev/v1alpha1",
+					APIVersion: "openriti.dev/v1alpha1",
 					Kind:       "ObservabilityAlertsNotificationChannel",
 				},
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"recipient1@example.com", "recipient2@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "[${alert.severity}] - ${alert.name} Triggered",
 							Body:    "Alert: ${alert.name} triggered at ${alert.startsAt}.\nSummary: ${alert.description}",
 						},
@@ -227,7 +227,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				_ = k8sClient.Delete(testCtx, channel)
 
 				// If deletion gets stuck on a finalizer, remove it to unblock cleanup between specs.
-				existing := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+				existing := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 				if err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, existing); err == nil {
 					if controllerutil.RemoveFinalizer(existing, NotificationChannelCleanupFinalizer) {
 						_ = k8sClient.Update(testCtx, existing)
@@ -237,28 +237,28 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				// Wait for the channel (and associated resources) to be fully removed to avoid
 				// AlreadyExists errors between specs when a deletion is still in progress.
 				Eventually(func() bool {
-					err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{})
+					err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{})
 					return apierrors.IsNotFound(err)
 				}, time.Second*30, time.Millisecond*200).Should(BeTrue())
 			}
 			if environment != nil {
 				_ = k8sClient.Delete(testCtx, environment)
 				Eventually(func() bool {
-					err := k8sClient.Get(testCtx, types.NamespacedName{Name: environment.Name, Namespace: namespace}, &openchoreodevv1alpha1.Environment{})
+					err := k8sClient.Get(testCtx, types.NamespacedName{Name: environment.Name, Namespace: namespace}, &openritidevv1alpha1.Environment{})
 					return apierrors.IsNotFound(err)
 				}, time.Second*30, time.Millisecond*200).Should(BeTrue())
 			}
 			if dataPlane != nil {
 				_ = k8sClient.Delete(testCtx, dataPlane)
 				Eventually(func() bool {
-					err := k8sClient.Get(testCtx, types.NamespacedName{Name: dataPlane.Name, Namespace: namespace}, &openchoreodevv1alpha1.DataPlane{})
+					err := k8sClient.Get(testCtx, types.NamespacedName{Name: dataPlane.Name, Namespace: namespace}, &openritidevv1alpha1.DataPlane{})
 					return apierrors.IsNotFound(err)
 				}, time.Second*30, time.Millisecond*200).Should(BeTrue())
 			}
 			if observabilityPlane != nil {
 				_ = k8sClient.Delete(testCtx, observabilityPlane)
 				Eventually(func() bool {
-					err := k8sClient.Get(testCtx, types.NamespacedName{Name: observabilityPlane.Name, Namespace: namespace}, &openchoreodevv1alpha1.ObservabilityPlane{})
+					err := k8sClient.Get(testCtx, types.NamespacedName{Name: observabilityPlane.Name, Namespace: namespace}, &openritidevv1alpha1.ObservabilityPlane{})
 					return apierrors.IsNotFound(err)
 				}, time.Second*30, time.Millisecond*200).Should(BeTrue())
 			}
@@ -286,7 +286,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(result).To(Equal(reconcile.Result{}))
 
 			// Verify finalizer is added
-			updatedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			updatedChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			err = k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, updatedChannel)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(updatedChannel.Finalizers).To(ContainElement(NotificationChannelCleanupFinalizer))
@@ -338,7 +338,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).To(Equal(reconcile.Result{}))
 
-			updatedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			updatedChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Expect(k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, updatedChannel)).To(Succeed())
 			Expect(updatedChannel.Spec.IsEnvDefault).To(BeFalse())
 		})
@@ -346,10 +346,10 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 	Context("When reconciling a resource with SMTP auth", func() {
 		var (
-			channel            *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel
-			dataPlane          *openchoreodevv1alpha1.DataPlane
-			environment        *openchoreodevv1alpha1.Environment
-			observabilityPlane *openchoreodevv1alpha1.ObservabilityPlane
+			channel            *openritidevv1alpha1.ObservabilityAlertsNotificationChannel
+			dataPlane          *openritidevv1alpha1.DataPlane
+			environment        *openritidevv1alpha1.Environment
+			observabilityPlane *openritidevv1alpha1.ObservabilityPlane
 			opClient           client.Client
 			smtpAuthSecret     *corev1.Secret
 		)
@@ -370,14 +370,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, smtpAuthSecret)).To(Succeed())
 
 			// Create ObservabilityPlane
-			observabilityPlane = &openchoreodevv1alpha1.ObservabilityPlane{
+			observabilityPlane = &openritidevv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-observability-plane-auth",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityPlaneSpec{
-					ClusterAgent: openchoreodevv1alpha1.ClusterAgentConfig{
-						ClientCA: openchoreodevv1alpha1.ValueFrom{
+				Spec: openritidevv1alpha1.ObservabilityPlaneSpec{
+					ClusterAgent: openritidevv1alpha1.ClusterAgentConfig{
+						ClientCA: openritidevv1alpha1.ValueFrom{
 							Value: "test-ca-cert",
 						},
 					},
@@ -387,14 +387,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, observabilityPlane)).To(Succeed())
 
 			// Create DataPlane with ObservabilityPlaneRef
-			dataPlane = &openchoreodevv1alpha1.DataPlane{
+			dataPlane = &openritidevv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-dataplane-auth",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.DataPlaneSpec{
-					ObservabilityPlaneRef: &openchoreodevv1alpha1.ObservabilityPlaneRef{
-						Kind: openchoreodevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
+				Spec: openritidevv1alpha1.DataPlaneSpec{
+					ObservabilityPlaneRef: &openritidevv1alpha1.ObservabilityPlaneRef{
+						Kind: openritidevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
 						Name: observabilityPlane.Name,
 					},
 				},
@@ -402,14 +402,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, dataPlane)).To(Succeed())
 
 			// Create Environment with DataPlaneRef
-			environment = &openchoreodevv1alpha1.Environment{
+			environment = &openritidevv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "development-auth",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.EnvironmentSpec{
-					DataPlaneRef: &openchoreodevv1alpha1.DataPlaneRef{
-						Kind: openchoreodevv1alpha1.DataPlaneRefKindDataPlane,
+				Spec: openritidevv1alpha1.EnvironmentSpec{
+					DataPlaneRef: &openritidevv1alpha1.DataPlaneRef{
+						Kind: openritidevv1alpha1.DataPlaneRefKindDataPlane,
 						Name: dataPlane.Name,
 					},
 				},
@@ -418,39 +418,39 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 			opClient = k8sClient
 
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel-auth",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{
-									SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{
+									SecretKeyRef: &openritidevv1alpha1.SecretKeyRef{
 										Name: "smtp-auth-secret",
 										Key:  "username",
 									},
 								},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{
-									SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{
+								Password: &openritidevv1alpha1.SecretValueFrom{
+									SecretKeyRef: &openritidevv1alpha1.SecretKeyRef{
 										Name: "smtp-auth-secret",
 										Key:  "password",
 									},
 								},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{
 								InsecureSkipVerify: true,
 							},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "Test Auth Subject",
 							Body:    "Test Auth Body",
 						},
@@ -525,10 +525,10 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 	Context("When reconciling a webhook notification channel", func() {
 		var (
-			channel            *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel
-			dataPlane          *openchoreodevv1alpha1.DataPlane
-			environment        *openchoreodevv1alpha1.Environment
-			observabilityPlane *openchoreodevv1alpha1.ObservabilityPlane
+			channel            *openritidevv1alpha1.ObservabilityAlertsNotificationChannel
+			dataPlane          *openritidevv1alpha1.DataPlane
+			environment        *openritidevv1alpha1.Environment
+			observabilityPlane *openritidevv1alpha1.ObservabilityPlane
 			opClient           client.Client
 			webhookAuthSecret  *corev1.Secret
 		)
@@ -547,14 +547,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			}
 			Expect(k8sClient.Create(testCtx, webhookAuthSecret)).To(Succeed())
 
-			observabilityPlane = &openchoreodevv1alpha1.ObservabilityPlane{
+			observabilityPlane = &openritidevv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-observability-plane-webhook",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityPlaneSpec{
-					ClusterAgent: openchoreodevv1alpha1.ClusterAgentConfig{
-						ClientCA: openchoreodevv1alpha1.ValueFrom{
+				Spec: openritidevv1alpha1.ObservabilityPlaneSpec{
+					ClusterAgent: openritidevv1alpha1.ClusterAgentConfig{
+						ClientCA: openritidevv1alpha1.ValueFrom{
 							Value: "test-ca-cert",
 						},
 					},
@@ -563,28 +563,28 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			}
 			Expect(k8sClient.Create(testCtx, observabilityPlane)).To(Succeed())
 
-			dataPlane = &openchoreodevv1alpha1.DataPlane{
+			dataPlane = &openritidevv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-dataplane-webhook",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.DataPlaneSpec{
-					ObservabilityPlaneRef: &openchoreodevv1alpha1.ObservabilityPlaneRef{
-						Kind: openchoreodevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
+				Spec: openritidevv1alpha1.DataPlaneSpec{
+					ObservabilityPlaneRef: &openritidevv1alpha1.ObservabilityPlaneRef{
+						Kind: openritidevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
 						Name: observabilityPlane.Name,
 					},
 				},
 			}
 			Expect(k8sClient.Create(testCtx, dataPlane)).To(Succeed())
 
-			environment = &openchoreodevv1alpha1.Environment{
+			environment = &openritidevv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "development-webhook",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.EnvironmentSpec{
-					DataPlaneRef: &openchoreodevv1alpha1.DataPlaneRef{
-						Kind: openchoreodevv1alpha1.DataPlaneRefKindDataPlane,
+				Spec: openritidevv1alpha1.EnvironmentSpec{
+					DataPlaneRef: &openritidevv1alpha1.DataPlaneRef{
+						Kind: openritidevv1alpha1.DataPlaneRefKindDataPlane,
 						Name: dataPlane.Name,
 					},
 				},
@@ -593,23 +593,23 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 			opClient = k8sClient
 
-			inlineHeader := "openchoreo"
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			inlineHeader := "openriti"
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel-webhook",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeWebhook,
-					WebhookConfig: &openchoreodevv1alpha1.WebhookConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeWebhook,
+					WebhookConfig: &openritidevv1alpha1.WebhookConfig{
 						URL:             inlineWebhookURL,
 						PayloadTemplate: `{"text": "${alertName}"}`,
-						Headers: map[string]openchoreodevv1alpha1.WebhookHeaderValue{
+						Headers: map[string]openritidevv1alpha1.WebhookHeaderValue{
 							"X-Source": {Value: &inlineHeader},
 							"Authorization": {
-								ValueFrom: &openchoreodevv1alpha1.SecretValueFrom{
-									SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{
+								ValueFrom: &openritidevv1alpha1.SecretValueFrom{
+									SecretKeyRef: &openritidevv1alpha1.SecretKeyRef{
 										Name: "webhook-auth-secret",
 										Key:  "token",
 									},
@@ -633,14 +633,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 					_ = k8sClient.Delete(testCtx, secret)
 				}
 				_ = k8sClient.Delete(testCtx, channel)
-				existing := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+				existing := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 				if err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, existing); err == nil {
 					if controllerutil.RemoveFinalizer(existing, NotificationChannelCleanupFinalizer) {
 						_ = k8sClient.Update(testCtx, existing)
 					}
 				}
 				Eventually(func() bool {
-					err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{})
+					err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{})
 					return apierrors.IsNotFound(err)
 				}, time.Second*30, time.Millisecond*200).Should(BeTrue())
 			}
@@ -682,7 +682,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(configMap.Data["type"]).To(Equal("webhook"))
 			Expect(configMap.Data["webhook.url"]).To(Equal(inlineWebhookURL))
 			Expect(configMap.Data["webhook.payloadTemplate"]).To(Equal(`{"text": "${alertName}"}`))
-			Expect(configMap.Data["webhook.header.X-Source"]).To(Equal("openchoreo"))
+			Expect(configMap.Data["webhook.header.X-Source"]).To(Equal("openriti"))
 			// Secret-referenced header values are NOT stored in the ConfigMap.
 			Expect(configMap.Data).NotTo(HaveKey("webhook.header.Authorization"))
 			// Header name list contains both keys (order isn't guaranteed).
@@ -715,11 +715,11 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(inlineConfigMap.Data).To(HaveKey("webhook.url"))
 
 			By("switching the channel to a URL that comes from a secret")
-			latest := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			latest := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Expect(k8sClient.Get(testCtx, request.NamespacedName, latest)).To(Succeed())
 			latest.Spec.WebhookConfig.URL = ""
-			latest.Spec.WebhookConfig.URLFrom = &openchoreodevv1alpha1.SecretValueFrom{
-				SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{Name: "webhook-auth-secret", Key: "url"},
+			latest.Spec.WebhookConfig.URLFrom = &openritidevv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openritidevv1alpha1.SecretKeyRef{Name: "webhook-auth-secret", Key: "url"},
 			}
 			Expect(k8sClient.Update(testCtx, latest)).To(Succeed())
 			_, err = reconciler.Reconcile(testCtx, request)
@@ -734,7 +734,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(string(secret.Data["webhook.url"])).To(Equal("https://hooks.example.com/services/T000/B000/secret-token"))
 
 			By("switching the channel back to an inline URL")
-			latest = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			latest = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Expect(k8sClient.Get(testCtx, request.NamespacedName, latest)).To(Succeed())
 			latest.Spec.WebhookConfig.URL = inlineWebhookURL
 			latest.Spec.WebhookConfig.URLFrom = nil
@@ -755,24 +755,24 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 	Context("When testing createConfigMap", func() {
 		It("should create ConfigMap with correct data", func() {
-			channel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel",
 					Namespace: namespace,
 					UID:       types.UID("test-uid"),
 				},
 				TypeMeta: metav1.TypeMeta{
-					APIVersion: "openchoreo.dev/v1alpha1",
+					APIVersion: "openriti.dev/v1alpha1",
 					Kind:       "ObservabilityAlertsNotificationChannel",
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment:  "development",
 					IsEnvDefault: true,
-					Type:         openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:         openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "sender@example.com",
 						To:   []string{"recipient@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 465,
 						},
@@ -801,23 +801,23 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 	Context("When testing createSecret", func() {
 		It("should create Secret with correct structure", func() {
-			channel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel",
 					Namespace: namespace,
 					UID:       types.UID("test-uid"),
 				},
 				TypeMeta: metav1.TypeMeta{
-					APIVersion: "openchoreo.dev/v1alpha1",
+					APIVersion: "openriti.dev/v1alpha1",
 					Kind:       "ObservabilityAlertsNotificationChannel",
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: "development",
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
 						},
@@ -843,24 +843,24 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 	Context("When testing finalizers", func() {
 		var (
-			channel            *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel
-			dataPlane          *openchoreodevv1alpha1.DataPlane
-			environment        *openchoreodevv1alpha1.Environment
-			observabilityPlane *openchoreodevv1alpha1.ObservabilityPlane
+			channel            *openritidevv1alpha1.ObservabilityAlertsNotificationChannel
+			dataPlane          *openritidevv1alpha1.DataPlane
+			environment        *openritidevv1alpha1.Environment
+			observabilityPlane *openritidevv1alpha1.ObservabilityPlane
 			opClient           client.Client
 			mockProvider       *k8sMocks.MockObservabilityPlaneClientProvider
 		)
 
 		BeforeEach(func() {
 			// Create ObservabilityPlane with agent enabled
-			observabilityPlane = &openchoreodevv1alpha1.ObservabilityPlane{
+			observabilityPlane = &openritidevv1alpha1.ObservabilityPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-observability-plane-finalizer",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityPlaneSpec{
-					ClusterAgent: openchoreodevv1alpha1.ClusterAgentConfig{
-						ClientCA: openchoreodevv1alpha1.ValueFrom{
+				Spec: openritidevv1alpha1.ObservabilityPlaneSpec{
+					ClusterAgent: openritidevv1alpha1.ClusterAgentConfig{
+						ClientCA: openritidevv1alpha1.ValueFrom{
 							Value: "test-ca-cert",
 						},
 					},
@@ -870,14 +870,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, observabilityPlane)).To(Succeed())
 
 			// Create DataPlane with ObservabilityPlaneRef
-			dataPlane = &openchoreodevv1alpha1.DataPlane{
+			dataPlane = &openritidevv1alpha1.DataPlane{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-dataplane-finalizer",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.DataPlaneSpec{
-					ObservabilityPlaneRef: &openchoreodevv1alpha1.ObservabilityPlaneRef{
-						Kind: openchoreodevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
+				Spec: openritidevv1alpha1.DataPlaneSpec{
+					ObservabilityPlaneRef: &openritidevv1alpha1.ObservabilityPlaneRef{
+						Kind: openritidevv1alpha1.ObservabilityPlaneRefKindObservabilityPlane,
 						Name: observabilityPlane.Name,
 					},
 				},
@@ -885,14 +885,14 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, dataPlane)).To(Succeed())
 
 			// Create Environment with DataPlaneRef
-			environment = &openchoreodevv1alpha1.Environment{
+			environment = &openritidevv1alpha1.Environment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "development-finalizer",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.EnvironmentSpec{
-					DataPlaneRef: &openchoreodevv1alpha1.DataPlaneRef{
-						Kind: openchoreodevv1alpha1.DataPlaneRefKindDataPlane,
+				Spec: openritidevv1alpha1.EnvironmentSpec{
+					DataPlaneRef: &openritidevv1alpha1.DataPlaneRef{
+						Kind: openritidevv1alpha1.DataPlaneRefKindDataPlane,
 						Name: dataPlane.Name,
 					},
 				},
@@ -933,27 +933,27 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 		It("should add finalizer during reconciliation", func() {
 			// Create channel without finalizer
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel-finalizer",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "Finalizer Test Subject",
 							Body:    "Finalizer Test Body",
 						},
@@ -963,7 +963,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
 
 			// Verify finalizer is not present initially
-			createdChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			createdChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, createdChannel)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(createdChannel.Finalizers).NotTo(ContainElement(NotificationChannelCleanupFinalizer))
@@ -986,7 +986,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(result).To(Equal(reconcile.Result{}))
 
 			// Verify finalizer is added
-			updatedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			updatedChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			err = k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, updatedChannel)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(updatedChannel.Finalizers).To(ContainElement(NotificationChannelCleanupFinalizer))
@@ -994,27 +994,27 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 		It("should delete ConfigMap and Secret and remove finalizer during deletion", func() {
 			// Create channel
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel-delete",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "Delete Finalizer Subject",
 							Body:    "Delete Finalizer Body",
 						},
@@ -1048,7 +1048,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Verify finalizer is present
-			updatedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			updatedChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			err = k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, updatedChannel)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(updatedChannel.Finalizers).To(ContainElement(NotificationChannelCleanupFinalizer))
@@ -1057,7 +1057,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Delete(testCtx, updatedChannel)).To(Succeed())
 
 			// Wait for deletion timestamp to be set
-			deletedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			deletedChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Eventually(func() bool {
 				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, deletedChannel)
 				if err != nil {
@@ -1089,7 +1089,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			}, time.Second*10, time.Millisecond*500).Should(BeTrue())
 
 			// Verify finalizer is removed
-			finalChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			finalChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Eventually(func() bool {
 				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, finalChannel)
 				if err != nil {
@@ -1100,35 +1100,35 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 			// Verify resource is eventually deleted
 			Eventually(func() bool {
-				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{})
+				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{})
 				return apierrors.IsNotFound(err)
 			}, time.Second*10, time.Millisecond*500).Should(BeTrue())
 		})
 
 		It("should handle finalization gracefully when ConfigMap and Secret don't exist", func() {
 			// Create channel with finalizer already set
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:       "test-channel-no-resources",
 					Namespace:  namespace,
 					Finalizers: []string{NotificationChannelCleanupFinalizer},
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "No Resources Finalizer Subject",
 							Body:    "No Resources Finalizer Body",
 						},
@@ -1141,7 +1141,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Delete(testCtx, channel)).To(Succeed())
 
 			// Wait for deletion timestamp to be set
-			deletedChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			deletedChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Eventually(func() bool {
 				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, deletedChannel)
 				if err != nil {
@@ -1169,7 +1169,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(result).To(Equal(reconcile.Result{}))
 
 			// Verify finalizer is removed
-			finalChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			finalChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			Eventually(func() bool {
 				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, finalChannel)
 				if err != nil {
@@ -1181,27 +1181,27 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 		It("should skip finalization when finalizer is not present", func() {
 			// Create channel without finalizer
-			channel = &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			channel = &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-channel-no-finalizer",
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: environment.Name,
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: "test@example.com",
 						To:   []string{"test@example.com"},
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "No Finalizer Subject",
 							Body:    "No Finalizer Body",
 						},
@@ -1211,7 +1211,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
 
 			// Verify finalizer is not present before deletion
-			createdChannel := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+			createdChannel := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 			err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, createdChannel)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(createdChannel.Finalizers).NotTo(ContainElement(NotificationChannelCleanupFinalizer))
@@ -1239,20 +1239,20 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 
 			// Verify resource is eventually deleted (may already be deleted if no finalizer)
 			Eventually(func() bool {
-				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{})
+				err := k8sClient.Get(testCtx, types.NamespacedName{Name: channel.Name, Namespace: namespace}, &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{})
 				return apierrors.IsNotFound(err)
 			}, time.Second*10, time.Millisecond*500).Should(BeTrue())
 		})
 
 		// The Environment is deleted before the channel, as when their namespace is deleted.
 		Context("When the Environment is deleted first", func() {
-			newChannel := func(name string) *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel {
-				return &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+			newChannel := func(name string) *openritidevv1alpha1.ObservabilityAlertsNotificationChannel {
+				return &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 					ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-					Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+					Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 						Environment:   environment.Name,
-						Type:          openchoreodevv1alpha1.NotificationChannelTypeWebhook,
-						WebhookConfig: &openchoreodevv1alpha1.WebhookConfig{URL: "https://hooks.example.com/alerts"},
+						Type:          openritidevv1alpha1.NotificationChannelTypeWebhook,
+						WebhookConfig: &openritidevv1alpha1.WebhookConfig{URL: "https://hooks.example.com/alerts"},
 					},
 				}
 			}
@@ -1264,7 +1264,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			}
 
 			deleteChannel := func() {
-				current := &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{}
+				current := &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{}
 				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), current)).To(Succeed())
 				Expect(current.Finalizers).To(ContainElement(NotificationChannelCleanupFinalizer))
 				Expect(k8sClient.Delete(testCtx, current)).To(Succeed())
@@ -1275,20 +1275,20 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 			}
 
 			channelGone := func() bool {
-				err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{})
+				err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{})
 				return apierrors.IsNotFound(err)
 			}
 
 			It("should clean up the observability plane while the Environment is finalizing", func() {
-				const envFinalizer = "openchoreo.dev/environment-cleanup"
+				const envFinalizer = "openriti.dev/environment-cleanup"
 				DeferCleanup(func() {
-					env := &openchoreodevv1alpha1.Environment{}
+					env := &openritidevv1alpha1.Environment{}
 					if err := k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), env); err == nil {
 						controllerutil.RemoveFinalizer(env, envFinalizer)
 						Expect(k8sClient.Update(testCtx, env)).To(Succeed())
 					}
 					Eventually(func() bool {
-						return apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), &openchoreodevv1alpha1.Environment{}))
+						return apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), &openritidevv1alpha1.Environment{}))
 					}, time.Second*10, time.Millisecond*500).Should(BeTrue())
 				})
 
@@ -1308,7 +1308,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(channel), &corev1.Secret{})).To(Succeed())
 
 				By("deleting the Environment, which its finalizer holds while channels remain")
-				env := &openchoreodevv1alpha1.Environment{}
+				env := &openritidevv1alpha1.Environment{}
 				Expect(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), env)).To(Succeed())
 				controllerutil.AddFinalizer(env, envFinalizer)
 				Expect(k8sClient.Update(testCtx, env)).To(Succeed())
@@ -1345,7 +1345,7 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				By("deleting the Environment completely")
 				Expect(k8sClient.Delete(testCtx, environment)).To(Succeed())
 				Eventually(func() bool {
-					return apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), &openchoreodevv1alpha1.Environment{}))
+					return apierrors.IsNotFound(k8sClient.Get(testCtx, client.ObjectKeyFromObject(environment), &openritidevv1alpha1.Environment{}))
 				}, time.Second*10, time.Millisecond*500).Should(BeTrue())
 
 				By("deleting and finalizing the channel")
@@ -1368,34 +1368,34 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 	})
 
 	Context("When creating a webhook channel", func() {
-		newWebhookChannel := func(name string, config *openchoreodevv1alpha1.WebhookConfig) *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel {
-			return &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+		newWebhookChannel := func(name string, config *openritidevv1alpha1.WebhookConfig) *openritidevv1alpha1.ObservabilityAlertsNotificationChannel {
+			return &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      name,
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment:   "development",
-					Type:          openchoreodevv1alpha1.NotificationChannelTypeWebhook,
+					Type:          openritidevv1alpha1.NotificationChannelTypeWebhook,
 					WebhookConfig: config,
 				},
 			}
 		}
-		urlFromSecret := func() *openchoreodevv1alpha1.SecretValueFrom {
-			return &openchoreodevv1alpha1.SecretValueFrom{
-				SecretKeyRef: &openchoreodevv1alpha1.SecretKeyRef{Name: "slack-webhook", Key: "url"},
+		urlFromSecret := func() *openritidevv1alpha1.SecretValueFrom {
+			return &openritidevv1alpha1.SecretValueFrom{
+				SecretKeyRef: &openritidevv1alpha1.SecretKeyRef{Name: "slack-webhook", Key: "url"},
 			}
 		}
 
 		It("should accept a URL that comes from a secret", func() {
-			channel := newWebhookChannel("webhook-url-from-secret", &openchoreodevv1alpha1.WebhookConfig{URLFrom: urlFromSecret()})
+			channel := newWebhookChannel("webhook-url-from-secret", &openritidevv1alpha1.WebhookConfig{URLFrom: urlFromSecret()})
 
 			Expect(k8sClient.Create(testCtx, channel)).To(Succeed())
 			Expect(k8sClient.Delete(testCtx, channel)).To(Succeed())
 		})
 
 		DescribeTable("should reject a webhookConfig that does not set exactly one of url and urlFrom",
-			func(name string, config *openchoreodevv1alpha1.WebhookConfig, message string) {
+			func(name string, config *openritidevv1alpha1.WebhookConfig, message string) {
 				err := k8sClient.Create(testCtx, newWebhookChannel(name, config))
 
 				Expect(err).To(HaveOccurred())
@@ -1403,40 +1403,40 @@ var _ = Describe("ObservabilityAlertsNotificationChannel Controller", func() {
 				Expect(err.Error()).To(ContainSubstring(message))
 			},
 			Entry("both url and urlFrom", "webhook-url-both",
-				&openchoreodevv1alpha1.WebhookConfig{URL: inlineWebhookURL, URLFrom: urlFromSecret()},
+				&openritidevv1alpha1.WebhookConfig{URL: inlineWebhookURL, URLFrom: urlFromSecret()},
 				"exactly one of url or urlFrom must be set"),
 			Entry("neither url nor urlFrom", "webhook-url-neither",
-				&openchoreodevv1alpha1.WebhookConfig{PayloadTemplate: "{}"},
+				&openritidevv1alpha1.WebhookConfig{PayloadTemplate: "{}"},
 				"exactly one of url or urlFrom must be set"),
 			Entry("urlFrom without a secretKeyRef", "webhook-url-from-empty",
-				&openchoreodevv1alpha1.WebhookConfig{URLFrom: &openchoreodevv1alpha1.SecretValueFrom{}},
+				&openritidevv1alpha1.WebhookConfig{URLFrom: &openritidevv1alpha1.SecretValueFrom{}},
 				"urlFrom.secretKeyRef is required"),
 		)
 	})
 
 	Context("When creating a resource with an invalid email address", func() {
-		newEmailChannel := func(name, from string, to []string) *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel {
-			return &openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel{
+		newEmailChannel := func(name, from string, to []string) *openritidevv1alpha1.ObservabilityAlertsNotificationChannel {
+			return &openritidevv1alpha1.ObservabilityAlertsNotificationChannel{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      name,
 					Namespace: namespace,
 				},
-				Spec: openchoreodevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
+				Spec: openritidevv1alpha1.ObservabilityAlertsNotificationChannelSpec{
 					Environment: "development",
-					Type:        openchoreodevv1alpha1.NotificationChannelTypeEmail,
-					EmailConfig: &openchoreodevv1alpha1.EmailConfig{
+					Type:        openritidevv1alpha1.NotificationChannelTypeEmail,
+					EmailConfig: &openritidevv1alpha1.EmailConfig{
 						From: from,
 						To:   to,
-						SMTP: openchoreodevv1alpha1.SMTPConfig{
+						SMTP: openritidevv1alpha1.SMTPConfig{
 							Host: "smtp.example.com",
 							Port: 587,
-							Auth: &openchoreodevv1alpha1.SMTPAuth{
-								Username: &openchoreodevv1alpha1.SecretValueFrom{},
-								Password: &openchoreodevv1alpha1.SecretValueFrom{},
+							Auth: &openritidevv1alpha1.SMTPAuth{
+								Username: &openritidevv1alpha1.SecretValueFrom{},
+								Password: &openritidevv1alpha1.SecretValueFrom{},
 							},
-							TLS: &openchoreodevv1alpha1.SMTPTLSConfig{},
+							TLS: &openritidevv1alpha1.SMTPTLSConfig{},
 						},
-						Template: &openchoreodevv1alpha1.EmailTemplate{
+						Template: &openritidevv1alpha1.EmailTemplate{
 							Subject: "Test Subject",
 							Body:    "Test Body",
 						},

@@ -1,3 +1,3 @@
-# Contributing to OpenChoreo
+# Contributing to OpenRiti
 
-See the [OpenChoreo contributor guide](docs/contributors/README.md).
+See the [OpenRiti contributor guide](docs/contributors/README.md).

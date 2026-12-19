@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // TestActionConstantsMirrorCore pins the observer's action constants to the

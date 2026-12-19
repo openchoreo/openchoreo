@@ -1,6 +1,6 @@
-# OpenChoreo Resource Kinds
+# OpenRiti Resource Kinds
 
-This document describes the resource kinds used in OpenChoreo CRDs, the relationships between them, and detailed information about each kind.
+This document describes the resource kinds used in OpenRiti CRDs, the relationships between them, and detailed information about each kind.
 
 ## Overview
 
@@ -41,9 +41,9 @@ This document describes the resource kinds used in OpenChoreo CRDs, the relation
 
 ## Design Considerations
 
-When designing the resource kinds for OpenChoreo, several principles have been followed to ensure consistency between resource kinds. These considerations help to keep a clear mapping of OpenChoreo concepts to resource kinds while maintaining simplicity.
+When designing the resource kinds for OpenRiti, several principles have been followed to ensure consistency between resource kinds. These considerations help to keep a clear mapping of OpenRiti concepts to resource kinds while maintaining simplicity.
 
-- Each concept in OpenChoreo has a corresponding resource kind. This one-to-one mapping ensures that users can easily understand the resource model.
+- Each concept in OpenRiti has a corresponding resource kind. This one-to-one mapping ensures that users can easily understand the resource model.
 - In situations where a resource kind is required but does not directly correspond to a core concept:
   - If two resource kinds share a one-to-one relationship, they are combined into a single resource kind.
   - If combining them introduces implementation complexity or if it makes logical sense to keep them distinct, they remain separate.
@@ -55,7 +55,7 @@ When designing the resource kinds for OpenChoreo, several principles have been f
 
 ## Resource Hierarchy
 
-The following diagram shows the relationships between the core resource kinds in OpenChoreo.
+The following diagram shows the relationships between the core resource kinds in OpenRiti.
 
 ```mermaid
 erDiagram
@@ -119,7 +119,7 @@ ObservabilityPlane / ClusterObservabilityPlane (OpenSearch-based monitoring)
 
 ## Kubernetes Metadata Representation
 
-OpenChoreo resources use standard Kubernetes metadata conventions:
+OpenRiti resources use standard Kubernetes metadata conventions:
 
 | Field | Description |
 |-------|-------------|
@@ -478,7 +478,7 @@ All spec fields are **immutable** after creation (enforced via `XValidation:rule
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `workloadType` | string | Yes | Immutable. One of: deployment, statefulset, cronjob, job, proxy |
-| `parameters` | SchemaSection | No | Developer-configurable fields (ocSchema or openAPIV3Schema) |
+| `parameters` | SchemaSection | No | Developer-configurable fields (openAPIV3Schema) |
 | `environmentConfigs` | SchemaSection | No | Per-environment override schema |
 | `traits[]` | ComponentTypeTrait[] | No | Pre-configured embedded traits with parameter/environmentConfig bindings |
 | `allowedTraits[]` | TraitRef[] | No | Additional traits developers can attach |
@@ -501,7 +501,7 @@ endpoint the developer exposes, from the chosen or default entry, with `spec.own
 set to the component. The Endpoint controller makes that Component the Endpoint's owner, so
 deleting the component deletes its Endpoints. `componentName` is accepted only while every backend
 routes to that component; an Endpoint routing to several components is owned by its Project, and
-the OpenChoreo API drops `componentName` when an update adds such a backend. An `Endpoint` created
+the OpenRiti API drops `componentName` when an update adds such a backend. An `Endpoint` created
 for one of the component's release lines routes to it with `component.releaseLine` and also sets
 `spec.owner.releaseLineName`, so deleting the line deletes its Endpoints; it is accepted only while
 every backend routes to that line, and the API drops it when an update adds a backend on another
@@ -522,9 +522,7 @@ the matched endpoints, otherwise both the type's route and the Endpoint's route 
 | `var` | string | No | Loop variable name |
 | `template` | RawExtension | Yes | K8s resource with `${...}` CEL template expressions |
 
-**SchemaSection** supports two mutually exclusive formats:
-- `ocSchema` — OpenChoreo shorthand format (e.g., `replicas: "integer | default=1"`)
-- `openAPIV3Schema` — Standard OpenAPI v3 JSON Schema
+**SchemaSection** holds an `openAPIV3Schema`: a standard OpenAPI v3 JSON Schema.
 
 **Cluster-scoped variant** (`ClusterComponentType`) only references `ClusterTrait`, `ClusterWorkflow` and `ClusterEndpointType`.
 
@@ -972,7 +970,7 @@ If no SecretReference has the referenced name, a Kubernetes Secret with that nam
 
 ## Common Reference Types
 
-OpenChoreo uses typed reference types to link resources together. Each reference type includes a `kind` field that determines whether the target is namespace-scoped or cluster-scoped.
+OpenRiti uses typed reference types to link resources together. Each reference type includes a `kind` field that determines whether the target is namespace-scoped or cluster-scoped.
 
 | Reference Type | Kind Values | Default Kind |
 |----------------|-------------|--------------|

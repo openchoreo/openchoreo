@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
-  title: OpenChoreo FinOps Agent API
+  title: OpenRiti FinOps Agent API
   description: |
-    The OpenChoreo FinOps Agent API provides endpoints to trigger budget overrun analysis
+    The OpenRiti FinOps Agent API provides endpoints to trigger budget overrun analysis
     and retrieve FinOps reports with resource optimization recommendations.
   version: 1.0.0
   contact:
-    name: OpenChoreo Team
+    name: OpenRiti Team
   license:
     name: Apache 2.0
     url: https://www.apache.org/licenses/LICENSE-2.0.html
@@ -200,7 +200,7 @@ paths:
         to be updated; already-applied or already-dismissed actions are silently skipped.
         An index cannot appear in both `appliedIndices` and `dismissedIndices`.
         The caller (typically the UI) is responsible for applying the actual patch to the
-        ReleaseBinding via the openchoreo-api REST surface before calling this endpoint.
+        ReleaseBinding via the openriti-api REST surface before calling this endpoint.
       operationId: updateReport
       security:
         - bearerAuth: []

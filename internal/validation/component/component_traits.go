@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -6,7 +6,7 @@ package component
 import (
 	"fmt"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // ValidateAllowedTraits checks that all component-level traits are permitted by the ComponentType's allowedTraits list.
@@ -46,7 +46,7 @@ func ValidateAllowedTraits(compTraits []v1alpha1.ComponentTrait, allowedTraits [
 // - component-level trait instance names do not collide with embedded trait instance names
 func ValidateTraitInstanceNameUniqueness(compTraits []v1alpha1.ComponentTrait, embeddedTraits []v1alpha1.ComponentTypeTrait) error {
 	// Check for duplicates within embedded traits
-	seen := make(map[string]bool, len(embeddedTraits)+len(compTraits))
+	seen := make(map[string]bool, len(embeddedTraits))
 	var duplicates []string
 	for _, et := range embeddedTraits {
 		if seen[et.InstanceName] {

@@ -1,7 +1,5 @@
 # This makefile contains all the make targets related Kubernetes development.
 
-KUBE_DEV_DEPLOY_NAMESPACE ?= choreo-system
-
 ##@ Kubernetes Development
 
 .PHONY: manifests
@@ -27,25 +25,9 @@ test-e2e: manifests generate fmt vet ## Run the e2e tests. Expected an isolated 
 		echo "k3d is not installed. Please install k3d manually."; \
 		exit 1; \
 	}
-	@k3d cluster list | grep -q 'openchoreo' || { \
+	@k3d cluster list | grep -q 'openriti' || { \
 		echo "No k3d cluster is running. Please start a k3d cluster before running the e2e tests."; \
 		exit 1; \
 	}
 	go test ./test/e2e/ -v -ginkgo.v
 	go test ./test/e2e/suites/... -v -ginkgo.v
-
-.PHONY: dev-deploy
-dev-deploy: ## Deploy the OpenChoreo developer version to a k3d cluster configured in ~/.kube/config (Single Cluster Mode)
-	@$(MAKE) helm-package
-	helm upgrade --install cilium $(HELM_CHARTS_OUTPUT_DIR)/cilium-$(HELM_CHART_VERSION).tgz \
-		--namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)" --create-namespace --timeout 30m
-	helm upgrade --install openchoreo-control-plane $(HELM_CHARTS_OUTPUT_DIR)/openchoreo-control-plane-$(HELM_CHART_VERSION).tgz \
-    	--namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)" --create-namespace --timeout 30m
-	helm upgrade --install openchoreo-data-plane $(HELM_CHARTS_OUTPUT_DIR)/openchoreo-data-plane-$(HELM_CHART_VERSION).tgz \
-		--namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)" --create-namespace --timeout 30m --set certmanager.enabled=false
-
-.PHONY: dev-undeploy
-dev-undeploy: ## Undeploy the OpenChoreo developer version from a k3d cluster configured in ~/.kube/config
-	helm uninstall cilium --namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)"
-	helm uninstall openchoreo-control-plane --namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)"
-	helm uninstall openchoreo-data-plane --namespace "$(KUBE_DEV_DEPLOY_NAMESPACE)"

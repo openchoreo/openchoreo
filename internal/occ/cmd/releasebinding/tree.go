@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
 )
 
 // Tree shows the Kubernetes resource tree for a release binding's rendered

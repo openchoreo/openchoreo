@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workflowrun
@@ -14,29 +14,29 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/template"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 func TestResolveExternalRefs(t *testing.T) {
 	scheme := runtime.NewScheme()
-	if err := openchoreodevv1alpha1.AddToScheme(scheme); err != nil {
+	if err := openritidevv1alpha1.AddToScheme(scheme); err != nil {
 		t.Fatalf("failed to add scheme: %v", err)
 	}
 
-	secretRef := &openchoreodevv1alpha1.SecretReference{
+	secretRef := &openritidevv1alpha1.SecretReference{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "repo-git-secret",
 			Namespace: "default",
 		},
-		Spec: openchoreodevv1alpha1.SecretReferenceSpec{
-			Template: openchoreodevv1alpha1.SecretTemplate{
+		Spec: openritidevv1alpha1.SecretReferenceSpec{
+			Template: openritidevv1alpha1.SecretTemplate{
 				Type: "kubernetes.io/basic-auth",
 			},
-			Data: []openchoreodevv1alpha1.SecretDataSource{
+			Data: []openritidevv1alpha1.SecretDataSource{
 				{
 					SecretKey: "username",
-					RemoteRef: openchoreodevv1alpha1.RemoteReference{
+					RemoteRef: openritidevv1alpha1.RemoteReference{
 						Key:      "secret/data/repo-creds",
 						Property: "username",
 					},
@@ -45,19 +45,19 @@ func TestResolveExternalRefs(t *testing.T) {
 		},
 	}
 
-	pushSecretRef := &openchoreodevv1alpha1.SecretReference{
+	pushSecretRef := &openritidevv1alpha1.SecretReference{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "registry-push-secret",
 			Namespace: "default",
 		},
-		Spec: openchoreodevv1alpha1.SecretReferenceSpec{
-			Template: openchoreodevv1alpha1.SecretTemplate{
+		Spec: openritidevv1alpha1.SecretReferenceSpec{
+			Template: openritidevv1alpha1.SecretTemplate{
 				Type: "kubernetes.io/dockerconfigjson",
 			},
-			Data: []openchoreodevv1alpha1.SecretDataSource{
+			Data: []openritidevv1alpha1.SecretDataSource{
 				{
 					SecretKey: "config",
-					RemoteRef: openchoreodevv1alpha1.RemoteReference{
+					RemoteRef: openritidevv1alpha1.RemoteReference{
 						Key: "secret/data/registry",
 					},
 				},
@@ -85,10 +85,10 @@ func TestResolveExternalRefs(t *testing.T) {
 			Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(secretRef).Build(),
 		}
 
-		refs := []openchoreodevv1alpha1.ExternalRef{
+		refs := []openritidevv1alpha1.ExternalRef{
 			{
 				ID:         "git-secret-reference",
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "SecretReference",
 				Name:       "${parameters.repository.secretRef}",
 			},
@@ -128,16 +128,16 @@ func TestResolveExternalRefs(t *testing.T) {
 			Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(secretRef, pushSecretRef).Build(),
 		}
 
-		refs := []openchoreodevv1alpha1.ExternalRef{
+		refs := []openritidevv1alpha1.ExternalRef{
 			{
 				ID:         "git-secret-reference",
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "SecretReference",
 				Name:       "${parameters.repository.secretRef}",
 			},
 			{
 				ID:         "push-secret-reference",
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "SecretReference",
 				Name:       "${parameters.registry.secretRef}",
 			},
@@ -174,10 +174,10 @@ func TestResolveExternalRefs(t *testing.T) {
 			},
 		}
 
-		refs := []openchoreodevv1alpha1.ExternalRef{
+		refs := []openritidevv1alpha1.ExternalRef{
 			{
 				ID:         "git-secret-reference",
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "SecretReference",
 				Name:       "${parameters.repository.secretRef}",
 			},
@@ -198,10 +198,10 @@ func TestResolveExternalRefs(t *testing.T) {
 			Client: fake.NewClientBuilder().WithScheme(scheme).Build(),
 		}
 
-		refs := []openchoreodevv1alpha1.ExternalRef{
+		refs := []openritidevv1alpha1.ExternalRef{
 			{
 				ID:         "git-secret-reference",
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "SecretReference",
 				Name:       "${parameters.repository.secretRef}",
 			},
@@ -221,7 +221,7 @@ func TestResolveExternalRefs(t *testing.T) {
 			Client: fake.NewClientBuilder().WithScheme(scheme).Build(),
 		}
 
-		refs := []openchoreodevv1alpha1.ExternalRef{
+		refs := []openritidevv1alpha1.ExternalRef{
 			{
 				ID:         "some-ref",
 				APIVersion: "v1",
@@ -264,10 +264,10 @@ func TestResolveExternalRefs(t *testing.T) {
 			Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(secretRef).Build(),
 		}
 
-		refs := []openchoreodevv1alpha1.ExternalRef{
+		refs := []openritidevv1alpha1.ExternalRef{
 			{
 				ID:         "git-secret-reference",
-				APIVersion: "openchoreo.dev/v1alpha1",
+				APIVersion: "openriti.dev/v1alpha1",
 				Kind:       "SecretReference",
 				Name:       "${parameters.repository.secretRef}",
 			},
@@ -384,16 +384,16 @@ func TestEvaluateExternalRefName(t *testing.T) {
 
 func TestResolveExternalRefsNameEvaluationError(t *testing.T) {
 	scheme := runtime.NewScheme()
-	_ = openchoreodevv1alpha1.AddToScheme(scheme)
+	_ = openritidevv1alpha1.AddToScheme(scheme)
 
 	reconciler := &Reconciler{
 		Client: fake.NewClientBuilder().WithScheme(scheme).Build(),
 	}
 
-	refs := []openchoreodevv1alpha1.ExternalRef{
+	refs := []openritidevv1alpha1.ExternalRef{
 		{
 			ID:         "bad-ref",
-			APIVersion: "openchoreo.dev/v1alpha1",
+			APIVersion: "openriti.dev/v1alpha1",
 			Kind:       "SecretReference",
 			Name:       "${nonexistent.variable}",
 		},

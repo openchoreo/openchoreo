@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,10 +12,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/resourcereleasebinding"
-	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/resourcereleasebinding"
+	pipelinecontext "github.com/openriti-platform/openriti/internal/pipeline/component/context"
 )
 
 // buildResourceDependencyTargets extracts ResourceDependencyTarget entries from the
@@ -23,15 +23,15 @@ import (
 // dependencies are project-bound: each target inherits the consumer ReleaseBinding's
 // namespace, project, and environment.
 func buildResourceDependencyTargets(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	deps []openchoreov1alpha1.WorkloadResourceDependency,
-) []openchoreov1alpha1.ResourceDependencyTarget {
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	deps []openritiv1alpha1.WorkloadResourceDependency,
+) []openritiv1alpha1.ResourceDependencyTarget {
 	if len(deps) == 0 {
 		return nil
 	}
-	targets := make([]openchoreov1alpha1.ResourceDependencyTarget, 0, len(deps))
+	targets := make([]openritiv1alpha1.ResourceDependencyTarget, 0, len(deps))
 	for _, dep := range deps {
-		targets = append(targets, openchoreov1alpha1.ResourceDependencyTarget{
+		targets = append(targets, openritiv1alpha1.ResourceDependencyTarget{
 			Namespace:    releaseBinding.Namespace,
 			Project:      releaseBinding.Spec.Owner.ProjectName,
 			ResourceName: dep.Ref,
@@ -45,8 +45,8 @@ func buildResourceDependencyTargets(
 // been resolved. The resolver populates Status.PendingResourceDependencies on failure;
 // emptiness of that list with at least one declared dep means all resolved.
 func allResourceDependenciesResolved(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	deps []openchoreov1alpha1.WorkloadResourceDependency,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	deps []openritiv1alpha1.WorkloadResourceDependency,
 ) bool {
 	if len(deps) == 0 {
 		return true
@@ -57,7 +57,7 @@ func allResourceDependenciesResolved(
 // setResourceDependenciesCondition sets the ResourceDependenciesReady condition on the
 // ReleaseBinding based on how many declared dependencies have been resolved.
 func setResourceDependenciesCondition(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
 	allResolved bool,
 ) {
 	totalCount := len(releaseBinding.Status.ResourceDependencyTargets)
@@ -87,8 +87,8 @@ func setResourceDependenciesCondition(
 // orchestrator so callers don't have to remember the three-step status-write dance.
 func (r *Reconciler) populateResourceDependencyStatus(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	deps []openchoreov1alpha1.WorkloadResourceDependency,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	deps []openritiv1alpha1.WorkloadResourceDependency,
 ) ([]pipelinecontext.ResourceDependencyItem, error) {
 	// Resolve before writing the status: the resolver reads which dependencies the previous
 	// reconcile resolved (see wasResourceDependencyResolved). On error, write neither field:
@@ -114,15 +114,15 @@ func (r *Reconciler) populateResourceDependencyStatus(
 // on a partial view.
 func (r *Reconciler) resolveResourceDependencies(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	deps []openchoreov1alpha1.WorkloadResourceDependency,
-) ([]pipelinecontext.ResourceDependencyItem, []openchoreov1alpha1.PendingResourceDependency, error) {
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	deps []openritiv1alpha1.WorkloadResourceDependency,
+) ([]pipelinecontext.ResourceDependencyItem, []openritiv1alpha1.PendingResourceDependency, error) {
 	if len(deps) == 0 {
 		return nil, nil, nil
 	}
 
 	var items []pipelinecontext.ResourceDependencyItem
-	var pending []openchoreov1alpha1.PendingResourceDependency
+	var pending []openritiv1alpha1.PendingResourceDependency
 
 	for _, dep := range deps {
 		item, p, err := r.resolveResourceDependency(ctx, releaseBinding, dep)
@@ -145,16 +145,16 @@ func (r *Reconciler) resolveResourceDependencies(
 // on; in that case both returned pointers are nil.
 func (r *Reconciler) resolveResourceDependency(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	dep openchoreov1alpha1.WorkloadResourceDependency,
-) (*pipelinecontext.ResourceDependencyItem, *openchoreov1alpha1.PendingResourceDependency, error) {
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	dep openritiv1alpha1.WorkloadResourceDependency,
+) (*pipelinecontext.ResourceDependencyItem, *openritiv1alpha1.PendingResourceDependency, error) {
 	indexKey := controller.MakeResourceReleaseBindingOwnerEnvKey(
 		releaseBinding.Spec.Owner.ProjectName,
 		dep.Ref,
 		releaseBinding.Spec.Environment,
 	)
 
-	var rrbList openchoreov1alpha1.ResourceReleaseBindingList
+	var rrbList openritiv1alpha1.ResourceReleaseBindingList
 	if err := r.List(ctx, &rrbList,
 		client.InNamespace(releaseBinding.Namespace),
 		client.MatchingFields{controller.IndexKeyResourceReleaseBindingOwnerEnv: indexKey}); err != nil {
@@ -163,7 +163,7 @@ func (r *Reconciler) resolveResourceDependency(
 	}
 
 	if len(rrbList.Items) == 0 {
-		return nil, &openchoreov1alpha1.PendingResourceDependency{
+		return nil, &openritiv1alpha1.PendingResourceDependency{
 			Namespace:    releaseBinding.Namespace,
 			Project:      releaseBinding.Spec.Owner.ProjectName,
 			ResourceName: dep.Ref,
@@ -173,7 +173,7 @@ func (r *Reconciler) resolveResourceDependency(
 	}
 
 	if len(rrbList.Items) > 1 {
-		return nil, &openchoreov1alpha1.PendingResourceDependency{
+		return nil, &openritiv1alpha1.PendingResourceDependency{
 			Namespace:    releaseBinding.Namespace,
 			Project:      releaseBinding.Spec.Owner.ProjectName,
 			ResourceName: dep.Ref,
@@ -189,7 +189,7 @@ func (r *Reconciler) resolveResourceDependency(
 	// outputs can resolve before anything they name exists on the data plane.
 	keepUsing := isResourceReleaseBindingOnlyApplyFailing(rrb) && wasResourceDependencyResolved(releaseBinding, dep.Ref)
 	if !isResourceReleaseBindingReady(rrb) && !keepUsing {
-		return nil, &openchoreov1alpha1.PendingResourceDependency{
+		return nil, &openritiv1alpha1.PendingResourceDependency{
 			Namespace:    releaseBinding.Namespace,
 			Project:      releaseBinding.Spec.Owner.ProjectName,
 			ResourceName: dep.Ref,
@@ -205,7 +205,7 @@ func (r *Reconciler) resolveResourceDependency(
 		// kubectl describe (a future webhook will reject these at admission instead).
 		if errors.Is(err, pipelinecontext.ErrOutputNotResolved) ||
 			errors.Is(err, pipelinecontext.ErrInvalidFileBinding) {
-			return nil, &openchoreov1alpha1.PendingResourceDependency{
+			return nil, &openritiv1alpha1.PendingResourceDependency{
 				Namespace:    releaseBinding.Namespace,
 				Project:      releaseBinding.Spec.Owner.ProjectName,
 				ResourceName: dep.Ref,
@@ -223,7 +223,7 @@ func (r *Reconciler) resolveResourceDependency(
 // so consumers wait for full steady-state on the provider rather than wiring against a
 // half-applied state. The ObservedGeneration check ensures we don't accept a stale Ready
 // from a prior reconcile when the provider's spec has just changed.
-func isResourceReleaseBindingReady(rrb *openchoreov1alpha1.ResourceReleaseBinding) bool {
+func isResourceReleaseBindingReady(rrb *openritiv1alpha1.ResourceReleaseBinding) bool {
 	cond := meta.FindStatusCondition(rrb.Status.Conditions, string(resourcereleasebinding.ConditionReady))
 	if cond == nil {
 		return false
@@ -234,7 +234,7 @@ func isResourceReleaseBindingReady(rrb *openchoreov1alpha1.ResourceReleaseBindin
 // wasResourceDependencyResolved reports whether the previous reconcile resolved the dependency
 // on resourceName, which happens only once its provider has been Ready. It must be read before
 // populateResourceDependencyStatus overwrites the status.
-func wasResourceDependencyResolved(releaseBinding *openchoreov1alpha1.ReleaseBinding, resourceName string) bool {
+func wasResourceDependencyResolved(releaseBinding *openritiv1alpha1.ReleaseBinding, resourceName string) bool {
 	for _, p := range releaseBinding.Status.PendingResourceDependencies {
 		if p.ResourceName == resourceName {
 			return false
@@ -254,7 +254,7 @@ func wasResourceDependencyResolved(releaseBinding *openchoreov1alpha1.ReleaseBin
 // but what the provider applied and the outputs resolved from it stay in place. Consumers
 // that already use the dependency keep those outputs, or every data plane disconnect would
 // roll their workloads out without the dependency's values.
-func isResourceReleaseBindingOnlyApplyFailing(rrb *openchoreov1alpha1.ResourceReleaseBinding) bool {
+func isResourceReleaseBindingOnlyApplyFailing(rrb *openritiv1alpha1.ResourceReleaseBinding) bool {
 	resources := meta.FindStatusCondition(rrb.Status.Conditions, string(resourcereleasebinding.ConditionResourcesReady))
 	outputs := meta.FindStatusCondition(rrb.Status.Conditions, string(resourcereleasebinding.ConditionOutputsResolved))
 	if resources == nil || outputs == nil {

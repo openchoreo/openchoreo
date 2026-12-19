@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package output
@@ -13,7 +13,7 @@ import (
 
 func makeRelease(name string, spec map[string]interface{}) *unstructured.Unstructured {
 	obj := map[string]interface{}{
-		"apiVersion": "core.choreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       "ComponentRelease",
 		"metadata":   map[string]interface{}{"name": name},
 	}

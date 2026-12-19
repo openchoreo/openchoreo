@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertsnotificationchannel
@@ -20,10 +20,10 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	esv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/externalsecrets/v1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	esv1 "github.com/openriti-platform/openriti/internal/dataplane/kubernetes/types/externalsecrets/v1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
@@ -62,14 +62,14 @@ const (
 // Secret the observer reads.
 type channelSecretRef struct {
 	secretKey string
-	ref       *openchoreodevv1alpha1.SecretKeyRef
+	ref       *openritidevv1alpha1.SecretKeyRef
 }
 
 // resolvedSecretRef is a channelSecretRef resolved to an entry of a SecretReference.
 type resolvedSecretRef struct {
 	channelSecretRef
-	secretReference *openchoreodevv1alpha1.SecretReference
-	remoteRef       openchoreodevv1alpha1.RemoteReference
+	secretReference *openritidevv1alpha1.SecretReference
+	remoteRef       openritidevv1alpha1.RemoteReference
 }
 
 // resolvedSecrets describes where every secret value a channel references comes from.
@@ -98,21 +98,21 @@ func newInvalidSecretsError(reason controller.ConditionReason, format string, ar
 
 // channelSecretRefs returns the secret values the channel references, sorted by the key they
 // get in the Secret the observer reads.
-func channelSecretRefs(channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) []channelSecretRef {
+func channelSecretRefs(channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) []channelSecretRef {
 	var refs []channelSecretRef
-	add := func(secretKey string, from *openchoreodevv1alpha1.SecretValueFrom) {
+	add := func(secretKey string, from *openritidevv1alpha1.SecretValueFrom) {
 		if from != nil && from.SecretKeyRef != nil {
 			refs = append(refs, channelSecretRef{secretKey: secretKey, ref: from.SecretKeyRef})
 		}
 	}
 
 	switch channel.Spec.Type {
-	case openchoreodevv1alpha1.NotificationChannelTypeEmail:
+	case openritidevv1alpha1.NotificationChannelTypeEmail:
 		if channel.Spec.EmailConfig != nil && channel.Spec.EmailConfig.SMTP.Auth != nil {
 			add(smtpAuthUsernameKey, channel.Spec.EmailConfig.SMTP.Auth.Username)
 			add(smtpAuthPasswordKey, channel.Spec.EmailConfig.SMTP.Auth.Password)
 		}
-	case openchoreodevv1alpha1.NotificationChannelTypeWebhook:
+	case openritidevv1alpha1.NotificationChannelTypeWebhook:
 		if channel.Spec.WebhookConfig != nil {
 			add(webhookURLKey, channel.Spec.WebhookConfig.URLFrom)
 			for name, header := range channel.Spec.WebhookConfig.Headers {
@@ -129,12 +129,12 @@ func channelSecretRefs(channel *openchoreodevv1alpha1.ObservabilityAlertsNotific
 // SecretReference with that name in the channel's namespace, or, if there is none, to the
 // Kubernetes Secret with that name. All references of a channel must resolve the same way, since
 // both ways produce the one Secret the observer reads for the channel.
-func (r *Reconciler) resolveSecrets(ctx context.Context, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) (*resolvedSecrets, error) {
+func (r *Reconciler) resolveSecrets(ctx context.Context, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) (*resolvedSecrets, error) {
 	resolved := &resolvedSecrets{source: secretSourceNone}
 	secretNames := map[string]struct{}{}
 
 	for _, ref := range channelSecretRefs(channel) {
-		secretRef := &openchoreodevv1alpha1.SecretReference{}
+		secretRef := &openritidevv1alpha1.SecretReference{}
 		err := r.Get(ctx, client.ObjectKey{Name: ref.ref.Name, Namespace: channel.Namespace}, secretRef)
 		switch {
 		case err == nil:
@@ -187,13 +187,13 @@ func (r *Reconciler) resolveSecrets(ctx context.Context, channel *openchoreodevv
 }
 
 // findRemoteRef returns the remote reference of the SecretReference entry with the given secretKey.
-func findRemoteRef(secretRef *openchoreodevv1alpha1.SecretReference, key string) (openchoreodevv1alpha1.RemoteReference, bool) {
+func findRemoteRef(secretRef *openritidevv1alpha1.SecretReference, key string) (openritidevv1alpha1.RemoteReference, bool) {
 	for _, data := range secretRef.Spec.Data {
 		if data.SecretKey == key {
 			return data.RemoteRef, true
 		}
 	}
-	return openchoreodevv1alpha1.RemoteReference{}, false
+	return openritidevv1alpha1.RemoteReference{}, false
 }
 
 // validateSecretReferences checks that every SecretReference can be synced into the observability
@@ -209,7 +209,7 @@ func findRemoteRef(secretRef *openchoreodevv1alpha1.SecretReference, key string)
 // store. A value the observability plane's store can't read shows up as the ExternalSecret failing
 // to sync.
 func (r *Reconciler) validateSecretReferences(
-	channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel,
+	channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel,
 	obsPlane *controller.ObservabilityPlaneResult,
 	resolved *resolvedSecrets,
 ) error {
@@ -247,11 +247,11 @@ type RemoteKeyFormat struct {
 }
 
 // remoteKeyTypeSegments are the segments the secret API puts after the namespace in every remote
-// key, one per secret type. They must match remoteKeySegment in internal/openchoreo-api/services/secret.
+// key, one per secret type. They must match remoteKeySegment in internal/openriti-api/services/secret.
 var remoteKeyTypeSegments = []string{"generic", "basic-auth", "ssh-auth", "registry", "tls"}
 
 // remoteKeyTypeSegment returns the segment the secret API puts after the namespace in the remote key
-// of a secret of the given type. It must match remoteKeySegment in internal/openchoreo-api/services/secret.
+// of a secret of the given type. It must match remoteKeySegment in internal/openriti-api/services/secret.
 func remoteKeyTypeSegment(secretType corev1.SecretType) string {
 	switch secretType {
 	case corev1.SecretTypeBasicAuth:
@@ -350,7 +350,7 @@ func (f RemoteKeyFormat) keyNamespaces(key string) []string {
 // buildExternalSecret builds the ExternalSecret that syncs the channel's referenced values from the
 // observability plane's secret store into the Secret the observer reads.
 func buildExternalSecret(
-	channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel,
+	channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel,
 	secretStoreName string,
 	resolved *resolvedSecrets,
 ) (*unstructured.Unstructured, error) {
@@ -417,7 +417,7 @@ func buildExternalSecret(
 // SecretReferences, and reports its sync state on the channel.
 func (r *Reconciler) reconcileExternalSecret(
 	ctx context.Context,
-	channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel,
+	channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel,
 	obsPlane *controller.ObservabilityPlaneResult,
 	opClient client.Client,
 	resolved *resolvedSecrets,
@@ -505,7 +505,7 @@ func syncedGeneration(es *esv1.ExternalSecret) bool {
 
 // deleteCopiedSecret deletes the channel's Secret on the observability plane if this controller
 // copied it, leaving a Secret produced by the ExternalSecret alone.
-func (r *Reconciler) deleteCopiedSecret(ctx context.Context, opClient client.Client, channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) error {
+func (r *Reconciler) deleteCopiedSecret(ctx context.Context, opClient client.Client, channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) error {
 	secret := &corev1.Secret{}
 	if err := opClient.Get(ctx, client.ObjectKey{Name: channel.Name, Namespace: channel.Namespace}, secret); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -562,7 +562,7 @@ func isManagedByController(obj client.Object) bool {
 	return obj.GetLabels()["app.kubernetes.io/managed-by"] == managedByLabelValue
 }
 
-func externalSecretConflictError(channel *openchoreodevv1alpha1.ObservabilityAlertsNotificationChannel) error {
+func externalSecretConflictError(channel *openritidevv1alpha1.ObservabilityAlertsNotificationChannel) error {
 	return newInvalidSecretsError(ReasonExternalSecretConflict,
 		"an ExternalSecret %s/%s that this controller didn't create already exists on the observability plane",
 		channel.Namespace, channel.Name)

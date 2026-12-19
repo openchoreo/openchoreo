@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 
-USER_AGENT = "openchoreo-external-compatibility-scan/1.0 (+https://github.com/openchoreo/openchoreo)"
+USER_AGENT = "openriti-external-compatibility-scan/1.0 (+https://github.com/openriti-platform/openriti)"
 MAX_FINDINGS_PER_SLACK_MESSAGE = 10
 MAX_SEEN_ITEMS = 2000
 MAX_NOTIFIED_ITEMS = 2000
@@ -740,7 +740,7 @@ def scan_feed(config: dict[str, Any], source: dict[str, Any], timeout: float) ->
 
     Each item's title and summary are matched against the source's keywords. If
     `required_terms` is set, a keyword only counts when one of those terms also
-    appears nearby, narrowing a broad feed to items relevant to OpenChoreo.
+    appears nearby, narrowing a broad feed to items relevant to OpenRiti.
     """
     result = fetch_url(source["url"], timeout)
     require_success(result)
@@ -1206,7 +1206,7 @@ def slack_payload(
     source_errors = sum(1 for finding in findings if finding.get("kind") == "source_error")
     compatibility_findings = len(findings) - source_errors
     part_note = f" Part {part}/{total_parts}." if total_parts > 1 else ""
-    title = "OpenChoreo External Compatibility Scan"
+    title = "OpenRiti External Compatibility Scan"
     summary = "External API, webhook, SaaS, lifecycle, and Kubernetes compatibility notices."
     fallback_lines = [
         f"{title}: {compatibility_findings} compatibility notice(s), {source_errors} source-health issue(s).{first_run_note}{part_note}",

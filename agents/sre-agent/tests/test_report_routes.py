@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 """HTTP-level tests for the RCA report list / get / update endpoints."""
@@ -165,8 +165,8 @@ def test_update_applies_revised_action(app):
         "namespace": "ns",
         "project": "p",
         "resource": {
-            "openchoreo.dev/environment-uid": "env-uid",
-            "openchoreo.dev/project-uid": "proj-uid",
+            "openriti.dev/environment-uid": "env-uid",
+            "openriti.dev/project-uid": "proj-uid",
         },
         "report": {
             "result": {

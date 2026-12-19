@@ -211,16 +211,16 @@ spec:
 
 ---
 # ============================================================
-# Workflow — OpenChoreo CR defining the parameter schema
+# Workflow — OpenRiti CR defining the parameter schema
 # Deploy this to the Control Plane cluster
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workflow
 metadata:
   name: aws-rds-postgres-delete
   namespace: default
   annotations:
-    openchoreo.dev/description: "Destroy an AWS RDS PostgreSQL instance provisioned by aws-rds-postgres-create"
+    openriti.dev/description: "Destroy an AWS RDS PostgreSQL instance provisioned by aws-rds-postgres-create"
 spec:
   # Template Variable Reference (processed by controller):
   # ${metadata.workflowRunName}  - WorkflowRun CR name
@@ -240,7 +240,7 @@ spec:
           properties:
             repoUrl:
               type: string
-              default: "https://github.com/openchoreo/openchoreo.git"
+              default: "https://github.com/openriti-platform/openriti.git"
               description: "Git repository URL to clone at runtime (HTTPS)"
             branch:
               type: string
@@ -325,7 +325,7 @@ spec:
 # WorkflowRun — triggers a single deletion
 # Use the same parameter values that were used to create the instance
 # ============================================================
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: aws-rds-postgres-delete-run
@@ -334,14 +334,14 @@ spec:
     name: aws-rds-postgres-delete
     parameters:
       git:
-        repoUrl: "https://github.com/openchoreo/openchoreo.git"
+        repoUrl: "https://github.com/openriti-platform/openriti.git"
         branch: "main"
         tfPath: "samples/workflows/aws-rds-postgres/terraform"
       aws:
         region: "us-east-1"
         credentialsSecret: "aws-rds-credentials"
       tfState:
-        s3Bucket: "openchoreo-rds-tfstate"
+        s3Bucket: "openriti-rds-tfstate"
       db:
         identifier: "my-app-db"
         name: "myappdb"

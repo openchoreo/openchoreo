@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package alertentry
@@ -16,7 +16,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 
-	"github.com/openchoreo/openchoreo/internal/observer/store/sqlschema"
+	"github.com/openriti-platform/openriti/internal/observer/store/sqlschema"
 )
 
 const (

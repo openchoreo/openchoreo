@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -10,8 +10,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // A rollback writes an older release into the root environment's binding;
@@ -28,15 +28,15 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 
 	var (
 		r    *Reconciler
-		ct   *openchoreov1alpha1.ComponentType
-		wl   *openchoreov1alpha1.Workload
-		proj *openchoreov1alpha1.Project
-		pipe *openchoreov1alpha1.DeploymentPipeline
-		comp *openchoreov1alpha1.Component
+		ct   *openritiv1alpha1.ComponentType
+		wl   *openritiv1alpha1.Workload
+		proj *openritiv1alpha1.Project
+		pipe *openritiv1alpha1.DeploymentPipeline
+		comp *openritiv1alpha1.Component
 	)
 
-	fetchBinding := func(g Gomega) *openchoreov1alpha1.ReleaseBinding {
-		rb := &openchoreov1alpha1.ReleaseBinding{}
+	fetchBinding := func(g Gomega) *openritiv1alpha1.ReleaseBinding {
+		rb := &openritiv1alpha1.ReleaseBinding{}
 		g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: bindingName, Namespace: itNamespace}, rb)).To(Succeed())
 		return rb
 	}
@@ -66,7 +66,7 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 	setAutoDeploy := func(on bool) {
 		GinkgoHelper()
 		Eventually(func(g Gomega) {
-			c := &openchoreov1alpha1.Component{}
+			c := &openritiv1alpha1.Component{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: compName, Namespace: itNamespace}, c)).To(Succeed())
 			c.Spec.AutoDeploy = on
 			g.Expect(k8sClient.Update(ctx, c)).To(Succeed())
@@ -83,7 +83,7 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 	changeWorkload := func(image string) {
 		GinkgoHelper()
 		Eventually(func(g Gomega) {
-			w := &openchoreov1alpha1.Workload{}
+			w := &openritiv1alpha1.Workload{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: wlName, Namespace: itNamespace}, w)).To(Succeed())
 			w.Spec.Container.Image = image
 			g.Expect(k8sClient.Update(ctx, w)).To(Succeed())
@@ -95,7 +95,7 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 	cutNewRelease := func(previous string) string {
 		GinkgoHelper()
 		Eventually(func(g Gomega) {
-			w := &openchoreov1alpha1.Workload{}
+			w := &openritiv1alpha1.Workload{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: wlName, Namespace: itNamespace}, w)).To(Succeed())
 			w.Spec.Container.Image = "nginx:1.21"
 			g.Expect(k8sClient.Update(ctx, w)).To(Succeed())
@@ -126,7 +126,7 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 		Expect(k8sClient.Create(ctx, proj)).To(Succeed())
 		pipe = minimalPipeline(pipelineName)
 		Expect(k8sClient.Create(ctx, pipe)).To(Succeed())
-		comp = minimalComp(compName, project, string(openchoreov1alpha1.ComponentTypeRefKindComponentType),
+		comp = minimalComp(compName, project, string(openritiv1alpha1.ComponentTypeRefKindComponentType),
 			"deployment/"+ctName, true)
 		Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 
@@ -139,14 +139,14 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 
 	AfterEach(func() {
 		forceDeleteObj(ctx, comp)
-		releaseList := &openchoreov1alpha1.ComponentReleaseList{}
+		releaseList := &openritiv1alpha1.ComponentReleaseList{}
 		if err := k8sClient.List(ctx, releaseList, client.InNamespace(itNamespace),
 			client.MatchingFields{"spec.owner.componentName": compName}); err == nil {
 			for i := range releaseList.Items {
 				_ = k8sClient.Delete(ctx, &releaseList.Items[i])
 			}
 		}
-		bindingList := &openchoreov1alpha1.ReleaseBindingList{}
+		bindingList := &openritiv1alpha1.ReleaseBindingList{}
 		if err := k8sClient.List(ctx, bindingList, client.InNamespace(itNamespace),
 			client.MatchingFields{controller.IndexKeyReleaseBindingOwnerComponentName: compName}); err == nil {
 			for i := range bindingList.Items {
@@ -187,7 +187,7 @@ var _ = Describe("Component Controller — autoDeploy and a rolled-back binding"
 		By("a new build changes the workload")
 		changeWorkload("nginx:1.25")
 		Eventually(func(g Gomega) {
-			w := &openchoreov1alpha1.Workload{}
+			w := &openritiv1alpha1.Workload{}
 			g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: wlName, Namespace: itNamespace}, w)).To(Succeed())
 			g.Expect(w.Spec.Container.Image).To(Equal("nginx:1.25"), "the cache has seen the new build")
 		}, itTimeout, itInterval).Should(Succeed())

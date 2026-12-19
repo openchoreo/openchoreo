@@ -1,6 +1,6 @@
-# Log Analysis & Debugging with OpenChoreo MCP Server
+# Log Analysis & Debugging with OpenRiti MCP Server
 
-This guide walks you through a real debugging scenario using the OpenChoreo MCP server and AI assistants. You'll intentionally break a multi-service application, then use logs, traces, and metrics to diagnose and fix the issue.
+This guide walks you through a real debugging scenario using the OpenRiti MCP server and AI assistants. You'll intentionally break a multi-service application, then use logs, traces, and metrics to diagnose and fix the issue.
 
 ## Prerequisites
 
@@ -9,8 +9,8 @@ Before starting this guide, ensure you have completed all [prerequisites](../REA
 Additionally, you need:
 
 1. **GCP Microservices Demo deployed** — follow the [GCP Microservices Demo](../../gcp-microservices-demo/) sample to deploy the Online Boutique application
-2. **Observability plane** configured and running — see [Observability & Alerting](https://openchoreo.dev/docs/platform-engineer-guide/observability-alerting/) for setup instructions
-3. **Both MCP servers configured** — you need both the Control Plane and Observability Plane MCP servers connected to your AI assistant. See the [Configuration Guide](https://openchoreo.dev/docs/ai/mcp-servers)
+2. **Observability plane** configured and running — see [Observability & Alerting](https://openriti.dev/docs/platform-engineer-guide/observability-alerting/) for setup instructions
+3. **Both MCP servers configured** — you need both the Control Plane and Observability Plane MCP servers connected to your AI assistant. See the [Configuration Guide](https://openriti.dev/docs/ai/mcp-servers)
 
 ## What You'll Learn
 
@@ -33,7 +33,7 @@ frontend ──→ recommendation ──→ productcatalog
 
 ## Step 1: Introduce the Failure
 
-Scale the product catalog service to zero replicas by patching its ReleaseBinding. This is the OpenChoreo-native way to change replica count — patching the deployment directly would be overwritten by the controllers.
+Scale the product catalog service to zero replicas by patching its ReleaseBinding. This is the OpenRiti-native way to change replica count — patching the deployment directly would be overwritten by the controllers.
 
 ```bash
 kubectl patch releasebinding productcatalog-development -n default \

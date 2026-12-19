@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auditlogs
@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 func errFactory(msg string) client.NewClientFunc {
@@ -115,7 +115,7 @@ func TestQueryParams(t *testing.T) {
 		"category":      "management",
 		"result":        "denied",
 		"surface":       "mcp",
-		"producer":      "openchoreo-api",
+		"producer":      "openriti-api",
 		"operation-id":  "CreateProject",
 		"request-id":    "req-1",
 		"event-id":      "evt-1",
@@ -151,7 +151,7 @@ func TestQueryParams(t *testing.T) {
 		Categories:    []string{"management"},
 		Results:       []string{"denied"},
 		Surfaces:      []string{"mcp"},
-		Producers:     []string{"openchoreo-api"},
+		Producers:     []string{"openriti-api"},
 		OperationIDs:  []string{"CreateProject"},
 		RequestIDs:    []string{"req-1"},
 		EventIDs:      []string{"evt-1"},

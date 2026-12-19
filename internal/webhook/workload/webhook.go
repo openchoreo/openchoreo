@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package workload
@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // SetupWorkloadWebhookWithManager registers the webhooks for Workload in the manager.
@@ -29,16 +29,16 @@ func SetupWorkloadWebhookWithManager(mgr ctrl.Manager) error {
 	// protocol and type an update changed, and it returns deprecation warnings,
 	// which a CustomDefaulter cannot. The path must match the marker below.
 	mgr.GetWebhookServer().Register(
-		"/mutate-openchoreo-dev-v1alpha1-workload",
+		"/mutate-openriti-dev-v1alpha1-workload",
 		&webhook.Admission{Handler: &Defaulter{decoder: admission.NewDecoder(mgr.GetScheme())}},
 	)
 
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.Workload{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.Workload{}).
 		WithCustomValidator(&Validator{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:path=/mutate-openchoreo-dev-v1alpha1-workload,mutating=true,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=workloads,verbs=create;update,versions=v1alpha1,name=mworkload-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/mutate-openriti-dev-v1alpha1-workload,mutating=true,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=workloads,verbs=create;update,versions=v1alpha1,name=mworkload-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Defaulter keeps each workload endpoint's protocol and deprecated type equal,
 // so readers of either field see the same value, and warns about deprecated
@@ -51,14 +51,14 @@ var _ admission.Handler = &Defaulter{}
 
 // Handle implements admission.Handler.
 func (d *Defaulter) Handle(_ context.Context, req admission.Request) admission.Response {
-	workload := &openchoreodevv1alpha1.Workload{}
+	workload := &openritidevv1alpha1.Workload{}
 	if err := d.decoder.Decode(req, workload); err != nil {
 		return admission.Errored(http.StatusBadRequest, err)
 	}
 
-	var old *openchoreodevv1alpha1.Workload
+	var old *openritidevv1alpha1.Workload
 	if req.Operation == admissionv1.Update && len(req.OldObject.Raw) > 0 {
-		old = &openchoreodevv1alpha1.Workload{}
+		old = &openritidevv1alpha1.Workload{}
 		if err := d.decoder.DecodeRaw(req.OldObject, old); err != nil {
 			return admission.Errored(http.StatusBadRequest, err)
 		}
@@ -81,7 +81,7 @@ func (d *Defaulter) Handle(_ context.Context, req admission.Request) admission.R
 // editing either field alone never trips the mismatch check. When both
 // changed to different values, nothing is copied and validation rejects the
 // request.
-func syncEndpointProtocols(workload, old *openchoreodevv1alpha1.Workload) []string {
+func syncEndpointProtocols(workload, old *openritidevv1alpha1.Workload) []string {
 	names := make([]string, 0, len(workload.Spec.Endpoints))
 	for name := range workload.Spec.Endpoints {
 		names = append(names, name)
@@ -105,7 +105,7 @@ func syncEndpointProtocols(workload, old *openchoreodevv1alpha1.Workload) []stri
 				path.Child("visibility")))
 		}
 
-		var oldEP *openchoreodevv1alpha1.WorkloadEndpoint
+		var oldEP *openritidevv1alpha1.WorkloadEndpoint
 		if old != nil {
 			if prev, ok := old.Spec.Endpoints[name]; ok {
 				oldEP = &prev
@@ -119,9 +119,9 @@ func syncEndpointProtocols(workload, old *openchoreodevv1alpha1.Workload) []stri
 
 // syncedProtocol returns the protocol and type to store for one endpoint.
 func syncedProtocol(
-	protocol, typ openchoreodevv1alpha1.EndpointProtocol,
-	old *openchoreodevv1alpha1.WorkloadEndpoint,
-) (openchoreodevv1alpha1.EndpointProtocol, openchoreodevv1alpha1.EndpointProtocol) {
+	protocol, typ openritidevv1alpha1.EndpointProtocol,
+	old *openritidevv1alpha1.WorkloadEndpoint,
+) (openritidevv1alpha1.EndpointProtocol, openritidevv1alpha1.EndpointProtocol) {
 	switch {
 	case protocol == typ:
 		return protocol, typ
@@ -143,7 +143,7 @@ func syncedProtocol(
 	return protocol, typ
 }
 
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-workload,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=workloads,verbs=create;update,versions=v1alpha1,name=vworkload-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-workload,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=workloads,verbs=create;update,versions=v1alpha1,name=vworkload-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator rejects workload endpoints whose protocol is missing or whose
 // protocol and deprecated type disagree. It runs after the Defaulter, so a
@@ -168,7 +168,7 @@ func (v *Validator) ValidateDelete(_ context.Context, _ runtime.Object) (admissi
 }
 
 func validate(obj runtime.Object) error {
-	workload, ok := obj.(*openchoreodevv1alpha1.Workload)
+	workload, ok := obj.(*openritidevv1alpha1.Workload)
 	if !ok {
 		return fmt.Errorf("expected a Workload object but got %T", obj)
 	}
@@ -177,7 +177,7 @@ func validate(obj runtime.Object) error {
 		return nil
 	}
 	return apierrors.NewInvalid(
-		schema.GroupKind{Group: openchoreodevv1alpha1.GroupVersion.Group, Kind: "Workload"},
+		schema.GroupKind{Group: openritidevv1alpha1.GroupVersion.Group, Kind: "Workload"},
 		workload.Name, allErrs)
 }
 
@@ -185,7 +185,7 @@ func validate(obj runtime.Object) error {
 // through protocol or the deprecated type, and that the two agree when both
 // are set.
 func ValidateEndpointProtocols(
-	endpoints map[string]openchoreodevv1alpha1.WorkloadEndpoint, path *field.Path,
+	endpoints map[string]openritidevv1alpha1.WorkloadEndpoint, path *field.Path,
 ) field.ErrorList {
 	names := make([]string, 0, len(endpoints))
 	for name := range endpoints {

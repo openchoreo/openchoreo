@@ -1,10 +1,10 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { type Page } from '@playwright/test';
 import { SidebarPO } from './sidebar';
 
-// The OpenChoreo "Create" page (CustomTemplateListPage). "Application
+// The OpenRiti "Create" page (CustomTemplateListPage). "Application
 // Resources" are three navigation cards — "Project", "Component", "Resource" —
 // that drill into per-type template sub-lists; "Platform Resources" are direct
 // template cards (Namespace, Environment, ComponentType, Trait, …). Template

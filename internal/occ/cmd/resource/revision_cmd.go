@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resource
@@ -6,13 +6,13 @@ package resource
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/openchoreo/openchoreo/internal/occ/auth"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/bindingrevision"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/resourcereleasebinding"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/resourcereleasebindingrevision"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/occ/auth"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/bindingrevision"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/resourcereleasebinding"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/resourcereleasebindingrevision"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
 )
 
 // The commands in this file are short forms of the resourcereleasebinding rollback and

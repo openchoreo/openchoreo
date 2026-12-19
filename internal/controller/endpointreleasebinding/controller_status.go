@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -9,16 +9,16 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 // evaluateResourcesReady derives ResourcesReady from the owned RenderedRelease's
 // observed status. An apply-level failure for the current generation wins over
 // per-entry health, and per-entry health counts only once the current generation
 // has been applied: until then it describes the previous routes.
-func evaluateResourcesReady(binding *openchoreov1alpha1.EndpointReleaseBinding, rr *openchoreov1alpha1.RenderedRelease) {
+func evaluateResourcesReady(binding *openritiv1alpha1.EndpointReleaseBinding, rr *openritiv1alpha1.RenderedRelease) {
 	applied := meta.FindStatusCondition(rr.Status.Conditions, renderedrelease.ConditionResourcesApplied)
 	if applied != nil && applied.Status == metav1.ConditionFalse && applied.ObservedGeneration == rr.Generation {
 		controller.MarkFalseCondition(binding, ConditionResourcesReady, ReasonResourceApplyFailed, applied.Message)
@@ -40,9 +40,9 @@ func evaluateResourcesReady(binding *openchoreov1alpha1.EndpointReleaseBinding, 
 	for i := range rr.Status.Resources {
 		st := &rr.Status.Resources[i]
 		switch st.HealthStatus {
-		case openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusSuspended:
+		case openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusSuspended:
 			// passes
-		case openchoreov1alpha1.HealthStatusDegraded:
+		case openritiv1alpha1.HealthStatusDegraded:
 			controller.MarkFalseCondition(binding, ConditionResourcesReady, ReasonResourcesDegraded,
 				fmt.Sprintf("Resource %q (%s) is degraded", st.ID, st.Kind))
 			return
@@ -59,7 +59,7 @@ func evaluateResourcesReady(binding *openchoreov1alpha1.EndpointReleaseBinding, 
 // markSyncedFalse marks Synced=False and forces ResourcesReady to Unknown, so a
 // ResourcesReady=True from an earlier successful reconcile does not linger
 // once the binding stops being in sync.
-func markSyncedFalse(binding *openchoreov1alpha1.EndpointReleaseBinding,
+func markSyncedFalse(binding *openritiv1alpha1.EndpointReleaseBinding,
 	reason controller.ConditionReason, message string) {
 	controller.MarkFalseCondition(binding, ConditionSynced, reason, message)
 	controller.MarkUnknownCondition(binding, ConditionResourcesReady, ReasonSyncedNotReady,
@@ -74,7 +74,7 @@ func markSyncedFalse(binding *openchoreov1alpha1.EndpointReleaseBinding,
 // over from an earlier generation, such as when a reconcile of a repinned
 // binding fails before reaching it, describes the previous spec and counts as
 // not yet evaluated.
-func setReadyCondition(binding *openchoreov1alpha1.EndpointReleaseBinding) {
+func setReadyCondition(binding *openritiv1alpha1.EndpointReleaseBinding) {
 	current := func(ct controller.ConditionType) *metav1.Condition {
 		c := meta.FindStatusCondition(binding.Status.Conditions, string(ct))
 		if c == nil || c.ObservedGeneration != binding.Generation {
@@ -109,7 +109,7 @@ func setReadyCondition(binding *openchoreov1alpha1.EndpointReleaseBinding) {
 // behind means the spec changed since. A binding that already has Ready for
 // its generation (one reconciled before this field existed) is left alone
 // rather than stamped with the time of a controller upgrade.
-func trackSpecUpdate(binding *openchoreov1alpha1.EndpointReleaseBinding) {
+func trackSpecUpdate(binding *openritiv1alpha1.EndpointReleaseBinding) {
 	ready := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionReady))
 	if ready != nil && ready.ObservedGeneration == binding.Generation {
 		return

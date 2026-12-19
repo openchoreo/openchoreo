@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { chromium, type FullConfig } from '@playwright/test';
@@ -22,7 +22,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   const baseURL =
     config.projects[0]?.use.baseURL ??
     process.env.UI_BASE_URL ??
-    'http://openchoreo.e2e-cp.local:28080';
+    'http://openriti.e2e-cp.local:28080';
 
   const roles: Role[] = ['pe', 'dev', 'abac'];
 

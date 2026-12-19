@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -6,7 +6,7 @@ package audit
 import (
 	"slices"
 
-	coreconfig "github.com/openchoreo/openchoreo/internal/config"
+	coreconfig "github.com/openriti-platform/openriti/internal/config"
 )
 
 // Selector constrains which operations/actors/results a Policy applies to.

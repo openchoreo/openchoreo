@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectrelease
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("ProjectRelease Controller", func() {
@@ -29,23 +29,23 @@ var _ = Describe("ProjectRelease Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Creating the ProjectRelease resource")
-			pr := &openchoreov1alpha1.ProjectRelease{}
+			pr := &openritiv1alpha1.ProjectRelease{}
 			err := k8sClient.Get(ctx, prNamespacedName, pr)
 			if err != nil && errors.IsNotFound(err) {
-				pr = &openchoreov1alpha1.ProjectRelease{
+				pr = &openritiv1alpha1.ProjectRelease{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      prName,
 						Namespace: prNamespace,
 					},
-					Spec: openchoreov1alpha1.ProjectReleaseSpec{
-						Owner: openchoreov1alpha1.ProjectReleaseOwner{
+					Spec: openritiv1alpha1.ProjectReleaseSpec{
+						Owner: openritiv1alpha1.ProjectReleaseOwner{
 							ProjectName: "test-project",
 						},
-						ProjectType: openchoreov1alpha1.ProjectReleaseProjectType{
-							Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType,
+						ProjectType: openritiv1alpha1.ProjectReleaseProjectType{
+							Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType,
 							Name: "standard-project",
-							Spec: openchoreov1alpha1.ProjectTypeSpec{
-								Resources: []openchoreov1alpha1.ResourceTemplate{
+							Spec: openritiv1alpha1.ProjectTypeSpec{
+								Resources: []openritiv1alpha1.ResourceTemplate{
 									{
 										ID: "default-deny-egress",
 										Template: &runtime.RawExtension{

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
@@ -25,7 +25,7 @@ class JWTValidator:
         refresh_interval: int = 3600,
         verify_ssl: bool = True,
         allow_unverified: bool = False,
-        service_name: str = "openchoreo-agent",
+        service_name: str = "openriti-agent",
     ):
         if not allow_unverified and not jwks_url:
             raise ValueError(
@@ -137,7 +137,7 @@ def create_jwt_validator(
     refresh_interval: int = 3600,
     verify_ssl: bool = True,
     allow_unverified: bool = False,
-    service_name: str = "openchoreo-agent",
+    service_name: str = "openriti-agent",
 ) -> JWTValidator | DisabledJWTValidator:
     if allow_unverified and not jwks_url:
         logger.warning(

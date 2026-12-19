@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 const (
@@ -32,7 +32,7 @@ const (
 // indexEndpointTypeRef extracts the (Cluster)EndpointType reference key from an
 // Endpoint.
 func indexEndpointTypeRef(obj client.Object) []string {
-	ep := obj.(*openchoreov1alpha1.Endpoint)
+	ep := obj.(*openritiv1alpha1.Endpoint)
 	kind := resolvedKind(ep.Spec.Type.Kind)
 	return []string{string(kind) + ":" + ep.Spec.Type.Name}
 }
@@ -41,7 +41,7 @@ func indexEndpointTypeRef(obj client.Object) []string {
 // distinct component an Endpoint routes to. Backends resolve in the Endpoint's
 // own project.
 func indexBackendComponents(obj client.Object) []string {
-	ep := obj.(*openchoreov1alpha1.Endpoint)
+	ep := obj.(*openritiv1alpha1.Endpoint)
 	seen := map[string]struct{}{}
 	var keys []string
 	for _, ref := range ep.Spec.BackendRefs {
@@ -64,29 +64,29 @@ func backendComponentKey(projectName, componentName string) string {
 
 // setupEndpointTypeRefIndex registers the field index used by the type watch mappers.
 func (r *Reconciler) setupEndpointTypeRefIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Endpoint{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Endpoint{},
 		endpointTypeRefIndex, indexEndpointTypeRef)
 }
 
 // setupBackendComponentIndex registers the field index used by the Workload watch mapper.
 func (r *Reconciler) setupBackendComponentIndex(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Endpoint{},
+	return mgr.GetFieldIndexer().IndexField(ctx, &openritiv1alpha1.Endpoint{},
 		backendComponentIndex, indexBackendComponents)
 }
 
 // listEndpointsForEndpointType returns reconcile requests for Endpoints in the
 // same namespace as the given EndpointType that reference it.
 func (r *Reconciler) listEndpointsForEndpointType(ctx context.Context, obj client.Object) []reconcile.Request {
-	et := obj.(*openchoreov1alpha1.EndpointType)
-	indexKey := string(openchoreov1alpha1.EndpointTypeRefKindEndpointType) + ":" + et.Name
+	et := obj.(*openritiv1alpha1.EndpointType)
+	indexKey := string(openritiv1alpha1.EndpointTypeRefKindEndpointType) + ":" + et.Name
 	return r.requestsForIndex(ctx, endpointTypeRefIndex, indexKey, client.InNamespace(et.Namespace))
 }
 
 // listEndpointsForClusterEndpointType returns reconcile requests for Endpoints
 // across all namespaces that reference the given ClusterEndpointType.
 func (r *Reconciler) listEndpointsForClusterEndpointType(ctx context.Context, obj client.Object) []reconcile.Request {
-	cet := obj.(*openchoreov1alpha1.ClusterEndpointType)
-	indexKey := string(openchoreov1alpha1.EndpointTypeRefKindClusterEndpointType) + ":" + cet.Name
+	cet := obj.(*openritiv1alpha1.ClusterEndpointType)
+	indexKey := string(openritiv1alpha1.EndpointTypeRefKindClusterEndpointType) + ":" + cet.Name
 	return r.requestsForIndex(ctx, endpointTypeRefIndex, indexKey)
 }
 
@@ -94,7 +94,7 @@ func (r *Reconciler) listEndpointsForClusterEndpointType(ctx context.Context, ob
 // Workload's namespace that route to the Workload's component, so adding or
 // removing a workload endpoint re-validates the Endpoints that name it.
 func (r *Reconciler) listEndpointsForWorkload(ctx context.Context, obj client.Object) []reconcile.Request {
-	w := obj.(*openchoreov1alpha1.Workload)
+	w := obj.(*openritiv1alpha1.Workload)
 	indexKey := backendComponentKey(w.Spec.Owner.ProjectName, w.Spec.Owner.ComponentName)
 	return r.requestsForIndex(ctx, backendComponentIndex, indexKey, client.InNamespace(w.Namespace))
 }
@@ -105,7 +105,7 @@ func (r *Reconciler) listEndpointsForWorkload(ctx context.Context, obj client.Ob
 // owner: one applied before its component moves from the project to the
 // component once the component lands.
 func (r *Reconciler) listEndpointsForComponent(ctx context.Context, obj client.Object) []reconcile.Request {
-	comp := obj.(*openchoreov1alpha1.Component)
+	comp := obj.(*openritiv1alpha1.Component)
 	indexKey := backendComponentKey(comp.Spec.Owner.ProjectName, comp.Name)
 	return r.requestsForIndex(ctx, backendComponentIndex, indexKey, client.InNamespace(comp.Namespace))
 }
@@ -116,7 +116,7 @@ func (r *Reconciler) listEndpointsForComponent(ctx context.Context, obj client.O
 // Endpoints naming it as owner: one applied before its line moves from the
 // component to the line once the line lands.
 func (r *Reconciler) listEndpointsForReleaseLine(ctx context.Context, obj client.Object) []reconcile.Request {
-	rl := obj.(*openchoreov1alpha1.ReleaseLine)
+	rl := obj.(*openritiv1alpha1.ReleaseLine)
 	indexKey := backendComponentKey(rl.Spec.Owner.ProjectName, rl.Spec.Owner.ComponentName)
 	return r.requestsForIndex(ctx, backendComponentIndex, indexKey, client.InNamespace(rl.Namespace))
 }
@@ -139,7 +139,7 @@ func createOnly() predicate.Funcs {
 func (r *Reconciler) requestsForIndex(ctx context.Context, index, key string, opts ...client.ListOption) []reconcile.Request {
 	listOpts := append([]client.ListOption{client.MatchingFields{index: key}}, opts...)
 
-	var endpoints openchoreov1alpha1.EndpointList
+	var endpoints openritiv1alpha1.EndpointList
 	if err := r.List(ctx, &endpoints, listOpts...); err != nil {
 		ctrl.LoggerFrom(ctx).Error(err, "Failed to list Endpoints by index", "index", index, "key", key)
 		return nil

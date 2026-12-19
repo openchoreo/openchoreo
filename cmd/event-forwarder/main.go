@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -16,15 +16,15 @@ import (
 	"k8s.io/client-go/dynamic"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	"github.com/openchoreo/openchoreo/internal/eventforwarder"
-	"github.com/openchoreo/openchoreo/internal/eventforwarder/config"
-	"github.com/openchoreo/openchoreo/internal/eventforwarder/dispatcher"
-	"github.com/openchoreo/openchoreo/internal/logging"
-	"github.com/openchoreo/openchoreo/internal/version"
+	"github.com/openriti-platform/openriti/internal/eventforwarder"
+	"github.com/openriti-platform/openriti/internal/eventforwarder/config"
+	"github.com/openriti-platform/openriti/internal/eventforwarder/dispatcher"
+	"github.com/openriti-platform/openriti/internal/logging"
+	"github.com/openriti-platform/openriti/internal/version"
 )
 
 func main() {
-	configPath := flag.String("config", "/etc/openchoreo/config.yaml", "Path to configuration file")
+	configPath := flag.String("config", "/etc/openriti/config.yaml", "Path to configuration file")
 	flag.Parse()
 
 	// Bootstrap logger for pre-configuration errors. Component name is
@@ -39,7 +39,7 @@ func main() {
 	}
 
 	// Set up runtime logger from configuration. Same shape as every
-	// other OpenChoreo binary so log fields and formats stay consistent
+	// other OpenRiti binary so log fields and formats stay consistent
 	// across components.
 	logger := logging.NewWithComponent(cfg.Logging.ToLoggingConfig(), version.Get().Name)
 	logger.Info("Starting", version.GetLogKeyValues()...)

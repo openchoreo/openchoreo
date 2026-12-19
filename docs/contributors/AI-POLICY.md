@@ -1,7 +1,7 @@
-# OpenChoreo AI Policy
+# OpenRiti AI Policy
 
 This policy covers the use of AI tools (GitHub Copilot, Claude, ChatGPT,
-and similar) when contributing to OpenChoreo. It applies to code, documentation,
+and similar) when contributing to OpenRiti. It applies to code, documentation,
 issues, and review discussion. AI is welcome here, and we use it ourselves,
 including CodeRabbit for first-pass review; the goal is to set clear expectations,
 not to discourage AI use.

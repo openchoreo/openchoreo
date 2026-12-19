@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestBuildOutputDirResolver(t *testing.T) {
@@ -25,8 +25,8 @@ func TestBuildOutputDirResolver(t *testing.T) {
 		addComponent(t, idx, namespace, "my-comp", "my-proj", "/repo/projects/my-proj/components/my-comp/component.yaml")
 		addRelease(t, idx, namespace, "my-comp-20250101-001", "my-proj", "my-comp", "/repo/projects/my-proj/components/my-comp/releases/my-comp-20250101-001.yaml")
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, "/repo/projects/my-proj/components/my-comp/releases", resolver("my-proj", "my-comp"))
 	})
@@ -42,8 +42,8 @@ func TestBuildOutputDirResolver(t *testing.T) {
 
 		addComponent(t, idx, namespace, "my-comp", "my-proj", compFile)
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, filepath.Join(compDir, "releases"), resolver("my-proj", "my-comp"))
 	})
@@ -60,16 +60,16 @@ func TestBuildOutputDirResolver(t *testing.T) {
 
 		addComponent(t, idx, namespace, "my-comp", "my-proj", compFile)
 
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildOutputDirResolver(fsIndex, namespace)
 
 		assert.Equal(t, filepath.Join(compDir, "releases"), resolver("my-proj", "my-comp"))
 	})
 
 	t.Run("component not found: returns empty string", func(t *testing.T) {
 		idx := index.New("/repo")
-		ocIndex := fsmode.WrapIndex(idx)
-		resolver := buildOutputDirResolver(ocIndex, namespace)
+		fsIndex := fsmode.WrapIndex(idx)
+		resolver := buildOutputDirResolver(fsIndex, namespace)
 
 		assert.Empty(t, resolver("nonexistent-proj", "nonexistent-comp"))
 	})
@@ -81,7 +81,7 @@ func addComponent(t *testing.T, idx *index.Index, namespace, name, project, file
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -105,7 +105,7 @@ func addRelease(t *testing.T, idx *index.Index, namespace, name, project, compon
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      name,
