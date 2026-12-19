@@ -110,3 +110,26 @@ func TestValidateRequeueInterval(t *testing.T) {
 		}
 	}
 }
+
+func TestRevisionSettingsValidate(t *testing.T) {
+	valid := []revisionSettings{
+		{},
+		{knownGoodWindow: time.Minute, componentHistoryLimit: 10, resourceHistoryLimit: 5},
+		{knownGoodWindow: 0, componentHistoryLimit: 0, resourceHistoryLimit: 0},
+	}
+	for _, s := range valid {
+		if err := s.validate(); err != nil {
+			t.Fatalf("validate(%+v) returned %v", s, err)
+		}
+	}
+	invalid := []revisionSettings{
+		{knownGoodWindow: -time.Second},
+		{componentHistoryLimit: -1},
+		{resourceHistoryLimit: -1},
+	}
+	for _, s := range invalid {
+		if err := s.validate(); err == nil {
+			t.Fatalf("validate(%+v) accepted a negative setting", s)
+		}
+	}
+}
