@@ -778,6 +778,28 @@ func TestDeleteReleaseBindingRevision_KeepAnnotationDoesNotProtect(t *testing.T)
 	assert.NotContains(t, revisionVersions(t, c), f.revs[1].Name)
 }
 
+// The authz wrapper passes the UID of the revision it checked: a revision of
+// that name created since -- which the caller was not authorized for -- is not
+// deleted, dry runs included.
+func TestDeleteReleaseBindingRevision_OnlyTheAuthorizedRevision(t *testing.T) {
+	for _, dryRun := range []bool{false, true} {
+		f := deleteFixture(t)
+		f.revs[1].UID = "uid-r2"
+		c := f.client()
+		before := revisionVersions(t, c)
+
+		_, err := NewService(c, testutil.TestLogger()).DeleteReleaseBindingRevision(context.Background(), testNamespace,
+			f.revs[1].Name, bindingrevision.DeleteRequest{RevisionUID: "uid-of-a-revision-since-replaced", DryRun: dryRun})
+		require.ErrorIs(t, err, bindingrevision.ErrRevisionNotFound, "dryRun=%v", dryRun)
+		assert.Equal(t, before, revisionVersions(t, c), "nothing is deleted, dryRun=%v", dryRun)
+
+		got, err := NewService(c, testutil.TestLogger()).DeleteReleaseBindingRevision(context.Background(), testNamespace,
+			f.revs[1].Name, bindingrevision.DeleteRequest{RevisionUID: f.revs[1].UID, DryRun: dryRun})
+		require.NoError(t, err, "the authorized revision is deleted, dryRun=%v", dryRun)
+		assert.Equal(t, dryRun, got.DryRun)
+	}
+}
+
 func TestDeleteReleaseBindingRevision_DryRunDeletesNothing(t *testing.T) {
 	f := deleteFixture(t)
 	c := f.client()

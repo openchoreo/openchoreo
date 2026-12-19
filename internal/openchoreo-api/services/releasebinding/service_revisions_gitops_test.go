@@ -229,3 +229,79 @@ func TestRollbackReleaseBinding_GitOpsWithAutoDeployNamesBothSteps(t *testing.T)
 	assert.ErrorContains(t, err, "turn off auto-deploy for the component too",
 		"reverting in Git alone would be undone by auto-deploy")
 }
+
+// The GitOps refusal does not depend on the Component: a binding applied from
+// Git is refused as GitOps-managed even when the Component cannot be read for
+// the auto-deploy check, and nothing is written.
+func TestRollbackReleaseBinding_GitOpsRefusalSurvivesComponentReadFailure(t *testing.T) {
+	patched := false
+	c := fake.NewClientBuilder().WithScheme(testutil.NewScheme()).WithObjects(gitOpsFixture(t, fluxLabels).objects()...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if _, ok := obj.(*openchoreov1alpha1.Component); ok {
+					return errors.New("etcd is unavailable")
+				}
+				return cl.Get(ctx, key, obj, opts...)
+			},
+			Patch: func(ctx context.Context, cl client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				patched = true
+				return cl.Patch(ctx, obj, patch, opts...)
+			},
+		}).Build()
+
+	_, err := NewService(c, testutil.TestLogger()).RollbackReleaseBinding(context.Background(), testNamespace, testRBName,
+		bindingrevision.RollbackRequest{Revision: 1})
+
+	require.ErrorIs(t, err, bindingrevision.ErrGitOpsManaged)
+	assert.Equal(t, wantGitOpsMessage, err.Error())
+	assert.False(t, patched, "nothing is written")
+}
+
+// Without GitOps, a Component that cannot be read still fails the rollback:
+// whether auto-deploy would undo it is unknown.
+func TestRollbackReleaseBinding_ComponentReadFailureFailsClosed(t *testing.T) {
+	patched := false
+	c := fake.NewClientBuilder().WithScheme(testutil.NewScheme()).WithObjects(gitOpsFixture(t, nil).objects()...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if _, ok := obj.(*openchoreov1alpha1.Component); ok {
+					return errors.New("etcd is unavailable")
+				}
+				return cl.Get(ctx, key, obj, opts...)
+			},
+			Patch: func(ctx context.Context, cl client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				patched = true
+				return cl.Patch(ctx, obj, patch, opts...)
+			},
+		}).Build()
+
+	_, err := NewService(c, testutil.TestLogger()).RollbackReleaseBinding(context.Background(), testNamespace, testRBName,
+		bindingrevision.RollbackRequest{Revision: 1})
+
+	require.ErrorContains(t, err, "etcd is unavailable")
+	assert.False(t, patched, "nothing is written")
+}
+
+// A revision restores the whole spec, mode included: rolling back an observing
+// binding would switch it to Manage. It is refused, dry runs included.
+func TestRollbackReleaseBinding_ObserveModeIsRefused(t *testing.T) {
+	for name, req := range map[string]bindingrevision.RollbackRequest{
+		"apply":   {Revision: 1},
+		"dry run": {Revision: 1, DryRun: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := gitOpsFixture(t, nil)
+			f.binding.Spec.Mode = openchoreov1alpha1.BindingModeObserve
+			c := f.client()
+			before, revsBefore := getRB(t, c), revisionVersions(t, c)
+
+			_, err := NewService(c, testutil.TestLogger()).RollbackReleaseBinding(context.Background(), testNamespace,
+				testRBName, req)
+
+			validationErr, ok := errors.AsType[*services.ValidationError](err)
+			require.True(t, ok, "want a validation error, got %v", err)
+			assert.Contains(t, validationErr.Msg, "Observe mode")
+			requireUntouched(t, c, before, revsBefore)
+		})
+	}
+}

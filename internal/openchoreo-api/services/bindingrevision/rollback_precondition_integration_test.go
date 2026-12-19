@@ -102,6 +102,8 @@ func TestRollbackPreconditionAgainstAPIServer(t *testing.T) {
 	})
 
 	t.Run("a status write after the check is retried and the rollback applied", func(t *testing.T) {
+		// Deployed here, so the rollback changes the spec when run alone too.
+		deploy("web-r4")
 		checked := get()
 		b := get()
 		b.Status.HighestRevision = 9
@@ -114,6 +116,26 @@ func TestRollbackPreconditionAgainstAPIServer(t *testing.T) {
 		// A client that lost the response and sends the same apply again is
 		// refused: the rollback it asked for already moved the generation.
 		require.ErrorIs(t, CheckExpectedGeneration(after, "release binding", checked.Generation), ErrBindingChanged)
+	})
+
+	t.Run("a GitOps tool taking the binding over after the check is refused on retry", func(t *testing.T) {
+		deploy("web-r5")
+		checked := get()
+		b := get()
+		b.Labels = map[string]string{
+			labelKeyFluxKustomizationName:      "apps",
+			labelKeyFluxKustomizationNamespace: "flux-system",
+		}
+		require.NoError(t, c.Update(ctx, b))
+		require.Equal(t, checked.Generation, get().Generation)
+
+		err := rollbackTo(checked, "web-r1", false)
+		require.ErrorIs(t, err, ErrGitOpsManaged)
+		require.Equal(t, "web-r5", get().Spec.ReleaseName)
+
+		b = get()
+		b.Labels = nil
+		require.NoError(t, c.Update(ctx, b))
 	})
 
 	t.Run("a dry run persists nothing and keeps the generation", func(t *testing.T) {
