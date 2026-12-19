@@ -27,12 +27,11 @@ func BuildDataPlaneContext(dataPlane *v1alpha1.DataPlane) DataPlaneContext {
 	return dpCtx
 }
 
-// BuildEnvironmentContext extracts the per-environment CEL surface, merging
-// environment-level gateway overrides with dataplane-level fallbacks at each
-// leaf. Mirrors the component pipeline's mergeGatewayData semantics: ingress
-// and egress merge independently; within each, external and internal endpoints
-// fall back independently. Returns a zero-valued context (no gateway) when
-// both inputs are nil.
+// BuildEnvironmentContext extracts the per-environment CEL surface. The
+// gateway is the effective one (see v1alpha1.EffectiveGateway): the
+// environment's gateway as a whole when it sets one, otherwise the
+// dataplane's. The two are never merged. Returns a zero-valued context (no
+// gateway) when both inputs are nil.
 func BuildEnvironmentContext(env *v1alpha1.Environment, dataPlane *v1alpha1.DataPlane) EnvironmentContext {
 	var envGW, dpGW *v1alpha1.GatewaySpec
 	if env != nil {
@@ -42,7 +41,7 @@ func BuildEnvironmentContext(env *v1alpha1.Environment, dataPlane *v1alpha1.Data
 		dpGW = &dataPlane.Spec.Gateway
 	}
 	return EnvironmentContext{
-		Gateway: mergeGatewayData(envGW, dpGW),
+		Gateway: toGatewayData(v1alpha1.EffectiveGateway(envGW, dpGW)),
 	}
 }
 
@@ -112,70 +111,4 @@ func toGatewayListenerData(l *v1alpha1.GatewayListenerSpec) *GatewayListenerData
 		Port:         l.Port,
 		Host:         l.Host,
 	}
-}
-
-// mergeGatewayData merges environment-level and dataplane-level gateway specs.
-// Ingress and egress are merged independently, so specifying only one at the
-// environment level still falls back to the dataplane value for the other.
-func mergeGatewayData(envGW, dpGW *v1alpha1.GatewaySpec) *GatewayData {
-	var envIngress, dpIngress *v1alpha1.GatewayNetworkSpec
-	var envEgress, dpEgress *v1alpha1.GatewayNetworkSpec
-
-	if envGW != nil {
-		envIngress = envGW.Ingress
-		envEgress = envGW.Egress
-	}
-	if dpGW != nil {
-		dpIngress = dpGW.Ingress
-		dpEgress = dpGW.Egress
-	}
-
-	data := &GatewayData{
-		Ingress: mergeGatewayNetworkData(envIngress, dpIngress),
-		Egress:  mergeGatewayNetworkData(envEgress, dpEgress),
-	}
-	if data.Ingress == nil && data.Egress == nil {
-		return nil
-	}
-	return data
-}
-
-// mergeGatewayNetworkData merges environment-level and dataplane-level gateway
-// network specs. External and internal endpoints are merged independently,
-// preferring environment values and falling back to dataplane values for any
-// unspecified endpoint.
-func mergeGatewayNetworkData(envNetwork, dpNetwork *v1alpha1.GatewayNetworkSpec) *GatewayNetworkData {
-	if envNetwork == nil && dpNetwork == nil {
-		return nil
-	}
-
-	var envExternal, dpExternal *v1alpha1.GatewayEndpointSpec
-	var envInternal, dpInternal *v1alpha1.GatewayEndpointSpec
-
-	if envNetwork != nil {
-		envExternal = envNetwork.External
-		envInternal = envNetwork.Internal
-	}
-	if dpNetwork != nil {
-		dpExternal = dpNetwork.External
-		dpInternal = dpNetwork.Internal
-	}
-
-	external := envExternal
-	if external == nil {
-		external = dpExternal
-	}
-	internal := envInternal
-	if internal == nil {
-		internal = dpInternal
-	}
-
-	data := &GatewayNetworkData{
-		External: toGatewayEndpointData(external),
-		Internal: toGatewayEndpointData(internal),
-	}
-	if data.External == nil && data.Internal == nil {
-		return nil
-	}
-	return data
 }

@@ -230,8 +230,9 @@ func TestRenderManifests(t *testing.T) {
 
 	t.Run("exposes_gateway_surface", func(t *testing.T) {
 		// Three CEL paths reach the gateway: ${dataplane.gateway.*} is the raw
-		// DP gateway, ${environment.gateway.*} is the env-or-dp merged value,
-		// and top-level ${gateway.*} is shorthand for the merged value.
+		// DP gateway, ${environment.gateway.*} is the effective gateway (the
+		// env's if it sets one, else the dp's), and top-level ${gateway.*} is
+		// shorthand for it.
 
 		dpGateway := &GatewayData{
 			Ingress: &GatewayNetworkData{
@@ -279,9 +280,9 @@ func TestRenderManifests(t *testing.T) {
 			require.Equal(t, "*.dp.example.com", got.Entries[0].Object["host"])
 		})
 
-		t.Run("environment_gateway_returns_merged_value", func(t *testing.T) {
-			// environment.gateway is the merged (env-or-dp) value. With both set,
-			// env wins.
+		t.Run("environment_gateway_returns_effective_value", func(t *testing.T) {
+			// environment.gateway is the effective (env-or-dp) value. With both
+			// set, env wins.
 			input := renderSingle(t,
 				rawExt(t, map[string]any{
 					"apiVersion": "v1",
@@ -300,8 +301,8 @@ func TestRenderManifests(t *testing.T) {
 		})
 
 		t.Run("top_level_gateway_aliases_environment_gateway", func(t *testing.T) {
-			// ${gateway.*} is shorthand for ${environment.gateway.*}: same merged
-			// value. Locks the alias contract.
+			// ${gateway.*} is shorthand for ${environment.gateway.*}: same
+			// effective value. Locks the alias contract.
 			input := renderSingle(t,
 				rawExt(t, map[string]any{
 					"apiVersion":  "v1",
@@ -324,9 +325,9 @@ func TestRenderManifests(t *testing.T) {
 		})
 
 		t.Run("environment_gateway_falls_back_to_dataplane_when_unset", func(t *testing.T) {
-			// When the binding controller's BuildEnvironmentContext merges a nil
-			// env gateway with a populated DP gateway, environment.gateway and
-			// top-level gateway both surface the DP values.
+			// When the env sets no gateway, BuildEnvironmentContext picks the
+			// DP gateway, so environment.gateway and top-level gateway both
+			// surface the DP values.
 			input := renderSingle(t,
 				rawExt(t, map[string]any{
 					"apiVersion":      "v1",
@@ -336,8 +337,8 @@ func TestRenderManifests(t *testing.T) {
 					"dataPlaneHostDP": "${dataplane.gateway.ingress.external.https.host}",
 				}),
 				func(in *RenderInput) {
-					// Simulate the merged result the controller produces when
-					// env has no gateway: Environment.Gateway points at the DP
+					// Simulate the result the controller produces when env has
+					// no gateway: Environment.Gateway points at the DP
 					// gateway data directly.
 					in.DataPlane = DataPlaneContext{Gateway: dpGateway}
 					in.Environment = EnvironmentContext{Gateway: dpGateway}

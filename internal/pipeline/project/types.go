@@ -63,8 +63,8 @@ type RenderInput struct {
 	DataPlane DataPlaneContext
 
 	// Environment is the controller-computed per-environment surface exposed
-	// to CEL as ${environment.*}. Gateway carries the merged effective
-	// gateway (environment-or-dataplane fallback at each leaf) for templates
+	// to CEL as ${environment.*}. Gateway carries the effective
+	// gateway (the environment's if it sets one, else the dataplane's) for templates
 	// that emit cell egress NetworkPolicies / routing against the gateway.
 	Environment EnvironmentContext
 }
@@ -134,13 +134,14 @@ type BaseContext struct {
 	DataPlane          DataPlaneContext   `json:"dataplane"`
 	Environment        EnvironmentContext `json:"environment"`
 	// Gateway is the effective gateway (Environment.Gateway, which itself is
-	// env-or-dp merged) exposed at the top level for terseness:
+	// the effective env-or-dp gateway) exposed at the top level for terseness:
 	// ${gateway.egress.external.https.host} is identical to
 	// ${environment.gateway.egress.external.https.host}.
 	//
 	// Templates that may evaluate against a missing gateway must guard via
-	// has(environment.gateway) — has(gateway) is invalid CEL because the
-	// top-level alias is omitted from the marshaled map when nil.
+	// has(environment.gateway). buildBaseContext always sets this to a
+	// non-nil value (an empty GatewayData when there is no gateway) so the
+	// "gateway" variable is declared and guarded expressions compile.
 	Gateway *GatewayData `json:"gateway,omitempty"`
 }
 
@@ -155,7 +156,7 @@ type DataPlaneContext struct {
 
 	// Gateway is the raw DataPlane-level gateway configuration. Nil when the
 	// DataPlane has no gateway configured. The effective gateway used by most
-	// templates is the merged Environment-or-DataPlane value exposed at the
+	// templates is the effective Environment-or-DataPlane value exposed at the
 	// top-level ${gateway.*} and on ${environment.gateway.*}.
 	Gateway *GatewayData `json:"gateway,omitempty"`
 
@@ -168,9 +169,9 @@ type DataPlaneContext struct {
 }
 
 // EnvironmentContext is the per-environment surface exposed to CEL templates
-// as ${environment.*}. Gateway carries the merged effective gateway:
-// environment-level overrides take precedence, falling back to dataplane-level
-// values at each leaf. Mirrors the resource pipeline's EnvironmentContext.
+// as ${environment.*}. Gateway carries the effective gateway (see
+// v1alpha1.EffectiveGateway): the environment's gateway as a whole when it sets
+// one, otherwise the dataplane's. Mirrors the resource pipeline's EnvironmentContext.
 type EnvironmentContext struct {
 	Gateway *GatewayData `json:"gateway,omitempty"`
 }

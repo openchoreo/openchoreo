@@ -1258,9 +1258,9 @@ spec:
     - name: adminURL
       value: >-
         ${environmentConfigs.adminEnabled
-          ? (has(gateway.ingress.external.https)
+          ? (has(gateway.ingress) && has(gateway.ingress.external) && has(gateway.ingress.external.https)
               ? "https://" + metadata.resourceName + "-admin-" + metadata.environmentName + "-" + metadata.resourceNamespace + "." + gateway.ingress.external.https.host + ":" + string(gateway.ingress.external.https.port) + "/?pgsql=" + metadata.name + "&username=demo&db=" + parameters.database
-              : has(gateway.ingress.external.http)
+              : has(gateway.ingress) && has(gateway.ingress.external) && has(gateway.ingress.external.http)
                   ? "http://" + metadata.resourceName + "-admin-" + metadata.environmentName + "-" + metadata.resourceNamespace + "." + gateway.ingress.external.http.host + ":" + string(gateway.ingress.external.http.port) + "/?pgsql=" + metadata.name + "&username=demo&db=" + parameters.database
                   : "no-gateway-configured")
           : "disabled"}
@@ -1519,7 +1519,7 @@ spec:
                     defaultMode: 0755
 
     - id: admin-deployment
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: apps/v1
         kind: Deployment
@@ -1548,7 +1548,7 @@ spec:
                       name: http
 
     - id: admin-service
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: v1
         kind: Service
@@ -1565,7 +1565,7 @@ spec:
               targetPort: 8080
 
     - id: admin-route
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
@@ -1648,9 +1648,9 @@ spec:
     - name: adminURL
       value: >-
         ${environmentConfigs.adminEnabled
-          ? (has(gateway.ingress.external.https)
+          ? (has(gateway.ingress) && has(gateway.ingress.external) && has(gateway.ingress.external.https)
               ? "https://" + metadata.resourceName + "-admin-" + metadata.environmentName + "-" + metadata.resourceNamespace + "." + gateway.ingress.external.https.host + ":" + string(gateway.ingress.external.https.port) + "/"
-              : has(gateway.ingress.external.http)
+              : has(gateway.ingress) && has(gateway.ingress.external) && has(gateway.ingress.external.http)
                   ? "http://" + metadata.resourceName + "-admin-" + metadata.environmentName + "-" + metadata.resourceNamespace + "." + gateway.ingress.external.http.host + ":" + string(gateway.ingress.external.http.port) + "/"
                   : "no-gateway-configured")
           : "disabled"}
@@ -1763,7 +1763,7 @@ spec:
                       name: valkey
 
     - id: admin-deployment
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: apps/v1
         kind: Deployment
@@ -1803,7 +1803,7 @@ spec:
                       name: http
 
     - id: admin-service
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: v1
         kind: Service
@@ -1820,7 +1820,7 @@ spec:
               targetPort: 8081
 
     - id: admin-route
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
@@ -1890,9 +1890,9 @@ spec:
     - name: adminURL
       value: >-
         ${environmentConfigs.adminEnabled
-          ? (has(gateway.ingress.external.https)
+          ? (has(gateway.ingress) && has(gateway.ingress.external) && has(gateway.ingress.external.https)
               ? "https://" + metadata.resourceName + "-admin-" + metadata.environmentName + "-" + metadata.resourceNamespace + "." + gateway.ingress.external.https.host + ":" + string(gateway.ingress.external.https.port) + "/"
-              : has(gateway.ingress.external.http)
+              : has(gateway.ingress) && has(gateway.ingress.external) && has(gateway.ingress.external.http)
                   ? "http://" + metadata.resourceName + "-admin-" + metadata.environmentName + "-" + metadata.resourceNamespace + "." + gateway.ingress.external.http.host + ":" + string(gateway.ingress.external.http.port) + "/"
                   : "no-gateway-configured")
           : "disabled"}
@@ -2013,7 +2013,7 @@ spec:
     # serves the client port. The HTTPRoute below just routes the gateway
     # to that monitoring port — no separate admin pod is needed.
     - id: admin-route
-      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress.external)}"
+      includeWhen: "${environmentConfigs.adminEnabled && has(gateway.ingress) && has(gateway.ingress.external) && (has(gateway.ingress.external.http) || has(gateway.ingress.external.https))}"
       template:
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute

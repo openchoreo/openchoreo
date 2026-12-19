@@ -236,7 +236,7 @@ func TestBuildTraitContext_GatewaySet(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, ctx)
 
-	// Gateway should be derived from Environment (which merges with DataPlane)
+	// Gateway should be derived from Environment (the env gateway, or the DataPlane one when the env sets none)
 	require.NotNil(t, ctx.Gateway, "ctx.Gateway should not be nil when DataPlane has gateway config")
 	assert.Equal(t, ctx.Environment.Gateway, ctx.Gateway,
 		"ctx.Gateway should equal ctx.Environment.Gateway")
