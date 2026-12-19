@@ -6479,6 +6479,156 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/namespaces/{namespaceName}/projectreleasebindings/{projectReleaseBindingName}/rollback:
+    post:
+      operationId: rollbackProjectReleaseBinding
+      summary: Roll back a project release binding
+      description: >-
+        Restores the binding spec recorded by an earlier ProjectReleaseBindingRevision: the
+        ProjectRelease it pinned and its environmentConfigs. The binding is written once,
+        conditional on the resourceVersion read at the start of the request. No revision is
+        created: the controller makes the target revision active again under its own name and
+        number, sets the binding's status.currentRevision to it, and restarts its health at
+        Progressing.
+
+
+        Rolling a project back re-applies the older ProjectRelease's resources to the project's
+        data-plane namespace, so resources the current release added and the target does not
+        declare are removed from it. The response warns, with code RESOURCES_REMOVED, which
+        resources those are. Bindings in Observe mode apply nothing and record no revisions, so
+        they cannot be rolled back.
+
+
+        If a GitOps tool applies the binding from Git, the rollback (dry runs included) is refused
+        with 409 GITOPS_MANAGED and nothing is changed. Without a revision, the target is the
+        revision that was active immediately before the current one. With dryRun, the same checks
+        run and the restored binding is submitted with Kubernetes dry-run; the response is the
+        same, but nothing is written. Requires the projectreleasebinding:rollback permission on
+        the binding's project.
+      tags: [ProjectReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ProjectReleaseBindingNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RollbackRequest'
+      responses:
+        '200':
+          description: Rollback applied, or validated when dryRun is true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RollbackResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/RollbackNotFound'
+        '409':
+          $ref: '#/components/responses/RollbackConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/projectreleasebindingrevisions:
+    get:
+      operationId: listProjectReleaseBindingRevisions
+      summary: List project release binding revisions
+      description: >-
+        Returns the revision history of a project's release bindings, optionally for one
+        environment, ordered by environment and then by revision number, newest first.
+        Pagination works as for release binding revisions. Requires the
+        projectreleasebinding:view permission.
+      tags: [ProjectReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/RevisionProjectQueryParam'
+        - $ref: '#/components/parameters/EnvironmentQueryParam'
+        - $ref: '#/components/parameters/RevisionListBindingQueryParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of project release binding revisions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectReleaseBindingRevisionList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/projectreleasebindingrevisions/{projectReleaseBindingRevisionName}:
+    get:
+      operationId: getProjectReleaseBindingRevision
+      summary: Get project release binding revision
+      description: >-
+        Returns one revision, including the full binding spec it recorded.
+        Requires the projectreleasebinding:view permission.
+      tags: [ProjectReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ProjectReleaseBindingRevisionNameParam'
+      responses:
+        '200':
+          description: Revision details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectReleaseBindingRevision'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteProjectReleaseBindingRevision
+      summary: Delete a project release binding revision
+      description: >-
+        Deletes one revision from its binding's history, with the same rules as deleting a
+        release binding revision: refused with 409 REVISION_PROTECTED when the revision is
+        active, is the newest known-good revision, when the binding's spec matches it, or when
+        the controller has not finished recording it. With dryRun every check runs and nothing
+        is deleted. Requires the projectreleasebinding:delete-revision permission on the binding.
+      tags: [ProjectReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ProjectReleaseBindingRevisionNameParam'
+        - $ref: '#/components/parameters/RevisionBindingQueryParam'
+        - $ref: '#/components/parameters/RevisionDeleteDryRunQueryParam'
+      responses:
+        '200':
+          description: Revision deleted, or allowed to be deleted when dryRun is true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteBindingRevisionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RevisionDeleteConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # =============================================================================
   # EndpointType API
   # =============================================================================
@@ -7958,6 +8108,27 @@ components:
         type: string
         example: analytics-shared-db-dev-r2
 
+    ProjectReleaseBindingRevisionNameParam:
+      name: projectReleaseBindingRevisionName
+      in: path
+      required: true
+      description: >-
+        Project release binding revision object name, as metadata.name in a list or get response.
+        Usually {projectReleaseBinding}-r{N}, but a long name is shortened and given a hash, so use
+        the returned name rather than building it.
+      schema:
+        type: string
+        example: my-app-development-r2
+
+    RevisionProjectQueryParam:
+      name: project
+      in: query
+      required: true
+      description: Project whose release binding revisions to list
+      schema:
+        type: string
+        example: my-app
+
     RevisionResourceQueryParam:
       name: resource
       in: query
@@ -9122,6 +9293,16 @@ components:
             environment. The active revision is always kept and does not count. 0 keeps no old
             revisions. A binding's own revisionHistoryLimit overrides it. When unset, the
             controller's --resource-revision-history-limit applies.
+          example: 10
+        projectRevisionHistoryLimit:
+          type: integer
+          format: int32
+          minimum: 0
+          description: >-
+            Number of old revisions kept, to allow rollback, for each ProjectReleaseBinding in this
+            environment. The active revision is always kept and does not count. 0 keeps no old
+            revisions. A binding's own revisionHistoryLimit overrides it. When unset, the
+            controller's --project-revision-history-limit applies.
           example: 10
 
     EnvironmentStatus:
@@ -12377,6 +12558,92 @@ components:
           type: object
           description: Per-environment values for the inlined (Cluster)ProjectType.spec.environmentConfigs.
           additionalProperties: true
+        revisionHistoryLimit:
+          type: integer
+          format: int32
+          minimum: 0
+          description: >-
+            Number of old revisions kept for this binding to allow rollback. The active revision is
+            always kept and does not count. 0 keeps no old revisions, so the binding cannot be
+            rolled back. When unset, the Environment's projectRevisionHistoryLimit applies, then
+            the controller's --project-revision-history-limit. Changing it creates no revision, and
+            a rollback leaves it as it is.
+          example: 10
+
+    ProjectReleaseBindingRevisionList:
+      type: object
+      description: Paginated list of project release binding revisions
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectReleaseBindingRevision'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    ProjectReleaseBindingRevision:
+      type: object
+      description: |
+        ProjectReleaseBindingRevision resource.
+        An immutable record of one ProjectReleaseBinding spec, owned by that binding. Only status changes after creation.
+      required:
+        - metadata
+        - spec
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: ProjectReleaseBindingRevision
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/ProjectReleaseBindingRevisionSpec'
+        status:
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/BindingRevisionStatus'
+
+    ProjectReleaseBindingRevisionSpec:
+      type: object
+      description: >-
+        The recorded state of one revision. Immutable. bindingSpec.projectRelease is the
+        ProjectRelease the revision pins.
+      required:
+        - revision
+        - cause
+        - snapshotHash
+        - bindingSpec
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Sequence number of this revision within its binding
+          example: 3
+        cause:
+          $ref: '#/components/schemas/RevisionCause'
+        message:
+          type: string
+          maxLength: 1024
+          description: >-
+            Optional reason given for the change this revision records, copied from the
+            binding's openchoreo.dev/change-message annotation
+          example: Add the shared cache
+        snapshotHash:
+          type: string
+          description: SHA-256 of the canonical binding spec
+          example: 9f2c4e7a1b3d5f60718293a4b5c6d7e8f9012a3b4c5d6e7f8091a2b3c4d5e6f7
+        bindingSpec:
+          $ref: '#/components/schemas/ProjectReleaseBindingSpec'
 
     ProjectReleaseBindingStatus:
       type: object
@@ -12395,6 +12662,20 @@ components:
           type: string
           description: The data-plane namespace owned by this binding.
           example: dp-default-org-my-app-dev-7a3f9b
+        currentRevision:
+          type: string
+          description: >-
+            Object name of the binding's active revision, the one recording its current spec. Set
+            before the rollout, so it does not confirm that a deploy or rollback succeeded; the
+            revision's health reports that. Use it as is rather than building it.
+          example: my-app-dev-r3
+        highestRevision:
+          type: integer
+          format: int64
+          description: >-
+            Highest revision number this binding has recorded. New revisions are numbered above it,
+            so a deleted revision's number is never reused.
+          example: 3
 
     # -------------------------------------------------------------------------
     # ResourceTypes
@@ -14320,6 +14601,8 @@ components:
             PreviousRevisionInferred: no revision was named and the current revision predates activation
             tracking, so the target is the revision activated just before it; a revision deleted since may have
             been active in between.
+            ResourcesRemoved: a project rollback whose target ProjectRelease does not declare resources the
+            current one does, so they are removed from the project's data-plane namespace.
           enum:
             - TargetNotKnownGood
             - TargetUnhealthy
@@ -14329,6 +14612,7 @@ components:
             - ProjectCellDrift
             - SecretReferenceDrift
             - PreviousRevisionInferred
+            - ResourcesRemoved
           example: TargetNotKnownGood
         message:
           type: string

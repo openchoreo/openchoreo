@@ -84,6 +84,7 @@ rules:
   resources:
   - releasebindingrevisions
   - resourcereleasebindingrevisions
+  - projectreleasebindingrevisions
   verbs:
   - get
   - list

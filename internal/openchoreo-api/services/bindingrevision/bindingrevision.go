@@ -286,6 +286,10 @@ const (
 	WarningUnrecordedChange     WarningCode = "UnrecordedChange"
 	WarningProjectCellDrift     WarningCode = "ProjectCellDrift"
 	WarningSecretReferenceDrift WarningCode = "SecretReferenceDrift"
+	// WarningResourcesRemoved is set on a project rollback whose target
+	// ProjectRelease does not declare resources the current one does: they are
+	// removed from the project's data-plane namespace.
+	WarningResourcesRemoved WarningCode = "ResourcesRemoved"
 	// WarningPreviousRevisionInferred is set when no revision was named and the
 	// previously active revision was inferred from activation order (see
 	// PreviousRevision).

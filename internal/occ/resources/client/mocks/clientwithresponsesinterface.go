@@ -8737,6 +8737,82 @@ func (_c *MockClientWithResponsesInterface_DeleteObservabilityPlaneWithResponse_
 	return _c
 }
 
+// DeleteProjectReleaseBindingRevisionWithResponse provides a mock function with given fields: ctx, namespaceName, projectReleaseBindingRevisionName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) DeleteProjectReleaseBindingRevisionWithResponse(ctx context.Context, namespaceName string, projectReleaseBindingRevisionName string, params *gen.DeleteProjectReleaseBindingRevisionParams, reqEditors ...gen.RequestEditorFn) (*gen.DeleteProjectReleaseBindingRevisionResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, projectReleaseBindingRevisionName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteProjectReleaseBindingRevisionWithResponse")
+	}
+
+	var r0 *gen.DeleteProjectReleaseBindingRevisionResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.DeleteProjectReleaseBindingRevisionParams, ...gen.RequestEditorFn) (*gen.DeleteProjectReleaseBindingRevisionResp, error)); ok {
+		return rf(ctx, namespaceName, projectReleaseBindingRevisionName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.DeleteProjectReleaseBindingRevisionParams, ...gen.RequestEditorFn) *gen.DeleteProjectReleaseBindingRevisionResp); ok {
+		r0 = rf(ctx, namespaceName, projectReleaseBindingRevisionName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.DeleteProjectReleaseBindingRevisionResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, *gen.DeleteProjectReleaseBindingRevisionParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, projectReleaseBindingRevisionName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteProjectReleaseBindingRevisionWithResponse'
+type MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call struct {
+	*mock.Call
+}
+
+// DeleteProjectReleaseBindingRevisionWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - projectReleaseBindingRevisionName string
+//   - params *gen.DeleteProjectReleaseBindingRevisionParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) DeleteProjectReleaseBindingRevisionWithResponse(ctx interface{}, namespaceName interface{}, projectReleaseBindingRevisionName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call {
+	return &MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call{Call: _e.mock.On("DeleteProjectReleaseBindingRevisionWithResponse",
+		append([]interface{}{ctx, namespaceName, projectReleaseBindingRevisionName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, projectReleaseBindingRevisionName string, params *gen.DeleteProjectReleaseBindingRevisionParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(*gen.DeleteProjectReleaseBindingRevisionParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call) Return(_a0 *gen.DeleteProjectReleaseBindingRevisionResp, _a1 error) *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call) RunAndReturn(run func(context.Context, string, string, *gen.DeleteProjectReleaseBindingRevisionParams, ...gen.RequestEditorFn) (*gen.DeleteProjectReleaseBindingRevisionResp, error)) *MockClientWithResponsesInterface_DeleteProjectReleaseBindingRevisionWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteProjectReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, projectReleaseBindingName, reqEditors
 func (_m *MockClientWithResponsesInterface) DeleteProjectReleaseBindingWithResponse(ctx context.Context, namespaceName string, projectReleaseBindingName string, reqEditors ...gen.RequestEditorFn) (*gen.DeleteProjectReleaseBindingResp, error) {
 	_va := make([]interface{}, len(reqEditors))
@@ -13362,6 +13438,81 @@ func (_c *MockClientWithResponsesInterface_GetOpenAPISpecWithResponse_Call) Retu
 }
 
 func (_c *MockClientWithResponsesInterface_GetOpenAPISpecWithResponse_Call) RunAndReturn(run func(context.Context, ...gen.RequestEditorFn) (*gen.GetOpenAPISpecResp, error)) *MockClientWithResponsesInterface_GetOpenAPISpecWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetProjectReleaseBindingRevisionWithResponse provides a mock function with given fields: ctx, namespaceName, projectReleaseBindingRevisionName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetProjectReleaseBindingRevisionWithResponse(ctx context.Context, namespaceName string, projectReleaseBindingRevisionName string, reqEditors ...gen.RequestEditorFn) (*gen.GetProjectReleaseBindingRevisionResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, projectReleaseBindingRevisionName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProjectReleaseBindingRevisionWithResponse")
+	}
+
+	var r0 *gen.GetProjectReleaseBindingRevisionResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetProjectReleaseBindingRevisionResp, error)); ok {
+		return rf(ctx, namespaceName, projectReleaseBindingRevisionName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.GetProjectReleaseBindingRevisionResp); ok {
+		r0 = rf(ctx, namespaceName, projectReleaseBindingRevisionName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetProjectReleaseBindingRevisionResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, projectReleaseBindingRevisionName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProjectReleaseBindingRevisionWithResponse'
+type MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetProjectReleaseBindingRevisionWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - projectReleaseBindingRevisionName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetProjectReleaseBindingRevisionWithResponse(ctx interface{}, namespaceName interface{}, projectReleaseBindingRevisionName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call{Call: _e.mock.On("GetProjectReleaseBindingRevisionWithResponse",
+		append([]interface{}{ctx, namespaceName, projectReleaseBindingRevisionName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, projectReleaseBindingRevisionName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call) Return(_a0 *gen.GetProjectReleaseBindingRevisionResp, _a1 error) *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetProjectReleaseBindingRevisionResp, error)) *MockClientWithResponsesInterface_GetProjectReleaseBindingRevisionWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -18002,6 +18153,81 @@ func (_c *MockClientWithResponsesInterface_ListObservabilityPlanesWithResponse_C
 	return _c
 }
 
+// ListProjectReleaseBindingRevisionsWithResponse provides a mock function with given fields: ctx, namespaceName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListProjectReleaseBindingRevisionsWithResponse(ctx context.Context, namespaceName string, params *gen.ListProjectReleaseBindingRevisionsParams, reqEditors ...gen.RequestEditorFn) (*gen.ListProjectReleaseBindingRevisionsResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListProjectReleaseBindingRevisionsWithResponse")
+	}
+
+	var r0 *gen.ListProjectReleaseBindingRevisionsResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListProjectReleaseBindingRevisionsParams, ...gen.RequestEditorFn) (*gen.ListProjectReleaseBindingRevisionsResp, error)); ok {
+		return rf(ctx, namespaceName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListProjectReleaseBindingRevisionsParams, ...gen.RequestEditorFn) *gen.ListProjectReleaseBindingRevisionsResp); ok {
+		r0 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListProjectReleaseBindingRevisionsResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, *gen.ListProjectReleaseBindingRevisionsParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListProjectReleaseBindingRevisionsWithResponse'
+type MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListProjectReleaseBindingRevisionsWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - params *gen.ListProjectReleaseBindingRevisionsParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListProjectReleaseBindingRevisionsWithResponse(ctx interface{}, namespaceName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call{Call: _e.mock.On("ListProjectReleaseBindingRevisionsWithResponse",
+		append([]interface{}{ctx, namespaceName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, params *gen.ListProjectReleaseBindingRevisionsParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(*gen.ListProjectReleaseBindingRevisionsParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call) Return(_a0 *gen.ListProjectReleaseBindingRevisionsResp, _a1 error) *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListProjectReleaseBindingRevisionsParams, ...gen.RequestEditorFn) (*gen.ListProjectReleaseBindingRevisionsResp, error)) *MockClientWithResponsesInterface_ListProjectReleaseBindingRevisionsWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListProjectReleaseBindingsWithResponse provides a mock function with given fields: ctx, namespaceName, params, reqEditors
 func (_m *MockClientWithResponsesInterface) ListProjectReleaseBindingsWithResponse(ctx context.Context, namespaceName string, params *gen.ListProjectReleaseBindingsParams, reqEditors ...gen.RequestEditorFn) (*gen.ListProjectReleaseBindingsResp, error) {
 	_va := make([]interface{}, len(reqEditors))
@@ -19421,6 +19647,159 @@ func (_c *MockClientWithResponsesInterface_ListWorkloadsWithResponse_Call) Retur
 }
 
 func (_c *MockClientWithResponsesInterface_ListWorkloadsWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListWorkloadsParams, ...gen.RequestEditorFn) (*gen.ListWorkloadsResp, error)) *MockClientWithResponsesInterface_ListWorkloadsWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RollbackProjectReleaseBindingWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, projectReleaseBindingName, contentType, body, reqEditors
+func (_m *MockClientWithResponsesInterface) RollbackProjectReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName string, projectReleaseBindingName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.RollbackProjectReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, projectReleaseBindingName, contentType, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RollbackProjectReleaseBindingWithBodyWithResponse")
+	}
+
+	var r0 *gen.RollbackProjectReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.RollbackProjectReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, projectReleaseBindingName, contentType, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) *gen.RollbackProjectReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, projectReleaseBindingName, contentType, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.RollbackProjectReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, projectReleaseBindingName, contentType, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RollbackProjectReleaseBindingWithBodyWithResponse'
+type MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call struct {
+	*mock.Call
+}
+
+// RollbackProjectReleaseBindingWithBodyWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - projectReleaseBindingName string
+//   - contentType string
+//   - body io.Reader
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) RollbackProjectReleaseBindingWithBodyWithResponse(ctx interface{}, namespaceName interface{}, projectReleaseBindingName interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call {
+	return &MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call{Call: _e.mock.On("RollbackProjectReleaseBindingWithBodyWithResponse",
+		append([]interface{}{ctx, namespaceName, projectReleaseBindingName, contentType, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, projectReleaseBindingName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-5)
+		for i, a := range args[5:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(io.Reader), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call) Return(_a0 *gen.RollbackProjectReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.RollbackProjectReleaseBindingResp, error)) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RollbackProjectReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, projectReleaseBindingName, body, reqEditors
+func (_m *MockClientWithResponsesInterface) RollbackProjectReleaseBindingWithResponse(ctx context.Context, namespaceName string, projectReleaseBindingName string, body gen.RollbackRequest, reqEditors ...gen.RequestEditorFn) (*gen.RollbackProjectReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, projectReleaseBindingName, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RollbackProjectReleaseBindingWithResponse")
+	}
+
+	var r0 *gen.RollbackProjectReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.RollbackRequest, ...gen.RequestEditorFn) (*gen.RollbackProjectReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, projectReleaseBindingName, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.RollbackRequest, ...gen.RequestEditorFn) *gen.RollbackProjectReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, projectReleaseBindingName, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.RollbackProjectReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, gen.RollbackRequest, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, projectReleaseBindingName, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RollbackProjectReleaseBindingWithResponse'
+type MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call struct {
+	*mock.Call
+}
+
+// RollbackProjectReleaseBindingWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - projectReleaseBindingName string
+//   - body gen.RollbackRequest
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) RollbackProjectReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, projectReleaseBindingName interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call {
+	return &MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call{Call: _e.mock.On("RollbackProjectReleaseBindingWithResponse",
+		append([]interface{}{ctx, namespaceName, projectReleaseBindingName, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, projectReleaseBindingName string, body gen.RollbackRequest, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(gen.RollbackRequest), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call) Return(_a0 *gen.RollbackProjectReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, string, gen.RollbackRequest, ...gen.RequestEditorFn) (*gen.RollbackProjectReleaseBindingResp, error)) *MockClientWithResponsesInterface_RollbackProjectReleaseBindingWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }

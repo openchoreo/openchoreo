@@ -426,6 +426,7 @@ const (
 	NoSpecChange             RollbackWarningCode = "NoSpecChange"
 	PreviousRevisionInferred RollbackWarningCode = "PreviousRevisionInferred"
 	ProjectCellDrift         RollbackWarningCode = "ProjectCellDrift"
+	ResourcesRemoved         RollbackWarningCode = "ResourcesRemoved"
 	SecretReferenceDrift     RollbackWarningCode = "SecretReferenceDrift"
 	TargetNotKnownGood       RollbackWarningCode = "TargetNotKnownGood"
 	TargetUndeploys          RollbackWarningCode = "TargetUndeploys"
@@ -2759,6 +2760,9 @@ type EnvironmentSpec struct {
 	// IsProduction Whether this is a production environment
 	IsProduction *bool `json:"isProduction,omitempty"`
 
+	// ProjectRevisionHistoryLimit Number of old revisions kept, to allow rollback, for each ProjectReleaseBinding in this environment. The active revision is always kept and does not count. 0 keeps no old revisions. A binding's own revisionHistoryLimit overrides it. When unset, the controller's --project-revision-history-limit applies.
+	ProjectRevisionHistoryLimit *int32 `json:"projectRevisionHistoryLimit,omitempty"`
+
 	// ResourceRevisionHistoryLimit Number of old revisions kept, to allow rollback, for each ResourceReleaseBinding in this environment. The active revision is always kept and does not count. 0 keeps no old revisions. A binding's own revisionHistoryLimit overrides it. When unset, the controller's --resource-revision-history-limit applies.
 	ResourceRevisionHistoryLimit *int32 `json:"resourceRevisionHistoryLimit,omitempty"`
 }
@@ -3547,6 +3551,55 @@ type ProjectReleaseBindingList struct {
 	Pagination Pagination `json:"pagination"`
 }
 
+// ProjectReleaseBindingRevision ProjectReleaseBindingRevision resource.
+// An immutable record of one ProjectReleaseBinding spec, owned by that binding. Only status changes after creation.
+type ProjectReleaseBindingRevision struct {
+	// ApiVersion API version of the resource
+	ApiVersion *string `json:"apiVersion,omitempty"`
+
+	// Kind Kind of the resource
+	Kind *string `json:"kind,omitempty"`
+
+	// Metadata Standard Kubernetes object metadata (without kind/apiVersion).
+	// Matches the structure of metav1.ObjectMeta for the fields exposed via the API.
+	Metadata ObjectMeta `json:"metadata"`
+
+	// Spec The recorded state of one revision. Immutable. bindingSpec.projectRelease is the ProjectRelease the revision pins.
+	Spec   ProjectReleaseBindingRevisionSpec `json:"spec"`
+	Status *BindingRevisionStatus            `json:"status,omitempty"`
+}
+
+// ProjectReleaseBindingRevisionList Paginated list of project release binding revisions
+type ProjectReleaseBindingRevisionList struct {
+	Items []ProjectReleaseBindingRevision `json:"items"`
+
+	// Pagination Cursor-based pagination metadata. Uses Kubernetes-native continuation tokens
+	// for efficient pagination through large result sets.
+	Pagination Pagination `json:"pagination"`
+}
+
+// ProjectReleaseBindingRevisionSpec The recorded state of one revision. Immutable. bindingSpec.projectRelease is the ProjectRelease the revision pins.
+type ProjectReleaseBindingRevisionSpec struct {
+	// BindingSpec Desired state of a ProjectReleaseBinding. spec.owner and spec.environment
+	// are immutable after creation. spec.projectRelease is the promote pin:
+	// left unset, the Project controller seeds it once with the project's
+	// latest release; advancing it afterwards is manual (API update, GitOps,
+	// kubectl edit).
+	BindingSpec ProjectReleaseBindingSpec `json:"bindingSpec"`
+
+	// Cause Why a binding revision was created
+	Cause RevisionCause `json:"cause"`
+
+	// Message Optional reason given for the change this revision records, copied from the binding's openchoreo.dev/change-message annotation
+	Message *string `json:"message,omitempty"`
+
+	// Revision Sequence number of this revision within its binding
+	Revision int64 `json:"revision"`
+
+	// SnapshotHash SHA-256 of the canonical binding spec
+	SnapshotHash string `json:"snapshotHash"`
+}
+
 // ProjectReleaseBindingSpec Desired state of a ProjectReleaseBinding. spec.owner and spec.environment
 // are immutable after creation. spec.projectRelease is the promote pin:
 // left unset, the Project controller seeds it once with the project's
@@ -3567,12 +3620,21 @@ type ProjectReleaseBindingSpec struct {
 
 	// ProjectRelease Pinned ProjectRelease name. Left unset, it is seeded once by the Project controller with the latest release; advanced manually afterwards (e.g. via `occ project promote`).
 	ProjectRelease *string `json:"projectRelease,omitempty"`
+
+	// RevisionHistoryLimit Number of old revisions kept for this binding to allow rollback. The active revision is always kept and does not count. 0 keeps no old revisions, so the binding cannot be rolled back. When unset, the Environment's projectRevisionHistoryLimit applies, then the controller's --project-revision-history-limit. Changing it creates no revision, and a rollback leaves it as it is.
+	RevisionHistoryLimit *int32 `json:"revisionHistoryLimit,omitempty"`
 }
 
 // ProjectReleaseBindingStatus Observed state of a ProjectReleaseBinding.
 type ProjectReleaseBindingStatus struct {
 	// Conditions Latest available observations of the binding's state. Includes Synced, NamespaceReady, ResourcesReady, and Ready (aggregate).
 	Conditions *[]Condition `json:"conditions,omitempty"`
+
+	// CurrentRevision Object name of the binding's active revision, the one recording its current spec. Set before the rollout, so it does not confirm that a deploy or rollback succeeded; the revision's health reports that. Use it as is rather than building it.
+	CurrentRevision *string `json:"currentRevision,omitempty"`
+
+	// HighestRevision Highest revision number this binding has recorded. New revisions are numbered above it, so a deleted revision's number is never reused.
+	HighestRevision *int64 `json:"highestRevision,omitempty"`
 
 	// Namespace The data-plane namespace owned by this binding.
 	Namespace *string `json:"namespace,omitempty"`
@@ -4769,14 +4831,14 @@ type RollbackSpecChange struct {
 
 // RollbackWarning A pre-flight finding that does not block the rollback
 type RollbackWarning struct {
-	// Code TargetNotKnownGood: the target never stayed Healthy for the known-good window. TargetUnhealthy: the target was Degraded or Failed when it stopped being active. TargetUndeploys: the target revision has state Undeploy, so the rollback removes the deployment. NoSpecChange: the target spec equals the current one; no revision will be recorded. UnrecordedChange: the binding has a spec change the controller has not recorded yet; the rollback discards it. ProjectCellDrift: the project's cell in this environment is bound to a ProjectRelease created after the target revision, so the restored spec will run in a cell it was never deployed with. SecretReferenceDrift: a SecretReference the target revision uses is missing, lacks a referenced key, or was recreated after the target revision. PreviousRevisionInferred: no revision was named and the current revision predates activation tracking, so the target is the revision activated just before it; a revision deleted since may have been active in between.
+	// Code TargetNotKnownGood: the target never stayed Healthy for the known-good window. TargetUnhealthy: the target was Degraded or Failed when it stopped being active. TargetUndeploys: the target revision has state Undeploy, so the rollback removes the deployment. NoSpecChange: the target spec equals the current one; no revision will be recorded. UnrecordedChange: the binding has a spec change the controller has not recorded yet; the rollback discards it. ProjectCellDrift: the project's cell in this environment is bound to a ProjectRelease created after the target revision, so the restored spec will run in a cell it was never deployed with. SecretReferenceDrift: a SecretReference the target revision uses is missing, lacks a referenced key, or was recreated after the target revision. PreviousRevisionInferred: no revision was named and the current revision predates activation tracking, so the target is the revision activated just before it; a revision deleted since may have been active in between. ResourcesRemoved: a project rollback whose target ProjectRelease does not declare resources the current one does, so they are removed from the project's data-plane namespace.
 	Code RollbackWarningCode `json:"code"`
 
 	// Message Human-readable explanation
 	Message string `json:"message"`
 }
 
-// RollbackWarningCode TargetNotKnownGood: the target never stayed Healthy for the known-good window. TargetUnhealthy: the target was Degraded or Failed when it stopped being active. TargetUndeploys: the target revision has state Undeploy, so the rollback removes the deployment. NoSpecChange: the target spec equals the current one; no revision will be recorded. UnrecordedChange: the binding has a spec change the controller has not recorded yet; the rollback discards it. ProjectCellDrift: the project's cell in this environment is bound to a ProjectRelease created after the target revision, so the restored spec will run in a cell it was never deployed with. SecretReferenceDrift: a SecretReference the target revision uses is missing, lacks a referenced key, or was recreated after the target revision. PreviousRevisionInferred: no revision was named and the current revision predates activation tracking, so the target is the revision activated just before it; a revision deleted since may have been active in between.
+// RollbackWarningCode TargetNotKnownGood: the target never stayed Healthy for the known-good window. TargetUnhealthy: the target was Degraded or Failed when it stopped being active. TargetUndeploys: the target revision has state Undeploy, so the rollback removes the deployment. NoSpecChange: the target spec equals the current one; no revision will be recorded. UnrecordedChange: the binding has a spec change the controller has not recorded yet; the rollback discards it. ProjectCellDrift: the project's cell in this environment is bound to a ProjectRelease created after the target revision, so the restored spec will run in a cell it was never deployed with. SecretReferenceDrift: a SecretReference the target revision uses is missing, lacks a referenced key, or was recreated after the target revision. PreviousRevisionInferred: no revision was named and the current revision predates activation tracking, so the target is the revision activated just before it; a revision deleted since may have been active in between. ResourcesRemoved: a project rollback whose target ProjectRelease does not declare resources the current one does, so they are removed from the project's data-plane namespace.
 type RollbackWarningCode string
 
 // SchemaResponse JSON Schema response for component types, traits, or workflows
@@ -5765,6 +5827,9 @@ type ProjectQueryParam = string
 // ProjectReleaseBindingNameParam defines model for ProjectReleaseBindingNameParam.
 type ProjectReleaseBindingNameParam = string
 
+// ProjectReleaseBindingRevisionNameParam defines model for ProjectReleaseBindingRevisionNameParam.
+type ProjectReleaseBindingRevisionNameParam = string
+
 // ProjectReleaseNameParam defines model for ProjectReleaseNameParam.
 type ProjectReleaseNameParam = string
 
@@ -5809,6 +5874,9 @@ type RevisionDeleteDryRunQueryParam = bool
 
 // RevisionListBindingQueryParam defines model for RevisionListBindingQueryParam.
 type RevisionListBindingQueryParam = string
+
+// RevisionProjectQueryParam defines model for RevisionProjectQueryParam.
+type RevisionProjectQueryParam = string
 
 // RevisionResourceQueryParam defines model for RevisionResourceQueryParam.
 type RevisionResourceQueryParam = string
@@ -6363,6 +6431,34 @@ type ListObservabilityPlanesParams struct {
 	// Cursor Opaque pagination cursor from a previous response.
 	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListProjectReleaseBindingRevisionsParams defines parameters for ListProjectReleaseBindingRevisions.
+type ListProjectReleaseBindingRevisionsParams struct {
+	// Project Project whose release binding revisions to list
+	Project RevisionProjectQueryParam `form:"project" json:"project"`
+
+	// Environment Filter resources by environment name
+	Environment *EnvironmentQueryParam `form:"environment,omitempty" json:"environment,omitempty"`
+
+	// Binding Only list the revisions of this binding. A component (or resource) can have several bindings in one environment, one per release line, each numbered from r1, so filtering by environment alone can mix their histories.
+	Binding *RevisionListBindingQueryParam `form:"binding,omitempty" json:"binding,omitempty"`
+
+	// Limit Maximum number of items to return per page
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor from a previous response.
+	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// DeleteProjectReleaseBindingRevisionParams defines parameters for DeleteProjectReleaseBindingRevision.
+type DeleteProjectReleaseBindingRevisionParams struct {
+	// Binding The binding the revision is expected to belong to. A revision of any other binding is reported as not found.
+	Binding *RevisionBindingQueryParam `form:"binding,omitempty" json:"binding,omitempty"`
+
+	// DryRun Run every check without deleting the revision
+	DryRun *RevisionDeleteDryRunQueryParam `form:"dryRun,omitempty" json:"dryRun,omitempty"`
 }
 
 // ListProjectReleaseBindingsParams defines parameters for ListProjectReleaseBindings.
@@ -6937,6 +7033,9 @@ type CreateProjectReleaseBindingJSONRequestBody = ProjectReleaseBinding
 
 // UpdateProjectReleaseBindingJSONRequestBody defines body for UpdateProjectReleaseBinding for application/json ContentType.
 type UpdateProjectReleaseBindingJSONRequestBody = ProjectReleaseBinding
+
+// RollbackProjectReleaseBindingJSONRequestBody defines body for RollbackProjectReleaseBinding for application/json ContentType.
+type RollbackProjectReleaseBindingJSONRequestBody = RollbackRequest
 
 // CreateProjectReleaseJSONRequestBody defines body for CreateProjectRelease for application/json ContentType.
 type CreateProjectReleaseJSONRequestBody = ProjectRelease

@@ -95,6 +95,8 @@ var conditionRegistry = map[string][]AttributeSpec{
 	ActionViewProjectReleaseBinding:            {AttrResourceEnvironment},
 	ActionUpdateProjectReleaseBinding:          {AttrResourceEnvironment},
 	ActionDeleteProjectReleaseBinding:          {AttrResourceEnvironment},
+	ActionRollbackProjectReleaseBinding:        {AttrResourceEnvironment},
+	ActionDeleteProjectReleaseBindingRevision:  {AttrResourceEnvironment},
 	ActionExecComponent:                        {AttrResourceEnvironment},
 	ActionConnectComponent:                     {AttrResourceEnvironment},
 	ActionConnectResource:                      {AttrResourceEnvironment},
