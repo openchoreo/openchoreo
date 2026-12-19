@@ -42,6 +42,9 @@ const (
 	// LabelKeyResourceReleaseBinding carries the owning ResourceReleaseBinding's name.
 	LabelKeyResourceReleaseBinding = "openchoreo.dev/resource-release-binding"
 
+	// LabelKeyProjectReleaseBinding carries the owning ProjectReleaseBinding's name.
+	LabelKeyProjectReleaseBinding = "openchoreo.dev/project-release-binding"
+
 	// AnnotationKeyBindingGeneration records the binding metadata.generation at
 	// which a revision last became active: when it was created, and again each
 	// time a spec it records makes it active again. The revision carrying the
@@ -659,7 +662,7 @@ func (s *Snapshotter[B, R]) create(ctx context.Context, binding B, revs []R, cur
 func (s *Snapshotter[B, R]) highestOrphaned(ctx context.Context, binding B) (int64, error) {
 	selector := client.MatchingLabels{}
 	for k, v := range s.Adapter.Labels(binding) {
-		if k == LabelKeyReleaseBinding || k == LabelKeyResourceReleaseBinding {
+		if k == LabelKeyReleaseBinding || k == LabelKeyResourceReleaseBinding || k == LabelKeyProjectReleaseBinding {
 			selector[k] = v
 		}
 	}

@@ -203,10 +203,12 @@ func setupControlPlaneControllers(
 		&projecttype.Reconciler{Client: c, Scheme: s},
 		&projectrelease.Reconciler{Client: c, Scheme: s},
 		&projectreleasebinding.Reconciler{
-			Client:        c,
-			Scheme:        s,
-			CELCostLimit:  celCostLimit,
-			RenderTimeout: renderTimeout,
+			Client:                  c,
+			Scheme:                  s,
+			CELCostLimit:            celCostLimit,
+			RenderTimeout:           renderTimeout,
+			RevisionKnownGoodWindow: revisions.knownGoodWindow,
+			RevisionHistoryLimit:    revisions.projectHistoryLimit,
 		},
 		&component.Reconciler{Client: c, Scheme: s},
 		&releaseline.Reconciler{Client: c, Scheme: s},
@@ -444,6 +446,12 @@ func main() {
 			"revision, so nothing can be rolled back. An Environment's spec.resourceRevisionHistoryLimit "+
 			"overrides it for that environment, and a binding's spec.revisionHistoryLimit overrides both. "+
 			"Must not be negative.")
+	flag.IntVar(&revisions.projectHistoryLimit, "project-revision-history-limit", revision.DefaultHistoryLimit,
+		"Number of old revisions kept per ProjectReleaseBinding to allow rollback; "+
+			"the oldest are deleted first. The active revision is always kept and does not count. 0 keeps no old "+
+			"revision, so nothing can be rolled back. An Environment's spec.projectRevisionHistoryLimit "+
+			"overrides it for that environment, and a binding's spec.revisionHistoryLimit overrides both. "+
+			"Must not be negative.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -642,6 +650,7 @@ func main() {
 			{"ReleaseBinding", releasebindingwebhook.SetupReleaseBindingWebhookWithManager},
 			{"ReleaseBindingRevision", bindingrevisionwebhook.SetupReleaseBindingRevisionWebhookWithManager},
 			{"ResourceReleaseBindingRevision", bindingrevisionwebhook.SetupResourceReleaseBindingRevisionWebhookWithManager},
+			{"ProjectReleaseBindingRevision", bindingrevisionwebhook.SetupProjectReleaseBindingRevisionWebhookWithManager},
 			{"ResourceType", resourcetypewebhook.SetupResourceTypeWebhookWithManager},
 			{"ClusterResourceType", clusterresourcetypewebhook.SetupClusterResourceTypeWebhookWithManager},
 			{"ResourceRelease", resourcereleasewebhook.SetupResourceReleaseWebhookWithManager},
@@ -753,6 +762,9 @@ type revisionSettings struct {
 	// resourceHistoryLimit is the number of old revisions kept per
 	// ResourceReleaseBinding; 0 keeps none.
 	resourceHistoryLimit int
+	// projectHistoryLimit is the number of old revisions kept per
+	// ProjectReleaseBinding; 0 keeps none.
+	projectHistoryLimit int
 }
 
 // validate rejects negative settings, which have no meaning.
@@ -765,6 +777,9 @@ func (s revisionSettings) validate() error {
 	}
 	if s.resourceHistoryLimit < 0 {
 		return fmt.Errorf("resource revision history limit must not be negative: %d", s.resourceHistoryLimit)
+	}
+	if s.projectHistoryLimit < 0 {
+		return fmt.Errorf("project revision history limit must not be negative: %d", s.projectHistoryLimit)
 	}
 	return nil
 }

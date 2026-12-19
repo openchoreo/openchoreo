@@ -641,6 +641,15 @@ type ClientInterface interface {
 
 	UpdateObservabilityPlane(ctx context.Context, namespaceName NamespaceNameParam, observabilityPlaneName ObservabilityPlaneNameParam, body UpdateObservabilityPlaneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListProjectReleaseBindingRevisions request
+	ListProjectReleaseBindingRevisions(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingRevisionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteProjectReleaseBindingRevision request
+	DeleteProjectReleaseBindingRevision(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, params *DeleteProjectReleaseBindingRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectReleaseBindingRevision request
+	GetProjectReleaseBindingRevision(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListProjectReleaseBindings request
 	ListProjectReleaseBindings(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -659,6 +668,11 @@ type ClientInterface interface {
 	UpdateProjectReleaseBindingWithBody(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateProjectReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body UpdateProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RollbackProjectReleaseBindingWithBody request with any body
+	RollbackProjectReleaseBindingWithBody(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RollbackProjectReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body RollbackProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListProjectReleases request
 	ListProjectReleases(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3454,6 +3468,42 @@ func (c *Client) UpdateObservabilityPlane(ctx context.Context, namespaceName Nam
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListProjectReleaseBindingRevisions(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingRevisionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProjectReleaseBindingRevisionsRequest(c.Server, namespaceName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteProjectReleaseBindingRevision(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, params *DeleteProjectReleaseBindingRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteProjectReleaseBindingRevisionRequest(c.Server, namespaceName, projectReleaseBindingRevisionName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetProjectReleaseBindingRevision(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectReleaseBindingRevisionRequest(c.Server, namespaceName, projectReleaseBindingRevisionName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListProjectReleaseBindings(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListProjectReleaseBindingsRequest(c.Server, namespaceName, params)
 	if err != nil {
@@ -3528,6 +3578,30 @@ func (c *Client) UpdateProjectReleaseBindingWithBody(ctx context.Context, namesp
 
 func (c *Client) UpdateProjectReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body UpdateProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateProjectReleaseBindingRequest(c.Server, namespaceName, projectReleaseBindingName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RollbackProjectReleaseBindingWithBody(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackProjectReleaseBindingRequestWithBody(c.Server, namespaceName, projectReleaseBindingName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RollbackProjectReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body RollbackProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackProjectReleaseBindingRequest(c.Server, namespaceName, projectReleaseBindingName, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12656,6 +12730,242 @@ func NewUpdateObservabilityPlaneRequestWithBody(server string, namespaceName Nam
 	return req, nil
 }
 
+// NewListProjectReleaseBindingRevisionsRequest generates requests for ListProjectReleaseBindingRevisions
+func NewListProjectReleaseBindingRevisionsRequest(server string, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingRevisionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/projectreleasebindingrevisions", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "project", runtime.ParamLocationQuery, params.Project); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		if params.Environment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "environment", runtime.ParamLocationQuery, *params.Environment); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Binding != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "binding", runtime.ParamLocationQuery, *params.Binding); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteProjectReleaseBindingRevisionRequest generates requests for DeleteProjectReleaseBindingRevision
+func NewDeleteProjectReleaseBindingRevisionRequest(server string, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, params *DeleteProjectReleaseBindingRevisionParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "projectReleaseBindingRevisionName", runtime.ParamLocationPath, projectReleaseBindingRevisionName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/projectreleasebindingrevisions/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Binding != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "binding", runtime.ParamLocationQuery, *params.Binding); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.DryRun != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "dryRun", runtime.ParamLocationQuery, *params.DryRun); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProjectReleaseBindingRevisionRequest generates requests for GetProjectReleaseBindingRevision
+func NewGetProjectReleaseBindingRevisionRequest(server string, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "projectReleaseBindingRevisionName", runtime.ParamLocationPath, projectReleaseBindingRevisionName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/projectreleasebindingrevisions/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListProjectReleaseBindingsRequest generates requests for ListProjectReleaseBindings
 func NewListProjectReleaseBindingsRequest(server string, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingsParams) (*http.Request, error) {
 	var err error
@@ -12934,6 +13244,60 @@ func NewUpdateProjectReleaseBindingRequestWithBody(server string, namespaceName 
 	}
 
 	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRollbackProjectReleaseBindingRequest calls the generic RollbackProjectReleaseBinding builder with application/json body
+func NewRollbackProjectReleaseBindingRequest(server string, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body RollbackProjectReleaseBindingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRollbackProjectReleaseBindingRequestWithBody(server, namespaceName, projectReleaseBindingName, "application/json", bodyReader)
+}
+
+// NewRollbackProjectReleaseBindingRequestWithBody generates requests for RollbackProjectReleaseBinding with any type of body
+func NewRollbackProjectReleaseBindingRequestWithBody(server string, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "projectReleaseBindingName", runtime.ParamLocationPath, projectReleaseBindingName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/projectreleasebindings/%s/rollback", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -19148,6 +19512,15 @@ type ClientWithResponsesInterface interface {
 
 	UpdateObservabilityPlaneWithResponse(ctx context.Context, namespaceName NamespaceNameParam, observabilityPlaneName ObservabilityPlaneNameParam, body UpdateObservabilityPlaneJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateObservabilityPlaneResp, error)
 
+	// ListProjectReleaseBindingRevisionsWithResponse request
+	ListProjectReleaseBindingRevisionsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingRevisionsParams, reqEditors ...RequestEditorFn) (*ListProjectReleaseBindingRevisionsResp, error)
+
+	// DeleteProjectReleaseBindingRevisionWithResponse request
+	DeleteProjectReleaseBindingRevisionWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, params *DeleteProjectReleaseBindingRevisionParams, reqEditors ...RequestEditorFn) (*DeleteProjectReleaseBindingRevisionResp, error)
+
+	// GetProjectReleaseBindingRevisionWithResponse request
+	GetProjectReleaseBindingRevisionWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, reqEditors ...RequestEditorFn) (*GetProjectReleaseBindingRevisionResp, error)
+
 	// ListProjectReleaseBindingsWithResponse request
 	ListProjectReleaseBindingsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingsParams, reqEditors ...RequestEditorFn) (*ListProjectReleaseBindingsResp, error)
 
@@ -19166,6 +19539,11 @@ type ClientWithResponsesInterface interface {
 	UpdateProjectReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProjectReleaseBindingResp, error)
 
 	UpdateProjectReleaseBindingWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body UpdateProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProjectReleaseBindingResp, error)
+
+	// RollbackProjectReleaseBindingWithBodyWithResponse request with any body
+	RollbackProjectReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackProjectReleaseBindingResp, error)
+
+	RollbackProjectReleaseBindingWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body RollbackProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*RollbackProjectReleaseBindingResp, error)
 
 	// ListProjectReleasesWithResponse request
 	ListProjectReleasesWithResponse(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleasesParams, reqEditors ...RequestEditorFn) (*ListProjectReleasesResp, error)
@@ -23473,6 +23851,86 @@ func (r UpdateObservabilityPlaneResp) StatusCode() int {
 	return 0
 }
 
+type ListProjectReleaseBindingRevisionsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectReleaseBindingRevisionList
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProjectReleaseBindingRevisionsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProjectReleaseBindingRevisionsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteProjectReleaseBindingRevisionResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DeleteBindingRevisionResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *RevisionDeleteConflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteProjectReleaseBindingRevisionResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteProjectReleaseBindingRevisionResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetProjectReleaseBindingRevisionResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectReleaseBindingRevision
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectReleaseBindingRevisionResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectReleaseBindingRevisionResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListProjectReleaseBindingsResp struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23598,6 +24056,34 @@ func (r UpdateProjectReleaseBindingResp) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UpdateProjectReleaseBindingResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type RollbackProjectReleaseBindingResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *RollbackResponse
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *RollbackNotFound
+	JSON409      *RollbackConflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r RollbackProjectReleaseBindingResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RollbackProjectReleaseBindingResp) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -28033,6 +28519,33 @@ func (c *ClientWithResponses) UpdateObservabilityPlaneWithResponse(ctx context.C
 	return ParseUpdateObservabilityPlaneResp(rsp)
 }
 
+// ListProjectReleaseBindingRevisionsWithResponse request returning *ListProjectReleaseBindingRevisionsResp
+func (c *ClientWithResponses) ListProjectReleaseBindingRevisionsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingRevisionsParams, reqEditors ...RequestEditorFn) (*ListProjectReleaseBindingRevisionsResp, error) {
+	rsp, err := c.ListProjectReleaseBindingRevisions(ctx, namespaceName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProjectReleaseBindingRevisionsResp(rsp)
+}
+
+// DeleteProjectReleaseBindingRevisionWithResponse request returning *DeleteProjectReleaseBindingRevisionResp
+func (c *ClientWithResponses) DeleteProjectReleaseBindingRevisionWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, params *DeleteProjectReleaseBindingRevisionParams, reqEditors ...RequestEditorFn) (*DeleteProjectReleaseBindingRevisionResp, error) {
+	rsp, err := c.DeleteProjectReleaseBindingRevision(ctx, namespaceName, projectReleaseBindingRevisionName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteProjectReleaseBindingRevisionResp(rsp)
+}
+
+// GetProjectReleaseBindingRevisionWithResponse request returning *GetProjectReleaseBindingRevisionResp
+func (c *ClientWithResponses) GetProjectReleaseBindingRevisionWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingRevisionName ProjectReleaseBindingRevisionNameParam, reqEditors ...RequestEditorFn) (*GetProjectReleaseBindingRevisionResp, error) {
+	rsp, err := c.GetProjectReleaseBindingRevision(ctx, namespaceName, projectReleaseBindingRevisionName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectReleaseBindingRevisionResp(rsp)
+}
+
 // ListProjectReleaseBindingsWithResponse request returning *ListProjectReleaseBindingsResp
 func (c *ClientWithResponses) ListProjectReleaseBindingsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, params *ListProjectReleaseBindingsParams, reqEditors ...RequestEditorFn) (*ListProjectReleaseBindingsResp, error) {
 	rsp, err := c.ListProjectReleaseBindings(ctx, namespaceName, params, reqEditors...)
@@ -28092,6 +28605,23 @@ func (c *ClientWithResponses) UpdateProjectReleaseBindingWithResponse(ctx contex
 		return nil, err
 	}
 	return ParseUpdateProjectReleaseBindingResp(rsp)
+}
+
+// RollbackProjectReleaseBindingWithBodyWithResponse request with arbitrary body returning *RollbackProjectReleaseBindingResp
+func (c *ClientWithResponses) RollbackProjectReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackProjectReleaseBindingResp, error) {
+	rsp, err := c.RollbackProjectReleaseBindingWithBody(ctx, namespaceName, projectReleaseBindingName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackProjectReleaseBindingResp(rsp)
+}
+
+func (c *ClientWithResponses) RollbackProjectReleaseBindingWithResponse(ctx context.Context, namespaceName NamespaceNameParam, projectReleaseBindingName ProjectReleaseBindingNameParam, body RollbackProjectReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*RollbackProjectReleaseBindingResp, error) {
+	rsp, err := c.RollbackProjectReleaseBinding(ctx, namespaceName, projectReleaseBindingName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackProjectReleaseBindingResp(rsp)
 }
 
 // ListProjectReleasesWithResponse request returning *ListProjectReleasesResp
@@ -37875,6 +38405,182 @@ func ParseUpdateObservabilityPlaneResp(rsp *http.Response) (*UpdateObservability
 	return response, nil
 }
 
+// ParseListProjectReleaseBindingRevisionsResp parses an HTTP response from a ListProjectReleaseBindingRevisionsWithResponse call
+func ParseListProjectReleaseBindingRevisionsResp(rsp *http.Response) (*ListProjectReleaseBindingRevisionsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProjectReleaseBindingRevisionsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectReleaseBindingRevisionList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteProjectReleaseBindingRevisionResp parses an HTTP response from a DeleteProjectReleaseBindingRevisionWithResponse call
+func ParseDeleteProjectReleaseBindingRevisionResp(rsp *http.Response) (*DeleteProjectReleaseBindingRevisionResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteProjectReleaseBindingRevisionResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeleteBindingRevisionResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest RevisionDeleteConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectReleaseBindingRevisionResp parses an HTTP response from a GetProjectReleaseBindingRevisionWithResponse call
+func ParseGetProjectReleaseBindingRevisionResp(rsp *http.Response) (*GetProjectReleaseBindingRevisionResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectReleaseBindingRevisionResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectReleaseBindingRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListProjectReleaseBindingsResp parses an HTTP response from a ListProjectReleaseBindingsWithResponse call
 func ParseListProjectReleaseBindingsResp(rsp *http.Response) (*ListProjectReleaseBindingsResp, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -38139,6 +38845,74 @@ func ParseUpdateProjectReleaseBindingResp(rsp *http.Response) (*UpdateProjectRel
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRollbackProjectReleaseBindingResp parses an HTTP response from a RollbackProjectReleaseBindingWithResponse call
+func ParseRollbackProjectReleaseBindingResp(rsp *http.Response) (*RollbackProjectReleaseBindingResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RollbackProjectReleaseBindingResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RollbackResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest RollbackNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest RollbackConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError

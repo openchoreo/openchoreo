@@ -112,6 +112,9 @@ spec:
         {{- if not (kindIs "invalid" .resourceRevisionHistoryLimit) }}
         - --resource-revision-history-limit={{ int64 .resourceRevisionHistoryLimit }}
         {{- end }}
+        {{- if not (kindIs "invalid" .projectRevisionHistoryLimit) }}
+        - --project-revision-history-limit={{ int64 .projectRevisionHistoryLimit }}
+        {{- end }}
         {{- end }}
         env:
         - name: ENABLE_WEBHOOKS

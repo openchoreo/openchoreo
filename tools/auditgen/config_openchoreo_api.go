@@ -107,6 +107,7 @@ var apiResourceCategories = map[string]string{
 	"resourcereleases":                        "CategoryManagement",
 	"resourcereleasebindings":                 "CategoryManagement",
 	"resourcereleasebindingrevisions":         "CategoryManagement",
+	"projectreleasebindingrevisions":          "CategoryManagement",
 	"resourcetypes":                           "CategoryManagement",
 	"secrets":                                 "CategoryManagement",
 	"secretreferences":                        "CategoryManagement",

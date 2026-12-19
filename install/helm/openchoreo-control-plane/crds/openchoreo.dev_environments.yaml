@@ -410,6 +410,16 @@ spec:
                       type: object
                     type: array
                 type: object
+              projectRevisionHistoryLimit:
+                description: |-
+                  ProjectRevisionHistoryLimit is the number of old revisions kept, to
+                  allow rollback, for each ProjectReleaseBinding in this environment. The
+                  active revision is always kept and does not count. 0 keeps no old
+                  revisions. A binding's own spec.revisionHistoryLimit overrides it. When
+                  unset, the controller's --project-revision-history-limit applies.
+                format: int32
+                minimum: 0
+                type: integer
               resourceRevisionHistoryLimit:
                 description: |-
                   ResourceRevisionHistoryLimit is the number of old revisions kept, to

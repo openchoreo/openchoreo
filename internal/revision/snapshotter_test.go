@@ -56,7 +56,8 @@ func newTestClient(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 	rejectRevisionWrite := func(obj client.Object, verb string) error {
 		switch obj.(type) {
-		case *openchoreov1alpha1.ReleaseBindingRevision, *openchoreov1alpha1.ResourceReleaseBindingRevision:
+		case *openchoreov1alpha1.ReleaseBindingRevision, *openchoreov1alpha1.ResourceReleaseBindingRevision,
+			*openchoreov1alpha1.ProjectReleaseBindingRevision:
 			t.Errorf("unexpected %s of revision %q outside the status subresource", verb, obj.GetName())
 			return fmt.Errorf("revision %s is not allowed", verb)
 		}
@@ -65,7 +66,8 @@ func newTestClient(t *testing.T, objs ...client.Object) client.Client {
 	return fake.NewClientBuilder().
 		WithScheme(newTestScheme(t)).
 		WithObjects(objs...).
-		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}, &openchoreov1alpha1.ResourceReleaseBindingRevision{}).
+		WithStatusSubresource(&openchoreov1alpha1.ReleaseBindingRevision{}, &openchoreov1alpha1.ResourceReleaseBindingRevision{},
+			&openchoreov1alpha1.ProjectReleaseBindingRevision{}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
 				if err := rejectRevisionWrite(obj, "update"); err != nil {
@@ -98,6 +100,12 @@ func revisionSpec(ctx context.Context, c client.Reader, obj client.Object) (any,
 		return stored.Spec, true
 	case *openchoreov1alpha1.ResourceReleaseBindingRevision:
 		stored := &openchoreov1alpha1.ResourceReleaseBindingRevision{}
+		if err := c.Get(ctx, client.ObjectKeyFromObject(obj), stored); err != nil {
+			return nil, true
+		}
+		return stored.Spec, true
+	case *openchoreov1alpha1.ProjectReleaseBindingRevision:
+		stored := &openchoreov1alpha1.ProjectReleaseBindingRevision{}
 		if err := c.Get(ctx, client.ObjectKeyFromObject(obj), stored); err != nil {
 			return nil, true
 		}
@@ -1148,6 +1156,146 @@ func TestResourceReleaseBindingSnapshotter(t *testing.T) {
 	assert.Equal(t, Result{Number: 2, Name: "db-development-r2", Reactivated: true, Highest: 3}, res)
 	assert.True(t, getRRBR("db-development-r2").Status.Active)
 	assert.False(t, getRRBR("db-development-r3").Status.Active)
+}
+
+// ─────────────────────────────────────────────────────────────
+// ProjectReleaseBinding
+// ─────────────────────────────────────────────────────────────
+
+func newProjectBinding(name, env, release string) *openchoreov1alpha1.ProjectReleaseBinding {
+	return &openchoreov1alpha1.ProjectReleaseBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       name,
+			Namespace:  "default",
+			UID:        types.UID("uid-" + name),
+			Generation: 1,
+		},
+		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
+			Owner:          openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: "shop"},
+			Environment:    env,
+			ProjectRelease: release,
+		},
+	}
+}
+
+func TestProjectReleaseBindingSnapshotter(t *testing.T) {
+	ctx := context.Background()
+	dev := newProjectBinding("shop-development", "development", "shop-v1")
+	c := newTestClient(t, dev)
+	s := NewProjectReleaseBindingSnapshotter(c, newTestScheme(t), Options{HistoryLimit: testHistoryLimit})
+
+	getPRBR := func(name string) *openchoreov1alpha1.ProjectReleaseBindingRevision {
+		rev := &openchoreov1alpha1.ProjectReleaseBindingRevision{}
+		require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: "default", Name: name}, rev))
+		return rev
+	}
+
+	res, err := s.Record(ctx, dev)
+	require.NoError(t, err)
+	assert.Equal(t, Result{Number: 1, Name: "shop-development-r1", Created: true, Cause: openchoreov1alpha1.RevisionCauseDeploy, Highest: 1}, res)
+
+	r1 := getPRBR("shop-development-r1")
+	assert.Equal(t, "shop-v1", r1.Spec.BindingSpec.ProjectRelease)
+	assert.Equal(t, dev.Spec, r1.Spec.BindingSpec)
+	assert.Equal(t, map[string]string{
+		LabelKeyBindingUID:             "uid-shop-development",
+		LabelKeyProjectReleaseBinding:  "shop-development",
+		labels.LabelKeyProjectName:     "shop",
+		labels.LabelKeyEnvironmentName: "development",
+	}, r1.Labels)
+	assert.Equal(t, "ProjectReleaseBinding", metav1.GetControllerOf(r1).Kind)
+	assert.True(t, r1.Status.Active)
+
+	// Advancing the pinned release is a Deploy, and carries the change message.
+	dev.Spec.ProjectRelease = "shop-v2"
+	dev.Annotations = map[string]string{openchoreov1alpha1.AnnotationKeyChangeMessage: "  add the shared cache  "}
+	dev.Generation++
+	res, err = s.Record(ctx, dev)
+	require.NoError(t, err)
+	assert.Equal(t, Result{Number: 2, Name: "shop-development-r2", Created: true, Cause: openchoreov1alpha1.RevisionCauseDeploy, Highest: 2}, res)
+	assert.Equal(t, "add the shared cache", getPRBR("shop-development-r2").Spec.Message)
+
+	// Changing only the environment's settings keeps the release: an Override.
+	dev.Spec.EnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"quota":{"cpu":"4"}}`)}
+	dev.Annotations = nil
+	dev.Generation++
+	res, err = s.Record(ctx, dev)
+	require.NoError(t, err)
+	assert.Equal(t, Result{Number: 3, Name: "shop-development-r3", Created: true, Cause: openchoreov1alpha1.RevisionCauseOverride, Highest: 3}, res)
+	assert.JSONEq(t, `{"quota":{"cpu":"4"}}`, string(getPRBR("shop-development-r3").Spec.BindingSpec.EnvironmentConfigs.Raw))
+
+	// The history limit configures the history and records nothing.
+	dev.Spec.RevisionHistoryLimit = ptrTo[int32](5)
+	dev.Generation++
+	res, err = s.Record(ctx, dev)
+	require.NoError(t, err)
+	assert.Equal(t, Result{Number: 3, Name: "shop-development-r3", Highest: 3}, res)
+	assert.Nil(t, getPRBR("shop-development-r3").Spec.BindingSpec.RevisionHistoryLimit)
+
+	// Rolling back to r1 -- its release and its settings -- makes r1 active
+	// again; nothing is created, and the binding's own limit is left as it is.
+	dev.Spec.ProjectRelease = "shop-v1"
+	dev.Spec.EnvironmentConfigs = nil
+	dev.Generation++
+	res, err = s.Record(ctx, dev)
+	require.NoError(t, err)
+	assert.Equal(t, Result{Number: 1, Name: "shop-development-r1", Reactivated: true, Highest: 3}, res)
+	assert.True(t, getPRBR("shop-development-r1").Status.Active)
+	assert.False(t, getPRBR("shop-development-r3").Status.Active)
+	assert.Equal(t, "3", getPRBR("shop-development-r1").Annotations[AnnotationKeyPreviousRevision],
+		"the rollback records the revision it replaced")
+}
+
+func TestProjectReleaseBindingSnapshotter_TrimsToTheHistoryLimit(t *testing.T) {
+	ctx := context.Background()
+	binding := newProjectBinding("shop-development", "development", "shop-v1")
+	binding.Spec.RevisionHistoryLimit = ptrTo[int32](1)
+	c := newTestClient(t, binding.DeepCopy())
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(binding), binding))
+	// The binding's own limit (1) wins over the one passed in (10).
+	s := NewProjectReleaseBindingSnapshotter(c, newTestScheme(t), Options{HistoryLimit: 10})
+
+	for i := 1; i <= 4; i++ {
+		binding.Spec.ProjectRelease = fmt.Sprintf("shop-v%d", i)
+		binding.Generation = int64(i)
+		res, err := s.Record(ctx, binding)
+		require.NoError(t, err)
+		binding.Status.HighestRevision = res.Highest
+	}
+
+	list := &openchoreov1alpha1.ProjectReleaseBindingRevisionList{}
+	require.NoError(t, c.List(ctx, list))
+	names := make([]string, 0, len(list.Items))
+	for i := range list.Items {
+		names = append(names, list.Items[i].Name)
+	}
+	assert.ElementsMatch(t, []string{"shop-development-r3", "shop-development-r4"}, names,
+		"the active revision and one old one are kept")
+}
+
+func TestProjectReleaseBindingSpecHash(t *testing.T) {
+	spec := newProjectBinding("shop-development", "development", "shop-v1").Spec
+	base, err := ProjectReleaseBindingSpecHash(&spec)
+	require.NoError(t, err)
+
+	withLimit := spec.DeepCopy()
+	withLimit.RevisionHistoryLimit = ptrTo[int32](3)
+	h, err := ProjectReleaseBindingSpecHash(withLimit)
+	require.NoError(t, err)
+	assert.Equal(t, base, h, "the history limit is not part of what is deployed")
+
+	// An empty environmentConfigs object deploys the same as none.
+	emptyConfigs := spec.DeepCopy()
+	emptyConfigs.EnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{}`)}
+	h, err = ProjectReleaseBindingSpecHash(emptyConfigs)
+	require.NoError(t, err)
+	assert.Equal(t, base, h)
+
+	otherRelease := spec.DeepCopy()
+	otherRelease.ProjectRelease = "shop-v2"
+	h, err = ProjectReleaseBindingSpecHash(otherRelease)
+	require.NoError(t, err)
+	assert.NotEqual(t, base, h)
 }
 
 // ─────────────────────────────────────────────────────────────

@@ -319,6 +319,10 @@ func generatedOperationDefs() []audit.OperationDef {
 			Category: audit.CategoryManagement, RESTResourceParam: "projectReleaseBindingName",
 		},
 		{
+			ID: "DeleteProjectReleaseBindingRevision", Action: "delete_project_release_binding_revision", ResourceType: "projectreleasebindingrevision",
+			Category: audit.CategoryManagement, RESTResourceParam: "projectReleaseBindingRevisionName",
+		},
+		{
 			ID: "DeleteProjectType", Action: "delete_project_type", ResourceType: "projecttype",
 			Category: audit.CategoryManagement, RESTResourceParam: "ptName",
 		},
@@ -397,6 +401,10 @@ func generatedOperationDefs() []audit.OperationDef {
 		{
 			ID: "ListSecrets", Action: "list_secrets", ResourceType: "secret",
 			Category: audit.CategoryAccess,
+		},
+		{
+			ID: "RollbackProjectReleaseBinding", Action: "rollback_project_release_binding", ResourceType: "projectreleasebinding",
+			Category: audit.CategoryManagement, RESTResourceParam: "projectReleaseBindingName",
 		},
 		{
 			ID: "RollbackReleaseBinding", Action: "rollback_release_binding", ResourceType: "releasebinding",

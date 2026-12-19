@@ -1,9 +1,10 @@
 // Copyright 2026 The OpenChoreo Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package bindingrevision validates updates to ReleaseBindingRevisions and
-// ResourceReleaseBindingRevisions: a revision records one binding spec, and
-// that record must not change after it is created.
+// Package bindingrevision validates updates to ReleaseBindingRevisions,
+// ResourceReleaseBindingRevisions and ProjectReleaseBindingRevisions: a
+// revision records one binding spec, and that record must not change after it
+// is created.
 //
 // The CRDs carry a `self == oldSelf` CEL rule on spec, but CEL cannot compare
 // the free-form objects in a binding spec in full: they are declared
@@ -45,6 +46,7 @@ const ImmutableSpecMessage = "revision spec is immutable; only status may change
 const (
 	releaseBindingRevisionPath         = "/validate-openchoreo-dev-v1alpha1-releasebindingrevision"
 	resourceReleaseBindingRevisionPath = "/validate-openchoreo-dev-v1alpha1-resourcereleasebindingrevision"
+	projectReleaseBindingRevisionPath  = "/validate-openchoreo-dev-v1alpha1-projectreleasebindingrevision"
 )
 
 // Only updates can change a spec. Status is written through the status
@@ -68,6 +70,17 @@ func SetupReleaseBindingRevisionWebhookWithManager(mgr ctrl.Manager) error {
 func SetupResourceReleaseBindingRevisionWebhookWithManager(mgr ctrl.Manager) error {
 	mgr.GetWebhookServer().Register(resourceReleaseBindingRevisionPath, &webhook.Admission{
 		Handler: NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ResourceReleaseBindingRevision").GroupKind()),
+	})
+	return nil
+}
+
+// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-projectreleasebindingrevision,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=projectreleasebindingrevisions,verbs=update,versions=v1alpha1,name=vprojectreleasebindingrevision-v1alpha1.kb.io,admissionReviewVersions=v1
+
+// SetupProjectReleaseBindingRevisionWebhookWithManager registers the
+// validating webhook for ProjectReleaseBindingRevision in the manager.
+func SetupProjectReleaseBindingRevisionWebhookWithManager(mgr ctrl.Manager) error {
+	mgr.GetWebhookServer().Register(projectReleaseBindingRevisionPath, &webhook.Admission{
+		Handler: NewSpecGuard(openchoreov1alpha1.GroupVersion.WithKind("ProjectReleaseBindingRevision").GroupKind()),
 	})
 	return nil
 }

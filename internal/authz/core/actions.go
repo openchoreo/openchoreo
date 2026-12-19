@@ -80,6 +80,12 @@ const (
 	ActionViewProjectReleaseBinding   = "projectreleasebinding:view"
 	ActionUpdateProjectReleaseBinding = "projectreleasebinding:update"
 	ActionDeleteProjectReleaseBinding = "projectreleasebinding:delete"
+	// ActionRollbackProjectReleaseBinding restores the spec of an earlier
+	// ProjectReleaseBindingRevision.
+	ActionRollbackProjectReleaseBinding = "projectreleasebinding:rollback"
+	// ActionDeleteProjectReleaseBindingRevision deletes one inactive
+	// ProjectReleaseBindingRevision from a binding's history.
+	ActionDeleteProjectReleaseBindingRevision = "projectreleasebinding:delete-revision"
 
 	// ReleaseLine actions
 	ActionCreateReleaseLine = "releaseline:create"
@@ -428,6 +434,8 @@ var systemActions = []Action{
 	{Name: ActionCreateProjectReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionUpdateProjectReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionDeleteProjectReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionRollbackProjectReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionDeleteProjectReleaseBindingRevision, LowestScope: ScopeProject, IsInternal: false},
 
 	// ReleaseLine
 	{Name: ActionViewReleaseLine, LowestScope: ScopeComponent, IsInternal: false},

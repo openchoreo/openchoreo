@@ -182,6 +182,7 @@ rules:
     - environments/status
     - observabilityalertsnotificationchannels/status
     - observabilityplanes/status
+    - projectreleasebindingrevisions/status
     - projectreleasebindings/status
     - projectreleases/status
     - projects/status
@@ -208,6 +209,7 @@ rules:
 - apiGroups:
     - openchoreo.dev
   resources:
+    - projectreleasebindingrevisions
     - releasebindingrevisions
     - resourcereleasebindingrevisions
   verbs:
