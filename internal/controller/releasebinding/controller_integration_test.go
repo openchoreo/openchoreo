@@ -21,6 +21,7 @@ import (
 	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 	"github.com/openriti-platform/openriti/internal/labels"
 	componentpipeline "github.com/openriti-platform/openriti/internal/pipeline/component"
+	"github.com/openriti-platform/openriti/internal/revision"
 )
 
 // ─── Minimal Templates ───────────────────────────────────────────────────────
@@ -245,6 +246,11 @@ func conditionFor(rb *openritiv1alpha1.ReleaseBinding, condType string) *metav1.
 // forceDelete strips all finalizers from a ReleaseBinding in the default test namespace
 // and then deletes it. Call this in AfterEach to guarantee cleanup even when a finalizer is present.
 func forceDelete(name string) {
+	// envtest runs no garbage collector, so the binding's revisions are deleted
+	// here: a later spec reusing the name would otherwise find them holding its
+	// revision names.
+	_ = k8sClient.DeleteAllOf(ctx, &openritiv1alpha1.ReleaseBindingRevision{}, client.InNamespace(ns),
+		client.MatchingLabels{revision.LabelKeyReleaseBinding: revision.LabelValue(name)})
 	rb := &openritiv1alpha1.ReleaseBinding{}
 	if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, rb); err != nil {
 		return // already gone

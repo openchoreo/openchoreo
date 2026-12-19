@@ -68,6 +68,13 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, releaseBinding *openr
 		return err
 	}
 	clearManagedStatus(releaseBinding)
+	// No revision is applied while the binding observes, so none may read
+	// active. Their health and the binding's highestRevision are kept. A failed
+	// write is returned once the status below is set, so the request is retried.
+	var revErr error
+	if err := r.revisionSnapshotter().Deactivate(ctx, releaseBinding); err != nil {
+		revErr = fmt.Errorf("deactivate revisions: %w", err)
+	}
 
 	var msg string
 	reason := ReasonReleaseSynced
@@ -86,10 +93,10 @@ func (r *Reconciler) reconcileObserve(ctx context.Context, releaseBinding *openr
 	if !renderedrelease.ObservedResourcesCurrent(rr) {
 		controller.MarkFalseCondition(releaseBinding, ConditionResourcesReady, ReasonResourcesProgressing,
 			fmt.Sprintf("RenderedRelease %q has not read the current observed resources yet", rr.Name))
-		return nil
+		return revErr
 	}
 	setResourcesReadyFromStatuses(ctx, releaseBinding, rr.Status.ObservedResources, component)
-	return nil
+	return revErr
 }
 
 // emitObservedRelease creates or updates the binding's RenderedRelease in
@@ -139,10 +146,40 @@ func (r *Reconciler) emitObservedRelease(
 // what it deployed.
 func (r *Reconciler) stopObserving(ctx context.Context, releaseBinding *openritiv1alpha1.ReleaseBinding) error {
 	rr, err := r.observingRelease(ctx, releaseBinding)
-	if err != nil || rr == nil {
+	if err != nil {
 		return err
 	}
-	return renderedrelease.DeleteObserving(ctx, r.Client, rr)
+	if rr != nil {
+		if err := renderedrelease.DeleteObserving(ctx, r.Client, rr); err != nil {
+			return err
+		}
+	} else if running, err := r.hasRenderedRelease(ctx, releaseBinding); err != nil || running {
+		// A release still in Manage mode runs the binding's active revision.
+		return err
+	}
+	// The binding observes or runs nothing, so no revision may read active --
+	// including when deactivating failed on an earlier reconcile, after the
+	// switch to Observe -- and none is its current revision. highestRevision is
+	// kept, so revision numbers are never reused.
+	releaseBinding.Status.CurrentRevision = ""
+	if err := r.revisionSnapshotter().Deactivate(ctx, releaseBinding); err != nil {
+		return fmt.Errorf("deactivate revisions: %w", err)
+	}
+	return nil
+}
+
+// hasRenderedRelease reports whether the binding's RenderedRelease exists and
+// is not being deleted.
+func (r *Reconciler) hasRenderedRelease(ctx context.Context, releaseBinding *openritiv1alpha1.ReleaseBinding) (bool, error) {
+	rr := &openritiv1alpha1.RenderedRelease{}
+	err := r.Get(ctx, types.NamespacedName{Name: observedReleaseName(releaseBinding), Namespace: releaseBinding.Namespace}, rr)
+	switch {
+	case apierrors.IsNotFound(err):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("failed to get RenderedRelease %q: %w", observedReleaseName(releaseBinding), err)
+	}
+	return rr.DeletionTimestamp.IsZero(), nil
 }
 
 // stopObservingUnlessAllowed runs in Manage mode. If the binding's release is
@@ -193,10 +230,14 @@ func markNotSynced(releaseBinding *openritiv1alpha1.ReleaseBinding, reason contr
 // clearManagedStatus drops what Manage mode reports and Observe mode does not
 // compute: endpoint URLs, connections and resource dependencies, which also
 // feed the field indexes that find consumers and SecretReference users, and the
-// delivery markers of the last rollout. It runs
-// only once the release is in Observe mode: while a Manage-mode release still
-// runs, consumers keep resolving its endpoints.
+// delivery markers of the last rollout. It also clears currentRevision: an
+// observed binding applies no revision, and no revision is recorded while it
+// observes (reconcileObserve also marks the revisions inactive). highestRevision is kept so revision numbers are never reused once it
+// returns to Manage mode. It runs only once the release is in Observe mode:
+// while a Manage-mode release still runs, consumers keep resolving its
+// endpoints and the binding still applies its current revision.
 func clearManagedStatus(releaseBinding *openritiv1alpha1.ReleaseBinding) {
+	releaseBinding.Status.CurrentRevision = ""
 	releaseBinding.Status.Endpoints = nil
 	releaseBinding.Status.EndpointsObservedGeneration = 0
 	releaseBinding.Status.ConnectionTargets = nil
