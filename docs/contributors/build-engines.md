@@ -1,10 +1,10 @@
-# OpenChoreo Build Engines
+# OpenRiti Build Engines
 
-This document describes the pluggable build engine architecture in OpenChoreo and provides a practical, high-level guide for adding new build engines.
+This document describes the pluggable build engine architecture in OpenRiti and provides a practical, high-level guide for adding new build engines.
 
 ## Overview
 
-OpenChoreo supports multiple build engines through a pluggable architecture that allows platform teams to choose the best build technology for their needs. The system currently supports:
+OpenRiti supports multiple build engines through a pluggable architecture that allows platform teams to choose the best build technology for their needs. The system currently supports:
 
 - Argo Workflows (default) — Kubernetes-native workflow engine
 - Tekton (planned) — Cloud-native CI/CD building blocks
@@ -117,7 +117,7 @@ Shared types used across engines:
 - `BuildStatus`: `{ phase, message }`
 - `BuildArtifacts`: `{ image, workloadCR }`
 
-## Engine Lifecycle in OpenChoreo
+## Engine Lifecycle in OpenRiti
 
 1. **Engine selection**
    - Builder determines the engine using `Build.spec.templateRef.engine`. If omitted, the default is `argo`.
@@ -142,7 +142,7 @@ Shared types used across engines:
 
 Engines should expose at least these outputs when the build succeeds:
 - **Container image**: A fully qualified image reference (e.g., `registry.example.com/org/project:tag`).
-- **Workload CR**: A serialized YAML string of a valid openchoreo Workload resource (optional, only if your template generates it).
+- **Workload CR**: A serialized YAML string of a valid openriti Workload resource (optional, only if your template generates it).
 
 Standard output names and steps:
 - Prefer emitting an output parameter named `image` for the built image reference.
@@ -254,7 +254,7 @@ Useful commands:
 
 ## Manual Testing
 
-1. Deploy OpenChoreo in a development cluster.
+1. Deploy OpenRiti in a development cluster.
 2. Apply a Build CR that selects your engine via `spec.templateRef.engine`.
 3. Watch the Build resource for status changes and conditions.
 4. Inspect engine-specific resources (e.g., workflows or pipelineruns) in the build namespace.
@@ -284,4 +284,4 @@ When adding a new build engine:
 
 —
 
-This document is maintained by the OpenChoreo core team. Last updated: 2025-08-20
+This document is maintained by the OpenRiti core team. Last updated: 2025-08-20

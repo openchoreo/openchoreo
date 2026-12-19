@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -22,10 +22,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 // Delivery lifecycle event reasons consumed by the observer's DORA aggregator
@@ -38,7 +38,7 @@ const (
 	reasonDeploymentRecovered = "DeploymentRecovered"
 
 	// deliveryReportingController identifies this controller as the event author.
-	deliveryReportingController = "openchoreo.dev/releasebinding-controller"
+	deliveryReportingController = "openriti.dev/releasebinding-controller"
 
 	// failureReasonApplyFailed marks a rollout that never reached the data plane.
 	failureReasonApplyFailed = "ApplyFailed"
@@ -74,7 +74,7 @@ type deliveryEventPayload struct {
 	// been deployed before -- see deliveryContext.rolloutID.
 	RolloutID            string `json:"rolloutId"`
 	ComponentReleaseName string `json:"componentReleaseName"`
-	// NamespaceName is the OpenChoreo namespace the rollout belongs to -- the
+	// NamespaceName is the OpenRiti namespace the rollout belongs to -- the
 	// control-plane namespace, not the data-plane namespace the involved object
 	// lives in. It is in the payload for the same reason the UIDs are: a
 	// Kubernetes Event does not inherit the involved object's labels, so anything
@@ -115,12 +115,12 @@ type deliveryContext struct {
 	// ComponentReleases are content-addressed and a rollback resolves to the same
 	// one. It is stable while a rollout converges, so every phase shares an identity.
 	//
-	// A restart does not advance it: openchoreo.dev/restartedAt is an annotation that
+	// A restart does not advance it: openriti.dev/restartedAt is an annotation that
 	// never enters the spec, so a restart records no deployment -- intended, since it
 	// ships no change.
 	rolloutID            string
 	componentReleaseName string
-	// namespaceName is the OpenChoreo namespace the rollout belongs to, taken from
+	// namespaceName is the OpenRiti namespace the rollout belongs to, taken from
 	// the ReleaseBinding itself rather than from a label on the rendered resource.
 	// The store requires it, and the label is not guaranteed: it is injected
 	// through MetadataContext.Labels, which not every render path populates, so
@@ -164,9 +164,9 @@ var primaryWorkloadGVKs = map[schema.GroupVersionKind]bool{
 // so there is no outcome for the caller to act on.
 func (r *Reconciler) reconcileDelivery(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	componentRelease *openchoreov1alpha1.ComponentRelease,
-	renderedRelease *openchoreov1alpha1.RenderedRelease,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	componentRelease *openritiv1alpha1.ComponentRelease,
+	renderedRelease *openritiv1alpha1.RenderedRelease,
 	resources []map[string]any,
 	applyFailed bool,
 ) {
@@ -233,7 +233,7 @@ func (r *Reconciler) reconcileDelivery(
 // the caller having intercepted an apply failure first: a rollout whose apply
 // failed for this generation is reported through markDeliveryApplyFailure, and
 // there is no resource health to summarize for it either way.
-func deliveryHealthIsCurrent(renderedRelease *openchoreov1alpha1.RenderedRelease) bool {
+func deliveryHealthIsCurrent(renderedRelease *openritiv1alpha1.RenderedRelease) bool {
 	applied := apimeta.FindStatusCondition(renderedRelease.Status.Conditions,
 		renderedrelease.ConditionResourcesApplied)
 	return applied != nil &&
@@ -258,7 +258,7 @@ func asUnstructured(resources []map[string]any) []*unstructured.Unstructured {
 func (r *Reconciler) getDPClient(
 	ctx context.Context, namespaceName, environmentName string,
 ) (client.Client, error) {
-	env := &openchoreov1alpha1.Environment{}
+	env := &openritiv1alpha1.Environment{}
 	if err := r.Get(ctx, client.ObjectKey{Name: environmentName, Namespace: namespaceName}, env); err != nil {
 		return nil, fmt.Errorf("failed to get environment %s: %w", environmentName, err)
 	}
@@ -284,9 +284,9 @@ func (r *Reconciler) getDPClient(
 // The ComponentRelease name and UID come from the object itself rather than from
 // labels on the RenderedRelease, since this controller holds both.
 func deliveryContextFor(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	componentRelease *openchoreov1alpha1.ComponentRelease,
-	renderedRelease *openchoreov1alpha1.RenderedRelease,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	componentRelease *openritiv1alpha1.ComponentRelease,
+	renderedRelease *openritiv1alpha1.RenderedRelease,
 	desiredResources []*unstructured.Unstructured,
 ) *deliveryContext {
 	if componentRelease == nil || renderedRelease == nil || renderedRelease.UID == "" {
@@ -328,7 +328,7 @@ func deliveryContextFor(
 // provenance stays the provenance of what actually shipped even after the
 // Workload moves on. Returns empty strings when no source was recorded, which
 // `omitempty` then keeps out of the payload entirely.
-func deliveryProvenance(componentRelease *openchoreov1alpha1.ComponentRelease) (commit, authoredAt string) {
+func deliveryProvenance(componentRelease *openritiv1alpha1.ComponentRelease) (commit, authoredAt string) {
 	source := componentRelease.Spec.Workload.Source
 	if source == nil {
 		return "", ""
@@ -342,17 +342,17 @@ func deliveryProvenance(componentRelease *openchoreov1alpha1.ComponentRelease) (
 // deliveryState returns the binding's delivery markers for the current rollout,
 // resetting them when the rollout identity changed.
 func deliveryState(
-	releaseBinding *openchoreov1alpha1.ReleaseBinding, dc *deliveryContext,
-) *openchoreov1alpha1.DeliveryStatus {
+	releaseBinding *openritiv1alpha1.ReleaseBinding, dc *deliveryContext,
+) *openritiv1alpha1.DeliveryStatus {
 	if releaseBinding.Status.Delivery == nil || releaseBinding.Status.Delivery.RolloutID != dc.rolloutID {
-		releaseBinding.Status.Delivery = &openchoreov1alpha1.DeliveryStatus{RolloutID: dc.rolloutID}
+		releaseBinding.Status.Delivery = &openritiv1alpha1.DeliveryStatus{RolloutID: dc.rolloutID}
 	}
 	return releaseBinding.Status.Delivery
 }
 
 // hasOpenFailureEpisode reports whether a DeploymentFailed was emitted without
 // a later DeploymentRecovered.
-func hasOpenFailureEpisode(d *openchoreov1alpha1.DeliveryStatus) bool {
+func hasOpenFailureEpisode(d *openritiv1alpha1.DeliveryStatus) bool {
 	if d.FailedAt == nil {
 		return false
 	}
@@ -366,9 +366,9 @@ func hasOpenFailureEpisode(d *openchoreov1alpha1.DeliveryStatus) bool {
 func (r *Reconciler) emitDeliveryEvents(
 	ctx context.Context,
 	planeClient client.Client,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
 	dc *deliveryContext,
-	resourceStatuses []openchoreov1alpha1.RenderedManifestStatus,
+	resourceStatuses []openritiv1alpha1.RenderedManifestStatus,
 ) error {
 	if dc == nil {
 		return nil
@@ -399,9 +399,9 @@ func (r *Reconciler) emitDeliveryEvents(
 func (r *Reconciler) reconcileDeliveryEvents(
 	ctx context.Context,
 	planeClient client.Client,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
 	dc *deliveryContext,
-	resourceStatuses []openchoreov1alpha1.RenderedManifestStatus,
+	resourceStatuses []openritiv1alpha1.RenderedManifestStatus,
 ) error {
 	d := deliveryState(releaseBinding, dc)
 	now := metav1.Now()
@@ -472,7 +472,7 @@ func (r *Reconciler) restoreLostFailureEpisode(
 	ctx context.Context,
 	planeClient client.Client,
 	dc *deliveryContext,
-	d *openchoreov1alpha1.DeliveryStatus,
+	d *openritiv1alpha1.DeliveryStatus,
 ) error {
 	episode := d.FailureEpisode + 1
 	key := client.ObjectKey{
@@ -512,7 +512,7 @@ func episodeSuffix(episode int32) string {
 // duplicate -- and what lets a lost marker be rebuilt by looking the Event up
 // again. Emission and recovery share it so the two cannot drift apart.
 func deliveryEventName(dc *deliveryContext, reason, nameSuffix string) string {
-	name := fmt.Sprintf("oc-delivery-%s-%s", shortHash(dc.rolloutID),
+	name := fmt.Sprintf("riti-delivery-%s-%s", shortHash(dc.rolloutID),
 		strings.ToLower(strings.TrimPrefix(reason, "Deployment")))
 	if nameSuffix != "" {
 		name = fmt.Sprintf("%s-%s", name, nameSuffix)
@@ -526,7 +526,7 @@ func deliveryEventName(dc *deliveryContext, reason, nameSuffix string) string {
 func (r *Reconciler) markDeliveryApplyFailure(
 	ctx context.Context,
 	planeClient client.Client,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
 	dc *deliveryContext,
 ) bool {
 	before := releaseBinding.Status.Delivery
@@ -561,19 +561,19 @@ func (r *Reconciler) markDeliveryApplyFailure(
 // summarizeHealth reduces resource statuses to the rollout-level signal:
 // whether everything settled healthy, and the ID of a degraded resource if any.
 // Suspended (deliberately paused / scaled to zero) counts as settled.
-func summarizeHealth(statuses []openchoreov1alpha1.RenderedManifestStatus) (allHealthy bool, degradedID string) {
+func summarizeHealth(statuses []openritiv1alpha1.RenderedManifestStatus) (allHealthy bool, degradedID string) {
 	if len(statuses) == 0 {
 		return false, ""
 	}
 	allHealthy = true
 	for _, s := range statuses {
 		switch s.HealthStatus {
-		case openchoreov1alpha1.HealthStatusDegraded:
+		case openritiv1alpha1.HealthStatusDegraded:
 			if degradedID == "" {
 				degradedID = s.ID
 			}
 			allHealthy = false
-		case openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusSuspended:
+		case openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusSuspended:
 			// settled
 		default:
 			allHealthy = false
@@ -585,9 +585,9 @@ func summarizeHealth(statuses []openchoreov1alpha1.RenderedManifestStatus) (allH
 // degradedFailureReason inspects the live resource behind a degraded status and
 // maps it to a coarse failure reason for the event payload.
 func degradedFailureReason(
-	statuses []openchoreov1alpha1.RenderedManifestStatus, resourceID string,
+	statuses []openritiv1alpha1.RenderedManifestStatus, resourceID string,
 ) string {
-	var rs *openchoreov1alpha1.RenderedManifestStatus
+	var rs *openritiv1alpha1.RenderedManifestStatus
 	for i := range statuses {
 		if statuses[i].ID == resourceID {
 			rs = &statuses[i]

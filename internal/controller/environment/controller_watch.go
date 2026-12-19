@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package environment
@@ -10,7 +10,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // findEnvironmentsForDeploymentPipeline maps a DeploymentPipeline change to the Environments
@@ -22,7 +22,7 @@ import (
 // in the current PromotionPaths. To handle this, we also find environments in the namespace that
 // are pending deletion and may have been unblocked by this pipeline change.
 func (r *Reconciler) findEnvironmentsForDeploymentPipeline(ctx context.Context, obj client.Object) []reconcile.Request {
-	pipeline, ok := obj.(*openchoreov1alpha1.DeploymentPipeline)
+	pipeline, ok := obj.(*openritiv1alpha1.DeploymentPipeline)
 	if !ok {
 		return nil
 	}
@@ -44,7 +44,7 @@ func (r *Reconciler) findEnvironmentsForDeploymentPipeline(ctx context.Context, 
 
 	// Also find environments that are pending deletion in this namespace.
 	// These may have been blocked by this pipeline and could now proceed.
-	var envList openchoreov1alpha1.EnvironmentList
+	var envList openritiv1alpha1.EnvironmentList
 	if err := r.List(ctx, &envList,
 		client.InNamespace(pipeline.Namespace),
 	); err != nil {

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package scanner
@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 // ScanOptions configures the scanner behavior

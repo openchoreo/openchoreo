@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package context
@@ -9,7 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 func TestExtractConfigurationsFromWorkload(t *testing.T) {

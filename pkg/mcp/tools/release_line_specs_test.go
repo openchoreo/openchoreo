@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -9,7 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
 const testReleaseLineName = "next"
@@ -91,7 +91,7 @@ func releaseLineSpecs() []toolTestSpec {
 					t.Errorf("Expected name %s, got %s", testReleaseLineName, line.Metadata.Name)
 				}
 				annotations := line.Metadata.Annotations
-				if annotations == nil || (*annotations)["openchoreo.dev/description"] != "Builds the next branch" {
+				if annotations == nil || (*annotations)["openriti.dev/description"] != "Builds the next branch" {
 					t.Errorf("Expected description annotation, got %v", line.Metadata.Annotations)
 				}
 				spec := line.Spec

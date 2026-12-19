@@ -59,7 +59,7 @@ Add an entry to `.github/external-compatibility-sources.json` with:
   `reference_page`, or `eol_api`.
 - `url`: provider page, RSS feed, or Atom feed.
 - `severity`: `critical`, `high`, `medium`, or `low`.
-- `owner`: expected OpenChoreo owner area.
+- `owner`: expected OpenRiti owner area.
 - `affected_files`: files or directories that explain why the source matters.
 - `action`: what the team should do when a new matching notice appears.
 - `keywords`: source-specific feed keywords when the defaults are too broad or
@@ -74,7 +74,7 @@ Add an entry to `.github/external-compatibility-sources.json` with:
   terms to look for near deprecation or breaking-change keywords on a provider
   page.
 - `pinned_version`, `supported_until`, and `warn_within_days`: for
-  `github_api_versions`, the REST API version OpenChoreo pins and the support
+  `github_api_versions`, the REST API version OpenRiti pins and the support
   deadline to warn on.
 - `cycle` and `warn_within_days`: for `eol_api`, the lifecycle cycle to monitor
   and the alert window.

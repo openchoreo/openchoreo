@@ -1,0 +1,32 @@
+{{- if and .Values.openritiApi.enabled .Values.openritiApi.http.enabled .Values.gateway.enabled .Values.openritiApi.http.hostnames -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+  {{- with .Values.openritiApi.http.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    - name: gateway-default
+      namespace: {{ .Release.Namespace }}
+  {{- with .Values.openritiApi.http.hostnames }}
+  hostnames:
+    {{- range . }}
+    - {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ include "openriti-control-plane.openritiApi.name" . }}
+          port: {{ .Values.openritiApi.service.port }}
+{{- end }}

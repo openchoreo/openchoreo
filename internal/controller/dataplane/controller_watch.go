@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package dataplane
@@ -11,8 +11,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // dataplaneRefIndexKey is the index key for the dataplane reference
@@ -22,11 +22,11 @@ const dataplaneRefIndexKey = ".spec.dataPlaneRef"
 func (r *Reconciler) setupDataPlaneRefIndex(ctx context.Context, mgr ctrl.Manager) error {
 	return mgr.GetFieldIndexer().IndexField(
 		ctx,
-		&openchoreov1alpha1.Environment{},
+		&openritiv1alpha1.Environment{},
 		dataplaneRefIndexKey,
 		func(obj client.Object) []string {
 			// Convert the object to the appropriate type
-			environment, ok := obj.(*openchoreov1alpha1.Environment)
+			environment, ok := obj.(*openritiv1alpha1.Environment)
 			if !ok {
 				return nil
 			}
@@ -39,7 +39,7 @@ func (r *Reconciler) setupDataPlaneRefIndex(ctx context.Context, mgr ctrl.Manage
 
 			// Only index namespace-scoped DataPlane references
 			// ClusterDataPlane references are handled separately
-			if ref.Kind == openchoreov1alpha1.DataPlaneRefKindClusterDataPlane {
+			if ref.Kind == openritiv1alpha1.DataPlaneRefKindClusterDataPlane {
 				return nil
 			}
 
@@ -50,7 +50,7 @@ func (r *Reconciler) setupDataPlaneRefIndex(ctx context.Context, mgr ctrl.Manage
 }
 
 func (r *Reconciler) GetDataPlaneForEnvironment(ctx context.Context, obj client.Object) []reconcile.Request {
-	environment, ok := obj.(*openchoreov1alpha1.Environment)
+	environment, ok := obj.(*openritiv1alpha1.Environment)
 	if !ok {
 		// Ideally, this should not happen as obj is always expected to be an Environment from the Watch
 		return nil

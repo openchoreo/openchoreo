@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -12,8 +12,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
 )
 
 const (
@@ -27,8 +27,8 @@ const (
 
 // DataPlaneResult contains either a DataPlane or ClusterDataPlane
 type DataPlaneResult struct {
-	DataPlane        *openchoreov1alpha1.DataPlane
-	ClusterDataPlane *openchoreov1alpha1.ClusterDataPlane
+	DataPlane        *openritiv1alpha1.DataPlane
+	ClusterDataPlane *openritiv1alpha1.ClusterDataPlane
 }
 
 // GetName returns the name of the data plane (either DataPlane or ClusterDataPlane)
@@ -52,19 +52,19 @@ func (r *DataPlaneResult) GetNamespace() string {
 
 // ToDataPlane returns a *DataPlane - either the real one or a facade built from ClusterDataPlane.
 // This allows downstream code (e.g. rendering pipeline) to remain unchanged.
-func (r *DataPlaneResult) ToDataPlane() *openchoreov1alpha1.DataPlane {
+func (r *DataPlaneResult) ToDataPlane() *openritiv1alpha1.DataPlane {
 	if r.DataPlane != nil {
 		return r.DataPlane
 	}
 	if r.ClusterDataPlane != nil {
-		var obsRef *openchoreov1alpha1.ObservabilityPlaneRef
+		var obsRef *openritiv1alpha1.ObservabilityPlaneRef
 		if r.ClusterDataPlane.Spec.ObservabilityPlaneRef != nil {
-			obsRef = &openchoreov1alpha1.ObservabilityPlaneRef{
-				Kind: openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane,
+			obsRef = &openritiv1alpha1.ObservabilityPlaneRef{
+				Kind: openritiv1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane,
 				Name: r.ClusterDataPlane.Spec.ObservabilityPlaneRef.Name,
 			}
 		}
-		return &openchoreov1alpha1.DataPlane{
+		return &openritiv1alpha1.DataPlane{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: r.ClusterDataPlane.Name,
 				UID:  r.ClusterDataPlane.UID,
@@ -73,7 +73,7 @@ func (r *DataPlaneResult) ToDataPlane() *openchoreov1alpha1.DataPlane {
 				// cluster-scoped ClusterDataPlane.
 				Annotations: r.ClusterDataPlane.Annotations,
 			},
-			Spec: openchoreov1alpha1.DataPlaneSpec{
+			Spec: openritiv1alpha1.DataPlaneSpec{
 				PlaneID:               r.ClusterDataPlane.Spec.PlaneID,
 				ClusterAgent:          r.ClusterDataPlane.Spec.ClusterAgent,
 				Gateway:               r.ClusterDataPlane.Spec.Gateway,
@@ -125,15 +125,15 @@ func GetDataPlaneFromRef(
 	ctx context.Context,
 	c client.Client,
 	namespace string,
-	ref *openchoreov1alpha1.DataPlaneRef,
+	ref *openritiv1alpha1.DataPlaneRef,
 ) (*DataPlaneResult, error) {
 	if ref == nil {
 		return getDefaultDataPlane(ctx, c, namespace)
 	}
 
 	switch ref.Kind {
-	case openchoreov1alpha1.DataPlaneRefKindDataPlane:
-		dp := &openchoreov1alpha1.DataPlane{}
+	case openritiv1alpha1.DataPlaneRefKindDataPlane:
+		dp := &openritiv1alpha1.DataPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, dp); err != nil {
 			if apierrors.IsNotFound(err) {
 				return nil, fmt.Errorf("DataPlane '%s' not found in namespace '%s': %w", ref.Name, namespace, err)
@@ -142,8 +142,8 @@ func GetDataPlaneFromRef(
 		}
 		return &DataPlaneResult{DataPlane: dp}, nil
 
-	case openchoreov1alpha1.DataPlaneRefKindClusterDataPlane:
-		cdp := &openchoreov1alpha1.ClusterDataPlane{}
+	case openritiv1alpha1.DataPlaneRefKindClusterDataPlane:
+		cdp := &openritiv1alpha1.ClusterDataPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Name: ref.Name}, cdp); err != nil {
 			if apierrors.IsNotFound(err) {
 				return nil, fmt.Errorf("ClusterDataPlane '%s' not found: %w", ref.Name, err)
@@ -159,7 +159,7 @@ func GetDataPlaneFromRef(
 
 func getDefaultDataPlane(ctx context.Context, c client.Client, namespace string) (*DataPlaneResult, error) {
 	if namespace != "" {
-		dp := &openchoreov1alpha1.DataPlane{}
+		dp := &openritiv1alpha1.DataPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: DefaultPlaneName}, dp); err == nil {
 			return &DataPlaneResult{DataPlane: dp}, nil
 		} else if !apierrors.IsNotFound(err) {
@@ -167,7 +167,7 @@ func getDefaultDataPlane(ctx context.Context, c client.Client, namespace string)
 		}
 	}
 
-	cdp := &openchoreov1alpha1.ClusterDataPlane{}
+	cdp := &openritiv1alpha1.ClusterDataPlane{}
 	if err := c.Get(ctx, client.ObjectKey{Name: DefaultPlaneName}, cdp); err == nil {
 		return &DataPlaneResult{ClusterDataPlane: cdp}, nil
 	} else if !apierrors.IsNotFound(err) {
@@ -188,8 +188,8 @@ func getDefaultDataPlane(ctx context.Context, c client.Client, namespace string)
 
 // ObservabilityPlaneResult contains either an ObservabilityPlane or ClusterObservabilityPlane
 type ObservabilityPlaneResult struct {
-	ObservabilityPlane        *openchoreov1alpha1.ObservabilityPlane
-	ClusterObservabilityPlane *openchoreov1alpha1.ClusterObservabilityPlane
+	ObservabilityPlane        *openritiv1alpha1.ObservabilityPlane
+	ClusterObservabilityPlane *openritiv1alpha1.ClusterObservabilityPlane
 }
 
 // GetName returns the name of the observability plane
@@ -274,15 +274,15 @@ func GetObservabilityPlaneFromRef(
 	ctx context.Context,
 	c client.Client,
 	namespace string,
-	ref *openchoreov1alpha1.ObservabilityPlaneRef,
+	ref *openritiv1alpha1.ObservabilityPlaneRef,
 ) (*ObservabilityPlaneResult, error) {
 	if ref == nil {
 		return getDefaultObservabilityPlane(ctx, c, namespace)
 	}
 
 	switch ref.Kind {
-	case openchoreov1alpha1.ObservabilityPlaneRefKindObservabilityPlane:
-		op := &openchoreov1alpha1.ObservabilityPlane{}
+	case openritiv1alpha1.ObservabilityPlaneRefKindObservabilityPlane:
+		op := &openritiv1alpha1.ObservabilityPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, op); err != nil {
 			if apierrors.IsNotFound(err) {
 				return nil, fmt.Errorf("ObservabilityPlane '%s' not found in namespace '%s': %w", ref.Name, namespace, err)
@@ -291,8 +291,8 @@ func GetObservabilityPlaneFromRef(
 		}
 		return &ObservabilityPlaneResult{ObservabilityPlane: op}, nil
 
-	case openchoreov1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane:
-		cop := &openchoreov1alpha1.ClusterObservabilityPlane{}
+	case openritiv1alpha1.ObservabilityPlaneRefKindClusterObservabilityPlane:
+		cop := &openritiv1alpha1.ClusterObservabilityPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Name: ref.Name}, cop); err != nil {
 			if apierrors.IsNotFound(err) {
 				return nil, fmt.Errorf("ClusterObservabilityPlane '%s' not found: %w", ref.Name, err)
@@ -308,7 +308,7 @@ func GetObservabilityPlaneFromRef(
 
 func getDefaultObservabilityPlane(ctx context.Context, c client.Client, namespace string) (*ObservabilityPlaneResult, error) {
 	if namespace != "" {
-		op := &openchoreov1alpha1.ObservabilityPlane{}
+		op := &openritiv1alpha1.ObservabilityPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: DefaultPlaneName}, op); err == nil {
 			return &ObservabilityPlaneResult{ObservabilityPlane: op}, nil
 		} else if !apierrors.IsNotFound(err) {
@@ -316,7 +316,7 @@ func getDefaultObservabilityPlane(ctx context.Context, c client.Client, namespac
 		}
 	}
 
-	cop := &openchoreov1alpha1.ClusterObservabilityPlane{}
+	cop := &openritiv1alpha1.ClusterObservabilityPlane{}
 	if err := c.Get(ctx, client.ObjectKey{Name: DefaultPlaneName}, cop); err == nil {
 		return &ObservabilityPlaneResult{ClusterObservabilityPlane: cop}, nil
 	} else if !apierrors.IsNotFound(err) {
@@ -333,12 +333,12 @@ func getDefaultObservabilityPlane(ctx context.Context, c client.Client, namespac
 
 // clusterObsRefToObsRef converts a ClusterObservabilityPlaneRef to an ObservabilityPlaneRef.
 // Returns nil if the input is nil, preserving the "no ref specified" semantics.
-func clusterObsRefToObsRef(ref *openchoreov1alpha1.ClusterObservabilityPlaneRef) *openchoreov1alpha1.ObservabilityPlaneRef {
+func clusterObsRefToObsRef(ref *openritiv1alpha1.ClusterObservabilityPlaneRef) *openritiv1alpha1.ObservabilityPlaneRef {
 	if ref == nil {
 		return nil
 	}
-	return &openchoreov1alpha1.ObservabilityPlaneRef{
-		Kind: openchoreov1alpha1.ObservabilityPlaneRefKind(ref.Kind),
+	return &openritiv1alpha1.ObservabilityPlaneRef{
+		Kind: openritiv1alpha1.ObservabilityPlaneRefKind(ref.Kind),
 		Name: ref.Name,
 	}
 }
@@ -349,8 +349,8 @@ func clusterObsRefToObsRef(ref *openchoreov1alpha1.ClusterObservabilityPlaneRef)
 
 // WorkflowPlaneResult contains either a WorkflowPlane or ClusterWorkflowPlane
 type WorkflowPlaneResult struct {
-	WorkflowPlane        *openchoreov1alpha1.WorkflowPlane
-	ClusterWorkflowPlane *openchoreov1alpha1.ClusterWorkflowPlane
+	WorkflowPlane        *openritiv1alpha1.WorkflowPlane
+	ClusterWorkflowPlane *openritiv1alpha1.ClusterWorkflowPlane
 }
 
 // GetName returns the name of the workflow plane (either WorkflowPlane or ClusterWorkflowPlane)
@@ -424,15 +424,15 @@ func GetWorkflowPlaneFromRef(
 	ctx context.Context,
 	c client.Client,
 	namespace string,
-	ref *openchoreov1alpha1.WorkflowPlaneRef,
+	ref *openritiv1alpha1.WorkflowPlaneRef,
 ) (*WorkflowPlaneResult, error) {
 	if ref == nil {
 		return getDefaultWorkflowPlane(ctx, c, namespace)
 	}
 
 	switch ref.Kind {
-	case openchoreov1alpha1.WorkflowPlaneRefKindWorkflowPlane:
-		wp := &openchoreov1alpha1.WorkflowPlane{}
+	case openritiv1alpha1.WorkflowPlaneRefKindWorkflowPlane:
+		wp := &openritiv1alpha1.WorkflowPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, wp); err != nil {
 			if apierrors.IsNotFound(err) {
 				return nil, fmt.Errorf("WorkflowPlane '%s' not found in namespace '%s': %w", ref.Name, namespace, err)
@@ -441,8 +441,8 @@ func GetWorkflowPlaneFromRef(
 		}
 		return &WorkflowPlaneResult{WorkflowPlane: wp}, nil
 
-	case openchoreov1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane:
-		cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	case openritiv1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane:
+		cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Name: ref.Name}, cwp); err != nil {
 			if apierrors.IsNotFound(err) {
 				return nil, fmt.Errorf("ClusterWorkflowPlane '%s' not found: %w", ref.Name, err)
@@ -458,7 +458,7 @@ func GetWorkflowPlaneFromRef(
 
 func getDefaultWorkflowPlane(ctx context.Context, c client.Client, namespace string) (*WorkflowPlaneResult, error) {
 	if namespace != "" {
-		wp := &openchoreov1alpha1.WorkflowPlane{}
+		wp := &openritiv1alpha1.WorkflowPlane{}
 		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: DefaultPlaneName}, wp); err == nil {
 			return &WorkflowPlaneResult{WorkflowPlane: wp}, nil
 		} else if !apierrors.IsNotFound(err) {
@@ -466,7 +466,7 @@ func getDefaultWorkflowPlane(ctx context.Context, c client.Client, namespace str
 		}
 	}
 
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 	if err := c.Get(ctx, client.ObjectKey{Name: DefaultPlaneName}, cwp); err == nil {
 		return &WorkflowPlaneResult{ClusterWorkflowPlane: cwp}, nil
 	} else if !apierrors.IsNotFound(err) {
@@ -485,7 +485,7 @@ func getDefaultWorkflowPlane(ctx context.Context, c client.Client, namespace str
 // keeping a human readable message for callers that log err.Error().
 func defaultPlaneNotFound(resource, msg string) error {
 	return fmt.Errorf("%s: %w", msg, apierrors.NewNotFound(
-		schema.GroupResource{Group: openchoreov1alpha1.GroupVersion.Group, Resource: resource},
+		schema.GroupResource{Group: openritiv1alpha1.GroupVersion.Group, Resource: resource},
 		DefaultPlaneName,
 	))
 }
@@ -496,8 +496,8 @@ func defaultPlaneNotFound(resource, msg string) error {
 
 // WorkflowResult contains either a Workflow or ClusterWorkflow
 type WorkflowResult struct {
-	Workflow        *openchoreov1alpha1.Workflow
-	ClusterWorkflow *openchoreov1alpha1.ClusterWorkflow
+	Workflow        *openritiv1alpha1.Workflow
+	ClusterWorkflow *openritiv1alpha1.ClusterWorkflow
 }
 
 // GetName returns the name of the workflow
@@ -523,12 +523,12 @@ func (r *WorkflowResult) GetNamespace() string {
 // For ClusterWorkflow, ClusterWorkflowPlaneRef is mapped to WorkflowPlaneRef with kind ClusterWorkflowPlane.
 // When ClusterWorkflow omits WorkflowPlaneRef, it defaults to ClusterWorkflowPlane "default" so that
 // downstream resolution never falls back to a namespace-scoped WorkflowPlane.
-func (r *WorkflowResult) GetWorkflowSpec() openchoreov1alpha1.WorkflowSpec {
+func (r *WorkflowResult) GetWorkflowSpec() openritiv1alpha1.WorkflowSpec {
 	if r.Workflow != nil {
 		return r.Workflow.Spec
 	}
 	if r.ClusterWorkflow != nil {
-		spec := openchoreov1alpha1.WorkflowSpec{
+		spec := openritiv1alpha1.WorkflowSpec{
 			Parameters:         r.ClusterWorkflow.Spec.Parameters,
 			RunTemplate:        r.ClusterWorkflow.Spec.RunTemplate,
 			Resources:          r.ClusterWorkflow.Spec.Resources,
@@ -538,28 +538,28 @@ func (r *WorkflowResult) GetWorkflowSpec() openchoreov1alpha1.WorkflowSpec {
 		// Map ClusterWorkflowPlaneRef to WorkflowPlaneRef, defaulting to ClusterWorkflowPlane "default"
 		// when the field is omitted (CRD defaulting webhook may not have run).
 		if r.ClusterWorkflow.Spec.WorkflowPlaneRef != nil {
-			spec.WorkflowPlaneRef = &openchoreov1alpha1.WorkflowPlaneRef{
-				Kind: openchoreov1alpha1.WorkflowPlaneRefKind(r.ClusterWorkflow.Spec.WorkflowPlaneRef.Kind),
+			spec.WorkflowPlaneRef = &openritiv1alpha1.WorkflowPlaneRef{
+				Kind: openritiv1alpha1.WorkflowPlaneRefKind(r.ClusterWorkflow.Spec.WorkflowPlaneRef.Kind),
 				Name: r.ClusterWorkflow.Spec.WorkflowPlaneRef.Name,
 			}
 		} else {
 			// Default to the cluster-scoped WorkflowPlane named "default"
-			spec.WorkflowPlaneRef = &openchoreov1alpha1.WorkflowPlaneRef{
-				Kind: openchoreov1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane,
+			spec.WorkflowPlaneRef = &openritiv1alpha1.WorkflowPlaneRef{
+				Kind: openritiv1alpha1.WorkflowPlaneRefKindClusterWorkflowPlane,
 				Name: DefaultPlaneName,
 			}
 		}
 		return spec
 	}
-	return openchoreov1alpha1.WorkflowSpec{}
+	return openritiv1alpha1.WorkflowSpec{}
 }
 
 // ResolveWorkflow resolves a Workflow or ClusterWorkflow by kind and name.
-func ResolveWorkflow(ctx context.Context, c client.Client, namespace string, kind openchoreov1alpha1.WorkflowRefKind, name string) (*WorkflowResult, error) {
+func ResolveWorkflow(ctx context.Context, c client.Client, namespace string, kind openritiv1alpha1.WorkflowRefKind, name string) (*WorkflowResult, error) {
 	switch kind {
-	case openchoreov1alpha1.WorkflowRefKindClusterWorkflow, "":
+	case openritiv1alpha1.WorkflowRefKindClusterWorkflow, "":
 		// Cluster-scoped ClusterWorkflow (empty kind defaults to ClusterWorkflow via CRD defaulting)
-		cw := &openchoreov1alpha1.ClusterWorkflow{}
+		cw := &openritiv1alpha1.ClusterWorkflow{}
 		key := client.ObjectKey{Name: name}
 
 		if err := c.Get(ctx, key, cw); err != nil {
@@ -570,9 +570,9 @@ func ResolveWorkflow(ctx context.Context, c client.Client, namespace string, kin
 		}
 		return &WorkflowResult{ClusterWorkflow: cw}, nil
 
-	case openchoreov1alpha1.WorkflowRefKindWorkflow:
+	case openritiv1alpha1.WorkflowRefKindWorkflow:
 		// Namespace-scoped Workflow
-		wf := &openchoreov1alpha1.Workflow{}
+		wf := &openritiv1alpha1.Workflow{}
 		key := client.ObjectKey{Namespace: namespace, Name: name}
 
 		if err := c.Get(ctx, key, wf); err != nil {

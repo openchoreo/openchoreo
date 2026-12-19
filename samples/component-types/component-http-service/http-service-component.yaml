@@ -6,7 +6,7 @@
 # - Environment-specific resource overrides via ReleaseBinding
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: demo-app-http-service
@@ -20,7 +20,7 @@ spec:
     name: deployment/service
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: demo-app-http-service-workload
@@ -37,13 +37,13 @@ spec:
       visibility: [external]
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: demo-app-http-service-development

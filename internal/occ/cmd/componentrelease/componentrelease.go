@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -13,18 +13,18 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/pagination"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/utils"
-	"github.com/openchoreo/openchoreo/internal/occ/cmdutil"
-	"github.com/openchoreo/openchoreo/internal/occ/flags"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	occonfig "github.com/openchoreo/openchoreo/internal/occ/fsmode/config"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/generator"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode/output"
-	"github.com/openchoreo/openchoreo/internal/occ/resources/client"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/cache"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/pagination"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/utils"
+	"github.com/openriti-platform/openriti/internal/occ/cmdutil"
+	"github.com/openriti-platform/openriti/internal/occ/flags"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	occonfig "github.com/openriti-platform/openriti/internal/occ/fsmode/config"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/generator"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode/output"
+	"github.com/openriti-platform/openriti/internal/occ/resources/client"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/pkg/fsindex/cache"
 )
 
 const releaseConfigFileName = "release-config.yaml"
@@ -135,8 +135,8 @@ func (cr *ComponentRelease) Generate(params GenerateParams) error {
 		return fmt.Errorf("failed to build index: %w", err)
 	}
 
-	// Wrap generic index with OpenChoreo-specific functionality
-	ocIndex := fsmode.WrapIndex(persistentIndex.Index)
+	// Wrap generic index with OpenRiti-specific functionality
+	fsIndex := fsmode.WrapIndex(persistentIndex.Index)
 
 	// 3. Load release config (optional - when absent, output dirs are inferred from index)
 	releaseConfig, err := cr.loadReleaseConfig(repoPath, false)
@@ -145,7 +145,7 @@ func (cr *ComponentRelease) Generate(params GenerateParams) error {
 	}
 
 	// 4. Create generator
-	gen := generator.NewReleaseGenerator(ocIndex)
+	gen := generator.NewReleaseGenerator(fsIndex)
 
 	// 5. Determine base directory and custom output path
 	// baseDir is where the writer will use for default path resolution
@@ -154,7 +154,7 @@ func (cr *ComponentRelease) Generate(params GenerateParams) error {
 	customOutputPath := params.OutputPath
 
 	// 6. Build output directory resolver for when no release-config.yaml exists
-	resolver := buildOutputDirResolver(ocIndex, namespace)
+	resolver := buildOutputDirResolver(fsIndex, namespace)
 
 	// 8. Generate releases based on scope
 	if params.All {

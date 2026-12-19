@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // AgentConnection represents an active agent connection

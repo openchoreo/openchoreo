@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusteragent
@@ -23,8 +23,8 @@ import (
 	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
-	"github.com/openchoreo/openchoreo/internal/resourcetree/protocol"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/resourcetree/protocol"
 )
 
 var (
@@ -735,7 +735,7 @@ func TestHandle_FullSecretStripsSensitiveFieldsAndLastApplied(t *testing.T) {
 	meta := secret.Object["metadata"].(map[string]any)
 	meta["annotations"] = map[string]any{
 		protocol.LastAppliedConfigAnnotation: `{"data":{"password":"encoded-secret"}}`,
-		"openchoreo.dev/keep":                "kept",
+		"openriti.dev/keep":                  "kept",
 	}
 
 	nonSecret := newPod("app-ns", "pod-a", "pod-1", ownerRef{uid: "rel-1"})
@@ -759,7 +759,7 @@ func TestHandle_FullSecretStripsSensitiveFieldsAndLastApplied(t *testing.T) {
 	assert.Equal(t, true, gotSecret["immutable"])
 	annotations := gotSecret["metadata"].(map[string]any)["annotations"].(map[string]any)
 	assert.NotContains(t, annotations, protocol.LastAppliedConfigAnnotation)
-	assert.Equal(t, "kept", annotations["openchoreo.dev/keep"])
+	assert.Equal(t, "kept", annotations["openriti.dev/keep"])
 	assert.NotContains(t, string(results["secret"].Matches[0].Object), "encoded-secret")
 
 	var gotPod map[string]any
@@ -792,7 +792,7 @@ func TestHandle_StripsLastAppliedConfigAnnotation(t *testing.T) {
 	meta, _ := secret.Object["metadata"].(map[string]any)
 	meta["annotations"] = map[string]any{
 		protocol.LastAppliedConfigAnnotation: lastApplied,
-		"openchoreo.dev/keep":                "displayed",
+		"openriti.dev/keep":                  "displayed",
 	}
 
 	h, _ := newTestHandler(t, secret)
@@ -821,7 +821,7 @@ func TestHandle_StripsLastAppliedConfigAnnotation(t *testing.T) {
 	annotations, ok := gotMeta["annotations"].(map[string]any)
 	require.True(t, ok, "the annotations map itself must survive")
 	assert.NotContains(t, annotations, protocol.LastAppliedConfigAnnotation)
-	assert.Equal(t, "displayed", annotations["openchoreo.dev/keep"],
+	assert.Equal(t, "displayed", annotations["openriti.dev/keep"],
 		"only the one annotation is dropped, not every annotation")
 }
 

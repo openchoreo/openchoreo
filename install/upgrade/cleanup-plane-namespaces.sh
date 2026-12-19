@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Cleans up the per-namespace plane namespaces created before they carried
-# labels: openchoreo-kv-<namespace> (Secret API secrets) and
+# labels: openriti-kv-<namespace> (Secret API secrets) and
 # workflows-<namespace> (workflow runs and git secrets).
 #
 # For each such namespace in a plane cluster:
@@ -37,11 +37,11 @@
 
 set -euo pipefail
 
-LABEL_NAMESPACE="openchoreo.dev/namespace"
+LABEL_NAMESPACE="openriti.dev/namespace"
 # Each entry is "<name prefix> <marker label>".
 KINDS=(
-    "openchoreo-kv- openchoreo.dev/kv-namespace"
-    "workflows- openchoreo.dev/workflow-namespace"
+    "openriti-kv- openriti.dev/kv-namespace"
+    "workflows- openriti.dev/workflow-namespace"
 )
 
 CP_CONTEXT=""
@@ -168,7 +168,7 @@ for plane in "${PLANE_CONTEXTS[@]}"; do
         read -r prefix marker <<<"$kind"
         marker_path="${marker//./\\.}"
         listing=$(kubectl --context "$plane" get namespaces -o \
-            jsonpath="{range .items[*]}{.metadata.name}{\"|\"}{.metadata.deletionTimestamp}{\"|\"}{.metadata.labels.${marker_path}}{\"|\"}{.metadata.labels.openchoreo\\.dev/namespace}{\"\\n\"}{end}") ||
+            jsonpath="{range .items[*]}{.metadata.name}{\"|\"}{.metadata.deletionTimestamp}{\"|\"}{.metadata.labels.${marker_path}}{\"|\"}{.metadata.labels.openriti\\.dev/namespace}{\"\\n\"}{end}") ||
             fail "listing namespaces on $plane"
         while IFS="|" read -r name deleting marker_label ns_label; do
             [[ "$name" == "$prefix"* && "$name" != "$prefix" ]] || continue

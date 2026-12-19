@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package kubernetes
@@ -80,4 +80,17 @@ var _ = Describe("MinK8sNameLength", func() {
 			"p-c-e-e1b6bdb4",
 		),
 	)
+})
+
+var _ = Describe("DataPlaneNamespace", func() {
+	It("keeps the name existing namespaces have", func() {
+		Expect(DataPlaneNamespace("default", "default", "development")).To(Equal("dp-default-default-development-f8e58905"))
+	})
+
+	It("stays within the namespace name limit", func() {
+		long := strings.Repeat("x", 63)
+		name := DataPlaneNamespace(long, long, long)
+		Expect(len(name)).To(BeNumerically("<=", MaxNamespaceNameLength))
+		Expect(name).To(HavePrefix("dp-"))
+	})
 })

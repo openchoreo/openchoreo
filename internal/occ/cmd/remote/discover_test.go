@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 // writeTree materializes name -> content under a fresh temp dir and returns the root.
@@ -57,7 +57,7 @@ func squeeze(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-const otherNamespaceWorkloadYAML = `apiVersion: openchoreo.dev/v1alpha1
+const otherNamespaceWorkloadYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: comp4
@@ -68,13 +68,13 @@ spec:
     componentName: comp4
 `
 
-const projectYAML = `apiVersion: openchoreo.dev/v1alpha1
+const projectYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Project
 metadata:
   name: demo
 `
 
-const twoWorkloadsYAML = consumerWorkloadYAML + "---\n" + `apiVersion: openchoreo.dev/v1alpha1
+const twoWorkloadsYAML = consumerWorkloadYAML + "---\n" + `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: comp3
@@ -440,7 +440,7 @@ spec:
     componentName: theirs
 `
 
-const ownerlessWorkloadYAML = `apiVersion: openchoreo.dev/v1alpha1
+const ownerlessWorkloadYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: stub
@@ -625,7 +625,7 @@ func envPrefix(component string) string {
 // resourceWorkloadYAML declares a resource dependency, which is what makes a workload
 // reach the control plane at all.
 func resourceWorkloadYAML(component string) string {
-	return `apiVersion: openchoreo.dev/v1alpha1
+	return `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: ` + component + `
@@ -846,7 +846,7 @@ func TestConnectDryRunCountsTunneledDependencies(t *testing.T) {
 	}
 }
 
-const mixedDocsYAML = `apiVersion: openchoreo.dev/v1alpha1
+const mixedDocsYAML = `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: good
@@ -856,7 +856,7 @@ spec:
     projectName: demo
     componentName: good
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: stub
@@ -887,7 +887,7 @@ func TestDiscoverWorkloadsReportsUnusableDocuments(t *testing.T) {
 	const malformed = "kind: Workload\nmetadata:\n   name: bad\n  namespace: default\n"
 	const templated = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ .Values.name }}\n"
 	const noAPIVersion = "kind: Workload\nmetadata:\n  name: noapi\nspec:\n  owner: {projectName: p, componentName: c}\n"
-	const badVersion = "apiVersion: openchoreo.dev/v99\nkind: Workload\nmetadata:\n  name: future\nspec:\n  owner: {projectName: p, componentName: c}\n"
+	const badVersion = "apiVersion: openriti.dev/v99\nkind: Workload\nmetadata:\n  name: future\nspec:\n  owner: {projectName: p, componentName: c}\n"
 
 	tests := []struct {
 		name, content, wantNote string
@@ -1020,7 +1020,7 @@ func (r *brokenSecondTargetResolver) Resolve(_ context.Context, req remoteconnec
 // workloads both claim, which the flat merge silently resolves by order.
 func TestConnectDryRunWarnsAboutBindingCollisions(t *testing.T) {
 	collide := func(component string) string {
-		return `apiVersion: openchoreo.dev/v1alpha1
+		return `apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: ` + component + `

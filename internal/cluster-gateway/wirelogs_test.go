@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clustergateway
@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/cluster-agent/messaging"
+	"github.com/openriti-platform/openriti/internal/cluster-agent/messaging"
 )
 
 // httptest.ResponseRecorder does not implement http.Flusher; writeSSEEvent

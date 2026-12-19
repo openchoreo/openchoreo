@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package config
@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openchoreo/openchoreo/internal/auditconfig"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth/subject"
+	"github.com/openriti-platform/openriti/internal/auditconfig"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth/subject"
 )
 
 // writeAuthConfig writes body to a temp file and returns its path.

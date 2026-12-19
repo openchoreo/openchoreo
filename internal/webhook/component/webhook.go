@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // nolint:unused
@@ -27,7 +27,7 @@ var componentlog = logf.Log.WithName("component-resource")
 
 // SetupComponentWebhookWithManager registers the webhook for Component in the manager.
 func SetupComponentWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.Component{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.Component{}).
 		WithCustomValidator(&Validator{Client: mgr.GetClient()}).
 		WithCustomDefaulter(&Defaulter{}).
 		Complete()
@@ -35,7 +35,7 @@ func SetupComponentWebhookWithManager(mgr ctrl.Manager) error {
 
 // TODO(user): EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
 
-// +kubebuilder:webhook:path=/mutate-openchoreo-dev-v1alpha1-component,mutating=true,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=components,verbs=create;update,versions=v1alpha1,name=mcomponent-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/mutate-openriti-dev-v1alpha1-component,mutating=true,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=components,verbs=create;update,versions=v1alpha1,name=mcomponent-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Defaulter struct is responsible for setting default values on the custom resource of the
 // Kind Component when those are created or updated.
@@ -57,7 +57,7 @@ func (d *Defaulter) Default(_ context.Context, obj runtime.Object) error {
 // TODO(user): change verbs to "verbs=create;update;delete" if you want to enable deletion component.
 // NOTE: The 'path' attribute must follow a specific pattern and should not be modified directly here.
 // Modifying the path for an invalid path can cause API server errors; failing to locate the webhook.
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-component,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=components,verbs=create;update,versions=v1alpha1,name=vcomponent-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-component,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=components,verbs=create;update,versions=v1alpha1,name=vcomponent-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator struct is responsible for validating the Component resource
 // when it is created, updated, or deleted.
@@ -72,7 +72,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type Component.
 func (v *Validator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	component, ok := obj.(*openchoreodevv1alpha1.Component)
+	component, ok := obj.(*openritidevv1alpha1.Component)
 	if !ok {
 		return nil, fmt.Errorf("expected a Component object but got %T", obj)
 	}
@@ -100,12 +100,12 @@ func (v *Validator) ValidateCreate(ctx context.Context, obj runtime.Object) (adm
 
 // ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type Component.
 func (v *Validator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	_, ok := oldObj.(*openchoreodevv1alpha1.Component)
+	_, ok := oldObj.(*openritidevv1alpha1.Component)
 	if !ok {
 		return nil, fmt.Errorf("expected a Component object for the oldObj but got %T", oldObj)
 	}
 
-	newComponent, ok := newObj.(*openchoreodevv1alpha1.Component)
+	newComponent, ok := newObj.(*openritidevv1alpha1.Component)
 	if !ok {
 		return nil, fmt.Errorf("expected a Component object for the newObj but got %T", newObj)
 	}
@@ -134,7 +134,7 @@ func (v *Validator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.O
 
 // ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type Component.
 func (v *Validator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	component, ok := obj.(*openchoreodevv1alpha1.Component)
+	component, ok := obj.(*openritidevv1alpha1.Component)
 	if !ok {
 		return nil, fmt.Errorf("expected a Component object but got %T", obj)
 	}
@@ -148,7 +148,7 @@ func (v *Validator) ValidateDelete(ctx context.Context, obj runtime.Object) (adm
 // DNS-1035 label format required by downstream resource names (e.g. Service names).
 // validation.IsDNS1035Label enforces both the character/position rules and the 63 character
 // limit, and returns the same messages the API server uses for built-in resources.
-func validateComponentName(component *openchoreodevv1alpha1.Component) field.ErrorList {
+func validateComponentName(component *openritidevv1alpha1.Component) field.ErrorList {
 	allErrs := field.ErrorList{}
 	name := component.GetName()
 	if name == "" {
@@ -165,7 +165,7 @@ func validateComponentName(component *openchoreodevv1alpha1.Component) field.Err
 }
 
 // validateUniqueTraitInstanceNames validates that trait instance names are unique within a component
-func validateUniqueTraitInstanceNames(component *openchoreodevv1alpha1.Component) field.ErrorList {
+func validateUniqueTraitInstanceNames(component *openritidevv1alpha1.Component) field.ErrorList {
 	allErrs := field.ErrorList{}
 	instanceNames := make(map[string]bool)
 

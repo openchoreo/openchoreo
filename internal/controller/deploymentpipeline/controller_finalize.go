@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package deploymentpipeline
@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 const (
@@ -23,7 +23,7 @@ const (
 	// while Projects that reference it are still finalizing. Projects depend on
 	// the DeploymentPipeline to resolve environment names and compute data plane
 	// namespace names during their own cleanup.
-	PipelineCleanupFinalizer = "openchoreo.dev/deployment-pipeline-cleanup"
+	PipelineCleanupFinalizer = "openriti.dev/deployment-pipeline-cleanup"
 
 	// ReasonDeletionBlocked is the reason used when a deployment pipeline cannot be
 	// deleted because it is still referenced by projects.
@@ -35,7 +35,7 @@ const (
 )
 
 // finalize removes the finalizer once no Projects reference this DeploymentPipeline.
-func (r *Reconciler) finalize(ctx context.Context, pipeline *openchoreov1alpha1.DeploymentPipeline) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, pipeline *openritiv1alpha1.DeploymentPipeline) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("deploymentPipeline", pipeline.Name)
 
 	if !controllerutil.ContainsFinalizer(pipeline, PipelineCleanupFinalizer) {
@@ -76,8 +76,8 @@ func (r *Reconciler) finalize(ctx context.Context, pipeline *openchoreov1alpha1.
 }
 
 // countReferencingProjects returns the number of Projects in the same namespace that reference this DeploymentPipeline.
-func (r *Reconciler) countReferencingProjects(ctx context.Context, pipeline *openchoreov1alpha1.DeploymentPipeline) (int, error) {
-	projectList := &openchoreov1alpha1.ProjectList{}
+func (r *Reconciler) countReferencingProjects(ctx context.Context, pipeline *openritiv1alpha1.DeploymentPipeline) (int, error) {
+	projectList := &openritiv1alpha1.ProjectList{}
 	if err := r.List(ctx, projectList,
 		client.InNamespace(pipeline.Namespace),
 		client.MatchingFields{controller.IndexKeyProjectDeploymentPipelineRef: pipeline.Name},

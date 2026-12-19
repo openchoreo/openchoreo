@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -13,8 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	ocschema "github.com/openchoreo/openchoreo/internal/schema"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	openritischema "github.com/openriti-platform/openriti/internal/schema"
 )
 
 func TestValidateClusterComponentTypeResourcesWithSchema(t *testing.T) {
@@ -165,7 +165,7 @@ func TestValidateClusterComponentTypeResourcesWithSchema_WithTypedSchema(t *test
 }
 
 func TestValidateResourcesWithSchema_OneOfInEnvironmentConfigs(t *testing.T) {
-	envConfigsSchema, err := ocschema.OpenAPIV3ToStructural(map[string]any{
+	envConfigsSchema, err := openritischema.OpenAPIV3ToStructural(map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"corsAllowedOrigins": map[string]any{

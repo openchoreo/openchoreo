@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterdataplane
@@ -20,10 +20,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gatewayClient "github.com/openriti-platform/openriti/internal/clients/gateway"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Reconciler reconciles a DataPlane object
@@ -53,7 +53,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	logger := log.FromContext(ctx)
 
 	// Fetch the ClusterDataPlane instance
-	clusterDataPlane := &openchoreov1alpha1.ClusterDataPlane{}
+	clusterDataPlane := &openritiv1alpha1.ClusterDataPlane{}
 	if err := r.Get(ctx, req.NamespacedName, clusterDataPlane); err != nil {
 		if apierrors.IsNotFound(err) {
 			// The ClusterDataPlane resource may have been deleted since it triggered the reconcile
@@ -87,9 +87,34 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// Ignore reconcile if the ClusterDataplane is already available since this is a one-time create
 	// However, we still want to update agent connection status periodically
 	if r.shouldIgnoreReconcile(clusterDataPlane) {
-		if err := r.populateAgentConnectionStatus(ctx, clusterDataPlane); err != nil {
-			logger.Error(err, "failed to get agent connection status")
-			// Don't fail reconciliation for status query errors
+		// Check if spec has changed (generation > observedGeneration)
+		// If so, notify gateway to re-validate agent certificates with updated CA
+		specChanged := clusterDataPlane.Status.ObservedGeneration < clusterDataPlane.Generation
+		specChangeNotified := false
+		if specChanged && r.GatewayClient != nil {
+			logger.Info("detected spec change, notifying gateway for certificate re-validation",
+				"generation", clusterDataPlane.Generation,
+				"observedGeneration", clusterDataPlane.Status.ObservedGeneration,
+			)
+			if err := r.notifyGateway(ctx, clusterDataPlane, "updated"); err != nil {
+				if shouldRetry, result, retryErr := gatewayClient.HandleGatewayError(logger, err, "ClusterDataPlane spec update"); shouldRetry {
+					return result, retryErr
+				}
+			} else {
+				specChangeNotified = true
+			}
+			clusterDataPlane.Status.ObservedGeneration = clusterDataPlane.Generation
+		}
+
+		// Skip immediate status poll after gateway notification — agents may be reconnecting
+		// after a revalidation cycle. The next periodic requeue will capture the settled state.
+		if !specChangeNotified {
+			if err := r.populateAgentConnectionStatus(ctx, clusterDataPlane); err != nil {
+				logger.Error(err, "failed to get agent connection status")
+				// Don't fail reconciliation for status query errors
+			}
+		} else {
+			logger.Info("skipping immediate status poll after spec-change notification, agents may be reconnecting")
 		}
 
 		r.sweepPlaneNamespaces(ctx, clusterDataPlane)
@@ -149,12 +174,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return ctrl.Result{RequeueAfter: controller.StatusRequeueAfter()}, nil
 }
 
-func (r *Reconciler) shouldIgnoreReconcile(clusterDataPlane *openchoreov1alpha1.ClusterDataPlane) bool {
+func (r *Reconciler) shouldIgnoreReconcile(clusterDataPlane *openritiv1alpha1.ClusterDataPlane) bool {
 	return meta.FindStatusCondition(clusterDataPlane.Status.Conditions, string(controller.TypeCreated)) != nil
 }
 
 // invalidateCache invalidates the cached Kubernetes client for this ClusterDataPlane
-func (r *Reconciler) invalidateCache(ctx context.Context, clusterDataPlane *openchoreov1alpha1.ClusterDataPlane) {
+func (r *Reconciler) invalidateCache(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane) {
 	logger := log.FromContext(ctx).WithValues("clusterdataplane", clusterDataPlane.Name)
 
 	// Cache key format: v2/clusterdataplane/{planeID}/{name}
@@ -168,7 +193,7 @@ func (r *Reconciler) invalidateCache(ctx context.Context, clusterDataPlane *open
 }
 
 // notifyGateway sends a lifecycle notification to the cluster-gateway
-func (r *Reconciler) notifyGateway(ctx context.Context, clusterDataPlane *openchoreov1alpha1.ClusterDataPlane, event string) error {
+func (r *Reconciler) notifyGateway(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane, event string) error {
 	logger := log.FromContext(ctx).WithValues("clusterdataplane", clusterDataPlane.Name)
 
 	notification := &gatewayClient.PlaneNotification{
@@ -200,7 +225,7 @@ func (r *Reconciler) notifyGateway(ctx context.Context, clusterDataPlane *opench
 
 // populateAgentConnectionStatus queries the cluster-gateway for agent connection status
 // and populates the ClusterDataPlane status fields (without persisting to API server)
-func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterDataPlane *openchoreov1alpha1.ClusterDataPlane) error {
+func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane) error {
 	logger := log.FromContext(ctx).WithValues("clusterdataplane", clusterDataPlane.Name)
 
 	// Skip if gateway client not configured
@@ -233,7 +258,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterD
 	// Populate ClusterDataPlane status fields (caller will persist to API server)
 	now := metav1.Now()
 	if clusterDataPlane.Status.AgentConnection == nil {
-		clusterDataPlane.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{}
+		clusterDataPlane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{}
 	}
 
 	// Track previous connection state to detect transitions
@@ -243,7 +268,7 @@ func (r *Reconciler) populateAgentConnectionStatus(ctx context.Context, clusterD
 	clusterDataPlane.Status.AgentConnection.ConnectedAgents = status.ConnectedAgents
 
 	if status.Connected {
-		clusterDataPlane.Status.AgentConnection.LastHeartbeatTime = &metav1.Time{Time: status.LastSeen}
+		controller.RecordAgentHeartbeat(clusterDataPlane.Status.AgentConnection, status.LastSeen)
 
 		// Only update LastConnectedTime on transition from disconnected to connected
 		if !previouslyConnected {
@@ -280,7 +305,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	// Cluster-scoped planes don't watch namespace-scoped resources like Environments
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ClusterDataPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
+		For(&openritiv1alpha1.ClusterDataPlane{}, builder.WithPredicates(controller.PlaneChangedPredicate())).
 		// A removed control plane namespace triggers a sweep of its plane namespaces.
 		Watches(
 			&corev1.Namespace{},
@@ -293,7 +318,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // sweepPlaneNamespaces deletes the plane namespaces in this plane's cluster whose
 // control plane namespace is gone, while an agent is connected.
-func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterDataPlane *openchoreov1alpha1.ClusterDataPlane) {
+func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterDataPlane *openritiv1alpha1.ClusterDataPlane) {
 	if r.PlaneClientProvider == nil || r.APIReader == nil {
 		return
 	}
@@ -307,7 +332,7 @@ func (r *Reconciler) sweepPlaneNamespaces(ctx context.Context, clusterDataPlane 
 
 // allClusterDataPlanes enqueues every ClusterDataPlane so each sweeps its cluster.
 func (r *Reconciler) allClusterDataPlanes(ctx context.Context, _ client.Object) []reconcile.Request {
-	var list openchoreov1alpha1.ClusterDataPlaneList
+	var list openritiv1alpha1.ClusterDataPlaneList
 	if err := r.List(ctx, &list); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list ClusterDataPlanes")
 		return nil

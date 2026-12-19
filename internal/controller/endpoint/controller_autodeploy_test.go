@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpoint
@@ -16,16 +16,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
-func newProject(name string) *openchoreov1alpha1.Project {
-	return &openchoreov1alpha1.Project{
+func newProject(name string) *openritiv1alpha1.Project {
+	return &openritiv1alpha1.Project{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Name: "default"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Name: "default"},
 		},
 	}
 }
@@ -33,19 +33,19 @@ func newProject(name string) *openchoreov1alpha1.Project {
 var _ = Describe("AutoDeploy", func() {
 	adCtx := context.Background()
 
-	newPipeline := func() *openchoreov1alpha1.DeploymentPipeline {
-		return &openchoreov1alpha1.DeploymentPipeline{
+	newPipeline := func() *openritiv1alpha1.DeploymentPipeline {
+		return &openritiv1alpha1.DeploymentPipeline{
 			ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "default"},
-			Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-				PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-					SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: "dev"},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{Name: "staging"}},
+			Spec: openritiv1alpha1.DeploymentPipelineSpec{
+				PromotionPaths: []openritiv1alpha1.PromotionPath{{
+					SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: "dev"},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{Name: "staging"}},
 				}},
 			},
 		}
 	}
 
-	newAutoDeployEndpoint := func(autoDeploy bool) *openchoreov1alpha1.Endpoint {
+	newAutoDeployEndpoint := func(autoDeploy bool) *openritiv1alpha1.Endpoint {
 		ep := newEndpoint("ep-auto", "p-auto", clusterTypeRef("cet-auto"),
 			componentBackend("greeter", "greeter", "http", 1))
 		ep.Spec.AutoDeploy = autoDeploy
@@ -56,8 +56,8 @@ var _ = Describe("AutoDeploy", func() {
 		return fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(objs...).
-			WithStatusSubresource(&openchoreov1alpha1.Endpoint{}).
-			WithIndex(&openchoreov1alpha1.EndpointReleaseBinding{},
+			WithStatusSubresource(&openritiv1alpha1.Endpoint{}).
+			WithIndex(&openritiv1alpha1.EndpointReleaseBinding{},
 				controller.IndexKeyEndpointReleaseBindingOwnerEndpointName,
 				controller.IndexEndpointReleaseBindingOwner).
 			Build()
@@ -65,20 +65,20 @@ var _ = Describe("AutoDeploy", func() {
 
 	// settle reconciles until the Endpoint stops changing: the first passes set
 	// owner references, later ones cut the release and deploy it.
-	settle := func(cli client.Client, ep *openchoreov1alpha1.Endpoint) *openchoreov1alpha1.Endpoint {
+	settle := func(cli client.Client, ep *openritiv1alpha1.Endpoint) *openritiv1alpha1.Endpoint {
 		r := &Reconciler{Client: cli, Scheme: scheme.Scheme}
 		req := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(ep)}
 		for range 3 {
 			_, err := r.Reconcile(adCtx, req)
 			Expect(err).NotTo(HaveOccurred())
 		}
-		updated := &openchoreov1alpha1.Endpoint{}
+		updated := &openritiv1alpha1.Endpoint{}
 		Expect(cli.Get(adCtx, req.NamespacedName, updated)).To(Succeed())
 		return updated
 	}
 
-	bindings := func(cli client.Client) []openchoreov1alpha1.EndpointReleaseBinding {
-		var list openchoreov1alpha1.EndpointReleaseBindingList
+	bindings := func(cli client.Client) []openritiv1alpha1.EndpointReleaseBinding {
+		var list openritiv1alpha1.EndpointReleaseBindingList
 		Expect(cli.List(adCtx, &list, client.InNamespace("default"))).To(Succeed())
 		return list.Items
 	}
@@ -94,7 +94,7 @@ var _ = Describe("AutoDeploy", func() {
 		Expect(got).To(HaveLen(1))
 		Expect(got[0].Name).To(Equal("ep-auto-dev"))
 		Expect(got[0].Spec.Environment).To(Equal("dev"))
-		Expect(got[0].Spec.Owner).To(Equal(openchoreov1alpha1.EndpointReleaseBindingOwner{
+		Expect(got[0].Spec.Owner).To(Equal(openritiv1alpha1.EndpointReleaseBindingOwner{
 			ProjectName: "p-auto", EndpointName: ep.Name,
 		}))
 		Expect(got[0].Spec.EndpointRelease).To(Equal(first.Status.LatestRelease.Name))

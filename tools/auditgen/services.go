@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -8,10 +8,10 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	observergen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	observerinternalgen "github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	apigen "github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
-	"github.com/openchoreo/openchoreo/tools/internal/auditgen"
+	observergen "github.com/openriti-platform/openriti/internal/observer/api/gen"
+	observerinternalgen "github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	apigen "github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
+	"github.com/openriti-platform/openriti/tools/internal/auditgen"
 )
 
 // spec is one OpenAPI spec to walk, with the auditgen.Config for it.
@@ -42,10 +42,10 @@ type service struct {
 
 // services is the registry the -service flag selects from.
 var services = map[string]service{
-	"openchoreo-api": {
-		defaultOut: "internal/openchoreo-api/audit/definitions.gen.go",
+	"openriti-api": {
+		defaultOut: "internal/openriti-api/audit/definitions.gen.go",
 		specs: []spec{
-			{name: "openchoreo-api.yaml", getSwagger: apigen.GetSwagger, config: apiConfig()},
+			{name: "openriti-api.yaml", getSwagger: apigen.GetSwagger, config: apiConfig()},
 		},
 		render: auditgen.RenderOptions{
 			DocSuffix: "MCP fields are zero-valued here — mcp_bindings.go\n" +

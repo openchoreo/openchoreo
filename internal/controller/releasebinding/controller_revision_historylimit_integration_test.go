@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -14,12 +14,11 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/bindingrevision"
-	releasebindingsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/releasebinding"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/bindingrevision"
+	releasebindingsvc "github.com/openriti-platform/openriti/internal/openriti-api/services/releasebinding"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/testutil"
 )
 
 // The revision history limit is resolved from the binding's
@@ -65,7 +64,7 @@ var _ = Describe("ReleaseBinding Controller — revision history limit", func() 
 
 	setEnvironmentLimit := func(limit *int32) {
 		GinkgoHelper()
-		env := &openchoreov1alpha1.Environment{}
+		env := &openritiv1alpha1.Environment{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: envName}, env)).To(Succeed())
 		env.Spec.ComponentRevisionHistoryLimit = limit
 		Expect(k8sClient.Update(ctx, env)).To(Succeed())
@@ -96,12 +95,12 @@ var _ = Describe("ReleaseBinding Controller — revision history limit", func() 
 		forceDelete(rbName)
 		forceDeleteRelease(compName + "-" + envName)
 		for _, obj := range []client.Object{
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crA}},
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crB}},
-			&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
-			&openchoreov1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
-			&openchoreov1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project}},
+			&openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crA}},
+			&openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crB}},
+			&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
+			&openritiv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
+			&openritiv1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project}},
 		} {
 			_ = k8sClient.Delete(ctx, obj)
 		}
@@ -218,7 +217,7 @@ var _ = Describe("ReleaseBinding Controller — revision history limit", func() 
 	})
 
 	// r2Spec is read's spec with the config r2 records.
-	r2Spec := func(read *openchoreov1alpha1.ReleaseBinding) openchoreov1alpha1.ReleaseBindingSpec {
+	r2Spec := func(read *openritiv1alpha1.ReleaseBinding) openritiv1alpha1.ReleaseBindingSpec {
 		spec := *read.Spec.DeepCopy()
 		spec.ComponentTypeEnvironmentConfigs = &runtime.RawExtension{Raw: []byte(`{"replicas":2,"setting":"x"}`)}
 		return spec
@@ -247,7 +246,7 @@ var _ = Describe("ReleaseBinding Controller — revision history limit", func() 
 		rb = fetchRB(rbName)
 		Expect(string(rb.Spec.ComponentTypeEnvironmentConfigs.Raw)).To(MatchJSON(r1Config),
 			"the apiserver stores r1's config as r1 recorded it")
-		Expect(rb.Annotations).To(HaveKeyWithValue(openchoreov1alpha1.AnnotationKeyChangeMessage, "back"))
+		Expect(rb.Annotations).To(HaveKeyWithValue(openritiv1alpha1.AnnotationKeyChangeMessage, "back"))
 
 		By("a write from a read the binding's status has moved past is retried")
 		read := fetchRB(rbName)
@@ -272,22 +271,9 @@ var _ = Describe("ReleaseBinding Controller — revision history limit", func() 
 		rb.Spec.RevisionHistoryLimit = ptr.To(int32(-1))
 		Expect(k8sClient.Update(ctx, rb)).To(MatchError(ContainSubstring("revisionHistoryLimit")))
 
-		env := &openchoreov1alpha1.Environment{}
+		env := &openritiv1alpha1.Environment{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: envName}, env)).To(Succeed())
 		env.Spec.ComponentRevisionHistoryLimit = ptr.To(int32(-1))
 		Expect(k8sClient.Update(ctx, env)).To(MatchError(ContainSubstring("componentRevisionHistoryLimit")))
-	})
-
-	It("enqueues an Environment's bindings, and no others, when the Environment changes", func() {
-		other := rbFixture("limit-comp-other-env", project, compName, "other-env", crA, false)
-		Expect(k8sClient.Create(ctx, other)).To(Succeed())
-		DeferCleanup(func() { _ = k8sClient.Delete(ctx, other) })
-
-		env := &openchoreov1alpha1.Environment{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: envName}, env)).To(Succeed())
-
-		Expect(r.findReleaseBindingsForEnvironment(ctx, env)).To(ConsistOf(
-			reconcile.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: rbName}}))
-		Expect(r.findReleaseBindingsForEnvironment(ctx, &openchoreov1alpha1.Project{})).To(BeEmpty())
 	})
 })

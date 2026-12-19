@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
 )
 
 // The builders below are the request.parameters allowlist of each audited
@@ -75,6 +75,12 @@ func logsQueryParameters(req *types.LogsQueryRequest) map[string]any {
 			putString(scope, "project", c.Project)
 			putString(scope, "component", c.Component)
 			putString(scope, "environment", c.Environment)
+		}
+		if r := req.SearchScope.Resource; r != nil {
+			putString(scope, "namespace", r.Namespace)
+			putString(scope, "project", r.Project)
+			putString(scope, "resource", r.Resource)
+			putString(scope, "environment", r.Environment)
 		}
 		if w := req.SearchScope.Workflow; w != nil {
 			putString(scope, "namespace", w.Namespace)

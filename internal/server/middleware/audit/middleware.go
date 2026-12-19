@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package audit
@@ -20,7 +20,7 @@ type MiddlewareConfig struct {
 // Middleware handles audit logging for HTTP requests. It is service-agnostic:
 // patternMap is built from the caller's own Operations and its own OpenAPI
 // spec (see BuildPatternMap), so any REST service can construct one of these
-// from its own data. openchoreo-api and observer both do — observer builds
+// from its own data. openriti-api and observer both do — observer builds
 // two, one per generated spec it serves, sharing a single Emitter so one
 // configured policy applies across both of its ports.
 type Middleware struct {

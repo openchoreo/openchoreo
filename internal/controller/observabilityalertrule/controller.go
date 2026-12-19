@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertrule
@@ -26,14 +26,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 const (
 	// defaultObserverInternalBaseURL is the internal observer service URL for v1alpha1 alert CRUD.
 	// This service is only reachable within the cluster (not exposed via Gateway).
-	defaultObserverInternalBaseURL = "http://observer-internal.openchoreo-observability-plane:8081"
+	defaultObserverInternalBaseURL = "http://observer-internal.openriti-observability-plane:8081"
 	alertsV1alpha1BasePath         = "/api/v1alpha1/alerts/sources"
 	conditionTypeSynced            = "Synced"
 	// observerAPITimeout is the default timeout for HTTP calls to the observer internal API.
@@ -42,7 +42,7 @@ const (
 	resyncInterval = 10 * time.Minute
 	resyncJitter   = 2 * time.Minute
 	// AlertRuleCleanupFinalizer is used to ensure alert rules are deleted from the backend before the CR is removed
-	AlertRuleCleanupFinalizer = "openchoreo.dev/alertrule-cleanup"
+	AlertRuleCleanupFinalizer = "openriti.dev/alertrule-cleanup"
 )
 
 // alertRuleRequest is the payload sent to the observer v1alpha1 alerting API.
@@ -109,15 +109,15 @@ type Reconciler struct {
 	syncedGenerations sync.Map
 }
 
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertrules,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertrules/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=openchoreo.dev,resources=observabilityalertrules/finalizers,verbs=update
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertrules,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertrules/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=openriti.dev,resources=observabilityalertrules/finalizers,verbs=update
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	// Fetch the ObservabilityAlertRule instance.
-	alertRule := &openchoreov1alpha1.ObservabilityAlertRule{}
+	alertRule := &openritiv1alpha1.ObservabilityAlertRule{}
 	if err := r.Get(ctx, req.NamespacedName, alertRule); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
@@ -155,16 +155,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 }
 
 // isSynced reports whether this process already synced the rule's current generation.
-func (r *Reconciler) isSynced(alertRule *openchoreov1alpha1.ObservabilityAlertRule) bool {
+func (r *Reconciler) isSynced(alertRule *openritiv1alpha1.ObservabilityAlertRule) bool {
 	gen, ok := r.syncedGenerations.Load(alertRule.UID)
 	return ok && gen == alertRule.GetGeneration() &&
-		alertRule.Status.Phase == openchoreov1alpha1.ObservabilityAlertRulePhaseReady
+		alertRule.Status.Phase == openritiv1alpha1.ObservabilityAlertRulePhaseReady
 }
 
 // resync checks that the backend rule of a synced rule still exists, and syncs the rule again when it
 // does not. It does not rewrite an existing backend rule, because some backends reset a firing alert
 // when its rule is updated. A failed check is retried as a check, not as a sync.
-func (r *Reconciler) resync(ctx context.Context, alertRule *openchoreov1alpha1.ObservabilityAlertRule, payload *alertRuleRequest) (ctrl.Result, error) {
+func (r *Reconciler) resync(ctx context.Context, alertRule *openritiv1alpha1.ObservabilityAlertRule, payload *alertRuleRequest) (ctrl.Result, error) {
 	getResp, statusCode, err := r.getAlertRule(ctx, getObserverInternalBaseURL(), alertRule)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("failed to check backend alert rule: %w", err)
@@ -188,7 +188,7 @@ func resyncAfter() time.Duration {
 }
 
 // sync creates or updates the backend rule and records the result in the rule's status.
-func (r *Reconciler) sync(ctx context.Context, alertRule *openchoreov1alpha1.ObservabilityAlertRule, requestPayload *alertRuleRequest) (ctrl.Result, error) {
+func (r *Reconciler) sync(ctx context.Context, alertRule *openritiv1alpha1.ObservabilityAlertRule, requestPayload *alertRuleRequest) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(alertRule)}
 
@@ -202,7 +202,7 @@ func (r *Reconciler) sync(ctx context.Context, alertRule *openchoreov1alpha1.Obs
 	// Update status from sync response.
 	// Re-fetch the latest resource version before updating status to avoid
 	// "object has been modified" conflict errors caused by concurrent reconciles.
-	latest := &openchoreov1alpha1.ObservabilityAlertRule{}
+	latest := &openritiv1alpha1.ObservabilityAlertRule{}
 	if err := r.Get(ctx, req.NamespacedName, latest); err != nil {
 		logger.Error(err, "failed to re-fetch ObservabilityAlertRule before status update")
 		return ctrl.Result{}, err
@@ -223,17 +223,17 @@ func (r *Reconciler) sync(ctx context.Context, alertRule *openchoreov1alpha1.Obs
 	// Phase and conditions.
 	switch {
 	case syncResp.Status == "synced" && latest.Labels[labels.LabelKeyReleaseLineUID] != "" && !syncResp.ReleaseLineApplied:
-		latest.Status.Phase = openchoreov1alpha1.ObservabilityAlertRulePhaseReady
+		latest.Status.Phase = openritiv1alpha1.ObservabilityAlertRulePhaseReady
 		setStatusCondition(latest, metav1.ConditionTrue, "SyncSucceededForMainLine",
 			fmt.Sprintf("Alert rule %s %s in backend; the adapter cannot scope rules to a release line, "+
 				"so the rule evaluates the main line of component %s",
 				syncResp.RuleLogicalID, syncResp.Action, latest.Labels[labels.LabelKeyComponentName]))
 	case syncResp.Status == "synced":
-		latest.Status.Phase = openchoreov1alpha1.ObservabilityAlertRulePhaseReady
+		latest.Status.Phase = openritiv1alpha1.ObservabilityAlertRulePhaseReady
 		setStatusCondition(latest, metav1.ConditionTrue, "SyncSucceeded",
 			fmt.Sprintf("Alert rule %s %s in backend", syncResp.RuleLogicalID, syncResp.Action))
 	default:
-		latest.Status.Phase = openchoreov1alpha1.ObservabilityAlertRulePhaseError
+		latest.Status.Phase = openritiv1alpha1.ObservabilityAlertRulePhaseError
 		setStatusCondition(latest, metav1.ConditionFalse, "SyncNotSynced",
 			fmt.Sprintf("Alert rule status reported as %q", syncResp.Status))
 	}
@@ -243,7 +243,7 @@ func (r *Reconciler) sync(ctx context.Context, alertRule *openchoreov1alpha1.Obs
 		return ctrl.Result{}, err
 	}
 
-	if latest.Status.Phase != openchoreov1alpha1.ObservabilityAlertRulePhaseReady {
+	if latest.Status.Phase != openritiv1alpha1.ObservabilityAlertRulePhaseReady {
 		return ctrl.Result{}, nil
 	}
 	r.syncedGenerations.Store(alertRule.UID, alertRule.GetGeneration())
@@ -255,7 +255,7 @@ func (r *Reconciler) sync(ctx context.Context, alertRule *openchoreov1alpha1.Obs
 //
 // TODO(#5421): remove this check and errRuleOwnedByOtherNamespace in v1.5 if every adapter's v1.4
 // release identifies rules by namespace and name; otherwise remove them once that is true.
-func ownsBackendRule(alertRule *openchoreov1alpha1.ObservabilityAlertRule, getResp *alertRuleGetResponse) bool {
+func ownsBackendRule(alertRule *openritiv1alpha1.ObservabilityAlertRule, getResp *alertRuleGetResponse) bool {
 	return getResp == nil || getResp.Metadata.Namespace == "" || getResp.Metadata.Namespace == alertRule.Namespace
 }
 
@@ -263,7 +263,7 @@ func ownsBackendRule(alertRule *openchoreov1alpha1.ObservabilityAlertRule, getRe
 //   - If GET returns 200, update the existing rule via PUT.
 //   - If GET returns 404, create a new rule via POST.
 //   - Any other status is treated as an error.
-func (r *Reconciler) upsertAlertRule(ctx context.Context, alertRule *openchoreov1alpha1.ObservabilityAlertRule, payload *alertRuleRequest) (*alertRuleSyncResponse, error) {
+func (r *Reconciler) upsertAlertRule(ctx context.Context, alertRule *openritiv1alpha1.ObservabilityAlertRule, payload *alertRuleRequest) (*alertRuleSyncResponse, error) {
 	baseURL := getObserverInternalBaseURL()
 	ruleName := alertRule.Name
 
@@ -289,13 +289,13 @@ func (r *Reconciler) upsertAlertRule(ctx context.Context, alertRule *openchoreov
 
 // alertRuleURL returns the observer URL of the given rule:
 // /api/v1alpha1/alerts/sources/{sourceType}/rules/{ruleName}?namespace={namespace}
-func alertRuleURL(baseURL string, alertRule *openchoreov1alpha1.ObservabilityAlertRule) string {
+func alertRuleURL(baseURL string, alertRule *openritiv1alpha1.ObservabilityAlertRule) string {
 	return fmt.Sprintf("%s%s/%s/rules/%s?namespace=%s", baseURL, alertsV1alpha1BasePath,
 		alertRule.Spec.Source.Type, neturl.PathEscape(alertRule.Name), neturl.QueryEscape(alertRule.Namespace))
 }
 
 // getAlertRule calls GET /api/v1alpha1/alerts/sources/{sourceType}/rules/{ruleName}
-func (r *Reconciler) getAlertRule(ctx context.Context, baseURL string, alertRule *openchoreov1alpha1.ObservabilityAlertRule) (*alertRuleGetResponse, int, error) {
+func (r *Reconciler) getAlertRule(ctx context.Context, baseURL string, alertRule *openritiv1alpha1.ObservabilityAlertRule) (*alertRuleGetResponse, int, error) {
 	url := alertRuleURL(baseURL, alertRule)
 	reqCtx, cancel := context.WithTimeout(ctx, observerAPITimeout)
 	defer cancel()
@@ -340,7 +340,7 @@ func (r *Reconciler) postAlertRuleWithStatus(ctx context.Context, baseURL string
 }
 
 // putAlertRule calls PUT /api/v1alpha1/alerts/sources/{sourceType}/rules/{ruleName}.
-func (r *Reconciler) putAlertRule(ctx context.Context, baseURL string, alertRule *openchoreov1alpha1.ObservabilityAlertRule, payload *alertRuleRequest) (*alertRuleSyncResponse, error) {
+func (r *Reconciler) putAlertRule(ctx context.Context, baseURL string, alertRule *openritiv1alpha1.ObservabilityAlertRule, payload *alertRuleRequest) (*alertRuleSyncResponse, error) {
 	url := alertRuleURL(baseURL, alertRule)
 	syncResp, statusCode, err := r.callWriteEndpoint(ctx, http.MethodPut, url, payload)
 	if err != nil {
@@ -397,12 +397,12 @@ func (r *Reconciler) callWriteEndpoint(ctx context.Context, method, url string, 
 }
 
 // buildAlertRuleRequest converts the ObservabilityAlertRule spec into the new v1alpha1 API request payload.
-func buildAlertRuleRequest(rule *openchoreov1alpha1.ObservabilityAlertRule) (*alertRuleRequest, error) {
+func buildAlertRuleRequest(rule *openritiv1alpha1.ObservabilityAlertRule) (*alertRuleRequest, error) {
 	spec := rule.Spec
 
-	componentUID := rule.Labels["openchoreo.dev/component-uid"]
-	projectUID := rule.Labels["openchoreo.dev/project-uid"]
-	environmentUID := rule.Labels["openchoreo.dev/environment-uid"]
+	componentUID := rule.Labels["openriti.dev/component-uid"]
+	projectUID := rule.Labels["openriti.dev/project-uid"]
+	environmentUID := rule.Labels["openriti.dev/environment-uid"]
 
 	if componentUID == "" {
 		return nil, fmt.Errorf("component UID is required")
@@ -467,11 +467,11 @@ func formatMinutesHours(d time.Duration) string {
 
 // updateStatusWithError sets the rule status to Error and records a failing condition.
 // nolint:unparam // Result is always empty but required by controller-runtime interface
-func (r *Reconciler) updateStatusWithError(ctx context.Context, rule *openchoreov1alpha1.ObservabilityAlertRule, err error) (ctrl.Result, error) {
+func (r *Reconciler) updateStatusWithError(ctx context.Context, rule *openritiv1alpha1.ObservabilityAlertRule, err error) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	// Re-fetch the latest resource version to avoid conflict errors on status update.
-	latest := &openchoreov1alpha1.ObservabilityAlertRule{}
+	latest := &openritiv1alpha1.ObservabilityAlertRule{}
 	if fetchErr := r.Get(ctx, client.ObjectKeyFromObject(rule), latest); fetchErr != nil {
 		logger.Info("Failed to re-fetch ObservabilityAlertRule for status update; falling back to stale object",
 			"name", rule.Name, "error", fetchErr)
@@ -482,7 +482,7 @@ func (r *Reconciler) updateStatusWithError(ctx context.Context, rule *openchoreo
 	now := metav1.NewTime(time.Now())
 	latest.Status.ObservedGeneration = rule.GetGeneration()
 	latest.Status.LastReconcileTime = &now
-	latest.Status.Phase = openchoreov1alpha1.ObservabilityAlertRulePhaseError
+	latest.Status.Phase = openritiv1alpha1.ObservabilityAlertRulePhaseError
 	setStatusCondition(latest, metav1.ConditionFalse, "SyncFailed", err.Error())
 
 	if updateErr := r.Status().Update(ctx, latest); updateErr != nil {
@@ -493,7 +493,7 @@ func (r *Reconciler) updateStatusWithError(ctx context.Context, rule *openchoreo
 }
 
 // setStatusCondition upserts a condition on the rule status.
-func setStatusCondition(rule *openchoreov1alpha1.ObservabilityAlertRule, status metav1.ConditionStatus, reason, message string) {
+func setStatusCondition(rule *openritiv1alpha1.ObservabilityAlertRule, status metav1.ConditionStatus, reason, message string) {
 	now := metav1.NewTime(time.Now())
 	newCond := metav1.Condition{
 		Type:               conditionTypeSynced,
@@ -516,7 +516,7 @@ func setStatusCondition(rule *openchoreov1alpha1.ObservabilityAlertRule, status 
 }
 
 // finalize handles the cleanup of the alert rule from the observer backend.
-func (r *Reconciler) finalize(ctx context.Context, alertRule *openchoreov1alpha1.ObservabilityAlertRule) (ctrl.Result, error) {
+func (r *Reconciler) finalize(ctx context.Context, alertRule *openritiv1alpha1.ObservabilityAlertRule) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
 	if !controllerutil.ContainsFinalizer(alertRule, AlertRuleCleanupFinalizer) {
@@ -584,7 +584,7 @@ func (r *Reconciler) finalize(ctx context.Context, alertRule *openchoreov1alpha1
 }
 
 // removeFinalizer removes the cleanup finalizer once the backend rule is gone.
-func (r *Reconciler) removeFinalizer(ctx context.Context, alertRule *openchoreov1alpha1.ObservabilityAlertRule) error {
+func (r *Reconciler) removeFinalizer(ctx context.Context, alertRule *openritiv1alpha1.ObservabilityAlertRule) error {
 	logger := log.FromContext(ctx)
 	controllerutil.RemoveFinalizer(alertRule, AlertRuleCleanupFinalizer)
 	if err := r.Update(ctx, alertRule); err != nil {
@@ -603,7 +603,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&openchoreov1alpha1.ObservabilityAlertRule{},
+		For(&openritiv1alpha1.ObservabilityAlertRule{},
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("observabilityalertrule").
 		Complete(r)

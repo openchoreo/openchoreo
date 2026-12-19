@@ -90,22 +90,22 @@ get_component_config() {
         "openbao") echo "openbao:app.kubernetes.io/name=openbao,component=server" ;;
         "thunder") echo "$THUNDER_NS:app.kubernetes.io/name=thunderid" ;;
         # Control Plane
-        "controller_manager") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openchoreo-control-plane,app.kubernetes.io/component=controller-manager" ;;
-        "api_server") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openchoreo-control-plane,app.kubernetes.io/component=api-server" ;;
-        "backstage") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openchoreo-control-plane,app.kubernetes.io/component=backstage" ;;
-        "cluster_gateway") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openchoreo-control-plane,app.kubernetes.io/component=cluster-gateway" ;;
+        "controller_manager") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openriti-control-plane,app.kubernetes.io/component=controller-manager" ;;
+        "api_server") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openriti-control-plane,app.kubernetes.io/component=api-server" ;;
+        "backstage") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openriti-control-plane,app.kubernetes.io/component=backstage" ;;
+        "cluster_gateway") echo "$CONTROL_PLANE_NS:app.kubernetes.io/name=openriti-control-plane,app.kubernetes.io/component=cluster-gateway" ;;
         # Data Plane
-        "cluster_agent_dp") echo "$DATA_PLANE_NS:app.kubernetes.io/name=openchoreo-data-plane,app.kubernetes.io/component=cluster-agent" ;;
+        "cluster_agent_dp") echo "$DATA_PLANE_NS:app.kubernetes.io/name=openriti-data-plane,app.kubernetes.io/component=cluster-agent" ;;
         "gateway_proxy") echo "$DATA_PLANE_NS:gateway.networking.k8s.io/gateway-name=gateway-default" ;;
         # Workflow Plane
-        "cluster_agent_wp") echo "$WORKFLOW_PLANE_NS:app.kubernetes.io/name=openchoreo-workflow-plane,app.kubernetes.io/component=cluster-agent" ;;
+        "cluster_agent_wp") echo "$WORKFLOW_PLANE_NS:app.kubernetes.io/name=openriti-workflow-plane,app.kubernetes.io/component=cluster-agent" ;;
         "argo_workflow_controller") echo "$WORKFLOW_PLANE_NS:app.kubernetes.io/name=argo-workflows-workflow-controller" ;;
         "registry") echo "$WORKFLOW_PLANE_NS:app=docker-registry" ;;
         # Observability Plane
-        "obs_controller_manager") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=openchoreo-observability-plane,app.kubernetes.io/component=controller-manager" ;;
-        "cluster_agent_op") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=openchoreo-observability-plane,app.kubernetes.io/component=cluster-agent" ;;
+        "obs_controller_manager") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=openriti-observability-plane,app.kubernetes.io/component=controller-manager" ;;
+        "cluster_agent_op") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=openriti-observability-plane,app.kubernetes.io/component=cluster-agent" ;;
         "opensearch") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=opensearch" ;;
-        "observer") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=openchoreo-observability-plane,app.kubernetes.io/component=observer" ;;
+        "observer") echo "$OBSERVABILITY_NS:app.kubernetes.io/name=openriti-observability-plane,app.kubernetes.io/component=observer" ;;
         *) echo "unknown:unknown" ;;
     esac
 }
@@ -203,7 +203,7 @@ print_grouped_components() {
 
     printf "\n"
     printf "======================================================================\n"
-    printf "                     OpenChoreo Component Status                     \n"
+    printf "                     OpenRiti Component Status                     \n"
     printf "======================================================================\n"
 
     for group in "${group_order[@]}"; do
@@ -325,17 +325,17 @@ done
 
 if [[ "$SINGLE_CLUSTER" == "true" ]]; then
     cluster_context=$(kubectl config current-context)
-    echo "OpenChoreo Installation Status: Single-Cluster Mode"
+    echo "OpenRiti Installation Status: Single-Cluster Mode"
     echo "Using current context: $cluster_context"
     print_grouped_components "$cluster_context"
 else
-    echo "OpenChoreo Installation Status: Multi-Cluster Mode"
+    echo "OpenRiti Installation Status: Multi-Cluster Mode"
 
-    read -r -p "Enter DataPlane Kubernetes context (default: k3d-openchoreo-dp): " dataplane_context
-    dataplane_context=${dataplane_context:-"k3d-openchoreo-dp"}
+    read -r -p "Enter DataPlane Kubernetes context (default: k3d-openriti-dp): " dataplane_context
+    dataplane_context=${dataplane_context:-"k3d-openriti-dp"}
 
-    read -r -p "Enter Control Plane Kubernetes context (default: k3d-openchoreo-cp): " control_plane_context
-    control_plane_context=${control_plane_context:-"k3d-openchoreo-cp"}
+    read -r -p "Enter Control Plane Kubernetes context (default: k3d-openriti-cp): " control_plane_context
+    control_plane_context=${control_plane_context:-"k3d-openriti-cp"}
 
     print_component_status components_cp "Control Plane Components" "$control_plane_context"
     print_component_status components_dp "Data Plane Components" "$dataplane_context"

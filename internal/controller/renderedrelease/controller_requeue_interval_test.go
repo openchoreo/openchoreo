@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // These specs check that the controller-wide requeue intervals on the Reconciler reach
@@ -39,7 +39,7 @@ var _ = Describe("RenderedRelease requeue intervals", func() {
 	// environment, lets configure adjust the reconciler and the release, and returns the
 	// result of the first reconcile that reaches the requeue decision.
 	reconcileToRequeue := func(name, manifest string,
-		configure func(*Reconciler, *openchoreov1alpha1.RenderedRelease)) reconcile.Result {
+		configure func(*Reconciler, *openritiv1alpha1.RenderedRelease)) reconcile.Result {
 		GinkgoHelper()
 		envName, cdpName, planeID := "env-"+name, "cdp-"+name, "plane-"+name
 		DeferCleanup(func() {
@@ -52,7 +52,7 @@ var _ = Describe("RenderedRelease requeue intervals", func() {
 		Expect(k8sClient.Create(ctx, makeEnvironment(envName, cdpName))).To(Succeed())
 
 		release := makeMinimalRelease(name, envName)
-		release.Spec.Resources = []openchoreov1alpha1.RenderedManifest{
+		release.Spec.Resources = []openritiv1alpha1.RenderedManifest{
 			{ID: name, Object: &runtime.RawExtension{Raw: []byte(manifest)}},
 		}
 		r := testReconcilerWithDPClient(k8sClient, planeID, cdpName)
@@ -72,13 +72,13 @@ var _ = Describe("RenderedRelease requeue intervals", func() {
 
 	It("requeues a stable release after 1m when no stable interval is configured", func() {
 		result := reconcileToRequeue("rri-stable-default", configMapManifest("rri-stable-default"),
-			func(*Reconciler, *openchoreov1alpha1.RenderedRelease) {})
+			func(*Reconciler, *openritiv1alpha1.RenderedRelease) {})
 		expectJittered(result, time.Minute)
 	})
 
 	It("requeues a stable release after the configured stable interval", func() {
 		result := reconcileToRequeue("rri-stable-flag", configMapManifest("rri-stable-flag"),
-			func(r *Reconciler, _ *openchoreov1alpha1.RenderedRelease) {
+			func(r *Reconciler, _ *openritiv1alpha1.RenderedRelease) {
 				r.StableInterval = 2 * time.Minute
 			})
 		expectJittered(result, 2*time.Minute)
@@ -86,7 +86,7 @@ var _ = Describe("RenderedRelease requeue intervals", func() {
 
 	It("lets spec.interval override the configured stable interval", func() {
 		result := reconcileToRequeue("rri-stable-spec", configMapManifest("rri-stable-spec"),
-			func(r *Reconciler, release *openchoreov1alpha1.RenderedRelease) {
+			func(r *Reconciler, release *openritiv1alpha1.RenderedRelease) {
 				r.StableInterval = 2 * time.Minute
 				release.Spec.Interval = &metav1.Duration{Duration: 7 * time.Minute}
 			})
@@ -95,7 +95,7 @@ var _ = Describe("RenderedRelease requeue intervals", func() {
 
 	It("does not requeue a stable release whose spec.interval is 0", func() {
 		result := reconcileToRequeue("rri-stable-zero", configMapManifest("rri-stable-zero"),
-			func(r *Reconciler, release *openchoreov1alpha1.RenderedRelease) {
+			func(r *Reconciler, release *openritiv1alpha1.RenderedRelease) {
 				r.StableInterval = 2 * time.Minute
 				release.Spec.Interval = &metav1.Duration{Duration: 0}
 			})
@@ -104,7 +104,7 @@ var _ = Describe("RenderedRelease requeue intervals", func() {
 
 	It("requeues a transitioning release after the configured progressing interval", func() {
 		result := reconcileToRequeue("rri-progressing-flag", deploymentManifest("rri-progressing-flag"),
-			func(r *Reconciler, _ *openchoreov1alpha1.RenderedRelease) {
+			func(r *Reconciler, _ *openritiv1alpha1.RenderedRelease) {
 				r.ProgressingInterval = 30 * time.Second
 			})
 		expectJittered(result, 30*time.Second)

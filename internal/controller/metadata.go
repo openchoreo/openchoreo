@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -6,10 +6,10 @@ package controller
 import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openchoreo/openchoreo/internal/labels"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
-// This file contains the helper functions to get the Choreo specific metadata from the Kubernetes objects.
+// This file contains the helper functions to get the OpenRiti-specific metadata from the Kubernetes objects.
 
 // GetNamespaceName returns the namespace name that the object belongs to.
 func GetNamespaceName(obj client.Object) string {
@@ -36,7 +36,7 @@ func GetDataPlaneName(obj client.Object) string {
 	return getLabelValueOrEmpty(obj, labels.LabelKeyDataPlaneName)
 }
 
-// GetName returns the name of the object. This is specific to the Choreo, and it is not the Kubernetes object name.
+// GetName returns the name of the object. This is specific to OpenRiti, and it is not the Kubernetes object name.
 func GetName(obj client.Object) string {
 	return getLabelValueOrEmpty(obj, labels.LabelKeyName)
 }

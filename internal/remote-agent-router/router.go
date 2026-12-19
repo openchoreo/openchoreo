@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package remoteagentrouter implements the OpenChoreo remote-connect SNI router: a single
+// Package remoteagentrouter implements the OpenRiti remote-connect SNI router: a single
 // per-data-plane L4 entrypoint that terminates nothing. It peeks the TLS ClientHello
 // SNI of each incoming connection, looks up the matching per-project+env remote-agent,
 // and splices the raw (still-encrypted) bytes through — so occ's TLS session and
@@ -34,8 +34,8 @@ type Config struct {
 
 // Defaults.
 const (
-	DefaultLabelSelector    = "app.kubernetes.io/managed-by=openchoreo-api-remote-connect"
-	DefaultSNIAnnotationKey = "openchoreo.dev/remote-connect-sni"
+	DefaultLabelSelector    = "app.kubernetes.io/managed-by=openriti-api-remote-connect"
+	DefaultSNIAnnotationKey = "openriti.dev/remote-connect-sni"
 	DefaultRefreshInterval  = 5 * time.Second
 	DefaultDialTimeout      = 10 * time.Second
 )

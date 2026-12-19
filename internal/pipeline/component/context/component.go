@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package context
@@ -14,10 +14,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/schemaextract"
-	"github.com/openchoreo/openchoreo/internal/releaseline"
-	"github.com/openchoreo/openchoreo/internal/schema"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/schemaextract"
+	"github.com/openriti-platform/openriti/internal/releaseline"
+	"github.com/openriti-platform/openriti/internal/schema"
 )
 
 var validate = validator.New(validator.WithRequiredStructEnabled())

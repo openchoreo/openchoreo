@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -14,13 +14,13 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 const (
 	clusterDataPlane   = "e2e-shared"
-	openChoreoAPIVer   = "openchoreo.dev/v1alpha1"
+	openRitiAPIVer     = "openriti.dev/v1alpha1"
 	kubernetesAPIVerV1 = "v1"
 
 	projectName = "build-proj"
@@ -50,15 +50,15 @@ const (
 	// Private-repository build scenario. The repo is private, so the build
 	// clones it with a GitHub PAT supplied out-of-band (privateRepoPATEnv);
 	// the spec self-skips when that env var is empty. The PAT is provisioned
-	// as a basic-auth secret through the OpenChoreo Secret API (which creates
+	// as a basic-auth secret through the OpenRiti Secret API (which creates
 	// the SecretReference named privateRepoSecretRef and pushes the credentials
 	// into the workflow plane's secret store).
 	privateRepoPATEnv     = "E2E_GITHUB_PAT"
-	privateRepoURL        = "https://github.com/openchoreo/sample-workloads-private-repo"
+	privateRepoURL        = "https://github.com/openriti-platform/sample-workloads-private-repo"
 	privateRepoAppPath    = "/service-go-greeter"
 	privateRepoDockerfile = "/service-go-greeter/Dockerfile"
 	privateRepoSecretRef  = "pvt-git-pat-ref"
-	privateRepoGitUser    = "openchoreo"
+	privateRepoGitUser    = "openriti"
 
 	testerLabel     = "app=build-tester"
 	testerContainer = "tester"
@@ -86,7 +86,7 @@ func cpNamespaceYAML() string {
 		ObjectMeta: metav1.ObjectMeta{
 			Name: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/control-plane": "true",
+				"openriti.dev/control-plane": "true",
 			},
 		},
 	}
@@ -94,17 +94,17 @@ func cpNamespaceYAML() string {
 }
 
 func platformResourcesYAML() string {
-	pipeline := &openchoreov1alpha1.DeploymentPipeline{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
+	pipeline := &openritiv1alpha1.DeploymentPipeline{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "DeploymentPipeline"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "default",
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": "default"},
+			Labels:    map[string]string{"openriti.dev/name": "default"},
 		},
-		Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-			PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-				SourceEnvironmentRef: openchoreov1alpha1.EnvironmentRef{Name: envDev},
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{
+		Spec: openritiv1alpha1.DeploymentPipelineSpec{
+			PromotionPaths: []openritiv1alpha1.PromotionPath{{
+				SourceEnvironmentRef: openritiv1alpha1.EnvironmentRef{Name: envDev},
+				TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{
 					{Name: envStaging},
 				},
 			}},
@@ -112,48 +112,48 @@ func platformResourcesYAML() string {
 	}
 	envs := make([]any, 0, 2)
 	for _, name := range []string{envDev, envStaging} {
-		envs = append(envs, &openchoreov1alpha1.Environment{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Environment"},
+		envs = append(envs, &openritiv1alpha1.Environment{
+			TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Environment"},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      name,
 				Namespace: cpNs,
-				Labels:    map[string]string{"openchoreo.dev/name": name},
+				Labels:    map[string]string{"openriti.dev/name": name},
 			},
-			Spec: openchoreov1alpha1.EnvironmentSpec{
-				DataPlaneRef: &openchoreov1alpha1.DataPlaneRef{
-					Kind: openchoreov1alpha1.DataPlaneRefKindClusterDataPlane,
+			Spec: openritiv1alpha1.EnvironmentSpec{
+				DataPlaneRef: &openritiv1alpha1.DataPlaneRef{
+					Kind: openritiv1alpha1.DataPlaneRefKindClusterDataPlane,
 					Name: clusterDataPlane,
 				},
 			},
 		})
 	}
-	proj := &openchoreov1alpha1.Project{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
+	proj := &openritiv1alpha1.Project{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Project"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      projectName,
 			Namespace: cpNs,
-			Labels:    map[string]string{"openchoreo.dev/name": projectName},
+			Labels:    map[string]string{"openriti.dev/name": projectName},
 		},
-		Spec: openchoreov1alpha1.ProjectSpec{
-			DeploymentPipelineRef: openchoreov1alpha1.DeploymentPipelineRef{Name: "default"},
-			Type:                  openchoreov1alpha1.ProjectTypeRef{Kind: openchoreov1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
+		Spec: openritiv1alpha1.ProjectSpec{
+			DeploymentPipelineRef: openritiv1alpha1.DeploymentPipelineRef{Name: "default"},
+			Type:                  openritiv1alpha1.ProjectTypeRef{Kind: openritiv1alpha1.ProjectTypeRefKindClusterProjectType, Name: "default"},
 		},
 	}
 	// ProjectReleaseBinding deploys the project to the development environment,
 	// creating its cell (DP) namespace. spec.projectRelease is left unset; the
 	// Project controller seeds it once the first ProjectRelease is cut.
-	binding := &openchoreov1alpha1.ProjectReleaseBinding{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ProjectReleaseBinding"},
+	binding := &openritiv1alpha1.ProjectReleaseBinding{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "ProjectReleaseBinding"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      projectName + "-" + envDev,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/project":     projectName,
-				"openchoreo.dev/environment": envDev,
+				"openriti.dev/project":     projectName,
+				"openriti.dev/environment": envDev,
 			},
 		},
-		Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-			Owner:       openchoreov1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
+		Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+			Owner:       openritiv1alpha1.ProjectReleaseBindingOwner{ProjectName: projectName},
 			Environment: envDev,
 		},
 	}
@@ -189,26 +189,26 @@ func buildComponentYAML(name, componentType, workflowName, gitURL, appPath, dock
 	if err != nil {
 		panic(err)
 	}
-	comp := &openchoreov1alpha1.Component{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+	comp := &openritiv1alpha1.Component{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/name":      name,
-				"openchoreo.dev/project":   projectName,
-				"openchoreo.dev/component": name,
+				"openriti.dev/name":      name,
+				"openriti.dev/project":   projectName,
+				"openriti.dev/component": name,
 			},
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: projectName},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: projectName},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: componentType,
 			},
 			AutoDeploy: true,
-			Workflow: &openchoreov1alpha1.ComponentWorkflowConfig{
-				Kind:       openchoreov1alpha1.WorkflowRefKindClusterWorkflow,
+			Workflow: &openritiv1alpha1.ComponentWorkflowConfig{
+				Kind:       openritiv1alpha1.WorkflowRefKindClusterWorkflow,
 				Name:       workflowName,
 				Parameters: &runtime.RawExtension{Raw: raw},
 			},
@@ -243,19 +243,19 @@ func workflowRunYAML(componentName, runName, workflowName, gitURL, appPath, dock
 	if err != nil {
 		panic(err)
 	}
-	wfr := &openchoreov1alpha1.WorkflowRun{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "WorkflowRun"},
+	wfr := &openritiv1alpha1.WorkflowRun{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "WorkflowRun"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      runName,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/project":   projectName,
-				"openchoreo.dev/component": componentName,
+				"openriti.dev/project":   projectName,
+				"openriti.dev/component": componentName,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkflowRunSpec{
-			Workflow: openchoreov1alpha1.WorkflowRunConfig{
-				Kind:       openchoreov1alpha1.WorkflowRefKindClusterWorkflow,
+		Spec: openritiv1alpha1.WorkflowRunSpec{
+			Workflow: openritiv1alpha1.WorkflowRunConfig{
+				Kind:       openritiv1alpha1.WorkflowRefKindClusterWorkflow,
 				Name:       workflowName,
 				Parameters: &runtime.RawExtension{Raw: raw},
 			},
@@ -290,26 +290,26 @@ func privateRepoComponentYAML(name, secretRef string) string {
 	if err != nil {
 		panic(err)
 	}
-	comp := &openchoreov1alpha1.Component{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Component"},
+	comp := &openritiv1alpha1.Component{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "Component"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/name":      name,
-				"openchoreo.dev/project":   projectName,
-				"openchoreo.dev/component": name,
+				"openriti.dev/name":      name,
+				"openriti.dev/project":   projectName,
+				"openriti.dev/component": name,
 			},
 		},
-		Spec: openchoreov1alpha1.ComponentSpec{
-			Owner: openchoreov1alpha1.ComponentOwner{ProjectName: projectName},
-			ComponentType: openchoreov1alpha1.ComponentTypeRef{
-				Kind: openchoreov1alpha1.ComponentTypeRefKindClusterComponentType,
+		Spec: openritiv1alpha1.ComponentSpec{
+			Owner: openritiv1alpha1.ComponentOwner{ProjectName: projectName},
+			ComponentType: openritiv1alpha1.ComponentTypeRef{
+				Kind: openritiv1alpha1.ComponentTypeRefKindClusterComponentType,
 				Name: "deployment/service",
 			},
 			AutoDeploy: false,
-			Workflow: &openchoreov1alpha1.ComponentWorkflowConfig{
-				Kind:       openchoreov1alpha1.WorkflowRefKindClusterWorkflow,
+			Workflow: &openritiv1alpha1.ComponentWorkflowConfig{
+				Kind:       openritiv1alpha1.WorkflowRefKindClusterWorkflow,
 				Name:       "dockerfile-builder",
 				Parameters: &runtime.RawExtension{Raw: raw},
 			},
@@ -326,19 +326,19 @@ func privateRepoWorkflowRunYAML(componentName, runName, secretRef string) string
 	if err != nil {
 		panic(err)
 	}
-	wfr := &openchoreov1alpha1.WorkflowRun{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "WorkflowRun"},
+	wfr := &openritiv1alpha1.WorkflowRun{
+		TypeMeta: metav1.TypeMeta{APIVersion: openRitiAPIVer, Kind: "WorkflowRun"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      runName,
 			Namespace: cpNs,
 			Labels: map[string]string{
-				"openchoreo.dev/project":   projectName,
-				"openchoreo.dev/component": componentName,
+				"openriti.dev/project":   projectName,
+				"openriti.dev/component": componentName,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkflowRunSpec{
-			Workflow: openchoreov1alpha1.WorkflowRunConfig{
-				Kind:       openchoreov1alpha1.WorkflowRefKindClusterWorkflow,
+		Spec: openritiv1alpha1.WorkflowRunSpec{
+			Workflow: openritiv1alpha1.WorkflowRunConfig{
+				Kind:       openritiv1alpha1.WorkflowRefKindClusterWorkflow,
 				Name:       "dockerfile-builder",
 				Parameters: &runtime.RawExtension{Raw: raw},
 			},
@@ -356,9 +356,9 @@ func testerPodYAML(dpNamespace string) string {
 			Name:      "build-tester",
 			Namespace: dpNamespace,
 			Labels: map[string]string{
-				"app":                       "build-tester",
-				"openchoreo.dev/project":    projectName,
-				"openchoreo.dev/managed-by": "e2e-build",
+				"app":                     "build-tester",
+				"openriti.dev/project":    projectName,
+				"openriti.dev/managed-by": "e2e-build",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{
@@ -386,12 +386,12 @@ func externalRefsFixtureYAML() string {
 	runName := componentExternalRefs + "-run-01"
 
 	secretRef := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "SecretReference",
 		"metadata": map[string]any{
 			"name":      secretRefName,
 			"namespace": cpNs,
-			"labels":    map[string]string{"openchoreo.dev/managed-by": "e2e-build"},
+			"labels":    map[string]string{"openriti.dev/managed-by": "e2e-build"},
 		},
 		"spec": map[string]any{
 			"template":        map[string]any{"type": "Opaque"},
@@ -404,7 +404,7 @@ func externalRefsFixtureYAML() string {
 	}
 
 	workflow := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "Workflow",
 		"metadata": map[string]any{
 			"name":      wfName,
@@ -415,7 +415,7 @@ func externalRefsFixtureYAML() string {
 			"ttlAfterCompletion": "1h",
 			"externalRefs": []any{map[string]any{
 				"id":         "app-config",
-				"apiVersion": openChoreoAPIVer,
+				"apiVersion": openRitiAPIVer,
 				"kind":       "SecretReference",
 				"name":       secretRefName,
 			}},
@@ -426,7 +426,7 @@ func externalRefsFixtureYAML() string {
 					"name":      "${metadata.workflowRunName}",
 					"namespace": "${metadata.namespace}",
 					"labels": map[string]any{
-						"openchoreo.dev/e2e-cel-probe": "${externalRefs['app-config'].spec.refreshInterval}",
+						"openriti.dev/e2e-cel-probe": "${externalRefs['app-config'].spec.refreshInterval}",
 					},
 				},
 				"spec": map[string]any{
@@ -446,13 +446,13 @@ func externalRefsFixtureYAML() string {
 	}
 
 	wfRun := map[string]any{
-		"apiVersion": openChoreoAPIVer,
+		"apiVersion": openRitiAPIVer,
 		"kind":       "WorkflowRun",
 		"metadata": map[string]any{
 			"name":      runName,
 			"namespace": cpNs,
 			"labels": map[string]string{
-				"openchoreo.dev/managed-by": "e2e-build",
+				"openriti.dev/managed-by": "e2e-build",
 			},
 		},
 		"spec": map[string]any{

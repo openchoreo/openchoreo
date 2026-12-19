@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -9,13 +9,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/bindingrevision"
-	releasebindingsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/releasebinding"
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/testutil"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/bindingrevision"
+	releasebindingsvc "github.com/openriti-platform/openriti/internal/openriti-api/services/releasebinding"
+	"github.com/openriti-platform/openriti/internal/openriti-api/services/testutil"
 )
 
-// These specs run the openchoreo-api rollback service against the apiserver
+// These specs run the openriti-api rollback service against the apiserver
 // and then the ReleaseBinding controller, to show what the rollback leaves
 // behind once the controller has reconciled it.
 var _ = Describe("ReleaseBinding rollback of a GitOps-managed binding", func() {
@@ -84,12 +84,12 @@ var _ = Describe("ReleaseBinding rollback of a GitOps-managed binding", func() {
 		forceDelete(rbName)
 		forceDeleteRelease(compName + "-" + envName)
 		for _, obj := range []client.Object{
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crA}},
-			&openchoreov1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crB}},
-			&openchoreov1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
-			&openchoreov1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
-			&openchoreov1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
-			&openchoreov1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project}},
+			&openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crA}},
+			&openritiv1alpha1.ComponentRelease{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crB}},
+			&openritiv1alpha1.Environment{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName}},
+			&openritiv1alpha1.DataPlane{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName}},
+			&openritiv1alpha1.Component{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName}},
+			&openritiv1alpha1.Project{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: project}},
 		} {
 			_ = k8sClient.Delete(ctx, obj)
 		}

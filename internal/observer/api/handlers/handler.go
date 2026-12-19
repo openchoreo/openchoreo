@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -11,14 +11,14 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	observermiddleware "github.com/openchoreo/openchoreo/internal/observer/middleware"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	"github.com/openchoreo/openchoreo/internal/server/middleware"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
-	apilogger "github.com/openchoreo/openchoreo/internal/server/middleware/logger"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	observermiddleware "github.com/openriti-platform/openriti/internal/observer/middleware"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	"github.com/openriti-platform/openriti/internal/server/middleware"
+	"github.com/openriti-platform/openriti/internal/server/middleware/audit"
+	apilogger "github.com/openriti-platform/openriti/internal/server/middleware/logger"
 )
 
 // baseHandler holds state shared by Handler and InternalHandler.
@@ -131,7 +131,7 @@ type ObserverMiddlewareOptions struct {
 }
 
 // ObserverMiddlewares returns the ordered middleware chain for the generated
-// public OpenAPI routes, mirroring openchoreo-api's OpenAPIMiddlewares.
+// public OpenAPI routes, mirroring openriti-api's OpenAPIMiddlewares.
 //
 // oapi-codegen applies these last-to-first, so the last entry is outermost:
 //

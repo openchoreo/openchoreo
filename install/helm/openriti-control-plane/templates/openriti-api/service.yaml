@@ -1,0 +1,29 @@
+{{- if .Values.openritiApi.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "openriti-control-plane.openritiApi.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openriti-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-server
+spec:
+  type: {{ .Values.openritiApi.service.type }}
+  {{- if and (eq .Values.openritiApi.service.type "NodePort") .Values.openritiApi.service.nodePort }}
+  ports:
+  - port: {{ .Values.openritiApi.service.port }}
+    targetPort: http
+    protocol: TCP
+    name: http
+    nodePort: {{ .Values.openritiApi.service.nodePort }}
+  {{- else }}
+  ports:
+  - port: {{ .Values.openritiApi.service.port }}
+    targetPort: http
+    protocol: TCP
+    name: http
+  {{- end }}
+  selector:
+    app.kubernetes.io/component: api-server
+    {{- include "openriti-control-plane.selectorLabels" . | nindent 4 }}
+{{- end }}

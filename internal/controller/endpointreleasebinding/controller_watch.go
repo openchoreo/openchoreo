@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointreleasebinding
@@ -11,8 +11,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // listBindingsForReleaseBinding re-enqueues the EndpointReleaseBindings that
@@ -22,10 +22,10 @@ import (
 // whose pinned release names the component, so a component's status churn
 // does not wake every Endpoint in the project.
 func (r *Reconciler) listBindingsForReleaseBinding(ctx context.Context, obj client.Object) []reconcile.Request {
-	rb := obj.(*openchoreov1alpha1.ReleaseBinding)
+	rb := obj.(*openritiv1alpha1.ReleaseBinding)
 	logger := log.FromContext(ctx)
 
-	bindings := &openchoreov1alpha1.EndpointReleaseBindingList{}
+	bindings := &openritiv1alpha1.EndpointReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(rb.Namespace)); err != nil {
 		logger.Error(err, "Failed to list EndpointReleaseBindings for ReleaseBinding watch")
 		return nil
@@ -39,7 +39,7 @@ func (r *Reconciler) listBindingsForReleaseBinding(ctx context.Context, obj clie
 			b.Spec.EndpointRelease == "" {
 			continue
 		}
-		release := &openchoreov1alpha1.EndpointRelease{}
+		release := &openritiv1alpha1.EndpointRelease{}
 		if err := r.Get(ctx, types.NamespacedName{Name: b.Spec.EndpointRelease, Namespace: b.Namespace}, release); err != nil {
 			// A missing release is reported by the binding's own reconcile.
 			continue
@@ -56,10 +56,10 @@ func (r *Reconciler) listBindingsForReleaseBinding(ctx context.Context, obj clie
 // as ReleaseLineNotFound recovers when the line is created, and the reverse
 // when it is deleted.
 func (r *Reconciler) listBindingsForReleaseLine(ctx context.Context, obj client.Object) []reconcile.Request {
-	line := obj.(*openchoreov1alpha1.ReleaseLine)
+	line := obj.(*openritiv1alpha1.ReleaseLine)
 	logger := log.FromContext(ctx)
 
-	bindings := &openchoreov1alpha1.EndpointReleaseBindingList{}
+	bindings := &openritiv1alpha1.EndpointReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(line.Namespace)); err != nil {
 		logger.Error(err, "Failed to list EndpointReleaseBindings for ReleaseLine watch")
 		return nil
@@ -71,7 +71,7 @@ func (r *Reconciler) listBindingsForReleaseLine(ctx context.Context, obj client.
 		if b.Spec.Owner.ProjectName != line.Spec.Owner.ProjectName || b.Spec.EndpointRelease == "" {
 			continue
 		}
-		release := &openchoreov1alpha1.EndpointRelease{}
+		release := &openritiv1alpha1.EndpointRelease{}
 		if err := r.Get(ctx, types.NamespacedName{Name: b.Spec.EndpointRelease, Namespace: b.Namespace}, release); err != nil {
 			continue
 		}
@@ -84,7 +84,7 @@ func (r *Reconciler) listBindingsForReleaseLine(ctx context.Context, obj client.
 
 // routesToReleaseLine reports whether any Component backend of the release
 // names the component's line.
-func routesToReleaseLine(release *openchoreov1alpha1.EndpointRelease, componentName, line string) bool {
+func routesToReleaseLine(release *openritiv1alpha1.EndpointRelease, componentName, line string) bool {
 	for _, ref := range release.Spec.BackendRefs {
 		if ref.Component != nil && ref.Component.Name == componentName && ref.Component.ReleaseLine == line {
 			return true
@@ -95,7 +95,7 @@ func routesToReleaseLine(release *openchoreov1alpha1.EndpointRelease, componentN
 
 // routesToComponent reports whether any Component backend of the release names
 // the component, on any of its lines.
-func routesToComponent(release *openchoreov1alpha1.EndpointRelease, componentName string) bool {
+func routesToComponent(release *openritiv1alpha1.EndpointRelease, componentName string) bool {
 	for _, ref := range release.Spec.BackendRefs {
 		if ref.Component != nil && ref.Component.Name == componentName {
 			return true
@@ -107,32 +107,32 @@ func routesToComponent(release *openchoreov1alpha1.EndpointRelease, componentNam
 // listBindingsForEndpointRelease re-enqueues the bindings pinned to the
 // release, waking a binding authored before the release it names was cut.
 func (r *Reconciler) listBindingsForEndpointRelease(ctx context.Context, obj client.Object) []reconcile.Request {
-	release := obj.(*openchoreov1alpha1.EndpointRelease)
+	release := obj.(*openritiv1alpha1.EndpointRelease)
 	return r.ownedBindings(ctx, release.Namespace, release.Spec.Owner.EndpointName,
-		func(b *openchoreov1alpha1.EndpointReleaseBinding) bool {
+		func(b *openritiv1alpha1.EndpointReleaseBinding) bool {
 			return b.Spec.EndpointRelease == release.Name
 		})
 }
 
 // listBindingsForEndpoint re-enqueues the Endpoint's bindings.
 func (r *Reconciler) listBindingsForEndpoint(ctx context.Context, obj client.Object) []reconcile.Request {
-	ep := obj.(*openchoreov1alpha1.Endpoint)
+	ep := obj.(*openritiv1alpha1.Endpoint)
 	return r.ownedBindings(ctx, ep.Namespace, ep.Name, nil)
 }
 
 // listBindingsForEnvironment re-enqueues bindings in the Environment's
 // namespace that target it.
 func (r *Reconciler) listBindingsForEnvironment(ctx context.Context, obj client.Object) []reconcile.Request {
-	env := obj.(*openchoreov1alpha1.Environment)
-	return r.bindingsFiltered(ctx, env.Namespace, func(b *openchoreov1alpha1.EndpointReleaseBinding) bool {
+	env := obj.(*openritiv1alpha1.Environment)
+	return r.bindingsFiltered(ctx, env.Namespace, func(b *openritiv1alpha1.EndpointReleaseBinding) bool {
 		return b.Spec.Environment == env.Name
 	})
 }
 
 // listBindingsForProject re-enqueues bindings owned by the Project.
 func (r *Reconciler) listBindingsForProject(ctx context.Context, obj client.Object) []reconcile.Request {
-	project := obj.(*openchoreov1alpha1.Project)
-	return r.bindingsFiltered(ctx, project.Namespace, func(b *openchoreov1alpha1.EndpointReleaseBinding) bool {
+	project := obj.(*openritiv1alpha1.Project)
+	return r.bindingsFiltered(ctx, project.Namespace, func(b *openritiv1alpha1.EndpointReleaseBinding) bool {
 		return b.Spec.Owner.ProjectName == project.Name
 	})
 }
@@ -140,11 +140,11 @@ func (r *Reconciler) listBindingsForProject(ctx context.Context, obj client.Obje
 // listBindingsForDataPlane re-enqueues bindings whose Environment uses the
 // DataPlane.
 func (r *Reconciler) listBindingsForDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	dp := obj.(*openchoreov1alpha1.DataPlane)
-	return r.bindingsForReferencedEnvironments(ctx, dp.Namespace, func(env *openchoreov1alpha1.Environment) bool {
+	dp := obj.(*openritiv1alpha1.DataPlane)
+	return r.bindingsForReferencedEnvironments(ctx, dp.Namespace, func(env *openritiv1alpha1.Environment) bool {
 		ref := env.Spec.DataPlaneRef
 		return ref != nil &&
-			ref.Kind != openchoreov1alpha1.DataPlaneRefKindClusterDataPlane &&
+			ref.Kind != openritiv1alpha1.DataPlaneRefKindClusterDataPlane &&
 			ref.Name == dp.Name
 	})
 }
@@ -152,11 +152,11 @@ func (r *Reconciler) listBindingsForDataPlane(ctx context.Context, obj client.Ob
 // listBindingsForClusterDataPlane re-enqueues bindings, cluster-wide, whose
 // Environment uses the ClusterDataPlane.
 func (r *Reconciler) listBindingsForClusterDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	cdp := obj.(*openchoreov1alpha1.ClusterDataPlane)
-	return r.bindingsForReferencedEnvironments(ctx, "", func(env *openchoreov1alpha1.Environment) bool {
+	cdp := obj.(*openritiv1alpha1.ClusterDataPlane)
+	return r.bindingsForReferencedEnvironments(ctx, "", func(env *openritiv1alpha1.Environment) bool {
 		ref := env.Spec.DataPlaneRef
 		return ref != nil &&
-			ref.Kind == openchoreov1alpha1.DataPlaneRefKindClusterDataPlane &&
+			ref.Kind == openritiv1alpha1.DataPlaneRefKindClusterDataPlane &&
 			ref.Name == cdp.Name
 	})
 }
@@ -166,9 +166,9 @@ func (r *Reconciler) listBindingsForClusterDataPlane(ctx context.Context, obj cl
 func (r *Reconciler) ownedBindings(
 	ctx context.Context,
 	namespace, endpointName string,
-	match func(*openchoreov1alpha1.EndpointReleaseBinding) bool,
+	match func(*openritiv1alpha1.EndpointReleaseBinding) bool,
 ) []reconcile.Request {
-	bindings := &openchoreov1alpha1.EndpointReleaseBindingList{}
+	bindings := &openritiv1alpha1.EndpointReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(namespace),
 		client.MatchingFields{controller.IndexKeyEndpointReleaseBindingOwnerEndpointName: endpointName}); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list EndpointReleaseBindings by owner", "endpoint", endpointName)
@@ -189,13 +189,13 @@ func (r *Reconciler) ownedBindings(
 func (r *Reconciler) bindingsForReferencedEnvironments(
 	ctx context.Context,
 	namespace string,
-	match func(*openchoreov1alpha1.Environment) bool,
+	match func(*openritiv1alpha1.Environment) bool,
 ) []reconcile.Request {
 	opts := []client.ListOption{}
 	if namespace != "" {
 		opts = append(opts, client.InNamespace(namespace))
 	}
-	envs := &openchoreov1alpha1.EnvironmentList{}
+	envs := &openritiv1alpha1.EnvironmentList{}
 	if err := r.List(ctx, envs, opts...); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list Environments for EndpointReleaseBinding watch")
 		return nil
@@ -211,7 +211,7 @@ func (r *Reconciler) bindingsForReferencedEnvironments(
 		return nil
 	}
 
-	bindings := &openchoreov1alpha1.EndpointReleaseBindingList{}
+	bindings := &openritiv1alpha1.EndpointReleaseBindingList{}
 	if err := r.List(ctx, bindings, opts...); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list EndpointReleaseBindings for environment watch")
 		return nil
@@ -230,9 +230,9 @@ func (r *Reconciler) bindingsForReferencedEnvironments(
 func (r *Reconciler) bindingsFiltered(
 	ctx context.Context,
 	namespace string,
-	match func(*openchoreov1alpha1.EndpointReleaseBinding) bool,
+	match func(*openritiv1alpha1.EndpointReleaseBinding) bool,
 ) []reconcile.Request {
-	bindings := &openchoreov1alpha1.EndpointReleaseBindingList{}
+	bindings := &openritiv1alpha1.EndpointReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(namespace)); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list EndpointReleaseBindings")
 		return nil
@@ -246,6 +246,6 @@ func (r *Reconciler) bindingsFiltered(
 	return requests
 }
 
-func requestFor(b *openchoreov1alpha1.EndpointReleaseBinding) reconcile.Request {
+func requestFor(b *openritiv1alpha1.EndpointReleaseBinding) reconcile.Request {
 	return reconcile.Request{NamespacedName: types.NamespacedName{Name: b.Name, Namespace: b.Namespace}}
 }

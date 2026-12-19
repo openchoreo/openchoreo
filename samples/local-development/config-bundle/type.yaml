@@ -1,9 +1,9 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterResourceType
 metadata:
   name: config-bundle
   annotations:
-    openchoreo.dev/description: >-
+    openriti.dev/description: >-
       Platform-managed configuration bundle: a ConfigMap-backed settings
       document meant to be mounted as a file by the consuming workload.
 spec:

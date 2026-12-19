@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterdataplane
@@ -7,13 +7,14 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	gw "github.com/openchoreo/openchoreo/internal/clients/gateway"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/testutils/testgateway"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	gw "github.com/openriti-platform/openriti/internal/clients/gateway"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/testutils/testgateway"
 )
 
 // ---------------------------------------------------------------------------
@@ -140,14 +141,14 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 	r := &Reconciler{}
 
 	t.Run("returns false when no conditions set", func(t *testing.T) {
-		cdp := &openchoreov1alpha1.ClusterDataPlane{}
+		cdp := &openritiv1alpha1.ClusterDataPlane{}
 		if r.shouldIgnoreReconcile(cdp) {
 			t.Error("expected false when no conditions are set")
 		}
 	})
 
 	t.Run("returns true when Created condition is set", func(t *testing.T) {
-		cdp := &openchoreov1alpha1.ClusterDataPlane{}
+		cdp := &openritiv1alpha1.ClusterDataPlane{}
 		cdp.Status.Conditions = []metav1.Condition{
 			NewClusterDataPlaneCreatedCondition(1),
 		}
@@ -157,7 +158,7 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 	})
 
 	t.Run("returns false when only unrelated condition is set", func(t *testing.T) {
-		cdp := &openchoreov1alpha1.ClusterDataPlane{}
+		cdp := &openritiv1alpha1.ClusterDataPlane{}
 		cdp.Status.Conditions = []metav1.Condition{
 			{
 				Type:               "SomeOtherCondition",
@@ -172,7 +173,7 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 	})
 
 	t.Run("returns true when Created condition among multiple conditions", func(t *testing.T) {
-		cdp := &openchoreov1alpha1.ClusterDataPlane{}
+		cdp := &openritiv1alpha1.ClusterDataPlane{}
 		cdp.Status.Conditions = []metav1.Condition{
 			{
 				Type:               "SomeOtherCondition",
@@ -194,7 +195,7 @@ func TestShouldIgnoreReconcile(t *testing.T) {
 
 func TestPopulateAgentConnectionStatus_NilGateway(t *testing.T) {
 	r := &Reconciler{GatewayClient: nil}
-	cdp := &openchoreov1alpha1.ClusterDataPlane{}
+	cdp := &openritiv1alpha1.ClusterDataPlane{}
 
 	err := r.populateAgentConnectionStatus(context.Background(), cdp)
 	if err != nil {
@@ -210,7 +211,7 @@ func TestPopulateAgentConnectionStatus_NilGateway(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestClusterDataPlaneCleanupFinalizerValue(t *testing.T) {
-	const want = "openchoreo.dev/clusterdataplane-cleanup"
+	const want = "openriti.dev/clusterdataplane-cleanup"
 	if ClusterDataPlaneCleanupFinalizer != want {
 		t.Errorf("ClusterDataPlaneCleanupFinalizer: got %q, want %q", ClusterDataPlaneCleanupFinalizer, want)
 	}
@@ -291,9 +292,9 @@ func TestPopulateAgentConnectionStatus_RenotifiesOnMissingGrant(t *testing.T) {
 			defer shutdown()
 
 			r := &Reconciler{GatewayClient: gwClient}
-			cdp := &openchoreov1alpha1.ClusterDataPlane{
+			cdp := &openritiv1alpha1.ClusterDataPlane{
 				ObjectMeta: metav1.ObjectMeta{Name: "cdp-1"},
-				Spec:       openchoreov1alpha1.ClusterDataPlaneSpec{PlaneID: "plane-1"},
+				Spec:       openritiv1alpha1.ClusterDataPlaneSpec{PlaneID: "plane-1"},
 			}
 			if err := r.populateAgentConnectionStatus(context.Background(), cdp); err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -306,6 +307,49 @@ func TestPopulateAgentConnectionStatus_RenotifiesOnMissingGrant(t *testing.T) {
 			}
 			if cdp.Status.AgentConnection.Connected != tt.status.Connected {
 				t.Errorf("expected Connected=%v", tt.status.Connected)
+			}
+		})
+	}
+}
+
+// A status request can land on a gateway replica that does not own the agent's
+// connection and reports it connected without a LastSeen. That reading must
+// not clear the heartbeat an earlier one recorded.
+func TestPopulateAgentConnectionStatus_LastHeartbeatTime(t *testing.T) {
+	recorded := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
+	newer := recorded.Add(30 * time.Second)
+
+	tests := []struct {
+		name     string
+		lastSeen time.Time
+		want     time.Time
+	}{
+		{name: "no LastSeen keeps the recorded heartbeat", want: recorded},
+		{name: "newer LastSeen advances the heartbeat", lastSeen: newer, want: newer},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gwClient, _, shutdown := testgateway.StartFakeGateway(http.StatusOK, &gw.PlaneConnectionStatus{
+				Connected:       true,
+				ConnectedAgents: 1,
+				LastSeen:        tt.lastSeen,
+			})
+			defer shutdown()
+
+			r := &Reconciler{GatewayClient: gwClient}
+			plane := &openritiv1alpha1.ClusterDataPlane{
+				ObjectMeta: metav1.ObjectMeta{Name: "plane-1"},
+			}
+			plane.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
+				Connected:         true,
+				LastHeartbeatTime: &metav1.Time{Time: recorded},
+			}
+			if err := r.populateAgentConnectionStatus(context.Background(), plane); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			got := plane.Status.AgentConnection.LastHeartbeatTime
+			if got == nil || !got.Time.Equal(tt.want) {
+				t.Errorf("LastHeartbeatTime = %v, want %v", got, tt.want)
 			}
 		})
 	}

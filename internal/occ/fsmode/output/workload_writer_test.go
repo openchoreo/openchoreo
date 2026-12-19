@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package output
@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/occ/fsmode"
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/occ/fsmode"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func buildIndex(t *testing.T, entries ...*index.ResourceEntry) *fsmode.Index {
@@ -28,7 +28,7 @@ func buildIndex(t *testing.T, entries ...*index.ResourceEntry) *fsmode.Index {
 
 func makeEntry(kind, namespace, name, filePath string, extra map[string]any) *index.ResourceEntry {
 	obj := map[string]any{
-		"apiVersion": "openchoreo.dev/v1alpha1",
+		"apiVersion": "openriti.dev/v1alpha1",
 		"kind":       kind,
 		"metadata": map[string]any{
 			"name":      name,
@@ -48,10 +48,10 @@ func TestWriteWorkload(t *testing.T) {
 		idx := buildIndex(t)
 		w := NewWorkloadWriter(idx)
 
-		wl := &openchoreov1alpha1.Workload{}
+		wl := &openritiv1alpha1.Workload{}
 		wl.SetName("my-workload")
 		wl.SetNamespace("ns")
-		wl.SetGroupVersionKind(openchoreov1alpha1.GroupVersion.WithKind("Workload"))
+		wl.SetGroupVersionKind(openritiv1alpha1.GroupVersion.WithKind("Workload"))
 		wl.Spec.Owner.ProjectName = "proj"
 		wl.Spec.Owner.ComponentName = "comp"
 		wl.Spec.Container.Image = "nginx:latest"
@@ -79,10 +79,10 @@ func TestWriteWorkload(t *testing.T) {
 		idx := buildIndex(t)
 		w := NewWorkloadWriter(idx)
 
-		wl := &openchoreov1alpha1.Workload{}
+		wl := &openritiv1alpha1.Workload{}
 		wl.SetName("my-workload")
 		wl.SetNamespace("ns")
-		wl.SetGroupVersionKind(openchoreov1alpha1.GroupVersion.WithKind("Workload"))
+		wl.SetGroupVersionKind(openritiv1alpha1.GroupVersion.WithKind("Workload"))
 		wl.Spec.Owner.ProjectName = "proj"
 		wl.Spec.Owner.ComponentName = "comp"
 		wl.Spec.Container.Image = "nginx:latest"

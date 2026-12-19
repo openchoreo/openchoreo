@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package component
@@ -10,9 +10,9 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/context"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/context"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 // resourceKind is a helper struct to identify resource type before full unmarshalling
@@ -148,23 +148,23 @@ func buildRenderInputFromSample(tb testing.TB, samplePath string) *RenderInput {
 			EnvironmentName: "development",
 			EnvironmentUID:  "d4e5f6a7-8901-23de-f012-4567890abcde",
 			Labels: map[string]string{
-				"openchoreo.dev/namespace":       "demo-namespace",
-				"openchoreo.dev/project":         "demo-project",
-				"openchoreo.dev/component":       "demo-app",
-				"openchoreo.dev/environment":     "development",
-				"openchoreo.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
-				"openchoreo.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
-				"openchoreo.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
+				"openriti.dev/namespace":       "demo-namespace",
+				"openriti.dev/project":         "demo-project",
+				"openriti.dev/component":       "demo-app",
+				"openriti.dev/environment":     "development",
+				"openriti.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+				"openriti.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
+				"openriti.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
 			},
 			Annotations: map[string]string{},
 			PodSelectors: map[string]string{
-				"openchoreo.dev/namespace":       "dp-demo-project-development-x1y2z3w4",
-				"openchoreo.dev/project":         "demo-project",
-				"openchoreo.dev/component":       "demo-app",
-				"openchoreo.dev/environment":     "development",
-				"openchoreo.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
-				"openchoreo.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
-				"openchoreo.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
+				"openriti.dev/namespace":       "dp-demo-project-development-x1y2z3w4",
+				"openriti.dev/project":         "demo-project",
+				"openriti.dev/component":       "demo-app",
+				"openriti.dev/environment":     "development",
+				"openriti.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+				"openriti.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
+				"openriti.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
 			},
 		},
 	}
@@ -268,7 +268,7 @@ func BenchmarkPipeline_RenderWithRealSample_NewPipelinePerRender(b *testing.B) {
 // to establish a baseline for comparison.
 func BenchmarkPipeline_RenderSimple(b *testing.B) {
 	componentYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-app
@@ -279,7 +279,7 @@ spec:
 `
 
 	componentTypeYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: test-type
@@ -320,7 +320,7 @@ spec:
 `
 
 	workloadYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: test-workload
@@ -328,7 +328,7 @@ spec: {}
 `
 
 	environmentYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: dev
@@ -346,7 +346,7 @@ spec:
 `
 
 	dataplaneYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: DataPlane
 metadata:
   name: dev-dataplane
@@ -427,11 +427,11 @@ spec:
 			EnvironmentName: "dev",
 			EnvironmentUID:  "d4e5f6a7-8901-23de-f012-4567890abcde",
 			Labels: map[string]string{
-				"openchoreo.dev/component": "test-app",
+				"openriti.dev/component": "test-app",
 			},
 			Annotations: map[string]string{},
 			PodSelectors: map[string]string{
-				"openchoreo.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+				"openriti.dev/component-uid": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
 			},
 		},
 	}
@@ -458,7 +458,7 @@ spec:
 // which is affected by context cloning.
 func BenchmarkPipeline_RenderWithForEach(b *testing.B) {
 	componentYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: test-app
@@ -478,7 +478,7 @@ spec:
 `
 
 	componentTypeYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ComponentType
 metadata:
   name: test-type
@@ -506,7 +506,7 @@ spec:
 `
 
 	workloadYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: test-workload
@@ -514,7 +514,7 @@ spec: {}
 `
 
 	environmentYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   name: dev
@@ -532,7 +532,7 @@ spec:
 `
 
 	dataplaneYAML := `
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: DataPlane
 metadata:
   name: dev-dataplane
@@ -613,23 +613,23 @@ spec:
 			EnvironmentName: "dev",
 			EnvironmentUID:  "d4e5f6a7-8901-23de-f012-4567890abcde",
 			Labels: map[string]string{
-				"openchoreo.dev/namespace":       "test-namespace",
-				"openchoreo.dev/project":         "test-project",
-				"openchoreo.dev/component":       "test-app",
-				"openchoreo.dev/environment":     "dev",
-				"openchoreo.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
-				"openchoreo.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
-				"openchoreo.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
+				"openriti.dev/namespace":       "test-namespace",
+				"openriti.dev/project":         "test-project",
+				"openriti.dev/component":       "test-app",
+				"openriti.dev/environment":     "dev",
+				"openriti.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+				"openriti.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
+				"openriti.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
 			},
 			Annotations: map[string]string{},
 			PodSelectors: map[string]string{
-				"openchoreo.dev/namespace":       "test-namespace",
-				"openchoreo.dev/project":         "test-project",
-				"openchoreo.dev/component":       "test-app",
-				"openchoreo.dev/environment":     "dev",
-				"openchoreo.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
-				"openchoreo.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
-				"openchoreo.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
+				"openriti.dev/namespace":       "test-namespace",
+				"openriti.dev/project":         "test-project",
+				"openriti.dev/component":       "test-app",
+				"openriti.dev/environment":     "dev",
+				"openriti.dev/component-uid":   "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+				"openriti.dev/environment-uid": "d4e5f6a7-8901-23de-f012-4567890abcde",
+				"openriti.dev/project-uid":     "b2c3d4e5-6789-01bc-def0-234567890abc",
 			},
 		},
 	}

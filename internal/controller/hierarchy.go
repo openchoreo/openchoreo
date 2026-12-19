@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -14,10 +14,10 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
-// This file contains the helper functions to get the Choreo specific parent objects from the Kubernetes objects.
+// This file contains the helper functions to get the OpenRiti-specific parent objects from the Kubernetes objects.
 
 // HierarchyNotFoundError is an error type that is used to indicate that a parent object in the hierarchy is not found.
 type HierarchyNotFoundError struct {
@@ -89,7 +89,7 @@ func objWithName(obj client.Object, name string) client.Object {
 // It uses the DataPlaneRef field in the Environment to find the DataPlane object.
 // Note: This function only returns DataPlane, not ClusterDataPlane. For environments
 // referencing ClusterDataPlane, use GetDataPlaneFromRef from reference.go.
-func GetDataPlaneByEnvironment(ctx context.Context, c client.Client, env *openchoreov1alpha1.Environment) (*openchoreov1alpha1.DataPlane, error) {
+func GetDataPlaneByEnvironment(ctx context.Context, c client.Client, env *openritiv1alpha1.Environment) (*openritiv1alpha1.DataPlane, error) {
 	ref := env.Spec.DataPlaneRef
 
 	// Determine the plane name and kind
@@ -102,22 +102,22 @@ func GetDataPlaneByEnvironment(ctx context.Context, c client.Client, env *opench
 		isClusterScope = false
 	} else {
 		planeName = ref.Name
-		isClusterScope = ref.Kind == openchoreov1alpha1.DataPlaneRefKindClusterDataPlane
+		isClusterScope = ref.Kind == openritiv1alpha1.DataPlaneRefKindClusterDataPlane
 	}
 
 	if isClusterScope {
 		// For ClusterDataPlane references, this function cannot return the correct type
-		return nil, NewHierarchyNotFoundError(env, objWithName(&openchoreov1alpha1.DataPlane{}, planeName),
+		return nil, NewHierarchyNotFoundError(env, objWithName(&openritiv1alpha1.DataPlane{}, planeName),
 			objWithName(&corev1.Namespace{}, env.GetNamespace()),
 		)
 	}
 
-	dataPlane := &openchoreov1alpha1.DataPlane{}
+	dataPlane := &openritiv1alpha1.DataPlane{}
 	key := client.ObjectKey{Namespace: env.Namespace, Name: planeName}
 
 	if err := c.Get(ctx, key, dataPlane); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil, NewHierarchyNotFoundError(env, objWithName(&openchoreov1alpha1.DataPlane{}, planeName),
+			return nil, NewHierarchyNotFoundError(env, objWithName(&openritiv1alpha1.DataPlane{}, planeName),
 				objWithName(&corev1.Namespace{}, env.GetNamespace()),
 			)
 		}

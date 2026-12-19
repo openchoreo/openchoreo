@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -19,22 +19,22 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	dpkubernetes "github.com/openriti-platform/openriti/internal/dataplane/kubernetes"
 )
 
 var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 	finCtx := context.Background()
 
-	newBinding := func(name string, withFinalizer bool) *openchoreov1alpha1.ProjectReleaseBinding {
+	newBinding := func(name string, withFinalizer bool) *openritiv1alpha1.ProjectReleaseBinding {
 		om := metav1.ObjectMeta{Name: name, Namespace: "default"}
 		if withFinalizer {
 			om.Finalizers = []string{ProjectReleaseBindingFinalizer}
 		}
-		return &openchoreov1alpha1.ProjectReleaseBinding{
+		return &openritiv1alpha1.ProjectReleaseBinding{
 			ObjectMeta: om,
-			Spec: openchoreov1alpha1.ProjectReleaseBindingSpec{
-				Owner: openchoreov1alpha1.ProjectReleaseBindingOwner{
+			Spec: openritiv1alpha1.ProjectReleaseBindingSpec{
+				Owner: openritiv1alpha1.ProjectReleaseBindingOwner{
 					ProjectName: "p",
 				},
 				Environment:    "dev",
@@ -46,18 +46,18 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 	// newRenderedRelease produces an RR with the same name the controller
 	// derives from {ProjectName=p, Environment=dev} via makeRenderedReleaseName,
 	// which is what every binding in this suite uses.
-	newRenderedRelease := func() *openchoreov1alpha1.RenderedRelease {
-		return &openchoreov1alpha1.RenderedRelease{
+	newRenderedRelease := func() *openritiv1alpha1.RenderedRelease {
+		return &openritiv1alpha1.RenderedRelease{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      dpkubernetes.GenerateK8sName("p_p", "dev"),
 				Namespace: "default",
 			},
-			Spec: openchoreov1alpha1.RenderedReleaseSpec{
-				Owner: openchoreov1alpha1.RenderedReleaseOwner{
+			Spec: openritiv1alpha1.RenderedReleaseSpec{
+				Owner: openritiv1alpha1.RenderedReleaseOwner{
 					ProjectName: "p",
 				},
 				EnvironmentName: "dev",
-				TargetPlane:     openchoreov1alpha1.TargetPlaneDataPlane,
+				TargetPlane:     openritiv1alpha1.TargetPlaneDataPlane,
 			},
 		}
 	}
@@ -66,7 +66,7 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		return fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(objs...).
-			WithStatusSubresource(&openchoreov1alpha1.ProjectReleaseBinding{}).
+			WithStatusSubresource(&openritiv1alpha1.ProjectReleaseBinding{}).
 			Build()
 	}
 
@@ -91,7 +91,7 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		_, err := r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		updated := &openchoreov1alpha1.ProjectReleaseBinding{}
+		updated := &openritiv1alpha1.ProjectReleaseBinding{}
 		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), updated)).To(Succeed())
 		cond := meta.FindStatusCondition(updated.Status.Conditions, string(ConditionFinalizing))
 		Expect(cond).NotTo(BeNil())
@@ -106,10 +106,10 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ProjectReleaseBinding{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ProjectReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "binding should be GC'd after finalizer is cleared")
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "RenderedRelease should be deleted")
 	})
 
@@ -128,7 +128,7 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req)
 		Expect(err).NotTo(HaveOccurred())
 
-		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ProjectReleaseBinding{})
+		err = cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ProjectReleaseBinding{})
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 	})
 
@@ -191,8 +191,8 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(BeNumerically(">", 0))
 
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openchoreov1alpha1.RenderedRelease{})).To(Succeed())
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ProjectReleaseBinding{})).To(Succeed(),
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(rr), &openritiv1alpha1.RenderedRelease{})).To(Succeed())
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ProjectReleaseBinding{})).To(Succeed(),
 			"binding finalizer should be retained while its RenderedRelease lingers")
 	})
 
@@ -202,10 +202,10 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(b).
-			WithStatusSubresource(&openchoreov1alpha1.ProjectReleaseBinding{}).
+			WithStatusSubresource(&openritiv1alpha1.ProjectReleaseBinding{}).
 			WithInterceptorFuncs(interceptor.Funcs{
 				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-					if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+					if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
 						return transientErr
 					}
 					return c.Get(ctx, key, obj, opts...)
@@ -222,7 +222,7 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		_, err = r.Reconcile(finCtx, req) // 2nd: RR Get fails → error propagates
 		Expect(err).To(HaveOccurred())
 
-		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), &openchoreov1alpha1.ProjectReleaseBinding{})).To(Succeed(),
+		Expect(cli.Get(finCtx, client.ObjectKeyFromObject(b), &openritiv1alpha1.ProjectReleaseBinding{})).To(Succeed(),
 			"binding finalizer must be retained when the RR lookup fails")
 	})
 
@@ -233,10 +233,10 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(b, rr).
-			WithStatusSubresource(&openchoreov1alpha1.ProjectReleaseBinding{}).
+			WithStatusSubresource(&openritiv1alpha1.ProjectReleaseBinding{}).
 			WithInterceptorFuncs(interceptor.Funcs{
 				Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-					if _, ok := obj.(*openchoreov1alpha1.RenderedRelease); ok {
+					if _, ok := obj.(*openritiv1alpha1.RenderedRelease); ok {
 						return errors.New("simulated delete error")
 					}
 					return c.Delete(ctx, obj, opts...)
@@ -260,10 +260,10 @@ var _ = Describe("ProjectReleaseBinding controller — finalize", func() {
 		cli := fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(b).
-			WithStatusSubresource(&openchoreov1alpha1.ProjectReleaseBinding{}).
+			WithStatusSubresource(&openritiv1alpha1.ProjectReleaseBinding{}).
 			WithInterceptorFuncs(interceptor.Funcs{
 				Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
-					if _, ok := obj.(*openchoreov1alpha1.ProjectReleaseBinding); ok {
+					if _, ok := obj.(*openritiv1alpha1.ProjectReleaseBinding); ok {
 						return errors.New("simulated update error")
 					}
 					return c.Update(ctx, obj, opts...)

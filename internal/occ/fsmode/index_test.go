@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package fsmode
@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/openchoreo/openchoreo/pkg/fsindex/index"
+	"github.com/openriti-platform/openriti/pkg/fsindex/index"
 )
 
 func TestExtractOwnerRef(t *testing.T) {
@@ -26,7 +26,7 @@ func TestExtractOwnerRef(t *testing.T) {
 			entry: &index.ResourceEntry{
 				Resource: &unstructured.Unstructured{
 					Object: map[string]any{
-						"apiVersion": "openchoreo.dev/v1alpha1",
+						"apiVersion": "openriti.dev/v1alpha1",
 						"kind":       "Component",
 						"metadata": map[string]any{
 							"name": "my-component",
@@ -47,7 +47,7 @@ func TestExtractOwnerRef(t *testing.T) {
 			entry: &index.ResourceEntry{
 				Resource: &unstructured.Unstructured{
 					Object: map[string]any{
-						"apiVersion": "openchoreo.dev/v1alpha1",
+						"apiVersion": "openriti.dev/v1alpha1",
 						"kind":       "ComponentRelease",
 						"metadata": map[string]any{
 							"name": "release-1",
@@ -74,7 +74,7 @@ func TestExtractOwnerRef(t *testing.T) {
 			entry: &index.ResourceEntry{
 				Resource: &unstructured.Unstructured{
 					Object: map[string]any{
-						"apiVersion": "openchoreo.dev/v1alpha1",
+						"apiVersion": "openriti.dev/v1alpha1",
 						"kind":       "Workload",
 						"metadata": map[string]any{
 							"name": "wl-1",
@@ -105,7 +105,7 @@ func addClusterComponentTypeEntry(t *testing.T, idx *index.Index, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterComponentType",
 				"metadata":   map[string]any{"name": name},
 				"spec": map[string]any{
@@ -124,7 +124,7 @@ func addClusterTraitEntry(t *testing.T, idx *index.Index, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ClusterTrait",
 				"metadata":   map[string]any{"name": name},
 				"spec":       map[string]any{},
@@ -138,16 +138,16 @@ func addClusterTraitEntry(t *testing.T, idx *index.Index, name string) {
 func TestGetClusterComponentType(t *testing.T) {
 	idx := index.New("/repo")
 	addClusterComponentTypeEntry(t, idx, "service")
-	ocIndex := WrapIndex(idx)
+	fsIndex := WrapIndex(idx)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetClusterComponentType("service")
+		entry, ok := fsIndex.GetClusterComponentType("service")
 		require.True(t, ok)
 		assert.Equal(t, "service", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetClusterComponentType("nonexistent")
+		_, ok := fsIndex.GetClusterComponentType("nonexistent")
 		assert.False(t, ok)
 	})
 }
@@ -155,16 +155,16 @@ func TestGetClusterComponentType(t *testing.T) {
 func TestGetClusterTrait(t *testing.T) {
 	idx := index.New("/repo")
 	addClusterTraitEntry(t, idx, "global-ingress")
-	ocIndex := WrapIndex(idx)
+	fsIndex := WrapIndex(idx)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetClusterTrait("global-ingress")
+		entry, ok := fsIndex.GetClusterTrait("global-ingress")
 		require.True(t, ok)
 		assert.Equal(t, "global-ingress", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetClusterTrait("nonexistent")
+		_, ok := fsIndex.GetClusterTrait("nonexistent")
 		assert.False(t, ok)
 	})
 }
@@ -172,16 +172,16 @@ func TestGetClusterTrait(t *testing.T) {
 func TestGetTypedClusterComponentType(t *testing.T) {
 	idx := index.New("/repo")
 	addClusterComponentTypeEntry(t, idx, "service")
-	ocIndex := WrapIndex(idx)
+	fsIndex := WrapIndex(idx)
 
 	t.Run("found", func(t *testing.T) {
-		cct, err := ocIndex.GetTypedClusterComponentType("service")
+		cct, err := fsIndex.GetTypedClusterComponentType("service")
 		require.NoError(t, err)
 		assert.Equal(t, "deployment", cct.Spec.WorkloadType)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, err := ocIndex.GetTypedClusterComponentType("nonexistent")
+		_, err := fsIndex.GetTypedClusterComponentType("nonexistent")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cluster component type")
 		assert.Contains(t, err.Error(), "nonexistent")
@@ -191,16 +191,16 @@ func TestGetTypedClusterComponentType(t *testing.T) {
 func TestGetTypedClusterTrait(t *testing.T) {
 	idx := index.New("/repo")
 	addClusterTraitEntry(t, idx, "global-ingress")
-	ocIndex := WrapIndex(idx)
+	fsIndex := WrapIndex(idx)
 
 	t.Run("found", func(t *testing.T) {
-		ct, err := ocIndex.GetTypedClusterTrait("global-ingress")
+		ct, err := fsIndex.GetTypedClusterTrait("global-ingress")
 		require.NoError(t, err)
 		require.NotNil(t, ct)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, err := ocIndex.GetTypedClusterTrait("nonexistent")
+		_, err := fsIndex.GetTypedClusterTrait("nonexistent")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cluster trait")
 		assert.Contains(t, err.Error(), "nonexistent")
@@ -214,7 +214,7 @@ func addComponentEntry(t *testing.T, idx *index.Index, namespace, name, projectN
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Component",
 				"metadata": map[string]any{
 					"name":      name,
@@ -240,7 +240,7 @@ func addComponentTypeEntry(t *testing.T, idx *index.Index, namespace, name strin
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentType",
 				"metadata": map[string]any{
 					"name":      name,
@@ -262,7 +262,7 @@ func addTraitEntry(t *testing.T, idx *index.Index, namespace, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Trait",
 				"metadata": map[string]any{
 					"name":      name,
@@ -281,7 +281,7 @@ func addWorkloadEntry(t *testing.T, idx *index.Index, namespace, name, projectNa
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Workload",
 				"metadata": map[string]any{
 					"name":      name,
@@ -308,7 +308,7 @@ func addComponentReleaseEntry(t *testing.T, idx *index.Index, namespace, name, p
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ComponentRelease",
 				"metadata": map[string]any{
 					"name":      name,
@@ -332,7 +332,7 @@ func addReleaseBindingEntry(t *testing.T, idx *index.Index, namespace, name, pro
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "ReleaseBinding",
 				"metadata": map[string]any{
 					"name":      name,
@@ -357,7 +357,7 @@ func addProjectEntry(t *testing.T, idx *index.Index, namespace, name string) {
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "Project",
 				"metadata": map[string]any{
 					"name":      name,
@@ -376,7 +376,7 @@ func addDeploymentPipelineEntry(t *testing.T, idx *index.Index, namespace, name 
 	entry := &index.ResourceEntry{
 		Resource: &unstructured.Unstructured{
 			Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       "DeploymentPipeline",
 				"metadata": map[string]any{
 					"name":      name,
@@ -438,222 +438,222 @@ func buildFullIndex(t *testing.T) *Index {
 }
 
 func TestGetComponent(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetComponent("ns1", "web-app")
+		entry, ok := fsIndex.GetComponent("ns1", "web-app")
 		require.True(t, ok)
 		assert.Equal(t, "web-app", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetComponent("ns1", "nonexistent")
+		_, ok := fsIndex.GetComponent("ns1", "nonexistent")
 		assert.False(t, ok)
 	})
 }
 
 func TestGetComponentType(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetComponentType("http-service")
+		entry, ok := fsIndex.GetComponentType("http-service")
 		require.True(t, ok)
 		assert.Equal(t, "http-service", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetComponentType("nonexistent")
+		_, ok := fsIndex.GetComponentType("nonexistent")
 		assert.False(t, ok)
 	})
 }
 
 func TestGetTrait(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetTrait("autoscaler")
+		entry, ok := fsIndex.GetTrait("autoscaler")
 		require.True(t, ok)
 		assert.Equal(t, "autoscaler", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetTrait("nonexistent")
+		_, ok := fsIndex.GetTrait("nonexistent")
 		assert.False(t, ok)
 	})
 }
 
 func TestGetWorkloadForComponent(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetWorkloadForComponent("proj-a", "web-app", "")
+		entry, ok := fsIndex.GetWorkloadForComponent("proj-a", "web-app", "")
 		require.True(t, ok)
 		assert.Equal(t, "web-app-workload", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetWorkloadForComponent("proj-a", "nonexistent", "")
+		_, ok := fsIndex.GetWorkloadForComponent("proj-a", "nonexistent", "")
 		assert.False(t, ok)
 	})
 }
 
 func TestGetTypedWorkloadForComponent(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		wl, err := ocIndex.GetTypedWorkloadForComponent("proj-a", "web-app", "")
+		wl, err := fsIndex.GetTypedWorkloadForComponent("proj-a", "web-app", "")
 		require.NoError(t, err)
 		require.NotNil(t, wl)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, err := ocIndex.GetTypedWorkloadForComponent("proj-a", "nonexistent", "")
+		_, err := fsIndex.GetTypedWorkloadForComponent("proj-a", "nonexistent", "")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "nonexistent")
 	})
 }
 
 func TestListComponents(t *testing.T) {
-	ocIndex := buildFullIndex(t)
-	components := ocIndex.ListComponents()
+	fsIndex := buildFullIndex(t)
+	components := fsIndex.ListComponents()
 	assert.Len(t, components, 3)
 }
 
 func TestListComponentsForProject(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("project with components", func(t *testing.T) {
-		components := ocIndex.ListComponentsForProject("proj-a")
+		components := fsIndex.ListComponentsForProject("proj-a")
 		assert.Len(t, components, 2)
 	})
 
 	t.Run("project with no components", func(t *testing.T) {
-		components := ocIndex.ListComponentsForProject("nonexistent")
+		components := fsIndex.ListComponentsForProject("nonexistent")
 		assert.Empty(t, components)
 	})
 }
 
 func TestListReleases(t *testing.T) {
-	ocIndex := buildFullIndex(t)
-	releases := ocIndex.ListReleases()
+	fsIndex := buildFullIndex(t)
+	releases := fsIndex.ListReleases()
 	assert.Len(t, releases, 2)
 }
 
 func TestListReleasesForComponent(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("component with releases", func(t *testing.T) {
-		releases := ocIndex.ListReleasesForComponent("proj-a", "web-app", "")
+		releases := fsIndex.ListReleasesForComponent("proj-a", "web-app", "")
 		assert.Len(t, releases, 2)
 	})
 
 	t.Run("component with no releases", func(t *testing.T) {
-		releases := ocIndex.ListReleasesForComponent("proj-b", "worker", "")
+		releases := fsIndex.ListReleasesForComponent("proj-b", "worker", "")
 		assert.Empty(t, releases)
 	})
 }
 
 func TestGetTypedComponent(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		comp, err := ocIndex.GetTypedComponent("ns1", "web-app")
+		comp, err := fsIndex.GetTypedComponent("ns1", "web-app")
 		require.NoError(t, err)
 		assert.Equal(t, "proj-a", comp.ProjectName())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, err := ocIndex.GetTypedComponent("ns1", "nonexistent")
+		_, err := fsIndex.GetTypedComponent("ns1", "nonexistent")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "nonexistent")
 	})
 }
 
 func TestGetTypedComponentType(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		ct, err := ocIndex.GetTypedComponentType("http-service")
+		ct, err := fsIndex.GetTypedComponentType("http-service")
 		require.NoError(t, err)
 		assert.Equal(t, "deployment", ct.Spec.WorkloadType)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, err := ocIndex.GetTypedComponentType("nonexistent")
+		_, err := fsIndex.GetTypedComponentType("nonexistent")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "nonexistent")
 	})
 }
 
 func TestGetTypedTrait(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		trait, err := ocIndex.GetTypedTrait("autoscaler")
+		trait, err := fsIndex.GetTypedTrait("autoscaler")
 		require.NoError(t, err)
 		require.NotNil(t, trait)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, err := ocIndex.GetTypedTrait("nonexistent")
+		_, err := fsIndex.GetTypedTrait("nonexistent")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "nonexistent")
 	})
 }
 
 func TestGetProject(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetProject("ns1", "proj-a")
+		entry, ok := fsIndex.GetProject("ns1", "proj-a")
 		require.True(t, ok)
 		assert.Equal(t, "proj-a", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetProject("ns1", "nonexistent")
+		_, ok := fsIndex.GetProject("ns1", "nonexistent")
 		assert.False(t, ok)
 	})
 }
 
 func TestGetDeploymentPipeline(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetDeploymentPipeline("default-pipeline")
+		entry, ok := fsIndex.GetDeploymentPipeline("default-pipeline")
 		require.True(t, ok)
 		assert.Equal(t, "default-pipeline", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetDeploymentPipeline("nonexistent")
+		_, ok := fsIndex.GetDeploymentPipeline("nonexistent")
 		assert.False(t, ok)
 	})
 }
 
 func TestListReleaseBindings(t *testing.T) {
-	ocIndex := buildFullIndex(t)
-	bindings := ocIndex.ListReleaseBindings()
+	fsIndex := buildFullIndex(t)
+	bindings := fsIndex.ListReleaseBindings()
 	assert.Len(t, bindings, 2)
 }
 
 func TestGetReleaseBindingForEnv(t *testing.T) {
-	ocIndex := buildFullIndex(t)
+	fsIndex := buildFullIndex(t)
 
 	t.Run("found", func(t *testing.T) {
-		entry, ok := ocIndex.GetReleaseBindingForEnv("proj-a", "web-app", "", "dev")
+		entry, ok := fsIndex.GetReleaseBindingForEnv("proj-a", "web-app", "", "dev")
 		require.True(t, ok)
 		assert.Equal(t, "web-app-dev-binding", entry.Name())
 	})
 
 	t.Run("different environment", func(t *testing.T) {
-		entry, ok := ocIndex.GetReleaseBindingForEnv("proj-a", "web-app", "", "staging")
+		entry, ok := fsIndex.GetReleaseBindingForEnv("proj-a", "web-app", "", "staging")
 		require.True(t, ok)
 		assert.Equal(t, "web-app-staging-binding", entry.Name())
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		_, ok := ocIndex.GetReleaseBindingForEnv("proj-a", "web-app", "", "prod")
+		_, ok := fsIndex.GetReleaseBindingForEnv("proj-a", "web-app", "", "prod")
 		assert.False(t, ok)
 	})
 }
@@ -662,7 +662,7 @@ func TestReleaseLines(t *testing.T) {
 	entry := func(kind, name string, owner map[string]any) *index.ResourceEntry {
 		return &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{Object: map[string]any{
-				"apiVersion": "openchoreo.dev/v1alpha1",
+				"apiVersion": "openriti.dev/v1alpha1",
 				"kind":       kind,
 				"metadata":   map[string]any{"name": name, "namespace": "ns1"},
 				"spec":       map[string]any{"owner": owner, "environment": "dev"},
@@ -703,26 +703,26 @@ func TestReleaseLines(t *testing.T) {
 	})
 
 	t.Run("lookups are per line", func(t *testing.T) {
-		ocIndex := build(t, true)
+		fsIndex := build(t, true)
 		for line, want := range map[string]string{"": "web-workload", "next": "web-next-workload"} {
-			wl, ok := ocIndex.GetWorkloadForComponent("proj", "web", line)
+			wl, ok := fsIndex.GetWorkloadForComponent("proj", "web", line)
 			require.True(t, ok, line)
 			assert.Equal(t, want, wl.Name())
 		}
 		for line, want := range map[string]string{"": "web-20261021-1", "next": "web-next-20261021-1"} {
-			releases := ocIndex.ListReleasesForComponent("proj", "web", line)
+			releases := fsIndex.ListReleasesForComponent("proj", "web", line)
 			require.Len(t, releases, 1, line)
 			assert.Equal(t, want, releases[0].Name())
 		}
 		for line, want := range map[string]string{"": "web-dev", "next": "web-next-dev"} {
-			binding, ok := ocIndex.GetReleaseBindingForEnv("proj", "web", line, "dev")
+			binding, ok := fsIndex.GetReleaseBindingForEnv("proj", "web", line, "dev")
 			require.True(t, ok, line)
 			assert.Equal(t, want, binding.Name())
 		}
-		rl, err := ocIndex.GetTypedReleaseLine("proj", "web", "next")
+		rl, err := fsIndex.GetTypedReleaseLine("proj", "web", "next")
 		require.NoError(t, err)
 		assert.Equal(t, "web", rl.Spec.Owner.ComponentName)
-		_, err = ocIndex.GetTypedReleaseLine("proj", "web", "canary")
+		_, err = fsIndex.GetTypedReleaseLine("proj", "web", "canary")
 		assert.Error(t, err)
 	})
 
@@ -736,14 +736,14 @@ func TestReleaseLines(t *testing.T) {
 func TestAddToSpecializedIndexesUnsafe(t *testing.T) {
 	// Test that all resource types are properly indexed when added
 	idx := index.New("/repo")
-	ocIndex := WrapIndex(idx)
+	fsIndex := WrapIndex(idx)
 
 	// Add each resource type and verify it's indexed
 	t.Run("component indexed by project", func(t *testing.T) {
 		entry := &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{
 				Object: map[string]any{
-					"apiVersion": "openchoreo.dev/v1alpha1",
+					"apiVersion": "openriti.dev/v1alpha1",
 					"kind":       "Component",
 					"metadata":   map[string]any{"name": "svc-1", "namespace": "ns1"},
 					"spec": map[string]any{
@@ -755,8 +755,8 @@ func TestAddToSpecializedIndexesUnsafe(t *testing.T) {
 			FilePath: "/repo/comp.yaml",
 		}
 		require.NoError(t, idx.Add(entry))
-		ocIndex.rebuildSpecializedIndexes()
-		comps := ocIndex.ListComponentsForProject("proj-x")
+		fsIndex.rebuildSpecializedIndexes()
+		comps := fsIndex.ListComponentsForProject("proj-x")
 		assert.Len(t, comps, 1)
 	})
 
@@ -764,7 +764,7 @@ func TestAddToSpecializedIndexesUnsafe(t *testing.T) {
 		entry := &index.ResourceEntry{
 			Resource: &unstructured.Unstructured{
 				Object: map[string]any{
-					"apiVersion": "openchoreo.dev/v1alpha1",
+					"apiVersion": "openriti.dev/v1alpha1",
 					"kind":       "DeploymentPipeline",
 					"metadata":   map[string]any{"name": "my-pipeline", "namespace": "ns1"},
 					"spec":       map[string]any{},
@@ -773,8 +773,8 @@ func TestAddToSpecializedIndexesUnsafe(t *testing.T) {
 			FilePath: "/repo/pipeline.yaml",
 		}
 		require.NoError(t, idx.Add(entry))
-		ocIndex.rebuildSpecializedIndexes()
-		_, ok := ocIndex.GetDeploymentPipeline("my-pipeline")
+		fsIndex.rebuildSpecializedIndexes()
+		_, ok := fsIndex.GetDeploymentPipeline("my-pipeline")
 		assert.True(t, ok)
 	})
 }

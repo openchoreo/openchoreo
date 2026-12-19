@@ -10,27 +10,26 @@ source "${SCRIPT_DIR}/.helpers.sh"
 log_info "Configuring OCC CLI login..."
 
 # System app credentials
-SYSTEM_APP_CLIENT_ID="openchoreo-system-app"
-SYSTEM_APP_CLIENT_SECRET="openchoreo-system-app-secret"
+SYSTEM_APP_CLIENT_ID="openriti-system-app"
+SYSTEM_APP_CLIENT_SECRET="openriti-system-app-secret"
 
 # CLI app credentials
-CLI_CLIENT_ID="openchoreo-cli-quickstart"
+CLI_CLIENT_ID="openriti-cli-quickstart"
 # Thunder never returns the client_secret in GET/PUT responses (only echoes
 # back whatever it was given), so we generate it ourselves and send it
 # explicitly in the create/update payload.
 CLI_CLIENT_SECRET=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')
 
 # Discover API server URL from HTTPRoute
-API_URL=$(kubectl get httproute -n openchoreo-control-plane openchoreo-api -o jsonpath='{.spec.hostnames[0]}' 2>/dev/null || echo "")
+API_URL=$(kubectl get httproute -n openriti-control-plane openriti-api -o jsonpath='{.spec.hostnames[0]}' 2>/dev/null || echo "")
 
 if [ -z "$API_URL" ]; then
   log_error "Failed to discover API server URL from HTTPRoute"
-  log_error "The 'openchoreo-api' HTTPRoute in namespace 'openchoreo-control-plane' is not available yet."
+  log_error "The 'openriti-api' HTTPRoute in namespace 'openriti-control-plane' is not available yet."
   log_error "The control plane may still be starting. Wait a minute and retry: bash occ-login.sh"
   exit 1
 fi
 
-CHOREO_API_ENDPOINT="http://${API_URL}:8080"
 
 # Discover Thunder URL from HTTPRoute
 THUNDER_URL=$(kubectl get httproute -n thunder thunder-httproute -o jsonpath='{.spec.hostnames[0]}' 2>/dev/null || echo "")
@@ -75,7 +74,7 @@ APP_ID=$(echo "${EXISTING_APPS}" | jq -r --arg cid "${CLI_CLIENT_ID}" '.applicat
 APP_PAYLOAD=$(cat <<EOF
 {
   "name": "QuickStart CLI Application",
-  "description": "OpenChoreo CLI for quickstart",
+  "description": "OpenRiti CLI for quickstart",
   "type": "custom",
   "ouId": "01900000-0000-7000-8000-000000000001",
   "inboundAuthConfig": [

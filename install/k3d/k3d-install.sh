@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs OpenChoreo on a local k3d cluster end to end: cluster, prerequisites,
+# Installs OpenRiti on a local k3d cluster end to end: cluster, prerequisites,
 # control plane, data plane, and optionally the workflow and observability planes.
 # Run from a checkout and it reads assets (values files, samples, templates) from
 # disk; run via curl | bash and it fetches them for the requested --version.
@@ -23,19 +23,19 @@ METRICS_PROMETHEUS_VERSION="0.0.0-latest-dev"
 EVENTS_OTEL_COLLECTOR_VERSION="0.0.0-latest-dev"
 
 # -- config --
-CLUSTER_NAME="${CLUSTER_NAME:-openchoreo}"
-HELM_REPO="${OPENCHOREO_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
-MODULES_HELM_REPO="${OPENCHOREO_MODULES_HELM_REPO:-oci://cr.openchoreo.dev/openchoreo/helm-charts}"
-CONTROL_PLANE_NS="openchoreo-control-plane"
-DATA_PLANE_NS="openchoreo-data-plane"
-WORKFLOW_PLANE_NS="openchoreo-workflow-plane"
-OBSERVABILITY_NS="openchoreo-observability-plane"
+CLUSTER_NAME="${CLUSTER_NAME:-openriti}"
+HELM_REPO="${OPENRITI_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+MODULES_HELM_REPO="${OPENRITI_MODULES_HELM_REPO:-oci://cr.openriti.dev/openriti-platform/helm-charts}"
+CONTROL_PLANE_NS="openriti-control-plane"
+DATA_PLANE_NS="openriti-data-plane"
+WORKFLOW_PLANE_NS="openriti-workflow-plane"
+OBSERVABILITY_NS="openriti-observability-plane"
 THUNDER_NS="thunder"
 OPENBAO_NS="openbao"
 
 # User-facing version (e.g. 1.1.1, latest-dev). Drives the chart version and,
 # when fetching remotely, the git ref that assets are pulled from.
-OPENCHOREO_VERSION="${OPENCHOREO_VERSION:-}"
+OPENRITI_VERSION="${OPENRITI_VERSION:-}"
 
 WITH_BUILD=false
 WITH_OBSERVABILITY=false
@@ -51,18 +51,18 @@ Options:
                            and enable audit logs
   --without-portal         Exclude the bundled Backstage developer portal. The platform is
                            then driven through the occ CLI, the API, or your own portal.
-                           Needs OpenChoreo 1.4.0 or later.
+                           Needs OpenRiti 1.4.0 or later.
   --with-portal            Include the bundled Backstage portal (default)
-  --version VER            OpenChoreo version to install, e.g. 1.1.1 or latest-dev
+  --version VER            OpenRiti version to install, e.g. 1.1.1 or latest-dev
                            (required when not running from a checkout)
-  --cluster-name NAME     k3d cluster name (default: openchoreo)
+  --cluster-name NAME     k3d cluster name (default: openriti)
   -h, --help              Show this help
 
 Environment:
-  OPENCHOREO_HELM_REPO          OpenChoreo chart repository or local chart directory
-                                (default: oci://cr.openchoreo.dev/openchoreo/helm-charts)
-  OPENCHOREO_MODULES_HELM_REPO  Observability module chart repository
-                                (default: oci://cr.openchoreo.dev/openchoreo/helm-charts)
+  OPENRITI_HELM_REPO          OpenRiti chart repository or local chart directory
+                                (default: oci://cr.openriti.dev/openriti-platform/helm-charts)
+  OPENRITI_MODULES_HELM_REPO  Observability module chart repository
+                                (default: oci://cr.openriti.dev/openriti-platform/helm-charts)
 EOF
 }
 
@@ -74,7 +74,7 @@ while [[ $# -gt 0 ]]; do
         --with-observability) WITH_OBSERVABILITY=true; shift ;;
         --with-portal) WITH_PORTAL=true; shift ;;
         --without-portal) WITH_PORTAL=false; shift ;;
-        --version) need_arg "$@"; OPENCHOREO_VERSION="$2"; shift 2 ;;
+        --version) need_arg "$@"; OPENRITI_VERSION="$2"; shift 2 ;;
         --cluster-name) need_arg "$@"; CLUSTER_NAME="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
@@ -104,25 +104,25 @@ fi
 #   1.1.1      -> chart 1.1.1              ref v1.1.1
 #   latest-dev -> chart 0.0.0-latest-dev  ref main
 #   <sha>      -> chart 0.0.0-<sha>        ref <sha>
-OPENCHOREO_CHART_VERSION=""
-_ver="${OPENCHOREO_VERSION#v}"
+OPENRITI_CHART_VERSION=""
+_ver="${OPENRITI_VERSION#v}"
 _ref=""
 case "$_ver" in
     "")                             _ref="main" ;;
     latest)                         _ref="main" ;;
-    latest-dev|0.0.0-latest-dev)    OPENCHOREO_CHART_VERSION="0.0.0-latest-dev"; _ref="main" ;;
-    0.0.0-*)                        OPENCHOREO_CHART_VERSION="$_ver"; _ref="${_ver#0.0.0-}" ;;
-    [0-9]*.[0-9]*.[0-9]*)           OPENCHOREO_CHART_VERSION="$_ver"; _ref="v$_ver" ;;
-    *)                              OPENCHOREO_CHART_VERSION="$_ver"; _ref="$_ver" ;;
+    latest-dev|0.0.0-latest-dev)    OPENRITI_CHART_VERSION="0.0.0-latest-dev"; _ref="main" ;;
+    0.0.0-*)                        OPENRITI_CHART_VERSION="$_ver"; _ref="${_ver#0.0.0-}" ;;
+    [0-9]*.[0-9]*.[0-9]*)           OPENRITI_CHART_VERSION="$_ver"; _ref="v$_ver" ;;
+    *)                              OPENRITI_CHART_VERSION="$_ver"; _ref="$_ver" ;;
 esac
 
 RAW_BASE=""
 if [[ "$SOURCE_MODE" == "remote" ]]; then
-    if [[ -z "$OPENCHOREO_VERSION" ]]; then
+    if [[ -z "$OPENRITI_VERSION" ]]; then
         echo "ERROR: no local checkout found. Pass --version <ver> (e.g. latest-dev or 1.1.1) so assets can be fetched." >&2
         exit 1
     fi
-    RAW_BASE="https://raw.githubusercontent.com/openchoreo/openchoreo/${_ref}"
+    RAW_BASE="https://raw.githubusercontent.com/openriti-platform/openriti/${_ref}"
 fi
 
 # asset <repo-relative-path> -> local path or raw URL; both accepted by kubectl -f / helm --values
@@ -143,8 +143,8 @@ assets_predate_portal_split() {
 }
 
 chart_version_args() {
-    if [[ -n "$OPENCHOREO_CHART_VERSION" ]]; then
-        echo "--version $OPENCHOREO_CHART_VERSION"
+    if [[ -n "$OPENRITI_CHART_VERSION" ]]; then
+        echo "--version $OPENRITI_CHART_VERSION"
     fi
 }
 
@@ -235,7 +235,7 @@ spec:
       auth:
         kubernetes:
           mountPath: "kubernetes"
-          role: "openchoreo-secret-writer-role"
+          role: "openriti-secret-writer-role"
           serviceAccountRef:
             name: "external-secrets-openbao"
             namespace: "${OPENBAO_NS}"
@@ -293,9 +293,9 @@ EOF
     local audit_args=()
     if [[ "$WITH_OBSERVABILITY" == "true" ]]; then
         audit_args=(
-            --set openchoreoApi.config.audit.enabled=true
-            --set openchoreoApi.config.audit.observabilityPlaneRef.kind=ClusterObservabilityPlane
-            --set openchoreoApi.config.audit.observabilityPlaneRef.name=default
+            --set openritiApi.config.audit.enabled=true
+            --set openritiApi.config.audit.observabilityPlaneRef.kind=ClusterObservabilityPlane
+            --set openritiApi.config.audit.observabilityPlaneRef.name=default
         )
     fi
     # The chart already drops the portal's webhook endpoint when the portal is
@@ -308,7 +308,7 @@ EOF
         )
     fi
     # shellcheck disable=SC2046
-    $HELM upgrade --install openchoreo-control-plane "$HELM_REPO/openchoreo-control-plane" \
+    $HELM upgrade --install openriti-control-plane "$HELM_REPO/openriti-control-plane" \
         $(chart_version_args) \
         --namespace "$CONTROL_PLANE_NS" --create-namespace \
         --values "$(asset install/k3d/single-cluster/values-cp.yaml)" \
@@ -331,7 +331,7 @@ EOF
 
 install_default_resources() {
     step "Installing default resources"
-    $KUBECTL label namespace default openchoreo.dev/control-plane=true --overwrite
+    $KUBECTL label namespace default openriti.dev/control-plane=true --overwrite
     $KUBECTL apply -f "$(asset samples/getting-started/all.yaml)"
 }
 
@@ -357,7 +357,7 @@ install_data_plane() {
     step "Installing the data plane"
     copy_gateway_ca "$DATA_PLANE_NS"
     # shellcheck disable=SC2046
-    $HELM upgrade --install openchoreo-data-plane "$HELM_REPO/openchoreo-data-plane" \
+    $HELM upgrade --install openriti-data-plane "$HELM_REPO/openriti-data-plane" \
         $(chart_version_args) \
         --namespace "$DATA_PLANE_NS" --create-namespace \
         --values "$(asset install/k3d/single-cluster/values-dp.yaml)"
@@ -365,7 +365,7 @@ install_data_plane() {
     step "Registering the data plane"
     local ca; ca=$(agent_ca "$DATA_PLANE_NS" cluster-agent-dataplane-tls)
     $KUBECTL apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterDataPlane
 metadata:
   name: default
@@ -381,11 +381,11 @@ $(echo "$ca" | sed 's/^/        /')
     ingress:
       external:
         http:
-          host: openchoreoapis.localhost
+          host: openritiapis.localhost
           listenerName: http
           port: 19080
         name: gateway-default
-        namespace: openchoreo-data-plane
+        namespace: openriti-data-plane
 EOF
 }
 
@@ -400,7 +400,7 @@ install_workflow_plane() {
         --values "$(asset install/k3d/single-cluster/values-registry.yaml)"
 
     # shellcheck disable=SC2046
-    $HELM upgrade --install openchoreo-workflow-plane "$HELM_REPO/openchoreo-workflow-plane" \
+    $HELM upgrade --install openriti-workflow-plane "$HELM_REPO/openriti-workflow-plane" \
         $(chart_version_args) \
         --namespace "$WORKFLOW_PLANE_NS" \
         --values "$(asset install/k3d/single-cluster/values-wp.yaml)"
@@ -415,7 +415,7 @@ install_workflow_plane() {
     step "Registering the workflow plane"
     local ca; ca=$(agent_ca "$WORKFLOW_PLANE_NS" cluster-agent-workflowplane-tls)
     $KUBECTL apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflowPlane
 metadata:
   name: default
@@ -498,7 +498,7 @@ EOF
         "[ -s /etc/machine-id ] || cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id"
 
     # shellcheck disable=SC2046
-    $HELM upgrade --install openchoreo-observability-plane "$HELM_REPO/openchoreo-observability-plane" \
+    $HELM upgrade --install openriti-observability-plane "$HELM_REPO/openriti-observability-plane" \
         $(chart_version_args) \
         --namespace "$OBSERVABILITY_NS" \
         --values "$(asset install/k3d/single-cluster/values-op.yaml)" \
@@ -522,7 +522,7 @@ EOF
         "$MODULES_HELM_REPO/observability-metrics-prometheus" \
         --namespace "$OBSERVABILITY_NS" --version "$METRICS_PROMETHEUS_VERSION"
     $HELM upgrade --install finops-opencost \
-        oci://ghcr.io/openchoreo/helm-charts/finops-opencost \
+        "$MODULES_HELM_REPO/finops-opencost" \
         --namespace "$OBSERVABILITY_NS" --version "$FINOPS_OPENCOST_VERSION"
 
     # The prometheus-operator, not Helm, creates the metrics module's StatefulSets,
@@ -533,7 +533,7 @@ EOF
     # only surface later as missing metrics. Wait for the operator to create each
     # StatefulSet, then for it to actually roll out.
     local sts i
-    for sts in prometheus-openchoreo-observability alertmanager-openchoreo-observability; do
+    for sts in prometheus-openriti-observability alertmanager-openriti-observability; do
         for i in $(seq 1 30); do
             $KUBECTL get statefulset "$sts" -n "$OBSERVABILITY_NS" >/dev/null 2>&1 && break
             [ "$i" -eq 30 ] && fail "prometheus-operator did not create StatefulSet $sts within 60s"
@@ -581,7 +581,7 @@ EOF
     step "Registering the observability plane"
     local ca; ca=$(agent_ca "$OBSERVABILITY_NS" cluster-agent-observabilityplane-tls)
     $KUBECTL apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterObservabilityPlane
 metadata:
   name: default
@@ -591,7 +591,7 @@ spec:
     clientCA:
       value: |
 $(echo "$ca" | sed 's/^/        /')
-  observerURL: http://observer.openchoreo.localhost:11080
+  observerURL: http://observer.openriti.localhost:11080
   secretStoreRef:
     name: default
 EOF
@@ -611,7 +611,7 @@ EOF
 # Module versions are 0.0.0-latest-dev on main; a release install should use the
 # script from its release branch, where they are pinned.
 warn_unpinned_modules() {
-    case "$OPENCHOREO_CHART_VERSION" in
+    case "$OPENRITI_CHART_VERSION" in
         ""|0.0.0-*) return 0 ;;
     esac
     case "$LOGS_OPENSEARCH_VERSION $TRACES_OPENSEARCH_VERSION $METRICS_PROMETHEUS_VERSION $EVENTS_OTEL_COLLECTOR_VERSION $FINOPS_OPENCOST_VERSION" in
@@ -619,25 +619,25 @@ warn_unpinned_modules() {
         *) return 0 ;;
     esac
     local branch="its release branch"
-    if [[ "$OPENCHOREO_CHART_VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+    if [[ "$OPENRITI_CHART_VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
         branch="release-v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
     fi
     echo "WARNING: this copy of k3d-install.sh installs unpinned (0.0.0-latest-dev) observability" >&2
-    echo "         modules with OpenChoreo ${OPENCHOREO_CHART_VERSION}. Fetch the script from ${branch}" >&2
+    echo "         modules with OpenRiti ${OPENRITI_CHART_VERSION}. Fetch the script from ${branch}" >&2
     echo "         to get the module versions that release was tested with." >&2
 }
 
 print_summary() {
-    step "OpenChoreo installation complete"
+    step "OpenRiti installation complete"
     # The default users are seeded by ThunderID whether or not the portal is
     # installed: they also back `occ login` and the MCP clients.
     if [[ "$WITH_PORTAL" == "true" ]]; then
-        info "Console:  http://openchoreo.localhost:8080"
+        info "Console:  http://openriti.localhost:8080"
     else
-        info "Console:  not installed (to add it later: https://openchoreo.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later)"
+        info "Console:  not installed (to add it later: https://openriti.dev/docs/platform-engineer-guide/backstage-configuration/#adding-the-portal-later)"
     fi
-    info "API:      http://api.openchoreo.localhost:8080"
-    info "Login:    admin@openchoreo.dev / Admin@123"
+    info "API:      http://api.openriti.localhost:8080"
+    info "Login:    admin@openriti.dev / Admin@123"
     info "Planes:   control, data$([[ "$WITH_BUILD" == "true" ]] && echo ", workflow")$([[ "$WITH_OBSERVABILITY" == "true" ]] && echo ", observability")"
     info "Delete:   k3d cluster delete ${CLUSTER_NAME}"
 }
@@ -645,7 +645,7 @@ print_summary() {
 main() {
     require_tools
     if [[ "$WITH_PORTAL" == "false" ]] && assets_predate_portal_split; then
-        fail "--without-portal needs OpenChoreo 1.4.0 or later; ${OPENCHOREO_VERSION} registers the portal's OAuth client whether or not the portal is installed."
+        fail "--without-portal needs OpenRiti 1.4.0 or later; ${OPENRITI_VERSION} registers the portal's OAuth client whether or not the portal is installed."
     fi
     [[ "$WITH_OBSERVABILITY" == "true" ]] && warn_unpinned_modules
     create_cluster

@@ -94,7 +94,7 @@ resources:
 
 # For each CRD, "Admin", "Editor" and "Viewer" roles are scaffolded by
 # default, aiding admins in cluster management. Those roles are
-# not used by the openchoreo itself. You can comment the following lines
+# not used by the openriti itself. You can comment the following lines
 # if you do not want those helpers be installed with your Project.
   - clustercomponenttype_admin_role.yaml
   - clustercomponenttype_editor_role.yaml

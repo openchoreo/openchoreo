@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package renderedrelease
@@ -7,18 +7,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // maxReportedReadFailures caps how many unreadable observed resources the
@@ -26,9 +27,9 @@ import (
 const maxReportedReadFailures = 10
 
 // effectiveMode returns the release's mode, Manage when unset.
-func effectiveMode(release *openchoreov1alpha1.RenderedRelease) openchoreov1alpha1.RenderedReleaseMode {
+func effectiveMode(release *openritiv1alpha1.RenderedRelease) openritiv1alpha1.RenderedReleaseMode {
 	if release.Spec.Mode == "" {
-		return openchoreov1alpha1.RenderedReleaseModeManage
+		return openritiv1alpha1.RenderedReleaseModeManage
 	}
 	return release.Spec.Mode
 }
@@ -39,11 +40,11 @@ func effectiveMode(release *openchoreov1alpha1.RenderedRelease) openchoreov1alph
 // back without one only when its CRD predates spec.mode and drops the field.
 // Writing Manage there would make every reconcile an update that changes
 // nothing, and the empty mode already means Manage.
-func ManageMode(stored openchoreov1alpha1.RenderedReleaseMode) openchoreov1alpha1.RenderedReleaseMode {
+func ManageMode(stored openritiv1alpha1.RenderedReleaseMode) openritiv1alpha1.RenderedReleaseMode {
 	if stored == "" {
 		return ""
 	}
-	return openchoreov1alpha1.RenderedReleaseModeManage
+	return openritiv1alpha1.RenderedReleaseModeManage
 }
 
 // objectIdentity names an object on a plane independently of the API version
@@ -95,7 +96,7 @@ func (e observedEntry) describe() string {
 
 // resolveObservedResources returns the observed entries in spec order, with
 // each apiVersion parsed.
-func resolveObservedResources(specs []openchoreov1alpha1.ObservedResource) []observedEntry {
+func resolveObservedResources(specs []openritiv1alpha1.ObservedResource) []observedEntry {
 	entries := make([]observedEntry, 0, len(specs))
 	for _, spec := range specs {
 		// The CRD pattern admits only apiVersions that parse.
@@ -120,11 +121,32 @@ type observedReadFailure struct {
 // observedReadResult is what one pass of reading the observed resources found.
 type observedReadResult struct {
 	// statuses holds one entry per observed resource, in spec order.
-	statuses []openchoreov1alpha1.RenderedManifestStatus
+	statuses []openritiv1alpha1.RenderedManifestStatus
 	// failures holds the resources that could not be read, in spec order.
 	failures []observedReadFailure
 	// live holds the objects that were read.
 	live []*unstructured.Unstructured
+}
+
+// withoutMissing returns the result without the resources that do not exist, except the
+// rendered ones: those were read before the apply, which may have created them.
+func (r observedReadResult) withoutMissing(rendered renderedSet) observedReadResult {
+	missing := sets.New[string]()
+	isMissing := func(failure observedReadFailure) bool {
+		return failure.reason == ReasonObservedResourceNotFound && !rendered.objects.Has(failure.entry.identity())
+	}
+	for _, failure := range r.failures {
+		if isMissing(failure) {
+			missing.Insert(failure.entry.id)
+		}
+	}
+	return observedReadResult{
+		statuses: slices.DeleteFunc(slices.Clone(r.statuses), func(status openritiv1alpha1.RenderedManifestStatus) bool {
+			return missing.Has(status.ID)
+		}),
+		failures: slices.DeleteFunc(slices.Clone(r.failures), isMissing),
+		live:     r.live,
+	}
 }
 
 // readObservedResources reads every observed resource from the plane and reports
@@ -135,26 +157,26 @@ type observedReadResult struct {
 // and a read the agent's RBAC forbids are reported as Unknown and recorded as
 // failures for the ObservedResourcesRead condition.
 func (r *Reconciler) readObservedResources(ctx context.Context, planeClient client.Client,
-	old *openchoreov1alpha1.RenderedRelease, entries []observedEntry) observedReadResult {
+	old *openritiv1alpha1.RenderedRelease, entries []observedEntry) observedReadResult {
 	logger := log.FromContext(ctx)
 
-	prev := make(map[observedStatusKey]*openchoreov1alpha1.RenderedManifestStatus, len(old.Status.ObservedResources))
+	prev := make(map[observedStatusKey]*openritiv1alpha1.RenderedManifestStatus, len(old.Status.ObservedResources))
 	for i := range old.Status.ObservedResources {
 		prev[observedStatusKeyOf(&old.Status.ObservedResources[i])] = &old.Status.ObservedResources[i]
 	}
 
 	result := observedReadResult{
-		statuses: make([]openchoreov1alpha1.RenderedManifestStatus, 0, len(entries)),
+		statuses: make([]openritiv1alpha1.RenderedManifestStatus, 0, len(entries)),
 	}
 	for _, entry := range entries {
-		status := openchoreov1alpha1.RenderedManifestStatus{
+		status := openritiv1alpha1.RenderedManifestStatus{
 			ID:           entry.id,
 			Group:        entry.gvk.Group,
 			Version:      entry.gvk.Version,
 			Kind:         entry.gvk.Kind,
 			Name:         entry.name,
 			Namespace:    entry.namespace,
-			HealthStatus: openchoreov1alpha1.HealthStatusUnknown,
+			HealthStatus: openritiv1alpha1.HealthStatusUnknown,
 		}
 
 		live, failure := readObservedResource(ctx, planeClient, entry)
@@ -262,14 +284,14 @@ type observedStatusKey struct {
 	group, version, kind, ns, name string
 }
 
-func observedStatusKeyOf(s *openchoreov1alpha1.RenderedManifestStatus) observedStatusKey {
+func observedStatusKeyOf(s *openritiv1alpha1.RenderedManifestStatus) observedStatusKey {
 	return observedStatusKey{id: s.ID, group: s.Group, version: s.Version, kind: s.Kind, ns: s.Namespace, name: s.Name}
 }
 
 // setObservedConditions records how reading the observed resources went. The
 // condition is present only while the release lists observed resources, so
 // releases that do not use them are unchanged.
-func setObservedConditions(release *openchoreov1alpha1.RenderedRelease, entries []observedEntry,
+func setObservedConditions(release *openritiv1alpha1.RenderedRelease, entries []observedEntry,
 	failures []observedReadFailure) {
 	if len(entries) == 0 {
 		apimeta.RemoveStatusCondition(&release.Status.Conditions, string(ConditionObservedResourcesRead))
@@ -312,46 +334,6 @@ func readFailureMessage(total int, failures []observedReadFailure) string {
 		msg += fmt.Sprintf("; and %d more", extra)
 	}
 	return msg
-}
-
-// excludeObserved drops the objects that are listed as observed resources.
-// Observed objects are never deleted, even one this release applied earlier and
-// that still carries its labels.
-func excludeObserved(objs []*unstructured.Unstructured, entries []observedEntry) []*unstructured.Unstructured {
-	if len(entries) == 0 || len(objs) == 0 {
-		return objs
-	}
-	observed := make(map[objectIdentity]bool, len(entries))
-	for _, entry := range entries {
-		observed[entry.identity()] = true
-	}
-	kept := make([]*unstructured.Unstructured, 0, len(objs))
-	for _, obj := range objs {
-		if !observed[identityOf(obj)] {
-			kept = append(kept, obj)
-		}
-	}
-	return kept
-}
-
-// checkObservedOverlap returns an error naming the first desired resource that is
-// also listed as an observed resource. Applying it would write to an object the
-// release only observes.
-func checkObservedOverlap(desired []*unstructured.Unstructured, entries []observedEntry) error {
-	if len(entries) == 0 {
-		return nil
-	}
-	observed := make(map[objectIdentity]string, len(entries))
-	for _, entry := range entries {
-		observed[entry.identity()] = entry.id
-	}
-	for _, obj := range desired {
-		if id, found := observed[identityOf(obj)]; found {
-			return fmt.Errorf("resource %s (%s) is also observed resource %s, and observed resources are never written",
-				obj.GetLabels()[labels.LabelKeyRenderedReleaseResourceID], describeObject(obj), id)
-		}
-	}
-	return nil
 }
 
 // hasResurrectableLiveWorkload reports whether any of the given live objects is a

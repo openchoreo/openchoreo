@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package deploymentpipeline
@@ -10,14 +10,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // findDeploymentPipelineForProject maps a Project change to the DeploymentPipeline it references.
 // This ensures the DeploymentPipeline is reconciled when a referring Project is created, updated, or deleted,
 // allowing finalization to proceed once the reference is removed.
 func (r *Reconciler) findDeploymentPipelineForProject(_ context.Context, obj client.Object) []reconcile.Request {
-	project, ok := obj.(*openchoreov1alpha1.Project)
+	project, ok := obj.(*openritiv1alpha1.Project)
 	if !ok {
 		return nil
 	}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package remote
@@ -12,8 +12,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/remoteconnect"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/remoteconnect"
 )
 
 func lineWorkload(component, line string, deps ...v1alpha1.WorkloadConnection) *v1alpha1.Workload {
@@ -103,7 +103,7 @@ func TestLocalOverridesPerReleaseLine(t *testing.T) {
 		provider string
 		port     int
 	}{{"hello", 9091}, {"hello@next", 9092}, {"web", 9093}, {"hello@canary", 9090}} {
-		_, port := localLink{provider: tt.provider, defaultPort: 9090}.target(overrides)
+		_, port := localLink{provider: tt.provider, defaultPort: 9090}.target(overrides, loopbackHost)
 		if port != tt.port {
 			t.Errorf("%s: got port %d, want %d", tt.provider, port, tt.port)
 		}

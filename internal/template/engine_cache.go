@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package template
@@ -74,8 +74,8 @@ const (
 // shared budget, top out at 4,351. The resulting budget of 2,000,000 leaves 28.8x headroom.
 //
 // Rmax_global rose from 68,966 when the oc_* custom functions gained runtime cost
-// trackers (see CustomFunctionCostOptions): the samples call oc_generate_name and
-// oc_dns_label throughout, and each call now charges for the bytes it walks instead of
+// trackers (see CustomFunctionCostOptions): the samples call riti_generate_name and
+// riti_dns_label throughout, and each call now charges for the bytes it walks instead of
 // a single unit. The factor is unchanged - 10x headroom needs only 694,370 of the
 // 2,000,000 budget.
 const renderBudgetFactor uint64 = 1

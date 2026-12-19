@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Environment
 metadata:
   annotations:
-    openchoreo.dev/description: Production environment for live applications.
-    openchoreo.dev/display-name: Production Environment
+    openriti.dev/description: Production environment for live applications.
+    openriti.dev/display-name: Production Environment
   labels:
-    openchoreo.dev/name: production
+    openriti.dev/name: production
   name: production
   namespace: default
 spec:

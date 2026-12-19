@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package trait
@@ -13,9 +13,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/yaml"
 
-	"github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/pipeline/component/renderer"
-	"github.com/openchoreo/openchoreo/internal/template"
+	"github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/pipeline/component/renderer"
+	"github.com/openriti-platform/openriti/internal/template"
 )
 
 func TestApplyTraitCreates(t *testing.T) {
@@ -34,7 +34,7 @@ func TestApplyTraitCreates(t *testing.T) {
 			name:              "single create template",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: db-trait
@@ -75,7 +75,7 @@ spec:
     name: app
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: config-trait
@@ -113,7 +113,7 @@ spec:
 			name:              "create with omit()",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: config-trait
@@ -124,7 +124,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: config
-          annotations: ${oc_omit()}
+          annotations: ${riti_omit()}
 `,
 			context: map[string]any{},
 			wantResourcesYAML: `
@@ -139,7 +139,7 @@ spec:
 			name:              "create with conditional omit - empty string is omitted",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: pvc-trait
@@ -154,7 +154,7 @@ spec:
           accessModes:
             - ReadWriteOnce
           storageClassName: |
-            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : oc_omit()}
+            ${has(environmentConfigs.storageClass) && environmentConfigs.storageClass != '' ? environmentConfigs.storageClass : riti_omit()}
 `,
 			context: map[string]any{
 				"environmentConfigs": map[string]any{
@@ -176,7 +176,7 @@ spec:
 			name:              "create with includeWhen true - resource created",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: conditional-trait
@@ -206,7 +206,7 @@ spec:
 			name:              "create with includeWhen false - resource skipped",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: conditional-trait
@@ -231,7 +231,7 @@ spec:
 			name:              "create with includeWhen missing data - returns error",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: conditional-trait
@@ -254,7 +254,7 @@ spec:
 			name:              "create with forEach over list",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: volume-trait
@@ -310,7 +310,7 @@ spec:
 			name:              "create with forEach over map - deterministic order",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: config-trait
@@ -354,7 +354,7 @@ spec:
 			name:              "create with forEach over empty list",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: empty-trait
@@ -380,7 +380,7 @@ spec:
 			name:              "create with includeWhen and forEach combined - includeWhen controls entire forEach block",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: conditional-forEach-trait
@@ -415,7 +415,7 @@ spec:
 			name:              "create with forEach using default var name 'item'",
 			baseResourcesYAML: `[]`,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: default-var-trait
@@ -517,7 +517,7 @@ func TestApplyTraitPatches(t *testing.T) {
             image: myapp:latest
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: label-trait
@@ -561,7 +561,7 @@ spec:
     key: oldvalue
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: config-trait
@@ -606,7 +606,7 @@ spec:
             volumeMounts: []
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: volume-trait
@@ -681,7 +681,7 @@ spec:
     replicas: 5
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: monitoring-trait
@@ -778,7 +778,7 @@ spec:
             ports: []
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: port-trait
@@ -873,7 +873,7 @@ spec:
             env: []
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: env-injector
@@ -935,7 +935,7 @@ spec:
             env: []
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: env-injector
@@ -984,7 +984,7 @@ spec:
   data: {}
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: data-injector
@@ -1036,7 +1036,7 @@ spec:
             image: myapp:latest
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: config-trait
@@ -1145,7 +1145,7 @@ func TestProcessTraits(t *testing.T) {
     name: app
 `,
 			traitYAML: `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: full-trait
@@ -1409,7 +1409,7 @@ func TestApplyTraitCreates_ForEach(t *testing.T) {
 	processor := NewProcessor(engine)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: sidecar-trait
@@ -1459,7 +1459,7 @@ func TestApplyTraitCreates_ForEachError(t *testing.T) {
 	processor := NewProcessor(engine)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: broken-trait
@@ -1488,7 +1488,7 @@ func TestApplyTraitCreates_RenderError(t *testing.T) {
 	processor := NewProcessor(engine)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-template-trait
@@ -1515,7 +1515,7 @@ func TestApplyTraitCreates_TargetPlane(t *testing.T) {
 	processor := NewProcessor(engine)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: obs-trait
@@ -1565,7 +1565,7 @@ func TestApplyTraitPatches_ForEach(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: label-trait
@@ -1612,7 +1612,7 @@ func TestApplyTraitPatches_ForEachError(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: broken-trait
@@ -1668,7 +1668,7 @@ func TestApplyTraitPatches_WhereClause(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: frontend-trait
@@ -1715,7 +1715,7 @@ func TestApplyTraitPatches_WhereClauseError(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: broken-where-trait
@@ -1759,7 +1759,7 @@ func TestApplyTraitPatches_WhereClauseNonBoolean(t *testing.T) {
 
 	// where clause evaluates to a string instead of a boolean
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: nonbool-where-trait
@@ -1806,7 +1806,7 @@ func TestApplyTraitPatches_WhereFiltersAll(t *testing.T) {
 
 	// where clause matches nothing (looking for frontend, only backend exists)
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: no-match-trait
@@ -1899,7 +1899,7 @@ func TestApplyTraitPatches_WherePreservesResourceBinding(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: where-trait
@@ -1948,7 +1948,7 @@ func TestApplyTraitPatches_NoMatchingResources(t *testing.T) {
 
 	// Patch targets Deployment but only a Service exists
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: noop-trait
@@ -1994,7 +1994,7 @@ func TestApplyTraitPatches_PatchApplyError(t *testing.T) {
 
 	// Use "replace" on a nonexistent path to trigger an error in patch application
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-patch-trait
@@ -2030,7 +2030,7 @@ func TestRenderOperations_PathError(t *testing.T) {
 
 	// Path references a nonexistent variable
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-path-trait
@@ -2066,7 +2066,7 @@ func TestRenderOperations_NonStringPath(t *testing.T) {
 
 	// Path evaluates to an integer instead of a string
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: int-path-trait
@@ -2181,7 +2181,7 @@ func TestProcessTraits_CreatesError(t *testing.T) {
 
 	// Create a trait with a broken creates template (references nonexistent variable)
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: broken-creates-trait
@@ -2214,7 +2214,7 @@ func TestProcessTraits_PatchesError(t *testing.T) {
 
 	// Create a trait with valid creates but broken patches (references nonexistent variable in path)
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: broken-patches-trait
@@ -2262,7 +2262,7 @@ func TestApplyTraitRemoves(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: passthrough
@@ -2320,7 +2320,7 @@ func TestApplyTraitRemoves_WhereClause(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: drop-passthrough
@@ -2361,7 +2361,7 @@ func TestApplyTraitRemoves_NoMatch(t *testing.T) {
 	before := deepCopy(resources[0].Resource)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: nothing-to-remove
@@ -2406,7 +2406,7 @@ func TestApplyTraitRemoves_ForEach(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: prune
@@ -2459,7 +2459,7 @@ func TestApplyTraitRemoves_TargetPlane(t *testing.T) {
 	}
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: dp-only
@@ -2496,7 +2496,7 @@ func TestApplyTraitRemoves_WhereClauseNonBoolean(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-where
@@ -2523,7 +2523,7 @@ func TestApplyTraitRemoves_ForEachRenderError(t *testing.T) {
 	resources := toRenderedResources([]map[string]any{})
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-foreach
@@ -2551,7 +2551,7 @@ func TestApplyTraitRemoves_ForEachNonIterable(t *testing.T) {
 	resources := toRenderedResources([]map[string]any{})
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: not-iterable
@@ -2594,7 +2594,7 @@ func TestApplyTraitRemoves_ForEachDefaultItemVar(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: default-item-var
@@ -2630,7 +2630,7 @@ func TestApplyTraitRemoves_ForEachInnerError(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-inner-where
@@ -2663,7 +2663,7 @@ func TestApplyTraitRemoves_WhereClauseError(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: bad-where-eval
@@ -2695,7 +2695,7 @@ func TestApplyTraitRemoves_PreservesResourceBinding(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: preserves-binding
@@ -2762,7 +2762,7 @@ func TestProcessTraits_CreatesPatchesRemovesOrder(t *testing.T) {
 	resources := toRenderedResources(resourceMaps)
 
 	traitYAML := `
-apiVersion: choreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Trait
 metadata:
   name: passthrough

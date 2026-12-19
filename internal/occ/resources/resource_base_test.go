@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resources
@@ -13,36 +13,11 @@ func TestNewResourceBase_NoOptions(t *testing.T) {
 	base := NewResourceBase()
 	assert.NotNil(t, base)
 	assert.Empty(t, base.GetNamespace())
-	assert.Equal(t, CRDConfig{}, base.GetConfig())
 }
 
 func TestNewResourceBase_WithNamespace(t *testing.T) {
 	base := NewResourceBase(WithResourceNamespace("my-ns"))
 	assert.Equal(t, "my-ns", base.GetNamespace())
-}
-
-func TestNewResourceBase_WithConfig(t *testing.T) {
-	cfg := CRDConfig{
-		Group:   "openchoreo.dev",
-		Version: V1Alpha1,
-		Kind:    "Workload",
-	}
-	base := NewResourceBase(WithResourceConfig(cfg))
-	assert.Equal(t, cfg, base.GetConfig())
-}
-
-func TestNewResourceBase_MultipleOptions(t *testing.T) {
-	cfg := CRDConfig{
-		Group:   "openchoreo.dev",
-		Version: V1Alpha1,
-		Kind:    "Component",
-	}
-	base := NewResourceBase(
-		WithResourceNamespace("prod"),
-		WithResourceConfig(cfg),
-	)
-	assert.Equal(t, "prod", base.GetNamespace())
-	assert.Equal(t, cfg, base.GetConfig())
 }
 
 func TestResourceBase_SetNamespace(t *testing.T) {
@@ -62,9 +37,4 @@ func TestResourceBase_SetNamespace_FromEmpty(t *testing.T) {
 func TestWithResourceNamespace_EmptyString(t *testing.T) {
 	base := NewResourceBase(WithResourceNamespace(""))
 	assert.Empty(t, base.GetNamespace())
-}
-
-func TestWithResourceConfig_ZeroValue(t *testing.T) {
-	base := NewResourceBase(WithResourceConfig(CRDConfig{}))
-	assert.Equal(t, CRDConfig{}, base.GetConfig())
 }

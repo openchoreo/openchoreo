@@ -19,7 +19,7 @@ data:
       answer auto
     }
     rewrite stop {
-      name regex (.+\.)?e2e-mc-dp-internal\.local gateway-internal.openchoreo-data-plane.svc.cluster.local
+      name regex (.+\.)?e2e-mc-dp-internal\.local gateway-internal.openriti-data-plane.svc.cluster.local
       answer auto
     }
     rewrite stop {

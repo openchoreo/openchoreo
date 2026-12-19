@@ -1,0 +1,1426 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: componentreleases.openriti.dev
+spec:
+  group: openriti.dev
+  names:
+    kind: ComponentRelease
+    listKind: ComponentReleaseList
+    plural: componentreleases
+    singular: componentrelease
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.owner.projectName
+      name: Project
+      type: string
+    - jsonPath: .spec.owner.componentName
+      name: Component
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: ComponentRelease is the Schema for the componentreleases API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: ComponentReleaseSpec defines the desired state of ComponentRelease.
+            properties:
+              componentProfile:
+                description: |-
+                  ComponentProfile contains the immutable snapshot of parameter values and trait configs
+                  specified for this component at release time
+                properties:
+                  parameters:
+                    description: |-
+                      Parameters holds the snapshot of parameter values from the Component spec
+                      The schema for these values is defined in the ComponentType's parameters schema
+                    x-kubernetes-preserve-unknown-fields: true
+                  traits:
+                    description: |-
+                      Traits holds the snapshot of trait instances configured on the component at release time.
+                      Each entry records the kind, name, and instanceName of the trait, along with any
+                      user-supplied parameters, using the composite (kind, name) key to unambiguously identify
+                      the trait spec in ComponentReleaseSpec.Traits.
+                    items:
+                      description: |-
+                        ComponentProfileTrait is a snapshot of a single trait instance configured on a component.
+                        It records the kind and name of the trait (to look up the spec in ComponentReleaseSpec.Traits),
+                        the instance name (unique within the component), and any user-supplied parameters.
+                      properties:
+                        instanceName:
+                          description: |-
+                            InstanceName uniquely identifies this trait instance within the component.
+                            It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+                            because traits use it in resource and volume names.
+                          maxLength: 63
+                          minLength: 1
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        kind:
+                          description: Kind identifies whether this is a namespace-scoped
+                            Trait or a cluster-scoped ClusterTrait.
+                          enum:
+                          - Trait
+                          - ClusterTrait
+                          type: string
+                        name:
+                          description: Name is the name of the Trait or ClusterTrait
+                            resource.
+                          minLength: 1
+                          type: string
+                        parameters:
+                          description: Parameters contains the trait parameter values
+                            supplied by the user.
+                          x-kubernetes-preserve-unknown-fields: true
+                      required:
+                      - instanceName
+                      - kind
+                      - name
+                      type: object
+                    type: array
+                type: object
+                x-kubernetes-validations:
+                - message: spec.componentProfile is immutable
+                  rule: self == oldSelf
+              componentType:
+                description: |-
+                  ComponentType is a frozen snapshot of the ComponentType resource at the time of component release.
+                  It records the kind and name of the original resource alongside its full spec, enabling
+                  the rendering pipeline to distinguish ComponentType from ClusterComponentType.
+                properties:
+                  kind:
+                    description: Kind identifies whether this is a namespace-scoped
+                      ComponentType or a cluster-scoped ClusterComponentType.
+                    enum:
+                    - ComponentType
+                    - ClusterComponentType
+                    type: string
+                  name:
+                    description: 'Name is the component type reference in format:
+                      {workloadType}/{componentTypeName}'
+                    minLength: 1
+                    type: string
+                  spec:
+                    description: Spec is the frozen specification of the component
+                      type at the time of this ComponentRelease.
+                    properties:
+                      allowedEndpoints:
+                        description: |-
+                          AllowedEndpoints declares which EndpointType or ClusterEndpointType may
+                          expose a workload endpoint of a Component of this type, keyed on the
+                          endpoint's protocol. Clients creating a Component (portal, occ, GitOps
+                          tooling) create one Endpoint per workload endpoint the developer exposes,
+                          from the entry they choose or the default entry for its protocol. If empty
+                          or omitted, no Endpoints are created for Components of this type.
+                          At most one default entry may match a protocol.
+                        items:
+                          description: |-
+                            AllowedEndpointType maps workload endpoints of a given protocol to the
+                            EndpointType that may expose them. The developer chooses the visibility on the
+                            Endpoint; the EndpointType renders what each requested visibility needs (and
+                            rejects, through its validations, any it does not support).
+                          properties:
+                            default:
+                              description: |-
+                                Default marks this entry as the automatic choice for its protocols. At
+                                most one default entry may match a protocol. Matching entries without it
+                                are still allowed, but only when chosen explicitly.
+                              type: boolean
+                            name:
+                              description: |-
+                                Name is an optional alias for this entry. A workload endpoint may name it
+                                to pick this entry when several match the same protocol.
+                              maxLength: 63
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            protocols:
+                              description: Protocols are the workload endpoint protocols
+                                this entry applies to.
+                              items:
+                                description: EndpointProtocol defines the different
+                                  API technologies supported by the endpoint
+                                enum:
+                                - HTTP
+                                - gRPC
+                                - GraphQL
+                                - Websocket
+                                - TCP
+                                - UDP
+                                type: string
+                              maxItems: 6
+                              minItems: 1
+                              type: array
+                              x-kubernetes-list-type: set
+                            ref:
+                              description: |-
+                                Ref is the EndpointType or ClusterEndpointType that exposes matching
+                                workload endpoints.
+                              properties:
+                                kind:
+                                  default: EndpointType
+                                  description: Kind is the kind of endpoint type (EndpointType
+                                    or ClusterEndpointType).
+                                  enum:
+                                  - EndpointType
+                                  - ClusterEndpointType
+                                  type: string
+                                name:
+                                  description: |-
+                                    Name is the name of the EndpointType or ClusterEndpointType to reference.
+                                    Must be a valid DNS-1123 label since it identifies a Kubernetes object.
+                                  minLength: 1
+                                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                                  type: string
+                              required:
+                              - name
+                              type: object
+                          required:
+                          - protocols
+                          - ref
+                          type: object
+                        maxItems: 32
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      allowedTraits:
+                        description: |-
+                          AllowedTraits restricts which Trait or ClusterTrait CRs developers can attach to Components of this type.
+                          When specified, only traits listed here (matched by kind and name) may be attached beyond those already embedded in spec.traits.
+                          Trait references listed here must not overlap with traits already embedded in spec.traits.
+                          If empty or omitted, no additional component-level traits are allowed.
+                        items:
+                          description: TraitRef represents a reference to a Trait
+                            or ClusterTrait
+                          properties:
+                            kind:
+                              default: Trait
+                              description: Kind is the kind of trait (Trait or ClusterTrait)
+                              enum:
+                              - Trait
+                              - ClusterTrait
+                              type: string
+                            name:
+                              description: Name is the name of the trait resource
+                              minLength: 1
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                      allowedWorkflows:
+                        description: |-
+                          AllowedWorkflows restricts which workflow CRs developers can use
+                          for building components of this type. If empty, no workflows are allowed.
+                          Each entry is a WorkflowRef whose Kind defaults to ClusterWorkflow and
+                          may be either Workflow (namespace-scoped) or ClusterWorkflow (cluster-scoped).
+                        items:
+                          description: WorkflowRef represents a reference to a Workflow
+                            resource.
+                          properties:
+                            kind:
+                              default: ClusterWorkflow
+                              description: Kind is the kind of workflow (Workflow
+                                or ClusterWorkflow).
+                              enum:
+                              - Workflow
+                              - ClusterWorkflow
+                              type: string
+                            name:
+                              description: Name is the name of the workflow resource
+                              minLength: 1
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                      environmentConfigs:
+                        description: EnvironmentConfigs defines per-environment configs
+                          developers can set via ReleaseBinding.
+                        properties:
+                          openAPIV3Schema:
+                            description: OpenAPIV3Schema defines the schema using
+                              standard OpenAPI V3 / JSON Schema format.
+                            type: object
+                            x-kubernetes-preserve-unknown-fields: true
+                        type: object
+                      parameters:
+                        description: Parameters defines what developers can configure
+                          when creating components of this type.
+                        properties:
+                          openAPIV3Schema:
+                            description: OpenAPIV3Schema defines the schema using
+                              standard OpenAPI V3 / JSON Schema format.
+                            type: object
+                            x-kubernetes-preserve-unknown-fields: true
+                        type: object
+                      postRenderValidations:
+                        description: |-
+                          PostRenderValidations are CEL-based rules evaluated after all traits are applied,
+                          against the final rendered Kubernetes resources.
+                        items:
+                          description: |-
+                            PostRenderValidation asserts a CEL rule against the rendered Kubernetes resources
+                            after all traits have been applied. It selects target resources by GVK (and an
+                            optional where filter), binds each match to the `resource` variable, and requires
+                            the rule to evaluate to true.
+                          properties:
+                            forEach:
+                              description: |-
+                                ForEach repeats this validation for every item in a CEL-evaluated list, evaluated
+                                against the trait context. Requires var. The loop variable is available in
+                                target.where and rule, and mustMatch is applied per iteration.
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                            message:
+                              description: Message is the error message shown when
+                                the rule evaluates to false.
+                              minLength: 1
+                              type: string
+                            rule:
+                              description: |-
+                                Rule is a CEL expression wrapped in ${...} evaluated with `resource` bound to each
+                                matched resource (and the forEach loop variable, if any). It must evaluate to true.
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                            target:
+                              description: Target selects which rendered resources
+                                this validation applies to.
+                              properties:
+                                group:
+                                  description: |-
+                                    Group is the API group of the resource (e.g., "apps", "batch")
+                                    Must be explicitly set. Use empty string "" for core API resources (v1 Service, ConfigMap, etc.)
+                                  type: string
+                                kind:
+                                  description: Kind is the resource type to patch
+                                    (e.g., "Deployment", "StatefulSet")
+                                  minLength: 1
+                                  type: string
+                                mustMatch:
+                                  default: true
+                                  description: |-
+                                    MustMatch requires at least one rendered resource to match this target.
+                                    When true (the default) and no resource matches, the validation fails.
+                                    This catches the case where an earlier/later trait removed the target resource.
+                                  type: boolean
+                                version:
+                                  description: Version is the API version of the resource
+                                    (e.g., "v1", "v1beta1")
+                                  minLength: 1
+                                  type: string
+                                where:
+                                  description: |-
+                                    Where is an optional CEL expression to filter which resources to patch
+                                    Example: ${resource.metadata.name.endsWith("-secret-envs")}
+                                  pattern: ^\$\{[\s\S]+\}\s*$
+                                  type: string
+                              required:
+                              - group
+                              - kind
+                              - version
+                              type: object
+                            targetPlane:
+                              default: dataplane
+                              description: |-
+                                TargetPlane scopes selection to resources in a single plane, matching how trait
+                                creates/patches/removes target a plane. Defaults to "dataplane".
+                              enum:
+                              - dataplane
+                              - observabilityplane
+                              type: string
+                            var:
+                              description: Var names the binding for forEach iterations.
+                                Required when forEach is specified.
+                              pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                              type: string
+                            when:
+                              description: |-
+                                When is an optional CEL guard evaluated once against the trait context (the loop
+                                variable is NOT in scope here). If set and it evaluates to false, this validation
+                                is skipped entirely.
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                          required:
+                          - message
+                          - rule
+                          - target
+                          type: object
+                          x-kubernetes-validations:
+                          - message: var is required when forEach is specified
+                            rule: '!has(self.forEach) || has(self.var)'
+                        type: array
+                      preRenderValidations:
+                        description: |-
+                          PreRenderValidations are CEL-based rules evaluated before rendering, against the
+                          component context (parameters/environmentConfigs/workload/metadata). All rules must
+                          evaluate to true for rendering to proceed. Replaces Validations.
+                        items:
+                          description: ValidationRule defines a CEL-based validation
+                            rule evaluated during rendering.
+                          properties:
+                            message:
+                              description: Message is the error message shown when
+                                the rule evaluates to false.
+                              minLength: 1
+                              type: string
+                            rule:
+                              description: |-
+                                Rule is a CEL expression wrapped in ${...} that must evaluate to true.
+                                Uses the same syntax as includeWhen and where fields.
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                          required:
+                          - message
+                          - rule
+                          type: object
+                        type: array
+                      resources:
+                        description: |-
+                          Resources are templates that generate Kubernetes resources dynamically.
+                          At least one resource template is required. For non-proxy workload types,
+                          one resource must have an id matching the workloadType. When workloadType
+                          is "proxy", a matching resource id is not required.
+                        items:
+                          description: ResourceTemplate defines a template for generating
+                            Kubernetes resources
+                          properties:
+                            forEach:
+                              description: |-
+                                ForEach enables generating multiple resources from a list using CEL expression
+                                Example: "${spec.configurations}" to iterate over a list
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                            id:
+                              description: |-
+                                ID uniquely identifies this resource within the component type
+                                For the primary workload resource, this must match the workloadType
+                              minLength: 1
+                              type: string
+                            includeWhen:
+                              description: |-
+                                IncludeWhen is a CEL expression that determines if this resource should be created
+                                If not specified, the resource is always created
+                                Example: "${spec.autoscaling.enabled}"
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                            targetPlane:
+                              default: dataplane
+                              description: |-
+                                TargetPlane specifies which plane this resource should be deployed to
+                                Defaults to "dataplane" if not specified
+                              enum:
+                              - dataplane
+                              - observabilityplane
+                              type: string
+                            template:
+                              description: |-
+                                Template contains the Kubernetes resource with CEL expressions
+                                CEL expressions are enclosed in ${...} and will be evaluated at runtime
+                              type: object
+                              x-kubernetes-preserve-unknown-fields: true
+                            var:
+                              description: |-
+                                Var is the loop variable name when using forEach
+                                Example: "config" will make each item available as ${config} in templates
+                              pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                              type: string
+                          required:
+                          - id
+                          - template
+                          type: object
+                          x-kubernetes-validations:
+                          - message: var is required when forEach is specified
+                            rule: '!has(self.forEach) || has(self.var)'
+                        minItems: 1
+                        type: array
+                      traits:
+                        description: |-
+                          Traits are pre-configured trait instances embedded in the ComponentType.
+                          The PE binds trait parameters using concrete values or CEL expressions
+                          referencing the ComponentType schema (e.g., "${parameters.storage.mountPath}").
+                          These traits are automatically applied to all Components of this type.
+                        items:
+                          description: |-
+                            ComponentTypeTrait represents a pre-configured trait instance embedded in a ComponentType.
+                            The PE binds trait parameters using concrete values (locked) or CEL expressions
+                            referencing the ComponentType schema (wired to developer-configurable fields).
+                          properties:
+                            environmentConfigs:
+                              description: |-
+                                EnvironmentConfigs contains trait environment config bindings.
+                                Values can be concrete (locked by PE) or CEL expressions referencing
+                                the ComponentType schema using ${...} syntax.
+                                Example: "${environmentConfigs.storage.size}" or "local-path" (locked)
+                              x-kubernetes-preserve-unknown-fields: true
+                            instanceName:
+                              description: |-
+                                InstanceName uniquely identifies this trait instance.
+                                Must be unique across all embedded traits in the ComponentType
+                                and must not collide with any component-level trait instance names.
+                                It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+                                because traits use it in resource and volume names.
+                              maxLength: 63
+                              minLength: 1
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            kind:
+                              default: Trait
+                              description: Kind is the kind of trait (Trait or ClusterTrait)
+                              enum:
+                              - Trait
+                              - ClusterTrait
+                              type: string
+                            name:
+                              description: Name is the name of the Trait resource
+                                to use.
+                              minLength: 1
+                              type: string
+                            parameters:
+                              description: |-
+                                Parameters contains trait parameter bindings.
+                                Values can be concrete (locked by PE) or CEL expressions referencing
+                                the ComponentType schema using ${...} syntax.
+                                Example: "${parameters.storage.mountPath}" or "app-data" (locked)
+                              x-kubernetes-preserve-unknown-fields: true
+                          required:
+                          - instanceName
+                          - name
+                          type: object
+                        type: array
+                      validations:
+                        description: |-
+                          Validations are CEL-based rules evaluated during rendering.
+
+                          Deprecated: use PreRenderValidations. Retained for backward compatibility;
+                          it is mutually exclusive with PreRenderValidations and has identical semantics.
+                        items:
+                          description: ValidationRule defines a CEL-based validation
+                            rule evaluated during rendering.
+                          properties:
+                            message:
+                              description: Message is the error message shown when
+                                the rule evaluates to false.
+                              minLength: 1
+                              type: string
+                            rule:
+                              description: |-
+                                Rule is a CEL expression wrapped in ${...} that must evaluate to true.
+                                Uses the same syntax as includeWhen and where fields.
+                              pattern: ^\$\{[\s\S]+\}\s*$
+                              type: string
+                          required:
+                          - message
+                          - rule
+                          type: object
+                        type: array
+                      workloadType:
+                        description: |-
+                          WorkloadType must be one of: deployment, statefulset, cronjob, job, proxy
+                          This determines the primary workload resource type for this component type
+                        enum:
+                        - deployment
+                        - statefulset
+                        - cronjob
+                        - job
+                        - proxy
+                        type: string
+                        x-kubernetes-validations:
+                        - message: spec.workloadType cannot be changed after creation
+                          rule: self == oldSelf
+                    required:
+                    - resources
+                    - workloadType
+                    type: object
+                    x-kubernetes-validations:
+                    - message: resources must contain a primary resource with id matching
+                        workloadType (unless workloadType is 'proxy')
+                      rule: self.workloadType == 'proxy' || self.resources.exists(r,
+                        r.id == self.workloadType)
+                    - message: set only one of spec.validations or spec.preRenderValidations;
+                        validations is deprecated, use preRenderValidations
+                      rule: '!(has(self.validations) && size(self.validations) > 0
+                        && has(self.preRenderValidations) && size(self.preRenderValidations)
+                        > 0)'
+                required:
+                - kind
+                - name
+                - spec
+                type: object
+                x-kubernetes-validations:
+                - message: spec.componentType is immutable
+                  rule: self == oldSelf
+              owner:
+                description: Owner identifies the component and project this ComponentRelease
+                  belongs to
+                properties:
+                  componentName:
+                    description: ComponentName is the name of the component
+                    minLength: 1
+                    type: string
+                  projectName:
+                    description: ProjectName is the name of the project that owns
+                      this component
+                    minLength: 1
+                    type: string
+                  releaseLine:
+                    description: |-
+                      ReleaseLine names the ReleaseLine this resource belongs to.
+                      Empty for the component's main line, which is implicit and has no ReleaseLine.
+                    maxLength: 63
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                    x-kubernetes-validations:
+                    - message: main is the implicit line; omit releaseLine for it
+                      rule: self != 'main'
+                    - message: default is a reserved name; omit releaseLine for the
+                        main line
+                      rule: self != 'default'
+                required:
+                - componentName
+                - projectName
+                type: object
+                x-kubernetes-validations:
+                - message: spec.owner is immutable
+                  rule: self == oldSelf
+              traits:
+                description: |-
+                  Traits holds frozen trait specifications at the time of ComponentRelease, ensuring immutability.
+                  Each entry carries its kind (Trait or ClusterTrait), name, and spec, preserving the original
+                  resource identity so that a Trait and ClusterTrait with the same name can coexist.
+                  MaxItems bounds this unbounded array so the CEL cost estimate of the embedded TraitSpec
+                  XValidation rules (evaluated per trait item) stays within the apiserver's cost budget.
+                items:
+                  description: |-
+                    ComponentReleaseTrait is an entry in the frozen traits snapshot stored on a ComponentRelease.
+                    It preserves both the Kind and Name of the original trait resource so that a namespace-scoped
+                    Trait and a cluster-scoped ClusterTrait with the same name can coexist.
+                  properties:
+                    kind:
+                      description: Kind identifies whether this is a namespace-scoped
+                        Trait or a cluster-scoped ClusterTrait.
+                      enum:
+                      - Trait
+                      - ClusterTrait
+                      type: string
+                    name:
+                      description: Name is the name of the Trait or ClusterTrait resource.
+                      minLength: 1
+                      type: string
+                    spec:
+                      description: Spec is the frozen specification of the trait at
+                        the time of this ComponentRelease.
+                      properties:
+                        creates:
+                          description: Creates defines new Kubernetes resources to
+                            create when this trait is applied
+                          items:
+                            description: TraitCreate defines a resource template to
+                              be created by the trait
+                            properties:
+                              forEach:
+                                description: |-
+                                  ForEach enables generating multiple resources from a list using CEL expression
+                                  Example: "${parameters.volumes}" to iterate over a list
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                              includeWhen:
+                                description: |-
+                                  IncludeWhen is a CEL expression that determines if this resource should be created
+                                  If not specified, the resource is always created
+                                  Example: "${parameters.enableMetrics}"
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                              targetPlane:
+                                default: dataplane
+                                description: |-
+                                  TargetPlane specifies which plane this resource should be deployed to
+                                  Defaults to "dataplane" if not specified
+                                enum:
+                                - dataplane
+                                - observabilityplane
+                                type: string
+                              template:
+                                description: |-
+                                  Template contains the Kubernetes resource with CEL expressions
+                                  CEL expressions are enclosed in ${...} and will be evaluated at runtime
+                                type: object
+                                x-kubernetes-preserve-unknown-fields: true
+                              var:
+                                description: |-
+                                  Var is the loop variable name when using forEach
+                                  Example: "volume" will make each item available as ${volume} in templates
+                                pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                                type: string
+                            required:
+                            - template
+                            type: object
+                            x-kubernetes-validations:
+                            - message: var is required when forEach is specified
+                              rule: '!has(self.forEach) || has(self.var)'
+                          type: array
+                        environmentConfigs:
+                          description: EnvironmentConfigs defines per-environment
+                            configurations for this trait via ReleaseBinding.
+                          properties:
+                            openAPIV3Schema:
+                              description: OpenAPIV3Schema defines the schema using
+                                standard OpenAPI V3 / JSON Schema format.
+                              type: object
+                              x-kubernetes-preserve-unknown-fields: true
+                          type: object
+                        parameters:
+                          description: Parameters defines developer-facing configuration
+                            options for this trait.
+                          properties:
+                            openAPIV3Schema:
+                              description: OpenAPIV3Schema defines the schema using
+                                standard OpenAPI V3 / JSON Schema format.
+                              type: object
+                              x-kubernetes-preserve-unknown-fields: true
+                          type: object
+                        patches:
+                          description: Patches defines modifications to existing resources
+                            generated by the ComponentType
+                          items:
+                            description: TraitPatch defines a modification to an existing
+                              resource
+                            properties:
+                              forEach:
+                                description: |-
+                                  ForEach repeats this patch for every item in a CEL-evaluated list
+                                  Requires 'var' to be set to name the binding used in operations
+                                  Example: forEach: ${spec.mounts}
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                              operations:
+                                description: Operations is the list of JSONPatch operations
+                                  to apply to the target resource
+                                items:
+                                  description: |-
+                                    JSONPatchOperation defines a JSONPatch operation
+                                    Supports standard operations (add, replace, remove) for map overlays
+                                  properties:
+                                    op:
+                                      description: |-
+                                        Op is the operation type
+                                        Standard operations: add, replace, remove (RFC 6902)
+                                      enum:
+                                      - add
+                                      - replace
+                                      - remove
+                                      type: string
+                                    path:
+                                      description: |-
+                                        Path is the JSON Pointer to the field to modify (RFC 6901)
+                                        Supports array filters: /spec/containers/[?(@.name=='app')]/volumeMounts/-
+                                      type: string
+                                    value:
+                                      description: |-
+                                        Value is the value to set (for add/replace operations)
+                                        Not used for remove operations
+                                        Can be a literal value, a structure with embedded CEL expressions,
+                                        or a standalone CEL expression.
+                                      x-kubernetes-preserve-unknown-fields: true
+                                  required:
+                                  - op
+                                  - path
+                                  type: object
+                                minItems: 1
+                                type: array
+                              target:
+                                description: Target specifies which resource to patch
+                                properties:
+                                  group:
+                                    description: |-
+                                      Group is the API group of the resource (e.g., "apps", "batch")
+                                      Must be explicitly set. Use empty string "" for core API resources (v1 Service, ConfigMap, etc.)
+                                    type: string
+                                  kind:
+                                    description: Kind is the resource type to patch
+                                      (e.g., "Deployment", "StatefulSet")
+                                    minLength: 1
+                                    type: string
+                                  version:
+                                    description: Version is the API version of the
+                                      resource (e.g., "v1", "v1beta1")
+                                    minLength: 1
+                                    type: string
+                                  where:
+                                    description: |-
+                                      Where is an optional CEL expression to filter which resources to patch
+                                      Example: ${resource.metadata.name.endsWith("-secret-envs")}
+                                    pattern: ^\$\{[\s\S]+\}\s*$
+                                    type: string
+                                required:
+                                - group
+                                - kind
+                                - version
+                                type: object
+                              targetPlane:
+                                default: dataplane
+                                description: |-
+                                  TargetPlane specifies which plane's resources this patch targets
+                                  Defaults to "dataplane" if not specified
+                                enum:
+                                - dataplane
+                                - observabilityplane
+                                type: string
+                              var:
+                                description: |-
+                                  Var names the binding for forEach iterations
+                                  Required when forEach is specified
+                                  Example: var: mount
+                                pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                                type: string
+                            required:
+                            - operations
+                            - target
+                            type: object
+                            x-kubernetes-validations:
+                            - message: var is required when forEach is specified
+                              rule: '!has(self.forEach) || has(self.var)'
+                          type: array
+                        postRenderValidations:
+                          description: |-
+                            PostRenderValidations are CEL-based rules evaluated after all traits are applied,
+                            against the final rendered Kubernetes resources.
+                          items:
+                            description: |-
+                              PostRenderValidation asserts a CEL rule against the rendered Kubernetes resources
+                              after all traits have been applied. It selects target resources by GVK (and an
+                              optional where filter), binds each match to the `resource` variable, and requires
+                              the rule to evaluate to true.
+                            properties:
+                              forEach:
+                                description: |-
+                                  ForEach repeats this validation for every item in a CEL-evaluated list, evaluated
+                                  against the trait context. Requires var. The loop variable is available in
+                                  target.where and rule, and mustMatch is applied per iteration.
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                              message:
+                                description: Message is the error message shown when
+                                  the rule evaluates to false.
+                                minLength: 1
+                                type: string
+                              rule:
+                                description: |-
+                                  Rule is a CEL expression wrapped in ${...} evaluated with `resource` bound to each
+                                  matched resource (and the forEach loop variable, if any). It must evaluate to true.
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                              target:
+                                description: Target selects which rendered resources
+                                  this validation applies to.
+                                properties:
+                                  group:
+                                    description: |-
+                                      Group is the API group of the resource (e.g., "apps", "batch")
+                                      Must be explicitly set. Use empty string "" for core API resources (v1 Service, ConfigMap, etc.)
+                                    type: string
+                                  kind:
+                                    description: Kind is the resource type to patch
+                                      (e.g., "Deployment", "StatefulSet")
+                                    minLength: 1
+                                    type: string
+                                  mustMatch:
+                                    default: true
+                                    description: |-
+                                      MustMatch requires at least one rendered resource to match this target.
+                                      When true (the default) and no resource matches, the validation fails.
+                                      This catches the case where an earlier/later trait removed the target resource.
+                                    type: boolean
+                                  version:
+                                    description: Version is the API version of the
+                                      resource (e.g., "v1", "v1beta1")
+                                    minLength: 1
+                                    type: string
+                                  where:
+                                    description: |-
+                                      Where is an optional CEL expression to filter which resources to patch
+                                      Example: ${resource.metadata.name.endsWith("-secret-envs")}
+                                    pattern: ^\$\{[\s\S]+\}\s*$
+                                    type: string
+                                required:
+                                - group
+                                - kind
+                                - version
+                                type: object
+                              targetPlane:
+                                default: dataplane
+                                description: |-
+                                  TargetPlane scopes selection to resources in a single plane, matching how trait
+                                  creates/patches/removes target a plane. Defaults to "dataplane".
+                                enum:
+                                - dataplane
+                                - observabilityplane
+                                type: string
+                              var:
+                                description: Var names the binding for forEach iterations.
+                                  Required when forEach is specified.
+                                pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                                type: string
+                              when:
+                                description: |-
+                                  When is an optional CEL guard evaluated once against the trait context (the loop
+                                  variable is NOT in scope here). If set and it evaluates to false, this validation
+                                  is skipped entirely.
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                            required:
+                            - message
+                            - rule
+                            - target
+                            type: object
+                            x-kubernetes-validations:
+                            - message: var is required when forEach is specified
+                              rule: '!has(self.forEach) || has(self.var)'
+                          type: array
+                        preRenderValidations:
+                          description: |-
+                            PreRenderValidations are CEL-based rules evaluated before rendering, against
+                            the trait's static parameters/environmentConfigs/metadata context.
+                            All rules must evaluate to true for rendering to proceed. Replaces Validations.
+                          items:
+                            description: ValidationRule defines a CEL-based validation
+                              rule evaluated during rendering.
+                            properties:
+                              message:
+                                description: Message is the error message shown when
+                                  the rule evaluates to false.
+                                minLength: 1
+                                type: string
+                              rule:
+                                description: |-
+                                  Rule is a CEL expression wrapped in ${...} that must evaluate to true.
+                                  Uses the same syntax as includeWhen and where fields.
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                            required:
+                            - message
+                            - rule
+                            type: object
+                          type: array
+                        removes:
+                          description: |-
+                            Removes deletes whole resources previously produced by the ComponentType or earlier traits.
+                            Workload resources (e.g. Deployment, StatefulSet, CronJob) cannot be removed.
+                          items:
+                            description: |-
+                              TraitRemove deletes whole resources previously produced by the ComponentType or earlier traits.
+                              Unlike TraitPatch, it removes the matched resources entirely instead of modifying them.
+                              Workload resource kinds (e.g. Deployment, StatefulSet, CronJob) are rejected by the webhook.
+                            properties:
+                              forEach:
+                                description: |-
+                                  ForEach repeats this remove for every item in a CEL-evaluated list
+                                  Requires 'var' to be set to name the binding used in the where clause
+                                  Example: forEach: ${parameters.routesToDrop}
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                              target:
+                                description: Target specifies which resource to remove.
+                                  Matching resources are deleted entirely.
+                                properties:
+                                  group:
+                                    description: |-
+                                      Group is the API group of the resource (e.g., "apps", "batch")
+                                      Must be explicitly set. Use empty string "" for core API resources (v1 Service, ConfigMap, etc.)
+                                    type: string
+                                  kind:
+                                    description: Kind is the resource type to patch
+                                      (e.g., "Deployment", "StatefulSet")
+                                    minLength: 1
+                                    type: string
+                                  version:
+                                    description: Version is the API version of the
+                                      resource (e.g., "v1", "v1beta1")
+                                    minLength: 1
+                                    type: string
+                                  where:
+                                    description: |-
+                                      Where is an optional CEL expression to filter which resources to patch
+                                      Example: ${resource.metadata.name.endsWith("-secret-envs")}
+                                    pattern: ^\$\{[\s\S]+\}\s*$
+                                    type: string
+                                required:
+                                - group
+                                - kind
+                                - version
+                                type: object
+                              targetPlane:
+                                default: dataplane
+                                description: |-
+                                  TargetPlane specifies which plane's resources this remove targets
+                                  Defaults to "dataplane" if not specified
+                                enum:
+                                - dataplane
+                                - observabilityplane
+                                type: string
+                              var:
+                                description: |-
+                                  Var names the binding for forEach iterations
+                                  Required when forEach is specified
+                                pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
+                                type: string
+                            required:
+                            - target
+                            type: object
+                            x-kubernetes-validations:
+                            - message: var is required when forEach is specified
+                              rule: '!has(self.forEach) || has(self.var)'
+                          type: array
+                        validations:
+                          description: |-
+                            Validations are CEL-based rules evaluated before rendering.
+
+                            Deprecated: use PreRenderValidations. Retained for backward compatibility;
+                            it is mutually exclusive with PreRenderValidations and has identical semantics.
+                          items:
+                            description: ValidationRule defines a CEL-based validation
+                              rule evaluated during rendering.
+                            properties:
+                              message:
+                                description: Message is the error message shown when
+                                  the rule evaluates to false.
+                                minLength: 1
+                                type: string
+                              rule:
+                                description: |-
+                                  Rule is a CEL expression wrapped in ${...} that must evaluate to true.
+                                  Uses the same syntax as includeWhen and where fields.
+                                pattern: ^\$\{[\s\S]+\}\s*$
+                                type: string
+                            required:
+                            - message
+                            - rule
+                            type: object
+                          type: array
+                      type: object
+                      x-kubernetes-validations:
+                      - message: set only one of spec.validations or spec.preRenderValidations;
+                          validations is deprecated, use preRenderValidations
+                        rule: '!(has(self.validations) && size(self.validations) >
+                          0 && has(self.preRenderValidations) && size(self.preRenderValidations)
+                          > 0)'
+                  required:
+                  - kind
+                  - name
+                  - spec
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-validations:
+                - message: spec.traits is immutable
+                  rule: self == oldSelf
+              workload:
+                description: |-
+                  Workload is a full embedded copy of the Workload
+                  This preserves the workload spec with the built image
+                properties:
+                  container:
+                    description: Container defines the container specification for
+                      this workload.
+                    properties:
+                      args:
+                        items:
+                          type: string
+                        type: array
+                      command:
+                        description: Container entrypoint & args.
+                        items:
+                          type: string
+                        type: array
+                      env:
+                        description: Explicit environment variables.
+                        items:
+                          description: EnvVar represents an environment variable present
+                            in the container.
+                          properties:
+                            key:
+                              description: The environment variable key.
+                              type: string
+                            value:
+                              description: |-
+                                The literal value of the environment variable.
+                                Mutually exclusive with valueFrom.
+                              type: string
+                            valueFrom:
+                              description: |-
+                                Extract the environment variable value from another resource.
+                                Mutually exclusive with value.
+                              properties:
+                                secretKeyRef:
+                                  description: Reference to a secret resource.
+                                  properties:
+                                    key:
+                                      minLength: 1
+                                      type: string
+                                    name:
+                                      minLength: 1
+                                      type: string
+                                  required:
+                                  - key
+                                  - name
+                                  type: object
+                              type: object
+                          required:
+                          - key
+                          type: object
+                          x-kubernetes-validations:
+                          - message: value and valueFrom are mutually exclusive
+                            rule: '!(has(self.value) && has(self.valueFrom))'
+                        type: array
+                      files:
+                        description: File configurations.
+                        items:
+                          description: FileVar represents a file configuration in
+                            a container.
+                          properties:
+                            key:
+                              description: The file key/name.
+                              type: string
+                            mountPath:
+                              description: The mount path where the file will be mounted.
+                              type: string
+                            value:
+                              description: |-
+                                The literal content of the file.
+                                Mutually exclusive with valueFrom.
+                              type: string
+                            valueFrom:
+                              description: |-
+                                Extract the environment variable value from another resource.
+                                Mutually exclusive with value.
+                              properties:
+                                secretKeyRef:
+                                  description: Reference to a secret resource.
+                                  properties:
+                                    key:
+                                      minLength: 1
+                                      type: string
+                                    name:
+                                      minLength: 1
+                                      type: string
+                                  required:
+                                  - key
+                                  - name
+                                  type: object
+                              type: object
+                          required:
+                          - key
+                          - mountPath
+                          type: object
+                          x-kubernetes-validations:
+                          - message: value and valueFrom are mutually exclusive
+                            rule: '!(has(self.value) && has(self.valueFrom))'
+                        type: array
+                      image:
+                        description: OCI image to run (digest or tag).
+                        minLength: 1
+                        type: string
+                    required:
+                    - image
+                    type: object
+                  dependencies:
+                    description: Dependencies define the dependencies of this workload
+                      on other components.
+                    properties:
+                      endpoints:
+                        description: Endpoints define how this workload consumes endpoints
+                          from other components.
+                        items:
+                          description: WorkloadConnection represents a connection
+                            to another component's endpoint.
+                          properties:
+                            component:
+                              description: Component is the target component name.
+                              minLength: 1
+                              type: string
+                            envBindings:
+                              description: EnvBindings maps semantic URL components
+                                to environment variable names.
+                              properties:
+                                address:
+                                  description: |-
+                                    Address is the env var name for the protocol-appropriate connection string.
+                                    For HTTP/HTTPS/WS/WSS: scheme://host:port/basePath
+                                    For gRPC/TCP/UDP: host:port
+                                  type: string
+                                basePath:
+                                  description: BasePath is the optional env var name
+                                    for just the base path.
+                                  type: string
+                                host:
+                                  description: Host is the optional env var name for
+                                    just the hostname.
+                                  type: string
+                                port:
+                                  description: Port is the optional env var name for
+                                    just the port number.
+                                  type: string
+                              type: object
+                            name:
+                              description: Name is the target endpoint name on the
+                                target component.
+                              minLength: 1
+                              type: string
+                            project:
+                              description: |-
+                                Project is the target component's project name.
+                                If empty, defaults to the same project as the consumer.
+                                Required when namespace is specified.
+                              type: string
+                            releaseLine:
+                              description: |-
+                                ReleaseLine is the target component's release line. Empty targets its main line.
+                                It never follows the consumer's own line.
+                              maxLength: 63
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                              x-kubernetes-validations:
+                              - message: main is the implicit line; omit releaseLine
+                                  for it
+                                rule: self != 'main'
+                              - message: default is a reserved name; omit releaseLine
+                                  for the main line
+                                rule: self != 'default'
+                            visibility:
+                              description: Visibility is the visibility level at which
+                                this connection consumes the endpoint.
+                              enum:
+                              - project
+                              - namespace
+                              type: string
+                          required:
+                          - component
+                          - envBindings
+                          - name
+                          - visibility
+                          type: object
+                        maxItems: 50
+                        type: array
+                      resources:
+                        description: |-
+                          Resources define how this workload consumes outputs from project-bound Resources.
+                          Each entry references a Resource by name and binds named outputs of the resolved
+                          ResourceReleaseBinding to container env vars (envBindings) and file mounts (fileBindings).
+                        items:
+                          description: |-
+                            WorkloadResourceDependency represents a dependency on a project-bound Resource. Output names
+                            declared on the referenced ResourceType are wired into the consuming container as env vars
+                            (envBindings) and file mounts (fileBindings). Outputs not listed in either map are ignored.
+                          properties:
+                            envBindings:
+                              additionalProperties:
+                                type: string
+                              description: |-
+                                EnvBindings maps a ResourceType output name to a container environment variable name.
+                                The output's source kind (value, secretKeyRef, configMapKeyRef) determines whether the
+                                resulting env var is a literal or a valueFrom reference.
+                              maxProperties: 50
+                              type: object
+                              x-kubernetes-validations:
+                              - message: envBindings keys (output names) and values
+                                  (env var names) cannot be empty
+                                rule: self.all(k, k.size() > 0 && self[k].size() >
+                                  0)
+                            fileBindings:
+                              additionalProperties:
+                                type: string
+                              description: |-
+                                FileBindings maps a ResourceType output name to a container mount path. The referenced
+                                output's source kind must be secretKeyRef or configMapKeyRef; value-kind outputs cannot
+                                be mounted as files because there is no DP-side object to mount.
+                              maxProperties: 50
+                              type: object
+                              x-kubernetes-validations:
+                              - message: fileBindings keys (output names) and values
+                                  (mount paths) cannot be empty
+                                rule: self.all(k, k.size() > 0 && self[k].size() >
+                                  0)
+                            ref:
+                              description: |-
+                                Ref is the name of the Resource to consume. The Resource must live in the same project as
+                                the consuming Component (cross-project consumption is deferred to a later release).
+                              minLength: 1
+                              type: string
+                          required:
+                          - ref
+                          type: object
+                        maxItems: 50
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - ref
+                        x-kubernetes-list-type: map
+                    type: object
+                  endpoints:
+                    additionalProperties:
+                      description: WorkloadEndpoint represents a simple network endpoint
+                        for basic exposure.
+                      properties:
+                        basePath:
+                          description: BasePath is the base path of the API exposed
+                            via the endpoint.
+                          type: string
+                        displayName:
+                          description: DisplayName is an optional human-readable name
+                            for the endpoint.
+                          type: string
+                        port:
+                          description: Port exposed by the endpoint. If targetPort
+                            is not set, platform defaults to port for both.
+                          format: int32
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
+                        protocol:
+                          description: |-
+                            Protocol is the protocol the endpoint serves. Replaces type; the admission
+                            webhook keeps the two equal, and one of them must be set.
+                          enum:
+                          - HTTP
+                          - gRPC
+                          - GraphQL
+                          - Websocket
+                          - TCP
+                          - UDP
+                          type: string
+                        schema:
+                          description: Schema for the endpoint API definition.
+                          properties:
+                            content:
+                              type: string
+                            type:
+                              type: string
+                          type: object
+                        targetPort:
+                          description: TargetPort maps to the container listening
+                            port. Optional — defaults to port.
+                          format: int32
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
+                        type:
+                          description: |-
+                            Type indicates the protocol/technology of the endpoint.
+
+                            Deprecated: use protocol. The admission webhook copies one to the other, so
+                            readers of either keep working; read it through EffectiveProtocol.
+                          enum:
+                          - HTTP
+                          - gRPC
+                          - GraphQL
+                          - Websocket
+                          - TCP
+                          - UDP
+                          type: string
+                        visibility:
+                          description: |-
+                            Visibility is an array of additional endpoint visibilities beyond the implicit project visibility.
+                            Every endpoint always gets project visibility. This array adds extra scopes.
+
+                            Deprecated: expose the endpoint through an Endpoint, whose spec.visibility
+                            carries the requested visibilities. Still honored by ComponentType templates
+                            that read it; new clients do not set it.
+                          items:
+                            description: |-
+                              EndpointVisibility defines the visibility scope for an endpoint.
+                              It determines which components can access the endpoint and how that access is enforced at runtime.
+                            enum:
+                            - project
+                            - namespace
+                            - internal
+                            - external
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: set
+                      required:
+                      - port
+                      type: object
+                    description: |-
+                      Endpoints define simple network endpoints for basic port exposure.
+                      The key is the endpoint name, and the value is the endpoint specification.
+                    type: object
+                  source:
+                    description: |-
+                      Source records the commit provenance of the image in Container, for Delivery
+                      Insights' Lead Time for Changes metric.
+                    properties:
+                      authoredAt:
+                        description: |-
+                          AuthoredAt is when the commit was authored, not when it was committed or
+                          built. This is the timestamp Lead Time for Changes measures from.
+                        format: date-time
+                        type: string
+                      branch:
+                        description: |-
+                          Branch is the VCS branch the commit was built from. Absent for a build pinned
+                          to a commit, which is not made from any particular branch. Not pattern-checked:
+                          git ref names permit a wide character set, and rejecting a valid one would
+                          block a deployment for a metadata field.
+                        maxLength: 255
+                        minLength: 1
+                        type: string
+                      commit:
+                        description: |-
+                          Commit is the VCS commit SHA the running image was built from. Constrained to
+                          hex so that a tag or branch name passed here is rejected rather than recorded
+                          as a commit -- an easy mistake to make when --source-branch sits next to it,
+                          and one that produces provenance pointing at nothing. A prefix is accepted
+                          because external CI often has only a short SHA; native CI canonicalizes to the
+                          full 40.
+                        maxLength: 40
+                        minLength: 7
+                        pattern: ^[0-9a-fA-F]+$
+                        type: string
+                      repository:
+                        description: |-
+                          Repository is the VCS repository URL the commit belongs to. Bounded but not
+                          format-checked, since both https and scp-style SSH forms
+                          (git@host:org/repo.git) are legitimate here.
+                        maxLength: 2048
+                        minLength: 1
+                        type: string
+                    type: object
+                required:
+                - container
+                type: object
+                x-kubernetes-validations:
+                - message: spec.workload is immutable
+                  rule: self == oldSelf
+            required:
+            - componentType
+            - owner
+            - workload
+            type: object
+          status:
+            description: ComponentReleaseStatus defines the observed state of ComponentRelease.
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

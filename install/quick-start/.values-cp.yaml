@@ -1,12 +1,12 @@
-# Helm values for OpenChoreo Control Plane in quick-start container
+# Helm values for OpenRiti Control Plane in quick-start container
 
-openchoreoApi:
+openritiApi:
   http:
     hostnames:
-    - api.openchoreo.localhost
+    - api.openriti.localhost
   config:
     server:
-      publicUrl: "http://api.openchoreo.localhost:8080"
+      publicUrl: "http://api.openriti.localhost:8080"
     security:
       authorization:
         bootstrap:
@@ -52,7 +52,7 @@ openchoreoApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: client_id
-                value: openchoreo-backstage-client
+                value: openriti-backstage-client
               effect: allow
             - name: finops-agent-binding
               kind: ClusterAuthzRoleBinding
@@ -63,7 +63,7 @@ openchoreoApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: client_id
-                value: openchoreo-finops-agent
+                value: openriti-finops-agent
               effect: allow
             - name: rca-agent-binding
               kind: ClusterAuthzRoleBinding
@@ -74,7 +74,7 @@ openchoreoApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: client_id
-                value: openchoreo-rca-agent
+                value: openriti-rca-agent
               effect: allow
             - name: workload-publisher-binding
               kind: ClusterAuthzRoleBinding
@@ -85,7 +85,7 @@ openchoreoApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: client_id
-                value: openchoreo-workload-publisher-client
+                value: openriti-workload-publisher-client
               effect: allow
             - name: observer-resource-reader-binding
               kind: ClusterAuthzRoleBinding
@@ -96,7 +96,7 @@ openchoreoApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: client_id
-                value: openchoreo-observer-resource-reader-client
+                value: openriti-observer-resource-reader-client
               effect: allow
             - name: mcp-tryout-client-binding
               kind: ClusterAuthzRoleBinding
@@ -116,7 +116,7 @@ openchoreoApi:
                     kind: ClusterAuthzRole
               entitlement:
                 claim: client_id
-                value: openchoreo-cli-quickstart
+                value: openriti-cli-quickstart
               effect: allow
 
 backstage:
@@ -124,14 +124,14 @@ backstage:
     costInsights:
       enabled: true
   secretName: backstage-secrets
-  baseUrl: "http://openchoreo.localhost:8080"
+  baseUrl: "http://openriti.localhost:8080"
   http:
     hostnames:
-    - openchoreo.localhost
+    - openriti.localhost
 
 portalAssistant:
   config:
-    observerApiUrl: "http://observer.openchoreo.localhost:11080"
+    observerApiUrl: "http://observer.openriti.localhost:11080"
 
 features:
   secretManagement:
@@ -139,10 +139,10 @@ features:
 
 security:
   oidc:
-    issuer: "http://thunder.openchoreo.localhost:8080"
-    jwksUrl: "http://thunder.openchoreo.localhost:8080/oauth2/jwks"
-    authorizationUrl: "http://thunder.openchoreo.localhost:8080/oauth2/authorize"
-    tokenUrl: "http://thunder.openchoreo.localhost:8080/oauth2/token"
+    issuer: "http://thunder.openriti.localhost:8080"
+    jwksUrl: "http://thunder.openriti.localhost:8080/oauth2/jwks"
+    authorizationUrl: "http://thunder.openriti.localhost:8080/oauth2/authorize"
+    tokenUrl: "http://thunder.openriti.localhost:8080/oauth2/token"
 
 gateway:
   httpPort: 8080

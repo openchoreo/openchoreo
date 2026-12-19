@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -12,8 +12,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	componentpipeline "github.com/openchoreo/openchoreo/internal/pipeline/component"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	componentpipeline "github.com/openriti-platform/openriti/internal/pipeline/component"
 )
 
 // hostileExpr costs far more than any per-expression limit: 2,000 outer
@@ -60,9 +60,9 @@ var _ = Describe("ReleaseBinding controller — CEL cost breach", func() {
 	)
 
 	// runawayCRFixture is crFixture with the runaway template swapped in.
-	runawayCRFixture := func(name string) *openchoreov1alpha1.ComponentRelease {
+	runawayCRFixture := func(name string) *openritiv1alpha1.ComponentRelease {
 		cr := crFixture(name, projectName, compName)
-		cr.Spec.ComponentType.Spec.Resources = []openchoreov1alpha1.ResourceTemplate{
+		cr.Spec.ComponentType.Spec.Resources = []openritiv1alpha1.ResourceTemplate{
 			{ID: "deployment", Template: runawayTemplate},
 		}
 		return cr
@@ -118,7 +118,7 @@ var _ = Describe("ReleaseBinding controller — CEL cost breach", func() {
 		// resource whose id matches workloadType, and the fan-out is an extra resource
 		// alongside it - which is also the realistic shape.
 		cr.Spec.ComponentType.Spec.Resources = append(cr.Spec.ComponentType.Spec.Resources,
-			openchoreov1alpha1.ResourceTemplate{
+			openritiv1alpha1.ResourceTemplate{
 				ID:      "fanout",
 				ForEach: fmt.Sprintf("${lists.range(%d)}", overForEachCap),
 				Var:     "item",

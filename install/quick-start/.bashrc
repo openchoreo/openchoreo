@@ -1,12 +1,12 @@
-# OpenChoreo Quick-Start Shell Configuration
+# OpenRiti Quick-Start Shell Configuration
 
-# Source environment variables passed from Docker (DEV_MODE, OPENCHOREO_VERSION, DEBUG)
+# Source environment variables passed from Docker (DEV_MODE, OPENRITI_VERSION, DEBUG)
 if [ -f "$HOME/.env_from_docker" ]; then
     source "$HOME/.env_from_docker"
 fi
 
 # Custom prompt with colors
-export PS1="\[\033[01;32m\]openchoreo\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ "
+export PS1="\[\033[01;32m\]openriti\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ "
 
 # Enable bash completion
 if [ -f /etc/bash_completion ]; then
@@ -34,7 +34,7 @@ if k3d cluster list 2>/dev/null | grep -q "^${CLUSTER_NAME} "; then
 fi
 
 # Show welcome message on first login
-if [ -f /home/openchoreo/.welcome ] && [ ! -f /home/openchoreo/.welcomed ]; then
-    cat /home/openchoreo/.welcome
-    touch /home/openchoreo/.welcomed
+if [ -f /home/openriti/.welcome ] && [ ! -f /home/openriti/.welcomed ]; then
+    cat /home/openriti/.welcome
+    touch /home/openriti/.welcomed
 fi

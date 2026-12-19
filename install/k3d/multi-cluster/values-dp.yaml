@@ -1,7 +1,7 @@
-# Helm values for OpenChoreo Data Plane in k3d multi-cluster setup
+# Helm values for OpenRiti Data Plane in k3d multi-cluster setup
 
 clusterAgent:
-  serverUrl: "wss://cluster-gateway.openchoreo.localhost:8443/ws"
+  serverUrl: "wss://cluster-gateway.openriti.localhost:8443/ws"
 
 gateway:
   httpPort: 19080

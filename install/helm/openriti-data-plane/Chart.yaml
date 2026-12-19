@@ -1,0 +1,27 @@
+apiVersion: v2
+name: openriti-data-plane
+description: A Helm chart for OpenRiti Data Plane
+type: application
+
+# Version strategy: latest-dev for development, replaced by CI for releases
+version: 0.0.0-latest-dev
+appVersion: "latest-dev"
+
+home: https://github.com/openriti-platform/openriti
+icon: https://openriti.dev/img/openriti-logo.svg
+sources:
+  - https://github.com/openriti-platform/openriti
+keywords:
+  - openriti
+  - internal-developer-platform
+  - idp
+  - kubernetes
+  - developer-experience
+  - devops
+  - platform-engineering
+  - data-plane
+  - gateway
+  - observability
+maintainers:
+  - name: OpenRiti Team
+    url: https://github.com/openriti-platform/openriti

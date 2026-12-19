@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observerclient
@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	obsgen "github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/occ/cmd/config"
-	"github.com/openchoreo/openchoreo/internal/occ/testutil"
+	obsgen "github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/occ/cmd/config"
+	"github.com/openriti-platform/openriti/internal/occ/testutil"
 )
 
 const (
@@ -48,9 +48,9 @@ func transport(t *testing.T, issuedToken string, rec *recorder) http.RoundTrippe
 		switch r.URL.Path {
 		case "/.well-known/oauth-protected-resource":
 			return testutil.JSONResp(http.StatusOK, map[string]any{
-				"authorization_servers":       []string{controlPlaneURL},
-				"openchoreo_clients":          []map[string]any{{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}}},
-				"openchoreo_security_enabled": true,
+				"authorization_servers":     []string{controlPlaneURL},
+				"openriti_clients":          []map[string]any{{"name": "cli", "client_id": "cli-id", "scopes": []string{"openid"}}},
+				"openriti_security_enabled": true,
 			}), nil
 		case "/.well-known/openid-configuration":
 			return testutil.JSONResp(http.StatusOK, map[string]any{

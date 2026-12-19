@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package componentrelease
@@ -16,11 +16,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/schema"
-	"github.com/openchoreo/openchoreo/internal/validation/component"
-	"github.com/openchoreo/openchoreo/internal/validation/schemautil"
-	workloadwebhook "github.com/openchoreo/openchoreo/internal/webhook/workload"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/schema"
+	"github.com/openriti-platform/openriti/internal/validation/component"
+	"github.com/openriti-platform/openriti/internal/validation/schemautil"
+	workloadwebhook "github.com/openriti-platform/openriti/internal/webhook/workload"
 )
 
 // nolint:unused
@@ -32,7 +32,7 @@ var omitValue = field.OmitValueType{}
 
 // SetupComponentReleaseWebhookWithManager registers the webhook for ComponentRelease in the manager.
 func SetupComponentReleaseWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr, &openchoreodevv1alpha1.ComponentRelease{}).
+	return ctrl.NewWebhookManagedBy(mgr, &openritidevv1alpha1.ComponentRelease{}).
 		WithCustomValidator(&Validator{}).
 		WithCustomDefaulter(&Defaulter{}).
 		Complete()
@@ -40,7 +40,7 @@ func SetupComponentReleaseWebhookWithManager(mgr ctrl.Manager) error {
 
 // TODO(user): EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
 
-// +kubebuilder:webhook:path=/mutate-openchoreo-dev-v1alpha1-componentrelease,mutating=true,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=componentreleases,verbs=create;update,versions=v1alpha1,name=mcomponentrelease-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/mutate-openriti-dev-v1alpha1-componentrelease,mutating=true,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=componentreleases,verbs=create;update,versions=v1alpha1,name=mcomponentrelease-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Defaulter struct is responsible for setting default values on the custom resource of the
 // Kind ComponentRelease when those are created or updated.
@@ -62,7 +62,7 @@ func (d *Defaulter) Default(_ context.Context, obj runtime.Object) error {
 // TODO(user): change verbs to "verbs=create;update;delete" if you want to enable deletion component.
 // NOTE: The 'path' attribute must follow a specific pattern and should not be modified directly here.
 // Modifying the path for an invalid path can cause API server errors; failing to locate the webhook.
-// +kubebuilder:webhook:path=/validate-openchoreo-dev-v1alpha1-componentrelease,mutating=false,failurePolicy=fail,sideEffects=None,groups=openchoreo.dev,resources=componentreleases,verbs=create;update,versions=v1alpha1,name=vcomponentrelease-v1alpha1.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-openriti-dev-v1alpha1-componentrelease,mutating=false,failurePolicy=fail,sideEffects=None,groups=openriti.dev,resources=componentreleases,verbs=create;update,versions=v1alpha1,name=vcomponentrelease-v1alpha1.kb.io,admissionReviewVersions=v1
 
 // Validator struct is responsible for validating the ComponentRelease resource
 // when it is created, updated, or deleted.
@@ -77,7 +77,7 @@ var _ webhook.CustomValidator = &Validator{}
 
 // ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type ComponentRelease.
 func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
-	componentrelease, ok := obj.(*openchoreodevv1alpha1.ComponentRelease)
+	componentrelease, ok := obj.(*openritidevv1alpha1.ComponentRelease)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentRelease object but got %T", obj)
 	}
@@ -145,12 +145,12 @@ func (v *Validator) ValidateCreate(_ context.Context, obj runtime.Object) (admis
 
 // ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type ComponentRelease.
 func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	_, ok := oldObj.(*openchoreodevv1alpha1.ComponentRelease)
+	_, ok := oldObj.(*openritidevv1alpha1.ComponentRelease)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentRelease object for the oldObj but got %T", oldObj)
 	}
 
-	newRelease, ok := newObj.(*openchoreodevv1alpha1.ComponentRelease)
+	newRelease, ok := newObj.(*openritidevv1alpha1.ComponentRelease)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentRelease object for the newObj but got %T", newObj)
 	}
@@ -164,7 +164,7 @@ func (v *Validator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Obj
 
 // ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type ComponentRelease.
 func (v *Validator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	componentrelease, ok := obj.(*openchoreodevv1alpha1.ComponentRelease)
+	componentrelease, ok := obj.(*openritidevv1alpha1.ComponentRelease)
 	if !ok {
 		return nil, fmt.Errorf("expected a ComponentRelease object but got %T", obj)
 	}
@@ -176,7 +176,7 @@ func (v *Validator) ValidateDelete(ctx context.Context, obj runtime.Object) (adm
 }
 
 // validateComponentProfileAgainstSchemas validates the component profile against embedded schemas
-func validateComponentProfileAgainstSchemas(release *openchoreodevv1alpha1.ComponentRelease) field.ErrorList {
+func validateComponentProfileAgainstSchemas(release *openritidevv1alpha1.ComponentRelease) field.ErrorList {
 	allErrs := field.ErrorList{}
 
 	// Validate component profile parameters against ComponentType schema
@@ -191,7 +191,7 @@ func validateComponentProfileAgainstSchemas(release *openchoreodevv1alpha1.Compo
 }
 
 // validateComponentParameters validates component profile parameters against ComponentType schema
-func validateComponentParameters(release *openchoreodevv1alpha1.ComponentRelease) field.ErrorList {
+func validateComponentParameters(release *openritidevv1alpha1.ComponentRelease) field.ErrorList {
 	var rawParams *runtime.RawExtension
 	if release.Spec.ComponentProfile != nil {
 		rawParams = release.Spec.ComponentProfile.Parameters
@@ -205,7 +205,7 @@ func validateComponentParameters(release *openchoreodevv1alpha1.ComponentRelease
 }
 
 // validateTraitInstanceParameters validates trait instance parameters against Trait schemas
-func validateTraitInstanceParameters(release *openchoreodevv1alpha1.ComponentRelease) field.ErrorList {
+func validateTraitInstanceParameters(release *openritidevv1alpha1.ComponentRelease) field.ErrorList {
 	allErrs := field.ErrorList{}
 
 	// If ComponentProfile is nil, there are no trait instances to validate
@@ -216,7 +216,7 @@ func validateTraitInstanceParameters(release *openchoreodevv1alpha1.ComponentRel
 	basePath := field.NewPath("spec", "componentProfile", "traits")
 
 	// Build lookup map for trait specs by (kind:name)
-	traitSpecsByKey := make(map[string]*openchoreodevv1alpha1.TraitSpec, len(release.Spec.Traits))
+	traitSpecsByKey := make(map[string]*openritidevv1alpha1.TraitSpec, len(release.Spec.Traits))
 	for i := range release.Spec.Traits {
 		key := string(release.Spec.Traits[i].Kind) + ":" + release.Spec.Traits[i].Name
 		traitSpecsByKey[key] = &release.Spec.Traits[i].Spec
@@ -246,7 +246,7 @@ func validateTraitInstanceParameters(release *openchoreodevv1alpha1.ComponentRel
 
 // validateEmbeddedResourceTemplates validates that embedded ComponentType and Trait templates have required fields
 // and validates CEL expressions with schema-aware type checking.
-func validateEmbeddedResourceTemplates(release *openchoreodevv1alpha1.ComponentRelease) field.ErrorList {
+func validateEmbeddedResourceTemplates(release *openritidevv1alpha1.ComponentRelease) field.ErrorList {
 	allErrs := field.ErrorList{}
 	ctSpecPath := field.NewPath("spec", "componentType", "spec")
 
@@ -300,7 +300,7 @@ func validateEmbeddedResourceTemplates(release *openchoreodevv1alpha1.ComponentR
 
 // validateParamsAgainstSchema validates raw parameters against a schema section.
 func validateParamsAgainstSchema(
-	schemaSection *openchoreodevv1alpha1.SchemaSection,
+	schemaSection *openritidevv1alpha1.SchemaSection,
 	rawParams *runtime.RawExtension,
 	fieldPath *field.Path,
 	schemaOwner string,
@@ -341,9 +341,9 @@ func validateParamsAgainstSchema(
 }
 
 // buildTraitSpecMap builds a map from (kind:name) to *TraitSpec and validates uniqueness.
-func buildTraitSpecMap(traits []openchoreodevv1alpha1.ComponentReleaseTrait) (map[string]*openchoreodevv1alpha1.TraitSpec, field.ErrorList) {
+func buildTraitSpecMap(traits []openritidevv1alpha1.ComponentReleaseTrait) (map[string]*openritidevv1alpha1.TraitSpec, field.ErrorList) {
 	allErrs := field.ErrorList{}
-	traitMap := make(map[string]*openchoreodevv1alpha1.TraitSpec, len(traits))
+	traitMap := make(map[string]*openritidevv1alpha1.TraitSpec, len(traits))
 	traitsPath := field.NewPath("spec", "traits")
 
 	for i, rt := range traits {

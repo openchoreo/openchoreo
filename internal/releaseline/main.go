@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releaseline
@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // MainLine is the keyword for a component's implicit main line. It has no ReleaseLine, and resources
@@ -32,8 +32,8 @@ func Normalize(line string) string {
 
 // Environments summarizes a line's ReleaseBindings, one entry per environment, sorted by environment.
 // An empty line selects the main line's bindings.
-func Environments(bindings []openchoreov1alpha1.ReleaseBinding, projectName, componentName, line string) []openchoreov1alpha1.ReleaseLineEnvironment {
-	var envs []openchoreov1alpha1.ReleaseLineEnvironment
+func Environments(bindings []openritiv1alpha1.ReleaseBinding, projectName, componentName, line string) []openritiv1alpha1.ReleaseLineEnvironment {
+	var envs []openritiv1alpha1.ReleaseLineEnvironment
 	seen := map[string]bool{}
 	for i := range bindings {
 		rb := &bindings[i]
@@ -42,7 +42,7 @@ func Environments(bindings []openchoreov1alpha1.ReleaseBinding, projectName, com
 			continue
 		}
 		seen[rb.Spec.Environment] = true
-		envs = append(envs, openchoreov1alpha1.ReleaseLineEnvironment{
+		envs = append(envs, openritiv1alpha1.ReleaseLineEnvironment{
 			Environment:    rb.Spec.Environment,
 			ReleaseBinding: rb.Name,
 			Release:        rb.Spec.ReleaseName,
@@ -55,20 +55,20 @@ func Environments(bindings []openchoreov1alpha1.ReleaseBinding, projectName, com
 
 // Main describes a component's implicit main line as a ReleaseLine, built from the component and its
 // bindings without a line. It is never stored.
-func Main(comp *openchoreov1alpha1.Component, bindings []openchoreov1alpha1.ReleaseBinding) *openchoreov1alpha1.ReleaseLine {
-	return &openchoreov1alpha1.ReleaseLine{
+func Main(comp *openritiv1alpha1.Component, bindings []openritiv1alpha1.ReleaseBinding) *openritiv1alpha1.ReleaseLine {
+	return &openritiv1alpha1.ReleaseLine{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              MainLine,
 			Namespace:         comp.Namespace,
 			CreationTimestamp: comp.CreationTimestamp,
 		},
-		Spec: openchoreov1alpha1.ReleaseLineSpec{
-			Owner: openchoreov1alpha1.ReleaseLineOwner{
+		Spec: openritiv1alpha1.ReleaseLineSpec{
+			Owner: openritiv1alpha1.ReleaseLineOwner{
 				ProjectName:   comp.Spec.Owner.ProjectName,
 				ComponentName: comp.Name,
 			},
 		},
-		Status: openchoreov1alpha1.ReleaseLineStatus{
+		Status: openritiv1alpha1.ReleaseLineStatus{
 			ObservedGeneration: comp.Status.ObservedGeneration,
 			Conditions:         comp.Status.Conditions,
 			LatestRelease:      comp.Status.LatestRelease,

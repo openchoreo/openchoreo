@@ -1,5 +1,5 @@
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ObservabilityAlertsNotificationChannel
 metadata:
   name: webhook-notification-channel-development
@@ -20,7 +20,7 @@ spec:
             "type": "header",
             "text": {
               "type": "plain_text",
-              "text": "OpenChoreo Alert: ${alertName}"
+              "text": "OpenRiti Alert: ${alertName}"
             }
           },
           {

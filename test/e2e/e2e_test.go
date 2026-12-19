@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -10,13 +10,13 @@ import (
 	. "github.com/onsi/ginkgo/v2" //nolint:revive
 	. "github.com/onsi/gomega"    //nolint:revive
 
-	"github.com/openchoreo/openchoreo/test/e2e/framework"
+	"github.com/openriti-platform/openriti/test/e2e/framework"
 )
 
 var _ = Describe("Platform Health", Ordered, Label("tier1"), func() {
 	const (
-		cpNamespace = "openchoreo-control-plane"
-		dpNamespace = "openchoreo-data-plane"
+		cpNamespace = "openriti-control-plane"
+		dpNamespace = "openriti-data-plane"
 		defaultNS   = "default"
 	)
 
@@ -41,22 +41,22 @@ var _ = Describe("Platform Health", Ordered, Label("tier1"), func() {
 
 	Context("CRDs", func() {
 		crds := []string{
-			"projects.openchoreo.dev",
-			"components.openchoreo.dev",
-			"componenttypes.openchoreo.dev",
-			"clustercomponenttypes.openchoreo.dev",
-			"traits.openchoreo.dev",
-			"clustertraits.openchoreo.dev",
-			"environments.openchoreo.dev",
-			"dataplanes.openchoreo.dev",
-			"clusterdataplanes.openchoreo.dev",
-			"deploymentpipelines.openchoreo.dev",
-			"componentreleases.openchoreo.dev",
-			"releasebindings.openchoreo.dev",
-			"renderedreleases.openchoreo.dev",
-			"workloads.openchoreo.dev",
-			"workflows.openchoreo.dev",
-			"clusterworkflows.openchoreo.dev",
+			"projects.openriti.dev",
+			"components.openriti.dev",
+			"componenttypes.openriti.dev",
+			"clustercomponenttypes.openriti.dev",
+			"traits.openriti.dev",
+			"clustertraits.openriti.dev",
+			"environments.openriti.dev",
+			"dataplanes.openriti.dev",
+			"clusterdataplanes.openriti.dev",
+			"deploymentpipelines.openriti.dev",
+			"componentreleases.openriti.dev",
+			"releasebindings.openriti.dev",
+			"renderedreleases.openriti.dev",
+			"workloads.openriti.dev",
+			"workflows.openriti.dev",
+			"clusterworkflows.openriti.dev",
 		}
 
 		for _, crd := range crds {
@@ -116,24 +116,18 @@ var _ = Describe("Platform Health", Ordered, Label("tier1"), func() {
 		})
 
 		It("should have cluster-agent logs showing connection", func() {
-			// The "connected" log is only printed once at startup. If the pod
-			// has been running for a while the line may have rotated out of
-			// the tail window. Check the current logs first; if the substring
-			// is missing, rollout-restart the agent so a fresh pod prints it.
-			checkLogs := func(g Gomega) {
-				output, err := framework.KubectlLogs(kubeContext, dpNamespace, "app=cluster-agent", 50)
+			// The agent logs "connected to control plane" once per connection,
+			// then three lines for every tunnel request it serves, so the line
+			// leaves any short tail window within seconds. Read the whole log of
+			// the current pod instead of a tail.
+			const connectedMsg = "connected to control plane"
+			Eventually(func(g Gomega) {
+				output, err := framework.KubectlLogs(kubeContext, dpNamespace, "app=cluster-agent", -1)
 				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(output).To(ContainSubstring("connected"),
-					"cluster-agent logs should indicate connection to control plane")
-			}
-
-			output, err := framework.KubectlLogs(kubeContext, dpNamespace, "app=cluster-agent", 50)
-			if err != nil || !strings.Contains(output, "connected") {
-				By("'connected' log not found, restarting cluster-agent to get a fresh log")
-				Expect(framework.KubectlRolloutRestart(kubeContext, dpNamespace, "deployment/cluster-agent-dataplane")).To(Succeed())
-			}
-
-			Eventually(checkLogs, 2*time.Minute).Should(Succeed())
+				// Matched with strings.Contains so a failure doesn't dump the whole log.
+				g.Expect(strings.Contains(output, connectedMsg)).To(BeTrue(),
+					"cluster-agent logs should contain %q", connectedMsg)
+			}, 2*time.Minute).Should(Succeed())
 		})
 	})
 })

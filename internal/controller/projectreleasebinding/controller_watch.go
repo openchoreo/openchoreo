@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package projectreleasebinding
@@ -11,7 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // The reconcile path fetches the Environment, DataPlane (or ClusterDataPlane),
@@ -31,11 +31,11 @@ import (
 // listBindingsForDataPlane re-enqueues every ProjectReleaseBinding in the
 // DataPlane's namespace whose referenced Environment uses this DataPlane.
 func (r *Reconciler) listBindingsForDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	dp := obj.(*openchoreov1alpha1.DataPlane)
-	return r.bindingsForReferencedEnvironments(ctx, dp.Namespace, func(env *openchoreov1alpha1.Environment) bool {
+	dp := obj.(*openritiv1alpha1.DataPlane)
+	return r.bindingsForReferencedEnvironments(ctx, dp.Namespace, func(env *openritiv1alpha1.Environment) bool {
 		ref := env.Spec.DataPlaneRef
 		return ref != nil &&
-			ref.Kind != openchoreov1alpha1.DataPlaneRefKindClusterDataPlane &&
+			ref.Kind != openritiv1alpha1.DataPlaneRefKindClusterDataPlane &&
 			ref.Name == dp.Name
 	})
 }
@@ -43,11 +43,11 @@ func (r *Reconciler) listBindingsForDataPlane(ctx context.Context, obj client.Ob
 // listBindingsForClusterDataPlane re-enqueues every ProjectReleaseBinding
 // (cluster-wide) whose referenced Environment uses this ClusterDataPlane.
 func (r *Reconciler) listBindingsForClusterDataPlane(ctx context.Context, obj client.Object) []reconcile.Request {
-	cdp := obj.(*openchoreov1alpha1.ClusterDataPlane)
-	return r.bindingsForReferencedEnvironments(ctx, "", func(env *openchoreov1alpha1.Environment) bool {
+	cdp := obj.(*openritiv1alpha1.ClusterDataPlane)
+	return r.bindingsForReferencedEnvironments(ctx, "", func(env *openritiv1alpha1.Environment) bool {
 		ref := env.Spec.DataPlaneRef
 		return ref != nil &&
-			ref.Kind == openchoreov1alpha1.DataPlaneRefKindClusterDataPlane &&
+			ref.Kind == openritiv1alpha1.DataPlaneRefKindClusterDataPlane &&
 			ref.Name == cdp.Name
 	})
 }
@@ -55,16 +55,16 @@ func (r *Reconciler) listBindingsForClusterDataPlane(ctx context.Context, obj cl
 // listBindingsForEnvironment re-enqueues bindings in the env's namespace
 // whose spec.environment matches.
 func (r *Reconciler) listBindingsForEnvironment(ctx context.Context, obj client.Object) []reconcile.Request {
-	env := obj.(*openchoreov1alpha1.Environment)
-	return r.bindingsFiltered(ctx, env.Namespace, func(b *openchoreov1alpha1.ProjectReleaseBinding) bool {
+	env := obj.(*openritiv1alpha1.Environment)
+	return r.bindingsFiltered(ctx, env.Namespace, func(b *openritiv1alpha1.ProjectReleaseBinding) bool {
 		return b.Spec.Environment == env.Name
 	})
 }
 
 // listBindingsForProject re-enqueues bindings owned by this Project.
 func (r *Reconciler) listBindingsForProject(ctx context.Context, obj client.Object) []reconcile.Request {
-	project := obj.(*openchoreov1alpha1.Project)
-	return r.bindingsFiltered(ctx, project.Namespace, func(b *openchoreov1alpha1.ProjectReleaseBinding) bool {
+	project := obj.(*openritiv1alpha1.Project)
+	return r.bindingsFiltered(ctx, project.Namespace, func(b *openritiv1alpha1.ProjectReleaseBinding) bool {
 		return b.Spec.Owner.ProjectName == project.Name
 	})
 }
@@ -76,13 +76,13 @@ func (r *Reconciler) listBindingsForProject(ctx context.Context, obj client.Obje
 func (r *Reconciler) bindingsForReferencedEnvironments(
 	ctx context.Context,
 	namespace string,
-	match func(*openchoreov1alpha1.Environment) bool,
+	match func(*openritiv1alpha1.Environment) bool,
 ) []reconcile.Request {
 	envListOpts := []client.ListOption{}
 	if namespace != "" {
 		envListOpts = append(envListOpts, client.InNamespace(namespace))
 	}
-	envs := &openchoreov1alpha1.EnvironmentList{}
+	envs := &openritiv1alpha1.EnvironmentList{}
 	if err := r.List(ctx, envs, envListOpts...); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list Environments for binding watch")
 		return nil
@@ -103,7 +103,7 @@ func (r *Reconciler) bindingsForReferencedEnvironments(
 		return nil
 	}
 
-	bindings := &openchoreov1alpha1.ProjectReleaseBindingList{}
+	bindings := &openritiv1alpha1.ProjectReleaseBindingList{}
 	if err := r.List(ctx, bindings, envListOpts...); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list ProjectReleaseBindings for binding watch")
 		return nil
@@ -125,9 +125,9 @@ func (r *Reconciler) bindingsForReferencedEnvironments(
 func (r *Reconciler) bindingsFiltered(
 	ctx context.Context,
 	namespace string,
-	match func(*openchoreov1alpha1.ProjectReleaseBinding) bool,
+	match func(*openritiv1alpha1.ProjectReleaseBinding) bool,
 ) []reconcile.Request {
-	bindings := &openchoreov1alpha1.ProjectReleaseBindingList{}
+	bindings := &openritiv1alpha1.ProjectReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(namespace)); err != nil {
 		log.FromContext(ctx).Error(err, "Failed to list ProjectReleaseBindings")
 		return nil

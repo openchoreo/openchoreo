@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Re-runs ThunderID's bootstrap setup Job against an already-installed cluster
@@ -15,14 +15,14 @@
 #
 # Usage:
 #   test/ui/scripts/seed-idp-users.sh
-#   E2E_KUBECONTEXT=k3d-openchoreo-e2e THUNDER_VERSION=1.0.1 test/ui/scripts/seed-idp-users.sh
+#   E2E_KUBECONTEXT=k3d-openriti-e2e THUNDER_VERSION=1.0.1 test/ui/scripts/seed-idp-users.sh
 #
 # Requires: helm, kubectl, yq. ThunderID is briefly scaled to zero while the
 # Job holds the RWO PVCs — sign-ins fail during that window.
 
 set -euo pipefail
 
-KCTX="${E2E_KUBECONTEXT:-k3d-openchoreo-e2e}"
+KCTX="${E2E_KUBECONTEXT:-k3d-openriti-e2e}"
 THUNDER_NS="${THUNDER_NS:-thunder}"
 # Keep in sync with THUNDER_VERSION in make/e2e.mk.
 THUNDER_VERSION="${THUNDER_VERSION:-1.0.1}"
@@ -76,4 +76,4 @@ restore_thunder
 trap - EXIT
 "${KUBECTL[@]}" wait --for=condition=available deploy/thunder-deployment --timeout=2m
 
-log_info "done — abac-dev@openchoreo.dev / abac-developers seeded"
+log_info "done — abac-dev@openriti.dev / abac-developers seeded"

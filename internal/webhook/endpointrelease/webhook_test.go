@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package endpointrelease
@@ -11,7 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	openchoreodevv1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritidevv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 var _ = Describe("EndpointRelease Webhook", func() {
@@ -27,17 +27,17 @@ var _ = Describe("EndpointRelease Webhook", func() {
 
 	// newRelease returns a release whose type declares a required string
 	// parameter "host", and whose template renders the given metadata.name.
-	newRelease := func(name string, params string) *openchoreodevv1alpha1.EndpointRelease {
-		release := &openchoreodevv1alpha1.EndpointRelease{
-			Spec: openchoreodevv1alpha1.EndpointReleaseSpec{
-				Owner: openchoreodevv1alpha1.EndpointReleaseOwner{ProjectName: "p", EndpointName: "e"},
-				EndpointType: openchoreodevv1alpha1.EndpointReleaseEndpointType{
-					Kind: openchoreodevv1alpha1.EndpointTypeRefKindClusterEndpointType,
+	newRelease := func(name string, params string) *openritidevv1alpha1.EndpointRelease {
+		release := &openritidevv1alpha1.EndpointRelease{
+			Spec: openritidevv1alpha1.EndpointReleaseSpec{
+				Owner: openritidevv1alpha1.EndpointReleaseOwner{ProjectName: "p", EndpointName: "e"},
+				EndpointType: openritidevv1alpha1.EndpointReleaseEndpointType{
+					Kind: openritidevv1alpha1.EndpointTypeRefKindClusterEndpointType,
 					Name: "http",
-					Spec: openchoreodevv1alpha1.EndpointTypeSpec{
-						Parameters: &openchoreodevv1alpha1.SchemaSection{OpenAPIV3Schema: &runtime.RawExtension{Raw: []byte(
+					Spec: openritidevv1alpha1.EndpointTypeSpec{
+						Parameters: &openritidevv1alpha1.SchemaSection{OpenAPIV3Schema: &runtime.RawExtension{Raw: []byte(
 							`{"type":"object","required":["host"],"properties":{"host":{"type":"string"}}}`)}},
-						Resources: []openchoreodevv1alpha1.ResourceTemplate{{
+						Resources: []openritidevv1alpha1.ResourceTemplate{{
 							ID: "route",
 							Template: &runtime.RawExtension{Raw: []byte(
 								`{"apiVersion":"gateway.networking.k8s.io/v1","kind":"HTTPRoute","metadata":{"name":"` + name + `"}}`)},

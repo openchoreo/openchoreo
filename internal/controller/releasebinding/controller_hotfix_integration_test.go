@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -10,8 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/labels"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/labels"
 )
 
 var _ = Describe("ReleaseBinding direct hotfix deployments", func() {
@@ -29,12 +29,12 @@ var _ = Describe("ReleaseBinding direct hotfix deployments", func() {
 		)
 		project := projectFixture(projectName)
 		project.Spec.DeploymentPipelineRef.Name = pipelineName
-		pipeline := &openchoreov1alpha1.DeploymentPipeline{
+		pipeline := &openritiv1alpha1.DeploymentPipeline{
 			ObjectMeta: metav1.ObjectMeta{Name: pipelineName, Namespace: ns},
-			Spec: openchoreov1alpha1.DeploymentPipelineSpec{
-				PromotionPaths: []openchoreov1alpha1.PromotionPath{{
-					SourceEnvironmentRef:  openchoreov1alpha1.EnvironmentRef{Name: sourceEnv},
-					TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{Name: targetEnv}},
+			Spec: openritiv1alpha1.DeploymentPipelineSpec{
+				PromotionPaths: []openritiv1alpha1.PromotionPath{{
+					SourceEnvironmentRef:  openritiv1alpha1.EnvironmentRef{Name: sourceEnv},
+					TargetEnvironmentRefs: []openritiv1alpha1.TargetEnvironmentRef{{Name: targetEnv}},
 				}},
 			},
 		}
@@ -60,11 +60,11 @@ var _ = Describe("ReleaseBinding direct hotfix deployments", func() {
 				rb.Spec.ReleaseName = release
 				Expect(k8sClient.Update(ctx, rb)).To(Succeed())
 			}
-			reconcileUntil(r, bindingName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+			reconcileUntil(r, bindingName, func(rb *openritiv1alpha1.ReleaseBinding) bool {
 				cond := conditionFor(rb, string(ConditionReleaseSynced))
 				return cond != nil && cond.Status == metav1.ConditionTrue && cond.ObservedGeneration == rb.Generation
 			})
-			rendered := &openchoreov1alpha1.RenderedRelease{}
+			rendered := &openritiv1alpha1.RenderedRelease{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: renderedName}, rendered)).To(Succeed())
 			Expect(rendered.Labels).To(HaveKeyWithValue(labels.LabelKeyComponentReleaseName, release))
 		}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -6,7 +6,7 @@ package resourcereleasebinding
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller"
 )
 
 // Constants for condition types
@@ -127,6 +127,18 @@ const (
 
 	// ReasonFinalizing indicates the binding is being finalized.
 	ReasonFinalizing controller.ConditionReason = "Finalizing"
+
+	// ReasonNothingObserved indicates a binding in Observe mode lists no
+	// resources in spec.observe.resources.
+	ReasonNothingObserved controller.ConditionReason = "NothingObserved"
+
+	// ReasonResourceProjectMismatch indicates the owning Resource belongs to a
+	// different project than the binding's spec.owner.projectName.
+	ReasonResourceProjectMismatch controller.ConditionReason = "ResourceProjectMismatch"
+
+	// ReasonResourcesUnknown indicates an observed resource could not be read,
+	// for example because it doesn't exist.
+	ReasonResourcesUnknown controller.ConditionReason = "ResourcesUnknown"
 
 	// ReasonRetainHold indicates the finalizer is being held because the
 	// effective retainPolicy is Retain. PE clears it manually after

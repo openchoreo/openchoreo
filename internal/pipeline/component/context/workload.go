@@ -1,15 +1,15 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package context
 
 import (
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // MergeWorkloadOverrides merges workload overrides into the base workload.
 // Supports merging container env and file configurations.
-func MergeWorkloadOverrides(baseWorkload *openchoreov1alpha1.Workload, overrides *openchoreov1alpha1.WorkloadOverrideTemplateSpec) *openchoreov1alpha1.Workload {
+func MergeWorkloadOverrides(baseWorkload *openritiv1alpha1.Workload, overrides *openritiv1alpha1.WorkloadOverrideTemplateSpec) *openritiv1alpha1.Workload {
 	if baseWorkload == nil {
 		return nil
 	}
@@ -27,17 +27,17 @@ func MergeWorkloadOverrides(baseWorkload *openchoreov1alpha1.Workload, overrides
 
 // mergeEnvConfigs merges environment variable configurations.
 // Override env vars replace base env vars with the same key.
-func mergeEnvConfigs(baseEnvs []openchoreov1alpha1.EnvVar, overrideEnvs []openchoreov1alpha1.EnvVar) []openchoreov1alpha1.EnvVar {
+func mergeEnvConfigs(baseEnvs []openritiv1alpha1.EnvVar, overrideEnvs []openritiv1alpha1.EnvVar) []openritiv1alpha1.EnvVar {
 	if len(overrideEnvs) == 0 {
 		return baseEnvs
 	}
 
-	overrideEnvMap := make(map[string]openchoreov1alpha1.EnvVar)
+	overrideEnvMap := make(map[string]openritiv1alpha1.EnvVar)
 	for _, env := range overrideEnvs {
 		overrideEnvMap[env.Key] = env
 	}
 
-	merged := make([]openchoreov1alpha1.EnvVar, 0, len(baseEnvs))
+	merged := make([]openritiv1alpha1.EnvVar, 0, len(baseEnvs))
 	for _, baseEnv := range baseEnvs {
 		if overrideEnv, exists := overrideEnvMap[baseEnv.Key]; exists {
 			merged = append(merged, overrideEnv)
@@ -58,17 +58,17 @@ func mergeEnvConfigs(baseEnvs []openchoreov1alpha1.EnvVar, overrideEnvs []opench
 
 // mergeFileConfigs merges file configurations.
 // Override files replace base files with the same key.
-func mergeFileConfigs(baseFiles []openchoreov1alpha1.FileVar, overrideFiles []openchoreov1alpha1.FileVar) []openchoreov1alpha1.FileVar {
+func mergeFileConfigs(baseFiles []openritiv1alpha1.FileVar, overrideFiles []openritiv1alpha1.FileVar) []openritiv1alpha1.FileVar {
 	if len(overrideFiles) == 0 {
 		return baseFiles
 	}
 
-	overrideFileMap := make(map[string]openchoreov1alpha1.FileVar)
+	overrideFileMap := make(map[string]openritiv1alpha1.FileVar)
 	for _, file := range overrideFiles {
 		overrideFileMap[file.Key] = file
 	}
 
-	merged := make([]openchoreov1alpha1.FileVar, 0, len(baseFiles))
+	merged := make([]openritiv1alpha1.FileVar, 0, len(baseFiles))
 	for _, baseFile := range baseFiles {
 		if overrideFile, exists := overrideFileMap[baseFile.Key]; exists {
 			merged = append(merged, overrideFile)

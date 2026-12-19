@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tools
@@ -20,7 +20,7 @@ import (
 // Authorization: a scope-collapsed tool declares one authz action per scope via
 // ToolPermission.ScopedActions. tools/list shows it when the user holds at least
 // one of those actions; tools/call resolves the required action from the `scope`
-// argument. This mirrors the authorization of the OpenChoreo CLI `apply` command,
+// argument. This mirrors the authorization of the OpenRiti CLI `apply` command,
 // which routes to the namespace or cluster service implementation based on the
 // resource it is given.
 // ---------------------------------------------------------------------------

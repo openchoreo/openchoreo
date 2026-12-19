@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package clusterworkflowplane_test
@@ -18,10 +18,10 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/clusterworkflowplane"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	kubernetesClient "github.com/openriti-platform/openriti/internal/clients/kubernetes"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/clusterworkflowplane"
 )
 
 // testReconciler returns a Reconciler configured for tests (no gateway or client manager).
@@ -36,15 +36,15 @@ func testReconciler() *clusterworkflowplane.Reconciler {
 
 // newClusterWorkflowPlane creates a ClusterWorkflowPlane with the required spec fields.
 // As a cluster-scoped resource it has no namespace.
-func newClusterWorkflowPlane(name string) *openchoreov1alpha1.ClusterWorkflowPlane {
-	return &openchoreov1alpha1.ClusterWorkflowPlane{
+func newClusterWorkflowPlane(name string) *openritiv1alpha1.ClusterWorkflowPlane {
+	return &openritiv1alpha1.ClusterWorkflowPlane{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
 		},
-		Spec: openchoreov1alpha1.ClusterWorkflowPlaneSpec{
+		Spec: openritiv1alpha1.ClusterWorkflowPlaneSpec{
 			PlaneID: "test-plane",
-			ClusterAgent: openchoreov1alpha1.ClusterAgentConfig{
-				ClientCA: openchoreov1alpha1.ValueFrom{
+			ClusterAgent: openritiv1alpha1.ClusterAgentConfig{
+				ClientCA: openritiv1alpha1.ValueFrom{
 					Value: "test-ca-cert",
 				},
 			},
@@ -53,7 +53,7 @@ func newClusterWorkflowPlane(name string) *openchoreov1alpha1.ClusterWorkflowPla
 }
 
 // newClusterWorkflowPlaneWithFinalizer creates a ClusterWorkflowPlane with the cleanup finalizer pre-set.
-func newClusterWorkflowPlaneWithFinalizer(name string) *openchoreov1alpha1.ClusterWorkflowPlane {
+func newClusterWorkflowPlaneWithFinalizer(name string) *openritiv1alpha1.ClusterWorkflowPlane {
 	cwp := newClusterWorkflowPlane(name)
 	cwp.Finalizers = []string{clusterworkflowplane.ClusterWorkflowPlaneCleanupFinalizer}
 	return cwp
@@ -62,7 +62,7 @@ func newClusterWorkflowPlaneWithFinalizer(name string) *openchoreov1alpha1.Clust
 // forceDeleteCWP strips the cleanup finalizer from a ClusterWorkflowPlane and deletes it,
 // ensuring cleanup even if a test fails mid-way.
 func forceDeleteCWP(ctx context.Context, name string) {
-	cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+	cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 	nn := types.NamespacedName{Name: name}
 	if err := k8sClient.Get(ctx, nn, cwp); err != nil {
 		return
@@ -109,7 +109,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			Expect(result.Requeue).To(BeFalse())
 			Expect(result.RequeueAfter).To(BeZero())
 
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(controllerutil.ContainsFinalizer(fresh, clusterworkflowplane.ClusterWorkflowPlaneCleanupFinalizer)).To(BeTrue())
 		})
@@ -135,7 +135,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			Expect(result.RequeueAfter).To(BeNumerically(">=", controller.StatusUpdateInterval))
 			Expect(result.RequeueAfter).To(BeNumerically("<", controller.StatusUpdateInterval+controller.StatusUpdateJitter))
 
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(cond).NotTo(BeNil())
@@ -148,7 +148,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 		})
@@ -188,7 +188,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			cond := apimeta.FindStatusCondition(fresh.Status.Conditions, string(controller.TypeCreated))
 			Expect(cond).NotTo(BeNil())
@@ -210,7 +210,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 		})
 
 		It("should remove finalizer and delete ClusterWorkflowPlane on deletion reconcile", func() {
-			cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, cwp)).To(Succeed())
 
@@ -220,7 +220,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 
 			// ClusterWorkflowPlane should be fully deleted (finalizer removed → API server garbage collects)
 			Eventually(func() bool {
-				err := k8sClient.Get(ctx, nn, &openchoreov1alpha1.ClusterWorkflowPlane{})
+				err := k8sClient.Get(ctx, nn, &openritiv1alpha1.ClusterWorkflowPlane{})
 				return apierrors.IsNotFound(err)
 			}, "10s", "500ms").Should(BeTrue())
 		})
@@ -265,17 +265,17 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Re-fetch and verify status was persisted
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.Conditions).NotTo(BeEmpty())
 			Expect(fresh.Status.ObservedGeneration).To(Equal(fresh.Generation))
 		})
 
 		It("should persist manually updated AgentConnection status fields", func() {
-			cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
 
-			cwp.Status.AgentConnection = &openchoreov1alpha1.AgentConnectionStatus{
+			cwp.Status.AgentConnection = &openritiv1alpha1.AgentConnectionStatus{
 				Connected:       true,
 				ConnectedAgents: 2,
 				Message:         "2 agents connected (HA mode)",
@@ -283,7 +283,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			Expect(k8sClient.Status().Update(ctx, cwp)).To(Succeed())
 
 			// Re-fetch and verify
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.AgentConnection).NotTo(BeNil())
 			Expect(fresh.Status.AgentConnection.Connected).To(BeTrue())
@@ -306,7 +306,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 		})
 
 		It("should have no namespace after creation", func() {
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Namespace).To(BeEmpty())
 		})
@@ -316,7 +316,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 			_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: nn})
 			Expect(err).NotTo(HaveOccurred())
 
-			fresh := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			fresh := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, fresh)).To(Succeed())
 			Expect(fresh.Status.ObservedGeneration).To(BeNumerically(">", 0))
 		})
@@ -363,7 +363,7 @@ var _ = Describe("ClusterWorkflowPlane Controller", func() {
 
 		It("invalidates the cache during finalization when ClientMgr is configured", func() {
 			Expect(k8sClient.Create(ctx, newClusterWorkflowPlaneWithFinalizer(cwpName))).To(Succeed())
-			cwp := &openchoreov1alpha1.ClusterWorkflowPlane{}
+			cwp := &openritiv1alpha1.ClusterWorkflowPlane{}
 			Expect(k8sClient.Get(ctx, nn, cwp)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, cwp)).To(Succeed())
 

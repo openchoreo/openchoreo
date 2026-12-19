@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package controller
@@ -11,11 +11,11 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// This file contains the all the annotations that are used to store Choreo specific the metadata in the Kubernetes objects.
+// This file contains the all the annotations that are used to store OpenRiti-specific metadata in the Kubernetes objects.
 
 const (
-	AnnotationKeyDisplayName = "openchoreo.dev/display-name"
-	AnnotationKeyDescription = "openchoreo.dev/description"
+	AnnotationKeyDisplayName = "openriti.dev/display-name"
+	AnnotationKeyDescription = "openriti.dev/description"
 
 	// AnnotationKeyRestartedAt is set on a ReleaseBinding to trigger a rolling
 	// restart of every Deployment deployed by the binding. The ReleaseBinding
@@ -23,13 +23,13 @@ const (
 	// and the rendered release controller sets the same annotation on each
 	// Deployment's pod template at apply time. The value is opaque; any change
 	// triggers a restart.
-	AnnotationKeyRestartedAt = "openchoreo.dev/restartedAt"
+	AnnotationKeyRestartedAt = "openriti.dev/restartedAt"
 
 	// SchemaExtensionComponentParameterRepositoryPrefix is the common prefix for all openAPIV3Schema
 	// x- extension keys that mark component repository parameter fields (set to true on the property).
 	// The suffix after the prefix is used as the role key in the map returned by ExtractComponentRepositoryPaths
 	// (e.g. "url", "branch", "commit", "app-path", "secret-ref").
-	SchemaExtensionComponentParameterRepositoryPrefix    = "x-openchoreo-component-parameter-repository-"
+	SchemaExtensionComponentParameterRepositoryPrefix    = "x-openriti-component-parameter-repository-"
 	SchemaExtensionComponentParameterRepositoryURL       = SchemaExtensionComponentParameterRepositoryPrefix + "url"
 	SchemaExtensionComponentParameterRepositoryBranch    = SchemaExtensionComponentParameterRepositoryPrefix + "branch"
 	SchemaExtensionComponentParameterRepositoryCommit    = SchemaExtensionComponentParameterRepositoryPrefix + "commit"
@@ -38,9 +38,9 @@ const (
 )
 
 // ExtractComponentRepositoryPaths scans an openAPIV3Schema RawExtension for boolean
-// x-openchoreo-component-parameter-repository-* extension keys
-// (e.g. "x-openchoreo-component-parameter-repository-url",
-// "x-openchoreo-component-parameter-repository-branch", "-commit", "-app-path", "-secret-ref")
+// x-openriti-component-parameter-repository-* extension keys
+// (e.g. "x-openriti-component-parameter-repository-url",
+// "x-openriti-component-parameter-repository-branch", "-commit", "-app-path", "-secret-ref")
 // and returns a map from the key suffix (e.g. "url", "branch", "commit", "app-path", "secret-ref")
 // to the dotted property path of the annotated field within the parameters object
 // (e.g. "repository.url", "repository.revision.branch").
@@ -60,7 +60,7 @@ func ExtractComponentRepositoryPaths(schema *runtime.RawExtension) (map[string]s
 }
 
 // walkSchemaForComponentRepository recursively walks an openAPIV3Schema properties tree,
-// collecting all fields that carry an x-openchoreo-component-parameter-repository-* extension.
+// collecting all fields that carry an x-openriti-component-parameter-repository-* extension.
 // It returns an error if the same role appears on more than one field.
 func walkSchemaForComponentRepository(schema map[string]interface{}, prefix string, result map[string]string) error {
 	for key, val := range schema {

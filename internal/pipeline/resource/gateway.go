@@ -1,9 +1,9 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcepipeline
 
-import "github.com/openchoreo/openchoreo/api/v1alpha1"
+import "github.com/openriti-platform/openriti/api/v1alpha1"
 
 // BuildDataPlaneContext extracts the dataplane CEL surface from a
 // v1alpha1.DataPlane CR. Pure function, no controller-runtime imports.

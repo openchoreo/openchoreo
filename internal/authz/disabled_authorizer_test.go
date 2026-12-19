@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package authz
@@ -10,8 +10,8 @@ import (
 	"os"
 	"testing"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
 )
 
 // sharedDisabledAuthorizer is a single instance used across all disabled authorizer tests
@@ -181,7 +181,7 @@ func TestDisabledAuthorizer_DeleteNamespacedRoleBinding(t *testing.T) {
 func TestDisabledAuthorizer_CreateClusterRole(t *testing.T) {
 	ctx := context.Background()
 
-	role, err := disabledAuthorizer.CreateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{})
+	role, err := disabledAuthorizer.CreateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -217,7 +217,7 @@ func TestDisabledAuthorizer_ListClusterRoles(t *testing.T) {
 func TestDisabledAuthorizer_UpdateClusterRole(t *testing.T) {
 	ctx := context.Background()
 
-	role, err := disabledAuthorizer.UpdateClusterRole(ctx, &openchoreov1alpha1.ClusterAuthzRole{})
+	role, err := disabledAuthorizer.UpdateClusterRole(ctx, &openritiv1alpha1.ClusterAuthzRole{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -229,7 +229,7 @@ func TestDisabledAuthorizer_UpdateClusterRole(t *testing.T) {
 func TestDisabledAuthorizer_CreateNamespacedRole(t *testing.T) {
 	ctx := context.Background()
 
-	role, err := disabledAuthorizer.CreateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{})
+	role, err := disabledAuthorizer.CreateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -265,7 +265,7 @@ func TestDisabledAuthorizer_ListNamespacedRoles(t *testing.T) {
 func TestDisabledAuthorizer_UpdateNamespacedRole(t *testing.T) {
 	ctx := context.Background()
 
-	role, err := disabledAuthorizer.UpdateNamespacedRole(ctx, &openchoreov1alpha1.AuthzRole{})
+	role, err := disabledAuthorizer.UpdateNamespacedRole(ctx, &openritiv1alpha1.AuthzRole{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -277,7 +277,7 @@ func TestDisabledAuthorizer_UpdateNamespacedRole(t *testing.T) {
 func TestDisabledAuthorizer_CreateClusterRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
-	binding, err := disabledAuthorizer.CreateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{})
+	binding, err := disabledAuthorizer.CreateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -313,7 +313,7 @@ func TestDisabledAuthorizer_ListClusterRoleBindings(t *testing.T) {
 func TestDisabledAuthorizer_UpdateClusterRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
-	binding, err := disabledAuthorizer.UpdateClusterRoleBinding(ctx, &openchoreov1alpha1.ClusterAuthzRoleBinding{})
+	binding, err := disabledAuthorizer.UpdateClusterRoleBinding(ctx, &openritiv1alpha1.ClusterAuthzRoleBinding{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -325,7 +325,7 @@ func TestDisabledAuthorizer_UpdateClusterRoleBinding(t *testing.T) {
 func TestDisabledAuthorizer_CreateNamespacedRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
-	binding, err := disabledAuthorizer.CreateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{})
+	binding, err := disabledAuthorizer.CreateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}
@@ -361,7 +361,7 @@ func TestDisabledAuthorizer_ListNamespacedRoleBindings(t *testing.T) {
 func TestDisabledAuthorizer_UpdateNamespacedRoleBinding(t *testing.T) {
 	ctx := context.Background()
 
-	binding, err := disabledAuthorizer.UpdateNamespacedRoleBinding(ctx, &openchoreov1alpha1.AuthzRoleBinding{})
+	binding, err := disabledAuthorizer.UpdateNamespacedRoleBinding(ctx, &openritiv1alpha1.AuthzRoleBinding{})
 	if !errors.Is(err, authzcore.ErrAuthzDisabled) {
 		t.Errorf("expected ErrAuthzDisabled, got %v", err)
 	}

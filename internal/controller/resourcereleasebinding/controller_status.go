@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourcereleasebinding
@@ -14,10 +14,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
-	resourcepipeline "github.com/openchoreo/openchoreo/internal/pipeline/resource"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
+	resourcepipeline "github.com/openriti-platform/openriti/internal/pipeline/resource"
 )
 
 // evaluateReadiness reads the live RenderedRelease status, resolves declared
@@ -34,19 +34,22 @@ import (
 // renders below draw from the same reconcile budget as manifest rendering.
 func (r *Reconciler) evaluateReadiness(
 	ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	release *openchoreov1alpha1.ResourceRelease,
-	environment *openchoreov1alpha1.Environment,
-	dataPlane *openchoreov1alpha1.DataPlane,
-	resource *openchoreov1alpha1.Resource,
-	project *openchoreov1alpha1.Project,
-	rr *openchoreov1alpha1.RenderedRelease,
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	release *openritiv1alpha1.ResourceRelease,
+	environment *openritiv1alpha1.Environment,
+	dataPlane *openritiv1alpha1.DataPlane,
+	resource *openritiv1alpha1.Resource,
+	project *openritiv1alpha1.Project,
+	dataPlaneNamespace string,
+	rr *openritiv1alpha1.RenderedRelease,
 ) time.Duration {
 	logger := log.FromContext(ctx)
 
 	observed := observedStatusByID(rr.Status.Resources, logger)
-	retryAfter := r.evaluateOutputs(ctx, binding, release, environment, dataPlane, resource, project, observed, logger)
-	r.evaluateResourcesReady(ctx, binding, release, environment, dataPlane, resource, project, rr, observed, logger)
+	retryAfter := r.evaluateOutputs(ctx, binding, release, environment, dataPlane, resource, project, dataPlaneNamespace,
+		observed, logger)
+	r.evaluateResourcesReady(ctx, binding, release, environment, dataPlane, resource, project, dataPlaneNamespace,
+		rr, observed, logger)
 	return retryAfter
 }
 
@@ -56,7 +59,7 @@ func (r *Reconciler) evaluateReadiness(
 // rather than being dropped, so the pipeline still sees applied.<id>.
 // Decode errors are logged so a corrupt status surfaces as a diagnostic
 // rather than masquerading as missing fields downstream.
-func observedStatusByID(resources []openchoreov1alpha1.RenderedManifestStatus, logger logr.Logger) map[string]map[string]any {
+func observedStatusByID(resources []openritiv1alpha1.RenderedManifestStatus, logger logr.Logger) map[string]map[string]any {
 	observed := make(map[string]map[string]any, len(resources))
 	for i := range resources {
 		entry := &resources[i]
@@ -80,16 +83,17 @@ func observedStatusByID(resources []openchoreov1alpha1.RenderedManifestStatus, l
 // pipeline failure is misleading.
 func (r *Reconciler) evaluateOutputs(
 	ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	release *openchoreov1alpha1.ResourceRelease,
-	environment *openchoreov1alpha1.Environment,
-	dataPlane *openchoreov1alpha1.DataPlane,
-	resource *openchoreov1alpha1.Resource,
-	project *openchoreov1alpha1.Project,
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	release *openritiv1alpha1.ResourceRelease,
+	environment *openritiv1alpha1.Environment,
+	dataPlane *openritiv1alpha1.DataPlane,
+	resource *openritiv1alpha1.Resource,
+	project *openritiv1alpha1.Project,
+	dataPlaneNamespace string,
 	observed map[string]map[string]any,
 	logger logr.Logger,
 ) time.Duration {
-	input := buildPipelineInput(binding, release, environment, dataPlane, resource, project)
+	input := buildPipelineInput(binding, release, environment, dataPlane, resource, project, dataPlaneNamespace)
 
 	resolved, err := r.Pipeline.ResolveOutputs(ctx, input, observed)
 	if err == nil {
@@ -124,14 +128,14 @@ func countOutputErrors(err error) int {
 
 // mapResolvedOutputs converts pipeline-resolved outputs into the binding's
 // API shape (list of named subobjects keyed by name).
-func mapResolvedOutputs(resolved []resourcepipeline.ResolvedOutput) []openchoreov1alpha1.ResolvedResourceOutput {
+func mapResolvedOutputs(resolved []resourcepipeline.ResolvedOutput) []openritiv1alpha1.ResolvedResourceOutput {
 	if len(resolved) == 0 {
 		return nil
 	}
-	out := make([]openchoreov1alpha1.ResolvedResourceOutput, 0, len(resolved))
+	out := make([]openritiv1alpha1.ResolvedResourceOutput, 0, len(resolved))
 	for i := range resolved {
 		entry := &resolved[i]
-		out = append(out, openchoreov1alpha1.ResolvedResourceOutput{
+		out = append(out, openritiv1alpha1.ResolvedResourceOutput{
 			Name:            entry.Name,
 			Value:           entry.Value,
 			SecretKeyRef:    entry.SecretKeyRef,
@@ -148,13 +152,14 @@ func mapResolvedOutputs(resolved []resourcepipeline.ResolvedOutput) []openchoreo
 // inference written into RenderedRelease.status.resources[].healthStatus.
 func (r *Reconciler) evaluateResourcesReady(
 	ctx context.Context,
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	release *openchoreov1alpha1.ResourceRelease,
-	environment *openchoreov1alpha1.Environment,
-	dataPlane *openchoreov1alpha1.DataPlane,
-	resource *openchoreov1alpha1.Resource,
-	project *openchoreov1alpha1.Project,
-	rr *openchoreov1alpha1.RenderedRelease,
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	release *openritiv1alpha1.ResourceRelease,
+	environment *openritiv1alpha1.Environment,
+	dataPlane *openritiv1alpha1.DataPlane,
+	resource *openritiv1alpha1.Resource,
+	project *openritiv1alpha1.Project,
+	dataPlaneNamespace string,
+	rr *openritiv1alpha1.RenderedRelease,
 	observed map[string]map[string]any,
 	logger logr.Logger,
 ) {
@@ -165,7 +170,7 @@ func (r *Reconciler) evaluateResourcesReady(
 		return
 	}
 
-	statusByID := make(map[string]*openchoreov1alpha1.RenderedManifestStatus, len(rr.Status.Resources))
+	statusByID := make(map[string]*openritiv1alpha1.RenderedManifestStatus, len(rr.Status.Resources))
 	for i := range rr.Status.Resources {
 		statusByID[rr.Status.Resources[i].ID] = &rr.Status.Resources[i]
 	}
@@ -179,7 +184,7 @@ func (r *Reconciler) evaluateResourcesReady(
 		renderedIDs[rr.Spec.Resources[i].ID] = true
 	}
 
-	input := buildPipelineInput(binding, release, environment, dataPlane, resource, project)
+	input := buildPipelineInput(binding, release, environment, dataPlane, resource, project, dataPlaneNamespace)
 	entries := release.Spec.ResourceType.Spec.Resources
 
 	rendered := 0
@@ -216,9 +221,9 @@ func (r *Reconciler) evaluateResourcesReady(
 			return
 		}
 		switch st.HealthStatus {
-		case openchoreov1alpha1.HealthStatusHealthy, openchoreov1alpha1.HealthStatusSuspended:
+		case openritiv1alpha1.HealthStatusHealthy, openritiv1alpha1.HealthStatusSuspended:
 			// passes
-		case openchoreov1alpha1.HealthStatusDegraded:
+		case openritiv1alpha1.HealthStatusDegraded:
 			controller.MarkFalseCondition(binding, ConditionResourcesReady, ReasonResourcesDegraded,
 				fmt.Sprintf("Resource %q (%s) is degraded", entry.ID, st.Kind))
 			return
@@ -233,24 +238,30 @@ func (r *Reconciler) evaluateResourcesReady(
 		fmt.Sprintf("All %d resource(s) ready", rendered))
 }
 
-// setReadyCondition aggregates Synced, ResourcesReady, and OutputsResolved
-// into the top-level Ready. Ready=True only when all three sub-conditions
-// are True; otherwise Ready=False inherits the failing sub-condition's
+// setReadyCondition aggregates Synced, ResourcesReady, and, in Manage mode,
+// OutputsResolved into the top-level Ready. Ready=True only when all of them
+// are True; otherwise Ready=False inherits the first failing sub-condition's
 // Reason and Message.
 //
 // EndpointsResolved is excluded: it identifies the resource's dialable addresses, which
 // is separate from whether the resource is ready.
-func (r *Reconciler) setReadyCondition(binding *openchoreov1alpha1.ResourceReleaseBinding) {
-	synced := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionSynced))
-	resReady := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionResourcesReady))
-	outputs := meta.FindStatusCondition(binding.Status.Conditions, string(ConditionOutputsResolved))
+func (r *Reconciler) setReadyCondition(binding *openritiv1alpha1.ResourceReleaseBinding) {
+	subConditions := []*metav1.Condition{
+		meta.FindStatusCondition(binding.Status.Conditions, string(ConditionSynced)),
+		meta.FindStatusCondition(binding.Status.Conditions, string(ConditionResourcesReady)),
+	}
+	// Observe mode resolves no outputs, so its readiness is the observed health.
+	if !binding.Spec.IsObserve() {
+		subConditions = append(subConditions,
+			meta.FindStatusCondition(binding.Status.Conditions, string(ConditionOutputsResolved)))
+	}
 
-	if isTrue(synced) && isTrue(resReady) && isTrue(outputs) {
+	if allTrue(subConditions) {
 		controller.MarkTrueCondition(binding, ConditionReady, ReasonReady, "ResourceReleaseBinding is ready")
 		return
 	}
 
-	for _, c := range []*metav1.Condition{synced, resReady, outputs} {
+	for _, c := range subConditions {
 		if c == nil || c.Status == metav1.ConditionTrue {
 			continue
 		}
@@ -267,13 +278,22 @@ func isTrue(c *metav1.Condition) bool {
 	return c != nil && c.Status == metav1.ConditionTrue
 }
 
+func allTrue(conditions []*metav1.Condition) bool {
+	for _, c := range conditions {
+		if !isTrue(c) {
+			return false
+		}
+	}
+	return true
+}
+
 // markSyncedFalse marks Synced=False and forces ResourcesReady and
 // OutputsResolved to Unknown. Per-axis sub-conditions written by a previous
 // successful reconcile would otherwise stay True after upstream validation
 // breaks (snapshot deleted, environment removed, render now failing), giving
 // a misleading status. Unknown signals "cannot evaluate" until Synced
 // returns to True.
-func markSyncedFalse(binding *openchoreov1alpha1.ResourceReleaseBinding,
+func markSyncedFalse(binding *openritiv1alpha1.ResourceReleaseBinding,
 	reason controller.ConditionReason, message string) {
 	controller.MarkFalseCondition(binding, ConditionSynced, reason, message)
 	controller.MarkUnknownCondition(binding, ConditionResourcesReady, ReasonSyncedNotReady,
@@ -285,18 +305,19 @@ func markSyncedFalse(binding *openchoreov1alpha1.ResourceReleaseBinding,
 // buildPipelineInput is shared by output resolution and readyWhen
 // evaluation; both surface the same CEL context.
 func buildPipelineInput(
-	binding *openchoreov1alpha1.ResourceReleaseBinding,
-	release *openchoreov1alpha1.ResourceRelease,
-	environment *openchoreov1alpha1.Environment,
-	dataPlane *openchoreov1alpha1.DataPlane,
-	resource *openchoreov1alpha1.Resource,
-	project *openchoreov1alpha1.Project,
+	binding *openritiv1alpha1.ResourceReleaseBinding,
+	release *openritiv1alpha1.ResourceRelease,
+	environment *openritiv1alpha1.Environment,
+	dataPlane *openritiv1alpha1.DataPlane,
+	resource *openritiv1alpha1.Resource,
+	project *openritiv1alpha1.Project,
+	dataPlaneNamespace string,
 ) *resourcepipeline.RenderInput {
 	return &resourcepipeline.RenderInput{
 		ResourceType:           buildResourceTypeFromRelease(release),
 		Resource:               buildResourceFromRelease(release),
 		ResourceReleaseBinding: binding,
-		Metadata:               buildMetadataContext(binding, environment, dataPlane, resource, project),
+		Metadata:               buildMetadataContext(binding, environment, dataPlane, resource, project, dataPlaneNamespace),
 		DataPlane:              resourcepipeline.BuildDataPlaneContext(dataPlane),
 		Environment:            resourcepipeline.BuildEnvironmentContext(environment, dataPlane),
 	}

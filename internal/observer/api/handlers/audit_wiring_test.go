@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package handlers
@@ -16,15 +16,15 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	authzcore "github.com/openchoreo/openchoreo/internal/authz/core"
-	authzmocks "github.com/openchoreo/openchoreo/internal/authz/core/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
-	"github.com/openchoreo/openchoreo/internal/observer/api/internalgen"
-	observeraudit "github.com/openchoreo/openchoreo/internal/observer/audit"
-	"github.com/openchoreo/openchoreo/internal/observer/service"
-	servicemocks "github.com/openchoreo/openchoreo/internal/observer/service/mocks"
-	"github.com/openchoreo/openchoreo/internal/observer/types"
-	"github.com/openchoreo/openchoreo/internal/server/middleware/auth"
+	authzcore "github.com/openriti-platform/openriti/internal/authz/core"
+	authzmocks "github.com/openriti-platform/openriti/internal/authz/core/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/api/gen"
+	"github.com/openriti-platform/openriti/internal/observer/api/internalgen"
+	observeraudit "github.com/openriti-platform/openriti/internal/observer/audit"
+	"github.com/openriti-platform/openriti/internal/observer/service"
+	servicemocks "github.com/openriti-platform/openriti/internal/observer/service/mocks"
+	"github.com/openriti-platform/openriti/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/server/middleware/auth"
 )
 
 const testIncidentID = "incident-42"

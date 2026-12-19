@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package e2e
@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/openchoreo-api/api/gen"
+	"github.com/openriti-platform/openriti/internal/openriti-api/api/gen"
 )
 
-// OpenChoreo API access used by the build-logs API spec. Mirrors the helpers in
-// the openchoreoapi suite; each suite is its own package so the helpers cannot
+// OpenRiti API access used by the build-logs API spec. Mirrors the helpers in
+// the openritiapi suite; each suite is its own package so the helpers cannot
 // be shared and are kept intentionally minimal here (only what this suite needs).
 const (
 	tokenClientID     = "service_mcp_client"
@@ -106,7 +106,7 @@ func fetchToken() (string, error) {
 }
 
 // createGitBasicAuthSecret provisions a basic-auth git credential through the
-// OpenChoreo Git Secret API. The API writes the K8s Secret plus a PushSecret to
+// OpenRiti Git Secret API. The API writes the K8s Secret plus a PushSecret to
 // the workflow plane and creates a SecretReference named secretName in the
 // control plane that the build's repository.secretRef resolves. Targeting the
 // workflow plane (rather than seeding OpenBao directly) is what makes the

@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package auth
@@ -25,12 +25,12 @@ type OIDCConfig struct {
 
 // protectedResourceResponse represents the extended /.well-known/oauth-protected-resource response
 type protectedResourceResponse struct {
-	AuthorizationServers      []string     `json:"authorization_servers"`
-	OpenChoreoClients         []clientInfo `json:"openchoreo_clients"`
-	OpenChoreoSecurityEnabled bool         `json:"openchoreo_security_enabled"`
+	AuthorizationServers    []string     `json:"authorization_servers"`
+	OpenRitiClients         []clientInfo `json:"openriti_clients"`
+	OpenRitiSecurityEnabled bool         `json:"openriti_security_enabled"`
 }
 
-// clientInfo holds OAuth client configuration for an OpenChoreo integration
+// clientInfo holds OAuth client configuration for an OpenRiti integration
 type clientInfo struct {
 	Name     string   `json:"name"`
 	ClientID string   `json:"client_id"`
@@ -45,8 +45,8 @@ type oidcProviderDiscovery struct {
 }
 
 // FetchOIDCConfig fetches CLI client configuration using a two-step discovery process:
-//  1. Calls /.well-known/oauth-protected-resource on the OpenChoreo API to discover the
-//     authorization server URL and OpenChoreo-specific client configurations.
+//  1. Calls /.well-known/oauth-protected-resource on the OpenRiti API to discover the
+//     authorization server URL and OpenRiti-specific client configurations.
 //  2. Calls the authorization server's /.well-known/openid-configuration to discover
 //     the authorization and token endpoints (standard OIDC discovery per RFC 8414).
 func FetchOIDCConfig(apiURL string) (*OIDCConfig, error) {
@@ -61,14 +61,14 @@ func FetchOIDCConfig(apiURL string) (*OIDCConfig, error) {
 	issuer := resource.AuthorizationServers[0]
 
 	var cliClient *clientInfo
-	for i := range resource.OpenChoreoClients {
-		if resource.OpenChoreoClients[i].Name == "cli" {
-			cliClient = &resource.OpenChoreoClients[i]
+	for i := range resource.OpenRitiClients {
+		if resource.OpenRitiClients[i].Name == "cli" {
+			cliClient = &resource.OpenRitiClients[i]
 			break
 		}
 	}
 	if cliClient == nil {
-		return nil, fmt.Errorf("CLI client configuration (name='cli') not found in openchoreo_clients")
+		return nil, fmt.Errorf("CLI client configuration (name='cli') not found in openriti_clients")
 	}
 
 	provider, err := fetchOIDCProviderDiscovery(issuer)
@@ -81,7 +81,7 @@ func FetchOIDCConfig(apiURL string) (*OIDCConfig, error) {
 		TokenEndpoint:         provider.TokenEndpoint,
 		ClientID:              cliClient.ClientID,
 		Scopes:                cliClient.Scopes,
-		SecurityEnabled:       resource.OpenChoreoSecurityEnabled,
+		SecurityEnabled:       resource.OpenRitiSecurityEnabled,
 		Issuer:                issuer,
 		JwksURI:               provider.JwksURI,
 	}, nil
@@ -107,7 +107,7 @@ func fetchProtectedResource(apiURL string) (*protectedResourceResponse, error) {
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode == http.StatusNotFound {
-			return nil, fmt.Errorf("oauth-protected-resource request failed with status %d: %s\n\nThe control plane URL (%s) may be incorrect. Please verify and update it:\n  occ config controlplane update <controlplane-name> --url <control-plane-url>\n\nExample:\n  occ config controlplane update default --url http://api.openchoreo.localhost:8080",
+			return nil, fmt.Errorf("oauth-protected-resource request failed with status %d: %s\n\nThe control plane URL (%s) may be incorrect. Please verify and update it:\n  occ config controlplane update <controlplane-name> --url <control-plane-url>\n\nExample:\n  occ config controlplane update default --url http://api.openriti.localhost:8080",
 				resp.StatusCode, string(body), apiURL)
 		}
 		return nil, fmt.Errorf("oauth-protected-resource request failed with status %d: %s", resp.StatusCode, string(body))

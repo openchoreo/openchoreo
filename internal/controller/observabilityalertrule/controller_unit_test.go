@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package observabilityalertrule
@@ -10,7 +10,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
 )
 
 // ---------------------------------------------------------------------------
@@ -49,32 +49,32 @@ func TestFormatMinutesHours(t *testing.T) {
 
 func boolPtr(b bool) *bool { return &b }
 
-func validAlertRule(name string) *openchoreov1alpha1.ObservabilityAlertRule {
-	return &openchoreov1alpha1.ObservabilityAlertRule{
+func validAlertRule(name string) *openritiv1alpha1.ObservabilityAlertRule {
+	return &openritiv1alpha1.ObservabilityAlertRule{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
 			Namespace: "default",
 			Labels: map[string]string{
-				"openchoreo.dev/component-uid":   "comp-uid-1",
-				"openchoreo.dev/project-uid":     "proj-uid-1",
-				"openchoreo.dev/environment-uid": "env-uid-1",
+				"openriti.dev/component-uid":   "comp-uid-1",
+				"openriti.dev/project-uid":     "proj-uid-1",
+				"openriti.dev/environment-uid": "env-uid-1",
 			},
 		},
-		Spec: openchoreov1alpha1.ObservabilityAlertRuleSpec{
+		Spec: openritiv1alpha1.ObservabilityAlertRuleSpec{
 			Name: name,
-			Source: openchoreov1alpha1.ObservabilityAlertSource{
-				Type:  openchoreov1alpha1.ObservabilityAlertSourceTypeLog,
+			Source: openritiv1alpha1.ObservabilityAlertSource{
+				Type:  openritiv1alpha1.ObservabilityAlertSourceTypeLog,
 				Query: "error",
 			},
-			Condition: openchoreov1alpha1.ObservabilityAlertCondition{
+			Condition: openritiv1alpha1.ObservabilityAlertCondition{
 				Window:    metav1.Duration{Duration: 5 * time.Minute},
 				Interval:  metav1.Duration{Duration: 1 * time.Minute},
-				Operator:  openchoreov1alpha1.ObservabilityAlertConditionOperatorGt,
+				Operator:  openritiv1alpha1.ObservabilityAlertConditionOperatorGt,
 				Threshold: 10,
 			},
-			Actions: openchoreov1alpha1.ObservabilityAlertActions{
-				Notifications: openchoreov1alpha1.ObservabilityAlertNotifications{
-					Channels: []openchoreov1alpha1.NotificationChannelName{"ch1"},
+			Actions: openritiv1alpha1.ObservabilityAlertActions{
+				Notifications: openritiv1alpha1.ObservabilityAlertNotifications{
+					Channels: []openritiv1alpha1.NotificationChannelName{"ch1"},
 				},
 			},
 		},
@@ -87,9 +87,9 @@ func TestBuildAlertRuleRequest_MissingLabels(t *testing.T) {
 		deleteKey string
 		wantMsg   string
 	}{
-		{"missing component-uid", "openchoreo.dev/component-uid", "component UID is required"},
-		{"missing project-uid", "openchoreo.dev/project-uid", "project UID is required"},
-		{"missing environment-uid", "openchoreo.dev/environment-uid", "environment UID is required"},
+		{"missing component-uid", "openriti.dev/component-uid", "component UID is required"},
+		{"missing project-uid", "openriti.dev/project-uid", "project UID is required"},
+		{"missing environment-uid", "openriti.dev/environment-uid", "environment UID is required"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -175,8 +175,8 @@ func TestBuildAlertRuleRequest_EnabledFlag(t *testing.T) {
 func TestBuildAlertRuleRequest_SourceTypes(t *testing.T) {
 	t.Run("metric source", func(t *testing.T) {
 		rule := validAlertRule("r-metric")
-		rule.Spec.Source = openchoreov1alpha1.ObservabilityAlertSource{
-			Type:   openchoreov1alpha1.ObservabilityAlertSourceTypeMetric,
+		rule.Spec.Source = openritiv1alpha1.ObservabilityAlertSource{
+			Type:   openritiv1alpha1.ObservabilityAlertSourceTypeMetric,
 			Metric: "cpu_usage",
 		}
 		req, err := buildAlertRuleRequest(rule)
@@ -206,12 +206,12 @@ func TestBuildAlertRuleRequest_ConditionFormatting(t *testing.T) {
 	})
 
 	t.Run("all operators are passed through", func(t *testing.T) {
-		operators := []openchoreov1alpha1.ObservabilityAlertConditionOperator{
-			openchoreov1alpha1.ObservabilityAlertConditionOperatorGt,
-			openchoreov1alpha1.ObservabilityAlertConditionOperatorLt,
-			openchoreov1alpha1.ObservabilityAlertConditionOperatorGte,
-			openchoreov1alpha1.ObservabilityAlertConditionOperatorLte,
-			openchoreov1alpha1.ObservabilityAlertConditionOperatorEq,
+		operators := []openritiv1alpha1.ObservabilityAlertConditionOperator{
+			openritiv1alpha1.ObservabilityAlertConditionOperatorGt,
+			openritiv1alpha1.ObservabilityAlertConditionOperatorLt,
+			openritiv1alpha1.ObservabilityAlertConditionOperatorGte,
+			openritiv1alpha1.ObservabilityAlertConditionOperatorLte,
+			openritiv1alpha1.ObservabilityAlertConditionOperatorEq,
 		}
 		for _, op := range operators {
 			rule := validAlertRule("r-op")
@@ -233,7 +233,7 @@ func TestBuildAlertRuleRequest_ConditionFormatting(t *testing.T) {
 
 func TestSetStatusCondition(t *testing.T) {
 	t.Run("appends condition when none exists", func(t *testing.T) {
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{
+		rule := &openritiv1alpha1.ObservabilityAlertRule{
 			ObjectMeta: metav1.ObjectMeta{Generation: 3},
 		}
 		setStatusCondition(rule, metav1.ConditionTrue, "SyncSucceeded", "all good")
@@ -260,9 +260,9 @@ func TestSetStatusCondition(t *testing.T) {
 	})
 
 	t.Run("updates existing condition of same type", func(t *testing.T) {
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{
+		rule := &openritiv1alpha1.ObservabilityAlertRule{
 			ObjectMeta: metav1.ObjectMeta{Generation: 5},
-			Status: openchoreov1alpha1.ObservabilityAlertRuleStatus{
+			Status: openritiv1alpha1.ObservabilityAlertRuleStatus{
 				Conditions: []metav1.Condition{
 					{Type: conditionTypeSynced, Status: metav1.ConditionTrue, Reason: "OldReason", Message: "old msg"},
 				},
@@ -289,8 +289,8 @@ func TestSetStatusCondition(t *testing.T) {
 	})
 
 	t.Run("preserves other conditions when adding Synced", func(t *testing.T) {
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{
-			Status: openchoreov1alpha1.ObservabilityAlertRuleStatus{
+		rule := &openritiv1alpha1.ObservabilityAlertRule{
+			Status: openritiv1alpha1.ObservabilityAlertRuleStatus{
 				Conditions: []metav1.Condition{
 					{Type: "OtherCondition", Status: metav1.ConditionTrue, Reason: "OK", Message: "fine"},
 				},
@@ -314,7 +314,7 @@ func TestSetStatusCondition(t *testing.T) {
 	})
 
 	t.Run("condition type is always Synced", func(t *testing.T) {
-		rule := &openchoreov1alpha1.ObservabilityAlertRule{}
+		rule := &openritiv1alpha1.ObservabilityAlertRule{}
 		setStatusCondition(rule, metav1.ConditionFalse, "SyncFailed", "error")
 		if rule.Status.Conditions[0].Type != "Synced" {
 			t.Errorf("expected type \"Synced\", got %q", rule.Status.Conditions[0].Type)
@@ -382,7 +382,7 @@ func TestBuildAlertRuleRequest_ReleaseLine(t *testing.T) {
 		t.Errorf("a rule without a release line sent releaseLineUid %q", req.Metadata.ReleaseLineUID)
 	}
 
-	rule.Labels["openchoreo.dev/release-line-uid"] = "line-uid-1"
+	rule.Labels["openriti.dev/release-line-uid"] = "line-uid-1"
 	req, err = buildAlertRuleRequest(rule)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

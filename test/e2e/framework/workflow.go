@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package framework
@@ -32,7 +32,7 @@ func AssertWorkflowRunCompleted(g gomega.Gomega, kubeContext, namespace, name st
 // AssertWorkflowTaskSucceeded checks that a named task in the WorkflowRun's
 // status.tasks[] reached phase "Succeeded". taskName matches WorkflowTask.Name,
 // which the controller populates from the Argo node displayName (the step name
-// in the WorkflowTemplate, e.g. "checkout-source"). This reads OpenChoreo's own
+// in the WorkflowTemplate, e.g. "checkout-source"). This reads OpenRiti's own
 // WorkflowRun surface rather than the underlying Argo Workflow, so it asserts an
 // individual build stage without reaching into the workflow-plane namespace.
 // Designed for use inside Eventually(func(g Gomega) { ... }).

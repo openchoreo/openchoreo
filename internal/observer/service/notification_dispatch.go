@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package service
@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openchoreo/openchoreo/internal/observer/notifications"
-	observertypes "github.com/openchoreo/openchoreo/internal/observer/types"
+	"github.com/openriti-platform/openriti/internal/observer/notifications"
+	observertypes "github.com/openriti-platform/openriti/internal/observer/types"
 )
 
 // NotificationChannelConfigGetter resolves the config of the notification channel with the given name in the

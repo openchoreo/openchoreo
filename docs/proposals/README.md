@@ -1,6 +1,6 @@
-# OpenChoreo Proposals
+# OpenRiti Proposals
 
-This directory contains design proposals for OpenChoreo. Proposals are used to document significant changes to the platform before implementation.
+This directory contains design proposals for OpenRiti. Proposals are used to document significant changes to the platform before implementation.
 
 ## When to Write a Proposal
 
@@ -17,7 +17,7 @@ A proposal is required for:
 First, create a GitHub issue describing the problem or enhancement you want to address. This issue will be assigned a number that becomes the proposal identifier.
 
 ### 2. Open a Discussion
-After creating the issue, open a [GitHub Discussion under the "Proposals" category](https://github.com/openchoreo/openchoreo/discussions/categories/proposals) to:
+After creating the issue, open a [GitHub Discussion under the "Proposals" category](https://github.com/openriti-platform/openriti/discussions/categories/proposals) to:
 - Present your initial design ideas
 - Gather feedback from the community
 - Iterate on the design based on input

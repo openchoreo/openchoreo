@@ -1,11 +1,11 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, type Page } from '@playwright/test';
 import { SidebarPO } from './sidebar';
 
 // Maps a kubectl/catalog kind to the label the Kind picker renders for it
-// (kindDisplayNames in the OpenChoreo Backstage app). Used to pick the matching
+// (kindDisplayNames in the OpenRiti Backstage app). Used to pick the matching
 // option when driving the picker dropdown.
 const KIND_DISPLAY: Record<string, string> = {
   system: 'Project',
@@ -58,7 +58,7 @@ export class CatalogTablePO {
       .toBeGreaterThan(0);
   }
 
-  // The OpenChoreo catalog (CustomCatalogPage) has no manual refresh control —
+  // The OpenRiti catalog (CustomCatalogPage) has no manual refresh control —
   // the processor backfills entities on its own poll cycle. To re-query, we
   // reload the page; the ChoreoEntityKindPicker restores the kind from the
   // URL query parameter, so the filter survives the reload.

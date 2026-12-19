@@ -1,11 +1,11 @@
-# Releasing a new version of OpenChoreo
+# Releasing a new version of OpenRiti
 
-The release process of OpenChoreo is tracked through a GitHub issue with a
+The release process of OpenRiti is tracked through a GitHub issue with a
 release issue template. Please follow the steps below to create a new release
 issue and complete the release process.
 
 1. Go to the [Release Issue creation
-   template](https://github.com/openchoreo/openchoreo/issues/new?template=06_release_template.md)
+   template](https://github.com/openriti-platform/openriti/issues/new?template=06_release_template.md)
 2. Update the issue title to the desired release. Example: `Release: v1.1.0`
 3. Replace all `MAJOR`, `MINOR`, `PATCH` placeholders in the checklist with
    the version numbers
@@ -46,7 +46,7 @@ orchestrator only reuses a prior gate when that description matches the
 versions it just resolved for the current run. This matters because the
 Backstage image tag tracks the `backstage-plugins` release branch tip rather
 than anything in this repo's history, so it can change between two gate
-checks at the same openchoreo commit. When the description doesn't match, the
+checks at the same openriti commit. When the description doesn't match, the
 gate is re-run even though the commit already has a passing status.
 
 The gate shards the suite into five parallel legs, each on its own runner
@@ -87,7 +87,7 @@ when used.
 
 The k3d installers, quick-start, e2e suite, and multi-cluster guide install
 observability modules from
-[community-modules](https://github.com/openchoreo/community-modules). On
+[community-modules](https://github.com/openriti-platform/community-modules). On
 `main`, those modules are pinned to `0.0.0-latest-dev`: the chart and images
 that community-modules publishes from its own `main`. A module release therefore
 needs no change in this repo. Release branches pin released module versions
@@ -112,7 +112,7 @@ Run it with `--help` to list the charts and files.
 
   All six are required whenever the orchestrator creates a release branch,
   and each version must already be published to
-  `oci://ghcr.io/openchoreo/helm-charts`. The branch job commits the pins to
+  `oci://ghcr.io/openriti-platform/helm-charts`. The branch job commits the pins to
   the new branch, so the e2e gate on branch creation tests those exact
   versions.
 
@@ -143,7 +143,7 @@ Run it with `--help` to list the charts and files.
   `_constants.mdx` (`logsOpensearchModule`, `tracingOpensearchModule`,
   `metricsPrometheusModule`, `eventsOtelCollectorModule`,
   `finOpsOpenCostModule`) must match the release branch's pins. From an
-  openchoreo `main` checkout, print them with
+  openriti `main` checkout, print them with
   `hack/pin-observability-modules.sh --check --ref upstream/release-vX.Y`.
 - **Guards.** `hack/pin-observability-modules.sh --check` fails if a tracked
   location is still unpinned. It runs in `build-and-test` for `release-v*`

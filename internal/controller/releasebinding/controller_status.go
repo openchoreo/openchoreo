@@ -1,4 +1,4 @@
-// Copyright 2025 The OpenChoreo Authors
+// Copyright 2025 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package releasebinding
@@ -11,9 +11,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/controller"
-	"github.com/openchoreo/openchoreo/internal/controller/renderedrelease"
+	openritiv1alpha1 "github.com/openriti-platform/openriti/api/v1alpha1"
+	"github.com/openriti-platform/openriti/internal/controller"
+	"github.com/openriti-platform/openriti/internal/controller/renderedrelease"
 )
 
 // ResourceCategory defines the category of a resource for status evaluation.
@@ -66,9 +66,9 @@ type ResourceStatusSummary struct {
 // nolint:unparam // ctx and error return kept for consistency with other status methods
 func (r *Reconciler) setResourcesReadyStatus(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	release *openchoreov1alpha1.RenderedRelease,
-	component *openchoreov1alpha1.Component,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	release *openritiv1alpha1.RenderedRelease,
+	component *openritiv1alpha1.Component,
 ) error {
 	logger := log.FromContext(ctx)
 
@@ -103,9 +103,9 @@ func (r *Reconciler) setResourcesReadyStatus(
 // statuses, with logic for the component's workload type.
 func setResourcesReadyFromStatuses(
 	ctx context.Context,
-	releaseBinding *openchoreov1alpha1.ReleaseBinding,
-	statuses []openchoreov1alpha1.RenderedManifestStatus,
-	component *openchoreov1alpha1.Component,
+	releaseBinding *openritiv1alpha1.ReleaseBinding,
+	statuses []openritiv1alpha1.RenderedManifestStatus,
+	component *openritiv1alpha1.Component,
 ) {
 	componentTypeName := component.Spec.ComponentType.Name
 	workloadType := extractWorkloadType(componentTypeName)
@@ -150,7 +150,7 @@ func setResourcesReadyFromStatuses(
 // ResourcesReady, ConnectionsResolved, and ResourceDependenciesReady conditions.
 // ConnectionsResolved and ResourceDependenciesReady are optional — workloads without
 // the corresponding dependency type don't carry the condition and shouldn't be blocked.
-func (r *Reconciler) setReadyCondition(releaseBinding *openchoreov1alpha1.ReleaseBinding) {
+func (r *Reconciler) setReadyCondition(releaseBinding *openritiv1alpha1.ReleaseBinding) {
 	// Find all relevant conditions
 	var releaseSynced, resourcesReady, connectionsResolved, resourceDependenciesReady *metav1.Condition
 	for i := range releaseBinding.Status.Conditions {
@@ -289,9 +289,9 @@ func isPrimaryWorkload(gvk schema.GroupVersionKind, workloadType WorkloadType) b
 // component's primary workload, or nil if there is none. With several, such as
 // two claimed Deployments, the least healthy decides readiness whatever order
 // they are listed in.
-func leastHealthyPrimary(resources []openchoreov1alpha1.RenderedManifestStatus,
-	workloadType WorkloadType) *openchoreov1alpha1.RenderedManifestStatus {
-	var primary *openchoreov1alpha1.RenderedManifestStatus
+func leastHealthyPrimary(resources []openritiv1alpha1.RenderedManifestStatus,
+	workloadType WorkloadType) *openritiv1alpha1.RenderedManifestStatus {
+	var primary *openritiv1alpha1.RenderedManifestStatus
 	for i := range resources {
 		res := &resources[i]
 		gvk := schema.GroupVersionKind{Group: res.Group, Version: res.Version, Kind: res.Kind}
@@ -309,21 +309,21 @@ func leastHealthyPrimary(resources []openchoreov1alpha1.RenderedManifestStatus,
 // than Healthy, so a healthy primary is picked over a suspended one and its
 // supporting resources are still checked. A suspended Job hasn't completed, so
 // for a Job it counts as worse.
-func healthRank(health openchoreov1alpha1.HealthStatus, workloadType WorkloadType) int {
+func healthRank(health openritiv1alpha1.HealthStatus, workloadType WorkloadType) int {
 	switch health {
-	case openchoreov1alpha1.HealthStatusSuspended:
+	case openritiv1alpha1.HealthStatusSuspended:
 		if workloadType == WorkloadTypeJob {
 			return 1
 		}
 		return 0
-	case openchoreov1alpha1.HealthStatusHealthy:
+	case openritiv1alpha1.HealthStatusHealthy:
 		if workloadType == WorkloadTypeJob {
 			return 0
 		}
 		return 1
-	case openchoreov1alpha1.HealthStatusProgressing:
+	case openritiv1alpha1.HealthStatusProgressing:
 		return 2
-	case openchoreov1alpha1.HealthStatusDegraded:
+	case openritiv1alpha1.HealthStatusDegraded:
 		return 4
 	default:
 		return 3
@@ -331,22 +331,22 @@ func healthRank(health openchoreov1alpha1.HealthStatus, workloadType WorkloadTyp
 }
 
 // aggregateResourceStatus counts resources by their health status.
-func aggregateResourceStatus(resources []openchoreov1alpha1.RenderedManifestStatus) ResourceStatusSummary {
+func aggregateResourceStatus(resources []openritiv1alpha1.RenderedManifestStatus) ResourceStatusSummary {
 	summary := ResourceStatusSummary{
 		Total: len(resources),
 	}
 
 	for i := range resources {
 		switch resources[i].HealthStatus {
-		case openchoreov1alpha1.HealthStatusHealthy:
+		case openritiv1alpha1.HealthStatusHealthy:
 			summary.Healthy++
-		case openchoreov1alpha1.HealthStatusProgressing:
+		case openritiv1alpha1.HealthStatusProgressing:
 			summary.Progressing++
-		case openchoreov1alpha1.HealthStatusDegraded:
+		case openritiv1alpha1.HealthStatusDegraded:
 			summary.Degraded++
-		case openchoreov1alpha1.HealthStatusSuspended:
+		case openritiv1alpha1.HealthStatusSuspended:
 			summary.Suspended++
-		case openchoreov1alpha1.HealthStatusUnknown:
+		case openritiv1alpha1.HealthStatusUnknown:
 			summary.Unknown++
 		}
 	}
@@ -356,12 +356,12 @@ func aggregateResourceStatus(resources []openchoreov1alpha1.RenderedManifestStat
 
 // evaluateDeploymentStatus evaluates status for Deployment workload type.
 // Focuses on the primary Deployment resource and only fails if critical resources are degraded.
-func evaluateDeploymentStatus(resources []openchoreov1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
+func evaluateDeploymentStatus(resources []openritiv1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
 	primaryWorkload := leastHealthyPrimary(resources, workloadType)
 
 	// Separate resources by category
-	var supportingResources []openchoreov1alpha1.RenderedManifestStatus
-	var operationalResources []openchoreov1alpha1.RenderedManifestStatus
+	var supportingResources []openritiv1alpha1.RenderedManifestStatus
+	var operationalResources []openritiv1alpha1.RenderedManifestStatus
 
 	for i := range resources {
 		res := &resources[i]
@@ -393,34 +393,34 @@ func evaluateDeploymentStatus(resources []openchoreov1alpha1.RenderedManifestSta
 
 	// Check primary workload status
 	switch primaryWorkload.HealthStatus {
-	case openchoreov1alpha1.HealthStatusDegraded:
+	case openritiv1alpha1.HealthStatusDegraded:
 		return false, string(ReasonResourcesDegraded),
 			fmt.Sprintf("Primary workload %s/%s is degraded", primaryWorkload.Kind, primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusProgressing:
+	case openritiv1alpha1.HealthStatusProgressing:
 		return false, string(ReasonResourcesProgressing),
 			fmt.Sprintf("Primary workload %s/%s is progressing", primaryWorkload.Kind, primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusUnknown:
+	case openritiv1alpha1.HealthStatusUnknown:
 		return false, string(ReasonResourcesUnknown),
 			fmt.Sprintf("Primary workload %s/%s status unknown", primaryWorkload.Kind, primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusSuspended:
+	case openritiv1alpha1.HealthStatusSuspended:
 		// Suspended deployment is considered ready (scaled to 0)
 		return true, string(ReasonReadyWithSuspendedResources),
 			fmt.Sprintf("Primary workload %s is suspended (scaled to 0)", primaryWorkload.Kind)
 
-	case openchoreov1alpha1.HealthStatusHealthy:
+	case openritiv1alpha1.HealthStatusHealthy:
 		// Primary is healthy - check if any other critical resources are degraded
 		for i := range supportingResources {
-			if supportingResources[i].HealthStatus == openchoreov1alpha1.HealthStatusDegraded {
+			if supportingResources[i].HealthStatus == openritiv1alpha1.HealthStatusDegraded {
 				return false, string(ReasonResourcesDegraded),
 					fmt.Sprintf("Supporting resource %s/%s is degraded", supportingResources[i].Kind, supportingResources[i].Name)
 			}
 		}
 
 		for i := range operationalResources {
-			if operationalResources[i].HealthStatus == openchoreov1alpha1.HealthStatusDegraded {
+			if operationalResources[i].HealthStatus == openritiv1alpha1.HealthStatusDegraded {
 				return false, string(ReasonResourcesDegraded),
 					fmt.Sprintf("Operational resource %s/%s is degraded", operationalResources[i].Kind, operationalResources[i].Name)
 			}
@@ -436,7 +436,7 @@ func evaluateDeploymentStatus(resources []openchoreov1alpha1.RenderedManifestSta
 
 // evaluateStatefulSetStatus evaluates status for StatefulSet workload type.
 // Similar to Deployment - all replicas must be ready in order.
-func evaluateStatefulSetStatus(resources []openchoreov1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
+func evaluateStatefulSetStatus(resources []openritiv1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
 	// StatefulSet status logic is similar to Deployment
 	// All replicas must be ready and in order
 	return evaluateDeploymentStatus(resources, workloadType)
@@ -444,7 +444,7 @@ func evaluateStatefulSetStatus(resources []openchoreov1alpha1.RenderedManifestSt
 
 // evaluateCronJobStatus evaluates status for CronJob workload type.
 // CronJobs have different ready criteria - Suspended and Progressing are valid states.
-func evaluateCronJobStatus(resources []openchoreov1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
+func evaluateCronJobStatus(resources []openritiv1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
 	primaryWorkload := leastHealthyPrimary(resources, workloadType)
 	if primaryWorkload == nil {
 		return false, string(ReasonResourcesProgressing), "Primary CronJob not found"
@@ -452,25 +452,25 @@ func evaluateCronJobStatus(resources []openchoreov1alpha1.RenderedManifestStatus
 
 	// Check primary CronJob status
 	switch primaryWorkload.HealthStatus {
-	case openchoreov1alpha1.HealthStatusDegraded:
+	case openritiv1alpha1.HealthStatusDegraded:
 		return false, string(ReasonResourcesDegraded),
 			fmt.Sprintf("CronJob %s is degraded", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusUnknown:
+	case openritiv1alpha1.HealthStatusUnknown:
 		return false, string(ReasonResourcesUnknown),
 			fmt.Sprintf("CronJob %s status unknown", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusSuspended:
+	case openritiv1alpha1.HealthStatusSuspended:
 		// Suspended CronJob is a valid ready state
 		return true, string(ReasonCronJobSuspended),
 			fmt.Sprintf("CronJob %s is suspended", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusProgressing:
+	case openritiv1alpha1.HealthStatusProgressing:
 		// Progressing means a job execution is running - this is valid for CronJobs
 		return true, string(ReasonCronJobScheduled),
 			fmt.Sprintf("CronJob %s is scheduled, job execution running", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusHealthy:
+	case openritiv1alpha1.HealthStatusHealthy:
 		// Healthy CronJob (scheduled and ready)
 		return true, string(ReasonCronJobScheduled),
 			fmt.Sprintf("CronJob %s is scheduled and ready", primaryWorkload.Name)
@@ -481,7 +481,7 @@ func evaluateCronJobStatus(resources []openchoreov1alpha1.RenderedManifestStatus
 
 // evaluateJobStatus evaluates status for Job workload type.
 // Jobs must complete (Healthy) to be considered ready. Progressing is expected until completion.
-func evaluateJobStatus(resources []openchoreov1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
+func evaluateJobStatus(resources []openritiv1alpha1.RenderedManifestStatus, workloadType WorkloadType) (ready bool, reason, message string) {
 	primaryWorkload := leastHealthyPrimary(resources, workloadType)
 	if primaryWorkload == nil {
 		return false, string(ReasonResourcesProgressing), "Primary Job not found"
@@ -489,25 +489,25 @@ func evaluateJobStatus(resources []openchoreov1alpha1.RenderedManifestStatus, wo
 
 	// Check primary Job status
 	switch primaryWorkload.HealthStatus {
-	case openchoreov1alpha1.HealthStatusDegraded:
+	case openritiv1alpha1.HealthStatusDegraded:
 		return false, string(ReasonJobFailed),
 			fmt.Sprintf("Job %s failed", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusUnknown:
+	case openritiv1alpha1.HealthStatusUnknown:
 		return false, string(ReasonResourcesUnknown),
 			fmt.Sprintf("Job %s status unknown", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusProgressing:
+	case openritiv1alpha1.HealthStatusProgressing:
 		// Progressing is expected for Jobs until completion
 		return false, string(ReasonJobRunning),
 			fmt.Sprintf("Job %s is running", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusSuspended:
+	case openritiv1alpha1.HealthStatusSuspended:
 		// Suspended Job - not ready yet
 		return false, string(ReasonJobRunning),
 			fmt.Sprintf("Job %s is suspended", primaryWorkload.Name)
 
-	case openchoreov1alpha1.HealthStatusHealthy:
+	case openritiv1alpha1.HealthStatusHealthy:
 		// Healthy means Job completed successfully
 		return true, string(ReasonJobCompleted),
 			fmt.Sprintf("Job %s completed successfully", primaryWorkload.Name)
@@ -518,7 +518,7 @@ func evaluateJobStatus(resources []openchoreov1alpha1.RenderedManifestStatus, wo
 
 // evaluateGenericStatus evaluates status for unknown/generic workload types.
 // Uses simple status check - ready if all resources are healthy or suspended.
-func evaluateGenericStatus(resources []openchoreov1alpha1.RenderedManifestStatus) (ready bool, reason, message string) {
+func evaluateGenericStatus(resources []openritiv1alpha1.RenderedManifestStatus) (ready bool, reason, message string) {
 	summary := aggregateResourceStatus(resources)
 
 	if summary.Total == 0 {
