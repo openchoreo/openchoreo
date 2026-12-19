@@ -25,7 +25,9 @@ resources:
   - bases/openriti.dev_resourcereleases.yaml
   - bases/openriti.dev_releasebindings.yaml
   - bases/openriti.dev_releaselines.yaml
+  - bases/openriti.dev_releasebindingrevisions.yaml
   - bases/openriti.dev_resourcereleasebindings.yaml
+  - bases/openriti.dev_resourcereleasebindingrevisions.yaml
   - bases/openriti.dev_observabilityplanes.yaml
   - bases/openriti.dev_observabilityalertsnotificationchannels.yaml
   - bases/openriti.dev_observabilityalertrules.yaml
